@@ -8,6 +8,8 @@
 // 骨組み outer(Tooltip → reCAPTCHA)→ 段 session → 段 domain → 骨組み inner(画像ビューア → 入力部品 → 未保存の編集の守り
 // src/app/_layout/unsavedGuard/UnsavedGuardRoot.tsx)→ 段 project。並べ方: src/app/_layout/rootProviders.ts。設計: src/wiring/README.md
 
+// 共有の読みの決まりの表を lib/crud に渡す(読み込むだけ。この入口の後の cached は表を引ける。build の先描きの worker も通る)
+import "@/wiring/cacheRules";
 import type { ReactNode } from "react";
 
 import { TooltipProvider } from "@/components/Overlays/Tooltip";

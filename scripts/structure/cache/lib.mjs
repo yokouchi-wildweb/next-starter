@@ -1,5 +1,6 @@
 // scripts/structure/cache の本体: 全部の cache の宣言(登録の entity.json / entity.override.ts の cache、domain.json の cache.reads、D156)から、
-// 共有の読みの決まりの表 src/registry/cacheRuleRegistry.ts(型 = src/lib/cacheTags の CacheRuleTable)を作る。
+// 共有の読みの決まりの表 src/registry/cacheRuleRegistry.ts(型 = src/lib/cacheTags の CacheRuleTable)と、それを lib/crud に渡す結び目
+// src/wiring/cacheRules.ts を作る。
 // 宣言と世界の読みは scripts/structure/domain の domain/workspace.mjs(readCacheWorld)、検査は checks/cacheDeclarations.mjs・checks/cache.mjs、
 // 広げ方と決まりの形は spec/cache.mjs。入口: generate.mjs(書く)・check.mjs(書かずに食い違いを名指す)。規則: README.md
 
@@ -12,6 +13,8 @@ import { ruleOfDomainRead, ruleOfRegistration } from "../domain/spec/cache.mjs";
 
 /** 表の置き場(リポの根からの相対) */
 export const CACHE_RULE_REGISTRY_FILE = "src/registry/cacheRuleRegistry.ts";
+/** 表を lib/crud に渡す結び目(生成物なので手書きの結び目 apiRoute・cronRoute・AppProviders からも読める、D32) */
+export const CACHE_RULES_WIRING_FILE = "src/wiring/cacheRules.ts";
 /** 生成物の印(頭の行の始まり。前の形の <登録名>CachedReads.ts もこの印で見分けて消す) */
 export const GENERATED_MARK = "// 生成物・編集不可: pnpm generate cache が ";
 /** 前の形の生成物(登録ごとの包んだ読み、D156 で表に替えた)。印のある物は消す */
@@ -75,6 +78,26 @@ export function renderCacheRuleRegistry(table) {
   ].join("\n");
 }
 
+/** 結び目の本文(表に依らず決まった本文) */
+export function renderCacheRulesWiring() {
+  return [
+    `${GENERATED_MARK}${CACHE_RULE_REGISTRY_FILE} を lib/crud に渡す結び目として生成する`,
+    `// ${CACHE_RULES_WIRING_FILE}`,
+    "//",
+    "// 共有の読みの決まりの表を provideCacheRules で 1 回渡す(lib は登録表を import しない、D126 (3))。crud の cached は呼ばれた時に表を引き、",
+    "// 渡っていなければ直に読む。読み込むだけで渡す。読む入口(どれも process の中で読みより先に評価される):",
+    "// - src/instrumentation.ts(サーバーの起動)・src/wiring/AppProviders.tsx(root の枠 = 全部の画面、build の先描きも)・",
+    "//   src/wiring/apiRoute.ts(API の route)・src/wiring/cronRoute.ts(cron の route)・scripts/runner/task・seed(import())",
+    "// build の worker では instrumentation の register が走らないので、画面と route の結び目からも読む(注文 96 の写しで確かめた)",
+    "",
+    'import { provideCacheRules } from "@/lib/crud/server";',
+    'import { cacheRuleRegistry } from "@/registry/cacheRuleRegistry";',
+    "",
+    "provideCacheRules(cacheRuleRegistry);",
+    "",
+  ].join("\n");
+}
+
 /** 前の形の生成物(印のある <登録名>CachedReads.ts)の置き場 */
 function oldCachedReads(rootDir, rows) {
   const found = [];
@@ -93,14 +116,18 @@ function oldCachedReads(rootDir, rows) {
  * 書く物・消す物・問題を出す(何も書かない)
  * @param {string} rootDir
  * @param {object[]} [rows] ドメインの地区(既定は今の木)
- * @returns {{ problems: string[], write: { path: string, content: string } | null, removes: string[], declared: number }}
+ * @returns {{ problems: string[], writes: Array<{ path: string, content: string }>, removes: string[], declared: number }}
  */
 export function planCacheRules(rootDir, rows = readDomainRows(rootDir)) {
   const world = readCacheWorld(rootDir, rows);
   const { issues, declared } = cacheDeclarationIssues(world);
-  if (issues.length > 0) return { problems: issues, write: null, removes: [], declared: 0 };
+  if (issues.length > 0) return { problems: issues, writes: [], removes: [], declared: 0 };
   const content = renderCacheRuleRegistry(buildCacheRuleTable(world));
-  return { problems: [], write: { path: CACHE_RULE_REGISTRY_FILE, content }, removes: oldCachedReads(rootDir, rows), declared: declared.length };
+  const writes = [
+    { path: CACHE_RULE_REGISTRY_FILE, content },
+    { path: CACHE_RULES_WIRING_FILE, content: renderCacheRulesWiring() },
+  ];
+  return { problems: [], writes, removes: oldCachedReads(rootDir, rows), declared: declared.length };
 }
 
 /** 生成: 書いて消す。問題があれば何も書かない */
@@ -108,12 +135,13 @@ export function generateCacheRules(rootDir) {
   const plan = planCacheRules(rootDir);
   if (plan.problems.length > 0) return { ok: false, lines: [`cache: 問題 ${plan.problems.length} 件(何も書かない)`, ...plan.problems] };
   const lines = [];
-  const absolute = path.join(rootDir, plan.write.path);
-  const before = fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
-  if (before !== plan.write.content) {
+  for (const write of plan.writes) {
+    const absolute = path.join(rootDir, write.path);
+    const before = fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : null;
+    if (before === write.content) continue;
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    fs.writeFileSync(absolute, plan.write.content);
-    lines.push(`cache: ${before === null ? "作った" : "書き直した"} ${plan.write.path}`);
+    fs.writeFileSync(absolute, write.content);
+    lines.push(`cache: ${before === null ? "作った" : "書き直した"} ${write.path}`);
   }
   for (const rel of plan.removes) {
     fs.rmSync(path.join(rootDir, rel));
@@ -128,9 +156,11 @@ export function checkCacheRules(rootDir) {
   const plan = planCacheRules(rootDir);
   if (plan.problems.length > 0) return { ok: false, lines: [`cache: 問題 ${plan.problems.length} 件`, ...plan.problems] };
   const drift = [];
-  const absolute = path.join(rootDir, plan.write.path);
-  if (!fs.existsSync(absolute)) drift.push(`無い: ${plan.write.path}`);
-  else if (fs.readFileSync(absolute, "utf8") !== plan.write.content) drift.push(`宣言と違う: ${plan.write.path}`);
+  for (const write of plan.writes) {
+    const absolute = path.join(rootDir, write.path);
+    if (!fs.existsSync(absolute)) drift.push(`無い: ${write.path}`);
+    else if (fs.readFileSync(absolute, "utf8") !== write.content) drift.push(`宣言と違う: ${write.path}`);
+  }
   for (const rel of plan.removes) drift.push(`前の形の生成物が残っている: ${rel}`);
   if (drift.length > 0) return { ok: false, lines: [`cache: 生成物が宣言と食い違う ${drift.length} 件(pnpm generate cache)`, ...drift] };
   return { ok: true, lines: [`cache: 宣言 ${plan.declared} 件、表は宣言どおり`] };

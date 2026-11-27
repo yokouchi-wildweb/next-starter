@@ -244,6 +244,7 @@ generated src/registry/adminDomains.ts  # 生成器 registry の出力
 generated src/registry/messageRegistry.ts  # 生成器 registry の出力
 generated src/registry/recordTargetRegistry.ts  # 生成器 registry の出力
 generated src/registry/cacheRuleRegistry.ts  # 生成器 cache の出力
+generated src/wiring/cacheRules.ts  # 生成器 cache の出力
 generated src/domains/core/*/entities/display.ts  # 生成器 registry の出力
 generated src/domains/*/entities/display.ts  # 生成器 registry の出力
 generated src/domains/core/*/entities/drizzle.ts  # 生成器 registry の出力

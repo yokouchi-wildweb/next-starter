@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { CACHE_RULE_REGISTRY_FILE, buildCacheRuleTable, checkCacheRules, generateCacheRules, planCacheRules, renderCacheRuleRegistry } from "./lib.mjs";
+import { CACHE_RULE_REGISTRY_FILE, CACHE_RULES_WIRING_FILE, buildCacheRuleTable, checkCacheRules, generateCacheRules, planCacheRules, renderCacheRuleRegistry } from "./lib.mjs";
 import { readCacheWorld } from "../domain/domain/workspace.mjs";
 import { buildCacheTagsOption } from "../domain/render/serverServices/templateTweaks.mjs";
 
@@ -92,7 +92,8 @@ test("plan: 表を書き、前の形の印のある <登録名>CachedReads.ts �
   withTree(tree, rows, (root) => {
     const plan = planCacheRules(root, rows);
     assert.deepEqual(plan.problems, []);
-    assert.equal(plan.write.path, CACHE_RULE_REGISTRY_FILE);
+    assert.deepEqual(plan.writes.map((write) => write.path), [CACHE_RULE_REGISTRY_FILE, CACHE_RULES_WIRING_FILE]);
+    assert.match(plan.writes[1].content, /^\/\/ 生成物・編集不可: pnpm generate cache が [\s\S]*provideCacheRules\(cacheRuleRegistry\);\n$/);
     assert.deepEqual(plan.removes, [path.join("src/domains/post", "services", "server", "postCachedReads.ts")]);
     assert.equal(plan.declared, 6);
     fs.rmSync(path.join(root, plan.removes[0]));
@@ -109,7 +110,7 @@ test("問題: 宣言の誤り・前の形の鍵・廃止した cache.json は何
     assert.match(text, /\[post\] cache: 鍵 mode は使えない/);
     assert.match(text, /\[post\] cache: 鍵 readsDomains は使えない/);
     assert.match(text, /\[feed\] src\/domains\/feed\/cache\.json は廃止\(D353\)/);
-    assert.equal(plan.write, null);
+    assert.deepEqual(plan.writes, []);
   });
 });
 

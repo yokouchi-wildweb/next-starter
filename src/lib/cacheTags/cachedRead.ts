@@ -194,10 +194,28 @@ export function createCachedReadEngine(deps: EngineDeps = {}): CachedReadEngine 
   return engine;
 }
 
+/** 寿命を cacheLife に渡す(preset は名前ごとに別の重なりなので和の型のままでは渡せない) */
+function applyLife(life: CacheRuleLife): void {
+  switch (life) {
+    case "minutes":
+      return cacheLife("minutes");
+    case "hours":
+      return cacheLife("hours");
+    case "days":
+      return cacheLife("days");
+    case "weeks":
+      return cacheLife("weeks");
+    case "max":
+      return cacheLife("max");
+    default:
+      return cacheLife(life);
+  }
+}
+
 /** 既定の芯の置き場の体: 共有の置き場(next.config の cacheHandlers の remote)。鍵 = この関数 + 名前・寿命・キャッシュタグ・鍵の文字列 */
 async function remoteRead(name: string, life: CacheRuleLife, tags: string[], key: string): Promise<unknown> {
   "use cache: remote";
-  cacheLife(life);
+  applyLife(life);
   if (tags.length > 0) cacheTag(...tags);
   return defaultEngine.run(name, key, tags);
 }

@@ -6,6 +6,8 @@
 // （@/lib/routeFactory の値 import は wiring だけ）。利用者・端末・カテゴリの具体の型は一覧の <点>Map の型から取り出す(ドメインを読まない、D22)。
 // 設計: src/wiring/README.md, src/lib/routeFactory/README.md
 
+// 共有の読みの決まりの表を lib/crud に渡す(読み込むだけ。この入口の後の cached は表を引ける。build の先描きの worker も通る)
+import "@/wiring/cacheRules";
 import { gate } from "@/featureGate";
 import { createRouteFactories } from "@/lib/routeFactory";
 import { serverErrorReport } from "@/wiring/serverErrorReport";

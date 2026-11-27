@@ -6,6 +6,8 @@
 // タスクの住所 /api/cron/<name> が門番で閉じていれば（task が読むドメインのどれかが閉、生成一覧の cronTasks。規則の手書きの住所も）、本体を呼ばずに skipped（reason "closed"）を返す。
 // 設計: src/wiring/README.md, src/lib/cron/README.md
 
+// 共有の読みの決まりの表を lib/crud に渡す(読み込むだけ。この入口の後の cached は表を引ける。build の先描きの worker も通る)
+import "@/wiring/cacheRules";
 import { gate } from "@/featureGate";
 import { createCronTaskRoute as createGenericCronTaskRoute } from "@/lib/cron";
 import type { CreateCronRouteDeps, CronTaskDefinition, CronTaskResult } from "@/lib/cron";
