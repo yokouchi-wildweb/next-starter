@@ -1,6 +1,6 @@
 // scripts/structure/domain/check.mjs — 段階の入口(pnpm check domain [-- <引数>]): ドメインの宣言の検査(何も書かない)
 //   引数なし: 全ドメインの生成の --dry-run(登録の entity.json の検査。段階 forge:pre・ship・名前で呼んだ時)と、
-//             全ドメインの cache の宣言の検査(checks/cacheDeclarations.mjs。generate: false・domain.json の無いドメインも)。
+//             全ドメインの cache の宣言の検査(checks/cacheDeclarations.mjs。登録の cache と domain.json の cache.reads、generate: false も)。
 //             ドメインの一覧は地区の地図 src/registry/district-map.jsonl(pnpm check district-map が照らす)
 //   --compare [<引数>]   = fork が generate を決めるための比較(compare.mjs、読むだけ)
 //   --parity <ref> [<引数>] = 生成器の前後比較(tests/parity.mjs。生成器を触ったら回す)
@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cacheDeclarationIssues } from "./checks/cacheDeclarations.mjs";
-import { readCacheDeclarations, readDomainRows } from "./domain/workspace.mjs";
+import { readCacheWorld } from "./domain/workspace.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2).filter((a) => a !== "--");
@@ -29,12 +29,11 @@ for (const argv of steps) {
   }
 }
 if (cacheCheck && !process.exitCode) {
-  const rows = readDomainRows(join(here, "../../.."));
-  const { issues, declared } = cacheDeclarationIssues(readCacheDeclarations(join(here, "../../.."), rows), rows.map((row) => row.name));
+  const { issues, declared } = cacheDeclarationIssues(readCacheWorld(join(here, "../../..")));
   if (issues.length > 0) {
     console.error(`cache の宣言: 問題 ${issues.length} 件\n${issues.join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log(`cache の宣言: ${declared.length} 登録(問題なし)`);
+    console.log(`cache の宣言: ${declared.length} 件(登録の標準の読み・ドメインの手書きの読み、問題なし)`);
   }
 }

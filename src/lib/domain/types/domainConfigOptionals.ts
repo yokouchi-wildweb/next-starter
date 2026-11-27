@@ -69,12 +69,9 @@ export type DomainConfigOptionals = {
   // JSON インポートの型推論（string）と相性を保つため緩い型で宣言する。厳密な型は ./cache の DomainCacheDeclaration、
   // 形と上限の検査は scripts/structure/domain/checks/cache.mjs（pnpm check domain）
   cache?: {
-    mode?: string;
+    kind?: string;
     life?: string | { stale?: number; revalidate?: number; expire?: number };
-    get?: boolean;
-    list?: { limit?: number };
-    reads?: Array<{ name?: string; where?: unknown; orderBy?: unknown; limit?: number; mode?: string; life?: unknown }>;
-    readsDomains?: string[];
+    readsFrom?: string[];
   };
   // false = 手で管理し pnpm generate domain は何も書かない（省略 = true）。生成器だけが読む
   generate?: boolean;

@@ -1,7 +1,7 @@
 // 生成器が宣言から取り出す物の決まり(純粋: ファイルを読まない。読むのは ./workspace.mjs)。
 // - configOfDeclaration: ドメインの主の登録(登録名 = ドメイン名、表 1 つのドメイン)の entity.json
 // - registrationConfigOf / generatedRegistrationsOf: 登録ごとの一式(D336)の config と、生成する登録の並び(主が先、あとはフォルダの順)
-// - cacheDeclarationsOf: 共有の読みのキャッシュの宣言(登録ごとの entity.json の "cache"、fork の上書き entity.override.ts の cache、D353)
+// - cacheDeclarationsOf: 共有の読みのキャッシュの宣言(登録ごとの entity.json の "cache"、fork の上書き entity.override.ts の cache、domain.json の cache.reads、D353・D156)
 
 import ts from "typescript";
 
@@ -75,16 +75,19 @@ export function overrideCacheOf(text) {
 }
 
 /**
- * 1 ドメインの cache の宣言(D353): 読みの持ち主の宣言に置く = 登録ごとの entities/<登録名>/entity.json の "cache"(主でない登録も、
- * ドメインの既定を継がない)。fork の上書き entity.override.ts の cache はその登録の cache を丸ごと差し替える。cache.json は廃止(あれば止める)
+ * 1 ドメインの cache の宣言(D353・D156): 読みの持ち主の宣言に置く = 登録の標準の読みは登録ごとの entities/<登録名>/entity.json の "cache"
+ * (主でない登録も、ドメインの既定を継がない。fork の上書き entity.override.ts の cache はその登録の cache を丸ごと差し替える)、
+ * ドメインの手書きの読みは domain.json の "cache"(cache.reads)。cache.json は廃止(あれば止める)
  * @param {{ row: { name: string, dir: string }, declaration: object | null, hasCacheFile: boolean, readOverride: (registration: { dir: string }) => string | null }} input
  *   declaration = readDomain の結果(宣言の無いドメインは null)、readOverride = 登録の entity.override.ts の本文(無ければ null)
  * @returns {Array<{ row: object, registration: string | null, config: object | null, cache: object | null, source: string | null, problem: string | null }>}
+ *   registration = null の行はドメイン(domain.json の cache か cache.json の問題)
  */
 export function cacheDeclarationsOf({ row, declaration, hasCacheFile, readOverride = () => null }) {
   const found = [];
   const none = { row, registration: null, config: null, cache: null, source: null };
-  if (hasCacheFile) found.push({ ...none, problem: `${row.dir}/${ABOLISHED_CACHE_FILE} は廃止(D353): 包む読みは登録の ${ENTITIES_DIR}/<登録名>/${ENTITY_DECLARATION_FILE} の "cache" に書き、${ABOLISHED_CACHE_FILE} を消す` });
+  if (hasCacheFile) found.push({ ...none, problem: `${row.dir}/${ABOLISHED_CACHE_FILE} は廃止(D353): 登録の標準の読みは ${ENTITIES_DIR}/<登録名>/${ENTITY_DECLARATION_FILE} の "cache"、手書きの読みは domain.json の "cache.reads" に書き、${ABOLISHED_CACHE_FILE} を消す` });
+  if (declaration?.domain && declaration.domain.cache !== undefined) found.push({ ...none, cache: declaration.domain.cache, source: `${row.dir}/domain.json`, problem: null });
   for (const registration of declaration?.registrations ?? []) {
     const config = registration.entity;
     if (!config) continue;

@@ -1,5 +1,5 @@
 // scripts/structure/domain/tests/cache.test.mjs
-// ドメインの宣言 cache の検査(checks/cache.mjs・checks/cacheDeclarations.mjs)と正規化(spec/cache.mjs)の契約テスト。
+// 共有の読みの宣言 cache の検査(checks/cache.mjs・checks/cacheDeclarations.mjs)と広げ方・寿命の上限の読み(spec/cache.mjs)の契約テスト(D126・D155・D156)。
 // 実行: pnpm test scripts/structure/domain/tests/cache.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,158 +7,136 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { cacheIssues } from "../checks/cache.mjs";
+import { domainCacheIssues, registrationCacheIssues } from "../checks/cache.mjs";
 import { cacheDeclarationIssues } from "../checks/cacheDeclarations.mjs";
-import { readCacheDeclarations } from "../domain/workspace.mjs";
-import { normalizeCacheDeclaration } from "../spec/cache.mjs";
+import { readCacheWorld } from "../domain/workspace.mjs";
+import { CACHE_MAX_LIFE_SECONDS_DEFAULT, expandReadsFrom, parseCacheLifeCap, ruleOfDomainRead, ruleOfRegistration } from "../spec/cache.mjs";
 import { writeDeclaration } from "./helpers.mjs";
 
-const config = {
-  singular: "post",
-  dbEngine: "Neon",
-  useCreatedAt: true,
-  useUpdatedAt: true,
-  fields: [{ name: "title" }, { name: "is_published" }],
-  relations: [{ domain: "user", fieldName: "author_id", relationType: "belongsTo" }],
-};
-const domains = new Set(["post", "user", "tag"]);
-const check = (cache, extra = {}) => cacheIssues(cache, { domain: "post", domains, config, ...extra });
+const config = { singular: "post", dbEngine: "Neon", fields: [{ name: "title" }] };
+// 世界: post(post・postComment)・user(user)・tag(tag)・note(表の登録の無いドメイン)
+const registrationsByDomain = new Map([
+  ["post", ["post", "postComment"]],
+  ["user", ["user"]],
+  ["tag", ["tag"]],
+  ["note", []],
+]);
+const registrationNames = new Set(["post", "postComment", "user", "tag"]);
+const world = { maxLifeSeconds: CACHE_MAX_LIFE_SECONDS_DEFAULT, registrationsByDomain, registrationNames };
+const checkRegistration = (cache, extra = {}) => registrationCacheIssues(cache, { registration: "postComment", config, ...world, ...extra });
+const checkDomain = (cache, extra = {}) => domainCacheIssues(cache, { domain: "post", ...world, ...extra });
 
-const good = {
-  mode: "tagged",
-  life: "days",
-  list: { limit: 100 },
-  reads: [
-    {
-      name: "published",
-      where: { and: [{ field: "isPublished", op: "eq", value: true }, { field: "authorId", op: "isNotNull" }] },
-      orderBy: [["createdAt", "DESC"]],
-      limit: 20,
-    },
-  ],
-  readsDomains: ["user"],
-};
-
-test("正しい宣言は問題 0(preset・秒の寿命・ttl の短い寿命)", () => {
-  assert.deepEqual(check(good), []);
-  assert.deepEqual(check({ mode: "tagged", life: { stale: 60, revalidate: 300, expire: 86400 } }), []);
-  assert.deepEqual(check({ mode: "ttl", life: "minutes", get: false }), []);
-  assert.match(check({ mode: "ttl", life: "seconds" }).join("\n"), /"seconds" は書けません/);
+test("登録の cache: kind・life・readsFrom だけ、正しい形は問題 0", () => {
+  assert.deepEqual(checkRegistration({ kind: "tagged", life: "hours", readsFrom: ["user"] }), []);
+  assert.deepEqual(checkRegistration({ kind: "ttl", life: { revalidate: 60, expire: 600 } }), []);
+  const issues = checkRegistration({ kind: "eager", life: "hours", extra: 1 }).join("\n");
+  assert.match(issues, /cache\.kind は tagged \/ ttl/);
+  assert.match(issues, /知らない鍵 extra/);
+  assert.match(checkRegistration({ kind: "tagged", life: "hours" }, { config: { ...config, dbEngine: "Firestore" } }).join("\n"), /Neon の登録だけ/);
 });
 
-test("寿命: 書かない・default・知らない preset・expire なし・順の逆・上限超えは止める", () => {
-  assert.match(check({ mode: "tagged" }).join("\n"), /life を書いて/);
-  assert.match(check({ mode: "tagged", life: "default" }).join("\n"), /"default" は書けません/);
-  assert.match(check({ mode: "tagged", life: "forever" }).join("\n"), /preset にありません/);
-  assert.match(check({ mode: "tagged", life: { revalidate: 60 } }).join("\n"), /expire を書いて/);
-  assert.match(check({ mode: "tagged", life: { stale: 600, expire: 60 } }).join("\n"), /stale ≤ revalidate ≤ expire/);
-  assert.match(check({ mode: "tagged", life: "max" }).join("\n"), /tagged の上限 2592000 秒/);
-  assert.deepEqual(check({ mode: "tagged", life: "weeks" }), []);
-  assert.match(check({ mode: "ttl", life: "hours" }).join("\n"), /ttl の上限 3600 秒/);
-  assert.match(check({ mode: "ttl", life: "days", reads: [{ name: "a", limit: 1, life: "minutes" }] }).join("\n"), /cache\.life の寿命/);
-  assert.deepEqual(check({ mode: "tagged", life: "days", reads: [{ name: "a", limit: 1, mode: "ttl", life: "minutes" }] }), []);
-  assert.match(check({ mode: "tagged", life: "days", reads: [{ name: "a", limit: 1, mode: "ttl" }] }).join("\n"), /cache\.reads\[0\]\.life の寿命 604800 秒は ttl の上限/);
+test("前の形の鍵(mode・readsDomains・get・list・reads)は直し方を言って止める", () => {
+  const issues = checkRegistration({ mode: "tagged", life: "hours", readsDomains: ["user"], get: false, list: { limit: 10 }, reads: [] }).join("\n");
+  assert.match(issues, /鍵 mode は使えない: kind に名前が替わった/);
+  assert.match(issues, /鍵 readsDomains は使えない: readsFrom に名前が替わった/);
+  assert.match(issues, /鍵 get は使えない/);
+  assert.match(issues, /鍵 list は使えない/);
+  assert.match(issues, /鍵 reads は使えない: 手書きの読みは domain\.json の cache\.reads/);
 });
 
-test("キー・mode・get・list・limit の誤りは止める", () => {
-  const issues = check({ mode: "fresh", life: "days", get: "yes", list: { limit: 0, size: 1 }, ttl: 5 }).join("\n");
-  assert.match(issues, /知らないキー ttl/);
-  assert.match(issues, /cache\.mode は tagged \/ ttl/);
-  assert.match(issues, /cache\.get は true か false/);
-  assert.match(issues, /cache\.list: 知らないキー size/);
-  assert.match(issues, /cache\.list\.limit は 1〜1000/);
-  assert.match(check({ mode: "tagged", life: "days", list: { limit: 1001 } }).join("\n"), /1〜1000/);
+test("寿命: 必ず有限、上限は config の 1 つの値(既定 1 日)を tagged・ttl の両方に当てる", () => {
+  assert.match(checkRegistration({ kind: "tagged", life: "default" }).join("\n"), /"default" は書けません/);
+  assert.match(checkRegistration({ kind: "tagged", life: "seconds" }).join("\n"), /"seconds" は書けません/);
+  assert.match(checkRegistration({ kind: "tagged" }).join("\n"), /cache\.life を書いてください/);
+  // "hours" = 1 日 = 既定の上限ちょうど、"days" = 7 日は超える(tagged も ttl も)
+  assert.deepEqual(checkRegistration({ kind: "ttl", life: "hours" }), []);
+  assert.match(checkRegistration({ kind: "tagged", life: "days" }).join("\n"), /寿命 604800 秒は上限 86400 秒を超えます/);
+  assert.match(checkRegistration({ kind: "ttl", life: "days" }).join("\n"), /上限 86400 秒を超えます/);
+  // fork が上限を上げれば通る
+  assert.deepEqual(checkRegistration({ kind: "tagged", life: "days" }, { maxLifeSeconds: 7 * 24 * 60 * 60 }), []);
+  assert.match(checkRegistration({ kind: "tagged", life: { revalidate: 600, stale: 900, expire: 60 } }).join("\n"), /stale ≤ revalidate ≤ expire/);
 });
 
-test("名前付きの読み: 名前・予約語・重複・引数のキー・where・orderBy・列", () => {
-  const issues = check({
-    mode: "tagged",
-    life: "days",
-    reads: [
-      { name: "Bad-name", limit: 1 },
-      { name: "get", limit: 1 },
-      { name: "a", limit: 1 },
-      { name: "a", limit: 1, args: ["slug"] },
-      { name: "b", limit: 1, where: { field: "missing", op: "eq", value: 1 } },
-      { name: "c", limit: 1, where: { field: "title", op: "regex", value: "x" } },
-      { name: "d", limit: 1, where: { field: "title", op: "eq" } },
-      { name: "e", limit: 1, where: { and: [] } },
-      { name: "f", limit: 1, orderBy: [["title", "UP"]] },
-      { name: "g", limit: 1, orderBy: [["nope", "ASC", "MIDDLE"]] },
-      { name: "h" },
-    ],
-  }).join("\n");
-  assert.match(issues, /reads\[0\]\.name は小文字で始まる/);
-  assert.match(issues, /reads\[1\]\.name の get は使えません/);
-  assert.match(issues, /reads\[3\]\.name の a が重なって/);
-  assert.match(issues, /reads\[3\]: 知らないキー args/);
-  assert.match(issues, /reads\[4\]\.where\.field の "missing" が列にありません/);
-  assert.match(issues, /reads\[5\]\.where\.op の "regex"/);
-  assert.match(issues, /reads\[6\]\.where\.value を書いて/);
-  assert.match(issues, /reads\[7\]\.where\.and は条件の空でない配列/);
-  assert.match(issues, /reads\[8\]\.orderBy\[0\] の向き/);
-  assert.match(issues, /reads\[9\]\.orderBy\[0\] の "nope" が列にありません/);
-  assert.match(issues, /reads\[9\]\.orderBy\[0\] の 3 つ目/);
-  assert.match(issues, /reads\[10\]\.limit は 1〜1000/);
+test("寿命の上限の読み: 設定の値のファイルの maxLifeSeconds(無ければ既定 1 日)、リテラルでない・正の整数でない値は問題", () => {
+  assert.deepEqual(parseCacheLifeCap(null), { maxLifeSeconds: 86400 });
+  assert.deepEqual(parseCacheLifeCap('import type { CacheTagsOverride } from "@/lib/cacheTags";\n\nexport default {} satisfies CacheTagsOverride;\n'), { maxLifeSeconds: 86400 });
+  assert.deepEqual(parseCacheLifeCap("export default { maxLifeSeconds: 3600 } satisfies CacheTagsOverride;\n"), { maxLifeSeconds: 3600 });
+  assert.match(parseCacheLifeCap("export default { maxLifeSeconds: HOURS } satisfies X;\n").problem, /maxLifeSeconds/);
+  assert.match(parseCacheLifeCap("export default { maxLifeSeconds: 0 };\n").problem, /正の整数/);
 });
 
-test("列を知らない宣言(config を渡さない)は where・orderBy の形だけを見る", () => {
-  const cache = { mode: "tagged", life: "days", reads: [{ name: "a", limit: 5, where: { field: "anything", op: "eq", value: 1 }, orderBy: [["whatever", "ASC"]] }] };
-  assert.deepEqual(cacheIssues(cache, { domain: "post", domains }), []);
+test("readsFrom: ドメイン名は全部の登録に広げ、登録名はその登録、知らない名前・表の無いドメイン・重なり・自分の登録は止める", () => {
+  assert.deepEqual(expandReadsFrom(["post", "user"], registrationsByDomain, registrationNames), { registrations: ["post", "postComment", "user"], unknown: [] });
+  assert.deepEqual(expandReadsFrom(["postComment", "ghost"], registrationsByDomain, registrationNames), { registrations: ["postComment"], unknown: ["ghost"] });
+  const issues = checkRegistration({ kind: "tagged", life: "hours", readsFrom: ["ghost", "note", "user", "user", "postComment"] }).join("\n");
+  assert.match(issues, /readsFrom の ghost はドメインにも登録にもありません/);
+  assert.match(issues, /readsFrom の note は表の登録の無いドメイン/);
+  assert.match(issues, /readsFrom の user が重なっています/);
+  assert.match(issues, /readsFrom に自分\(postComment\)は書けません/);
+  // 自分と同じ名前のドメインは書ける(兄弟の登録へ広がる、自分は先頭に 1 つ)
+  assert.deepEqual(ruleOfRegistration("post", { kind: "tagged", life: "hours", readsFrom: ["post", "user"] }, registrationsByDomain, registrationNames), {
+    kind: "tagged",
+    life: "hours",
+    tags: ["post", "postComment", "user"],
+  });
+  assert.deepEqual(ruleOfRegistration("tag", { kind: "ttl", life: "minutes", readsFrom: ["user"] }, registrationsByDomain, registrationNames).tags, [], "ttl はキャッシュタグを持たない");
 });
 
-test("readsDomains: 自分・重複・地図に無い名前、dbEngine は Neon だけ", () => {
-  const issues = check({ mode: "tagged", life: "days", readsDomains: ["post", "user", "user", "ghost"] }).join("\n");
-  assert.match(issues, /自分\(post\)は書けません/);
-  assert.match(issues, /readsDomains の user が重なって/);
-  assert.match(issues, /ghost は地区の地図のドメインにありません/);
-  assert.match(check({ mode: "tagged", life: "days" }, { config: { ...config, dbEngine: "Firestore" } }).join("\n"), /Neon のドメインだけ/);
+test("128: 広げた後の 1 つの読みのキャッシュタグが上限を超えると止める(get は自分の分が 2 つ)", () => {
+  const many = Array.from({ length: 127 }, (_, i) => `r${i}`);
+  const big = { ...world, registrationsByDomain: new Map([...registrationsByDomain, ["big", many]]), registrationNames: new Set([...registrationNames, ...many]) };
+  // 自分 + 127 = 128 の登録 → キャッシュタグ 129
+  assert.match(registrationCacheIssues({ kind: "tagged", life: "hours", readsFrom: ["big"] }, { registration: "tag", config, ...big }).join("\n"), /キャッシュタグが 129 個で上限 128 を超えます/);
+  assert.deepEqual(registrationCacheIssues({ kind: "tagged", life: "hours", readsFrom: many.slice(0, 126) }, { registration: "tag", config, ...big }), []);
 });
 
-test("正規化: get の既定 true、list・reads・readsDomains の既定、reads は頭の mode・life を継ぐ", () => {
-  assert.deepEqual(normalizeCacheDeclaration({ mode: "ttl", life: "minutes" }), { mode: "ttl", life: "minutes", get: true, list: null, reads: [], readsDomains: [] });
-  const normalized = normalizeCacheDeclaration(good);
-  assert.equal(normalized.get, true);
-  assert.deepEqual(normalized.list, { limit: 100 });
-  assert.deepEqual(normalized.reads[0], { name: "published", where: good.reads[0].where, orderBy: [["createdAt", "DESC"]], limit: 20, mode: "tagged", life: "days" });
-  assert.deepEqual(normalizeCacheDeclaration({ mode: "tagged", life: "days", get: false, reads: [{ name: "a", limit: 3, mode: "ttl", life: "seconds" }] }).reads[0], { name: "a", where: null, orderBy: null, limit: 3, mode: "ttl", life: "seconds" });
+test("domain.json の cache.reads: 読みごとに kind・life(ドメインの既定は無い)、名前の形、既定 = 自分のドメインの全部の登録", () => {
+  assert.deepEqual(checkDomain({ reads: { ranking: { kind: "tagged", life: "hours", readsFrom: ["user"] }, recent: { kind: "ttl", life: "minutes" } } }), []);
+  const issues = checkDomain({ kind: "tagged", reads: { Bad: { kind: "tagged", life: "hours" }, noKind: { life: "hours" }, old: { name: "x", limit: 3, kind: "tagged", life: "hours" } } }).join("\n");
+  assert.match(issues, /cache: 知らない鍵 kind/, "ドメイン全体の既定は書けない");
+  assert.match(issues, /cache\.reads\.Bad: 名前は小文字で始まる英数字/);
+  assert.match(issues, /cache\.reads\.noKind\.kind は tagged \/ ttl にしてください\(ドメインの既定は無い/);
+  assert.match(issues, /cache\.reads\.old: 知らない鍵 name/);
+  assert.match(checkDomain({ reads: [{ name: "published", limit: 3 }] }).join("\n"), /配列の名前付きの読みは無くなった/);
+  assert.deepEqual(ruleOfDomainRead("post", { kind: "tagged", life: "hours", readsFrom: ["tag"] }, registrationsByDomain, registrationNames).tags, ["post", "postComment", "tag"]);
+  // 表の登録の無いドメインの tagged の読みは、readsFrom が無ければ広げた後 0 で止める
+  assert.match(domainCacheIssues({ reads: { feed: { kind: "tagged", life: "hours" } } }, { domain: "note", ...world }).join("\n"), /広げた後のキャッシュタグが 0/);
+  assert.deepEqual(domainCacheIssues({ reads: { feed: { kind: "tagged", life: "hours", readsFrom: ["post"] } } }, { domain: "note", ...world }), []);
+  assert.deepEqual(domainCacheIssues({ reads: { feed: { kind: "ttl", life: "minutes" } } }, { domain: "note", ...world }), []);
 });
 
-test("全ての登録の検査(D353): 主の登録・主でない登録の entity.json の cache、fork の上書きの cache、廃止した cache.json は止める", () => {
+test("全部の宣言の検査: 主・主でない登録の entity.json、fork の上書き、domain.json の cache.reads、廃止した cache.json、設定の上限", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cache-decl-"));
   try {
     const write = (rel, value) => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), typeof value === "string" ? value : JSON.stringify(value));
     };
-    writeDeclaration(root, "post", { ...config, generate: false, cache: { mode: "tagged", life: "days", readsDomains: ["user"] } });
-    // 主でない登録も自分の entity.json に(ドメインの既定を継がない)
-    write("src/domains/post/entities/postComment/entity.json", { ...config, singular: "post_comment", cache: { mode: "ttl", life: "minutes" } });
+    writeDeclaration(root, "post", { ...config, generate: false, cache: { kind: "tagged", life: "hours", readsFrom: ["user"] } });
+    write("src/domains/post/domain.json", { domainConfigVersion: "2.0", cache: { reads: { ranking: { kind: "tagged", life: "hours" } } } });
+    write("src/domains/post/entities/postComment/entity.json", { ...config, singular: "post_comment", cache: { kind: "ttl", life: "minutes" } });
     write("src/domains/post/entities/postDraft/entity.json", { ...config, singular: "post_draft" });
-    // fork の上書き: entity.override.ts の cache が丸ごと差し替える(誤りは上書きの値で見る)
-    writeDeclaration(root, "tag", { ...config, singular: "tag", cache: { mode: "tagged", life: "days" } });
-    write("src/domains/tag/entities/tag/entity.override.ts", 'export const entityOverride = { cache: { mode: "tagged", life: "default" } };\n');
+    writeDeclaration(root, "user", { ...config, singular: "user" });
+    writeDeclaration(root, "tag", { ...config, singular: "tag", cache: { kind: "tagged", life: "hours" } });
+    write("src/domains/tag/entities/tag/entity.override.ts", 'export const entityOverride = { cache: { kind: "tagged", life: "default" } };\n');
     writeDeclaration(root, "plain", config);
-    write("src/domains/plain/cache.json", { mode: "tagged", life: "days" });
-    const rows = [
-      { kind: "domains", name: "post", dir: "src/domains/post", domainJson: true },
-      { kind: "domains", name: "user", dir: "src/domains/core/user", domainJson: false },
-      { kind: "domains", name: "tag", dir: "src/domains/tag", domainJson: true },
-      { kind: "domains", name: "plain", dir: "src/domains/plain", domainJson: true },
-    ];
-    const { issues, declared } = cacheDeclarationIssues(readCacheDeclarations(root, rows), rows.map((row) => row.name));
-    assert.deepEqual(declared, ["post", "postComment", "tag"]);
+    write("src/domains/plain/cache.json", { kind: "tagged", life: "hours" });
+    const rows = ["post", "user", "tag", "plain"].map((name) => ({ kind: "domains", name, dir: `src/domains/${name}`, domainJson: true }));
+    const read = readCacheWorld(root, rows);
+    assert.deepEqual(read.registrationsByDomain.get("post"), ["post", "postComment", "postDraft"]);
+    assert.deepEqual(read.lifeCap, { maxLifeSeconds: 86400 });
+    const { issues, declared } = cacheDeclarationIssues(read);
+    assert.deepEqual(declared.sort(), ["post", "post.ranking", "postComment", "tag"]);
     const text = issues.join("\n");
     assert.match(text, /\[tag\] cache\.life に "default" は書けません/, "上書きの cache で見る");
     assert.match(text, /\[plain\] src\/domains\/plain\/cache\.json は廃止\(D353\)/);
-    assert.equal(issues.length, 2);
+    assert.equal(issues.length, 2, text);
+    // 設定の上限を下げると、上限を超えた宣言を名指す
+    write("src/config/lib/cacheTags.config.ts", "export default { maxLifeSeconds: 3600 } satisfies CacheTagsOverride;\n");
+    assert.match(cacheDeclarationIssues(readCacheWorld(root, rows)).issues.join("\n"), /\[post\] cache\.life の寿命 86400 秒は上限 3600 秒を超えます/);
+    write("src/config/lib/cacheTags.config.ts", "export default { maxLifeSeconds: 1.5 };\n");
+    assert.match(cacheDeclarationIssues(readCacheWorld(root, rows)).issues.join("\n"), /maxLifeSeconds は正の整数/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-});
-
-test("readsDomains: 100 個を超えると止める(1 項目のキャッシュタグは 128 まで)", () => {
-  const many = Array.from({ length: 101 }, (_, i) => `d${i}`);
-  assert.match(cacheIssues({ mode: "tagged", life: "days", readsDomains: many }, { domain: "post", config }).join("\n"), /100 個まで/);
-  assert.doesNotMatch(cacheIssues({ mode: "tagged", life: "days", readsDomains: many.slice(0, 100) }, { domain: "post", config }).join("\n"), /100 個まで/);
 });

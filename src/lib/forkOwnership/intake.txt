@@ -243,6 +243,7 @@ generated src/registry/domainConfigRegistry.ts  # 生成器 registry の出力
 generated src/registry/adminDomains.ts  # 生成器 registry の出力
 generated src/registry/messageRegistry.ts  # 生成器 registry の出力
 generated src/registry/recordTargetRegistry.ts  # 生成器 registry の出力
+generated src/registry/cacheRuleRegistry.ts  # 生成器 cache の出力
 generated src/domains/core/*/entities/display.ts  # 生成器 registry の出力
 generated src/domains/*/entities/display.ts  # 生成器 registry の出力
 generated src/domains/core/*/entities/drizzle.ts  # 生成器 registry の出力
@@ -273,8 +274,6 @@ generated src/styles/core/gradient.css  # 生成器 styles の出力
 generated src/styles/gradient.css  # 生成器 styles の出力
 generated src/styles/z-layer.css  # 生成器 styles の出力
 generated src/lib/zLayer/generated/ownLayers.ts  # 生成器 styles の出力
-generated src/domains/core/*/services/server/*CachedReads.ts  # 生成器 cache の出力
-generated src/domains/*/services/server/*CachedReads.ts  # 生成器 cache の出力
 # === AUTO-GENERATED intake END ===
 
 # 登録(fork entries の対の中だけ)

@@ -4,6 +4,7 @@
     "./server": "./server.ts"
   },
   "libs": [
+    "defineConfig",
     "errors"
   ]
 }

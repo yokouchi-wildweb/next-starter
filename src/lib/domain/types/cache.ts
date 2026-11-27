@@ -1,23 +1,14 @@
 // src/lib/domain/types/cache.ts
-// 登録の宣言 cache(登録の entity.json の "cache"、fork は entity.override.ts の cache、D353)の型。
-// 語彙・上限・正規化の正: scripts/structure/domain/spec/cache.mjs、検査: scripts/structure/domain/checks/cache.mjs。
-// 規則: src/domains/README.md「cache(共有の読みのキャッシュの宣言)」
+// 共有の読みの宣言 cache の型(D126・D155・D156)。置き場は読みの持ち主の宣言:
+// - 登録の標準の読み(get・list・search・count)= entities/<登録名>/entity.json の "cache"(fork は entity.override.ts の cache で丸ごと差し替える)
+// - ドメインの手書きの読み(cached.define)= domain.json の "cache": { reads: { <名>: … } }
+// 語彙・上限・広げ方の正: scripts/structure/domain/spec/cache.mjs、検査: scripts/structure/domain/checks/cache.mjs、
+// 生成器が全部の宣言から書く表の型: @/lib/cacheTags の CacheRuleTable。規則: src/domains/README.md「cache(共有の読みのキャッシュの宣言)」
 
-/**
- * 名前付きの読みの条件と並び。形は lib/crud の DomainCacheWhere・DomainCacheOrderBy(src/lib/crud/types/query.ts)と同じ
- * (lib/domain は crud を読まないので形だけを持つ。生成器の出力を crud の型が受けるので食い違えば typecheck が止める)。
- * op の一覧の正は crud の QueryOp(検査は scripts/structure/domain/spec/cache.mjs の CACHE_WHERE_OPS)
- */
-export type DomainCacheWhere =
-  | { field: string; op: string; value?: unknown }
-  | { and: DomainCacheWhere[] }
-  | { or: DomainCacheWhere[] };
-export type DomainCacheOrderBy = Array<[string, "ASC" | "DESC", ("FIRST" | "LAST")?]>;
+/** tagged = 書き込みでキャッシュタグを消す / ttl = 書き込みで消さず寿命で切れる */
+export type DomainCacheKind = "tagged" | "ttl";
 
-/** tagged = 書き込みでキャッシュタグを消す / ttl = 書き込みで消さず短い寿命で切れる */
-export type DomainCacheMode = "tagged" | "ttl";
-
-/** cacheLife の preset("default" は寿命が無限、"seconds" は覚えないので書けない)か、秒の寿命(expire 必須) */
+/** cacheLife の preset("default" は寿命が無限、"seconds" は覚えないので書けない)か、秒の寿命(expire 必須)。上限は @/lib/cacheTags の config maxLifeSeconds */
 export type DomainCacheLife =
   | "minutes"
   | "hours"
@@ -26,35 +17,23 @@ export type DomainCacheLife =
   | "max"
   | { stale?: number; revalidate?: number; expire: number };
 
-/** 条件を宣言で固めた名前付きの読み(base.search の固定の引数。引数を取らない) */
-export type DomainCacheRead = {
-  name: string;
-  where?: DomainCacheWhere;
-  orderBy?: DomainCacheOrderBy;
-  limit: number;
-  mode?: DomainCacheMode;
-  life?: DomainCacheLife;
-};
-
-/** 宣言のまま(登録の entity.json の cache / fork の上書きの cache) */
+/** 登録の entity.json の cache(その登録の標準の読みの全部に当たる) */
 export type DomainCacheDeclaration = {
-  mode: DomainCacheMode;
+  kind: DomainCacheKind;
   life: DomainCacheLife;
-  /** base.get(id) を包む(既定 true) */
-  get?: boolean;
-  /** 上限つきの list を包む */
-  list?: { limit: number };
-  reads?: DomainCacheRead[];
-  /** この読みが読む他のドメイン(地区の地図の名前)。そのキャッシュタグの書き込みでも消える */
-  readsDomains?: string[];
+  /** この読みが読む他の表(ドメイン名 = その全部の登録、か登録名)。その書き込みでも消える(自分は必ず付く) */
+  readsFrom?: string[];
 };
 
-/** 既定を埋めた形(生成器が読む) */
-export type NormalizedDomainCache = {
-  mode: DomainCacheMode;
+/** domain.json の cache.reads.<名>(ドメインの手書きの読み 1 つ。ドメインの既定は無いので kind・life は読みごとに書く) */
+export type DomainCacheReadDeclaration = {
+  kind: DomainCacheKind;
   life: DomainCacheLife;
-  get: boolean;
-  list: { limit: number } | null;
-  reads: Array<Required<Pick<DomainCacheRead, "name" | "limit" | "mode" | "life">> & { where: DomainCacheWhere | null; orderBy: DomainCacheOrderBy | null }>;
-  readsDomains: string[];
+  /** 自分のドメインの全部の登録に足して読む表(ドメイン名か登録名) */
+  readsFrom?: string[];
+};
+
+/** domain.json の cache */
+export type DomainCacheReadsDeclaration = {
+  reads?: Record<string, DomainCacheReadDeclaration>;
 };

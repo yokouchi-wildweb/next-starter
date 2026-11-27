@@ -1,0 +1,26 @@
+// src/lib/cacheTags/types.ts — 共有の読みの決まりの表の型(生成物 src/registry/cacheRuleRegistry.ts、pnpm generate cache が全部の宣言から書く)。
+// 宣言の置き場(D156): 登録の標準の読み = entities/<登録名>/entity.json の cache、ドメインの手書きの読み = domain.json の cache.reads。
+// キャッシュタグは 2 段(D155): 登録 "<登録>"・行 "<登録>:<id>"・登録の全部の行 "<登録>:*"。表は登録の名前だけを持ち、段は lib が組む。
+
+/** tagged = 書き込みでキャッシュタグを消す / ttl = 書き込みで消さず寿命で切れる */
+export type CacheRuleKind = "tagged" | "ttl";
+
+/** cacheLife の preset か秒の寿命(expire 必須)。寿命の上限は config の maxLifeSeconds */
+export type CacheRuleLife = "minutes" | "hours" | "days" | "weeks" | "max" | { stale?: number; revalidate?: number; expire: number };
+
+/** 1 つの読みの決まり */
+export type CacheRule = {
+  kind: CacheRuleKind;
+  life: CacheRuleLife;
+  /** この読みを消す書き込みの登録(広げた後、名前順。登録の標準の読みは自分が先頭)。ttl は空 */
+  tags: readonly string[];
+};
+
+export type CacheRuleTable = {
+  /** 登録名 → その登録の標準の読み(get・list・search・count)の決まり */
+  registrations: Readonly<Record<string, CacheRule & { domain: string }>>;
+  /** "<ドメイン>.<名>" → ドメインの手書きの読み(cached.define)の決まり */
+  reads: Readonly<Record<string, CacheRule>>;
+  /** 書き込みでキャッシュタグを投げる登録(どれかの tagged の読みの tags に名のある登録、名前順) */
+  invalidated: readonly string[];
+};

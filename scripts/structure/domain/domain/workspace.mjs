@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { readDistrictMapAt } from "../../../../src/lib/districtMap/node.mjs";
 import { ENTITIES_DIR, ENTITY_DECLARATION_FILE, findRegistration, listDomains as listDeclaredDomains, nodeDomainSource, primaryRegistrationOf, readDomain, readDomains } from "../../../../src/lib/domain/node.mjs";
-import { ABOLISHED_CACHE_FILE } from "../spec/cache.mjs";
+import { ABOLISHED_CACHE_FILE, CACHE_CONFIG_VALUES, parseCacheLifeCap } from "../spec/cache.mjs";
 import { cacheDeclarationsOf, configOfDeclaration, generatedRegistrationsOf, registrationConfigOf } from "./declarationOf.mjs";
 
 const NOT_DOMAIN_DIRS = new Set(["_template", "core"]);
@@ -182,17 +182,23 @@ export function readDomainRows(rootDir) {
 }
 
 /**
- * cache の宣言を登録ごとに読む(D353: 登録の entity.json の "cache"、fork の上書き entity.override.ts の cache。廃止した cache.json は problem)
- * @returns {Array<{ row: object, registration: string | null, config: object | null, cache: object | null, source: string | null, problem: string | null }>}
+ * cache の宣言(D353・D156: 登録の entity.json の "cache"、fork の上書き entity.override.ts の cache、domain.json の cache。廃止した cache.json は problem)と、
+ * 検査・広げ方の読む世界: ドメイン → 登録名(宣言のある登録 = entity.json のある登録、全部のドメイン)と寿命の上限(設定の値のファイル)
+ * @returns {{ declarations: ReturnType<typeof cacheDeclarationsOf>, registrationsByDomain: Map<string, string[]>, registrationNames: Set<string>, lifeCap: ReturnType<typeof parseCacheLifeCap> }}
  */
-export function readCacheDeclarations(rootDir, rows = readDomainRows(rootDir)) {
+export function readCacheWorld(rootDir, rows = readDomainRows(rootDir)) {
   const source = nodeDomainSource(rootDir);
-  return rows.flatMap((row) => {
+  const registrationsByDomain = new Map();
+  const declarations = rows.flatMap((row) => {
     const declaration = row.domainJson ? readDomain(source, row.name) : null;
+    registrationsByDomain.set(row.name, (declaration?.registrations ?? []).filter((registration) => registration.entity).map((registration) => registration.name).sort());
     const readOverride = (registration) => {
       const file = path.join(rootDir, registration.dir, "entity.override.ts");
       return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
     };
     return cacheDeclarationsOf({ row, declaration, hasCacheFile: fs.existsSync(path.join(rootDir, row.dir, ABOLISHED_CACHE_FILE)), readOverride });
   });
+  const configFile = path.join(rootDir, CACHE_CONFIG_VALUES);
+  const lifeCap = parseCacheLifeCap(fs.existsSync(configFile) ? fs.readFileSync(configFile, "utf8") : null);
+  return { declarations, registrationsByDomain, registrationNames: new Set([...registrationsByDomain.values()].flat()), lifeCap };
 }
