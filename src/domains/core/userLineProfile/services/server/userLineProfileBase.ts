@@ -4,6 +4,7 @@ import { UserLineProfileTable } from "@/domains/core/userLineProfile/entities/dr
 import { createCrudService } from "@/lib/crud/server";
 
 export const userLineProfileBase = createCrudService(UserLineProfileTable, {
+  registration: "userLineProfile",
   idType: "uuid",
   defaultOrderBy: [["createdAt", "DESC"]],
 });

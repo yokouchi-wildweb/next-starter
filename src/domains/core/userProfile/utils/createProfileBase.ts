@@ -10,6 +10,8 @@ import type { ProfileBase } from "../types";
 
 /** createProfileBase のオプション */
 type CreateProfileBaseOptions = {
+  /** サービスの身元(createCrudService の registration、D127)。プロフィールは登録表の行を持たないので "<ロール ID>Profile"(pnpm generate role が書く) */
+  registration: string;
   /** keyword検索対象のカラム名 */
   defaultSearchFields?: string[];
   /** belongsToMany リレーション（ID配列の同期） */
@@ -33,20 +35,21 @@ type CreateProfileBaseOptions = {
  */
 export function createProfileBase(
   table: any,
-  options?: CreateProfileBaseOptions,
+  options: CreateProfileBaseOptions,
 ): ProfileBase {
   // 基本CRUD（createCrudService使用）
   const base = createCrudService(table, {
+    registration: options.registration,
     idType: "uuid",
     useCreatedAt: true,
     useUpdatedAt: true,
     defaultUpsertConflictFields: ["userId"],
-    defaultSearchFields: options?.defaultSearchFields,
-    belongsToManyRelations: options?.belongsToManyRelations,
-    belongsToRelations: options?.belongsToRelations,
-    belongsToManyObjectRelations: options?.belongsToManyObjectRelations,
-    countableRelations: options?.countableRelations,
-    audit: options?.audit,
+    defaultSearchFields: options.defaultSearchFields,
+    belongsToManyRelations: options.belongsToManyRelations,
+    belongsToRelations: options.belongsToRelations,
+    belongsToManyObjectRelations: options.belongsToManyObjectRelations,
+    countableRelations: options.countableRelations,
+    audit: options.audit,
   });
 
   /**

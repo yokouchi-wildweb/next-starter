@@ -13,6 +13,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 // action（paired_device.device.created / renamed / scope_changed / revoked / paired 等）で手動記録する。
 // トークン・失効・最終アクセスの列は、条件付き更新が要るため deviceToken.ts が drizzle で直接書く。
 const pairedDeviceOptions: CrudServiceOptions<PairedDeviceWriteInput> = {
+  registration: "pairedDevice",
   idType: "uuid",
   defaultOrderBy: [["createdAt", "DESC"]],
   parseCreate: (data) => PairedDeviceCreateSchema.parse(data),

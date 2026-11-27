@@ -85,7 +85,7 @@ describe("集まりを持つ主の、他ドメインの withRelations での埋�
     await db.execute(sql`create table test_crud_emb_plains (id uuid primary key, name text not null)`);
     await db.execute(sql`create table test_crud_emb_plain_refs (id uuid primary key, plain_id uuid references test_crud_emb_plains(id))`);
 
-    const itemChild = createCrudService(OwnerItemTable as never, { idType: "uuid", systemColumns: ["sort"] });
+    const itemChild = createCrudService(OwnerItemTable as never, { registration: "test", idType: "uuid", systemColumns: ["sort"] });
     ownerCollection = {
       fieldName: "items",
       service: () => itemChild,
@@ -118,7 +118,7 @@ describe("集まりを持つ主の、他ドメインの withRelations での埋�
   const itemsOf = (owner: Row | null | undefined) => owner?.items;
 
   test("belongsTo: 埋め込んだ主の行に集まりを全件・並び順で載せ、従属が無ければ []。null の主はそのまま", async () => {
-    const refs = createCrudService(RefTable as never, { idType: "uuid", belongsToRelations: [belongsToOwner] }) as any;
+    const refs = createCrudService(RefTable as never, { registration: "test", idType: "uuid", belongsToRelations: [belongsToOwner] }) as any;
     const created = [
       await refs.create({ id: randomUUID(), owner_id: ids.owners[0] }),
       await refs.create({ id: randomUUID(), owner_id: ids.owners[0] }),
@@ -136,7 +136,7 @@ describe("集まりを持つ主の、他ドメインの withRelations での埋�
   });
 
   test("hasMany: 子として埋め込んだ主の行それぞれに集まりを載せる", async () => {
-    const groups = createCrudService(GroupTable as never, {
+    const groups = createCrudService(GroupTable as never, { registration: "test",
       idType: "uuid",
       hasManyRelations: [{ field: "owners", table: OwnerTable, foreignKey: "group_id" }],
     }) as any;
@@ -148,7 +148,7 @@ describe("集まりを持つ主の、他ドメインの withRelations での埋�
   });
 
   test("belongsToMany: 中間表越しに埋め込んだ主の行に集まりを載せる", async () => {
-    const tags = createCrudService(TagTable as never, {
+    const tags = createCrudService(TagTable as never, { registration: "test",
       idType: "uuid",
       belongsToManyObjectRelations: [
         { field: "owners", targetTable: OwnerTable, throughTable: TagOwnerTable, sourceColumn: TagOwnerTable.tag_id, targetColumn: TagOwnerTable.owner_id },
@@ -163,7 +163,7 @@ describe("集まりを持つ主の、他ドメインの withRelations での埋�
 
   test("深さ 2: notes → refs → owners の 2 階層目の主にも載せる", async () => {
     const ref = await db.insert(RefTable).values({ id: randomUUID(), owner_id: ids.owners[1] }).returning();
-    const notes = createCrudService(NoteTable as never, {
+    const notes = createCrudService(NoteTable as never, { registration: "test",
       idType: "uuid",
       belongsToRelations: [{ field: "ref", foreignKey: "ref_id", table: RefTable, nested: { belongsTo: [belongsToOwner] } }],
     }) as any;
@@ -177,12 +177,12 @@ describe("集まりを持つ主の、他ドメインの withRelations での埋�
   test("集まりの無い主の埋め込みはクエリが増えない。集まりを持つ主は集まり 1 つにつき 1 クエリ（行数に依らない）", async () => {
     const plainId = randomUUID();
     await db.insert(PlainTable).values({ id: plainId, name: "p" });
-    const plainRefs = createCrudService(PlainRefTable as never, {
+    const plainRefs = createCrudService(PlainRefTable as never, { registration: "test",
       idType: "uuid",
       belongsToRelations: [{ field: "plain", foreignKey: "plain_id", table: PlainTable }],
     }) as any;
     for (let i = 0; i < 3; i += 1) await plainRefs.create({ id: randomUUID(), plain_id: plainId });
-    const refs = createCrudService(RefTable as never, { idType: "uuid", belongsToRelations: [belongsToOwner] }) as any;
+    const refs = createCrudService(RefTable as never, { registration: "test", idType: "uuid", belongsToRelations: [belongsToOwner] }) as any;
 
     const countSelects = async (work: () => Promise<unknown>) => {
       const original = db.select;
@@ -210,7 +210,7 @@ describe("集まりを持つ主の、他ドメインの withRelations での埋�
   test("主のサービスを作ると、その表にも登録される（entities/drizzle.ts を手書きする主の経路）", async () => {
     const { hasTableCollections } = await import("./tableCollections");
     assert.equal(hasTableCollections(PlainTable), false);
-    createCrudService(PlainTable as never, {
+    createCrudService(PlainTable as never, { registration: "test",
       idType: "uuid",
       collections: [{ ...ownerCollection, fieldName: "plain_items" }],
     });

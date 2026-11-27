@@ -34,15 +34,21 @@ export type DefaultInsert<TTable extends PgTable> = Omit<
 export function createCrudService<
   TTable extends PgTable & { id: AnyPgColumn },
   TCreate extends Record<string, any> = DefaultInsert<TTable>
->(table: TTable, serviceOptions: CrudServiceOptions<TCreate> = {}) {
+>(table: TTable, serviceOptions: CrudServiceOptions<TCreate>) {
   type Select = InferSelectModel<TTable>;
   type Insert = TCreate;
+  const { registration } = serviceOptions;
+  if (typeof registration !== "string" || !registration) {
+    throw new Error("createCrudService: registration(登録名、登録表の鍵)を書いてください(D127)");
+  }
   const ctx = createServiceContext<TTable, TCreate>(table, serviceOptions);
   const { idColumn, belongsToManyRelations, sortOrderColumn, deletedAtColumn } = ctx;
 
   // 群ごとのメソッドを 1 つのサービスにまとめる。自分の他のメソッドを this で呼ぶ物(duplicate・duplicateWithIdMap・searchForSorting)は
   // ここに置く: this = 呼ばれたサービス(collections / storage の包みの後)のまま、create などが包みを通る
   const service = {
+    /** 登録の身元(登録名)。共有の読みの決まりとキャッシュタグを引く名前 */
+    registration,
     ...createWriteMethods<TTable, TCreate>(ctx),
     ...createReadMethods<TTable, TCreate>(ctx),
     ...createBulkMethods<TTable, TCreate>(ctx),

@@ -7,6 +7,7 @@ import { createCrudService } from "@/lib/crud/server";
 import type { CrudServiceOptions } from "@/lib/crud/server";
 
 const taskRunOptions: CrudServiceOptions<TaskRunWriteInput> = {
+  registration: "taskRun",
   idType: "uuid",
   defaultOrderBy: [["startedAt", "DESC"]],
   parseCreate: (data) => TaskRunCreateSchema.parse(data),

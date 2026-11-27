@@ -51,6 +51,7 @@ describe("createProfileBase の audit（実 DB）", { skip }, () => {
       id uuid primary key default gen_random_uuid(), user_id uuid not null unique, city text, memo text, tags text[],
       created_at timestamptz not null default now(), updated_at timestamptz not null default now())`);
     base = createProfileBase(TestTable, {
+      registration: "testProfile",
       audit: { enabled: true, targetType: TARGET_TYPE, actionPrefix: "test_profile_audit", trackedFields: ["city"], recorder: auditLogger },
     });
   });

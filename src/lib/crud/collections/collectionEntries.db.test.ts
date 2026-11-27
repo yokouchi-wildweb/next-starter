@@ -68,7 +68,7 @@ describe("集まりのエントリと値 → 従属の行 id の解決（実 DB�
       create table test_crud_ent_secret_items (id uuid primary key, parent_id uuid not null references test_crud_ent_parents(id) on delete cascade, token text not null, sort text)
     `);
 
-    const child = crud.createCrudService(ItemTable as never, { idType: "uuid", systemColumns: ["sort"] });
+    const child = crud.createCrudService(ItemTable as never, { registration: "test", idType: "uuid", systemColumns: ["sort"] });
     collection = { fieldName: "items", service: () => child, parentColumn: ItemTable.parent_id, valueColumn: ItemTable.ref, sortColumn: ItemTable.sort };
     secretCollection = { fieldName: "secrets", service: () => child, parentColumn: SecretItemTable.parent_id, valueColumn: SecretItemTable.token, sortColumn: SecretItemTable.sort };
 
@@ -165,7 +165,7 @@ describe("集まりのエントリと値 → 従属の行 id の解決（実 DB�
   });
 
   test("主のサービス: collectionEntries / collectionEntriesForParents（論理削除された主は []、知らない項目は 404）", async () => {
-    const parentService = crud.createCrudService(ParentTable as never, { idType: "uuid", useSoftDelete: true, collections: [collection] } as never) as any;
+    const parentService = crud.createCrudService(ParentTable as never, { registration: "test", idType: "uuid", useSoftDelete: true, collections: [collection] } as never) as any;
     assert.equal((await parentService.collectionEntries("items", parents.a)).length, 4);
     const many = await parentService.collectionEntriesForParents("items", [parents.b, parents.deleted]);
     assert.deepEqual(Object.keys(many).sort(), [parents.b, parents.deleted].sort());

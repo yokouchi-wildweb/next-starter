@@ -24,6 +24,8 @@ const sortOrderColumn = conf.sortOrderField
   : undefined;
 
 export const baseOptions = {
+  // 登録の身元 = 登録名(登録表の鍵。共有の読みの決まりとキャッシュタグはこの名前で引く)
+  registration: "sample",
   idType: conf.idType as IdStrategy,
   useCreatedAt: conf.useCreatedAt,
   useUpdatedAt: conf.useUpdatedAt,

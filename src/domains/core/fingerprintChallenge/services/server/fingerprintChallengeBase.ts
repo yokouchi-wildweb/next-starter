@@ -13,6 +13,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 // action (fingerprint.challenge.issued / submitted / reviewed / canceled) で
 // 手動記録する。自動監査を併用すると同一遷移が二重記録されるため付けない。
 const fingerprintChallengeOptions: CrudServiceOptions<FingerprintChallengeWriteInput> = {
+  registration: "fingerprintChallenge",
   idType: "uuid",
   defaultOrderBy: [["createdAt", "DESC"]],
   parseCreate: (data) => FingerprintChallengeCreateSchema.parse(data),

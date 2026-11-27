@@ -114,6 +114,12 @@ export type AuditConfig = {
 };
 
 export type CrudServiceOptions<TData extends Record<string, any>> = CrudServiceBaseOptions<TData> & {
+  /**
+   * このサービスの登録の身元 = 登録名(登録表 src/registry/serviceRegistry.ts の鍵、entities/<登録名>/ のフォルダ名。
+   * 表 1 つのドメインは登録名 = ドメイン名)。必須(D127): 共有の読みの決まり(宣言の表)とキャッシュタグはこの名前で引く。
+   * 生成する土台は pnpm generate domain が書き、手書きの土台は自分で書く。空は投げる
+   */
+  registration: string;
   belongsToManyRelations?: Array<BelongsToManyRelationConfig<TData>>;
   /**
    * withRelations オプション用: belongsTo リレーション設定。

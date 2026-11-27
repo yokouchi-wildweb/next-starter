@@ -9,6 +9,7 @@ import { createCrudService } from "@/lib/crud/server";
 import type { CrudServiceOptions } from "@/lib/crud/server";
 
 const userLoginEventOptions: CrudServiceOptions<UserLoginEventCreateInput> = {
+  registration: "userLoginEvent",
   idType: "uuid",
   defaultOrderBy: [["occurredAt", "DESC"]],
   parseCreate: (data) => UserLoginEventCreateSchema.parse(data),

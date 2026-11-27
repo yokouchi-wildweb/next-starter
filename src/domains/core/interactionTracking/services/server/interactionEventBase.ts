@@ -10,6 +10,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 import type { z } from "zod";
 
 const baseOptions = {
+  registration: "interactionEvent",
   idType: "uuid",
   useCreatedAt: true,
   useUpdatedAt: false,

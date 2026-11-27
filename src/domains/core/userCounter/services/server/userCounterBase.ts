@@ -7,6 +7,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 import type { z } from "zod";
 
 const baseOptions = {
+  registration: "userCounter",
   idType: "uuid",
   // 発生時刻は first/last_occurred_at で独自管理するため created/updated は持たない。
   useCreatedAt: false,

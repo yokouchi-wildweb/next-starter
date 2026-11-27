@@ -20,6 +20,7 @@ const sortOrderColumn = conf.sortOrderField
   : undefined;
 
 export const baseOptions = {
+  registration: "coupon",
   idType: conf.idType as IdStrategy,
   useCreatedAt: conf.useCreatedAt,
   useUpdatedAt: conf.useUpdatedAt,

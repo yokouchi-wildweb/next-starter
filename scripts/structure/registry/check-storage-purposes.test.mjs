@@ -302,10 +302,10 @@ describe("メディア列と systemColumns（特権書き込み）・hiddenColum
       afterCommit: async () => {},
     };
     assert.throws(
-      () => createCrudService(table, { storage: binding, systemColumns: ["photo"] }),
+      () => createCrudService(table, { registration: "test", storage: binding, systemColumns: ["photo"] }),
       /media column\(s\) "photo"/,
     );
-    assert.doesNotThrow(() => createCrudService(table, { storage: binding, systemColumns: ["note"] }));
+    assert.doesNotThrow(() => createCrudService(table, { registration: "test", storage: binding, systemColumns: ["note"] }));
   });
 
   test("storage オプションの列を hiddenColumns にすると、サービスを作る時点で throw（掃除の照合が値を読めないため）", async () => {
@@ -321,10 +321,10 @@ describe("メディア列と systemColumns（特権書き込み）・hiddenColum
     };
     const hiddenMedia = pgTable("check_storage_hidden_media", { id: uuid("id").primaryKey(), photo: text("photo"), secret: text("secret") });
     defineHiddenColumns(hiddenMedia, ["photo"]);
-    assert.throws(() => createCrudService(hiddenMedia, { storage: binding }), /hiddenColumns: media column\(s\) "photo"/);
+    assert.throws(() => createCrudService(hiddenMedia, { registration: "test", storage: binding }), /hiddenColumns: media column\(s\) "photo"/);
     const hiddenOther = pgTable("check_storage_hidden_other", { id: uuid("id").primaryKey(), photo: text("photo"), secret: text("secret") });
     defineHiddenColumns(hiddenOther, ["secret"]);
-    assert.doesNotThrow(() => createCrudService(hiddenOther, { storage: binding }));
+    assert.doesNotThrow(() => createCrudService(hiddenOther, { registration: "test", storage: binding }));
   });
 
   test("serviceRegistry に登録された全サービスが作れる（違反があれば読み込みで throw する）", async () => {

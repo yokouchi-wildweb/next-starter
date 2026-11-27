@@ -9,5 +9,5 @@ import { ContributorProfileTable } from "@/domains/core/userProfile/entities/pro
 import contributorProfile from "@/domains/core/userProfile/profiles/contributor.profile.json";
 
 export const profileBases: Record<string, ProfileBase> = {
-  contributor: createProfileBase(ContributorProfileTable, { defaultSearchFields: (contributorProfile as ProfileConfig).searchFields }),
+  contributor: createProfileBase(ContributorProfileTable, { registration: "contributorProfile", defaultSearchFields: (contributorProfile as ProfileConfig).searchFields }),
 };

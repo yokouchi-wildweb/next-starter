@@ -10,6 +10,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 const SettingRowSchema = z.object({ id: z.string().min(1) });
 
 const baseOptions = {
+  registration: "setting",
   idType: "manual",
   // global 設定は 1 リクエスト内で複数サブシステム（メンテ判定・各機能の設定参照等）
   // 繰り返し読まれる高 fan-in 行のため、リクエストスコープでメモ化する。

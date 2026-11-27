@@ -6,6 +6,7 @@ import { createCrudService } from "@/lib/crud/server";
 import type { CrudServiceOptions } from "@/lib/crud/server";
 
 const auditLogFailedOptions: CrudServiceOptions<AuditLogFailedCreateInput> = {
+  registration: "auditLogFailed",
   idType: "uuid",
   defaultOrderBy: [["createdAt", "DESC"]],
   parseCreate: (data) => AuditLogFailedCreateSchema.parse(data),

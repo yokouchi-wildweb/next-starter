@@ -54,7 +54,7 @@ describe("bulkAddRelation / bulkRemoveRelation", { skip }, () => {
 
   const buildService = async (bulkMode: "detail" | "aggregate") => {
     const { createCrudService } = await import("../server");
-    return createCrudService(OwnerTable, {
+    return createCrudService(OwnerTable, { registration: "test",
       idType: "uuid",
       useSoftDelete: true,
       belongsToManyRelations: [

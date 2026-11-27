@@ -77,8 +77,8 @@ describe("storage オプション（実 DB の TX）", { skip }, () => {
       stripImage: passThroughImageStrip,
     });
     const binding = storageBindingFor("test_item", FIELDS, { service: storageService, port: () => fake });
-    hard = createCrudService(TestItemTable as never, { idType: "uuid", storage: binding });
-    soft = createCrudService(TestItemTable as never, { idType: "uuid", useSoftDelete: true, storage: binding });
+    hard = createCrudService(TestItemTable as never, { registration: "testItem", idType: "uuid", storage: binding });
+    soft = createCrudService(TestItemTable as never, { registration: "testItem", idType: "uuid", useSoftDelete: true, storage: binding });
     runAs = (actor, fn) =>
       runWithAuditContext(
         { actorId: actor?.userId ?? null, actorType: actor ? "user" : "system", ip: null, userAgent: null, sessionId: null, requestId: "test" },

@@ -19,6 +19,7 @@ const sortOrderColumn = conf.sortOrderField
   : undefined;
 
 export const baseOptions = {
+  registration: "userTag",
   idType: conf.idType as IdStrategy,
   useCreatedAt: conf.useCreatedAt,
   useUpdatedAt: conf.useUpdatedAt,

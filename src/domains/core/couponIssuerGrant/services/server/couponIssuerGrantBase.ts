@@ -14,6 +14,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 // 通して書くため CRUD 自動監査（coupon_issuer_grant.updated、before/after 差分付き）で
 // 全遷移が残る。個別 action 名での手動記録は重複になるので行わない。
 const couponIssuerGrantOptions: CrudServiceOptions<CouponIssuerGrantWriteInput> = {
+  registration: "couponIssuerGrant",
   idType: "uuid",
   defaultOrderBy: [["requested_at", "DESC"]],
   defaultSearchFields: ["user_id"],

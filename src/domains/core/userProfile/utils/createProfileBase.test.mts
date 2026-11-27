@@ -31,14 +31,14 @@ const table = { userId: "user_id" };
 
 test("audit を createCrudService に渡す（無ければ undefined）", () => {
   const recorder = {} as never;
-  createProfileBase(table, { audit: { enabled: true, targetType: "userProfile", actionPrefix: "user_profile", recorder } });
+  createProfileBase(table, { registration: "testProfile", audit: { enabled: true, targetType: "userProfile", actionPrefix: "user_profile", recorder } });
   assert.equal((crudOptions?.audit as { targetType: string }).targetType, "userProfile");
-  createProfileBase(table);
+  createProfileBase(table, { registration: "testProfile" });
   assert.equal(crudOptions?.audit, undefined);
 });
 
 test("updateByUserId: id を解決して base.update を通す。userId が無ければ null で更新しない", async () => {
-  const base = createProfileBase(table);
+  const base = createProfileBase(table, { registration: "testProfile" });
   row = undefined;
   assert.equal(await base.updateByUserId("u1", { city: "a" }), null);
   assert.equal(updates.length, 0);

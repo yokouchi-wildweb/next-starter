@@ -150,7 +150,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
       "../server"
     ));
 
-    child = createCrudService(ItemTable as never, { idType: "uuid", systemColumns: ["sort"] });
+    child = createCrudService(ItemTable as never, { registration: "test", idType: "uuid", systemColumns: ["sort"] });
     itemsCollection = {
       fieldName: "items",
       service: () => child,
@@ -159,8 +159,8 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
       sortColumn: ItemTable.sort,
       maxItems: 3,
     };
-    parent = createCrudService(ParentTable as never, { idType: "uuid", collections: [itemsCollection] });
-    plain = createCrudService(ParentTable as never, { idType: "uuid" });
+    parent = createCrudService(ParentTable as never, { registration: "test", idType: "uuid", collections: [itemsCollection] });
+    plain = createCrudService(ParentTable as never, { registration: "test", idType: "uuid" });
 
     await dropTables();
     await db.execute(sql`create table test_crud_coll_parents (id uuid primary key, name text not null)`);
@@ -255,6 +255,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
 
   test("create: 従属の作成が失敗すれば主の行も残らない（同じ TX）", async () => {
     const failing = createCrudService(ParentTable as never, {
+      registration: "test",
       idType: "uuid",
       collections: [{ ...itemsCollection, service: () => ({ ...child, create: async () => { throw new Error("child down"); } }) }],
     });
@@ -393,8 +394,9 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
   });
 
   test("従属の systemColumns に並びの列が無ければ、最初の同期で分かるエラーにして主も残さない", async () => {
-    const noSystem = createCrudService(ItemTable as never, { idType: "uuid" });
+    const noSystem = createCrudService(ItemTable as never, { registration: "test", idType: "uuid" });
     const misconfigured = createCrudService(ParentTable as never, {
+      registration: "test",
       idType: "uuid",
       collections: [{ ...itemsCollection, service: () => noSystem }],
     });
@@ -423,6 +425,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
 
   test("text の並びの列で 12 件の作成・並べ替え・一部削除の後も、並びの列の昇順が配列順になる", async () => {
     const big = createCrudService(ParentTable as never, {
+      registration: "test",
       idType: "uuid",
       collections: [{ ...itemsCollection, maxItems: undefined }],
     });
@@ -443,8 +446,9 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
   });
 
   test("integer の並びの列は 0 始まりの添字で振る", async () => {
-    const intChild = createCrudService(IntItemTable as never, { idType: "uuid", systemColumns: ["sort"] });
+    const intChild = createCrudService(IntItemTable as never, { registration: "test", idType: "uuid", systemColumns: ["sort"] });
     const intParent = createCrudService(ParentTable as never, {
+      registration: "test",
       idType: "uuid",
       collections: [
         {
@@ -475,6 +479,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
     assert.throws(
       () =>
         createCrudService(ParentTable as never, {
+          registration: "test",
           collections: [
             { ...itemsCollection, parentColumn: BadSortItemTable.parentId, valueColumn: BadSortItemTable.ref, sortColumn: BadSortItemTable.sort },
           ],
@@ -484,20 +489,21 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
     assert.throws(
       () =>
         createCrudService(ParentTable as never, {
+          registration: "test",
           collections: [{ ...itemsCollection, parentColumn: SoftItemTable.parentId, valueColumn: SoftItemTable.ref, sortColumn: SoftItemTable.sort }],
         }),
       /soft-delete/,
     );
     assert.throws(
-      () => createCrudService(ParentTable as never, { collections: [{ ...itemsCollection, valueColumn: SoftItemTable.ref }] }),
+      () => createCrudService(ParentTable as never, { registration: "test", collections: [{ ...itemsCollection, valueColumn: SoftItemTable.ref }] }),
       /same child table/,
     );
     assert.throws(
-      () => createCrudService(ParentTable as never, { collections: [{ ...itemsCollection, fieldName: "name" }] }),
+      () => createCrudService(ParentTable as never, { registration: "test", collections: [{ ...itemsCollection, fieldName: "name" }] }),
       /fieldName/,
     );
     assert.throws(
-      () => createCrudService(ParentTable as never, { collections: [{ ...itemsCollection, maxItems: 0 }] }),
+      () => createCrudService(ParentTable as never, { registration: "test", collections: [{ ...itemsCollection, maxItems: 0 }] }),
       /maxItems/,
     );
   });
@@ -519,7 +525,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
 
   const setupRead = async (): Promise<ReadFixture> => {
     if (readFixture) return readFixture;
-    const readChild = createCrudService(ReadItemTable as never, { idType: "uuid", systemColumns: ["sort"] });
+    const readChild = createCrudService(ReadItemTable as never, { registration: "test", idType: "uuid", systemColumns: ["sort"] });
     const readItems = {
       fieldName: "items",
       service: () => readChild,
@@ -533,8 +539,8 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
       sortOrderColumn: ReadParentTable.sort_order,
       defaultOrderBy: [["name", "ASC"]],
     } as const;
-    const readParent = createCrudService(ReadParentTable as never, { ...options, collections: [readItems] } as never) as any;
-    const readPlain = createCrudService(ReadParentTable as never, options as never) as any;
+    const readParent = createCrudService(ReadParentTable as never, { registration: "test", ...options, collections: [readItems] } as never) as any;
+    const readPlain = createCrudService(ReadParentTable as never, { registration: "test", ...options } as never) as any;
 
     const big = await readPlain.create({ name: "a-big" });
     const order = await readPlain.create({ name: "b-order" });
@@ -737,7 +743,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
     console.log(`non-C collation case RAN with collation "${nonCCollation}"`);
     t.diagnostic(`collation: ${nonCCollation}`);
     const f = await setupRead();
-    const collChild = createCrudService(CollItemTable as never, { idType: "uuid", systemColumns: ["sort"] });
+    const collChild = createCrudService(CollItemTable as never, { registration: "test", idType: "uuid", systemColumns: ["sort"] });
     const collItems = {
       fieldName: "items",
       service: () => collChild,
@@ -746,6 +752,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
       sortColumn: CollItemTable.sort,
     };
     const collParent = createCrudService(ReadParentTable as never, {
+      registration: "test",
       idType: "uuid",
       useSoftDelete: true,
       collections: [collItems],
@@ -867,11 +874,12 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
     const parentBinding = testBinding("photo", "parent");
     const mediaBinding = testBinding("ref", "media");
     const mediaChild = createCrudService(DupMediaTable as never, {
+      registration: "test",
       idType: "uuid",
       systemColumns: ["sort"],
       storage: mediaBinding,
     });
-    const tagChild = createCrudService(DupTagTable as never, { idType: "uuid", systemColumns: ["sort"] });
+    const tagChild = createCrudService(DupTagTable as never, { registration: "test", idType: "uuid", systemColumns: ["sort"] });
     const gallery = {
       fieldName: "gallery",
       service: () => mediaChild,
@@ -887,6 +895,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
       sortColumn: DupTagTable.sort,
     };
     const dupParent = createCrudService(DupParentTable as never, {
+      registration: "test",
       idType: "uuid",
       storage: parentBinding,
       collections: [gallery, tags],
@@ -973,6 +982,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
     const f = await setupDup();
     const { source } = await createDupSource(f);
     const off = createCrudService(DupParentTable as never, {
+      registration: "test",
       idType: "uuid",
       storage: f.parentBinding,
       collections: [{ ...f.gallery, duplicate: false }, f.tags],
@@ -1023,6 +1033,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
     const { source } = await createDupSource(f);
     let creates = 0;
     const failing = createCrudService(DupParentTable as never, {
+      registration: "test",
       idType: "uuid",
       storage: f.parentBinding,
       collections: [
@@ -1076,7 +1087,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
   test("集まりの無いサービスの複製は今のまま（storage だけ・オプションなし）、duplicateWithIdMap の対応表は空", async () => {
     const f = await setupDup();
     const photo = await uploadRef("parent");
-    const storageOnly = createCrudService(DupParentTable as never, { idType: "uuid", storage: f.parentBinding }) as any;
+    const storageOnly = createCrudService(DupParentTable as never, { registration: "test", idType: "uuid", storage: f.parentBinding }) as any;
     const source = await storageOnly.create({ name: "storage-only", photo });
     const copy = await storageOnly.duplicate(source.id);
     assert.notEqual(copy.photo, photo);
@@ -1086,7 +1097,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
     assert.deepEqual(mapped.idMaps, {});
     assert.notEqual(mapped.record.photo, photo);
 
-    const none = createCrudService(DupParentTable as never, { idType: "uuid" }) as any;
+    const none = createCrudService(DupParentTable as never, { registration: "test", idType: "uuid" }) as any;
     const plainSource = await none.create({ name: "plain", photo: "as-is" });
     const plainCopy = await none.duplicate(plainSource.id, { name: "renamed" });
     assert.equal(plainCopy.name, "renamed");
@@ -1099,7 +1110,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
 
   const requiredService = (minItems: number) => {
     const collection = { ...itemsCollection, minItems };
-    return { collection, service: createCrudService(ParentTable as never, { idType: "uuid", collections: [collection] }) as any };
+    return { collection, service: createCrudService(ParentTable as never, { registration: "test", idType: "uuid", collections: [collection] }) as any };
   };
 
   test("minItems: create で項目を省く・[]・下限未満は DB に触れる前に 400、主の行も残らない", async () => {
@@ -1180,6 +1191,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
 
     const f = await setupDup();
     const requiredDup = createCrudService(DupParentTable as never, {
+      registration: "test",
       idType: "uuid",
       storage: f.parentBinding,
       collections: [{ ...f.gallery, minItems: 1 }, f.tags],
@@ -1192,7 +1204,7 @@ describe("collections オプション（実 DB の TX）", { skip }, () => {
 
   test("minItems: 宣言の誤り（負・整数でない・maxItems 超え・1 以上 × duplicate: false）はサービス生成時に throw する", () => {
     const build = (extra: Record<string, unknown>) => () =>
-      createCrudService(ParentTable as never, { collections: [{ ...itemsCollection, ...extra }] });
+      createCrudService(ParentTable as never, { registration: "test", collections: [{ ...itemsCollection, ...extra }] });
     assert.throws(build({ minItems: -1 }), /minItems must be a non-negative integer/);
     assert.throws(build({ minItems: 1.5 }), /minItems must be a non-negative integer/);
     assert.throws(build({ minItems: 4 }), /minItems must not exceed maxItems/);

@@ -7,6 +7,7 @@ import { createCrudService } from "@/lib/crud/server";
 import type { CrudServiceOptions } from "@/lib/crud/server";
 
 const userGroupOptions: CrudServiceOptions<Record<string, unknown>> = {
+  registration: "userGroup",
   idType: "uuid",
   defaultOrderBy: [["createdAt", "DESC"]],
   defaultSearchFields: ["name"],

@@ -80,7 +80,7 @@ describe("並びの鍵の照合順序（COLLATE \"C\"）", { skip }, () => {
     } else {
       console.log(`skipped: no non-C collation (${NON_C_COLLATIONS.join(", ")}) in this DB`);
     }
-    sorted = createCrudService(SortTable as never, {
+    sorted = createCrudService(SortTable as never, { registration: "test",
       idType: "uuid",
       useSoftDelete: true,
       sortOrderColumn: SortTable.sort_order,
@@ -227,12 +227,12 @@ describe("並びの鍵の照合順序（COLLATE \"C\"）", { skip }, () => {
   });
 
   test("integer の並びの列・並びの列の無いサービスは今のまま（COLLATE を付けない）", async () => {
-    const intService = createCrudService(IntSortTable as never, {
+    const intService = createCrudService(IntSortTable as never, { registration: "test",
       idType: "uuid",
       sortOrderColumn: IntSortTable.sort_order,
       defaultOrderBy: [["sort_order", "ASC"]],
     }) as any;
-    const noSort = createCrudService(IntSortTable as never, { idType: "uuid", defaultOrderBy: [["sort_order", "DESC"]] }) as any;
+    const noSort = createCrudService(IntSortTable as never, { registration: "test", idType: "uuid", defaultOrderBy: [["sort_order", "DESC"]] }) as any;
     await db.execute(sql`delete from test_crud_sort_int`);
     await db.insert(IntSortTable).values([
       { id: randomUUID(), name: "two", sort_order: 2 },

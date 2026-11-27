@@ -12,6 +12,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 // (書き込み主経路 recordDeviceFingerprint は本人由来の自己申告データであり、
 //  監査すべき「管理者の意思決定」を含まない)。
 const deviceFingerprintOptions: CrudServiceOptions<DeviceFingerprintCreateInput> = {
+  registration: "deviceFingerprint",
   idType: "uuid",
   defaultOrderBy: [["lastSeenAt", "DESC"]],
   parseCreate: (data) => DeviceFingerprintCreateSchema.parse(data),

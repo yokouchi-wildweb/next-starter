@@ -160,7 +160,8 @@ function buildRelationOptions(roleId, config, override) {
   // import する必要があるテーブル変数を収集
   const tableImports = new Map(); // domain → Set<tableVar>
 
-  const optionParts = [];
+  // サービスの身元(createCrudService の registration、D127)。プロフィールは登録表の行を持たないので "<ロール ID>Profile"
+  const optionParts = [`      registration: "${roleId}Profile",`];
 
   // defaultSearchFields
   optionParts.push(
@@ -227,7 +228,7 @@ function renderProfileBases(profiles) {
     } else {
       // リレーションなし（従来通り）
       entryLines.push(
-        `  ${roleId}: createProfileBase(${tableVar}, { defaultSearchFields: ${searchFieldsExpression(roleId, override)}${isAuditActive(config.audit) ? `, audit: ${auditLiteral(config.audit)}` : ""} }),`
+        `  ${roleId}: createProfileBase(${tableVar}, { registration: "${roleId}Profile", defaultSearchFields: ${searchFieldsExpression(roleId, override)}${isAuditActive(config.audit) ? `, audit: ${auditLiteral(config.audit)}` : ""} }),`
       );
     }
   }

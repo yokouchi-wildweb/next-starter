@@ -19,6 +19,7 @@ import type { z } from "zod";
 const conf = normalizeEntityDeclaration(rawConf) as typeof rawConf & DomainConfigOptionals;
 
 export const baseOptions = {
+  registration: "user",
   idType: "uuid",
   // セッションユーザー行は 1 リクエスト内で認可ガード・各サブシステムから繰り返し
   // 読まれる高 fan-in 行のため、リクエストスコープでメモ化する（get の id 指定・

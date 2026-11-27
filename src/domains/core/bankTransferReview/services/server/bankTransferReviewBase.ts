@@ -11,6 +11,7 @@ import type { CrudServiceOptions } from "@/lib/crud/server";
 import type { z } from "zod";
 
 const baseOptions = {
+  registration: "bankTransferReview",
   idType: "uuid",
   useCreatedAt: true,
   useUpdatedAt: true,

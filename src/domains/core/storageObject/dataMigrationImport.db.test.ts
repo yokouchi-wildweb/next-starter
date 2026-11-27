@@ -92,7 +92,7 @@ describe("dataMigration import（実 DB の TX）", { skip }, () => {
       stripImage: passThroughImageStrip,
     });
     const binding = storageBindingFor("test_dm_item", FIELDS, { service: storageService, port: () => fake });
-    const crud = createCrudService(TestItemTable as never, { idType: "uuid", useSoftDelete: true, storage: binding }) as any;
+    const crud = createCrudService(TestItemTable as never, { registration: "testItem", idType: "uuid", useSoftDelete: true, storage: binding }) as any;
     // bulkUpsert に渡るレコードを記録する（メディア列が渡らないことの確認）
     service = {
       ...crud,

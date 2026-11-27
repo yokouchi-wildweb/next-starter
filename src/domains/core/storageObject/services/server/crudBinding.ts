@@ -3,6 +3,7 @@
 // createCrudService の `storage` オプションに渡す binding（業務行のメディア列 ↔ ファイル台帳）。
 //
 //   createCrudService(SampleTable, {
+//     registration: "sample",
 //     storage: storageBindingFor("sample", [{ name: "main_image", purpose: "sample.main_image" }]),
 //   });
 //
