@@ -3,7 +3,7 @@
 
 export { cacheRowsTagOf, cacheTagOf } from "./tag";
 export { readThrough } from "./readThrough";
-export { defineCachedRead, type CachedReadOptions, type CachedReadRule } from "./cachedRead";
+export { defineCachedRead, noteCachedReadTouch, type CachedReadOptions, type CachedReadRule } from "./cachedRead";
 export { CacheArgError, cacheKeyOf, type CacheArg } from "./cacheKey";
 export { cacheTagsConfig } from "./config";
 export { defineSharedRead, type SharedReadLife, type SharedReadOptions } from "./sharedRead";

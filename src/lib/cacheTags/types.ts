@@ -23,4 +23,6 @@ export type CacheRuleTable = {
   reads: Readonly<Record<string, CacheRule>>;
   /** 書き込みでキャッシュタグを投げる登録(どれかの tagged の読みの tags に名のある登録、名前順) */
   invalidated: readonly string[];
+  /** 全部の登録 → その登録のドメイン(宣言の無い登録も。cached.define が "<ドメイン>.<名>" を引く) */
+  owners: Readonly<Record<string, string>>;
 };

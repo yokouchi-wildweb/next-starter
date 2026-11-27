@@ -5,7 +5,10 @@
 // - 本体の始まりと例外は回(世代)ごとの印で見分け、その回を見た呼び手だけへ渡し、渡し終えてから印を片付ける(D113)
 // - 本体の例外(redirect・notFound・DomainError を含む)は投げ直す(本体 1 回)。置き場の失敗・時間切れは記録 1 行 + 直の読み(D95・D96)
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { cacheLife, cacheTag } from "next/cache";
+
+import { isDevelopment } from "@/lib/appEnv";
 
 import { CACHE_MAX_KEY_LENGTH } from "./limits.mjs";
 import { argsOfCacheKey, cacheKeyOf, type CacheArg } from "./cacheKey";
@@ -20,7 +23,7 @@ export type CachedReadOptions = { rule: CachedReadRule; tags: readonly string[] 
 
 type Body = (...args: CacheArg[]) => Promise<unknown>;
 
-/** 置き場への呼び出し: 名前・寿命・キャッシュタグ・鍵を受け、置き場の中で run(name, key) を呼ぶ(当たりなら呼ばない) */
+/** 置き場への呼び出し: 名前・寿命・キャッシュタグ・鍵を受け、置き場の中で run(name, key, tags) を呼ぶ(当たりなら呼ばない) */
 export type StoreCall = (name: string, life: CacheRuleLife, tags: string[], key: string) => Promise<unknown>;
 
 /** 本体の 1 回(世代) */
@@ -36,13 +39,29 @@ type EngineDeps = {
   storeWaitMs?: number;
   /** 記録の 1 行(既定 console.error) */
   log?: (line: string) => void;
+  /** 開発の時の書き漏れの警告を出すか(既定 = APP_ENV が development) */
+  dev?: () => boolean;
 };
 
 export type CachedReadEngine = {
   define: <A extends CacheArg[], T>(name: string, body: (...args: A) => Promise<T>) => (options: CachedReadOptions, ...args: A) => Promise<T>;
-  /** 置き場の中で本体を回す(印を書く)。置き場の体だけが呼ぶ */
-  run: (name: string, key: string) => Promise<unknown>;
+  /** 置き場の中で本体を回す(印を書く)。置き場の体だけが呼ぶ。tags = その読みのキャッシュタグ(開発の書き漏れの警告が比べる) */
+  run: (name: string, key: string, tags?: readonly string[]) => Promise<unknown>;
 };
+
+/** 本体の範囲(本体の中で敷く。呼び手の範囲は "use cache" の本体の中で見えない): 本体が読んだ登録 */
+const touchStore = new AsyncLocalStorage<Set<string>>();
+
+/**
+ * 共有の読みの本体の中で、読んだ登録を知らせる(crud の読みのメソッドが開発の時だけ呼ぶ)。本体の外では何もしない。
+ * 本体が走った回(取りこぼし)に、読んだ登録が読みのキャッシュタグの登録に無ければ開発の時だけ警告 1 行(D126 (7))
+ */
+export function noteCachedReadTouch(registration: string): void {
+  touchStore.getStore()?.add(registration);
+}
+
+/** キャッシュタグ "<登録>" / "<登録>:<id>" / "<登録>:*" → 登録の名前 */
+const registrationOfTag = (tag: string) => tag.split(":")[0];
 
 const markKey = (name: string, key: string) => `${name}\u0000${key}`;
 
@@ -51,6 +70,7 @@ export function createCachedReadEngine(deps: EngineDeps = {}): CachedReadEngine 
   const bodies = new Map<string, Body>();
   const marks = new Map<string, Marks>();
   const log = deps.log ?? ((line: string) => console.error(line));
+  const dev = deps.dev ?? isDevelopment;
 
   const marksOf = (k: string) => {
     let entry = marks.get(k);
@@ -68,7 +88,7 @@ export function createCachedReadEngine(deps: EngineDeps = {}): CachedReadEngine 
   const record = (name: string, reason: "store-failed" | "store-timeout" | "key-too-long", detail: Record<string, unknown>) =>
     log(JSON.stringify({ event: "cache read fell back to the database", lib: "cacheTags", read: name, reason, ...detail }));
 
-  async function run(name: string, key: string): Promise<unknown> {
+  async function run(name: string, key: string, tags: readonly string[] = []): Promise<unknown> {
     const body = bodies.get(name);
     if (!body) throw new Error(`cachedRead: "${name}" の読みがこの process で定義されていません`);
     const k = markKey(name, key);
@@ -80,7 +100,15 @@ export function createCachedReadEngine(deps: EngineDeps = {}): CachedReadEngine 
       generation.viewers += 1;
     }
     try {
-      return await body(...argsOfCacheKey(key));
+      if (!dev() || tags.length === 0) return await body(...argsOfCacheKey(key));
+      const touched = new Set<string>();
+      const value = await touchStore.run(touched, () => body(...argsOfCacheKey(key)));
+      const declared = new Set(tags.map(registrationOfTag));
+      const missing = [...touched].filter((registration) => !declared.has(registration)).sort();
+      if (missing.length > 0) {
+        log(JSON.stringify({ event: "cached read touched undeclared tables", lib: "cacheTags", read: name, missing, hint: "readsFrom に書き足す(書き込みで消えない)" }));
+      }
+      return value;
     } catch (error) {
       generation.failed = true;
       generation.error = error;
@@ -171,7 +199,7 @@ async function remoteRead(name: string, life: CacheRuleLife, tags: string[], key
   "use cache: remote";
   cacheLife(life);
   if (tags.length > 0) cacheTag(...tags);
-  return defaultEngine.run(name, key);
+  return defaultEngine.run(name, key, tags);
 }
 const defaultStore: StoreCall = (name, life, tags, key) => remoteRead(name, life, tags, key);
 

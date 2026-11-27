@@ -30,7 +30,7 @@ function tsLiteral(value) {
 const byKey = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
 /**
- * 検査を通った世界 → 表(登録名 → 決まり、"<ドメイン>.<名>" → 決まり、キャッシュタグを投げる登録)
+ * 検査を通った世界 → 表(登録名 → 決まり、"<ドメイン>.<名>" → 決まり、キャッシュタグを投げる登録、全部の登録 → ドメイン)
  * @param {ReturnType<typeof readCacheWorld>} world
  * @returns {import("../../../src/lib/cacheTags/types").CacheRuleTable}
  */
@@ -48,7 +48,8 @@ export function buildCacheRuleTable({ declarations, registrationsByDomain, regis
   const sorted = (table) => Object.fromEntries(Object.entries(table).sort(byKey));
   const all = [...Object.values(registrations), ...Object.values(reads)];
   const invalidated = [...new Set(all.filter((rule) => rule.kind === "tagged").flatMap((rule) => rule.tags))].sort();
-  return { registrations: sorted(registrations), reads: sorted(reads), invalidated };
+  const owners = Object.fromEntries([...registrationsByDomain].flatMap(([domain, names]) => names.map((name) => [name, domain])).sort(byKey));
+  return { registrations: sorted(registrations), reads: sorted(reads), invalidated, owners };
 }
 
 /** 表 → cacheRuleRegistry.ts の本文 */
@@ -59,7 +60,7 @@ export function renderCacheRuleRegistry(table) {
     `// ${CACHE_RULE_REGISTRY_FILE}`,
     "//",
     "// 共有の読みの決まりの表(型と意味: src/lib/cacheTags/types.ts)。registrations = 登録の標準の読み(get・list・search・count)、",
-    "// reads = ドメインの手書きの読み(cached.define)、invalidated = 書き込みでキャッシュタグを投げる登録。",
+    "// reads = ドメインの手書きの読み(cached.define)、invalidated = 書き込みでキャッシュタグを投げる登録、owners = 全部の登録 → ドメイン。",
     "// tags は登録の名前だけ(行 \"<登録>:<id>\"・全部の行 \"<登録>:*\" の段は src/lib/cacheTags が組む、D155)",
     "",
     'import type { CacheRuleTable } from "@/lib/cacheTags";',
@@ -68,6 +69,7 @@ export function renderCacheRuleRegistry(table) {
     `  registrations: ${block(Object.entries(table.registrations))},`,
     `  reads: ${block(Object.entries(table.reads))},`,
     `  invalidated: ${tsLiteral(table.invalidated)},`,
+    `  owners: ${block(Object.entries(table.owners ?? {}))},`,
     "};",
     "",
   ].join("\n");

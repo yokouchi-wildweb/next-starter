@@ -268,6 +268,8 @@ async function runResolve(rest: string[]): Promise<number> {
 }
 
 async function main() {
+  // 共有の読みの決まりの表を lib/crud に渡す(この process の cached はこの後に呼ばれる。src/wiring は道具から import() で読む)
+  await import("@/wiring/cacheRules");
   // pnpm は "--" をそのまま渡してくることがあるため除去する
   const invocation = invocationOf(process.argv.slice(2).filter((arg) => arg !== "--"));
   const repoRoot = path.resolve(import.meta.dirname, "../../..");

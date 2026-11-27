@@ -13,7 +13,7 @@
 ### 向き（import してよい場所）
 
 - `src/app/**`（API ルート・Screen・loader）、`src/proxies/**`、`src/proxy.ts`
-- `src/instrumentation.ts`（Next の instrumentation の入口）は失敗の記録の結び目 `@/wiring/serverErrorReport` と起動時の処理の結び目 `@/wiring/startup`（どちらも生成物）だけ
+- `src/instrumentation.ts`（Next の instrumentation の入口）は失敗の記録の結び目 `@/wiring/serverErrorReport` と起動時の処理の結び目 `@/wiring/startup`（どちらも生成物）、共有の読みの決まりの表を渡す `@/wiring/cacheRules`（読み込むだけ）だけ
 - cron のフォルダ `src/app/api/cron/<name>/` では `task.ts` と、1 行の `route.ts` からの `cronRoute.ts` だけ（fork 所有の `task.override.ts` は不可）。task.ts の `run` の中で動的 import する（`const { lookupDomainService } = await import("@/wiring/domainRegistry")`）
 - `business.ts` だけは例外: `@/business` の名前で features・app・proxies・scripts(`await import`)と、上書きファイル(`src/config/lib/{mail,url,metadata}.config.ts` ほか)から読む(データに届かず、`src/business` と `lib/business` だけを読む。lib と utils は読まず値を引数で受ける)
 - features / lib / components / registry からは import しない（`domainConfig.ts` も同じ。features の server は自分の登録の entities/<登録名>/entity.json、client は写し entities/display.ts を読む）。lib がドメイン名からサービスを引きたいときは、呼び手（ルート）が wiring の関数を注入する（例: `src/lib/dataMigration` の `services` オプション、`storageObject` の sweep の `lookupService`）
@@ -42,6 +42,8 @@
   - + 失敗したタスクの口 `onServerError` → 生成物 `serverErrorReport.ts` の `serverErrorReport.report`（scope cron、name = タスク名、extra ok:false・durationMs）
 - `expiryPrune.ts`: データに届くか = 届く（`@/lib/cron/server` の本物の表で期限の行を消す。import してよいのは cron `expiry-prune` の `task.ts`）
   - `lib/cron` の `runExpiryRules` + 生成物 `cron.ts` の点 `expiryRules` の項目を門番 `gate.plugs` で絞った物 + 本物の表 `drizzleExpiryStore` → `runExpiryPrune({ checkpoint, budgetMs? })`(締切は既定 240 秒の予算からここで作る。印は task.ts が `@/domains/cronCheckpoint` から渡す。`src/lib/cron/README.md` Internals「期限の削除の 1 本」)
+- `cacheRules.ts`: データに届くか = 届かない（表の値だけ）
+  - 生成物 `src/registry/cacheRuleRegistry.ts`（共有の読みの決まりの表、pnpm generate cache）→ `lib/crud` の `provideCacheRules`（読み込むと 1 回渡す。crud の `cached` は呼ばれた時に表を引き、渡っていなければ直に読む）。読むのは process の入口だけ: `src/instrumentation.ts`・`scripts/runner/task`・`scripts/runner/seed`（`import()`）
 - `business.ts`: データに届くか = 届かない
   - `src/business/business.ts`(fork の値と印 source)+ `lib/business` の `resolveBusiness` → `business` / `businessSource`(受付係。tsconfig.json の `"@/business"` がここを指し、読み手は `@/business` を読む。sample のときは例の値。`src/lib/business/README.md`)
 - `domainRegistry.ts`: データに届くか = 届く（registry → 遅延 import でサービスに届く）

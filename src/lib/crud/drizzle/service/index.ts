@@ -13,6 +13,7 @@ import { buildDuplicateData, resolveConflictTarget } from "../utils";
 import type { CrudServiceOptions, DbTransaction, ExtraWhereClause } from "../types";
 import { applyRequestMemo } from "../requestMemo";
 import { applyCacheTags } from "../cacheTags";
+import { applyReadTouch, createCachedReads } from "../cached";
 import { applyHiddenColumns } from "../hiddenColumns";
 import { applyStorageBinding } from "../../storageIntegration/applyStorageBinding";
 import { applyCollectionDuplicate, applyCollections } from "../../collections/applyCollections";
@@ -160,8 +161,11 @@ export function createCrudService<
     ? applyCollectionDuplicate(withStorage, serviceOptions.collections)
     : withStorage;
   // cacheTags: 書き込みのメソッドが終わりにこのドメインのキャッシュタグを積む(消すのは入口の runWithCacheTags)。memo の外側で包む
-  return applyHiddenColumns(
-    applyCacheTags(applyRequestMemo(withCollectionDuplicate, serviceOptions.requestMemo === true), serviceOptions.cacheTags),
+  // 読みの知らせ: 共有の読みの本体の中で呼ばれた読みは登録を芯に知らせる(開発の書き漏れの警告、本体の外では何もしない)
+  const finished = applyHiddenColumns(
+    applyReadTouch(applyCacheTags(applyRequestMemo(withCollectionDuplicate, serviceOptions.requestMemo === true), serviceOptions.cacheTags), registration),
     table,
   );
+  // cached: 共有の読みの口(決まりは宣言の表から呼ばれた時に引く、drizzle/cached.ts)。本体は秘匿カラムの包みの後のサービスを読む
+  return Object.assign(finished, { cached: createCachedReads<Select>(registration, finished) });
 }

@@ -20,6 +20,8 @@ import { closedByOf, listSeedFiles, loadSeedEntries } from "./scan";
 loadEnvFile("pnpm ops db seed");
 
 async function main() {
+  // 共有の読みの決まりの表を lib/crud に渡す(この process の cached はこの後に呼ばれる。src/wiring は道具から import() で読む)
+  await import("@/wiring/cacheRules");
   console.log("🌱 データベースのシード実行");
   console.log("");
   await requireDatabase("pnpm ops db seed");

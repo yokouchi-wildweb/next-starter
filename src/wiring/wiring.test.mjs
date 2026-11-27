@@ -5,7 +5,7 @@
 // 1. 目録: Tier1 では src/wiring に置けるファイルは WIRING_FILES に書いたものだけ（upstream のファイルは勝手に増やさない。
 //    増やすなら README と一緒に）。fork は目録を見ない（fork が足したファイルは印なしの名前。所有は git の分岐点で pnpm workflow ownership check が見る）。
 //    名前に fork の印（旧い `<名前>[.client].<fork ID>.ts(x)`）は全 Tier で止める（src/lib/districtMap/dottedNames.mjs）。2〜4 は fork のファイルにも同じに掛かる
-// 2. 向き: wiring を import してよいのは src/app/**・src/proxies/**・src/proxy.ts と、src/instrumentation.ts(serverErrorReport.ts と startup.ts だけ)。cron のフォルダ（src/app/api/cron/<name>/）では
+// 2. 向き: wiring を import してよいのは src/app/**・src/proxies/**・src/proxy.ts と、src/instrumentation.ts(cacheRules.ts・serverErrorReport.ts・startup.ts だけ)。cron のフォルダ（src/app/api/cron/<name>/）では
 //    task.ts だけ（fork 所有の task.override.ts と 1 行の route.ts は不可）。domains / lib / components / registry からは import しない
 // 3. wiring どうしは読まない、例外なし（D32）: wiring のファイルが読めるのは lib の入口・登録表・生成された一覧だけ。src/wiring の中で読めるのは
 //    生成物（先頭に生成の印 = lib の点の一覧と結び目 src/wiring/<lib>.ts、D31）だけ。手書きの wiring どうしは読まない（共有する物は lib の入口か生成物の側に置く）
@@ -31,15 +31,15 @@ const srcDir = join(repoRoot, "src");
 const wiringDir = join(srcDir, "wiring");
 
 /** src/wiring に置けるファイル（目録） */
-const WIRING_FILES = ["AppProviders.tsx", "README.md", "apiRoute.ts", "backends.ts", "business.ts", "cron.ts", "cronRoute.ts", "dbAgent.ts", "domainConfig.ts", "domainRegistry.ts", "expiryPrune.ts", "formSuite.ts", "googleTag.ts", "pageGuard.ts", "routeFactory.test.mts", "routeFactory.ts", "screen.tsx", "serverErrorReport.ts", "startup.ts", "wiring.test.mjs"];
+const WIRING_FILES = ["AppProviders.tsx", "README.md", "apiRoute.ts", "backends.ts", "business.ts", "cacheRules.ts", "cron.ts", "cronRoute.ts", "dbAgent.ts", "domainConfig.ts", "domainRegistry.ts", "expiryPrune.ts", "formSuite.ts", "googleTag.ts", "pageGuard.ts", "routeFactory.test.mts", "routeFactory.ts", "screen.tsx", "serverErrorReport.ts", "startup.ts", "wiring.test.mjs"];
 
 /** wiring を import してよい場所（src 相対の接頭辞） */
 const ALLOWED_IMPORTER_PREFIXES = ["app/", "proxies/"];
 const ALLOWED_IMPORTER_FILES = ["proxy.ts"];
 /** Next の instrumentation の入口は失敗の記録と起動時の処理の結び目(生成物)だけを読む */
 const INSTRUMENTATION_FILE = "instrumentation.ts";
-/** instrumentation.ts が読める結び目(生成物): 失敗の記録の onRequestError と起動時の処理の register(注文 33) */
-const INSTRUMENTATION_KNOTS = ["wiring/serverErrorReport.ts", "wiring/startup.ts"];
+/** instrumentation.ts が読める結び目: 失敗の記録の onRequestError と起動時の処理の register(生成物、注文 33)と、共有の読みの決まりの表を渡す cacheRules.ts */
+const INSTRUMENTATION_KNOTS = ["wiring/cacheRules.ts", "wiring/serverErrorReport.ts", "wiring/startup.ts"];
 /** 生成物の印(pnpm generate extensions・registry と同じ先頭の行) */
 const GENERATED_MARK = "// 生成物・編集不可: ";
 const CRON_DIR = "app/api/cron/";
@@ -170,7 +170,7 @@ test("目録: Tier1 は src/wiring のファイルが WIRING_FILES と一致、�
   assert.deepEqual(problems, [], problems.join("\n"));
 });
 
-test("向き: wiring を import するのは src/app・src/proxies・src/proxy.ts・src/instrumentation.ts（serverErrorReport.ts と startup.ts だけ）（cron は task.ts と route.ts → cronRoute.ts）、wiring どうしは生成物だけ", () => {
+test("向き: wiring を import するのは src/app・src/proxies・src/proxy.ts・src/instrumentation.ts（cacheRules.ts・serverErrorReport.ts・startup.ts だけ）（cron は task.ts と route.ts → cronRoute.ts）、wiring どうしは生成物だけ", () => {
   const problems = [];
   for (const file of walk(srcDir)) {
     const rel = toPosix(relative(srcDir, file));
@@ -182,7 +182,7 @@ test("向き: wiring を import するのは src/app・src/proxies・src/proxy.t
       if (rel.startsWith("wiring/")) {
         if (!isGeneratedText(readFileSync(target, "utf8"))) problems.push(`${rel} → ${source}（wiring どうしは読まない、例外なし（D32）。読めるのは lib の入口・登録表・生成された一覧だけ）`);
       } else if (!isAllowedImporter(rel, toPosix(relative(srcDir, target)))) {
-        problems.push(`${rel} → ${source}（wiring を import してよいのは src/app・src/proxies・src/proxy.ts・src/instrumentation.ts（serverErrorReport.ts と startup.ts だけ）。cron は task.ts と、route.ts からの cronRoute.ts だけ）`);
+        problems.push(`${rel} → ${source}（wiring を import してよいのは src/app・src/proxies・src/proxy.ts・src/instrumentation.ts（cacheRules.ts・serverErrorReport.ts・startup.ts だけ）。cron は task.ts と、route.ts からの cronRoute.ts だけ）`);
       }
     }
   }
@@ -284,11 +284,12 @@ test("データに届く wiring を import する src/app のファイルが許�
   assert.deepEqual(problems, [], problems.join("\n"));
 });
 
-test("結線どうし（D32）: 読めるのは生成物だけ、instrumentation.ts は serverErrorReport.ts と startup.ts だけ、組み込みと同名の登録は落ちる", () => {
+test("結線どうし（D32）: 読めるのは生成物だけ、instrumentation.ts は cacheRules.ts・serverErrorReport.ts・startup.ts だけ、組み込みと同名の登録は落ちる", () => {
   assert.equal(isGeneratedText("// 生成物・編集不可: pnpm generate extensions が src/lib/serverErrorReport/extensionPoints.ts から生成する\n"), true);
   assert.equal(isGeneratedText("// src/wiring/apiRoute.ts\n"), false);
   assert.equal(isAllowedImporter("instrumentation.ts", "wiring/serverErrorReport.ts"), true);
   assert.equal(isAllowedImporter("instrumentation.ts", "wiring/startup.ts"), true);
+  assert.equal(isAllowedImporter("instrumentation.ts", "wiring/cacheRules.ts"), true);
   assert.equal(isAllowedImporter("instrumentation.ts", "wiring/apiRoute.ts"), false);
   assert.deepEqual(formInputItemProblems({ "a.ts": 'export const formInput = { name: "ticketRates", load };' }), []);
   assert.match(formInputItemProblems({ "a.ts": 'export const formInput = { name: "select", load };' }).join(), /組み込みの入力種別と同じ名前/);

@@ -60,6 +60,8 @@ test("表: 登録の標準の読みは自分が先頭 + readsFrom を広げた�
     });
     // 投げる登録 = どれかの tagged の読みの tags に名のある登録(tag 自身の読みは ttl だが、post の tagged の読みが tag を読むので入る)
     assert.deepEqual(table.invalidated, ["post", "postComment", "tag", "user"]);
+    // 全部の登録 → ドメイン(宣言の無い user も)
+    assert.deepEqual(table.owners, { post: "post", postComment: "post", tag: "tag", user: "user" });
   });
 });
 
@@ -68,14 +70,16 @@ test("描画: 印・型の import・名前順の行、宣言 0 は空の表", ()
     registrations: { post: { domain: "post", kind: "tagged", life: "hours", tags: ["post", "user"] } },
     reads: { "post.ranking": { kind: "ttl", life: { revalidate: 60, expire: 600 }, tags: [] } },
     invalidated: ["post", "user"],
+    owners: { post: "post", user: "user" },
   });
   assert.match(text, /^\/\/ 生成物・編集不可: pnpm generate cache が /);
   assert.match(text, /import type \{ CacheRuleTable \} from "@\/lib\/cacheTags";/);
   assert.match(text, /registrations: \{\n {4}"post": \{ domain: "post", kind: "tagged", life: "hours", tags: \["post", "user"\] \},\n {2}\},/);
   assert.match(text, /reads: \{\n {4}"post\.ranking": \{ kind: "ttl", life: \{ revalidate: 60, expire: 600 \}, tags: \[\] \},\n {2}\},/);
   assert.match(text, /invalidated: \["post", "user"\],/);
-  const empty = renderCacheRuleRegistry({ registrations: {}, reads: {}, invalidated: [] });
-  assert.match(empty, /registrations: \{\},\n {2}reads: \{\},\n {2}invalidated: \[\],/);
+  assert.match(text, /owners: \{\n {4}"post": "post",\n {4}"user": "user",\n {2}\},/);
+  const empty = renderCacheRuleRegistry({ registrations: {}, reads: {}, invalidated: [], owners: {} });
+  assert.match(empty, /registrations: \{\},\n {2}reads: \{\},\n {2}invalidated: \[\],\n {2}owners: \{\},/);
 });
 
 test("plan: 表を書き、前の形の印のある <登録名>CachedReads.ts だけを消す。消した後は消す物 0", () => {

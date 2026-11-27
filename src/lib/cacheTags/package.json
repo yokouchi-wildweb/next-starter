@@ -4,8 +4,9 @@
     "./server": "./server.ts"
   },
   "libs": [
+    "appEnv",
     "defineConfig",
-    "plainObject",
-    "errors"
+    "errors",
+    "plainObject"
   ]
 }
