@@ -4,24 +4,27 @@
 import { defineConfig, type OverrideOf } from "@/lib/defineConfig";
 import override from "@lib-config/cacheTags";
 
-import { CACHE_MAX_LIFE_SECONDS_DEFAULT } from "./limits.mjs";
+import { CACHE_MAX_LIFE_SECONDS_DEFAULT, CACHE_STORE_WAIT_MS_DEFAULT } from "./limits.mjs";
 
 export type CacheTagsConfig = {
   /** 宣言の寿命(expire、秒)の上限。tagged・ttl の両方に当たる(寿命は必ず有限、D124)。リテラルの正の整数で書く */
   maxLifeSeconds: number;
+  /** 置き場の返事を待つ上限(ミリ秒、正の整数)。超えたら記録 1 行 + DB を直に読む。読みの本体が始まった後は切らない(D108・D113) */
+  storeWaitMs: number;
 };
 
-const defaults: CacheTagsConfig = { maxLifeSeconds: CACHE_MAX_LIFE_SECONDS_DEFAULT };
+const defaults: CacheTagsConfig = { maxLifeSeconds: CACHE_MAX_LIFE_SECONDS_DEFAULT, storeWaitMs: CACHE_STORE_WAIT_MS_DEFAULT };
 
 const schema = {
   "~standard": {
     version: 1 as const,
     vendor: "cacheTags",
     validate: (value: unknown) => {
-      const max = (value as Partial<CacheTagsConfig> | null)?.maxLifeSeconds;
-      return Number.isInteger(max) && (max as number) > 0
-        ? { value: value as CacheTagsConfig }
-        : { issues: [{ message: "maxLifeSeconds は正の整数(秒)にしてください", path: ["maxLifeSeconds"] }] };
+      const config = (value ?? {}) as Partial<CacheTagsConfig>;
+      const issues = (["maxLifeSeconds", "storeWaitMs"] as const)
+        .filter((key) => !(Number.isInteger(config[key]) && (config[key] as number) > 0))
+        .map((key) => ({ message: `${key} は正の整数にしてください`, path: [key] }));
+      return issues.length === 0 ? { value: value as CacheTagsConfig } : { issues };
     },
   },
 };

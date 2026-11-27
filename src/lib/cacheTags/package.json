@@ -5,6 +5,7 @@
   },
   "libs": [
     "defineConfig",
+    "plainObject",
     "errors"
   ]
 }
