@@ -4,7 +4,7 @@
 
 // Drizzle の CRUD サービス
 export { createCrudService } from "./drizzle/service";
-export { cachedReadsOf, provideCacheRules } from "./drizzle/cached";
+export { cachedReadsOf } from "./drizzle/cached";
 export type { CachedCountParams, CachedListOptions, CachedReads, CachedSearchParams } from "./drizzle/cached";
 export { extractPgErrorCode, isPgUniqueViolation, handleConstraintError } from "./drizzle/service/errors";
 export type { DefaultInsert } from "./drizzle/service";

@@ -22,7 +22,7 @@ test("cron の入口: タスクの中の印を終わりに消す", async () => {
   const route = createCronRoute({
     name: "cache-tags-probe",
     handler: async () => {
-      markCacheTags("order");
+      markCacheTags("order", []);
       return { done: true };
     },
   });

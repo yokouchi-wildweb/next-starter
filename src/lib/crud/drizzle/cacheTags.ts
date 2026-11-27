@@ -1,17 +1,13 @@
 // src/lib/crud/drizzle/cacheTags.ts
 
-import { cacheRowsTagOf, cacheTagOf, markCacheTags } from "@/lib/cacheTags/server";
+import { markCacheTags } from "@/lib/cacheTags/server";
 
 import { WRITE_METHOD_NAMES } from "./requestMemo";
 
-/** createCrudService の option cacheTags: このサービスの書き込みが積むキャッシュタグのドメイン(地区の地図の名前) */
-export type CrudCacheTagsOption = { domain: string };
-
 export type CacheTagsAugmented = {
   /**
-   * このドメインのキャッシュタグを手で積む。createCrudService を経由しない生 SQL でこのテーブルを書いた直後に呼ぶ。
+   * この登録のキャッシュタグを手で積む(= markCacheTags(registration, ids?))。createCrudService を経由しない生 SQL でこのテーブルを書いた直後に呼ぶ。
    * ids を渡せばその行のキャッシュタグ、渡さなければ行の全部のキャッシュタグ(どの行か分からない書き込み)。
-   * option cacheTags の無いサービスでは何もしない。
    */
   markCacheTags: (ids?: readonly (string | number)[]) => void;
 };
@@ -49,28 +45,21 @@ const ID_SOURCES: Record<string, IdSource> = {
 
 const isId = (id: unknown): id is string | number => (typeof id === "string" && id.length > 0) || typeof id === "number";
 
-/** ids = null は「どの行か分からない」、空の配列は「行を書いていない」(ドメインのキャッシュタグだけ) */
-function markWrite(domain: string, ids: unknown[] | null): void {
+/** ids = null は「どの行か分からない」、空の配列は「行を書いていない」(登録のキャッシュタグだけ) */
+function markWrite(registration: string, ids: unknown[] | null): void {
   const known = ids?.filter(isId) ?? [];
-  if (ids && known.length === ids.length) {
-    markCacheTags(cacheTagOf(domain), ...known.map((id) => cacheTagOf(domain, id)));
-  } else {
-    markCacheTags(cacheTagOf(domain), cacheRowsTagOf(domain));
-  }
+  markCacheTags(registration, ids && known.length === ids.length ? known : undefined);
 }
 
 /**
- * サービスの書き込みのメソッドを包み、終わり(成功でも throw でも)にこのドメインのキャッシュタグを積む。
+ * サービスの書き込みのメソッドを包み、終わり(成功でも throw でも)にこの登録のキャッシュタグを積む(全部のサービス、D126 (5))。
  * 積んだキャッシュタグは入口(routeFactory・cron)の runWithCacheTags が要求の終わりにまとめて消す(src/lib/cacheTags)。
- * - id の分かる書き込み = ドメインのキャッシュタグ + 行のキャッシュタグ / 分からない書き込み = ドメインのキャッシュタグ + 行の全部のキャッシュタグ
+ * - id の分かる書き込み = 登録のキャッシュタグ + 行のキャッシュタグ / 分からない書き込み = 登録のキャッシュタグ + 行の全部のキャッシュタグ
+ * - 消すのは入口で、宣言の表の invalidated に載る登録の物だけ(宣言の無い登録の印は捨てられる)
  * - 積むのはメソッドの return の時点(外側のトランザクションのコミットを待たない)。消すのは要求の終わりなので、
  *   ロールバックした分を余分に消すだけ(無害)
  */
-export function applyCacheTags<S extends object>(service: S, option: CrudCacheTagsOption | undefined): S & CacheTagsAugmented {
-  if (!option) return { ...service, markCacheTags: () => {} };
-  const { domain } = option;
-  cacheTagOf(domain);
-
+export function applyCacheTags<S extends object>(service: S, registration: string): S & CacheTagsAugmented {
   const decorated = { ...service } as S & CacheTagsAugmented;
   const mutable = decorated as unknown as Record<string, unknown>;
   for (const name of WRITE_METHOD_NAMES) {
@@ -85,10 +74,10 @@ export function applyCacheTags<S extends object>(service: S, option: CrudCacheTa
         ok = true;
         return result;
       } finally {
-        markWrite(domain, source && (ok || source.from === "args") ? source.ids(args, result) : null);
+        markWrite(registration, source && (ok || source.from === "args") ? source.ids(args, result) : null);
       }
     };
   }
-  decorated.markCacheTags = (ids) => markWrite(domain, ids && ids.length > 0 ? [...ids] : null);
+  decorated.markCacheTags = (ids) => markCacheTags(registration, ids && ids.length > 0 ? [...ids] : undefined);
   return decorated;
 }

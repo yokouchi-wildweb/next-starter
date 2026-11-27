@@ -5,6 +5,7 @@ export { cacheRowsTagOf, cacheTagOf } from "./tag";
 export { defineCachedRead, noteCachedReadTouch, type CachedReadOptions, type CachedReadRule } from "./cachedRead";
 export { CacheArgError, cacheKeyOf, type CacheArg } from "./cacheKey";
 export { cacheTagsConfig } from "./config";
+export { cacheRulesNow, provideCacheRules } from "./rules";
 export {
   markCacheTags,
   runWithCacheTags,

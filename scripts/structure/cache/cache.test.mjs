@@ -9,7 +9,6 @@ import path from "node:path";
 
 import { CACHE_RULE_REGISTRY_FILE, CACHE_RULES_WIRING_FILE, buildCacheRuleTable, checkCacheRules, generateCacheRules, planCacheRules, renderCacheRuleRegistry } from "./lib.mjs";
 import { readCacheWorld } from "../domain/domain/workspace.mjs";
-import { buildCacheTagsOption } from "../domain/render/serverServices/templateTweaks.mjs";
 
 const neon = { singular: "post", dbEngine: "Neon", fields: [{ name: "title" }] };
 
@@ -119,9 +118,4 @@ test("入口: 実の木は宣言 0 で、表は宣言どおり(check が通る)"
   const checked = checkCacheRules(root);
   assert.equal(checked.ok, true, checked.lines.join("\n"));
   assert.ok(typeof generateCacheRules === "function");
-});
-
-test("domain の生成器: cache の宣言があれば <登録名>Base の option に cacheTags、無ければ出さない", () => {
-  assert.equal(buildCacheTagsOption("post", undefined), "");
-  assert.match(buildCacheTagsOption("post", { kind: "tagged", life: "hours" }), /^ {2}\/\/ .*\n {2}cacheTags: \{ domain: "post" \},\n$/);
 });

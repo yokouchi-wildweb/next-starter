@@ -31,8 +31,8 @@ async function collect(fn: () => Promise<unknown>): Promise<string[]> {
   return seen;
 }
 
-test("id の分かる書き込み: ドメインのキャッシュタグ + 行のキャッシュタグ(引数・戻り値・一括の ids・records・results・複製の record)", async () => {
-  const s = applyCacheTags(fakeService(), { domain: "post" });
+test("id の分かる書き込み: 登録のキャッシュタグ + 行のキャッシュタグ(引数・戻り値・一括の ids・records・results・複製の record)", async () => {
+  const s = applyCacheTags(fakeService(), "post");
   assert.deepEqual(await collect(() => s.create({ name: "a" })), ["post", "post:new-1"]);
   assert.deepEqual(await collect(() => s.update("p1")), ["post", "post:p1"]);
   assert.deepEqual(await collect(() => s.delete("p2")), ["post", "post:p2"]);
@@ -42,27 +42,23 @@ test("id の分かる書き込み: ドメインのキャッシュタグ + 行の
   assert.deepEqual(await collect(() => s.duplicateWithIdMap("f")), ["post", "post:f-copy"]);
 });
 
-test("id の分からない書き込み: ドメインのキャッシュタグ + 行の全部のキャッシュタグ、空の ids はドメインのキャッシュタグだけ", async () => {
-  const s = applyCacheTags(fakeService(), { domain: "post" });
+test("id の分からない書き込み: 登録のキャッシュタグ + 行の全部のキャッシュタグ、空の ids は登録のキャッシュタグだけ", async () => {
+  const s = applyCacheTags(fakeService(), "post");
   assert.deepEqual(await collect(() => s.bulkUpdateByQuery()), ["post", "post:*"]);
   assert.deepEqual(await collect(() => s.replaceByQuery()), ["post", "post:*"]);
   assert.deepEqual(await collect(() => s.bulkDeleteByIds([])), ["post"]);
 });
 
 test("throw でも積む: 戻り値から id を取る書き込みは行の全部のキャッシュタグに落とし、throw はそのまま", async () => {
-  const s = applyCacheTags(fakeService(), { domain: "post" });
+  const s = applyCacheTags(fakeService(), "post");
   const seen: string[] = [];
   await assert.rejects(runWithCacheTags(() => s.upsert(), { revalidate: (tag) => void seen.push(tag) }), /conflict/);
   assert.deepEqual(seen, ["post", "post:*"]);
 });
 
-test("読みは包まない・option 無しは何もしない・手動の markCacheTags", async () => {
-  const s = applyCacheTags(fakeService(), { domain: "post" });
+test("読みは包まない・手動の markCacheTags(ids 無し = 全部の行)", async () => {
+  const s = applyCacheTags(fakeService(), "post");
   assert.deepEqual(await collect(() => s.get("x")), []);
   assert.deepEqual(await collect(async () => s.markCacheTags(["x", 2])), ["post", "post:x", "post:2"]);
   assert.deepEqual(await collect(async () => s.markCacheTags()), ["post", "post:*"]);
-  const plain = applyCacheTags(fakeService(), undefined);
-  assert.deepEqual(await collect(() => plain.update("p1")), []);
-  assert.deepEqual(await collect(async () => plain.markCacheTags(["x"])), []);
-  assert.throws(() => applyCacheTags(fakeService(), { domain: "" }), /domain が空/);
 });

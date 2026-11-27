@@ -45,11 +45,6 @@ export function buildAuditOption(audit) {
   return isAuditActive(audit) ? `  // 監査ログ（entity.json の audit）\n  audit: ${auditLiteral(audit)},\n` : "";
 }
 
-/** 共有の読みのキャッシュタグ(entity.json の cache の宣言があるドメインだけ、src/lib/crud の option cacheTags) */
-export function buildCacheTagsOption(camel, cache) {
-  return cache !== undefined ? `  // 書き込みが共有の読みのキャッシュタグを積む（entity.json の cache、決まりの表は pnpm generate cache の src/registry/cacheRuleRegistry.ts）\n  cacheTags: { domain: "${camel}" },\n` : "";
-}
-
 /** CreateSchema が空になるか（全フィールドが formInput: "none" かつ belongsTo / belongsToMany が無い） */
 export function hasEmptyCreateSchema(config) {
   if (!config) return false;

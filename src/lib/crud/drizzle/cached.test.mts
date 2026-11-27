@@ -15,8 +15,8 @@ mock.module("next/cache", {
   },
 });
 
-const { applyReadTouch, cachedReadsOf, createCachedReads, provideCacheRules } = await import("./cached.ts");
-const { CacheArgError } = await import("@/lib/cacheTags/server");
+const { applyReadTouch, cachedReadsOf, createCachedReads } = await import("./cached.ts");
+const { CacheArgError, provideCacheRules } = await import("@/lib/cacheTags/server");
 const { setAppEnv } = await import("@/lib/appEnv");
 
 type Row = { id: string };

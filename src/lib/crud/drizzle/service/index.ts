@@ -160,10 +160,10 @@ export function createCrudService<
   const withCollectionDuplicate: typeof withStorage = serviceOptions.collections?.length
     ? applyCollectionDuplicate(withStorage, serviceOptions.collections)
     : withStorage;
-  // cacheTags: 書き込みのメソッドが終わりにこのドメインのキャッシュタグを積む(消すのは入口の runWithCacheTags)。memo の外側で包む
+  // cacheTags: 書き込みのメソッドが終わりにこの登録のキャッシュタグを積む(全部のサービス。消すのは入口の runWithCacheTags)。memo の外側で包む
   // 読みの知らせ: 共有の読みの本体の中で呼ばれた読みは登録を芯に知らせる(開発の書き漏れの警告、本体の外では何もしない)
   const finished = applyHiddenColumns(
-    applyReadTouch(applyCacheTags(applyRequestMemo(withCollectionDuplicate, serviceOptions.requestMemo === true), serviceOptions.cacheTags), registration),
+    applyReadTouch(applyCacheTags(applyRequestMemo(withCollectionDuplicate, serviceOptions.requestMemo === true), registration), registration),
     table,
   );
   // cached: 共有の読みの口(決まりは宣言の表から呼ばれた時に引く、drizzle/cached.ts)。本体は秘匿カラムの包みの後のサービスを読む

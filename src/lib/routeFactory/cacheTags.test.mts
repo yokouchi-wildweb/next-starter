@@ -25,7 +25,7 @@ const factories = () =>
 test("createApiRoute: handler の中の印を handler の後に expire 0 で消す(throw でも)", async () => {
   revalidated.length = 0;
   const ok = factories().createApiRoute({ operation: "POST /api/x", operationType: "write", access: "public" }, async () => {
-    markCacheTags("post", "post:1");
+    markCacheTags("post", ["1"]);
     assert.equal(revalidated.length, 0, "handler の途中では消さない");
     return { ok: true };
   });
@@ -35,10 +35,10 @@ test("createApiRoute: handler の中の印を handler の後に expire 0 で消�
 
   revalidated.length = 0;
   const failing = factories().createApiRoute({ operation: "POST /api/y", operationType: "write", access: "public" }, async () => {
-    markCacheTags("post:2");
+    markCacheTags("post", [2]);
     throw new Error("after write");
   });
   const failed = await failing(new NextRequest("http://localhost/api/y", { method: "POST" }), { params: Promise.resolve({}) });
   assert.equal(failed.status, 500);
-  assert.deepEqual(revalidated.map((r) => r.tag), ["post:2"]);
+  assert.deepEqual(revalidated.map((r) => r.tag), ["post", "post:2"]);
 });

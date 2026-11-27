@@ -2,25 +2,17 @@
 // サービスの共有の読みの口 cached(D126 (2)(3)): 標準の読み get・list・search・count と手書きの読み define。
 // - 芯は @/lib/cacheTags/server の defineCachedRead("use cache: remote" はそちらの 1 か所だけ)
 // - 決まり(kind・life・読む登録)は宣言の表(生成物 src/registry/cacheRuleRegistry.ts)。lib は登録表を import しないので、
-//   wiring(src/wiring/cacheRules.ts)が provideCacheRules で渡し、ここは呼ばれた時に引く(読み込みの順で壊れない)
+//   生成の結び目 src/wiring/cacheRules.ts が @/lib/cacheTags/server の provideCacheRules で渡し、ここは呼ばれた時に引く(読み込みの順で壊れない)
 // - 宣言の無い読み・表がまだ渡っていない時は直に読み、開発の時だけ知らせ 1 行(名前ごとに 1 回)
 // - キャッシュタグ(D155 の 2 段): get = "<登録>:<id>"・"<登録>:*" + 読む登録 "<x>"、ほか = 読む登録 "<登録>"・"<x>"
 
-import { cacheRowsTagOf, cacheTagOf, defineCachedRead, noteCachedReadTouch, type CacheArg, type CachedReadOptions } from "@/lib/cacheTags/server";
+import { cacheRowsTagOf, cacheRulesNow, cacheTagOf, defineCachedRead, noteCachedReadTouch, type CacheArg, type CachedReadOptions } from "@/lib/cacheTags/server";
 import type { CacheRule, CacheRuleTable } from "@/lib/cacheTags";
 import { isDevelopment } from "@/lib/appEnv";
 
 import type { BoundedSearchParams, CountParams, CountResult, PaginatedResult, WithOptions } from "../types";
 
-/** 表の置き場(globalThis: 同じ process で lib の module が 2 つ読まれても 1 つ) */
-const TABLE_KEY = Symbol.for("next-starter.crud.cacheRules");
-type Holder = { [TABLE_KEY]?: CacheRuleTable };
-
-/** 宣言の表を渡す(wiring が 1 回。後から渡し直すと置き換える) */
-export function provideCacheRules(table: CacheRuleTable): void {
-  (globalThis as Holder)[TABLE_KEY] = table;
-}
-const tableNow = (): CacheRuleTable | undefined => (globalThis as Holder)[TABLE_KEY];
+const tableNow = cacheRulesNow;
 
 /** JSON にできる search の引数(SQL を持つ extraWhere・extraOrderBy は書けない。要る読みは define に書く) */
 export type CachedSearchParams = BoundedSearchParams & WithOptions;
