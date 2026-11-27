@@ -6,7 +6,6 @@
   "libs": [
     "appEnv",
     "defineConfig",
-    "errors",
     "plainObject"
   ]
 }

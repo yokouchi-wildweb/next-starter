@@ -2,11 +2,9 @@
 // (node の AsyncLocalStorage・next/cache)。server だけが読む。入口(route factory など)が runWithCacheTags で包み、書き込みの側が markCacheTags で積む。
 
 export { cacheRowsTagOf, cacheTagOf } from "./tag";
-export { readThrough } from "./readThrough";
 export { defineCachedRead, noteCachedReadTouch, type CachedReadOptions, type CachedReadRule } from "./cachedRead";
 export { CacheArgError, cacheKeyOf, type CacheArg } from "./cacheKey";
 export { cacheTagsConfig } from "./config";
-export { defineSharedRead, type SharedReadLife, type SharedReadOptions } from "./sharedRead";
 export {
   markCacheTags,
   runWithCacheTags,

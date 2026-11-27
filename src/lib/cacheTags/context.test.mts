@@ -5,8 +5,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 // next/cache は Next の要求の外では読めない(既定の revalidate は使わない)
 mock.module("next/cache", { namedExports: { revalidateTag: () => {} } });
 
-const { cacheRowsTagOf, cacheTagOf, markCacheTags, readThrough, runWithCacheTags } = await import("./server.ts");
-const { DomainError } = await import("@/lib/errors");
+const { cacheRowsTagOf, cacheTagOf, markCacheTags, runWithCacheTags } = await import("./server.ts");
 
 let warns: string[] = [];
 let errors: string[] = [];
@@ -118,22 +117,4 @@ test("markCacheTags: 範囲の外は投げずに数えて 1 行(console.warn の
   assert.equal(second.count, first.count + 1);
   assert.equal(second.tagCount, 6);
   assert.deepEqual(second.tags, ["a", "b", "c", "d", "e"]);
-});
-
-test("readThrough: 包んだ読みが投げたら DB を直に読んで返し記録の 1 行、DomainError はそのまま、成功は包んだ値", async () => {
-  let direct = 0;
-  const read = () => {
-    direct += 1;
-    return Promise.resolve("from-db");
-  };
-  assert.equal(await readThrough("post.get", async () => "from-cache", read), "from-cache");
-  assert.equal(direct, 0);
-  assert.equal(await readThrough("post.get", async () => { throw new Error("store is down"); }, read), "from-db");
-  assert.equal(direct, 1);
-  const line = JSON.parse(errors[0]!);
-  assert.equal(line.event, "cache read fell back to the database");
-  assert.equal(line.read, "post.get");
-  assert.match(line.error, /store is down/);
-  await assert.rejects(readThrough("post.get", async () => { throw new DomainError("見つかりません", { status: 404 }); }, read), /見つかりません/);
-  assert.equal(direct, 1, "DomainError では DB を読み直さない");
 });

@@ -7,8 +7,8 @@
 // - flow: 期間の事実の行(収支・購入・プレイ数など)。除外した行だけを落とす
 // - stock: 残高・流通量など人ごとの状態。期間外の残高にも残るので、除外した人を丸ごと落とす
 // 実行時機: 各集計のクエリを組み立てるとき(同期、読みだけ、tx なし)。項目の throw はその集計の 500。
-// 除外の条件(fork の表)を書き換えた直後は invalidateAnalyticsCache()(services/server/analyticsCache.ts)を呼ぶ:
-// 集計のキャッシュが確定済みの範囲を 12 時間覚えているので、呼ばないと古い集計が出続ける(キャッシュタグで全インスタンスから消える)。
+// 集計を共有の読み(cachedReadsOf("analytics").define)で覚える時は、除外の条件の表をその読みの readsFrom に入れる
+// (表の書き込みが積むキャッシュタグで消える。生の SQL で書いたら markCacheTags を呼ぶ)。
 // 詳細: src/domains/core/analytics/services/server/exclusion/README.md
 
 import type { Column, SQL } from "drizzle-orm";

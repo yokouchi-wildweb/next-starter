@@ -14,12 +14,12 @@
 // 限界: 範囲の中の直接の呼び出しだけを見る。範囲の中から呼んだ別の関数の中での読みは追わない。
 //
 // 共有の読みのキャッシュの標準の形(D52・D53 K1、区切り cc-cache-standard)を守る 3 つ(全 Tier error、必須の規則の表):
-// - remote-only-generated: 指令 "use cache: remote" は pnpm generate cache の生成物(頭の行の印)と src/lib/cacheTags
-//   (defineSharedRead: ドメインの宣言でない仕組みの共有の読み、例 analytics の withAnalyticsCache)だけ。共有の読みは
-//   登録の宣言 cache → 生成物 <登録名>CachedReads.ts(scripts/structure/cache/README.md)
+// - remote-only-generated: 指令 "use cache: remote" は src/lib/cacheTags(共有の読みの芯 defineCachedRead)だけ。共有の読みは
+//   宣言 cache(登録の entity.json・domain.json の cache.reads)とサービスの cached・cachedReadsOf(ドメイン).define(src/lib/crud)。
+//   規則の名前は前の形(生成物にも許した)の名残り
 // - no-data-read-in-cache: 共有の cache の範囲("use cache" と remote)の中で、DB を読む物(services/server・@/lib/drizzle・
 //   entities/drizzle・@/lib/crud/server)から import した値の直の呼び出し(fn() と obj.method() の頭の名前)を止める。
-//   データの読みの手での包みは宣言の外の消えないキャッシュになる。普通の "use cache" は殻に焼く UI と静的な値だけ。生成物は除く
+//   データの読みの手での包みは宣言の外の消えないキャッシュになる。普通の "use cache" は殻に焼く UI と静的な値だけ
 // - no-manual-revalidate: next/cache の unstable_cache・revalidateTag・updateTag の import を src/lib/cacheTags の外で止める。
 //   消すのは書き込みが積んだキャッシュタグを入口が要求の終わりに消す形(src/lib/cacheTags)だけ
 // 限界は上と同じ(直の呼び出しだけ)。
@@ -117,9 +117,6 @@ const noPrincipalOutsideArgs = {
   },
 };
 
-/** pnpm generate cache の生成物の頭の行(scripts/structure/cache/lib.mjs の GENERATED_MARK と同じ) */
-export const CACHE_GENERATED_MARK = "// 生成物・編集不可: pnpm generate cache が ";
-const isCacheGenerated = (context) => (context.sourceCode ?? context.getSourceCode()).text.startsWith(CACHE_GENERATED_MARK);
 
 /** 関数(宣言・式・アロー)の本体の頭の指令と、ファイルの頭の指令を順に渡す */
 function forEachDirective(visit) {
@@ -142,15 +139,14 @@ function forEachDirective(visit) {
 const remoteOnlyGenerated = {
   meta: {
     type: "problem",
-    docs: { description: "\"use cache: remote\" は pnpm generate cache の生成物と src/lib/cacheTags だけ" },
+    docs: { description: "\"use cache: remote\" は src/lib/cacheTags(共有の読みの芯)だけ" },
     messages: {
       remote:
-        "\"use cache: remote\" を手で書かない。共有の読みは登録の宣言 cache(登録の entity.json の \"cache\")に書き、pnpm generate cache の <登録名>CachedReads.ts を読む。ドメインの宣言でない仕組みの読みは @/lib/cacheTags/server の defineSharedRead(手で包んだ読みは書き込みで消えない。詳細: scripts/structure/cache/README.md、src/lib/cacheTags/README.md)",
+        "\"use cache: remote\" を手で書かない。共有の読みは宣言(登録の entity.json の \"cache\"・domain.json の \"cache.reads\")と、サービスの cached(get・list・search・count・define)か cachedReadsOf(ドメイン).define(@/lib/crud/server)で読む(手で包んだ読みは書き込みで消えない。詳細: src/lib/cacheTags/README.md、src/lib/crud/README.md)",
     },
     schema: [],
   },
   create(context) {
-    if (isCacheGenerated(context)) return {};
     if (isUnder(repoRelative(context.filename, repoRootOf(context)), "src/lib/cacheTags")) return {};
     return forEachDirective((directive, node) => {
       if (directive === "use cache: remote") context.report({ node, messageId: "remote" });
@@ -189,12 +185,11 @@ const noDataReadInCache = {
     docs: { description: "共有の use cache の中で DB を読む物を直に呼ばない" },
     messages: {
       dataRead:
-        "共有の \"{{directive}}\" の中で {{name}} を呼ばない(DB を読む)。共有の読みは登録の宣言 cache と pnpm generate cache の <登録名>CachedReads.ts、普通の \"use cache\" は殻に焼く UI と静的な値だけ(詳細: scripts/structure/cache/README.md)",
+        "共有の \"{{directive}}\" の中で {{name}} を呼ばない(DB を読む)。共有の読みは宣言 cache とサービスの cached・cachedReadsOf(ドメイン).define、普通の \"use cache\" は殻に焼く UI と静的な値だけ(詳細: src/lib/crud/README.md)",
     },
     schema: [],
   },
   create(context) {
-    if (isCacheGenerated(context)) return {};
     const repoRoot = repoRootOf(context);
     const watched = new Set();
     const scopes = [];
@@ -258,7 +253,7 @@ const noManualRevalidate = {
     docs: { description: "next/cache の unstable_cache・revalidateTag・updateTag は src/lib/cacheTags だけ" },
     messages: {
       manual:
-        "next/cache の {{name}} を直に使わない。共有の読みはドメインの宣言 cache と pnpm generate cache、消すのは書き込みが積んだキャッシュタグ(createCrudService の option cacheTags・service.markCacheTags・@/lib/cacheTags/server の markCacheTags)を入口が要求の終わりに消す形(詳細: src/lib/cacheTags/README.md)",
+        "next/cache の {{name}} を直に使わない。共有の読みは宣言 cache とサービスの cached、消すのは書き込みが積んだキャッシュタグを入口が要求の終わりに消す形(crud の書き込みは自分で積む、生の SQL の書き込みは @/lib/cacheTags/server の markCacheTags。詳細: src/lib/cacheTags/README.md)",
     },
     schema: [],
   },

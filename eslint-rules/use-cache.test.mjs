@@ -61,18 +61,18 @@ test("eslint.config.mjs: src のコードに当たり、テストには当たら
   assert.equal(await count("src/domains/sample/services/server/cached.test.ts"), 0);
 });
 
-const MARK = "// 生成物・編集不可: pnpm generate cache が src/domains/sample/entities/sample/entity.json の cache から生成する\n";
+const MARK = "// 生成物・編集不可: pnpm generate cache が src/domains/sample/entities/sample/entity.json の cache から生成する\n"; // 前の形の生成物の印(もう許さない)
 const BASE = `import { postBase } from "./postBase";\n`;
 
-test("rule remote-only-generated: 手書きの remote を止め、生成物・lib/cacheTags・普通の use cache・private は通す", () => {
+test("rule remote-only-generated: lib/cacheTags の外の remote を止め(前の形の生成物の印も)、lib/cacheTags・普通の use cache・private は通す", () => {
   ruleTester.run("remote-only-generated", plugin.rules["remote-only-generated"], {
     valid: [
-      { code: `${MARK}${BASE}async function get(id: string) {\n  "use cache: remote";\n  return postBase.get(id);\n}`, filename: file },
       { code: `export async function Banner() {\n  "use cache";\n  return "x";\n}`, filename: file },
       { code: `export async function load() {\n  "use cache: private";\n  return 1;\n}`, filename: file },
-      { code: `export async function sharedRead() {\n  "use cache: remote";\n  return 1;\n}`, filename: path.join(repoRoot, "src/lib/cacheTags/sharedRead.ts") },
+      { code: `async function remoteRead() {\n  "use cache: remote";\n  return 1;\n}`, filename: path.join(repoRoot, "src/lib/cacheTags/cachedRead.ts") },
     ],
     invalid: [
+      { code: `${MARK}${BASE}async function get(id: string) {\n  "use cache: remote";\n  return postBase.get(id);\n}`, filename: file, errors: [{ messageId: "remote" }] },
       { code: `export async function load() {\n  "use cache: remote";\n  return 1;\n}`, filename: file, errors: [{ messageId: "remote" }] },
       { code: `"use cache: remote";\nexport async function load() {\n  return 1;\n}`, filename: file, errors: [{ messageId: "remote" }] },
       { code: `export const load = async () => {\n  "use cache: remote";\n  return 1;\n};`, filename: file, errors: [{ messageId: "remote" }] },
@@ -80,16 +80,16 @@ test("rule remote-only-generated: 手書きの remote を止め、生成物・li
   });
 });
 
-test("rule no-data-read-in-cache: 共有の cache の中の DB を読む物の直の呼び出しを止め、生成物・範囲の外・private・型だけは通す", () => {
+test("rule no-data-read-in-cache: 共有の cache の中の DB を読む物の直の呼び出しを止め(前の形の生成物の印も)、範囲の外・private・型だけは通す", () => {
   ruleTester.run("no-data-read-in-cache", plugin.rules["no-data-read-in-cache"], {
     valid: [
-      { code: `${MARK}${BASE}async function get(id: string) {\n  "use cache: remote";\n  return postBase.get(id);\n}`, filename: file },
       { code: `${BASE}export async function load(id: string) {\n  return postBase.get(id);\n}`, filename: file },
       { code: `${BASE}export async function load(id: string) {\n  "use cache: private";\n  return postBase.get(id);\n}`, filename: file },
       { code: `import type { postBase } from "./postBase";\nimport { format } from "@/lib/date";\nexport async function load(at: string) {\n  "use cache";\n  return format(at);\n}`, filename: file },
     ],
     invalid: [
       { code: `${BASE}export async function load(id: string) {\n  "use cache";\n  return postBase.get(id);\n}`, filename: file, errors: [{ messageId: "dataRead", data: { directive: "use cache", name: "postBase" } }] },
+      { code: `${MARK}${BASE}async function get(id: string) {\n  "use cache: remote";\n  return postBase.get(id);\n}`, filename: file, errors: [{ messageId: "dataRead", data: { directive: "use cache: remote", name: "postBase" } }] },
       { code: `import { db } from "@/lib/drizzle";\nexport async function load() {\n  "use cache";\n  return db.select().from(x);\n}`, filename: file, errors: [{ messageId: "dataRead", data: { directive: "use cache", name: "db" } }] },
       { code: `import { settingService } from "@/domains/core/setting/services/server/settingService";\nexport async function load() {\n  "use cache";\n  const f = async () => settingService.read();\n  return f();\n}`, filename: file, errors: [{ messageId: "dataRead", data: { directive: "use cache", name: "settingService" } }] },
       { code: `"use cache";\nimport { createCrudService } from "@/lib/crud/server";\nexport async function load() {\n  return createCrudService(t, {});\n}`, filename: file, errors: [{ messageId: "dataRead" }] },
