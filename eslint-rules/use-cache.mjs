@@ -14,7 +14,7 @@
 // 限界: 範囲の中の直接の呼び出しだけを見る。範囲の中から呼んだ別の関数の中での読みは追わない。
 //
 // 共有の読みのキャッシュの標準の形(D52・D53 K1、区切り cc-cache-standard)を守る 3 つ(全 Tier error、必須の規則の表):
-// - remote-only-generated: 指令 "use cache: remote" は src/lib/cacheTags(共有の読みの芯 defineCachedRead)だけ。共有の読みは
+// - remote-only-in-lib: 指令 "use cache: remote" は src/lib/cacheTags(共有の読みの芯 defineCachedRead)だけ。共有の読みは
 //   宣言 cache(登録の entity.json・domain.json の cache.reads)とサービスの cached・cachedReadsOf(ドメイン).define(src/lib/crud)。
 //   規則の名前は前の形(生成物にも許した)の名残り
 // - no-data-read-in-cache: 共有の cache の範囲("use cache" と remote)の中で、DB を読む物(services/server・@/lib/drizzle・
@@ -136,7 +136,7 @@ function forEachDirective(visit) {
   };
 }
 
-const remoteOnlyGenerated = {
+const remoteOnlyInLib = {
   meta: {
     type: "problem",
     docs: { description: "\"use cache: remote\" は src/lib/cacheTags(共有の読みの芯)だけ" },
@@ -277,7 +277,7 @@ const plugin = {
   meta: { name: "eslint-plugin-local-use-cache", version: "1.0.0" },
   rules: {
     "no-principal-outside-args": noPrincipalOutsideArgs,
-    "remote-only-generated": remoteOnlyGenerated,
+    "remote-only-in-lib": remoteOnlyInLib,
     "no-data-read-in-cache": noDataReadInCache,
     "no-manual-revalidate": noManualRevalidate,
   },

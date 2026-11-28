@@ -64,8 +64,8 @@ test("eslint.config.mjs: src のコードに当たり、テストには当たら
 const MARK = "// 生成物・編集不可: pnpm generate cache が src/domains/sample/entities/sample/entity.json の cache から生成する\n"; // 前の形の生成物の印(もう許さない)
 const BASE = `import { postBase } from "./postBase";\n`;
 
-test("rule remote-only-generated: lib/cacheTags の外の remote を止め(前の形の生成物の印も)、lib/cacheTags・普通の use cache・private は通す", () => {
-  ruleTester.run("remote-only-generated", plugin.rules["remote-only-generated"], {
+test("rule remote-only-in-lib: lib/cacheTags の外の remote を止め(前の形の生成物の印も)、lib/cacheTags・普通の use cache・private は通す", () => {
+  ruleTester.run("remote-only-in-lib", plugin.rules["remote-only-in-lib"], {
     valid: [
       { code: `export async function Banner() {\n  "use cache";\n  return "x";\n}`, filename: file },
       { code: `export async function load() {\n  "use cache: private";\n  return 1;\n}`, filename: file },
@@ -116,5 +116,5 @@ test("eslint.config.mjs: 3 つの規則が src のコードに当たる", async 
   const code = `import { unstable_cache } from "next/cache";\nimport { postBase } from "./postBase";\nexport async function load(id: string) {\n  "use cache: remote";\n  return postBase.get(id) ?? unstable_cache;\n}\n`;
   const [result] = await eslint.lintText(code, { filePath: path.join(repoRoot, "src/domains/sample/services/server/cached.ts") });
   const rules = new Set(result.messages.map((m) => m.ruleId));
-  for (const rule of ["use-cache/remote-only-generated", "use-cache/no-data-read-in-cache", "use-cache/no-manual-revalidate"]) assert.ok(rules.has(rule), rule);
+  for (const rule of ["use-cache/remote-only-in-lib", "use-cache/no-data-read-in-cache", "use-cache/no-manual-revalidate"]) assert.ok(rules.has(rule), rule);
 });

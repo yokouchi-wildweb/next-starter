@@ -126,7 +126,7 @@ const config = [
     rules: {
       "use-cache/no-principal-outside-args": "error",
       // 共有の読みのキャッシュの標準の形(D52・D53 K1): 手書きの remote・cache の中の DB の直の読み・next/cache の直の消しを止める
-      "use-cache/remote-only-generated": "error",
+      "use-cache/remote-only-in-lib": "error",
       "use-cache/no-data-read-in-cache": "error",
       "use-cache/no-manual-revalidate": "error",
     },
