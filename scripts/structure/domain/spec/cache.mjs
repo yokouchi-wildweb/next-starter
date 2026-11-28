@@ -6,7 +6,7 @@
 
 import ts from "typescript";
 
-import { CACHE_MAX_LIFE_SECONDS_DEFAULT, CACHE_MAX_TAGS_PER_READ } from "../../../../src/lib/cacheTags/limits.mjs";
+import { CACHE_MAX_LIFE_SECONDS_DEFAULT, CACHE_MAX_TAGS_PER_READ } from "../../../../src/lib/cacheTags/node.mjs";
 import { literalOf } from "../../../../src/lib/districtMap/index.mjs";
 import { COMMENT_KEY } from "./domainJson.mjs";
 

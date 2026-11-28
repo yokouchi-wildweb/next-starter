@@ -39,11 +39,15 @@ const ROW_WRITE = new Set(["INSERT", "UPDATE", "DELETE", "MERGE"]);
 
 type Answer = { command: string; count: number };
 
-/** execute の答え → 文ごとの印(複数の文は postgres-js が答えの配列を返す) */
+/**
+ * execute の答え → 文ごとの印(複数の文は postgres-js が答えの配列を返す)。印は頭の語だけ
+ * (postgres-js は答えの印を行の数の前まで丸ごと返す: TRUNCATE は "TRUNCATE TABLE")
+ */
 function answersOf(result: unknown): Answer[] {
   const isAnswer = (value: unknown): value is Answer => !!value && typeof (value as Answer).command === "string";
-  if (isAnswer(result)) return [result];
-  if (Array.isArray(result) && result.length > 0 && result.every(isAnswer)) return result;
+  const head = (answer: Answer): Answer => ({ command: answer.command.trim().split(/\s+/)[0]!.toUpperCase(), count: answer.count });
+  if (isAnswer(result)) return [head(result)];
+  if (Array.isArray(result) && result.length > 0 && result.every(isAnswer)) return result.map(head);
   return [];
 }
 

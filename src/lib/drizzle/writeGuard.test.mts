@@ -104,6 +104,7 @@ test("isWriteAnswer: 行を書いた INSERT・UPDATE・DELETE・MERGE、TRUNCATE
     assert.equal(isWriteAnswer(answer(command, 0)), false, `${command} 0 行`);
   }
   for (const command of ["TRUNCATE", "CALL", "DO"]) assert.equal(isWriteAnswer(answer(command, 0)), true, command);
+  assert.equal(isWriteAnswer(answer("TRUNCATE TABLE", 0)), true, "postgres-js の答えの印は 2 語のこともある");
   assert.equal(isWriteAnswer([answer("SELECT"), answer("SELECT")]), true, "複数の文");
   for (const command of ["SELECT", "SET", "SAVEPOINT"]) assert.equal(isWriteAnswer(answer(command)), false, command);
   assert.equal(isWriteAnswer([]), false);

@@ -127,6 +127,7 @@ notice の発見と区切りの判定には、今のツリーに残っている�
 - `20261121-153726-cc-prep.force-dynamic` — src/app の page・layout・route から `export const dynamic = "force-dynamic";` の行を消す(別の値・dynamicParams・fetchCache・revalidate・runtime は消さずに止めた一覧へ)
 - `20261125-174936-cc-screen-maker.screen-maker` — page.tsx が指す Screen を画面の作り手 createScreen(`@/wiring/screen`)の形へ、Screen の静的な metadata を作り手へ、page.tsx の metadata の再 export を generateMetadata へ(形の違う物は直し方 1 行の止まる一覧)
 - `20261126-091213-cc-global-loader.global-loader` — useGlobalLoader の呼び手を showLoader の戻り値(終わりの関数)を finally で呼ぶ形へ、分割代入から hideLoader を外す(形の違う物は直し方 1 行の止まる一覧)
+- `20261128-112127-cc-shared-read-v2.shared-read` — 共有の読みの作り直し: createCrudService に registration を足す・option cacheTags を消す・cache の鍵 mode / readsDomains を kind / readsFrom へ・素のキャッシュタグの markCacheTags を markCacheTags(登録, ids?) へ・execute の書き込みを executeWrite へ・@/lib/drizzle の mock に executeWrite・lint の名前(形の違う物は直し方 1 行の止まる一覧、取り込みと pnpm generate cache の後に走らせる)
 
 共有の棚の道具の順番(notice の区切りごとに、その区切りの道具を取り込みの後に走らせる。前の区切りの道具を先に):
 

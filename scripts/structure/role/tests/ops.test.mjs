@@ -89,7 +89,7 @@ test("上書き: pnpm generate role が重ね、JSON は変えない。不正は
   assert.equal(fs.readFileSync(coreRolePath("user.role.json"), "utf8"), userBefore);
   assert.match(fs.readFileSync(rolesFile, "utf8"), /\{ \.\.\.userRole, label: "会員", hasProfile: true \} as RoleConfig/);
   assert.match(list("profileConfigs"), /user: \{ \.\.\.userProfile, tags: \{"selfEdit":\["nick"\]\}, searchFields: \["nick"\] \} as ProfileConfig/);
-  assert.match(list("profileBases"), /user: createProfileBase\(UserProfileTable, \{ defaultSearchFields: \["nick"\] \}\)/);
+  assert.match(list("profileBases"), /user: createProfileBase\(UserProfileTable, \{ registration: "userProfile", defaultSearchFields: \["nick"\] \}\)/);
   assert.doesNotMatch(list("profileBases"), /user\.profile\.json/);
   assert.match(fs.readFileSync(path.join(root, "src/domains/core/userProfile/entities/profiles/user/drizzle.ts"), "utf8"), /nick/);
 
@@ -123,7 +123,7 @@ test("上書き: pnpm generate role が重ね、JSON は変えない。不正は
   const audited = run("generate.mjs", "--all");
   assert.equal(audited.status, 0, audited.stderr);
   assert.match(list("profileBases"), /import \{ auditLogger \} from/);
-  assert.match(list("profileBases"), /user: createProfileBase\(UserProfileTable, \{ defaultSearchFields: \(userProfile as ProfileConfig\)\.searchFields, audit: \{ enabled: true, targetType: "userProfile", actionPrefix: "user_profile", trackedFields: \["nick"\], bulkMode: "detail", recorder: auditLogger \} \}\)/);
+  assert.match(list("profileBases"), /user: createProfileBase\(UserProfileTable, \{ registration: "userProfile", defaultSearchFields: \(userProfile as ProfileConfig\)\.searchFields, audit: \{ enabled: true, targetType: "userProfile", actionPrefix: "user_profile", trackedFields: \["nick"\], bulkMode: "detail", recorder: auditLogger \} \}\)/);
   assert.doesNotMatch(list("profileBases"), /contributor: .*audit/);
   fs.writeFileSync(profileOverride, "// 親の上書きを外す\n");
 

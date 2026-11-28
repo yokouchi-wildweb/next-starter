@@ -1,15 +1,37 @@
 {
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
+    "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "checkJs": true,
     "paths": {
-      "@/lib/appEnv": ["../appEnv"],
-      "@/lib/appEnv/*": ["../appEnv/*"],
-      "@/lib/defineConfig": ["../defineConfig"],
-      "@/lib/defineConfig/*": ["../defineConfig/*"],
-      "@/lib/plainObject": ["../plainObject"],
-      "@/lib/plainObject/*": ["../plainObject/*"],
-      "@lib-config/cacheTags": ["../../config/lib/cacheTags.config.ts"]
+      "@/lib/appEnv": [
+        "../appEnv"
+      ],
+      "@/lib/appEnv/*": [
+        "../appEnv/*"
+      ],
+      "@/lib/defineConfig": [
+        "../defineConfig"
+      ],
+      "@/lib/defineConfig/*": [
+        "../defineConfig/*"
+      ],
+      "@/lib/plainObject": [
+        "../plainObject"
+      ],
+      "@/lib/plainObject/*": [
+        "../plainObject/*"
+      ],
+      "@lib-config/cacheTags": [
+        "../../config/lib/cacheTags.config.ts"
+      ]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mjs",
+    "**/*.js"
+  ]
 }

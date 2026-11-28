@@ -171,15 +171,11 @@ export function createWorkspace(rootDir = process.cwd()) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// cache の宣言の読み(全ドメイン: generate: false と domain.json の無いドメインも)。検査は checks/cacheDeclarations.mjs(読まない)
-// ドメインの一覧は今の木の地区(lib/districtMap の readDistrictMapAt。生成物 district-map.jsonl は他の生成器の入力にしない)
-// ---------------------------------------------------------------------------
+// --- cache の宣言の読み(全ドメイン、generate: false と domain.json の無いドメインも。検査は checks/cacheDeclarations.mjs、ドメインの一覧は今の木の地区) ---
 
-/** 今の木のドメインの地区(kind domains)を読む */
-export function readDomainRows(rootDir) {
-  return readDistrictMapAt(rootDir).districts.filter((row) => row.kind === "domains");
-}
+const readIfExists = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null);
+/** 今の木のドメインの地区(kind domains)を読む(生成物 district-map.jsonl は他の生成器の入力にしない) */
+export const readDomainRows = (rootDir) => readDistrictMapAt(rootDir).districts.filter((row) => row.kind === "domains");
 
 /**
  * cache の宣言(D353・D156: 登録の entity.json の "cache"、fork の上書き entity.override.ts の cache、domain.json の cache。廃止した cache.json は problem)と、
@@ -189,19 +185,14 @@ export function readDomainRows(rootDir) {
 export function readCacheWorld(rootDir, rows = readDomainRows(rootDir)) {
   const source = nodeDomainSource(rootDir);
   const registrationsByDomain = new Map();
-  /** 登録名 → 宣言(entity.json の中身。cache の生成器が SQL の表の名前を引く) */
-  const entities = new Map();
+  const entities = new Map(); // 登録名 → 宣言(entity.json の中身。cache の生成器が SQL の表の名前を引く)
   const declarations = rows.flatMap((row) => {
     const declaration = row.domainJson ? readDomain(source, row.name) : null;
     for (const registration of declaration?.registrations ?? []) if (registration.entity) entities.set(registration.name, registration.entity);
     registrationsByDomain.set(row.name, (declaration?.registrations ?? []).filter((registration) => registration.entity).map((registration) => registration.name).sort());
-    const readOverride = (registration) => {
-      const file = path.join(rootDir, registration.dir, "entity.override.ts");
-      return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
-    };
+    const readOverride = (registration) => readIfExists(path.join(rootDir, registration.dir, "entity.override.ts"));
     return cacheDeclarationsOf({ row, declaration, hasCacheFile: fs.existsSync(path.join(rootDir, row.dir, ABOLISHED_CACHE_FILE)), readOverride });
   });
-  const configFile = path.join(rootDir, CACHE_CONFIG_VALUES);
-  const lifeCap = parseCacheLifeCap(fs.existsSync(configFile) ? fs.readFileSync(configFile, "utf8") : null);
+  const lifeCap = parseCacheLifeCap(readIfExists(path.join(rootDir, CACHE_CONFIG_VALUES)));
   return { declarations, registrationsByDomain, registrationNames: new Set([...registrationsByDomain.values()].flat()), entities, lifeCap };
 }

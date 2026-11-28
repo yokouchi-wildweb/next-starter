@@ -32,9 +32,6 @@
       "@/lib/plainObject/*": [
         "../plainObject/*"
       ],
-      "@lib-config/cacheTags": [
-        "../../config/lib/cacheTags.config.ts"
-      ],
       "@lib-config/drizzle": [
         "../../config/lib/drizzle.config.ts"
       ]

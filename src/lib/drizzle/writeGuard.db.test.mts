@@ -29,7 +29,7 @@ const recorder = () => {
 
 describe("入口の見張り(実 DB、開発の段階、試しの表は消す)", { skip }, () => {
   before(async () => {
-    const { db } = await import("@/lib/drizzle");
+    const { db } = await import("./index.ts");
     const { sql } = await import("drizzle-orm");
     const { provideCacheRules } = await import("@/lib/cacheTags/server");
     await db.execute(sql.raw(`create table ${PARENT} (id int primary key, title text)`));
@@ -45,7 +45,7 @@ describe("入口の見張り(実 DB、開発の段階、試しの表は消す)",
   });
 
   after(async () => {
-    const { db } = await import("@/lib/drizzle");
+    const { db } = await import("./index.ts");
     const { sql } = await import("drizzle-orm");
     await db.execute(sql.raw(`drop table if exists ${CHILD}`));
     await db.execute(sql.raw(`drop table if exists ${PARENT}`));
@@ -53,19 +53,19 @@ describe("入口の見張り(実 DB、開発の段階、試しの表は消す)",
   });
 
   const countOf = async (table: string) => {
-    const { db } = await import("@/lib/drizzle");
+    const { db } = await import("./index.ts");
     const { sql } = await import("drizzle-orm");
     const rows = (await db.execute(sql.raw(`select count(*)::int as n from ${table}`))) as unknown as Array<{ n: number }>;
     return rows[0]!.n;
   };
 
   test("executeWrite は通して名乗った登録を積み、素の execute の書き込みは名指しで投げて戻す。0 行は止めない", async () => {
-    const { db, executeWrite, UnmarkedWriteError } = await import("@/lib/drizzle");
+    const { db, executeWrite, UnmarkedWriteError } = await import("./index.ts");
     const { sql } = await import("drizzle-orm");
     const { runWithCacheTags } = await import("@/lib/cacheTags/server");
     const r = recorder();
     await runWithCacheTags(() => executeWrite(db, sql.raw(`insert into ${PARENT} (id, title) values (1, 'a'), (2, 'b')`), { registration: "probeParent", ids: [1, 2] }), r);
-    assert.deepEqual(r.seen, ["probeParent", "probeParent:1", "probeParent:2"]);
+    assert.deepEqual(r.seen, ["probeParent", "probeParent:1", "probeParent:2", "probeChild", "probeChild:*"], "連鎖の子の印も積む(cascades)");
 
     await assert.rejects(db.execute(sql.raw(`insert into ${PARENT} (id) values (3)`)), (error) => error instanceof UnmarkedWriteError && /INSERT/.test(error.message));
     assert.equal(await countOf(PARENT), 2, "投げた書き込みは囲みが戻す");
@@ -73,7 +73,7 @@ describe("入口の見張り(実 DB、開発の段階、試しの表は消す)",
   });
 
   test("WITH の中の書き込み・TRUNCATE・複数の文は executeWrite を通っていなければ投げる。名乗りの取り違えも投げる", async () => {
-    const { db, executeWrite, UnmarkedWriteError } = await import("@/lib/drizzle");
+    const { db, executeWrite, UnmarkedWriteError } = await import("./index.ts");
     const { sql } = await import("drizzle-orm");
     const unmarked = (error: unknown) => error instanceof UnmarkedWriteError;
     await assert.rejects(db.execute(sql.raw(`with ins as (insert into ${PARENT} (id) values (4) returning id) select count(*) from ins`)), (error) => unmarked(error) && new RegExp(PARENT).test((error as Error).message));
@@ -84,7 +84,7 @@ describe("入口の見張り(実 DB、開発の段階、試しの表は消す)",
   });
 
   test("外部キーの連鎖(D170): 親だけを名乗った削除が子を消しても見張りは子を名指しせず、子の印も積む", async () => {
-    const { db, executeWrite } = await import("@/lib/drizzle");
+    const { db, executeWrite } = await import("./index.ts");
     const { sql } = await import("drizzle-orm");
     const { runWithCacheTags } = await import("@/lib/cacheTags/server");
     await executeWrite(db, sql.raw(`insert into ${CHILD} (id, parent_id) values (1, 2)`), { registration: "probeChild" });
@@ -95,7 +95,7 @@ describe("入口の見張り(実 DB、開発の段階、試しの表は消す)",
   });
 
   test("取引の中: 投げた書き込みは savepoint だけを戻して取引は続き、呼び手の SAVEPOINT の文は囲まない", async () => {
-    const { db, executeWrite, UnmarkedWriteError } = await import("@/lib/drizzle");
+    const { db, executeWrite, UnmarkedWriteError } = await import("./index.ts");
     const { sql } = await import("drizzle-orm");
     await db.transaction(async (tx) => {
       await assert.rejects(tx.execute(sql.raw(`delete from ${PARENT}`)), (error) => error instanceof UnmarkedWriteError);

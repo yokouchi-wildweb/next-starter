@@ -2,7 +2,7 @@
 
 ## Overview
 
-- 要求をまたいで共有する読み(`"use cache: remote"`)の芯と、書き込みの後にそれを捨てる仕組み。入口 `@/lib/cacheTags/server`(芯・集める・捨てる・表)・`@/lib/cacheTags`(キャッシュタグの名前の形と表の型だけ、client でも server でも)
+- 要求をまたいで共有する読み(`"use cache: remote"`)の芯と、書き込みの後にそれを捨てる仕組み。入口 `@/lib/cacheTags/server`(芯・集める・捨てる・表)・`@/lib/cacheTags`(キャッシュタグの名前の形と表の型だけ、client でも server でも)・`./node`(上限の値 `limits.mjs`、Next の外の生成器と検査が読む)
 - 読む側の口はこの lib ではなく、サービスの `cached`(`src/lib/crud/README.md`「cached」)。決まり(kind・life・readsFrom)は読みの持ち主の宣言(`src/domains/README.md`「cache」)、生成器が全部の宣言から決まりの表 `src/registry/cacheRuleRegistry.ts` を書き、結び目 `src/wiring/cacheRules.ts` が `provideCacheRules` でこの lib に渡す
 - `"use cache: remote"` を書けるのはこの lib の `cachedRead.ts` だけ(lint use-cache/remote-only-in-lib)
 - キャッシュタグは登録の名前で 2 段:
