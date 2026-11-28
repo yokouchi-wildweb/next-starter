@@ -89,37 +89,18 @@ async function rowChanges(scope: Executor): Promise<Map<string, number>> {
   return new Map(rows.map((row) => [row.relname, Number(row.n)]));
 }
 
-/** 名乗った登録の表と、そこから外部キーの連鎖(ON DELETE / UPDATE の CASCADE・SET NULL・SET DEFAULT)で変わりうる表(この取引の中で読む) */
-async function cascadeClosure(scope: Executor, tables: readonly string[]): Promise<Set<string>> {
-  const edges = (await rawExecute(
-    scope,
-    sql`select p.relname as parent, c.relname as child from pg_constraint k
-      join pg_class c on c.oid = k.conrelid join pg_class p on p.oid = k.confrelid
-      where k.contype = 'f' and (k.confdeltype in ('c', 'n', 'd') or k.confupdtype in ('c', 'n', 'd'))`,
-  )) as Array<{ parent: string; child: string }>;
-  const closure = new Set(tables);
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const edge of edges) {
-      if (closure.has(edge.parent) && !closure.has(edge.child)) {
-        closure.add(edge.child);
-        grew = true;
-      }
-    }
-  }
-  return closure;
-}
-
 /**
  * executeWrite の行の変わった表のうち、名乗っていない物(表 → 登録が渡っていない process では比べない = 空)。
- * 名乗った登録の表から外部キーの連鎖で変わる子の表は名乗った物とみなす(子を読む宣言の readsFrom が親の書き込みで消える形)
+ * 名乗った登録の外部キーの連鎖の子(宣言の表の cascades、孫まで)の表は名乗った物とみなす: 子の印は markCacheTags が積む(D170)
  */
-async function unnamedTables(scope: Executor, changed: readonly string[], written: ReadonlySet<string>): Promise<string[]> {
+function unnamedTables(changed: readonly string[], written: ReadonlySet<string>): string[] {
   const rules = cacheRulesNow();
   if (!rules || changed.length === 0) return [];
-  const named = Object.entries(rules.tables).filter(([, registration]) => written.has(registration)).map(([table]) => table);
-  const allowed = await cascadeClosure(scope, named);
-  return changed.filter((table) => !allowed.has(table));
+  const named = new Set([...written].flatMap((registration) => [registration, ...(rules.cascades[registration] ?? [])]));
+  return changed.filter((table) => {
+    const registration = rules.tables[table];
+    return registration === undefined || !named.has(registration);
+  });
 }
 
 /** 取引の制御の文(囲めない・行を書かない): savepoint・release・rollback・begin・commit など */
@@ -128,7 +109,7 @@ const TRANSACTION_CONTROL = /^(savepoint|release|rollback|begin|start|commit|end
 /**
  * 見張りの execute。written = executeWrite の名乗った登録(null = 素の execute)
  * - 開発: 外に取引が無ければ取引、あれば savepoint で囲み(db.transaction / tx.transaction)、前後の行の変わった表を比べる。
- *   素の execute の書き込みの答え・行の変わった表、executeWrite の名乗らない登録(表 → 登録に無い表も、外部キーの連鎖の子は除く)の表を
+ *   素の execute の書き込みの答え・行の変わった表、executeWrite の名乗らない登録(表 → 登録に無い表も。宣言の表の cascades の子は除く)の表を
  *   名指しで投げる(囲みが戻す)。取引の制御の文(savepoint など)は囲まずに流す
  * - ほかの段階: 素の execute の書き込みの答えを記録の 1 行(console.warn の JSON)だけ。止めない・広い印も積まない(D169)
  */
@@ -153,12 +134,12 @@ async function watchedExecute(target: Executor, query: SQLWrapper | string, writ
     }
     const after = await rowChanges(scope);
     const changed = [...after].filter(([table, n]) => n !== (before.get(table) ?? 0)).map(([table]) => table);
-    const unnamed = written === null ? changed : await unnamedTables(scope, changed, written);
+    const unnamed = written === null ? changed : unnamedTables(changed, written);
     if (unnamed.length > 0) {
       throw new UnmarkedWriteError(
         written === null
           ? `execute が表 ${unnamed.join(", ")} の行を変えたのに executeWrite を通っていない(WITH の中の書き込み・書き込む関数も): ${statementHead(query)}`
-          : `executeWrite が名乗っていない表 ${unnamed.join(", ")} の行を変えた(名乗り: ${[...written].join(", ")}、外部キーの連鎖の子の表は名乗った物とみなす): ${statementHead(query)}`,
+          : `executeWrite が名乗っていない表 ${unnamed.join(", ")} の行を変えた(名乗り: ${[...written].join(", ")}、外部キーの連鎖の子(cascades)は名乗った物とみなす): ${statementHead(query)}`,
       );
     }
     return result;

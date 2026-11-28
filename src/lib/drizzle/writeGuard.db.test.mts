@@ -1,7 +1,7 @@
 // src/lib/drizzle の入口の見張りの実 DB テスト(開発の DB、APP_ENV development = 開発の見張りが開く、D167)。
 // 試しの表 2 つ(親と ON DELETE CASCADE の子)を作って after で消す。DATABASE_URL が無ければ skip。
 // - executeWrite を通った書き込みは通して名乗った登録を積む / 素の execute の書き込み(答えの印)・WITH の中の書き込み・TRUNCATE・複数の文は
-//   名指しで投げて戻す / 0 行は止めない / executeWrite の名乗りの取り違えは投げる / 外部キーの連鎖の子の表は名乗った物とみなす /
+//   名指しで投げて戻す / 0 行は止めない / executeWrite の名乗りの取り違えは投げる / 宣言の表の cascades の子の表は名指しせず子の印を積む /
 //   取引の中は savepoint で囲むので投げた後も取引は続く / 呼び手の SAVEPOINT の文は囲まない
 // 実行: pnpm test --db src/lib/drizzle/writeGuard.db.test.mts
 import assert from "node:assert/strict";
@@ -40,6 +40,7 @@ describe("入口の見張り(実 DB、開発の段階、試しの表は消す)",
       invalidated: ["probeParent", "probeChild"],
       owners: {},
       tables: { [PARENT]: "probeParent", [CHILD]: "probeChild" },
+      cascades: { probeParent: ["probeChild"] },
     });
   });
 
@@ -82,12 +83,15 @@ describe("入口の見張り(実 DB、開発の段階、試しの表は消す)",
     assert.equal(await countOf(PARENT), 2);
   });
 
-  test("外部キーの連鎖の子の表は名乗った物とみなす(親だけを名乗った削除が子を消しても通す)", async () => {
+  test("外部キーの連鎖(D170): 親だけを名乗った削除が子を消しても見張りは子を名指しせず、子の印も積む", async () => {
     const { db, executeWrite } = await import("@/lib/drizzle");
     const { sql } = await import("drizzle-orm");
+    const { runWithCacheTags } = await import("@/lib/cacheTags/server");
     await executeWrite(db, sql.raw(`insert into ${CHILD} (id, parent_id) values (1, 2)`), { registration: "probeChild" });
-    await executeWrite(db, sql.raw(`delete from ${PARENT} where id = 2`), { registration: "probeParent", ids: [2] });
+    const r = recorder();
+    await runWithCacheTags(() => executeWrite(db, sql.raw(`delete from ${PARENT} where id = 2`), { registration: "probeParent", ids: [2] }), r);
     assert.equal(await countOf(CHILD), 0);
+    assert.deepEqual(r.seen, ["probeParent", "probeParent:2", "probeChild", "probeChild:*"]);
   });
 
   test("取引の中: 投げた書き込みは savepoint だけを戻して取引は続き、呼び手の SAVEPOINT の文は囲まない", async () => {

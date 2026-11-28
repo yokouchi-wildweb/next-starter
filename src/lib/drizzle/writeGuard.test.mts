@@ -47,7 +47,7 @@ beforeEach(() => {
   warns = [];
   mock.method(console, "warn", (line: string) => warns.push(line));
   restoreEnv = setAppEnv("production");
-  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post", "tag"], owners: {}, tables: { posts: "post", tags: "tag" } });
+  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post", "tag"], owners: {}, tables: { posts: "post", tags: "tag" }, cascades: {} });
 });
 afterEach(() => {
   restoreEnv();

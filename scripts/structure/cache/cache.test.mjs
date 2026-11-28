@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { CACHE_RULE_REGISTRY_FILE, CACHE_RULES_WIRING_FILE, buildCacheRuleTable, checkCacheRules, generateCacheRules, planCacheRules, renderCacheRuleRegistry } from "./lib.mjs";
+import { CACHE_RULE_REGISTRY_FILE, CACHE_RULES_WIRING_FILE, buildCacheRuleTable, cascadesOf, checkCacheRules, generateCacheRules, planCacheRules, renderCacheRuleRegistry } from "./lib.mjs";
 import { readCacheWorld } from "../domain/domain/workspace.mjs";
 
 const neon = { singular: "post", dbEngine: "Neon", fields: [{ name: "title" }] };
@@ -78,6 +78,24 @@ test("表の tables: SQL の表の名前 → 登録(Neon の全部の登録、re
   });
 });
 
+test("cascadesOf: belongsTo の CASCADE・SET_NULL(前の形 onDeleteCascade も)と foreignKeys の onDelete・onUpdate の連鎖を親 → 子(孫まで)に、RESTRICT・NO ACTION・自分への参照は足さない、プロフィールは users の子", () => {
+  const entities = new Map([
+    ["user", { table: "users" }],
+    ["order", { relations: [{ relationType: "belongsTo", domain: "user", onDelete: "CASCADE" }] }],
+    ["orderLine", { foreignKeys: [{ columns: ["order_id"], references: { table: "orders", columns: ["id"] }, onDelete: "CASCADE" }] }],
+    ["note", { relations: [{ relationType: "belongsTo", domain: "order", onDelete: "SET_NULL" }, { relationType: "belongsTo", domain: "note", onDelete: "CASCADE" }] }],
+    ["legacy", { relations: [{ relationType: "belongsTo", domain: "order", onDeleteCascade: true }] }],
+    ["renamed", { foreignKeys: [{ columns: ["user_id"], references: { table: "users", columns: ["id"] }, onUpdate: "CASCADE" }] }],
+    ["audit", { relations: [{ relationType: "belongsTo", domain: "user", onDelete: "RESTRICT" }, { relationType: "belongsTo", domain: "order" }] }],
+    ["kept", { foreignKeys: [{ columns: ["order_id"], references: { table: "orders", columns: ["id"] }, onDelete: "NO ACTION" }] }],
+  ]);
+  const tables = { users: "user", orders: "order", order_lines: "orderLine" };
+  assert.deepEqual(cascadesOf(entities, tables, ["contributor"]), {
+    order: ["legacy", "note", "orderLine"],
+    user: ["contributorProfile", "legacy", "note", "order", "orderLine", "renamed"],
+  });
+});
+
 test("描画: 印・型の import・名前順の行、宣言 0 は空の表", () => {
   const text = renderCacheRuleRegistry({
     registrations: { post: { domain: "post", kind: "tagged", life: "hours", tags: ["post", "user"] } },
@@ -85,6 +103,7 @@ test("描画: 印・型の import・名前順の行、宣言 0 は空の表", ()
     invalidated: ["post", "user"],
     owners: { post: "post", user: "user" },
     tables: { posts: "post", users: "user" },
+    cascades: { user: ["post"] },
   });
   assert.match(text, /^\/\/ 生成物・編集不可: pnpm generate cache が /);
   assert.match(text, /import type \{ CacheRuleTable \} from "@\/lib\/cacheTags";/);
@@ -93,8 +112,9 @@ test("描画: 印・型の import・名前順の行、宣言 0 は空の表", ()
   assert.match(text, /invalidated: \["post", "user"\],/);
   assert.match(text, /owners: \{\n {4}"post": "post",\n {4}"user": "user",\n {2}\},/);
   assert.match(text, /tables: \{\n {4}"posts": "post",\n {4}"users": "user",\n {2}\},/);
-  const empty = renderCacheRuleRegistry({ registrations: {}, reads: {}, invalidated: [], owners: {}, tables: {} });
-  assert.match(empty, /registrations: \{\},\n {2}reads: \{\},\n {2}invalidated: \[\],\n {2}owners: \{\},\n {2}tables: \{\},/);
+  const empty = renderCacheRuleRegistry({ registrations: {}, reads: {}, invalidated: [], owners: {}, tables: {}, cascades: {} });
+  assert.match(text, /cascades: \{\n {4}"user": \["post"\],\n {2}\},/);
+  assert.match(empty, /registrations: \{\},\n {2}reads: \{\},\n {2}invalidated: \[\],\n {2}owners: \{\},\n {2}tables: \{\},\n {2}cascades: \{\},/);
 });
 
 test("plan: 表を書き、前の形の印のある <登録名>CachedReads.ts だけを消す。消した後は消す物 0", () => {

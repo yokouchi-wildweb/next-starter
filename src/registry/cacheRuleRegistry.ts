@@ -3,7 +3,7 @@
 //
 // 共有の読みの決まりの表(型と意味: src/lib/cacheTags/types.ts)。registrations = 登録の標準の読み(get・list・search・count)、
 // reads = ドメインの手書きの読み(cached.define)、invalidated = 書き込みでキャッシュタグを投げる登録、owners = 全部の登録 → ドメイン、
-// tables = SQL の表の名前 → 登録(db の入口が書いた表から登録を引く)。
+// tables = SQL の表の名前 → 登録(db の入口が書いた表から登録を引く)、cascades = 外部キーの連鎖の親の登録 → 子の登録(孫まで)。
 // tags は登録の名前だけ(行 "<登録>:<id>"・全部の行 "<登録>:*" の段は src/lib/cacheTags が組む、D155)
 
 import type { CacheRuleTable } from "@/lib/cacheTags";
@@ -157,5 +157,25 @@ export const cacheRuleRegistry: CacheRuleTable = {
     "wallet_histories": "walletHistory",
     "wallet_lots": "walletLot",
     "wallets": "wallet",
+  },
+  cascades: {
+    "batchJob": ["batchJobItem"],
+    "deviceFingerprint": ["fingerprintChallenge", "fingerprintChallengeAccessEvent"],
+    "fingerprintChallenge": ["fingerprintChallengeAccessEvent"],
+    "messageDelivery": ["messageEvent", "messageSubscriberFailure"],
+    "messageDispatch": ["messageDelivery", "messageDispatchRecipient", "messageEvent", "messageInboxItem", "messageInboxRead", "messageSubscriberFailure"],
+    "messageEvent": ["messageSubscriberFailure"],
+    "messageInboxItem": ["messageInboxRead"],
+    "messageTemplate": ["messageDelivery", "messageDispatch", "messageDispatchRecipient", "messageEvent", "messageInboxItem", "messageInboxRead", "messageSubscriberFailure", "messageTemplateVersion"],
+    "pairedDevice": ["devicePairing"],
+    "purchaseRequest": ["bankTransferReview"],
+    "sample": ["sampleImage", "sampleToSampleTag"],
+    "sampleTag": ["sampleToSampleTag"],
+    "user": ["bankTransferReview", "contributorProfile", "couponIssuerGrant", "deviceFingerprint", "devicePairing", "fingerprintChallenge", "fingerprintChallengeAccessEvent", "interactionEvent", "messageDelivery", "messageDispatchRecipient", "messageEndpoint", "messageEvent", "messageInboxItem", "messageInboxRead", "messageInboxReadState", "messageOverride", "messagePreference", "messageSubscriberFailure", "pairedDevice", "purchaseRequest", "userAcquisition", "userAcquisitionTouch", "userGroupMember", "userGroupVersionMember", "userLineProfile", "userLoginEvent", "userStatusHistory", "userToUserTag", "userXProfile", "wallet", "walletLot"],
+    "userGroup": ["userGroupDefinition", "userGroupMember", "userGroupVersion", "userGroupVersionMember"],
+    "userGroupVersion": ["userGroupVersionMember"],
+    "userTag": ["userToUserTag"],
+    "wallet": ["walletLot"],
+    "walletHistory": ["bankTransferReview", "purchaseRequest"],
   },
 };

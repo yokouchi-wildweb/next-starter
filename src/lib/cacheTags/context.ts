@@ -47,14 +47,25 @@ function invalidates(registration: string): boolean {
 /**
  * 登録 registration を書いた印を今の要求の範囲に積む(D155 の 2 段): 登録 "<登録>" と、ids があればその行 "<登録>:<id>"、
  * ids が無ければ登録の全部の行 "<登録>:*"(どの行を書いたか分からない書き込み)。ids が空の配列なら登録だけ(行を書いていない)。
- * 生の SQL で表を書いた直後に呼ぶ(createCrudService の書き込みは自分で積む)。同じキャッシュタグは 1 つ。
+ * 宣言の表の cascades に子があれば、子の登録と子の全部の行も積む(外部キーの連鎖、D170)。
+ * crud の書き込み・db の入口の自動の積み・executeWrite はみなここを通る。同じキャッシュタグは 1 つ。
  * 範囲の外では投げずに、キャッシュに載る登録(宣言の表の invalidated)の時だけ数えて記録の 1 行(console.warn の JSON)を出す。
  */
 export function markCacheTags(registration: string, ids?: readonly (string | number)[]): void {
-  const tags = [cacheTagOf(registration), ...(ids === undefined ? [cacheRowsTagOf(registration)] : ids.map((id) => cacheTagOf(registration, id)))];
+  const own = [cacheTagOf(registration), ...(ids === undefined ? [cacheRowsTagOf(registration)] : ids.map((id) => cacheTagOf(registration, id)))];
+  // 外部キーの連鎖の子(孫まで): 親の行の書き込みで変わりうるので、子の登録と子の全部の行も積む(D170。どの子の行かは分からない)
+  const children = cacheRulesNow()?.cascades[registration] ?? [];
+  const marked: Array<[string, string]> = [
+    ...own.map((tag): [string, string] => [tag, registration]),
+    ...children.flatMap((child): Array<[string, string]> => [
+      [cacheTagOf(child), child],
+      [cacheRowsTagOf(child), child],
+    ]),
+  ];
+  const tags = marked.map(([tag]) => tag);
   const store = cacheTagStore.getStore();
   if (!store) {
-    if (!invalidates(registration)) return;
+    if (!marked.some(([, owner]) => invalidates(owner))) return;
     untrackedCount += 1;
     console.warn(
       JSON.stringify({
@@ -68,7 +79,7 @@ export function markCacheTags(registration: string, ids?: readonly (string | num
     return;
   }
 
-  for (const tag of tags) store.tags.set(tag, registration);
+  for (const [tag, owner] of marked) store.tags.set(tag, owner);
 }
 
 /**

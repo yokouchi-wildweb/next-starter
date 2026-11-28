@@ -106,7 +106,7 @@ test("runWithCacheTags: 捨てるのに失敗しても要求は成功、残り�
 });
 
 test("表が渡った後: 入口は invalidated に載る登録の物だけを捨て、範囲の外の記録も invalidated の登録だけ(キャッシュタグは頭の 5 件まで)", async () => {
-  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post"], owners: {}, tables: {} });
+  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post"], owners: {}, tables: {}, cascades: {} });
   const r = recorder();
   await runWithCacheTags(async () => {
     markCacheTags("post", ["1"]);
@@ -125,4 +125,27 @@ test("表が渡った後: 入口は invalidated に載る登録の物だけを�
   assert.equal(second.count, first.count + 1);
   assert.equal(second.tagCount, 6);
   assert.deepEqual(second.tags, ["post", "post:a", "post:b", "post:c", "post:d"]);
+});
+
+test("外部キーの連鎖(D170): 親の印は宣言の表の cascades の子(孫まで)の登録と全部の行も積み、入口は子の登録で invalidated を見る", async () => {
+  provideCacheRules({
+    registrations: {},
+    reads: {},
+    invalidated: ["order", "orderLine"],
+    owners: {},
+    tables: {},
+    cascades: { order: ["note", "orderLine"], user: ["note", "order", "orderLine"] },
+  });
+  const r = recorder();
+  await runWithCacheTags(async () => {
+    markCacheTags("order", ["7"]);
+    markCacheTags("note", ["1"]);
+  }, r);
+  assert.deepEqual(r.seen, ["order", "order:7", "orderLine", "orderLine:*"], "note は invalidated に無いので捨てない");
+  const parent = recorder();
+  await runWithCacheTags(() => markCacheTags("user", ["u"]), parent);
+  assert.deepEqual(parent.seen, ["order", "order:*", "orderLine", "orderLine:*"], "user 自身は invalidated に無い、子と孫は積む");
+  warns = [];
+  markCacheTags("user", ["u"]);
+  assert.equal(warns.length, 1, "範囲の外: 子が invalidated に載れば記録する");
 });

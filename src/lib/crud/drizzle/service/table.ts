@@ -26,7 +26,7 @@ export function createTableMethods<TTable extends PgTable & { id: AnyPgColumn },
       );
       const allTableNames = [...throughTableNames, mainTableName];
       const quotedNames = allTableNames.map((name) => `"${name}"`).join(", ");
-      // 名乗るのは消す表の登録(自分と結びの表)。CASCADE で消える子の表は、子を読む宣言の readsFrom が自分の書き込みで消える形
+      // 名乗るのは消す表の登録(自分と結びの表)。CASCADE で消える子の表の印は markCacheTags が宣言の表の cascades で積む(D170)
       const throughRegistrations = throughTableNames.map((name) => registrationOfTable(name) ?? name);
       await executeWrite(db, sql.raw(`TRUNCATE TABLE ${quotedNames} CASCADE`), {
         registration: [serviceOptions.registration, ...throughRegistrations],

@@ -39,6 +39,7 @@ const table = {
   invalidated: ["post", "postComment", "user"],
   owners: { post: "post", postComment: "post", tag: "tag", user: "user" },
   tables: {},
+  cascades: {},
 };
 
 let warns: string[] = [];

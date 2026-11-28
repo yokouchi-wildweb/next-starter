@@ -28,7 +28,7 @@ test("表がまだ渡っていない: 登録は引けず、何も積まない・
 });
 
 test("表 → 登録で登録と登録の全部の行を積む(同じ表は 1 つ)。表に無い名前は名前ごとに 1 回だけ記録", async () => {
-  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post", "postTag"], owners: {}, tables: { posts: "post", post_tags: "postTag" } });
+  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post", "postTag"], owners: {}, tables: { posts: "post", post_tags: "postTag" }, cascades: {} });
   assert.equal(registrationOfTable("post_tags"), "postTag");
   const r = recorder();
   await runWithCacheTags(() => {
@@ -41,7 +41,7 @@ test("表 → 登録で登録と登録の全部の行を積む(同じ表は 1 �
 });
 
 test("runCrudWrite: crud の書き込みの間はその登録の表だけ止め(入れ子は外側の分も)、別の登録の表は積む。抜けた後は積む", async () => {
-  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post", "postTag", "tag"], owners: {}, tables: { posts: "post", post_tags: "postTag", tags: "tag" } });
+  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post", "postTag", "tag"], owners: {}, tables: { posts: "post", post_tags: "postTag", tags: "tag" }, cascades: {} });
   const r = recorder();
   await runWithCacheTags(async () => {
     const value = await runCrudWrite("post", async () => {

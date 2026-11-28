@@ -63,7 +63,54 @@ export function buildCacheRuleTable({ declarations, registrationsByDomain, regis
       .concat(profileRoles.map((roleId) => [profileTableName(roleId), profileRegistrationName(roleId)]))
       .sort(byKey),
   );
-  return { registrations: sorted(registrations), reads: sorted(reads), invalidated, owners, tables };
+  return { registrations: sorted(registrations), reads: sorted(reads), invalidated, owners, tables, cascades: cascadesOf(entities, tables, profileRoles) };
+}
+
+/** 親の行の削除・更新で子の行が変わる外部キーの動き(RESTRICT・NO ACTION は子を変えないので足さない) */
+const CASCADING_ACTIONS = new Set(["CASCADE", "SET_NULL", "SET_DEFAULT"]);
+const cascades = (action) => typeof action === "string" && CASCADING_ACTIONS.has(action.toUpperCase().replace(/ /g, "_"));
+
+/**
+ * 外部キーの連鎖: 親の登録 → 子の登録(孫まで広げる、名前順。D170)。全部の entity.json の
+ * relations の belongsTo(onDelete、前の形 onDeleteCascade: true も)と foreignKeys(onDelete・onUpdate、親は references.table を tables で引く)、
+ * ロールのプロフィールの表(users への CASCADE)。自分への参照は足さない
+ * @param {Map<string, Record<string, any>>} entities
+ * @param {Record<string, string>} tables SQL の表の名前 → 登録
+ * @param {string[]} profileRoles
+ * @returns {Record<string, string[]>}
+ */
+export function cascadesOf(entities, tables, profileRoles = []) {
+  /** @type {Map<string, Set<string>>} 親 → 直の子 */
+  const direct = new Map();
+  const add = (parent, child) => {
+    if (!parent || parent === child) return;
+    if (!direct.has(parent)) direct.set(parent, new Set());
+    direct.get(parent).add(child);
+  };
+  for (const [child, entity] of entities) {
+    for (const relation of entity.relations ?? []) {
+      if (relation?.relationType !== "belongsTo") continue;
+      if (cascades(relation.onDelete) || (relation.onDelete === undefined && relation.onDeleteCascade === true)) add(relation.domain, child);
+    }
+    for (const key of entity.foreignKeys ?? []) {
+      if (cascades(key?.onDelete) || cascades(key?.onUpdate)) add(tables[key?.references?.table], child);
+    }
+  }
+  const users = tables.users;
+  for (const roleId of profileRoles) add(users, profileRegistrationName(roleId));
+  const result = {};
+  for (const parent of [...direct.keys()].sort()) {
+    const reached = new Set();
+    const queue = [...direct.get(parent)];
+    while (queue.length > 0) {
+      const next = queue.shift();
+      if (next === parent || reached.has(next)) continue;
+      reached.add(next);
+      queue.push(...(direct.get(next) ?? []));
+    }
+    result[parent] = [...reached].sort();
+  }
+  return result;
 }
 
 /** 表 → cacheRuleRegistry.ts の本文 */
@@ -75,7 +122,7 @@ export function renderCacheRuleRegistry(table) {
     "//",
     "// 共有の読みの決まりの表(型と意味: src/lib/cacheTags/types.ts)。registrations = 登録の標準の読み(get・list・search・count)、",
     "// reads = ドメインの手書きの読み(cached.define)、invalidated = 書き込みでキャッシュタグを投げる登録、owners = 全部の登録 → ドメイン、",
-    "// tables = SQL の表の名前 → 登録(db の入口が書いた表から登録を引く)。",
+    "// tables = SQL の表の名前 → 登録(db の入口が書いた表から登録を引く)、cascades = 外部キーの連鎖の親の登録 → 子の登録(孫まで)。",
     "// tags は登録の名前だけ(行 \"<登録>:<id>\"・全部の行 \"<登録>:*\" の段は src/lib/cacheTags が組む、D155)",
     "",
     'import type { CacheRuleTable } from "@/lib/cacheTags";',
@@ -86,6 +133,7 @@ export function renderCacheRuleRegistry(table) {
     `  invalidated: ${tsLiteral(table.invalidated)},`,
     `  owners: ${block(Object.entries(table.owners ?? {}))},`,
     `  tables: ${block(Object.entries(table.tables ?? {}))},`,
+    `  cascades: ${block(Object.entries(table.cascades ?? {}))},`,
     "};",
     "",
   ].join("\n");

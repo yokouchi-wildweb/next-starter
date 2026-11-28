@@ -27,4 +27,9 @@ export type CacheRuleTable = {
   owners: Readonly<Record<string, string>>;
   /** SQL の表の名前 → その登録(Neon の全部の登録、結びの登録も)。db の入口が書いた表の名前から登録を引く(D163) */
   tables: Readonly<Record<string, string>>;
+  /**
+   * 外部キーの連鎖(onDelete・onUpdate の CASCADE・SET NULL・SET DEFAULT)の親の登録 → 子の登録(孫まで、名前順)。
+   * 親の書き込みの印が子の登録と子の全部の行の印も積む(D170)
+   */
+  cascades: Readonly<Record<string, readonly string[]>>;
 };
