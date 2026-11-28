@@ -8,7 +8,7 @@
 // - stock: 残高・流通量など人ごとの状態。期間外の残高にも残るので、除外した人を丸ごと落とす
 // 実行時機: 各集計のクエリを組み立てるとき(同期、読みだけ、tx なし)。項目の throw はその集計の 500。
 // 集計を共有の読み(cachedReadsOf("analytics").define)で覚える時は、除外の条件の表をその読みの readsFrom に入れる
-// (表の書き込みが積むキャッシュタグで消える。生の SQL で書いたら markCacheTags を呼ぶ)。
+// (表の書き込みが積むキャッシュタグで消える。生の SQL の書き込みは @/lib/drizzle の executeWrite で流す)。
 // 詳細: src/domains/core/analytics/services/server/exclusion/README.md
 
 import type { Column, SQL } from "drizzle-orm";

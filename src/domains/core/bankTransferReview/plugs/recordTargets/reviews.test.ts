@@ -36,7 +36,7 @@ const fakeDb = {
     return run(tx);
   },
 };
-mock.module("@/lib/drizzle", { namedExports: { db: fakeDb } });
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb } });
 
 let recordTarget: MessageRecordTarget;
 let recipientsOfRows: typeof import("./reviews").recipientsOfRows;

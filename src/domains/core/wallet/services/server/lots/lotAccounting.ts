@@ -25,7 +25,7 @@ import {
   getExpirationDays,
   isExpirationEnabled,
 } from "@/domains/core/wallet/utils/expiration";
-import type { TransactionClient } from "@/lib/drizzle";
+import { executeWrite, type TransactionClient } from "@/lib/drizzle";
 
 /** ロット合計と残高の不整合（初期化漏れ等）を検知した際の共通エラー */
 function lotMismatchError(walletIds: string[]): DomainError {
@@ -54,7 +54,9 @@ async function grantLotsLastActivity(
   );
   const expiresAt = sql`${params.expiresAt.toISOString()}::timestamptz`;
 
-  await trx.execute(sql`
+  await executeWrite(
+    trx,
+    sql`
     WITH live AS (
       SELECT id,
              ROW_NUMBER() OVER (PARTITION BY wallet_id ORDER BY created_at DESC, id DESC) AS rn
@@ -74,7 +76,9 @@ async function grantLotsLastActivity(
     SELECT t.wallet_id, ${params.amount}::int, ${params.amount}::int, ${expiresAt}
     FROM (VALUES ${targetRows}) AS t(wallet_id)
     WHERE NOT EXISTS (SELECT 1 FROM touched WHERE touched.wallet_id = t.wallet_id)
-  `);
+  `,
+    { registration: "walletLot" },
+  );
 }
 
 /**
@@ -163,7 +167,9 @@ export async function consumeLotsFifo(
 ): Promise<void> {
   if (!isExpirationEnabled(params.walletType) || params.amount <= 0) return;
 
-  const rows = (await trx.execute(sql`
+  const rows = (await executeWrite(
+    trx,
+    sql`
     WITH ordered AS (
       SELECT id, remaining,
              SUM(remaining) OVER (ORDER BY expires_at ASC, created_at ASC, id ASC) AS cum
@@ -175,7 +181,9 @@ export async function consumeLotsFifo(
     FROM ordered AS o
     WHERE l.id = o.id AND (o.cum - o.remaining) < ${params.amount}
     RETURNING (o.remaining - l.remaining) AS consumed
-  `)) as Array<{ consumed: number | string }>;
+  `,
+    { registration: "walletLot" },
+  )) as unknown as Array<{ consumed: number | string }>;
 
   const consumed = rows.reduce((total, row) => total + Number(row.consumed), 0);
   if (consumed !== params.amount) {
@@ -203,7 +211,9 @@ export async function consumeLotsFifoBulk(
     sql`, `,
   );
 
-  const rows = (await trx.execute(sql`
+  const rows = (await executeWrite(
+    trx,
+    sql`
     WITH ordered AS (
       SELECT id, wallet_id, remaining,
              SUM(remaining) OVER (
@@ -218,7 +228,9 @@ export async function consumeLotsFifoBulk(
     FROM ordered AS o
     WHERE l.id = o.id AND (o.cum - o.remaining) < ${params.amount}
     RETURNING l.wallet_id AS wallet_id, (o.remaining - l.remaining) AS consumed
-  `)) as Array<{ wallet_id: string; consumed: number | string }>;
+  `,
+    { registration: "walletLot" },
+  )) as unknown as Array<{ wallet_id: string; consumed: number | string }>;
 
   const consumedByWallet = new Map<string, number>();
   for (const row of rows) {

@@ -14,7 +14,7 @@ let existing = new Set<string>();
 let outcome: (key: string) => unknown = () => ({ deliveries: [{ status: "sent" }] });
 
 mock.module("@/lib/drizzle", {
-  namedExports: { db: { select: () => ({ from: () => ({ where: async () => users }) }) } },
+  namedExports: { executeWrite: async () => [], db: { select: () => ({ from: () => ({ where: async () => users }) }) } },
 });
 mock.module("@/domains/core/user/entities/drizzle", { namedExports: { UserTable: {} } });
 mock.module("@/business", { namedExports: { business: { serviceNameShort: "short" } } });

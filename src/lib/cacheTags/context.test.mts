@@ -106,7 +106,7 @@ test("runWithCacheTags: 捨てるのに失敗しても要求は成功、残り�
 });
 
 test("表が渡った後: 入口は invalidated に載る登録の物だけを捨て、範囲の外の記録も invalidated の登録だけ(キャッシュタグは頭の 5 件まで)", async () => {
-  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post"], owners: {} });
+  provideCacheRules({ registrations: {}, reads: {}, invalidated: ["post"], owners: {}, tables: {} });
   const r = recorder();
   await runWithCacheTags(async () => {
     markCacheTags("post", ["1"]);

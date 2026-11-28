@@ -15,11 +15,11 @@ export const task: OneShotTask = {
   name: "messaging:merge-dispatch-vars",
   notice: "20261122-134000-messaging-records",
   run: async () => {
-    const { db } = await import("@/lib/drizzle");
+    const { db, executeWrite } = await import("@/lib/drizzle");
     const { sql } = await import("drizzle-orm");
     const exists = await db.execute(sql.raw(COLUMN_EXISTS_SQL));
     if (exists.length === 0) return { skipped: "column not found" };
-    const merged = await db.transaction(async (tx) => tx.execute(sql.raw(MERGE_SQL)));
+    const merged = await db.transaction(async (tx) => executeWrite(tx, sql.raw(MERGE_SQL), { registration: "messageDispatch" }));
     return { merged: merged.count };
   },
 };

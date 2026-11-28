@@ -183,14 +183,17 @@ export function readDomainRows(rootDir) {
 
 /**
  * cache の宣言(D353・D156: 登録の entity.json の "cache"、fork の上書き entity.override.ts の cache、domain.json の cache。廃止した cache.json は problem)と、
- * 検査・広げ方の読む世界: ドメイン → 登録名(宣言のある登録 = entity.json のある登録、全部のドメイン)と寿命の上限(設定の値のファイル)
- * @returns {{ declarations: ReturnType<typeof cacheDeclarationsOf>, registrationsByDomain: Map<string, string[]>, registrationNames: Set<string>, lifeCap: ReturnType<typeof parseCacheLifeCap> }}
+ * 検査・広げ方の読む世界: ドメイン → 登録名(宣言のある登録 = entity.json のある登録、全部のドメイン)、登録名 → 宣言と寿命の上限(設定の値のファイル)
+ * @returns {{ declarations: ReturnType<typeof cacheDeclarationsOf>, registrationsByDomain: Map<string, string[]>, registrationNames: Set<string>, entities: Map<string, Record<string, any>>, lifeCap: ReturnType<typeof parseCacheLifeCap> }}
  */
 export function readCacheWorld(rootDir, rows = readDomainRows(rootDir)) {
   const source = nodeDomainSource(rootDir);
   const registrationsByDomain = new Map();
+  /** 登録名 → 宣言(entity.json の中身。cache の生成器が SQL の表の名前を引く) */
+  const entities = new Map();
   const declarations = rows.flatMap((row) => {
     const declaration = row.domainJson ? readDomain(source, row.name) : null;
+    for (const registration of declaration?.registrations ?? []) if (registration.entity) entities.set(registration.name, registration.entity);
     registrationsByDomain.set(row.name, (declaration?.registrations ?? []).filter((registration) => registration.entity).map((registration) => registration.name).sort());
     const readOverride = (registration) => {
       const file = path.join(rootDir, registration.dir, "entity.override.ts");
@@ -200,5 +203,5 @@ export function readCacheWorld(rootDir, rows = readDomainRows(rootDir)) {
   });
   const configFile = path.join(rootDir, CACHE_CONFIG_VALUES);
   const lifeCap = parseCacheLifeCap(fs.existsSync(configFile) ? fs.readFileSync(configFile, "utf8") : null);
-  return { declarations, registrationsByDomain, registrationNames: new Set([...registrationsByDomain.values()].flat()), lifeCap };
+  return { declarations, registrationsByDomain, registrationNames: new Set([...registrationsByDomain.values()].flat()), entities, lifeCap };
 }

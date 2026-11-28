@@ -25,11 +25,11 @@ export const task: OneShotTask = {
   name: "setting:copy-list-per-page",
   notice: "20261031-141531-setting-fields-core-ui",
   run: async () => {
-    const { db } = await import("@/lib/drizzle");
+    const { db, executeWrite } = await import("@/lib/drizzle");
     const { sql } = await import("drizzle-orm");
     const exists = await db.execute(sql.raw(COLUMN_EXISTS_SQL));
     if (exists.length === 0) return { skipped: "column not found" };
-    const copied = await db.execute(sql.raw(COPY_SQL));
+    const copied = await executeWrite(db, sql.raw(COPY_SQL), { registration: "setting" });
     const missing = await db.execute(sql.raw(MISSING_SQL));
     const kept = await db.execute(sql.raw(KEPT_SQL));
     return verdictOf({ copied: copied.count, missing: missing.length, kept: kept.length });

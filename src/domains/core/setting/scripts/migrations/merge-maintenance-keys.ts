@@ -26,10 +26,10 @@ export const task: OneShotTask = {
   name: "setting:merge-maintenance-keys",
   notice: "20261119-195101-setting-code-values",
   run: async () => {
-    const { db } = await import("@/lib/drizzle");
+    const { db, executeWrite } = await import("@/lib/drizzle");
     const { sql } = await import("drizzle-orm");
-    const merged = await db.execute(sql.raw(MERGE_SQL));
-    const dropped = await db.execute(sql.raw(DROP_SQL));
+    const merged = await executeWrite(db, sql.raw(MERGE_SQL), { registration: "setting" });
+    const dropped = await executeWrite(db, sql.raw(DROP_SQL), { registration: "setting" });
     const remaining = await db.execute(sql.raw(VERIFY_SQL));
     return verdictOf({ merged: merged.count, dropped: dropped.count, remaining: remaining.length });
   },

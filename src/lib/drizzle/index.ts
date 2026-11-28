@@ -2,6 +2,7 @@
 
 import "server-only";
 
+import type { SQLWrapper } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
@@ -9,8 +10,10 @@ import { BackendNotConfiguredError } from "@/lib/errors";
 
 import { drizzleConfig } from "./config";
 import { createQueryClient } from "./pool";
+import { guardWrites, runExecuteWrite, WriteMarkCache, type WriteMark } from "./writeGuard";
 
 export type { DrizzleOverride } from "./config";
+export { isWriteAnswer, UnmarkedWriteError, type WriteMark } from "./writeGuard";
 
 // schema は渡さない(db.query は使わず db.select。lib は登録表を import しない、接続が全表の定義を読まない)
 type Database = PostgresJsDatabase;
@@ -71,7 +74,8 @@ function createConfiguredDb(): Database {
   // 本番でも同じプロセスで 1 つを使い回すだけで害がないので、段階の判断を置かない)
   globalForDb.queryClient = queryClient;
 
-  return drizzle(queryClient);
+  // 組み立て型の書き込みの表を lib/cacheTags に渡す cache(onMutate だけ、読みはキャッシュしない)と、execute の見張りの包み(D163・D167)
+  return guardWrites(drizzle(queryClient, { cache: new WriteMarkCache() }));
 }
 
 export const db: Database = isDatabaseConfigured() ? createConfiguredDb() : createUnconfiguredDb();
@@ -98,4 +102,21 @@ export async function runWithTransaction<T>(
     return handler(tx);
   }
   return db.transaction(async (innerTx) => handler(innerTx));
+}
+
+// ============================================================================
+// 書き込みの execute(D163・D165: 書いた表の登録を名乗って流す。書かない execute は今どおり db.execute / tx.execute を直に、D166)
+// ============================================================================
+
+/**
+ * 書き込みの SQL(INSERT・UPDATE・DELETE・MERGE・TRUNCATE、WITH の中の書き込み、書き込む関数の呼び出し)を相手(db か取引の tx)で流し、
+ * 名乗った登録の印を積む(lib/cacheTags の markCacheTags(登録, ids?): ids があればその行、無ければ登録の全部の行)。
+ * 開発では見張りが、行の変わった表が名乗った登録の表だけかを比べて違えば投げる。複数の登録を書く文は registration に配列で(ids は無し)
+ */
+export async function executeWrite<TRow extends Record<string, unknown> = Record<string, unknown>>(
+  target: Database | TransactionClient,
+  query: SQLWrapper | string,
+  mark: WriteMark,
+): Promise<postgres.RowList<TRow[]>> {
+  return (await runExecuteWrite(target, query, mark)) as postgres.RowList<TRow[]>;
 }

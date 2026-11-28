@@ -3,7 +3,8 @@
 
 import { sql } from "drizzle-orm";
 
-import { db } from "@/lib/drizzle";
+import { registrationOfTable } from "@/lib/cacheTags/server";
+import { db, executeWrite } from "@/lib/drizzle";
 
 import { expiryDeleteQuery, expirySelectKeysQuery, type ExpiryStore } from "./expiry";
 
@@ -24,7 +25,8 @@ export const drizzleExpiryStore: ExpiryStore = {
     });
   },
   async deleteBatch(rule, batchSize, now) {
-    const result = await db.execute(expiryDeleteQuery(rule, batchSize, now));
+    // 規則の表の登録を宣言の表の tables で引いて名乗る(表がまだ渡っていなければ表の名前で積む)
+    const result = await executeWrite(db, expiryDeleteQuery(rule, batchSize, now), { registration: registrationOfTable(rule.table) ?? rule.table });
     return Number(rowsOf<{ n: number }>(result)[0]?.n ?? 0);
   },
   async selectKeys(rule, batchSize, now, afterKey) {

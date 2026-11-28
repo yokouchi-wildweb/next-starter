@@ -48,6 +48,7 @@ const byteLess = (a: string, b: string) => a < b;
 
 describe("並びの鍵の照合順序（COLLATE \"C\"）", { skip }, () => {
   let db: typeof import("@/lib/drizzle").db;
+  let executeWrite: typeof import("@/lib/drizzle").executeWrite;
   let createCrudService: typeof import("../../server").createCrudService;
   let buildOrderBy: typeof import("../../server").buildOrderBy;
   let server: typeof import("./server");
@@ -55,7 +56,7 @@ describe("並びの鍵の照合順序（COLLATE \"C\"）", { skip }, () => {
   let sorted: any;
 
   before(async () => {
-    ({ db } = await import("@/lib/drizzle"));
+    ({ db, executeWrite } = await import("@/lib/drizzle"));
     ({ createCrudService, buildOrderBy } = await import("../../server"));
     server = await import("./server");
 
@@ -104,7 +105,7 @@ describe("並びの鍵の照合順序（COLLATE \"C\"）", { skip }, () => {
 
   /** 表を空にして、鍵の行を入れる（入れる順は逆順、id は乱数）。null は並びの無い行 */
   const seed = async (keys: (string | null)[]): Promise<Row[]> => {
-    await db.execute(sql`delete from test_crud_sort_coll`);
+    await executeWrite(db, sql`delete from test_crud_sort_coll`, { registration: "testCrudSortColl" });
     const rows = keys.map((key, index) => ({ id: randomUUID(), name: `r${index}`, sort_order: key }));
     if (rows.length) await db.insert(SortTable).values([...rows].reverse());
     return rows;
@@ -233,7 +234,7 @@ describe("並びの鍵の照合順序（COLLATE \"C\"）", { skip }, () => {
       defaultOrderBy: [["sort_order", "ASC"]],
     }) as any;
     const noSort = createCrudService(IntSortTable as never, { registration: "test", idType: "uuid", defaultOrderBy: [["sort_order", "DESC"]] }) as any;
-    await db.execute(sql`delete from test_crud_sort_int`);
+    await executeWrite(db, sql`delete from test_crud_sort_int`, { registration: "testCrudSortInt" });
     await db.insert(IntSortTable).values([
       { id: randomUUID(), name: "two", sort_order: 2 },
       { id: randomUUID(), name: "ten", sort_order: 10 },

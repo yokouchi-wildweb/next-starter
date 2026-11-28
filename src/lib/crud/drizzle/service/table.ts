@@ -1,13 +1,14 @@
 // src/lib/crud/drizzle/service/table.ts
 // 表そのものの群: truncateAll / getTruncateAffectedTables / getTableName / getIdColumnName
 
-import { db } from "@/lib/drizzle";
+import { db, executeWrite } from "@/lib/drizzle";
+import { registrationOfTable } from "@/lib/cacheTags/server";
 import { sql, getTableName } from "drizzle-orm";
 import type { PgTable, AnyPgColumn } from "drizzle-orm/pg-core";
 import type { ServiceContext } from "./context";
 
 export function createTableMethods<TTable extends PgTable & { id: AnyPgColumn }, TCreate extends Record<string, any>>(ctx: ServiceContext<TTable, TCreate>) {
-  const { table, idColumn, belongsToManyRelations } = ctx;
+  const { table, idColumn, belongsToManyRelations, serviceOptions } = ctx;
   return {
     /**
      * テーブルの全データを物理削除する（TRUNCATE CASCADE）
@@ -25,7 +26,11 @@ export function createTableMethods<TTable extends PgTable & { id: AnyPgColumn },
       );
       const allTableNames = [...throughTableNames, mainTableName];
       const quotedNames = allTableNames.map((name) => `"${name}"`).join(", ");
-      await db.execute(sql.raw(`TRUNCATE TABLE ${quotedNames} CASCADE`));
+      // 名乗るのは消す表の登録(自分と結びの表)。CASCADE で消える子の表は、子を読む宣言の readsFrom が自分の書き込みで消える形
+      const throughRegistrations = throughTableNames.map((name) => registrationOfTable(name) ?? name);
+      await executeWrite(db, sql.raw(`TRUNCATE TABLE ${quotedNames} CASCADE`), {
+        registration: [serviceOptions.registration, ...throughRegistrations],
+      });
       truncatedTables.push(...allTableNames);
 
       return truncatedTables;

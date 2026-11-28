@@ -10,6 +10,8 @@ import path from "node:path";
 import { cacheDeclarationIssues } from "../domain/checks/cacheDeclarations.mjs";
 import { readCacheWorld, readDomainRows } from "../domain/domain/workspace.mjs";
 import { ruleOfDomainRead, ruleOfRegistration } from "../domain/spec/cache.mjs";
+import { tableOfRegistration } from "../registry/serviceRegistry/discover.mjs";
+import { PROFILES_DIR_REL, profileRegistrationName, profileTableName } from "../role/generator/generateProfileDrizzle.mjs";
 
 /** 表の置き場(リポの根からの相対) */
 export const CACHE_RULE_REGISTRY_FILE = "src/registry/cacheRuleRegistry.ts";
@@ -33,11 +35,13 @@ function tsLiteral(value) {
 const byKey = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
 /**
- * 検査を通った世界 → 表(登録名 → 決まり、"<ドメイン>.<名>" → 決まり、キャッシュタグを投げる登録、全部の登録 → ドメイン)
- * @param {ReturnType<typeof readCacheWorld>} world
+ * 検査を通った世界 → 表(登録名 → 決まり、"<ドメイン>.<名>" → 決まり、キャッシュタグを投げる登録、全部の登録 → ドメイン、
+ * SQL の表の名前 → 登録(Neon の全部の登録。registered:false の結びの登録も、登録表と同じ読み方 tableOfRegistration。
+ * ロールのプロフィールの表も、その登録名 "<ロール ID>Profile" で))
+ * @param {ReturnType<typeof readCacheWorld> & { profileRoles?: string[] }} world profileRoles = プロフィール設定のあるロール ID
  * @returns {import("../../../src/lib/cacheTags/types").CacheRuleTable}
  */
-export function buildCacheRuleTable({ declarations, registrationsByDomain, registrationNames }) {
+export function buildCacheRuleTable({ declarations, registrationsByDomain, registrationNames, entities = new Map(), profileRoles = [] }) {
   const registrations = {};
   const reads = {};
   for (const { row, registration, cache } of declarations) {
@@ -52,7 +56,14 @@ export function buildCacheRuleTable({ declarations, registrationsByDomain, regis
   const all = [...Object.values(registrations), ...Object.values(reads)];
   const invalidated = [...new Set(all.filter((rule) => rule.kind === "tagged").flatMap((rule) => rule.tags))].sort();
   const owners = Object.fromEntries([...registrationsByDomain].flatMap(([domain, names]) => names.map((name) => [name, domain])).sort(byKey));
-  return { registrations: sorted(registrations), reads: sorted(reads), invalidated, owners };
+  const tables = Object.fromEntries(
+    [...entities]
+      .map(([name, entity]) => [tableOfRegistration(name, entity).table, name])
+      .filter(([table]) => table !== null)
+      .concat(profileRoles.map((roleId) => [profileTableName(roleId), profileRegistrationName(roleId)]))
+      .sort(byKey),
+  );
+  return { registrations: sorted(registrations), reads: sorted(reads), invalidated, owners, tables };
 }
 
 /** 表 → cacheRuleRegistry.ts の本文 */
@@ -63,7 +74,8 @@ export function renderCacheRuleRegistry(table) {
     `// ${CACHE_RULE_REGISTRY_FILE}`,
     "//",
     "// 共有の読みの決まりの表(型と意味: src/lib/cacheTags/types.ts)。registrations = 登録の標準の読み(get・list・search・count)、",
-    "// reads = ドメインの手書きの読み(cached.define)、invalidated = 書き込みでキャッシュタグを投げる登録、owners = 全部の登録 → ドメイン。",
+    "// reads = ドメインの手書きの読み(cached.define)、invalidated = 書き込みでキャッシュタグを投げる登録、owners = 全部の登録 → ドメイン、",
+    "// tables = SQL の表の名前 → 登録(db の入口が書いた表から登録を引く)。",
     "// tags は登録の名前だけ(行 \"<登録>:<id>\"・全部の行 \"<登録>:*\" の段は src/lib/cacheTags が組む、D155)",
     "",
     'import type { CacheRuleTable } from "@/lib/cacheTags";',
@@ -73,6 +85,7 @@ export function renderCacheRuleRegistry(table) {
     `  reads: ${block(Object.entries(table.reads))},`,
     `  invalidated: ${tsLiteral(table.invalidated)},`,
     `  owners: ${block(Object.entries(table.owners ?? {}))},`,
+    `  tables: ${block(Object.entries(table.tables ?? {}))},`,
     "};",
     "",
   ].join("\n");
@@ -96,6 +109,13 @@ export function renderCacheRulesWiring() {
     "provideCacheRules(cacheRuleRegistry);",
     "",
   ].join("\n");
+}
+
+/** プロフィール設定(<ロール ID>.profile.json)のあるロール ID(名前順) */
+function readProfileRoles(rootDir) {
+  const dir = path.join(rootDir, PROFILES_DIR_REL);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((name) => name.endsWith(".profile.json")).map((name) => name.slice(0, -".profile.json".length)).sort();
 }
 
 /** 前の形の生成物(印のある <登録名>CachedReads.ts)の置き場 */
@@ -122,7 +142,7 @@ export function planCacheRules(rootDir, rows = readDomainRows(rootDir)) {
   const world = readCacheWorld(rootDir, rows);
   const { issues, declared } = cacheDeclarationIssues(world);
   if (issues.length > 0) return { problems: issues, writes: [], removes: [], declared: 0 };
-  const content = renderCacheRuleRegistry(buildCacheRuleTable(world));
+  const content = renderCacheRuleRegistry(buildCacheRuleTable({ ...world, profileRoles: readProfileRoles(rootDir) }));
   const writes = [
     { path: CACHE_RULE_REGISTRY_FILE, content },
     { path: CACHE_RULES_WIRING_FILE, content: renderCacheRulesWiring() },

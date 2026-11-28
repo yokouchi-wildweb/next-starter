@@ -32,7 +32,7 @@ mock.module("@/domains/core/milestone/services/server/wrappers/evaluateMilestone
   },
 });
 mock.module("@/lib/drizzle", {
-  namedExports: {
+  namedExports: { executeWrite: async () => [],
     runWithTransaction: async (_tx: unknown, handler: (tx: unknown) => Promise<unknown>) => {
       txOpened += 1;
       if (txThrows) throw new Error("connection refused");

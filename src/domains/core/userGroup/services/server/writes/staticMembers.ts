@@ -26,7 +26,7 @@ import {
 import type { UserGroup } from "../../../entities/model";
 import {
   arraySupplier,
-  countOfExecute,
+  countOfWrite,
   createComputingVersion,
   findComputingVersion,
   writeVersionUntil,
@@ -154,7 +154,7 @@ export function createStaticMemberWriter(deps: StaticMemberWriterDeps) {
         const M = UserGroupMemberTable;
         const VM = UserGroupVersionMemberTable;
         // 下書きに無い一員を外し、下書きの一員を足す(id は uuid の文字列だけ。生の SQL に Date は入れない)
-        const removed = await countOfExecute(
+        const removed = await countOfWrite(
           tx,
           sql`with gone as (
             delete from ${M} m
@@ -162,8 +162,9 @@ export function createStaticMemberWriter(deps: StaticMemberWriterDeps) {
               and not exists (select 1 from ${VM} vm where vm.version_id = ${stageId}::uuid and vm.user_id = m.user_id)
             returning 1
           ) select count(*)::int as n from gone`,
+          { registration: "userGroupMember" },
         );
-        const added = await countOfExecute(
+        const added = await countOfWrite(
           tx,
           sql`with ins as (
             insert into ${M} (group_id, user_id)
@@ -171,6 +172,7 @@ export function createStaticMemberWriter(deps: StaticMemberWriterDeps) {
             on conflict do nothing
             returning 1
           ) select count(*)::int as n from ins`,
+          { registration: "userGroupMember" },
         );
         await tx.delete(UserGroupVersionTable).where(eq(UserGroupVersionTable.id, stageId));
         await tx.update(UserGroupTable).set({ updatedAt: new Date() }).where(eq(UserGroupTable.id, group.id));

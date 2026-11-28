@@ -6,6 +6,7 @@ export { defineCachedRead, noteCachedReadTouch, type CachedReadOptions, type Cac
 export { CacheArgError, cacheKeyOf, type CacheArg } from "./cacheKey";
 export { cacheTagsConfig } from "./config";
 export { cacheRulesNow, provideCacheRules } from "./rules";
+export { markTablesWritten, registrationOfTable, runCrudWrite } from "./tables";
 export {
   markCacheTags,
   runWithCacheTags,

@@ -64,12 +64,27 @@ test("表: 登録の標準の読みは自分が先頭 + readsFrom を広げた�
   });
 });
 
+test("表の tables: SQL の表の名前 → 登録(Neon の全部の登録、registered:false の結びの登録と entity.table も、ロールのプロフィールの表)、Firestore の登録は載らない", () => {
+  const tree = {
+    "src/domains/shop/domain.json": domainJson(),
+    "src/domains/shop/entities/order/entity.json": { ...neon, singular: "order", plural: "orders" },
+    "src/domains/shop/entities/orderTag/entity.json": { ...neon, singular: "order_tag", table: "order_tag_links", registered: false },
+    "src/domains/shop/entities/cart/entity.json": { singular: "cart", dbEngine: "Firestore", fields: [{ name: "items" }] },
+  };
+  const shopRows = [row("shop")];
+  withTree(tree, shopRows, (root) => {
+    const table = buildCacheRuleTable({ ...readCacheWorld(root, shopRows), profileRoles: ["contributor"] });
+    assert.deepEqual(table.tables, { contributor_profiles: "contributorProfile", order_tag_links: "orderTag", orders: "order" });
+  });
+});
+
 test("描画: 印・型の import・名前順の行、宣言 0 は空の表", () => {
   const text = renderCacheRuleRegistry({
     registrations: { post: { domain: "post", kind: "tagged", life: "hours", tags: ["post", "user"] } },
     reads: { "post.ranking": { kind: "ttl", life: { revalidate: 60, expire: 600 }, tags: [] } },
     invalidated: ["post", "user"],
     owners: { post: "post", user: "user" },
+    tables: { posts: "post", users: "user" },
   });
   assert.match(text, /^\/\/ 生成物・編集不可: pnpm generate cache が /);
   assert.match(text, /import type \{ CacheRuleTable \} from "@\/lib\/cacheTags";/);
@@ -77,8 +92,9 @@ test("描画: 印・型の import・名前順の行、宣言 0 は空の表", ()
   assert.match(text, /reads: \{\n {4}"post\.ranking": \{ kind: "ttl", life: \{ revalidate: 60, expire: 600 \}, tags: \[\] \},\n {2}\},/);
   assert.match(text, /invalidated: \["post", "user"\],/);
   assert.match(text, /owners: \{\n {4}"post": "post",\n {4}"user": "user",\n {2}\},/);
-  const empty = renderCacheRuleRegistry({ registrations: {}, reads: {}, invalidated: [], owners: {} });
-  assert.match(empty, /registrations: \{\},\n {2}reads: \{\},\n {2}invalidated: \[\],\n {2}owners: \{\},/);
+  assert.match(text, /tables: \{\n {4}"posts": "post",\n {4}"users": "user",\n {2}\},/);
+  const empty = renderCacheRuleRegistry({ registrations: {}, reads: {}, invalidated: [], owners: {}, tables: {} });
+  assert.match(empty, /registrations: \{\},\n {2}reads: \{\},\n {2}invalidated: \[\],\n {2}owners: \{\},\n {2}tables: \{\},/);
 });
 
 test("plan: 表を書き、前の形の印のある <登録名>CachedReads.ts だけを消す。消した後は消す物 0", () => {

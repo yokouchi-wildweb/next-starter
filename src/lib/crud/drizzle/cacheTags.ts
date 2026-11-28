@@ -1,6 +1,6 @@
 // src/lib/crud/drizzle/cacheTags.ts
 
-import { markCacheTags } from "@/lib/cacheTags/server";
+import { markCacheTags, runCrudWrite } from "@/lib/cacheTags/server";
 
 import { WRITE_METHOD_NAMES } from "./requestMemo";
 
@@ -56,6 +56,7 @@ function markWrite(registration: string, ids: unknown[] | null): void {
  * 積んだキャッシュタグは入口(routeFactory・cron)の runWithCacheTags が要求の終わりにまとめて消す(src/lib/cacheTags)。
  * - id の分かる書き込み = 登録のキャッシュタグ + 行のキャッシュタグ / 分からない書き込み = 登録のキャッシュタグ + 行の全部のキャッシュタグ
  * - 消すのは入口で、宣言の表の invalidated に載る登録の物だけ(宣言の無い登録の印は捨てられる)
+ * - 書き込みの間は、この登録の表への db の入口の自動の積みを止める(lib/cacheTags の runCrudWrite)。別の登録の表(結びの表など)は自動で積まれる
  * - 積むのはメソッドの return の時点(外側のトランザクションのコミットを待たない)。消すのは要求の終わりなので、
  *   ロールバックした分を余分に消すだけ(無害)
  */
@@ -70,7 +71,8 @@ export function applyCacheTags<S extends object>(service: S, registration: strin
       let result: unknown;
       let ok = false;
       try {
-        result = await (original as AnyAsyncFn).apply(decorated, args);
+        // 書き込みの間はこの登録の db の入口の自動の積み(登録の全部の行)を止める: crud は行の id を下で積む(D163)
+        result = await runCrudWrite(registration, () => (original as AnyAsyncFn).apply(decorated, args));
         ok = true;
         return result;
       } finally {

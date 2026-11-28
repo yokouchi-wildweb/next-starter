@@ -48,10 +48,10 @@ function pending(overrides: Partial<NewPendingObject> = {}): NewPendingObject {
 describe("drizzleLedger（実 DB）", { skip }, () => {
   before(async () => {
     ({ drizzleLedger: ledger } = await import("./drizzleLedger"));
-    const { db } = await import("@/lib/drizzle");
+    const { db, executeWrite } = await import("@/lib/drizzle");
     const { sql } = await import("drizzle-orm");
     cleanup = async () => {
-      await db.execute(sql`delete from storage_objects where purpose like 'test.%' and owner_user_id = ${OWNER}`);
+      await executeWrite(db, sql`delete from storage_objects where purpose like 'test.%' and owner_user_id = ${OWNER}`, { registration: "storageObject" });
     };
     await cleanup();
   });

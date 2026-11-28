@@ -1,10 +1,11 @@
 // src/lib/crud/drizzle/belongsToMany.ts
 
-import { db } from "@/lib/drizzle";
+import { db, executeWrite } from "@/lib/drizzle";
+import { registrationOfTable } from "@/lib/cacheTags/server";
 import { and, eq, getTableName, inArray, isNull, sql } from "drizzle-orm";
 import { getTableConfig, type AnyPgColumn, type PgTable } from "drizzle-orm/pg-core";
 import type { BulkRelationResult } from "../types";
-import type { BelongsToManyRelationConfig } from "./types";
+import type { BelongsToManyRelationConfig, DbExecutor } from "./types";
 
 type RelationValueMap = Map<string, unknown[]>;
 
@@ -194,7 +195,7 @@ function groupTargetsBySource(rows: { source_id: unknown; target_id: unknown }[]
  * 行を組み立てて values に渡すと 1000 × 50 × 2 列でパラメータ上限（65535）を超えるので、unnest で組む。
  */
 export async function bulkAddBelongsToManyRelation(
-  executor: Pick<typeof db, "select" | "execute">,
+  executor: DbExecutor,
   relation: BelongsToManyRelationConfig<any>,
   source: { table: PgTable; idColumn: AnyPgColumn },
   ids: string[],
@@ -208,14 +209,20 @@ export async function bulkAddBelongsToManyRelation(
   const targetName = sql.identifier(relation.targetColumn.name);
   const toArray = (values: string[], column: AnyPgColumn) =>
     sql`ARRAY[${sql.join(values.map((value) => sql`${value}`), sql`, `)}]::${sql.raw(column.getSQLType())}[]`;
-  const rows = (await executor.execute(sql`
+  // 結びの表は自分の登録(registered:false の結びの登録、宣言の表の tables で引く。表がまだ渡っていなければ表の名前で積む)
+  const throughName = getTableName(relation.throughTable);
+  const rows = (await executeWrite(
+    executor,
+    sql`
     INSERT INTO ${relation.throughTable} (${sourceName}, ${targetName})
     SELECT s.id, t.id
     FROM unnest(${toArray(scope.knownIds, relation.sourceColumn)}) AS s(id)
     CROSS JOIN unnest(${toArray(scope.knownTargetIds, relation.targetColumn)}) AS t(id)
     ON CONFLICT DO NOTHING
     RETURNING ${sourceName} AS source_id, ${targetName} AS target_id
-  `)) as unknown as { source_id: unknown; target_id: unknown }[];
+  `,
+    { registration: registrationOfTable(throughName) ?? throughName },
+  )) as unknown as { source_id: unknown; target_id: unknown }[];
   return { result: toRelationResult(rows, scope), changes: groupTargetsBySource(rows) };
 }
 

@@ -46,6 +46,7 @@ const legacyUrl = (path: string) =>
 
 describe("dataMigration import（実 DB の TX）", { skip }, () => {
   let db: typeof import("@/lib/drizzle").db;
+  let executeWrite: typeof import("@/lib/drizzle").executeWrite;
   let ledger: typeof import("./services/server/ledger/drizzleLedger").drizzleLedger;
   let fake: import("@/lib/storage/server").FakeStoragePort;
   let storageService: import("./services/server/storageObjectService").StorageObjectService;
@@ -59,7 +60,7 @@ describe("dataMigration import（実 DB の TX）", { skip }, () => {
 
   before(async () => {
     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = LEGACY_BUCKET;
-    ({ db } = await import("@/lib/drizzle"));
+    ({ db, executeWrite } = await import("@/lib/drizzle"));
     ({ drizzleLedger: ledger } = await import("./services/server/ledger/drizzleLedger"));
     const { createFakeStoragePort, passThroughImageStrip } = await import("@/lib/storage/server");
     const { createStorageObjectService } = await import("./services/server/storageObjectService");
@@ -125,7 +126,7 @@ describe("dataMigration import（実 DB の TX）", { skip }, () => {
     else process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = savedLegacyBucket;
     if (!db) return;
     await db.execute(sql`drop table if exists test_dm_items`);
-    await db.execute(sql`delete from storage_objects where purpose like 'testDm.%'`);
+    await executeWrite(db, sql`delete from storage_objects where purpose like 'testDm.%'`, { registration: "storageObject" });
     await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();
   });
 

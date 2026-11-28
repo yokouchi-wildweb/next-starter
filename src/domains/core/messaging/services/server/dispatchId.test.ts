@@ -28,7 +28,7 @@ const fakeDb = {
   select: () => chain("select", [row]),
   transaction: async (run: (tx: unknown) => Promise<unknown>) => run({ select: () => chain("tx.select", [row]) }),
 };
-mock.module("@/lib/drizzle", { namedExports: { db: fakeDb } });
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb } });
 
 let isDispatchId: typeof import("./dispatchId").isDispatchId;
 let adminStore: typeof import("./admin/store").drizzleAdminDispatchStore;

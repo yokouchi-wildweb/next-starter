@@ -8,7 +8,7 @@
 
 import { and, asc, count, eq, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
 
-import { db, type TransactionClient } from "@/lib/drizzle";
+import { db, executeWrite, type TransactionClient } from "@/lib/drizzle";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { availableUserWhere } from "@/domains/core/user/services/server/availableUsers";
 
@@ -258,15 +258,15 @@ export const drizzleMessageSweepStore: MessageSweepStore = {
 
 export const drizzleMessageRetentionStore: MessageRetentionStore = {
   async deleteEventsBefore(cutoff, limit, maxSeq) {
-    return rowsOf(await db.execute(expiredEventsDeleteSql(cutoff, limit, maxSeq))).length;
+    return rowsOf(await executeWrite(db, expiredEventsDeleteSql(cutoff, limit, maxSeq), { registration: "messageEvent" })).length;
   },
 
   async clearDeliveryContentBefore(cutoff, limit) {
-    return rowsOf(await db.execute(expiredDeliveryContentClearSql(cutoff, limit))).length;
+    return rowsOf(await executeWrite(db, expiredDeliveryContentClearSql(cutoff, limit), { registration: "messageDelivery" })).length;
   },
 
   async deleteDeliveriesBefore(cutoff, limit) {
-    return rowsOf(await db.execute(expiredDeliveriesDeleteSql(cutoff, limit))).length;
+    return rowsOf(await executeWrite(db, expiredDeliveriesDeleteSql(cutoff, limit), { registration: "messageDelivery" })).length;
   },
 
   async deleteDispatchesBefore(cutoff, limit) {
@@ -285,7 +285,9 @@ export const drizzleMessageRetentionStore: MessageRetentionStore = {
         expired.map((row) => sql`${row.id}::uuid`),
         sql`, `,
       );
-      const result = await tx.execute(sql`
+      const result = await executeWrite(
+        tx,
+        sql`
         WITH moved AS (
           INSERT INTO message_idempotency_keys (idempotency_key, dispatch_id)
           SELECT idempotency_key, id FROM message_dispatches WHERE id IN (${ids}) AND idempotency_key IS NOT NULL
@@ -296,7 +298,9 @@ export const drizzleMessageRetentionStore: MessageRetentionStore = {
           DELETE FROM message_dispatches WHERE id IN (${ids}) RETURNING id
         )
         SELECT (SELECT count(*) FROM deleted)::int AS deleted, (SELECT count(*) FROM moved)::int AS moved
-      `);
+      `,
+        { registration: ["messageDispatch", "messageIdempotencyKey"] },
+      );
       const [row] = rowsOf<{ deleted: number | string; moved: number | string }>(result);
       return { deleted: Number(row?.deleted ?? 0), movedKeys: Number(row?.moved ?? 0), detachedImages: detachedIds.length };
     });

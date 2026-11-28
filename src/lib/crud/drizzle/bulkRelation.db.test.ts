@@ -43,6 +43,7 @@ const status = (error: unknown) => (error as { status?: number }).status;
 
 describe("bulkAddRelation / bulkRemoveRelation", { skip }, () => {
   let db: typeof import("@/lib/drizzle").db;
+  let executeWrite: typeof import("@/lib/drizzle").executeWrite;
   let service: any;
   let audited: any[] = [];
 
@@ -100,7 +101,7 @@ describe("bulkAddRelation / bulkRemoveRelation", { skip }, () => {
   };
 
   before(async () => {
-    ({ db } = await import("@/lib/drizzle"));
+    ({ db, executeWrite } = await import("@/lib/drizzle"));
     await drop();
     await db.execute(sql`CREATE TABLE test_crud_rel_owners (id uuid PRIMARY KEY, name text, deleted_at timestamptz)`);
     await db.execute(sql`CREATE TABLE test_crud_rel_tags (id uuid PRIMARY KEY, deleted_at timestamptz)`);
@@ -170,7 +171,7 @@ describe("bulkAddRelation / bulkRemoveRelation", { skip }, () => {
   test("論理削除済みのレコードからも外せる", async () => {
     const [a, t1] = [await owner(), await tag()];
     await service.bulkAddRelation("tag_ids", [a], [t1]);
-    await db.execute(sql`UPDATE test_crud_rel_owners SET deleted_at = now() WHERE id = ${a}`);
+    await executeWrite(db, sql`UPDATE test_crud_rel_owners SET deleted_at = now() WHERE id = ${a}`, { registration: "testCrudRelOwner" });
 
     const result = await service.bulkRemoveRelation("tag_ids", [a], [t1]);
     assert.equal(result.count, 1);

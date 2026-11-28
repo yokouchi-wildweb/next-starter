@@ -11,7 +11,7 @@
 // - id カーソルで前進を保証（上限保護で失効できないウォレットがあっても無限ループしない）
 
 import { and, gt, inArray, sql } from "drizzle-orm";
-import { db } from "@/lib/drizzle";
+import { db, executeWrite } from "@/lib/drizzle";
 import { WalletTable, WalletLotTable } from "@/domains/core/wallet/entities/drizzle";
 import { WalletHistoryTable } from "@/domains/core/walletHistory/entities/drizzle";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
@@ -200,12 +200,16 @@ export async function sweepExpiredWalletLots(
         plans.map((p) => sql`(${p.wallet.id}::uuid, ${p.expired}::int)`),
         sql`, `,
       );
-      await trx.execute(sql`
+      await executeWrite(
+        trx,
+        sql`
         UPDATE ${WalletTable} AS w
         SET balance = w.balance - v.expired, updated_at = NOW()
         FROM (VALUES ${valuesList}) AS v(id, expired)
         WHERE w.id = v.id
-      `);
+      `,
+        { registration: "wallet", ids: plans.map((p) => p.wallet.id) },
+      );
 
       // 6. wallet_histories 記録（ユーザー向け履歴に「有効期限切れ」として表示される）
       await trx.insert(WalletHistoryTable).values(

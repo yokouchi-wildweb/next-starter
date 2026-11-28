@@ -29,10 +29,11 @@ async function main() {
   const includeClosed = process.argv.includes("--include-closed");
 
   // 環境変数読み込み後に動的import
-  const [{ sql }, { db }, schema, gateNode, plan] = await Promise.all([
+  const [{ sql }, { db, executeWrite }, schema, { cacheRuleRegistry }, gateNode, plan] = await Promise.all([
     import("drizzle-orm"),
     import("@/lib/drizzle"),
     import("@/registry/schemaRegistry"),
+    import("@/registry/cacheRuleRegistry"),
     import("@/featureGate/node"),
     import("./clear/plan"),
   ]);
@@ -114,7 +115,9 @@ async function main() {
 
   console.log("");
   console.log(`▶ ${statement}`);
-  await db.execute(sql.raw(statement));
+  // 消す表の登録を名乗る(宣言の表の tables、登録の無い表は表の名前で)
+  const registrations = result.tables.map((table) => cacheRuleRegistry.tables[table] ?? table);
+  await executeWrite(db, sql.raw(statement), { registration: [registrations[0]!, ...registrations.slice(1)] });
   console.log(`✅ ${result.tables.length}件のテーブルをクリアしました`);
   process.exit(0);
 }

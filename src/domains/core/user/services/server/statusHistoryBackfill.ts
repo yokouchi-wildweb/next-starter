@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 
 import { AuditLogTable } from "@/domains/core/auditLog/entities/drizzle";
 import { UserStatusHistoryTable, UserTable } from "@/domains/core/user/entities/drizzle";
-import { db } from "@/lib/drizzle";
+import { db, executeWrite } from "@/lib/drizzle";
 
 export type StatusHistoryBackfillResult = {
   inserted: number;
@@ -26,7 +26,9 @@ export type StatusHistoryBackfillResult = {
  * - デモユーザー作成（監査ログなし）は対象外
  */
 export async function backfillStatusHistoryFromAuditLogs(): Promise<StatusHistoryBackfillResult> {
-  const result = (await db.execute(sql`
+  const result = (await executeWrite(
+    db,
+    sql`
     WITH candidates AS (
       SELECT
         u.id AS user_id,
@@ -83,7 +85,9 @@ export async function backfillStatusHistoryFromAuditLogs(): Promise<StatusHistor
           AND h.changed_at = c.changed_at
       )
     RETURNING id
-  `)) as Array<{ id: string }>;
+  `,
+    { registration: "userStatusHistory" },
+  )) as Array<{ id: string }>;
 
   return { inserted: result.length };
 }

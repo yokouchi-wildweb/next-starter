@@ -28,7 +28,7 @@ const fakeDb = {
   }),
 };
 
-mock.module("@/lib/drizzle", { namedExports: { db: fakeDb } });
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb } });
 
 let linkLineAccount: typeof import("./linkLineAccount").linkLineAccount;
 before(async () => {

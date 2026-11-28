@@ -157,6 +157,15 @@ export function assertNoProfileJunction(relations) {
   if ((relations || []).some((r) => r.relationType === "belongsToMany")) throw new Error(PROFILE_JUNCTION_STOP);
 }
 
+/** ロールのプロフィールの SQL の表の名前(<ロール ID の snake>_profiles)。cache の生成器も表 → 登録を引くのに読む */
+export const profileTableName = (roleId) => `${toSnakeCase(roleId)}_profiles`;
+
+/** ロールのプロフィールの登録名(createCrudService の registration、D127。登録表の行は持たない) */
+export const profileRegistrationName = (roleId) => `${roleId}Profile`;
+
+/** プロフィール設定(<ロール ID>.profile.json)の置き場(リポの根からの相対) */
+export const PROFILES_DIR_REL = "src/domains/core/userProfile/profiles";
+
 /**
  * entities/profiles/{roleId}/drizzle.ts を生成
  */
@@ -164,7 +173,7 @@ export function generateProfileDrizzle(roleConfig, profileConfig) {
   const roleId = roleConfig.id;
   const rolePascal = toPascalCase(roleId);
   const tableVar = `${rolePascal}ProfileTable`;
-  const tableName = `${toSnakeCase(roleId)}_profiles`;
+  const tableName = profileTableName(roleId);
 
   const { lines: fieldLines, imports } = generateFieldDefinitions(profileConfig.fields);
 

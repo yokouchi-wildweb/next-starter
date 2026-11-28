@@ -10,7 +10,7 @@ let crudOptions: Record<string, unknown> | undefined;
 const updates: unknown[][] = [];
 
 mock.module("@/lib/drizzle", {
-  namedExports: { db: { select: () => ({ from: () => ({ where: async () => (row ? [row] : []) }) }) } },
+  namedExports: { executeWrite: async () => [], db: { select: () => ({ from: () => ({ where: async () => (row ? [row] : []) }) }) } },
 });
 mock.module("@/lib/crud/server", {
   namedExports: {

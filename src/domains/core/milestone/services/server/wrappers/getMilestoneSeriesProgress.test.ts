@@ -20,7 +20,7 @@ mock.module("@/domains/core/milestone/extensions/milestoneDefinitions", {
   },
 });
 mock.module("@/lib/drizzle", {
-  namedExports: {
+  namedExports: { executeWrite: async () => [],
     db: {
       select: () => ({
         from: () => ({

@@ -10,7 +10,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, max, type SQL } from "drizzle-
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { runBudgetedBatches } from "@/lib/cron";
-import type { db as appDb, TransactionClient } from "@/lib/drizzle";
+import { executeWrite, type db as appDb, type TransactionClient, type WriteMark } from "@/lib/drizzle";
 
 import { UserGroupVersionMemberTable, UserGroupVersionTable } from "../../../entities/drizzle";
 import type { UserGroupVersion } from "../../../entities/model";
@@ -138,9 +138,9 @@ export async function versionMemberIdsAfter(db: Executor, versionId: string, aft
   return rows.map((row) => row.id);
 }
 
-/** 生の SQL の数を数える CTE の結果 */
-export async function countOfExecute(tx: TransactionClient, query: SQL): Promise<number> {
-  const [row] = rowsOf<{ n: number | string }>(await tx.execute(query));
+/** 生の SQL の書き込みの数を数える CTE の結果(書いた表の登録を mark で名乗る、@/lib/drizzle の executeWrite) */
+export async function countOfWrite(tx: TransactionClient, query: SQL, mark: WriteMark): Promise<number> {
+  const [row] = rowsOf<{ n: number | string }>(await executeWrite(tx, query, mark));
   return Number(row?.n ?? 0);
 }
 

@@ -43,6 +43,7 @@ const BOB = { userId: randomUUID(), role: "user", status: "active", isDemo: fals
 describe("storage オプション（実 DB の TX）", { skip }, () => {
   // 遅延 import（DATABASE_URL を読んでから @/lib/drizzle を初期化する）
   let db: typeof import("@/lib/drizzle").db;
+  let executeWrite: typeof import("@/lib/drizzle").executeWrite;
   let ledger: typeof import("./services/server/ledger/drizzleLedger").drizzleLedger;
   let fake: import("@/lib/storage/server").FakeStoragePort;
   let storageService: import("./services/server/storageObjectService").StorageObjectService;
@@ -52,7 +53,7 @@ describe("storage オプション（実 DB の TX）", { skip }, () => {
   let failDeletes = false;
 
   before(async () => {
-    ({ db } = await import("@/lib/drizzle"));
+    ({ db, executeWrite } = await import("@/lib/drizzle"));
     ({ drizzleLedger: ledger } = await import("./services/server/ledger/drizzleLedger"));
     const { createFakeStoragePort, passThroughImageStrip } = await import("@/lib/storage/server");
     const { createStorageObjectService } = await import("./services/server/storageObjectService");
@@ -100,7 +101,7 @@ describe("storage オプション（実 DB の TX）", { skip }, () => {
   after(async () => {
     if (!db) return;
     await db.execute(sql`drop table if exists test_storage_binding_items`);
-    await db.execute(sql`delete from storage_objects where purpose like 'testItem.%'`);
+    await executeWrite(db, sql`delete from storage_objects where purpose like 'testItem.%'`, { registration: "storageObject" });
     await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();
   });
 
@@ -177,7 +178,7 @@ describe("storage オプション（実 DB の TX）", { skip }, () => {
   test("旧 URL は、変えない update では保持、別の旧 URL への変更と create は不可", async () => {
     const legacy = "https://storage.googleapis.com/old/items/a.png";
     const id = randomUUID();
-    await db.execute(sql`insert into test_storage_binding_items (id, name, photo) values (${id}, 'legacy', ${legacy})`);
+    await executeWrite(db, sql`insert into test_storage_binding_items (id, name, photo) values (${id}, 'legacy', ${legacy})`, { registration: "testStorageBindingItem" });
     await runAs(ALICE, () => hard.update(id, { name: "renamed" }));
     await runAs(ALICE, () => hard.update(id, { name: "again", photo: legacy }));
     await assert.rejects(
@@ -233,10 +234,10 @@ describe("storage オプション（実 DB の TX）", { skip }, () => {
 
     const before = await countItems();
     const id = randomUUID();
-    await db.execute(sql`
+    await executeWrite(db, sql`
       insert into test_storage_binding_items (id, name, photo)
       values (${id}, 'broken', 'storage://pub/testItem.photo/01920000-0000-7000-8000-999999999999.png')
-    `);
+    `, { registration: "testStorageBindingItem" });
     await assert.rejects(runAs(ALICE, () => hard.duplicate(id)));
     assert.equal(await countItems(), before + 1, "失敗した複製の行は残らない（元行だけ）");
   });

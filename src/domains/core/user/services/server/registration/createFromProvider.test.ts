@@ -58,7 +58,7 @@ const makeTx = (label: string): Record<string, unknown> => {
 };
 
 mock.module("@/lib/drizzle", {
-  namedExports: {
+  namedExports: { executeWrite: async () => [],
     db: {
       transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
         calls.push("db.transaction");

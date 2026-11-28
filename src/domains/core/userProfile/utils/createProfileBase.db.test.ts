@@ -32,6 +32,7 @@ const TestTable = pgTable("test_profile_audit_items", {
 
 describe("createProfileBase の audit（実 DB）", { skip }, () => {
   let db: typeof import("@/lib/drizzle").db;
+  let executeWrite: typeof import("@/lib/drizzle").executeWrite;
   let runAsSystem: typeof import("@/lib/audit/server").runAsSystem;
   let base: import("../types").ProfileBase;
   let before0 = 0;
@@ -41,7 +42,7 @@ describe("createProfileBase の audit（実 DB）", { skip }, () => {
     (await db.execute(sql`select action from audit_logs where target_type = ${TARGET_TYPE} and target_id = ${targetId}`)) as unknown as { action: string }[];
 
   before(async () => {
-    ({ db } = await import("@/lib/drizzle"));
+    ({ db, executeWrite } = await import("@/lib/drizzle"));
     ({ runAsSystem } = await import("@/lib/audit/server"));
     const { auditLogger } = await import("@/domains/core/auditLog/services/server");
     const { createProfileBase } = await import("./createProfileBase");
@@ -57,7 +58,7 @@ describe("createProfileBase の audit（実 DB）", { skip }, () => {
   });
 
   after(async () => {
-    await db.execute(sql`delete from audit_logs where target_type = ${TARGET_TYPE}`);
+    await executeWrite(db, sql`delete from audit_logs where target_type = ${TARGET_TYPE}`, { registration: "auditLog" });
     await db.execute(sql`drop table if exists test_profile_audit_items`);
     const count = await countAll();
     await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();

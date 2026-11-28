@@ -28,7 +28,7 @@ mock.module("@/lib/firebase/server", {
   },
 });
 const chain = { from: () => chain, where: () => chain, limit: async () => (currentUser ? [currentUser] : []) };
-mock.module("@/lib/drizzle", { namedExports: { db: { select: () => chain } } });
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: { select: () => chain } } });
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {

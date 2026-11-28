@@ -71,7 +71,7 @@ function makeExecutor(label: string) {
 
 const fakeDb = makeExecutor("db");
 let definitions: MilestoneDefinition[] = [];
-mock.module("@/lib/drizzle", { namedExports: { db: fakeDb } });
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb } });
 mock.module("../milestoneRegistry", { namedExports: { getMilestonesByTrigger: () => definitions } });
 
 let evaluateMilestones: typeof import("./evaluateMilestones").evaluateMilestones;

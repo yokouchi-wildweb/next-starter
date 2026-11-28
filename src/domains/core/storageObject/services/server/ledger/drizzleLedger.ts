@@ -7,7 +7,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 
 import { getPublicColumns } from "@/lib/crud/server";
-import { db } from "@/lib/drizzle";
+import { db, executeWrite } from "@/lib/drizzle";
 import type { TransactionClient } from "@/lib/drizzle";
 
 import { StorageObjectTable } from "../../../entities/drizzle";
@@ -43,7 +43,9 @@ export const drizzleLedger: StorageLedger = {
             lte(T.expiresAt, now),
           ),
         );
-      const inserted = await tx.execute(sql`
+      const inserted = await executeWrite(
+        tx,
+        sql`
         insert into storage_objects
           (id, purpose, status, store, key, owner_user_id, scope_id, declared_size, content_type,
            transfer_kind, expires_at, created_at)
@@ -60,7 +62,9 @@ export const drizzleLedger: StorageLedger = {
             )
         ) < ${maxPending}
         returning id
-      `);
+      `,
+        { registration: "storageObject", ids: [row.id] },
+      );
       return inserted.length > 0;
     });
   },

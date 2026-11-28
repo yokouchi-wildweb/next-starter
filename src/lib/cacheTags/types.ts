@@ -25,4 +25,6 @@ export type CacheRuleTable = {
   invalidated: readonly string[];
   /** 全部の登録 → その登録のドメイン(宣言の無い登録も。cached.define が "<ドメイン>.<名>" を引く) */
   owners: Readonly<Record<string, string>>;
+  /** SQL の表の名前 → その登録(Neon の全部の登録、結びの登録も)。db の入口が書いた表の名前から登録を引く(D163) */
+  tables: Readonly<Record<string, string>>;
 };

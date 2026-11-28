@@ -33,7 +33,7 @@ const fakeDb = {
   transaction: async (fn: (trx: typeof writer) => unknown) => fn(writer),
 };
 
-mock.module("@/lib/drizzle", { namedExports: { db: fakeDb } });
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb } });
 mock.module("@/lib/crypto", { namedExports: { encrypt: (s: string) => `enc(${s})` } });
 mock.module("@/domains/core/auditLog/services/server", {
   namedExports: { auditLogger: { record: async (entry: Row) => void audits.push(entry) } },
