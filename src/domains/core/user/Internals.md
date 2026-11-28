@@ -169,7 +169,7 @@ const rows = await db
 ```
 
 - デモユーザー除外は users への JOIN で `is_demo = false` を条件に加える
-- ダッシュボードで重くなったら analytics の `withAnalyticsCache` → rollup（`src/domains/core/analytics/README.md`）に載せる。単純 GROUP BY のうちは cache のみで十分
+- ダッシュボードで重くなったら共有の読み(`cachedReadsOf("<ドメイン>").define`、readsFrom に `user`)→ rollup（`src/domains/core/analytics/README.md`「レスポンスキャッシュ（共有の読み）」）に載せる。単純 GROUP BY のうちは共有の読みだけで十分
 
 過去分のバックフィル（導入時に 1 回だけ、冪等・再実行安全）:
 

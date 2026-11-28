@@ -65,9 +65,9 @@ LIMIT 50;
 
 #### ダッシュボード常設化する場合
 
-単発クエリなら上記で十分。管理画面に常設するなら（analytics の README「レスポンスキャッシュ（withAnalyticsCache）」）:
+単発クエリなら上記で十分。管理画面に常設するなら（analytics の README「レスポンスキャッシュ（共有の読み）」）:
 
-1. まず `withAnalyticsCache` でクエリ結果をキャッシュ
+1. まず共有の読み（自分のドメインの domain.json の `cache.reads` と `cachedReadsOf("<ドメイン>").define`、readsFrom に `userAcquisition`）でクエリ結果をキャッシュ
 2. 日次系列が必要になったら analytics の拡張点 `analyticsRollupMetrics` に flow メトリクス（例: `signup_by_source`、dimensions=first_utm_source）を登録して事前集計に載せる
 
 ## API

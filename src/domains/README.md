@@ -122,38 +122,27 @@
 
 #### cache（共有の読みのキャッシュの宣言）
 
-- 何を書くか: この登録のどの読みを要求をまたぐ共有のキャッシュにするか・書き込みで消すか時間で切れるか・寿命・他のどのドメインの書き込みでも消すか。包んだ読みの関数は生成器が出す（手で `"use cache: remote"` を書かない）
-- 置き場(読みの持ち主の宣言、D353): 登録の標準の読み(get・list・名前付きの読み)はその登録の `entities/<登録名>/entity.json` の `"cache"`(どの登録も、ドメインの既定を継がない)。登録をまたぐ読みは `domain.json` の `"cache".reads`(その語彙は cache の議会が決める、まだ書けない)。`<domain>/cache.json` は廃止(あれば検査が止める)。fork は登録の隣の `entity.override.ts` の `cache` で丸ごと差し替える。`generate` の値に関わらず効く
-- `mode`（必須）: `"tagged"` = 書き込みでキャッシュタグ（`cacheTagOf(domain)`・`cacheTagOf(domain, id)`、`src/lib/cacheTags`）を消す / `"ttl"` = 書き込みで消さず短い寿命で切れる
-- `life`（必須、寿命は必ず有限）: cacheLife の preset 名（`minutes` / `hours` / `days` / `weeks` / `max`、`default` は寿命が無限・`seconds` は覚えないので不可）か `{ stale?, revalidate?, expire }`（秒、`expire` 必須、stale ≤ revalidate ≤ expire）
-  - 上限: `tagged` は 30 日（`weeks` まで、書き忘れた読むドメインの分の古さを受ける上限）、`ttl` は 1 時間（`minutes` まで）
-- `get`（既定 true）: `base.get(id)` を包む（行のキャッシュタグ `<domain>:<id>`）
-- `list`: `{ limit }` = 上限つきの list を包む（`limit` は 1〜1000）
-- `reads`: 条件を宣言で固めた名前付きの読み `[{ name, where?, orderBy?, limit, mode?, life? }]`（`base.search` の固定の引数、引数を取らない）
-  - `name` = 小文字で始まる英数字、重複なし、`get` / `list` は不可 | `where` = crud の WhereExpr（`{ field, op, value }`・`{ and: [...] }`・`{ or: [...] }`、`field` は camelCase の列名）| `orderBy` = `[[列, "ASC"|"DESC", ("FIRST"|"LAST")?], ...]` | `limit` 必須（1〜1000）| `mode` / `life` は頭の値を継ぎ、上書きもできる
-  - 利用者の打った語など鍵の数に上限の無い search と、wrappers/ の手書きの読み（actor で絞る等）は宣言しない（包まない）
-- `readsDomains`: この読みが読む他のドメイン（地区の地図の名前、camelCase）。そのドメインの書き込みのキャッシュタグでも消える。自分は書かない（自分のキャッシュタグは必ず付く）
-- 例:
+- 何を書くか: その読みを要求をまたぐ共有のキャッシュにする時の消え方(書き込みで消すか時間で切れるか)・寿命・他のどの表の書き込みでも消すか。キャッシュするかは呼ぶ所が選ぶ(`service.cached` を呼ぶ。素の base の読みはキャッシュしない)。コードに寿命・キャッシュタグ・`"use cache: remote"` を書かない
+- 置き場(読みの持ち主の宣言): 登録の標準の読み(`cached.get`・`list`・`search`・`count`)はその登録の `entities/<登録名>/entity.json` の `"cache"`(登録ごと、ドメインの既定は継がない)。登録・ドメインをまたぐ手書きの読み(`cached.define`)は `domain.json` の `"cache": { "reads": { "<名>": … } }`。`<domain>/cache.json` は廃止(あれば検査が止める)。`generate` の値に関わらず効く。Neon の登録だけ
+- fork の上書き: 上流の登録の標準の読みは、その登録の隣の `entity.override.ts` の `cache` が丸ごと差し替える(寿命・kind・readsFrom を変える口)。自分のドメインの手書きの読みは自分の domain.json に書く
+- 登録の `cache` = `{ kind, life, readsFrom? }`、`cache.reads.<名>` = `{ kind, life, readsFrom? }`(名前は小文字で始まる英数字、表の鍵は `"<ドメイン>.<名>"`、コードは `cached.define("<名>", 中身)`)
+- `kind`（必須）: `"tagged"` = 書き込みでキャッシュタグを消す / `"ttl"` = 書き込みで消さず寿命で切れる
+- `life`（必須、寿命は必ず有限）: cacheLife の preset 名（`minutes` / `hours` / `days` / `weeks` / `max`、`default` は寿命が無限・`seconds` は覚えないので不可）か `{ stale?, revalidate?, expire }`（秒の正の整数、`expire` 必須、stale ≤ revalidate ≤ expire）
+  - 上限: `src/config/lib/cacheTags.config.ts` の `maxLifeSeconds`(既定 1 日、tagged・ttl の両方)。超える preset・秒は検査が止める
+- `readsFrom`: この読みが読む他の表。ドメイン名(そのドメインの全部の登録に広がる)か登録名。その書き込みでも消える。自分は書かない(登録の読みは自分の登録、手書きの読みは自分のドメインの全部の登録が必ず付く)
+  - tagged の読みのキャッシュタグが広げた後に 128 を超える・0 になる宣言は生成器が止める
+- 前の形の鍵(`mode`・`readsDomains`・登録の `get`・`list`・`reads`)は直し方つきで検査が止める(`mode` → `kind`、`readsDomains` → `readsFrom`)
+- 例: `entities/post/entity.json` の `"cache": { "kind": "tagged", "life": "hours", "readsFrom": ["user"] }`、`domain.json` の `"cache": { "reads": { "ranking": { "kind": "tagged", "life": "hours", "readsFrom": ["interactionTracking"] } } }`
 
-```json
-"cache": {
-  "mode": "tagged",
-  "life": "days",
-  "list": { "limit": 100 },
-  "reads": [
-    { "name": "published", "where": { "field": "isPublished", "op": "eq", "value": true }, "orderBy": [["createdAt", "DESC"]], "limit": 20 }
-  ],
-  "readsDomains": ["user"]
-}
-```
-
-- 置き場が止まった時: 生成した読みは `readThrough`(`@/lib/cacheTags/server`)で包まれ、置き場(cacheHandlers の remote)が投げたら DB を直に読んで返す(記録の 1 行 `cache read fell back to the database`)。Next は handler の `get` の失敗を包まず描画の失敗にする(確かめ: 投げる handler で包まない読みは 500、包んだ読みは 200)。fork が自分の handler を書く時も、中の失敗は拾って `undefined`(取りこぼし)を返す
-- 覚える値の大きさ(Vercel の Runtime Cache、地域ごと): 1 項目 2 MB まで・8 KB 単位で読み書きの課金・1 項目のキャッシュタグは 128 まで(readsDomains は 100 個まで)・Hobby は月に読み 1M / 書き 200K で止まる(チーム 1 つで共有)
-  - list と名前付きの読みの limit は 1000 まで: 1 行 2 KB なら 1000 行で 2 MB に届く。大きな列(本文・JSON)を持つ表は limit を小さく、一覧に要る列だけの名前付きの読みにはしない(列は選べない: base の行が丸ごと入る)
-  - `life` の `seconds`(revalidate 1 秒)は読むたびに作り直すのと同じで覚えない(確かめ、検査が止める)。短い寿命は `{ revalidate, expire }` の秒か `minutes`
+- キャッシュタグ(登録の名前で 2 段、`src/lib/cacheTags`): get = 行 `<登録>:<id>` + 登録の全部の行 `<登録>:*` + readsFrom の登録、ほか = 登録 + readsFrom の登録。書き込みは全部の crud・db の入口の組み立て型の書き込み・`executeWrite` が登録の名前で積み、外部キーの連鎖の子(CASCADE・SET NULL・SET DEFAULT)の印も足す
+- 開発の時だけ: 共有の読みの本体の中で読んだ登録が、その読みのキャッシュタグに無ければ記録 1 行(`cached read touched undeclared tables`、readsFrom の書き漏れ)
+- 置き場が止まった時: 置き場の失敗と `storeWaitMs`(既定 0.5 秒)を超える待ちは記録の 1 行 `cache read fell back to the database` + DB を直に読む(画面を落とさない)。本体が始まったら切らない
+- 覚える値の大きさ(Vercel の Runtime Cache、地域ごと): 1 項目 2 MB まで・8 KB 単位で読み書きの課金・1 項目のキャッシュタグは 128 まで・Hobby は月に読み 1M / 書き 200K で止まる(チーム 1 つで共有)
+  - search の limit は 1000 まで: 1 行 2 KB なら 1000 行で 2 MB に届く。大きな列(本文・JSON)を持つ表は limit を小さく、一覧に要る列だけの手書きの読みにする
   - 他の地域への消しの届き方は未測(地域は入れない)。書き込みの直後の読みは同じ地域では新しい値(確かめ: preview の 3 つのインスタンス)
-- 生成: `pnpm generate cache` が登録ごとに `<domain>/services/server/<登録名>CachedReads.ts`（`<登録名>CachedReads` の get・list・名前付きの読み）を書く。宣言のある登録の `<登録名>Base.ts` の base は `cacheTags: { domain: "<登録名>" }` を持つ（`generate: true` は `pnpm generate domain` が書く、手で管理する登録は手で書く。無いと生成器が止まる）。読み方: `scripts/structure/cache/README.md`
-- 検査: `pnpm check domain`（全ドメイン、`scripts/structure/domain/checks/cache.mjs`）| 型: `src/lib/domain/types/cache.ts` の `DomainCacheDeclaration` | 既定を埋めた形: `scripts/structure/domain/spec/cache.mjs` の `normalizeCacheDeclaration`
+- 引数は JSON にできる値だけ(`src/lib/cacheTags/README.md`「API」の `CacheArg`)。利用者の打った語など鍵の数に上限の無い読みはキャッシュしない
+- 生成: `pnpm generate cache` が全部の宣言から決まりの表 `src/registry/cacheRuleRegistry.ts` を書く(`scripts/structure/cache/README.md`)。生成された読みの関数・Base の option は無い
+- 検査: `pnpm check domain`（全ドメイン、`scripts/structure/domain/checks/cache.mjs`）| 型: `src/lib/domain/types/cache.ts` の `DomainCacheDeclaration`・`DomainCacheReadDeclaration` | 語彙・上限・広げ方: `scripts/structure/domain/spec/cache.mjs`
 
 #### 開発者のメモ（$comment）
 

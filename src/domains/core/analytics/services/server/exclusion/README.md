@@ -42,6 +42,7 @@ export const provider: AnalyticsExclusionProvider = {
 
 ### 除外を書き換えた後のキャッシュ
 
-- 除外の条件(fork の表: 除外の行・対象者・status)を足す・外す・遡及適用した直後に `invalidateAnalyticsCache()`(`@/domains/core/analytics/services/server/analyticsCache`)を呼ぶ。集計のキャッシュ(withAnalyticsCache)は確定済みの範囲を 12 時間覚えるので、呼ばないとその間は除外の前の集計が出る
-- 呼ぶ場所: 除外を書き換える fork のサービスの、書き込みの後(トランザクションの外)。名前で絞らず全部を消す(どの集計が除外を読むかは項目からは分からない)
-- 届く範囲: キャッシュタグを積み、入口(routeFactory・cron の route)が要求の終わりに共有のキャッシュから消す = 全インスタンス。入口の外(pnpm task)で書き換えた時は記録の 1 行で、確定済みの寿命(12 時間)で切れる
+- 手で消す関数は無い。除外の条件の表(fork の表: 除外の行・対象者・status)の書き込みは、crud・組み立て型の書き込み・`executeWrite`(`@/lib/drizzle`)が表の登録のキャッシュタグを積む
+- 集計を共有の読み(`cachedReadsOf("<ドメイン>").define`)で覚える時は、除外の条件の表の登録をその読みの `readsFrom` に入れる(入れないと除外を書き換えても寿命まで前の集計が出る。開発の時は本体の中で読んだ登録の書き漏れが記録 1 行で出る)
+- 届く範囲: 入口(routeFactory・cron の route)が要求の終わりに共有のキャッシュから消す = 全インスタンス。入口の外(pnpm task)で書き換えた時は記録の 1 行で、寿命で切れる
+

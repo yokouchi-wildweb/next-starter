@@ -17,7 +17,7 @@
 - src/lib/backends — 口(port)の実装の部品: 宣言 declaration と adapter.isConfigured・能力の名前・課金の目盛り・compat・backendRequirements の型、組み込みの none、予約名 none / fake、持ち主の差し替え口の作り手、契約テストの関数(入口 "./node")、増設点 backendCapabilities(一覧は生成物 src/wiring/backends.ts)
 - src/lib/business — 事業の素性(サービス名・会社・ロゴ・メールの差出人)の型・例の値(examples/)・受付係の判定 resolveBusiness・本番の検査(sample のまま本番のビルドを止める)。読み手は @/business(src/wiring/business.ts が src/business/business.ts と結ぶ)
 - src/lib/browserStorage — localStorage / sessionStorage のクライアントと React フック
-- src/lib/cacheTags — 書き込みの要求で捨てるキャッシュタグ(ドメイン・ドメイン:行 id)を集め、要求の終わりにまとめて revalidateTag(expire 0)。範囲の外は投げずに記録の 1 行。入口 "."(キャッシュタグの名前 cacheTagOf)・"./server"(markCacheTags・runWithCacheTags)
+- src/lib/cacheTags — 共有の読みの芯(defineCachedRead、"use cache: remote" はここだけ)と、書き込みの要求で捨てるキャッシュタグ(登録・登録:行 id・登録:*)を集め要求の終わりに宣言の表の invalidated の物だけ revalidateTag(expire 0)。決まりの表の置き場・表 → 登録・外部キーの連鎖の子の印。入口 "."(キャッシュタグの名前・表の型)・"./server"(markCacheTags・runWithCacheTags・defineCachedRead・provideCacheRules)
 - src/lib/clarity — Microsoft Clarity 解析タグ
 - src/lib/cn — Tailwind className 結合(clsx + tailwind-merge、独自トークンのクラス群登録)
 - src/lib/cron — /api/cron/* 定期タスク基盤(1 タスク 1 フォルダの task.ts から vercel.json を生成・検査)と CLI 実行、時間予算付きの再開可能ループ runBudgetedBatches、期限の削除(増設点 expiryRules の項目を 1 本の定期処理 expiry-prune で順に消す runExpiryRules、一覧は生成物 src/wiring/expiryPrune.ts)。入口 "."(作り手・期限の削除の実行と型)・"./server"(DB の保存 drizzleExpiryStore)・"./node"(task の探索、生成・検査と pnpm task が読む)・"./points"(項目の型)
@@ -31,7 +31,7 @@
 - src/lib/dbAgent — 自然言語で PostgreSQL を調べる管理者向け DB 調査エージェントのデータレイヤ
 - src/lib/domain — ドメインの定義と欄: 宣言(domain.json + entities/<登録名>/entity.json)の読み込み(readDomain)と正規化(normalizeEntityDeclaration)、フィールド・リレーション抽出、欄の schema(日時)と表示(format*・FieldPresenter)・主キーの論理名・管理画面のパス(getAdminPaths)、登録表（serviceRegistry）からドメイン名でサービス・表・主キーを引く汎用関数（結ぶのは src/wiring/domainRegistry.ts）。閉じた lib: 入口 "."(client でも server でも)・"./server"(登録表から引く)・"./node"(scripts・eslint-rules が読む .mjs)・"./declarations"(宣言の読み込みの部品、node を使わない .mjs)
 - src/lib/domainAccess — 汎用ドメイン API と管理データ操作の権限の型・操作名・定型(ADMIN_ONLY など)。登録表と fork の entity.override.ts が値で読むので値だけのファイルで作る閉じた lib(入口 ".")
-- src/lib/drizzle — PostgreSQL(Neon)クライアントとトランザクションヘルパ、未設定判定
+- src/lib/drizzle — PostgreSQL(Neon)クライアントとトランザクションヘルパ、未設定判定、書き込みの印(組み立て型の書き込みの自動の印・execute の書き込みの executeWrite・開発の入口の見張り)
 - src/lib/errors — DomainError / HttpError の定義と正規化
 - src/lib/fingerprint — ブラウザのデバイス信号収集・ハッシュ化とフォーム操作の行動計測(ドメイン非依存)
 - src/lib/firebase — Firebase SDK のクライアント / サーバー初期化とユーティリティ、未設定判定。閉じた lib: 入口 "."(誤り・鍵の正規化・設定の型)・"./client"(ブラウザの SDK)・"./server"(Admin SDK)、設定は上書き src/config/lib/firebase.config.ts

@@ -171,23 +171,21 @@ export const GET = createApiRoute(
 - `utils/dateRange.ts` の `GRANULARITY_SPECS` テーブルに `truncUnit` / `sqlFormatPattern` / `formatKey` / `truncate` / `advance` を追加
 - 既存サービスは変更不要（拡張ポイントが 1 箇所に集約されている）
 
-### レスポンスキャッシュ（withAnalyticsCache）
+### レスポンスキャッシュ（共有の読み）
 
-- 公開の入口 `services/server/analyticsCache.ts`(本体は `utils/analyticsCache.ts`)。集計を名前で定義し、共有のキャッシュ(`"use cache: remote"`、`@/lib/cacheTags/server` の `defineSharedRead`)で覚える読みを返す。「過去日のみで構成される確定済み範囲は長い寿命、当日を含む範囲は短い寿命」を `ResolvedDateRange` から自動判定する。全インスタンスで 1 つの値を共有する
-- 定義はモジュールの頭で 1 回。名前は集計ごとに 1 つ(キャッシュタグ `analytics:<name>` と鍵の一部)。鍵 = 名前 + 読みの引数(range を含む)。結果を変える値は全部引数に入れる(閉じ込めた値は鍵に入らない)
+- analytics に集計専用のキャッシュの口は無い。集計を要求をまたいで覚える時は、読む側のドメインが自分の `domain.json` の `cache.reads.<名>` に決まりを書き、`cachedReadsOf("<自分のドメイン>").define(名, 中身)`(`@/lib/crud/server`)で包む(`src/domains/README.md`「cache」、`src/lib/crud/README.md`「cached」)。上流の集計は今キャッシュしない
+- 決まりは読みごと: 過去日だけの確定済みの範囲と当日を含む範囲で寿命を分けたい時は、読みを 2 つ宣言して呼ぶ所が範囲で選ぶ
+- `readsFrom` に集計が読む表の登録かドメイン(例: `walletHistory`、ロールアップの登録、集計の除外の条件の表)を書く。その表の書き込み(crud・組み立て型・`executeWrite`)がキャッシュタグを消すので、手で消す関数は無い
+- 引数は JSON にできる値だけ(日付の範囲は文字列で渡す)。結果を変える値は全部引数に入れる(閉じ込めた値は鍵に入らない)
+- 定義はモジュールの頭で 1 回
 
 ```typescript
-import { withAnalyticsCache } from "./analyticsCache";
+import { cachedReadsOf } from "@/lib/crud/server";
 
-// 引数は直列化できる値だけ(素のオブジェクト・配列・Date。クラスのインスタンス・関数は不可)
-const cachedWalletSummary = withAnalyticsCache(
-  "walletHistory.summary",
-  (range: ResolvedDateRange, walletType: string) => computeWalletSummary(range, walletType),
+// 決まり: 自分の domain.json の "cache": { "reads": { "walletSummary": { "kind": "tagged", "life": "hours", "readsFrom": ["walletHistory"] } } }
+const walletSummary = cachedReadsOf("myReport").define("walletSummary", (from: string, to: string, walletType: string) =>
+  computeWalletSummary(resolveDateRange({ dateFrom: from, dateTo: to }), walletType),
 );
-
-export async function getWalletSummary(params: DateRangeParams & WalletTypeFilter) {
-  return cachedWalletSummary(resolveDateRange(params), params.walletType ?? "");
-}
 ```
 
 ### 残高の系列（getWalletBalanceSeries）
@@ -266,15 +264,10 @@ export const AnalyticsCacheTable = pgTable(
 
 ### レスポンスキャッシュの挙動
 
-- **確定済み判定**: `range.dateTo` が `range.timezone` 上の「今日」より前なら確定済み（寿命 既定 12時間）。当日を含むなら短い寿命（既定 60秒）。読みごとの寿命は 3 つ目の引数 `{ closedSeconds?, liveSeconds? }`（上限: 確定済み 30 日・当日 1 時間 = ドメインの宣言 cache の tagged / ttl と同じ。超えると定義の時に投げる）、既定値は `constants/index.ts`
-- **immutable ではない**: バックフィル・ロールアップ再計算・集計除外の遡及適用で過去バケットも書き換わり得るため、確定済みでも有限の寿命。値を書き換えた直後は `invalidateAnalyticsCache(name?)`（公開の入口 `services/server/analyticsCache.ts`。省略 = 全集計のキャッシュタグ `analytics`、name = その集計のキャッシュタグ `analytics:<name>`）を呼ぶ。キャッシュタグは入口（routeFactory・cron の route）が要求の終わりに消し、全インスタンスに届く。集計の除外の条件を書き換えた fork も呼ぶ（`services/server/exclusion/README.md`）
-- **入口の外**: `pnpm task`（`analytics:rollup-backfill` 等）は Next の要求の外なのでキャッシュタグを消せず、記録の 1 行（`cache tags not revalidated outside a request`）を出す。確定済みの寿命（既定 12 時間）で切れる（永続の再送は作らない）
-- **置き場が止まった時**: `readThrough` で集計を直に計算して返す（記録の 1 行 `cache read fell back to the database`）
-- **同時の取りこぼし**: 同じ鍵の同時のリクエストはそれぞれ計算する（インスタンスの中の相乗りは無い。最初に終わった値が覚えられる）
-- **例外はキャッシュしない**: compute が reject した時は覚えない
-- **スコープ**: Vercel の Runtime Cache（`"use cache: remote"`）。1 項目 2 MB まで・キャッシュタグ 128 まで（`src/domains/README.md` の cache の大きさの手引き）
-- **無効化エスケープハッチ**: 環境変数 `ANALYTICS_CACHE=disabled` で全キャッシュ素通し（デバッグ用）
-- **組み込みサービスには未適用**: 鮮度特性の変更を暗黙に持ち込まないため、上流の組み込み API はラップしていない。負荷の高いエンドポイント（複合ダッシュボード等）から呼び手が順に包む
+- **immutable ではない**: バックフィル・ロールアップ再計算・集計除外の遡及適用で過去バケットも書き換わり得る。書き換えは表の書き込みなのでキャッシュタグが消える(readsFrom に書いた表だけ)。寿命は宣言で有限(上限は `src/config/lib/cacheTags.config.ts` の `maxLifeSeconds`)
+- **入口の外**: `pnpm task`(`analytics:rollup-backfill` 等)は Next の要求の外なのでキャッシュタグを消せず、記録の 1 行(`cache tags not revalidated outside a request`)を出す。寿命で切れる(永続の再送は作らない)
+- **置き場が止まった時・同時の取りこぼし・例外**: 共有の読みの芯の振る舞い(`src/lib/cacheTags/README.md`「Internals」: 置き場の失敗と待ちの上限は直の読み、同じ鍵の同時の呼び出しは 1 回に相乗り、本体の例外は覚えずに投げ直す)
+- **スコープ**: Vercel の Runtime Cache(`"use cache: remote"`)。1 項目 2 MB まで・キャッシュタグ 128 まで(`src/domains/README.md` の cache の大きさの手引き)
 
 ### タイムゾーン
 

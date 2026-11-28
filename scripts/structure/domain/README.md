@@ -103,7 +103,7 @@
   - 生成は止まらないが、未知の `fieldType` は列名としてそのまま出力され、未知の `formInput` はフォームに出ないので直す
   - 知らないキーは同じキーをドメインごとに 1 行（件数と最初の 3 か所）にまとめ、他の警告の後ろに並べる
   - 開発者のメモは `"$comment"`（どの階層でも通り、生成物にも写しにも出ない。`src/domains/README.md`「開発者のメモ（$comment）」）
-- `cache の宣言: 問題 <n> 件` で `pnpm check domain` が落ちる → 全ての登録（`generate: false` も）の cache の宣言（登録の entity.json の `"cache"` と fork の `entity.override.ts` の `cache`、D353）の誤りと、廃止した `<domain>/cache.json` の残り（読み `domain/workspace.mjs`、検査 `checks/cacheDeclarations.mjs`・`checks/cache.mjs`）。文のとおりに直す（規則: [src/domains/README.md](../../../src/domains/README.md)「cache（共有の読みのキャッシュの宣言）」）
+- `cache の宣言: 問題 <n> 件` で `pnpm check domain` が落ちる → 全ての登録（`generate: false` も）の cache の宣言（登録の entity.json の `"cache"`・fork の `entity.override.ts` の `cache`・domain.json の `cache.reads`）の誤り、前の形の鍵（`mode`・`readsDomains`・登録の `get`・`list`・`reads`、直し方つき）と、廃止した `<domain>/cache.json` の残り（読み `domain/workspace.mjs`、検査 `checks/cacheDeclarations.mjs`・`checks/cache.mjs`）。文のとおりに直す（規則: [src/domains/README.md](../../../src/domains/README.md)「cache（共有の読みのキャッシュの宣言）」）
 - 宣言（domain.json・entity.json）が壊れている（JSON として読めない）・知らない鍵がある → `readDomain` の問題の文のとおりに直してから再実行
 - `テンプレートのトークンが置換されていません` → 管理画面テンプレートに未対応のトークンが残っている。テンプレートを直す
 - `src/registry/district-map.jsonl` が `pnpm check district-map` で落ちる → `pnpm generate district-map`（または forge）で作り直してコミット

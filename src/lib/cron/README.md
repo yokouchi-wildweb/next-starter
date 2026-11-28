@@ -208,7 +208,7 @@ env ファイルを置かずホストの環境変数で動かすときは、`APP
 - `discover.ts` — task を探す処理（`src/app/api/cron/<name>/` の走査・`task.override.ts` の反映・`listCronTaskDirs` / `loadCronTasks` / `scheduledCronTasks`）。入口 `./node`（`node.ts` が出す。`@/lib/cron/node`。node:fs を使う。画面からは読まない）。門番は読まず、閉じているかは呼ぶ側が `closedBy` で渡す。生成器・検査（`scripts/structure/cron`）と `pnpm task` が共有する
 - `runBudgetedBatches.ts` — 時間予算付き・再開可能バッチランナー（下記）
 - `expiry.ts` — 期限の削除: 項目の型 `ExpiryRule`・消し方の型 `ExpiryRemove`(`(keys, ExpiryRemoveContext) => ExpiryRemoveResult`、入口 `./points` も)、1 回の実行 `runExpiryRules({ items, store, checkpoint, deadline })` → `{ skipped?: "no-items" | "locked", items: [{ name, deleted, exhausted, failed? }], truncated }`、SQL の組み立て `expiryDeleteQuery`・`expirySelectKeysQuery`(remove の項目の鍵の SELECT)・`expiryCondition`、束の数 `expiryBatchSize`、項目の字面の確かめ `expiryRuleProblems`
-- `expiryStore.ts` — 期限の削除の本物の表 `drizzleExpiryStore`(1 本の鍵・1 束の DELETE・remove の項目の 1 束の鍵の SELECT `selectKeys`)。入口 `./server`(`server.ts`、`@/lib/cron/server`)
+- `expiryStore.ts` — 期限の削除の本物の表 `drizzleExpiryStore`(1 本の鍵・1 束の DELETE・remove の項目の 1 束の鍵の SELECT `selectKeys`)。DELETE は `executeWrite`(`@/lib/drizzle`)で、項目の表の名前から宣言の表の `tables` で引いた登録を名乗る(外部キーの連鎖の子の印は自動)。入口 `./server`(`server.ts`、`@/lib/cron/server`)
 - `index.ts` — 公開エントリ
 
 周辺: `src/app/api/cron/<name>/{task.ts,route.ts}`（各タスク）・`task.override.ts`（fork の上書き、任意）/ `src/wiring/cronRoute.ts`（門番を結んだ `createCronTaskRoute`）/

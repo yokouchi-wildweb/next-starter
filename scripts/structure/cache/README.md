@@ -1,40 +1,42 @@
-# cache — 宣言した共有の読みを "use cache: remote" で包んだ関数を作る生成器
+# cache — 全部の cache の宣言から共有の読みの決まりの表を書く生成器
 
 ## Overview
 
-- `pnpm generate cache` = cache を宣言した全ての登録(`entities/<登録名>/entity.json` の `"cache"`、主でない登録も、fork は隣の `entity.override.ts` の `cache` が丸ごと差し替える、D353。`generate: false` の登録も)に `<domain>/services/server/<登録名>CachedReads.ts` を書く。宣言が消えた登録の生成物(印のある物)は消す。`<domain>/cache.json` は廃止(あれば `pnpm check domain` が止めて移し先を言う)
+- `pnpm generate cache` = 全部の cache の宣言(登録の `entities/<登録名>/entity.json` の `"cache"`、fork は隣の `entity.override.ts` の `cache` が丸ごと差し替える。domain.json の `cache.reads`)から、決まりの表 `src/registry/cacheRuleRegistry.ts` を書く。表を lib/cacheTags に渡す結び目 `src/wiring/cacheRules.ts` も書く(本文は決まった物)
 - `pnpm check cache` = 書かずに、生成物が宣言どおりかを見る(段階 build・ship・forge:post)
-- 宣言の形・寿命の上限・検査の正は `src/domains/README.md`「cache（共有の読みのキャッシュの宣言）」と `scripts/structure/domain`(`checks/cache.mjs`・`spec/cache.mjs`)。宣言に問題があれば何も書かずに止まる
+- 宣言の形・寿命の上限・readsFrom の広げ方・検査の正は `src/domains/README.md`「cache（共有の読みのキャッシュの宣言）」と `scripts/structure/domain`(`checks/cache.mjs`・`spec/cache.mjs`)。宣言に問題があれば何も書かずに止まる
+- 読む側はサービスの `cached`(`src/lib/crud/README.md`「cached」)。生成された型付きの関数は無い
 
 ## Usage
 
-1. 登録の宣言 entity.json に `cache` を書く(`pnpm check domain` が形を見る)。登録をまたぐ読みは domain.json の `cache.reads`(その語彙は cache の議会が決める、まだ書けない)
+1. 登録の宣言 entity.json に `cache` を書く(登録の標準の読み)。登録・ドメインをまたぐ手書きの読みは domain.json の `cache.reads.<名>`
 2. `pnpm generate cache`(`pnpm forge` も段階 forge:post で回す)
-3. 読む側は `import { <登録名>CachedReads } from "@/domains/<domain>/services/server/<登録名>CachedReads"` を自分のドメインの中で使う。他のドメインには自分の services/server の入口から再 export して渡す(ドメインの境界)
-4. 判断の道(引く・買う・残高・在庫の引当など)は包んだ読みを使わず `base` を直に読む
+3. 読む側は `service.cached.get / list / search / count`、手書きの読みは `service.cached.define(名, 中身)` か `cachedReadsOf("<ドメイン>").define(名, 中身)`
 
 ## API
 
-- 生成物 `<登録名>CachedReads.ts` の export は `<登録名>CachedReads` の 1 つ(キャッシュタグの名前 d = 登録名): `get(id)`(宣言の `get` が false でない時)・`list()`(`list` がある時、`base.search({ limit })`)・名前付きの読み `<name>()`(`base.search({ where, orderBy, limit })`)
-- 各読みは指令を持つ `cached<Name>` と、それを `readThrough(name, cached, direct)` で包んだ `<name>`(置き場が投げたら base を直に読む。DomainError はそのまま)
-- どの `cached<Name>` も `"use cache: remote"` + `cacheLife(<宣言の life>)`。`tagged` は `cacheTag`:
-  - get: 行のキャッシュタグ `cacheTagOf(d, id)` + 行の全部のキャッシュタグ `cacheRowsTagOf(d)` + 読むドメインのキャッシュタグ
-  - list・名前付きの読み: ドメインのキャッシュタグ `cacheTagOf(d)` + 読むドメインのキャッシュタグ
-  - `ttl` はキャッシュタグを付けない(書き込みで消さず寿命で切れる)
-- 宣言のある登録の `services/server/<登録名>Base.ts`（その登録の土台）は `export const <登録名>Base = createCrudService(..., { cacheTags: { domain: "<登録名>" } })` を持つ。`generate: true` の登録は `pnpm generate domain` が書き、手で管理する登録は無ければこの生成器が名指して止まる
+- 表 `cacheRuleRegistry`(型 `CacheRuleTable`、`@/lib/cacheTags`):
+  - `registrations`: 登録名 → `{ domain, kind, life, tags }`(tags = 自分が先頭 + readsFrom を広げた登録、ttl は空)
+  - `reads`: `"<ドメイン>.<名>"` → `{ kind, life, tags }`(tags = 自分のドメインの全部の登録 + readsFrom)
+  - `invalidated`: 書き込みでキャッシュタグを投げる登録(どれかの tagged の読みの tags に名のある登録)
+  - `owners`: 全部の登録 → ドメイン(宣言の無い登録も)
+  - `tables`: SQL の表の名前 → 登録(Neon の全部の登録、registered:false の結びの登録も、registry と同じ `tableOfRegistration`。ロールのプロフィールの表 `<ロール ID>_profiles` → `<ロール ID>Profile`)
+  - `cascades`: 外部キーの連鎖の親の登録 → 子の登録(孫まで、名前順)。entity.json の belongsTo の `onDelete`(前の形 `onDeleteCascade: true` も)と `foreignKeys` の `onDelete`・`onUpdate` の CASCADE・SET_NULL・SET_DEFAULT、ロールのプロフィールは users の子。RESTRICT・NO ACTION・自分への参照は足さない
+- 結び目 `src/wiring/cacheRules.ts`: `provideCacheRules(cacheRuleRegistry)` を 1 回。読む入口は instrumentation・AppProviders・apiRoute・cronRoute・task と seed の入口(build の worker では instrumentation の register が走らないので画面と route の結び目からも読む)
 
 ## Internals
 
 - ドメインの一覧は今の木の地区(`src/lib/districtMap` の `readDistrictMapAt`)。生成物 `src/registry/district-map.jsonl` は読まない(他の生成器の入力にしない)
-- 宣言は `normalizeCacheDeclaration`(`scripts/structure/domain/spec/cache.mjs`)で既定を埋めてから書く。where / orderBy は宣言のままのリテラル(型は crud の `WhereExpr`・`OrderBySpec` が受ける)
-- 生成物の頭の行 `// 生成物・編集不可: pnpm generate cache が <宣言の置き場> の cache から生成する` が印。消すのは印のある物だけ
-- 包んだ関数の中は要求の外の読みになる(requestMemo は素通し)。戻り値は直列化される
+- 寿命の上限は `src/config/lib/cacheTags.config.ts` の `maxLifeSeconds` を構文木で読む(素の node は TS を import しない)
+- 生成物の頭の行 `// 生成物・編集不可: pnpm generate cache が …` が印。前の形の生成物 `<登録名>CachedReads.ts` は印のある物だけ消す
+- 上流のドメインの手書きの読み(domain.json の `cache.reads`)を fork が変える上書きの口はまだ無い(上流に手書きの読みが 0 件のため)。上流が足す時に口も足す
 
 ## Verification
 
-- `scripts/structure/cache/cache.test.mjs`: 生成物の形(tagged / ttl・get false・list・名前付きの読み・読むドメインのキャッシュタグ・寿命の object)、登録ごとの書き込み(主でない登録・fork の上書きの cache)、宣言の消えた登録の消去、宣言の誤り・手書きの base の名指しで書かないこと、実の木で check が通ること、domain の生成器の option
+- `scripts/structure/cache/cache.test.mjs`: 表(登録の標準の読み・手書きの読み・fork の上書き・readsFrom の広げ方・投げる登録・owners)、tables(結びの登録・entity.table・プロフィール・Firestore は載らない)、cascadesOf(連鎖・孫・RESTRICT と NO ACTION は足さない)、描画、前の形の生成物の消去、宣言の誤りで書かないこと、実の木で check が通ること
 
 ## Related
 
-- `src/lib/cacheTags`: キャッシュタグの名前と、書き込みの側(積む・入口で消す)
-- `src/lib/crud` の option `cacheTags`: 書き込みのメソッドがキャッシュタグを積む
+- `src/lib/cacheTags`: 表の置き場・キャッシュタグ・共有の読みの芯
+- `src/lib/crud`: 読む口 `cached` と、全部の書き込みの積み
+- `src/lib/drizzle`: 表の `tables` で書いた表から登録を引く db の入口と `executeWrite`
