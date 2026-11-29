@@ -57,6 +57,8 @@ export { WalletBalanceScreen as default, generateMetadata } from "./_screen/Wall
 
 書けるセグメント設定(`preferredRegion` / `maxDuration`)は page.tsx に書きます(`dynamic`・`dynamicParams`・`fetchCache`・`revalidate`・`runtime` は cacheComponents と両立しないので書きません。lint `segment-config/cc-incompatible`)。題名は Screen の `createScreen` の `metadata` に書き、page.tsx は Screen の `generateMetadata` を必ず一緒に re-export します(静的な `metadata` は page.tsx にも Screen にも書きません。断られた訪問者の応答に題名を出さないため)。それ以外のロジック（JSX、セクションコンテナの import、`redirect` / `notFound`）は書きません（`pnpm test scripts/structure/routes/screens.test.mjs` が page.tsx を自動検出して検査。登録は不要）。
 
+cacheComponents の 4 つの仕組みのうち、このリポが使う物と使わない物(離れた画面の保ち)とその理由は `src/lib/screens/README.md` の「Cache Components とこのリポ」にあります。
+
 ### `_screen/<Name>Screen.tsx`（ページ層の本体）
 
 Server Component。画面の作り手 `createScreen`(`@/wiring/screen`)1 つで書きます: `load` に同じルートの loader を渡し、`render` で `UserPage` と `UserPageTitle`、セクションコンテナを並べるだけです。本文(見出しを含む)と題名は loader(範囲とページの確かめ)が解けた後にだけ出ます。状態を持たず、hook を呼びません。
