@@ -8,8 +8,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { DOMAIN_OUTPUTS_FILE, matchDomainOutput, parseDomainOutputs } from "../../../../src/lib/districtMap/node.mjs";
+import { isProfileDeclaration } from "../../../../src/lib/domain/node.mjs";
 import { createWorkspace } from "../domain/workspace.mjs";
-import { loadDomainForGenerate } from "../pipeline/generate.mjs";
+import { loadDomainForGenerate, narrowTargets } from "../pipeline/generate.mjs";
 import { collectionChildrenOf, resolvePairs } from "../pipeline/pairs.mjs";
 import { planDomain } from "../pipeline/plan.mjs";
 import { ALL_GENERATE_OPTIONS, isHandManaged } from "../spec/categories.mjs";
@@ -25,13 +26,21 @@ function plannedWrites(root, options = ALL_GENERATE_OPTIONS) {
   const pairs = resolvePairs(workspace);
   const writes = [];
   for (const name of workspace.listDomains()) {
-    const ctx = loadDomainForGenerate(workspace, name, SILENT);
-    if (isHandManaged(ctx.config)) continue;
-    ctx.collectionChildren = collectionChildrenOf(workspace, pairs, name);
-    const domain = { dir: ctx.rel, plural: ctx.config?.plural };
-    for (const out of planDomain(ctx, workspace, options)) {
-      if (!KIND_OF[out.kind]) continue;
-      writes.push({ path: path.relative(root, out.path).split(path.sep).join("/"), kind: KIND_OF[out.kind], domain });
+    // 主の登録(登録名 = ドメイン名、プロフィールでない)の無いドメイン(userProfile: プロフィールの登録だけ)は登録ごとに組む(一括生成と同じ単位、D336)
+    const onDisk = workspace.generationUnitsOf(name);
+    const hasPrimary = onDisk.includes(name) && !isProfileDeclaration(workspace.readRegistrationConfig(name, name));
+    // 登録ごとの単位は種類の上限(プロフィール = 表の一式だけ)を一括生成と同じ narrowTargets で掛ける
+    const units = hasPrimary || onDisk.length === 0
+      ? [{ ctx: loadDomainForGenerate(workspace, name, SILENT), narrow: false }]
+      : onDisk.map((registration, index) => ({ ctx: loadDomainForGenerate(workspace, name, SILENT, { registration, firstUnit: index === 0 }), narrow: true }));
+    for (const { ctx, narrow } of units) {
+      if (isHandManaged(ctx.config)) continue;
+      ctx.collectionChildren = collectionChildrenOf(workspace, pairs, ctx.camel);
+      const domain = { dir: ctx.rel, plural: ctx.config?.plural };
+      for (const out of planDomain(ctx, workspace, narrow ? narrowTargets(ctx, options, null, SILENT) : options)) {
+        if (!KIND_OF[out.kind]) continue;
+        writes.push({ path: path.relative(root, out.path).split(path.sep).join("/"), kind: KIND_OF[out.kind], domain });
+      }
     }
   }
   return writes;
