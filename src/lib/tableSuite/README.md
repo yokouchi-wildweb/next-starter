@@ -443,7 +443,9 @@ const fullWidthRows: FullWidthRow[] = [
 
 ### 印刷の表（variant="print"）
 
-DataTable に `variant="print"` を渡すと印刷の表になる: スクロールの箱を付けない（`maxHeight` / `scrollContainerRef` は効かない）、小さな文字（text-xs）、セルに素の罫線、行の hover と縞なし。印刷の場所（portal・印刷用の CSS）と `window.print()` は呼び手が持つ。選択・編集の表では効かない（RecordSelectionTable は型で受けるが常に list）。
+DataTable・EditableGridTable のスクロールの箱は印 `data-scroll-restore="table"` を持ち、戻る・進むの後に表の中の位置が戻る（`src/lib/scrollRestore`。lib の依存は足さず属性の名前で結ぶ）。
+
+DataTable に `variant="print"` を渡すと印刷の表になる: スクロールの箱を付けない（`maxHeight` / `scrollContainerRef` は効かない、印も無し）、小さな文字（text-xs）、セルに素の罫線、行の hover と縞なし。印刷の場所（portal・印刷用の CSS）と `window.print()` は呼び手が持つ。選択・編集の表では効かない（RecordSelectionTable は型で受けるが常に list）。
 
 ```tsx
 <DataTable items={rows} columns={columns} variant="print" className="print-area" />

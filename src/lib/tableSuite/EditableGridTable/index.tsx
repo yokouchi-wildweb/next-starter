@@ -126,6 +126,8 @@ export default function EditableGridTable<T>({
 
   return (
     <Block
+      // スクロールの箱の印: 戻る・進むの後に位置が戻る(src/lib/scrollRestore の SCROLL_RESTORE_ATTR、D157。lib の依存は足さず属性の名前で結ぶ)
+      data-scroll-restore="table"
       className={cn("w-full max-w-full overflow-x-auto overflow-y-auto", className)}
       style={{ maxHeight: resolvedMaxHeight }}
       ref={scrollContainerRef}

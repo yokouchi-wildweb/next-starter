@@ -22,6 +22,7 @@ import { gate as serverGate } from "@/featureGate";
 import { FormInputsRoot } from "@/wiring/formSuite";
 import { GateProvider, type ClientGateState } from "@/featureGate/client";
 import { HttpDefaultsRoot } from "@/lib/httpDefaults";
+import { ScrollRestoreRoot } from "@/lib/scrollRestore";
 
 /** 入れ子の並び(外 → 内)。一覧は門番で閉じたドメインの Provider を外してから(サーバーの門番はプロセスごとに固定) */
 const providers = orderRootProviders(
@@ -37,6 +38,8 @@ export function AppProviders({
     <GateProvider state={gate}>
       {/* client の既定の axios に既定のタイムアウト(src/lib/httpDefaults、設定が無ければ何もしない) */}
       <HttpDefaultsRoot />
+      {/* 戻る・進むの後のスクロールの合わせ直し(src/lib/scrollRestore、子を包まない。全部の画面に既定で効く、D157・D159) */}
+      <ScrollRestoreRoot />
       {providers.reduceRight<ReactNode>((inner, Provider) => <Provider>{inner}</Provider>, children)}
     </GateProvider>
   );

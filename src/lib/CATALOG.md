@@ -62,6 +62,7 @@
 - src/lib/plainObject — 素のオブジェクトの判定 isPlainObject の 1 つ(prototype が Object か null。lib・ドメイン・画面・Node の道具から同じ物を読む .mjs、入口 ".")
 - src/lib/requestMemo — リクエストスコープの無効化可能なメモ化(同一リクエスト内の重複読み取りを圧縮)
 - src/lib/routeFactory — 全 API ルートの生成ファクトリの汎用版(主体の解き方・access の評価・登録表を差し込む。値 import は src/wiring だけ、route は @/wiring/apiRoute)
+- src/lib/scrollRestore — 戻る・進むの後のスクロールの合わせ直し。root に 1 回置く ScrollRestoreRoot が履歴の項目ごとに window と印 data-scroll-restore の要素の位置を覚え、popstate で届くまで合わせ直す(上限 @lib-config/scrollRestore、ブラウザの復元に触らない)。履歴の目印 currentHistoryEntryKey・isHistoryTraversal
 - src/lib/screens — page 層の構造(1 行スイッチ + _screen/ + loader)の型 ScreenProps と規律テスト、src/app 全体のページ発見とルート地図(pnpm generate routes)
 - src/lib/seamlessVideo — 変換済み fmp4 を MSE で継ぎ目なく連結再生(映像 + 音声・A/V 同期・BGM)。閉じた lib: 入口 "."(再生・フック・部品・検証・マニフェスト・保存の ClientService)・"./server"(マニフェストの Firestore の保存)
 - src/lib/serverErrorReport — サーバーの失敗の既定の記録(console.error に JSON 1 行)と送り先の項目への独立した配送(待ち時間の上限)。一覧と結び目は生成物 src/wiring/serverErrorReport.ts、入口は src/instrumentation.ts

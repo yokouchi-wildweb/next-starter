@@ -42,7 +42,7 @@
   - `stores/adminLayout/`: 枠固有の store(Internals「store」)
 - `src/app/admin/(protected)/_layout/`(admin/(protected)/layout.tsx の枠):
   - `AdminProtectedLayout`: サイドバー開閉ボタン + ResizableArea(sidebar / footer の props)
-  - `ResizableArea`: サイドバー幅の調整 + 本文 + Footer
+  - `ResizableArea`: サイドバー幅の調整 + 本文 + Footer。本文のスクロールの箱(管理は window がスクロールしない)に印 `data-scroll-restore="admin-main"`(戻る・進むの後に位置が戻る、`src/lib/scrollRestore`)
   - `Footer`
   - `Sidebar/`: BaseSidebar(枠の部品 + メニュー。中身は useAdminMenu = src/domains/core/admin/menu/)・PcSidebar・SpSidebar(PC の列 / SP のドロワーの殻。SP は開いた直後のフォーカスを板そのものへ向け、フォーカスで開く子メニューを開けない)・frameValues.ts(枠の値: アイコンの有無・枠のリンク・ログアウトのアイコン)
 

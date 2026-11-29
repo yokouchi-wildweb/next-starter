@@ -85,7 +85,8 @@ export function ResizableArea({
           data-frame-fill を読んでこのラッパーを flex-col + min-h-0 の束縛モードに切り替え、直下の
           ページの本文(Main の印 main)を flex-1 min-h-0 にする（styles/core/frame.css）。
           これにより高さチェーンがページへ伝播し、内部ペインが独自スクロール、外側は非スクロールになる。 */}
-      <Flex direction="column" className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden">
+      {/* 管理の本文のスクロールの箱(window はスクロールしない)。印で戻る・進むの後に位置が戻る(src/lib/scrollRestore、D157) */}
+      <Flex direction="column" data-scroll-restore="admin-main" className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden">
         <Block data-slot="admin-main" className="flex-1">
           {children}
         </Block>

@@ -169,6 +169,8 @@ export default function DataTable<T>({
 
   return (
     <Block
+      // スクロールの箱の印: 戻る・進むの後に位置が戻る(src/lib/scrollRestore の SCROLL_RESTORE_ATTR、D157。lib の依存は足さず属性の名前で結ぶ)
+      data-scroll-restore={isPrint ? undefined : "table"}
       className={cn(isPrint ? "w-full" : "w-full max-w-full overflow-x-auto overflow-y-auto", className)}
       style={isPrint ? undefined : { maxHeight: resolvedMaxHeight }}
       ref={isPrint ? undefined : scrollContainerRef}

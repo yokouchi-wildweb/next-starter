@@ -57,6 +57,7 @@
   - `lib/screens` の `createScreenMaker` + 既定の待つ間の表示 `src/app/_layout/ScreenWait`（1 行スイッチ、fork は `.replace` で替える）→ `createScreen`（画面 = `_screen/<Name>Screen.tsx`・fork の `_components/<X>Screen.tsx` がここから読む。`src/lib/screens/README.md`「画面の作り手」）
 - 管理画面の共通部品の組（前の `adminScreenParts.ts`）は admin の概念なので `src/domains/core/admin/services/server/screenParts.ts` にある（注文 34）
 - `AppProviders.tsx`: データに届くか = 届く（AuthSessionProvider → セッション解決。データとセッションを読む場所の名前付き例外）
+  - 子を包まない lib の常駐 `HttpDefaultsRoot`(client の HTTP の既定)と `ScrollRestoreRoot`(戻る・進むの後のスクロールの合わせ直し、`src/lib/scrollRestore`)を Provider の入れ子の外側に 1 回ずつ描く
   - アプリ全体の Provider の入れ子。root の `src/app/layout.tsx` が 1 か所で描く（server。自分ではデータを取らない）。並び:
     - 門番 `GateProvider`（root layout が計算した利用者の枠の値を prop `gate` で受ける。`src/featureGate/README.md`）
     - → Tooltip → reCAPTCHA → 認証セッション `AuthSessionProvider` → 管理コマンド → 画像ビューア → 入力部品
