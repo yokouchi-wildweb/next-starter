@@ -121,13 +121,25 @@ export async function prepareVercel(action, args, { print = console.log, cwd = p
   return { prepared: { action, spec, plan, root, value, production: plan.environment === "production" } };
 }
 
+/**
+ * Vercel のリンクのファイル(vercel link が書く。commit には入らない)。どちらか 1 つでつながる:
+ * project.json = チェックアウト 1 つを 1 つのプロジェクトに(vercel link)/ repo.json = リポジトリ単位のリンク(vercel link --repo。
+ * { orgId, remoteName, projects: [{ id, name, directory }] }、CLI は repo.json のある所を根と見て directory でプロジェクトを選ぶ)
+ */
+export const VERCEL_LINK_FILES = [path.join(".vercel", "project.json"), path.join(".vercel", "repo.json")];
+
+/** root にあるリンクのファイル(root 相対、VERCEL_LINK_FILES の順)。空 = リンクしていない */
+export function vercelLinkFiles(root) {
+  return VERCEL_LINK_FILES.filter((file) => existsSync(path.join(root, file)));
+}
+
 /** 前提(CLI・ログイン・リンク)の欠け 1 行 | null(揃っている) */
 function vercelMissing(root, env) {
   const run = (argv) => spawnSync("vercel", argv, { cwd: root, env, encoding: "utf8" });
   const version = run(["--version"]);
   if (version.error || version.status !== 0) return "vercel CLI がありません(npm i -g vercel)";
   if (run(["whoami"]).status !== 0) return "Vercel にログインしていません(人が vercel login)";
-  if (!existsSync(path.join(root, ".vercel", "project.json"))) return "このチェックアウトは Vercel のプロジェクトにリンクしていません(人が vercel link)";
+  if (vercelLinkFiles(root).length === 0) return "このチェックアウトは Vercel のプロジェクトにリンクしていません(.vercel/project.json も .vercel/repo.json も無い。人が vercel link)";
   return null;
 }
 

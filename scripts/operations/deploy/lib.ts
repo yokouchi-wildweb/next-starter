@@ -7,17 +7,17 @@
 // D420)。プレビュー(--prod でない vercel)は確認なし。
 // env ファイルは上げない(ホスティング側の env で動く)。本番に出す前に .env.production の鍵で Vercel の本番に無い名だけを
 // その値で足す(syncEnv: 足すだけ・上書きしない・足した名を画面に。デプロイの守りの後なので evp は見ない、D462 (2))。アプリ(Vercel)に上げるのは HEAD の commit の中身だけ:
-// git archive で一時の場所に書き出し、リンク(.vercel/project.json)だけを写してそこから vercel を呼ぶ(作業場所の .env*・
+// git archive で一時の場所に書き出し、リンク(.vercel/project.json か .vercel/repo.json、ある方)だけを写してそこから vercel を呼ぶ(作業場所の .env*・
 // 未追跡・無視されたファイル・手元の build は上がらない。上がる木 = セーフポイントの知らせが見た commit)。
 // 本番に出す時は確認の後に今セーフポイントの上かを 1 行出す(reportSafePoint。止めない、D317。仕様 = .notices/README.md「区切り(checkpoint)と区間適用」のセーフポイント)。
 
 import { execSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { realtimeRoomConfig } from "@/lib/realtimeRoom";
-import { syncProductionEnv } from "../vercel/lib.vercel.mjs";
+import { syncProductionEnv, vercelLinkFiles } from "../vercel/lib.vercel.mjs";
 import { deployPosition } from "../../workflow/notices/safePoint.mjs";
 import { deployRoomWorker, roomDeployReady } from "../room/lib.deploy";
 
@@ -82,11 +82,10 @@ export function deployApp(vercelArgs: string[]): void {
   }
 }
 
-/** Vercel のリンク(vercel link が書く。commit には入らない)。書き出した木に写す物はこれだけ */
-export const VERCEL_LINK_FILE = path.join(".vercel", "project.json");
-
 /**
- * HEAD の commit の中身を一時の場所に書き出す(git archive)。リンク .vercel/project.json だけを写す。
+ * HEAD の commit の中身を一時の場所に書き出す(git archive)。リンク(.vercel/project.json・.vercel/repo.json のある方。
+ * 一覧と読み手は lib.vercel.mjs の VERCEL_LINK_FILES / vercelLinkFiles)だけを写す。repo.json は書き出した木の根に置くので、
+ * vercel CLI はそこを根と見て directory "." のプロジェクトを選ぶ(git の無い木でも引ける)。
  * 作業場所の .env*・未追跡・無視されたファイル・まだ commit していない変更は入らない。呼んだ側が dir を消す
  * @returns {{ dir: string, commit: string }}
  */
@@ -104,10 +103,9 @@ export function exportCommitTree(root: string, deps: { tmpRoot?: string } = {}):
     const tar = spawnSync("tar", ["-xf", archive, "-C", dir], { encoding: "utf8", shell: false });
     if (tar.status !== 0) throw new Error(`tar: ${tar.stderr.trim()}`);
     rmSync(archive, { force: true });
-    const link = path.join(root, VERCEL_LINK_FILE);
-    if (existsSync(link)) {
+    for (const link of vercelLinkFiles(root)) {
       mkdirSync(path.join(dir, ".vercel"), { recursive: true });
-      copyFileSync(link, path.join(dir, VERCEL_LINK_FILE));
+      copyFileSync(path.join(root, link), path.join(dir, link));
     }
     return { dir, commit };
   } catch (error) {

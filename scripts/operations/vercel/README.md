@@ -16,7 +16,7 @@ pnpm ops vercel env-rm <名前> <環境>                      # env を消す
 pnpm ops vercel env-pull <環境> <書く先>                  # env をファイルに取る(例 production .env.production.local)
 ```
 
-- 前提: vercel CLI(`npm i -g vercel`)・ログイン(`vercel login`)・このチェックアウトのリンク(`.vercel/project.json`、`vercel link`)。どれか無ければ vercel を呼ばず 1 行(人が整える)
+- 前提: vercel CLI(`npm i -g vercel`)・ログイン(`vercel login`)・このチェックアウトのリンク(`.vercel/project.json` = `vercel link`、またはリポジトリ単位の `.vercel/repo.json` = `vercel link --repo`。どちらか 1 つ。`pnpm live` は上げる木にある方を写す)。どれか無ければ vercel を呼ばず 1 行(人が整える)
 
 ### 方針と許可(書く 3 動作 env-add・env-rm・env-pull の向き先が本番の時だけ)
 

@@ -45,6 +45,35 @@ test("exportCommitTree: HEAD の中身とリンク(.vercel/project.json)だけ�
   }
 });
 
+test("exportCommitTree: リポジトリ単位のリンク(.vercel/repo.json だけ)も写す。両方あれば両方", () => {
+  const repo = mkdtempSync(path.join(tmpdir(), "deploy-repo-"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  const dirs: string[] = [];
+  try {
+    git("init", "-q");
+    git("config", "user.email", "t@example.test");
+    git("config", "user.name", "t");
+    writeFileSync(path.join(repo, ".gitignore"), ".vercel\n");
+    writeFileSync(path.join(repo, "a.txt"), "a\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "init");
+    mkdirSync(path.join(repo, ".vercel"));
+    const repoLink = '{"orgId":"team_x","remoteName":"origin","projects":[{"id":"prj_x","name":"site","directory":"."}]}';
+    writeFileSync(path.join(repo, ".vercel", "repo.json"), repoLink);
+    const onlyRepo = exportCommitTree(repo);
+    dirs.push(onlyRepo.dir);
+    assert.equal(readFileSync(path.join(onlyRepo.dir, ".vercel", "repo.json"), "utf8"), repoLink, "repo.json を木の根の .vercel に写す");
+    assert.ok(!existsSync(path.join(onlyRepo.dir, ".vercel", "project.json")), "無い project.json は作らない");
+    writeFileSync(path.join(repo, ".vercel", "project.json"), '{"projectId":"p"}');
+    const both = exportCommitTree(repo);
+    dirs.push(both.dir);
+    assert.ok(existsSync(path.join(both.dir, ".vercel", "project.json")) && existsSync(path.join(both.dir, ".vercel", "repo.json")));
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 function harness(position: { ok: boolean; line: string; message: string }) {
   const calls = { position: 0, logs: [] as string[] };
   const deps = {

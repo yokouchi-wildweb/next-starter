@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { parseEnvFile } from "../../workflow/backend-selection/lib.mjs";
-import { ACTIONS, envValueText, executeVercel, planOf, prepareVercel, syncProductionEnv, vercelEnvNames, writeEnvValue } from "./lib.vercel.mjs";
+import { ACTIONS, envValueText, executeVercel, planOf, prepareVercel, syncProductionEnv, vercelEnvNames, vercelLinkFiles, writeEnvValue } from "./lib.vercel.mjs";
 
 /** 一時のチェックアウト(git の木 + リンク)と、呼ばれた引数と標準入力を記録する偽の vercel */
 function checkout(t) {
@@ -85,4 +85,21 @@ test("syncProductionEnv: .env.production の空でない鍵のうち Vercel の�
   assert.deepEqual([...vercelEnvNames(table)].sort(), ["APP_ENV", "ON_VERCEL"]);
   rmSync(path.join(root, ".env.production"));
   assert.deepEqual(syncProductionEnv({ root, run: run(false), print: quiet }), { ok: true, added: [] });
+});
+
+test("リンク: .vercel/project.json か .vercel/repo.json のどちらかでつながる(どちらも無い = 前提の欠け)", async (t) => {
+  const { root, env } = checkout(t);
+  assert.deepEqual(vercelLinkFiles(root), [path.join(".vercel", "project.json")]);
+  rmSync(path.join(root, ".vercel", "project.json"));
+  writeFileSync(path.join(root, ".vercel", "repo.json"), '{"orgId":"team_x","remoteName":"origin","projects":[{"id":"prj_x","name":"site","directory":"."}]}\n');
+  assert.deepEqual(vercelLinkFiles(root), [path.join(".vercel", "repo.json")]);
+  const quiet = () => {};
+  const linked = await prepareVercel("env-ls", [], { cwd: root, print: quiet, env });
+  assert.ok(linked.prepared, "repo.json だけでもリンクしている");
+  rmSync(path.join(root, ".vercel", "repo.json"));
+  assert.deepEqual(vercelLinkFiles(root), []);
+  const lines = [];
+  const unlinked = await prepareVercel("env-ls", [], { cwd: root, print: (l) => lines.push(l), env });
+  assert.equal(unlinked.prepared, undefined);
+  assert.match(lines.join("\n"), /リンクしていません/);
 });
