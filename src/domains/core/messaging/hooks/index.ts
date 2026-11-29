@@ -147,7 +147,7 @@ export {
 } from "./useSendTemplateText";
 export { useDeleteDispatch } from "./useDeleteDispatch";
 export { useResendDispatch } from "./useResendDispatch";
-export { useInboxList, type UseInboxListOptions } from "./useInboxList";
+export { useInboxList, type InboxRowAction, type UseInboxListOptions } from "./useInboxList";
 export {
   INBOX_MODAL_CONFIRMED_IDS_KEY,
   isInboxModalPath,

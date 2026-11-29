@@ -5,11 +5,14 @@
 // 受け取り箱の一覧の流れ(入れ物 InboxList と、一覧を自分で組む fork の画面が呼ぶ):
 // - query = useInboxItems(カーソルのモード。InfiniteScrollList に渡す)・unreadCount = 未読の数
 // - open(item): 詳細を開き、未読なら既読にして一覧の印を変える(updateItems、取り直さない。失敗は知らせて詳細は見せる)
+//   rowAction "link" で行に行き先(item.link)があれば、詳細は開かずに既読にして棚の router で移る(編集済みの守りを通る。外の URL は router がページごと移る)。
+//   行き先の無い行は詳細を開く。表示の形は詳細のモーダル 1 つのまま(D134・D227)
 // - detail: 開いた行の詳しい表示(useInboxItemDetail。一覧は要約だけなので、レイアウト・欄の中身・欄の宣言はここで取る。取れるまでは opened の要約)
 // - markAll: 全部既読にして一覧の未読の印を変え、結果を知らせる(二度押しは止める)
 
 import { useCallback, useState } from "react";
 
+import { useShelfRouter } from "@/components/Navigation/NavigationPort";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { err } from "@/lib/errors";
 import { useToast } from "@/lib/toast";
@@ -22,10 +25,17 @@ import { useInboxUnreadCount } from "./useInboxUnreadCount";
 import { useMarkAllInboxRead } from "./useMarkAllInboxRead";
 import { useMarkInboxItemRead } from "./useMarkInboxItemRead";
 
-export type UseInboxListOptions = UseInboxItemsOptions;
+/** 行を押した時の動き: modal = 詳細のモーダル(既定)/ link = 行き先へ移る(行き先の無い行はモーダル) */
+export type InboxRowAction = "modal" | "link";
 
-export function useInboxList(options: UseInboxListOptions = {}) {
+export type UseInboxListOptions = UseInboxItemsOptions & {
+  /** 既定 "modal" */
+  rowAction?: InboxRowAction;
+};
+
+export function useInboxList({ rowAction = "modal", ...options }: UseInboxListOptions = {}) {
   const { showToast } = useToast();
+  const router = useShelfRouter();
   const query = useInboxItems(options);
   const { count: unreadCount } = useInboxUnreadCount({ enabled: options.enabled });
   const { markRead } = useMarkInboxItemRead();
@@ -36,18 +46,23 @@ export function useInboxList(options: UseInboxListOptions = {}) {
 
   const open = useCallback(
     (item: InboxItemDto) => {
-      setOpened(item);
-      if (item.read) return;
-      markRead(item.id)
-        .then(() =>
-          updateItems(
-            (row) => row.id === item.id,
-            (row) => ({ ...row, read: true }),
-          ),
-        )
-        .catch((error: unknown) => showToast(err(error, "既読にできませんでした"), "error"));
+      const link = rowAction === "link" ? item.link : null;
+      if (!link) setOpened(item);
+      if (!item.read) {
+        markRead(item.id)
+          .then(() =>
+            updateItems(
+              (row) => row.id === item.id,
+              (row) => ({ ...row, read: true }),
+            ),
+          )
+          .catch((error: unknown) => showToast(err(error, "既読にできませんでした"), "error"));
+      }
+      if (!link) return;
+      // 既読の結果は待たない(失敗は知らせるだけで移動は止めない)
+      router.push(link);
     },
-    [markRead, updateItems, showToast],
+    [rowAction, router, markRead, updateItems, showToast],
   );
 
   const close = useCallback(() => setOpened(null), []);

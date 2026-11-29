@@ -1,6 +1,7 @@
 // src/domains/core/messaging/components/InboxList/index.tsx
 // セクションコンテナ(本人の受け取り箱の一覧)。流れは hook useInboxList(取得・開いたら既読・一覧の印・全部既読と知らせ)、
 // ここは部品(InfiniteScrollList + InboxItemRow、詳細は InboxDetailModal = 未読のモーダルと同じ表示、D120)を並べるだけ。
+// rowAction "link" = 行を押すと既読にして行の行き先へ移る(行き先の無い行は詳細、D227)。
 // 行は題と本文の頭、詳細はレイアウトの描き方(詳しい表示 useInboxItemDetail が取れるまでは読み込み中)。
 // 下流が複製したら部品の import は入口へ向ける(CLAUDE.md core_ui)
 
@@ -14,7 +15,7 @@ import { InfiniteScrollList } from "@/components/Widgets/InfiniteScrollList";
 
 import { InboxDetailModal } from "@/domains/core/messaging/components/common/InboxDetailModal";
 import { InboxItemRow } from "@/domains/core/messaging/components/common/InboxItemRow";
-import { useInboxList } from "@/domains/core/messaging/hooks/useInboxList";
+import { type InboxRowAction, useInboxList } from "@/domains/core/messaging/hooks/useInboxList";
 
 export type InboxListProps = {
   /** true = 未読だけ */
@@ -23,15 +24,18 @@ export type InboxListProps = {
   limit?: number;
   /** 0 件のときの文言 */
   emptyText?: string;
+  /** 行を押した時の動き: "modal" = 詳細のモーダル(既定)/ "link" = 既読にして行の行き先へ移る(行き先の無い行はモーダル) */
+  rowAction?: InboxRowAction;
 };
 
 // ビューポート基準で末尾の 160px 手前から続きを読む(WalletHistory と同じ)
 const OBSERVER_OPTIONS: IntersectionObserverInit = { rootMargin: "0px 0px 160px 0px", threshold: 0.1 };
 
-export function InboxList({ unreadOnly = false, limit, emptyText = "お知らせはありません" }: InboxListProps) {
+export function InboxList({ unreadOnly = false, limit, emptyText = "お知らせはありません", rowAction }: InboxListProps) {
   const { query, unreadCount, opened, detail, isDetailLoading, open, close, markAll, isMarkingAll } = useInboxList({
     unreadOnly,
     limit,
+    rowAction,
     revalidateOnFocus: true,
     observerOptions: OBSERVER_OPTIONS,
   });

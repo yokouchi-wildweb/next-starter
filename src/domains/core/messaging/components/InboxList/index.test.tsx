@@ -3,6 +3,7 @@
 // - 未読の行を押すと既読にして一覧の印を変え、詳細のモーダル(D120: 詳しい表示のレイアウトと欄の中身)で開く。既読の行は呼ばない
 // - 詳しい表示の hook(useInboxItemDetail)は偽物(本物は SWR + axios で本当に取りに行き、node のプロセスが終わらない)
 // - 「すべて既読にする」は全部既読にして未読の行の印を変え、知らせる
+// - rowAction "link": 行き先のある行は既読にして棚の router で移り、詳細を開かない。行き先の無い行は詳細(router は偽物)
 // 実行: pnpm test src/domains/core/messaging/components/InboxList/index.test.tsx
 // (package.json に type: module が無いので tsx は CJS として読む = top-level await 不可 → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -28,8 +29,8 @@ g.IntersectionObserver = class {
   disconnect() {}
 };
 
-type Item = { id: string; title: string | null; body: string; link: null; image: null; metadata: null; publishedAt: string; read: boolean };
-const item = (id: string, read: boolean): Item => ({ id, title: `題 ${id}`, body: `本文 ${id}`, link: null, image: null, metadata: null, publishedAt: "2026-11-01T00:00:00.000Z", read });
+type Item = { id: string; title: string | null; body: string; link: string | null; image: null; metadata: null; publishedAt: string; read: boolean };
+const item = (id: string, read: boolean, link: string | null = null): Item => ({ id, title: `題 ${id}`, body: `本文 ${id}`, link, image: null, metadata: null, publishedAt: "2026-11-01T00:00:00.000Z", read });
 
 /** 詳しい表示(GET /api/me/messaging/inbox/[id] と同じ形: 行 + レイアウト notice の鍵・版・欄の中身・お知らせの送信チャンネルの欄の宣言、D120) */
 const detailOf = <T extends { id: string; title: string | null; body: string }>(row: T) => ({
@@ -98,6 +99,10 @@ mock.module("@/components/Overlays/Modal", {
   defaultExport: ({ open, title, children }: { open: boolean; title?: unknown; children?: unknown }) =>
     open ? createElement("section", { "data-testid": "modal" }, title as never, children as never) : null,
 });
+const pushes: string[] = [];
+mock.module("@/components/Navigation/NavigationPort", {
+  namedExports: { useShelfRouter: () => ({ push: (href: string) => void pushes.push(href) }) },
+});
 const toasts: string[] = [];
 mock.module("@/lib/toast", { namedExports: { useToast: () => ({ showToast: (message: string, kind: string) => void toasts.push(`${kind}:${message}`) }) } });
 
@@ -115,13 +120,14 @@ beforeEach(() => {
   reads.length = 0;
   detailRequests.length = 0;
   readAlls = 0;
+  pushes.length = 0;
 });
 
-const mount = async () => {
+const mount = async (props: Parameters<typeof InboxList>[0] = {}) => {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  await act(async () => root.render(createElement(InboxList)));
+  await act(async () => root.render(createElement(InboxList, props)));
   return { container, unmount: () => act(async () => root.unmount()) };
 };
 const button = (container: HTMLElement, text: string) =>
@@ -164,5 +170,33 @@ test("すべて既読にする → API を呼び、未読の行の印を変え�
   assert.equal(readAlls, 1);
   assert.deepEqual(updates, [{ matched: ["a", "c"] }]);
   assert.deepEqual(toasts.at(-1), "success:すべて既読にしました");
+  await view.unmount();
+});
+
+test("既定(modal)は行き先のある行も詳細を開き、移らない", async () => {
+  items = [item("a", false, "/items/1")];
+  const view = await mount();
+  await act(async () => button(view.container, "題 a")!.click());
+  assert.deepEqual(pushes, []);
+  assert.ok(view.container.querySelector("[data-testid=modal]"), "詳細を開く");
+  await view.unmount();
+});
+
+test("rowAction link: 行き先のある未読の行は既読にして移り、詳細を開かない。既読の行は移るだけ、行き先の無い行は詳細", async () => {
+  items = [item("a", false, "/items/1"), item("b", true, "https://example.com/x"), item("c", false)];
+  const view = await mount({ rowAction: "link" });
+  await act(async () => button(view.container, "題 a")!.click());
+  assert.deepEqual(reads, ["a"]);
+  assert.deepEqual(updates, [{ matched: ["a"] }]);
+  assert.deepEqual(pushes, ["/items/1"]);
+  assert.equal(view.container.querySelector("[data-testid=modal]"), null, "詳細は開かない");
+
+  await act(async () => button(view.container, "題 b")!.click());
+  assert.deepEqual(reads, ["a"], "既読の行は呼ばない");
+  assert.deepEqual(pushes, ["/items/1", "https://example.com/x"], "外の URL も棚の router へ");
+
+  await act(async () => button(view.container, "題 c")!.click());
+  assert.deepEqual(pushes, ["/items/1", "https://example.com/x"], "行き先の無い行は移らない");
+  assert.match(view.container.querySelector("[data-testid=modal]")?.textContent ?? "", /本文 c/, "詳細を開く");
   await view.unmount();
 });
