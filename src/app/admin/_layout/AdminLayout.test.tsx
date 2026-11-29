@@ -162,7 +162,7 @@ const WRAPPER_TAGS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     '<div class="flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto overflow-x-hidden">',
-    '<div data-component="Flex" class="flex gap-(--space-none) flex-col items-stretch justify-start flex-nowrap flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden">',
+    '<div data-component="Flex" class="flex gap-(--space-none) flex-col items-stretch justify-start flex-nowrap flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden" data-scroll-restore="admin-main">',
   ],
   ['<div data-slot="admin-main" class="flex-1">', '<div data-component="Block" data-slot="admin-main" class="block flex-1">'],
   ['<footer data-slot="admin-footer" ', '<footer data-component="Section:footer" data-slot="admin-footer" '],
