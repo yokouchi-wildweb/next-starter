@@ -6,6 +6,7 @@ import path from "node:path";
 import { preflightIssues, preflightWarnings } from "../checks/index.mjs";
 import { profileDeclarationIssues, profileDeclarationWarnings } from "../checks/profile.mjs";
 import { loadRoleConfigs } from "../domain/roles.mjs";
+import { withProfileOverride } from "../domain/declarationOf.mjs";
 import { readRegisteredFormInputs } from "../domain/formInputNames.mjs";
 import { createDomainContext } from "../domain/context.mjs";
 import { DISTRICT_MAP_FILE, toJsonl } from "../../../../src/lib/districtMap/index.mjs";
@@ -50,10 +51,18 @@ export function loadDomainForGenerate(workspace, domainInput, io = console, over
     throw new Error(`設定ファイルが見つかりません: ${ctx.configPath}`);
   }
   if (isHandManaged(ctx.config)) return ctx;
+  // プロフィールの登録(D376)は隣の上書き entity.override.ts(tags・searchFields・audit)を重ねた宣言で検査し、生成する
+  const overrideProblems = [];
+  if (isProfileDeclaration(ctx.config)) {
+    const overridePath = path.join(ctx.dir, "entities", ctx.camel, "entity.override.ts");
+    const merged = withProfileOverride(ctx.config, workspace.exists(overridePath) ? workspace.readText(overridePath) : null);
+    ctx.config = merged.config;
+    overrideProblems.push(...merged.problems.map((problem) => `[${ctx.camel}] entity.override.ts: ${problem}`));
+  }
   const registeredInputs = readRegisteredFormInputs(workspace);
   const profile = isProfileDeclaration(ctx.config) ? { domain: ctx.folder, registration: ctx.camel, config: ctx.config, roles: loadRoleConfigs(workspace), registeredInputs } : null;
   const profileIssues = profile ? profileDeclarationIssues(profile).map((issue) => `[${ctx.camel}] ${issue}`) : [];
-  const issues = [...preflightIssues(ctx, registeredInputs), ...profileIssues, coreAliasIssue(workspace, ctx)].filter(Boolean);
+  const issues = [...overrideProblems, ...preflightIssues(ctx, registeredInputs), ...profileIssues, coreAliasIssue(workspace, ctx)].filter(Boolean);
   if (issues.length > 0) throw new Error(issues.join("\n"));
   for (const warning of preflightWarnings(ctx, registeredInputs)) io.warn(warning);
   if (profile) for (const warning of profileDeclarationWarnings(profile)) io.warn(`[${ctx.camel}] ${warning}`);

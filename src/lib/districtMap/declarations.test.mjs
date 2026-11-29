@@ -10,10 +10,11 @@ import { test } from "node:test";
 import { collectPoints, overrideKeysOf } from "./declarationFiles.mjs";
 import { isListPoint, replacePointsOf } from "./declarations.mjs";
 
-test("実リポの上書きの対象の点 5 つ: 鍵の集合は宣言へ寄せる前と同じ(fork の今の重ねが同じに通る)。core ロールに enabled・プロフィールに fields は無い", () => {
+test("実リポの上書きの対象の点 5 つ: 鍵の集合は宣言へ寄せる前と同じ(fork の今の重ねが同じに通る)。core ロールに enabled・プロフィールに fields と apiAccess は無い", () => {
   assert.deepEqual(overrideKeysOf("src/domains/core/user/extensionPoints.ts", "coreRoleDefinitions"), ["label", "hasProfile"]);
   assert.deepEqual(overrideKeysOf("src/domains/core/user/extensionPoints.ts", "roleDefinitions"), ["label", "hasProfile", "enabled"]);
-  assert.deepEqual(overrideKeysOf("src/domains/core/userProfile/extensionPoints.ts", "profileDefinitions"), ["tags", "searchFields", "audit"]);
+  // プロフィールの登録(D376)の上書き entity.override.ts: 前の profile.override.ts の鍵 + cache(登録と同じ)
+  assert.deepEqual(overrideKeysOf("src/domains/core/userProfile/extensionPoints.ts", "profileRegistrations"), ["tags", "searchFields", "audit", "cache"]);
   assert.deepEqual(overrideKeysOf("src/lib/cron/extensionPoints.ts", "cronTasks"), ["schedule", "disabled"]);
   // 登録の上書き(entities/<登録名>/entity.override.ts)は登録表の行の access を丸ごと差し替える鍵 apiAccess と、
   // その登録の cache の宣言を丸ごと差し替える鍵 cache(D353)
@@ -27,7 +28,7 @@ test("実リポ: overrides の点は受け口の一覧に入らない(writer の
   assert.deepEqual(targets.sort(), [
     "src/domains/core/user:coreRoleDefinitions",
     "src/domains/core/user:roleDefinitions",
-    "src/domains/core/userProfile:profileDefinitions",
+    "src/domains/core/userProfile:profileRegistrations",
     "src/lib/cron:cronTasks",
     "src/lib/domain:entities",
     "src/lib/messaging:messages",

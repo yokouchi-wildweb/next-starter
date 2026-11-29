@@ -228,13 +228,15 @@ edit src/domains/**/plugs/recordTargets/*.override.ts  # 上書き recordTargets
 edit src/domains/core/user/coreRoles/*.role.override.ts  # 上書き coreRoleDefinitions(label・hasProfile)
 edit src/domains/core/user/roles/*.role.override.ts  # 上書き roleDefinitions(label・hasProfile・enabled)
 add src/domains/core/user/roles/*.role.json  # fork が足す roleDefinitions(上流の物の変更は隣の .override.ts)
-edit src/domains/core/userProfile/profiles/*.profile.override.ts  # 上書き profileDefinitions(tags・searchFields・audit)
-add src/domains/core/userProfile/profiles/*.profile.json  # fork が足す profileDefinitions(上流の物の変更は隣の .override.ts)
+edit src/domains/core/userProfile/entities/*/entity.override.ts  # 上書き profileRegistrations(tags・searchFields・audit・cache)
+add src/domains/core/userProfile/entities/*/entity.json  # fork が足す profileRegistrations(上流の物の変更は隣の .override.ts)
 add src/app/**/_layout/**/*.replace.{ts,tsx}  # 枠の部品の丸ごと置き換え(_layout の隣の <名前>.replace)
 add src/app/**/_screen/**/*.replace.{ts,tsx}  # Screen の丸ごと置き換え(_screen の隣の <名前>.replace)
 add src/app/**/frame.override.ts  # 枠の宣言(下のリポ。相手 = 上流のルート。ルートを作ったリポの宣言は frame.ts、src/app/_layout/frame/README.md)
 region src/registry/**/*.ts  # 生成器 registry の fork の区画
 generated pnpm-lock.yaml  # 生成器 lockfile の出力
+generated src/domains/core/userProfile/entities/*/{drizzle,schema,form,model,presenters,fieldConstants,fieldTypes}.ts  # 生成器 domain の出力
+generated src/domains/core/userProfile/services/server/*ProfileBase.ts  # 生成器 domain の出力
 generated src/registry/serviceRegistry.ts  # 生成器 registry の出力
 generated src/registry/storagePurposeRegistry.ts  # 生成器 registry の出力
 generated src/registry/schemaRegistry.ts  # 生成器 registry の出力

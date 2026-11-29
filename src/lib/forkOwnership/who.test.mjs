@@ -336,7 +336,7 @@ describe("型の答え(パスの表、explain.mjs)", () => {
     "src/domains/core/user/entities/user/entity.json": "{}\n",
     "src/domains/core/user/services/server/userService.ts": "export const userService = 1;\n",
     "src/domains/core/userProfile/extensionPoints.ts": real("src/domains/core/userProfile/extensionPoints.ts"),
-    "src/domains/core/userProfile/profiles/shop.profile.json": "{}\n",
+    "src/domains/core/userProfile/entities/shopProfile/entity.json": "{}\n",
     // 置き場
     "src/styles/core/extensionPoints.ts": real("src/styles/core/extensionPoints.ts"),
     "src/styles/core/palette.css": ":root {}\n",
@@ -376,7 +376,8 @@ describe("型の答え(パスの表、explain.mjs)", () => {
     // 型 2
     ["plugs の点の上流の項目の上書き(overrideOf の鍵、隣の .override)", "src/domains/core/user/plugs/adminMenuItems/usersGeneral.ts", { type: "2", write: "src/domains/core/user/plugs/adminMenuItems/usersGeneral.override.ts", keys: ["hidden", "label", "icon", "allowRoles", "order", "category"], source: "src/domains/core/admin/extensionPoints.ts adminMenuItems" }],
     ["ロール", "src/domains/core/user/roles/editor.role.json", { type: "2", write: "src/domains/core/user/roles/editor.role.override.ts", keys: ["label", "hasProfile", "enabled"], source: "src/domains/core/user/extensionPoints.ts roleDefinitions" }],
-    ["プロフィール", "src/domains/core/userProfile/profiles/shop.profile.json", { type: "2", write: "src/domains/core/userProfile/profiles/shop.profile.override.ts", keys: ["tags", "searchFields", "audit"], source: "src/domains/core/userProfile/extensionPoints.ts profileDefinitions" }],
+    // プロフィールの登録(D376): 登録の上書きの点 entities より狭い対象の点 profileRegistrations が受ける
+    ["プロフィールの登録", "src/domains/core/userProfile/entities/shopProfile/entity.json", { type: "2", write: "src/domains/core/userProfile/entities/shopProfile/entity.override.ts", keys: ["tags", "searchFields", "audit", "cache"], source: "src/domains/core/userProfile/extensionPoints.ts profileRegistrations" }],
     ["cron の task.ts", "src/app/api/cron/sweep/task.ts", { type: "2", write: "src/app/api/cron/sweep/task.override.ts", keys: ["schedule", "disabled"], source: "src/lib/cron/extensionPoints.ts cronTasks" }],
     ["cron(フォルダのどのファイルも task.override.ts)", "src/app/api/cron/sweep/route.ts", { type: "2", write: "src/app/api/cron/sweep/task.override.ts", keys: ["schedule", "disabled"], source: "src/lib/cron/extensionPoints.ts cronTasks" }],
     ["登録の entity.json", "src/domains/core/user/entities/user/entity.json", { type: "2", write: "src/domains/core/user/entities/user/entity.override.ts", keys: ["apiAccess", "cache"], source: "src/lib/domain/extensionPoints.ts entities" }],

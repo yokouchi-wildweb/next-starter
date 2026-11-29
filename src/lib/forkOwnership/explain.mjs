@@ -7,7 +7,7 @@
 
 import { matchesGlob } from "node:path";
 
-import { pointsFromFiles, isListPoint, isPlugsPoint, PLUGS_DIR_NAME, FRAME_FILE, FRAME_OVERRIDE_FILE, FRAME_SEARCH_ROOT, overridePathOfTarget, switchSetOf, configSlotsOf, discoverDistricts } from "../districtMap/index.mjs";
+import { pointsFromFiles, isListPoint, isPlugsPoint, PLUGS_DIR_NAME, FRAME_FILE, FRAME_OVERRIDE_FILE, FRAME_SEARCH_ROOT, narrowestOverridePoint, overridePathOfTarget, switchSetOf, configSlotsOf, discoverDistricts } from "../districtMap/index.mjs";
 import { DOMAIN_OUTPUTS_FILE, intakeOutputGlobs, matchDomainOutput, normalizeGateOutputs, parseDomainOutputs } from "../districtMap/node.mjs";
 import { parseSwitchLayout, LAYOUT_FILE_RE, PAGE_FILE_RE, discoverRoutes } from "../screens/node.mjs";
 import { isGeneratedRegistration, primaryRegistrationOf, readDomains } from "../domain/node.mjs";
@@ -275,6 +275,8 @@ const PLUGS_ITEM = new RegExp(`^(src/(?:domains|lib)/.+?)/${PLUGS_DIR_NAME}/([^/
  */
 function overlayOf(path, view) {
   const points = view.points();
+  /** @type {{ point: (typeof points)[number], spec: { overrides?: unknown }, target: string }[]} */
+  const hits = [];
   for (const point of points) {
     const glob = point.spec.overrides;
     if (typeof glob !== "string") continue;
@@ -285,8 +287,11 @@ function overlayOf(path, view) {
       const candidate = `${dirOf(path)}/${baseName(glob)}`;
       if (matchesGlob(candidate, glob) && view.has(candidate)) target = candidate;
     }
-    if (target) return answer("2", { keys: stringsOf(point.spec.overrideOf), write: overridePathOfTarget(target), source: sourceOf(point) });
+    if (target) hits.push({ point, spec: point.spec, target });
   }
+  // 当たる点が 2 つ以上なら狭い対象の点(scripts/structure/extensions の孤立の検査と同じ選び方)
+  const hit = narrowestOverridePoint(hits);
+  if (hit) return answer("2", { keys: stringsOf(hit.point.spec.overrideOf), write: overridePathOfTarget(hit.target), source: sourceOf(hit.point) });
   if (path.startsWith(`${FRAME_SEARCH_ROOT}/`) && [FRAME_FILE, FRAME_OVERRIDE_FILE].includes(baseName(path))) {
     const dir = dirOf(path);
     const { pages } = view.routes();

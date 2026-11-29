@@ -756,7 +756,7 @@ test("override: 上流(Tier1)は 1 本も出荷しない(空も)。fork は空�
     "src/domains/core/user/entities/user/entity.json": "{}\n",
     "src/domains/core/x/thing.tsx": "export const x = 1;\n",
     "src/domains/core/user/coreRoles/user.role.json": "{}\n",
-    "src/domains/core/userProfile/profiles/user.profile.json": "{}\n",
+    "src/domains/core/userProfile/entities/userProfile/entity.json": "{}\n",
     "src/app/api/cron/wallet-expire/task.ts": "export const cronTask = {};\n",
     "src/app/api/cron/wallet-expire/task.override.ts": "export const cronOverride = { disabled: true };\n",
     "src/app/api/cron/other/task.override.ts": "// 親の上書きを外す\n",
@@ -764,7 +764,7 @@ test("override: 上流(Tier1)は 1 本も出荷しない(空も)。fork は空�
     "src/domains/core/user/entities/user/entity.override.ts": "export const entityOverride = {};\n",
     "src/domains/core/x/thing.override.tsx": "export const x = 1;\n",
     "src/domains/core/user/coreRoles/user.role.override.ts": "export const override = {};\n",
-    "src/domains/core/userProfile/profiles/user.profile.override.ts": "export const override = {};\n",
+    "src/domains/core/userProfile/entities/userProfile/entity.override.ts": "export const entityOverride = {};\n",
     "src/domains/core/x/override.ts": "export const notAnOverride = 1;\n",
   });
   const fork = checkOverrides(root, { isTier1: false });
@@ -776,7 +776,7 @@ test("override: 上流(Tier1)は 1 本も出荷しない(空も)。fork は空�
       "src/app/api/cron/wallet-expire/task.override.ts:false",
       "src/domains/core/user/coreRoles/user.role.override.ts:false",
       "src/domains/core/user/entities/user/entity.override.ts:false",
-      "src/domains/core/userProfile/profiles/user.profile.override.ts:false",
+      "src/domains/core/userProfile/entities/userProfile/entity.override.ts:false",
       "src/domains/core/x/thing.override.tsx:false",
     ],
   );

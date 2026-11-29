@@ -100,6 +100,22 @@ test("上書き: pnpm generate role が重ね、JSON は変えない。不正は
   assert.match(list("profileSchemas"), /import \{ UserProfileSchema \} from "@\/domains\/core\/userProfile\/entities\/userProfile\/schema";/);
   assert.equal(fs.existsSync(path.join(userProfileDir, "drizzle.ts")), false, "表の一式はロールの生成器が書かない");
 
+  // プロフィールの登録の上書き entity.override.ts(D376): 一覧の写しに tags・searchFields・audit が重なる。宣言はそのまま。字面でない上書きは止まる
+  const profileOverride = path.join(userProfileDir, "entity.override.ts");
+  const declaredBefore = fs.readFileSync(path.join(userProfileDir, "entity.json"), "utf8");
+  fs.writeFileSync(profileOverride, 'export const entityOverride = { tags: { adminEdit: ["nick"] }, searchFields: [] };\n');
+  const overridden = run("generate.mjs", "user");
+  assert.equal(overridden.status, 0, overridden.stderr);
+  assert.match(list("profileConfigs"), /"tags": \{\n {6}"adminEdit": \[\n {8}"nick"/);
+  assert.doesNotMatch(list("profileConfigs").slice(list("profileConfigs").indexOf("  user: {")), /"selfEdit"/, "tags は丸ごと置き換え");
+  assert.match(list("profileConfigs"), /"searchFields": \[\]/);
+  assert.equal(fs.readFileSync(path.join(userProfileDir, "entity.json"), "utf8"), declaredBefore);
+  fs.writeFileSync(profileOverride, 'const nick = "nick";\nexport const entityOverride = { searchFields: [nick] };\n');
+  const broken = run("generate.mjs", "user");
+  assert.notEqual(broken.status, 0);
+  assert.match(broken.stderr, /\[userProfile\/entity\.override\.ts\] entityOverride\.searchFields は字面で書いてください/);
+  fs.unlinkSync(profileOverride);
+
   // 不正な上書きは止まる
   const bad = {
     "未知キー": [typed("RoleOverride", '{ category: "admin" }'), /知らないキー category/],

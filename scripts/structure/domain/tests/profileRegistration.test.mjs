@@ -156,3 +156,34 @@ test("ロール user のプロフィール(登録名 userProfile = ドメイン�
   assert.ok(files.includes("src/domains/core/userProfile/entities/userProfile/drizzle.ts"));
   assert.ok(files.includes("src/domains/core/userProfile/services/server/userProfileBase.ts"));
 });
+
+test("上書き entity.override.ts(D376): searchFields・audit はサービスの土台へ、tags は検査に重なる。字面でない・形の違う値と、上書き後の札の誤りは止める", () => {
+  const root = makeProject({ registrations: { "core/userProfile/reviewerProfile": declaration() }, cleanup });
+  fs.writeFileSync(path.join(root, "src/domains/core/userProfile/domain.json"), JSON.stringify({ domainConfigVersion: "2.0", label: "プロフィール" }));
+  fs.mkdirSync(path.join(root, "src/domains/core/user/roles"), { recursive: true });
+  fs.writeFileSync(path.join(root, "src/domains/core/user/roles/reviewer.role.json"), JSON.stringify({ id: "reviewer", label: "審査", category: "user", hasProfile: true }));
+  fs.writeFileSync(path.join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { paths: { "@/domains/userProfile/*": ["./src/domains/core/userProfile/*"] } } }));
+  const overridePath = path.join(root, "src/domains/core/userProfile/entities/reviewerProfile/entity.override.ts");
+  const base = () => {
+    const { plans } = planGenerateAll(createWorkspace(root), ["userProfile"], null, null, SILENT);
+    return plans.flatMap((plan) => plan.outputs).find((o) => o.path.endsWith("reviewerProfileBase.ts")).content;
+  };
+  fs.writeFileSync(
+    overridePath,
+    'import type { ProfileOverride } from "../../types";\n\nexport const entityOverride = {\n  searchFields: ["nickname"],\n  tags: { selfEdit: ["nickname"] },\n  audit: { targetType: "reviewerProfile", actionPrefix: "reviewer_profile", trackedFields: ["nickname"] },\n} satisfies ProfileOverride;\n',
+  );
+  const written = base();
+  assert.match(written, /defaultSearchFields: \["nickname"\],/);
+  assert.match(written, /audit: \{ enabled: true, targetType: "reviewerProfile", actionPrefix: "reviewer_profile", trackedFields: \["nickname"\][^}]*recorder: auditLogger \}/);
+  assert.match(written, /import \{ auditLogger \} from "@\/domains\/core\/auditLog\/services\/server";/);
+  const stops = (text, pattern) => {
+    fs.writeFileSync(overridePath, text);
+    assert.throws(() => planGenerateAll(createWorkspace(root), ["userProfile"], null, null, SILENT), pattern);
+  };
+  stops('const x = ["a"];\nexport const entityOverride = { searchFields: x };\n', /entity\.override\.ts: entityOverride\.searchFields は字面で書いてください/);
+  stops('export const entityOverride = { searchFields: "nickname" };\n', /entityOverride\.searchFields は 文字列の配列/);
+  stops('export const entityOverride = { tags: { selfEdit: ["missing"] } };\n', /tags "selfEdit" の "missing"/);
+  stops('export const entityOverride = { audit: { targetType: "x" } };\n', /audit\.actionPrefix/);
+  fs.writeFileSync(overridePath, "// 親の上書きを外す\n");
+  assert.doesNotMatch(base(), /defaultSearchFields|audit/);
+});

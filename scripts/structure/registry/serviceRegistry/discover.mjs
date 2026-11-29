@@ -418,7 +418,8 @@ export function discoverRegistrations(repoRoot, view = diskView) {
         if (error) errors.push(`${overrideRel}: ${error}`);
         errors.push(...checkOverrideStaticImports(overrideRel, repoRoot, view, importMemo));
         // 宣言に無い鍵は pnpm check extensions(鍵の検査 overrideKeys.mjs)。登録表の行を差し替えるのは apiAccess を書いた上書きだけ(cache だけの上書きは pnpm generate cache)
-        if (error || keys.includes(ACCESS_OVERRIDE_KEY)) {
+        // プロフィールの登録(D376)の上書きは apiAccess を持てない(点 profileRegistrations の鍵、pnpm check extensions)。行の access は差し替えない
+        if (!isProfileDeclaration(entity) && (error || keys.includes(ACCESS_OVERRIDE_KEY))) {
           row.overridePath = overrideRel;
           row.overrideImport = `@/${overrideRel.slice("src/".length).replace(/\.ts$/, "")}`;
         }

@@ -82,6 +82,23 @@ export function isOverridePath(path) {
 /** 対象の glob → 隣の上書きの glob(最後の拡張子を .override.ts に: task.ts → task.override.ts、*.role.json → *.role.override.ts) */
 export const overrideGlobOf = (/** @type {string} */ glob) => glob.replace(/\.[A-Za-z]+$/, ".override.ts");
 
+/**
+ * 1 つの対象に当たる上書きの点が 2 つ以上ある時に受ける点: 対象の glob の最初の * ? [ { までが長い物(狭い対象)。
+ * 例 登録の上書き(src/domains の下の全部の entities/<登録名>/entity.json)と、プロフィールの登録の上書き(src/domains/core/userProfile/entities/<登録名>/entity.json、D376)
+ * → プロフィールの点。同じ長さなら先の物
+ * @template {{ spec: { overrides?: unknown } }} P
+ * @param {P[]} points 対象に当たった点
+ * @returns {P | undefined}
+ */
+export function narrowestOverridePoint(points) {
+  const fixedLength = (/** @type {P} */ point) => {
+    const glob = String(point.spec.overrides);
+    const at = glob.search(/[*?[{]/);
+    return at === -1 ? glob.length : at;
+  };
+  return points.reduce((best, point) => (best === undefined || fixedLength(point) > fixedLength(best) ? point : best), /** @type {P | undefined} */ (undefined));
+}
+
 /** 対象のパス → 隣の上書きのパス(overrideGlobOf と同じ決まり) */
 export const overridePathOfTarget = overrideGlobOf;
 

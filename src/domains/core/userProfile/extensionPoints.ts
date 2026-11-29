@@ -6,14 +6,16 @@ export const extensionPoints = {
   profileConfigs: { change: "add", writer: "role:generate", side: "shared" },
   profileSchemas: { change: "add", writer: "role:generate", side: "shared" },
   profileTables: { change: "add", writer: "role:generate", side: "server" },
-  // 上書きの対象: プロフィールの JSON。隣の <JSON の名前>.override.ts が書いてよい鍵(表の形を変える fields は無い)
-  profileDefinitions: {
+  // 上書きの対象: ロールごとのプロフィールの登録の宣言 entities/<ロール ID>Profile/entity.json(D376)。隣の entity.override.ts
+  // (export const entityOverride = { … } satisfies ProfileOverride)が書いてよい鍵。表の形を変える fields と、汎用の口を開ける apiAccess は無い。
+  // fork は自分のロールのプロフィールの登録をここに足してよい(addable)。登録の上書きの点 src/lib/domain の entities より狭い対象なので、この点が受ける
+  profileRegistrations: {
     change: "override",
-    overrides: "src/domains/core/userProfile/profiles/*.profile.json",
+    overrides: "src/domains/core/userProfile/entities/*/entity.json",
     addable: true,
-    export: "override",
-    side: "shared",
-    overrideOf: ["tags", "searchFields", "audit"],
+    export: "entityOverride",
+    side: "server",
+    overrideOf: ["tags", "searchFields", "audit", "cache"],
   },
 } as const;
 

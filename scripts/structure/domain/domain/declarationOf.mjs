@@ -74,6 +74,61 @@ export function overrideCacheOf(text) {
   return null;
 }
 
+const isPlainObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const isStringArray = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
+/** 上書きの値の検査(プロフィールの登録の上書きの鍵、点 profileRegistrations。中身の決まりはプロフィールの検査が上書き後の宣言で見る) */
+const PROFILE_OVERRIDE_VALUES = {
+  tags: { check: (value) => isPlainObject(value) && Object.values(value).every(isStringArray), expected: "{ タグ名: [項目名, ...] }" },
+  searchFields: { check: isStringArray, expected: "文字列の配列" },
+  audit: { check: isPlainObject, expected: "{ targetType, actionPrefix, ... }" },
+};
+
+/**
+ * ロールごとのプロフィールの登録(D376)の上書き entity.override.ts の tags・searchFields・audit(字面、実行しない)。
+ * cache は登録の上書きと同じ読み(overrideCacheOf)、鍵の許しは pnpm check extensions(点 profileRegistrations の overrideOf)
+ * @param {string} text entity.override.ts の本文
+ * @returns {{ override: { tags?: Record<string, string[]>, searchFields?: string[], audit?: object }, problems: string[] }}
+ */
+export function profileOverrideOf(text) {
+  const source = ts.createSourceFile(OVERRIDE_FILE, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== OVERRIDE_EXPORT || !declaration.initializer) continue;
+      let node = declaration.initializer;
+      while (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)) node = node.expression;
+      if (!ts.isObjectLiteralExpression(node)) return { override: {}, problems: [`${OVERRIDE_EXPORT} は { … } で書いてください`] };
+      const override = {};
+      const problems = [];
+      for (const property of node.properties) {
+        if (!ts.isPropertyAssignment(property) || !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) continue;
+        const key = property.name.text;
+        if (!Object.hasOwn(PROFILE_OVERRIDE_VALUES, key)) continue;
+        const read = literalOf(property.initializer);
+        if (read.problem !== undefined) problems.push(`${OVERRIDE_EXPORT}.${key} は字面で書いてください(${read.problem})`);
+        else if (!PROFILE_OVERRIDE_VALUES[key].check(read.value)) problems.push(`${OVERRIDE_EXPORT}.${key} は ${PROFILE_OVERRIDE_VALUES[key].expected} で書いてください(今: ${JSON.stringify(read.value)})`);
+        else override[key] = read.value;
+      }
+      return { override, problems };
+    }
+  }
+  return { override: {}, problems: [] };
+}
+
+/**
+ * プロフィールの登録の宣言に上書きを重ねた物(tags は鍵 profile の中へ、searchFields・audit は宣言の同じ鍵を丸ごと置き換え)。
+ * 読み手: ドメインの生成器(検査とサービスの土台)・ロールの生成器(プロフィールの一覧)
+ * @param {object} config entity.json
+ * @param {string | null} overrideText 隣の entity.override.ts の本文(無ければ null)
+ * @returns {{ config: object, problems: string[] }}
+ */
+export function withProfileOverride(config, overrideText) {
+  if (overrideText === null) return { config, problems: [] };
+  const { override, problems } = profileOverrideOf(overrideText);
+  const { tags, ...rest } = override;
+  return { config: { ...config, ...rest, ...(tags !== undefined ? { profile: { ...config.profile, tags } } : {}) }, problems };
+}
+
 /**
  * 1 ドメインの cache の宣言(D353・D156): 読みの持ち主の宣言に置く = 登録の標準の読みは登録ごとの entities/<登録名>/entity.json の "cache"
  * (主でない登録も、ドメインの既定を継がない。fork の上書き entity.override.ts の cache はその登録の cache を丸ごと差し替える)、

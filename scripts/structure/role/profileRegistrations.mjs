@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path, { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { profileRoleOf } from "../../../src/lib/domain/node.mjs";
+import { withProfileOverride } from "../domain/domain/declarationOf.mjs";
 
 const ROOT_DIR = path.resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 /** プロフィールの登録の置き場(リポの根からの相対) */
@@ -14,7 +15,7 @@ export const PROFILE_ENTITIES_REL = "src/domains/core/userProfile/entities";
 /**
  * プロフィールの登録の一覧(ロール ID の順)
  * @param {string} [rootDir]
- * @returns {{ roleId: string, registration: string, dir: string, config: object }[]}
+ * @returns {{ roleId: string, registration: string, dir: string, config: object }[]} config = 宣言に上書きを重ねた物
  */
 export function readProfileRegistrations(rootDir = ROOT_DIR) {
   const base = path.join(rootDir, PROFILE_ENTITIES_REL);
@@ -23,9 +24,14 @@ export function readProfileRegistrations(rootDir = ROOT_DIR) {
   for (const registration of fs.readdirSync(base).sort()) {
     const file = path.join(base, registration, "entity.json");
     if (!fs.existsSync(file)) continue;
-    const config = JSON.parse(fs.readFileSync(file, "utf8"));
-    const roleId = profileRoleOf(config);
-    if (roleId !== null) rows.push({ roleId, registration, dir: path.join(base, registration), config });
+    const declared = JSON.parse(fs.readFileSync(file, "utf8"));
+    const roleId = profileRoleOf(declared);
+    if (roleId === null) continue;
+    // 隣の上書き entity.override.ts(tags・searchFields・audit)を重ねる。読めない上書きはドメインの生成器が止める(ここでは例外)
+    const overrideFile = path.join(base, registration, "entity.override.ts");
+    const { config, problems } = withProfileOverride(declared, fs.existsSync(overrideFile) ? fs.readFileSync(overrideFile, "utf8") : null);
+    if (problems.length > 0) throw new Error(problems.map((problem) => `[${registration}/entity.override.ts] ${problem}`).join("\n"));
+    rows.push({ roleId, registration, dir: path.join(base, registration), config });
   }
   return rows.sort((a, b) => a.roleId.localeCompare(b.roleId));
 }

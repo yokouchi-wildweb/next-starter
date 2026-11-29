@@ -2,6 +2,7 @@
 // プロフィール関連の型定義
 
 import type { extensionPoints } from "../extensionPoints";
+import type { EntityOverride } from "@/lib/domain";
 import type { ProfileConfig } from "./profileConfig";
 
 export type { ProfileBase } from "./profileBase";
@@ -14,10 +15,14 @@ export type {
 } from "./fieldTag";
 
 /**
- * fork の上書き（profiles/<JSON の名前>.override.ts の export const override）。pnpm generate role が読む。
- * 書ける鍵は宣言（../extensionPoints.ts の profileDefinitions の overrideOf）から引く（表の形を変える fields は無い）
+ * fork の上書き（プロフィールの登録 entities/<ロール ID>Profile/ の隣の entity.override.ts の export const entityOverride）。
+ * pnpm generate domain(サービスの土台の searchFields・audit)・pnpm generate role(プロフィールの一覧の tags・searchFields・audit)・pnpm generate cache(cache)が字面で読む。
+ * 書ける鍵は宣言（../extensionPoints.ts の profileRegistrations の overrideOf）から引く（表の形を変える fields・汎用の口の apiAccess は無い）
  */
-export type ProfileOverride = Partial<Pick<ProfileConfig, (typeof extensionPoints.profileDefinitions.overrideOf)[number]>>;
+export type ProfileOverride = Partial<Pick<ProfileOverrideValues, (typeof extensionPoints.profileRegistrations.overrideOf)[number]>>;
+
+/** 上書きできる鍵の値の型(宣言の鍵がここに無ければ ProfileOverride が型エラー: 検査されない鍵を開けない) */
+type ProfileOverrideValues = Pick<ProfileConfig, "tags" | "searchFields" | "audit"> & { cache: NonNullable<EntityOverride["cache"]> };
 
 /**
  * プロフィールデータの基本型

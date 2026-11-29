@@ -14,6 +14,8 @@
     {"glob": "{dir}/entities/{camel}/presenters.ts", "kind": "every-run", "source": "{dir}/entities/{camel}/entity.json"},
     {"glob": "{dir}/entities/{camel}/fieldConstants.ts", "kind": "every-run", "source": "{dir}/entities/{camel}/entity.json"},
     {"glob": "{dir}/entities/{camel}/fieldTypes.ts", "kind": "every-run", "source": "{dir}/entities/{camel}/entity.json"},
+    {"glob": "src/domains/core/userProfile/entities/*/{drizzle,schema,form,model,presenters,fieldConstants,fieldTypes}.ts", "kind": "every-run", "source": "src/domains/core/userProfile/entities/*/entity.json"},
+    {"glob": "src/domains/core/userProfile/services/server/*ProfileBase.ts", "kind": "every-run", "source": "src/domains/core/userProfile/entities/*/entity.json"},
     {"glob": "{dir}/{camel}Presenters.ts", "kind": "every-run", "source": "{dir}/entities/{camel}/entity.json"},
     {"glob": "{dir}/components/Admin{Pascal}Create/index.tsx", "kind": "every-run", "source": "{dir}/entities/{camel}/entity.json"},
     {"glob": "{dir}/components/Admin{Pascal}Edit/index.tsx", "kind": "every-run", "source": "{dir}/entities/{camel}/entity.json"},

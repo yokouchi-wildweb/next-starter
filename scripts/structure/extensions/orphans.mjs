@@ -9,7 +9,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob, posix } from "node:path";
 
-import { SEARCH_ROOT, REPLACE_FILE, isOverridePath, overrideGlobOf, targetOfOverride } from "../../../src/lib/districtMap/index.mjs";
+import { SEARCH_ROOT, REPLACE_FILE, isOverridePath, narrowestOverridePoint, overrideGlobOf, targetOfOverride } from "../../../src/lib/districtMap/index.mjs";
 import { DEFAULT_IMPL_DIRS, FORK_OWNED_DIR, describeRouteReplaceProblem, findRouteReplaceProblems } from "../../../src/lib/screens/node.mjs";
 import { isBlankSource } from "./overrides.mjs";
 
@@ -69,7 +69,8 @@ export function checkOrphans(repoRoot, { points, receptacleDirs }) {
   for (const path of files.filter(isOverridePath)) {
     const dir = path.slice(0, path.lastIndexOf("/"));
     if (receptacles.has(dir) || inPlugsFolder(dir) || inFilesItemFolder(dir, path.slice(dir.length + 1)) || isBlankSource(readFileSync(join(repoRoot, path), "utf8"))) continue;
-    const point = targetPoints.find((p) => matchesGlob(path, overrideGlobOf(p.spec.overrides)));
+    // 対象に当たる点が 2 つ以上なら狭い対象の点が受ける(登録の上書きとプロフィールの登録の上書き、D376)
+    const point = narrowestOverridePoint(targetPoints.filter((p) => matchesGlob(path, overrideGlobOf(p.spec.overrides))));
     if (!point) {
       const globs = targetPoints.map((p) => overrideGlobOf(p.spec.overrides)).join(" / ");
       problems.push(`${path}: この上書きを受ける点が無い(上書きできるのは受け口の項目と、宣言の overrides の点の対象だけ${globs ? `: ${globs}` : ""}。孤立した override は消すか、上書きの口が要るなら /order <上流>)`);

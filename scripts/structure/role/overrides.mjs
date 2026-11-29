@@ -1,11 +1,12 @@
 // scripts/structure/role/overrides.mjs
-// fork の上書き（JSON の隣の <JSON の名前>.override.ts。例 coreRoles/user.role.override.ts・user.profile.override.ts）を読む。
+// fork の上書き（ロールの JSON の隣の <JSON の名前>.override.ts。例 coreRoles/user.role.override.ts）を読む。
+// プロフィールの登録の上書き entity.override.ts はドメインの生成器の側(scripts/structure/domain/domain/declarationOf.mjs の profileOverrideOf、D376)。
 // 宣言と同じく TypeScript の構文木で字面を読み、実行しない。形:
 //   import type { RoleOverride } from "../types";
 //   export const override: RoleOverride = { hasProfile: true };
 // 不在と空（空白とコメントだけ）は上書きなし（下の Tier が親の上書きを空にしてよい）。
-// 書けるキーは宣言(user の coreRoleDefinitions / roleDefinitions・userProfile の profileDefinitions の overrideOf)。
-// core ロールの enabled・表の形を変える fields は宣言に無いので書けない。上書きの正: src/domains/core/user/README.md
+// 書けるキーは宣言(user の coreRoleDefinitions / roleDefinitions の overrideOf)。
+// core ロールの enabled は宣言に無いので書けない。上書きの正: src/domains/core/user/README.md
 
 import fs from "fs";
 import path from "path";
@@ -15,24 +16,15 @@ import { overrideKeysOf } from "../../../src/lib/districtMap/node.mjs";
 import { isBlankSource } from "../extensions/overrides.mjs";
 
 const isString = (value) => typeof value === "string";
-const isStringArray = (value) => Array.isArray(value) && value.every(isString);
 
-// 書いてよい鍵は宣言から読む(user / userProfile の extensionPoints.ts の overrides の点)。ここは鍵ごとの値の検査だけを持つ
+// 書いてよい鍵は宣言から読む(user の extensionPoints.ts の overrides の点)。ここは鍵ごとの値の検査だけを持つ
 const VALUE_CHECKS = {
   label: { check: (value) => isString(value) && value.length > 0, expected: "空でない文字列" },
   hasProfile: { check: (value) => typeof value === "boolean", expected: "true か false" },
   enabled: { check: (value) => typeof value === "boolean", expected: "true か false" },
-  tags: {
-    check: (value) => typeof value === "object" && value !== null && !Array.isArray(value) && Object.values(value).every(isStringArray),
-    expected: "{ タグ名: [項目名, ...] }",
-  },
-  searchFields: { check: isStringArray, expected: "文字列の配列" },
-  // 中身は checks の auditIssues が上書き後の値で見る
-  audit: { check: (value) => typeof value === "object" && value !== null && !Array.isArray(value), expected: "{ targetType, actionPrefix, ... }" },
 };
 
 const USER_DECLARATION = "src/domains/core/user/extensionPoints.ts";
-const PROFILE_DECLARATION = "src/domains/core/userProfile/extensionPoints.ts";
 
 /**
  * 宣言の鍵 → { 鍵: 値の検査 }。値の検査の無い鍵を宣言が開けたら止める(検査されない値を通さない)
@@ -107,9 +99,6 @@ function readOverrideOf(dir, jsonName, keys) {
  */
 export const readRoleOverride = ({ dir, fileName, isCore }) =>
   readOverrideOf(dir, fileName, keysOf(USER_DECLARATION, isCore ? "coreRoleDefinitions" : "roleDefinitions"));
-
-/** @returns {{ override: object, problems: string[] }} jsonName = user.profile.json など */
-export const readProfileOverride = (profilesDir, jsonName) => readOverrideOf(profilesDir, jsonName, keysOf(PROFILE_DECLARATION, "profileDefinitions"));
 
 /** 検査の後で読む所（一覧の書き出し・操作コマンド）: 問題があれば例外にして上書きを返す */
 export function requireOverride({ override, problems }) {

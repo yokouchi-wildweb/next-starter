@@ -38,8 +38,8 @@ test("通る: fork の今の上書きの形(core ロール・ロール・プロ�
     "src/domains/core/user/coreRoles/user.role.override.ts": 'import type { CoreRoleOverride } from "../types";\n\nexport const override: CoreRoleOverride = { hasProfile: true };\n',
     "src/domains/core/user/roles/editor.role.json": "{}\n",
     "src/domains/core/user/roles/editor.role.override.ts": "export const override = { enabled: false };\n",
-    "src/domains/core/userProfile/profiles/user.profile.json": "{}\n",
-    "src/domains/core/userProfile/profiles/user.profile.override.ts": 'export const override = { searchFields: ["nick"] };\n',
+    "src/domains/core/userProfile/entities/userProfile/entity.json": ENTITY,
+    "src/domains/core/userProfile/entities/userProfile/entity.override.ts": 'export const entityOverride = { searchFields: ["nick"], tags: { selfEdit: ["nick"] } } satisfies ProfileOverride;\n',
     "src/app/api/cron/wallet-expire-lots/task.ts": "export const cronTask = {};\n",
     "src/app/api/cron/wallet-expire-lots/task.override.ts": 'import type { CronTaskOverride } from "@/lib/cron";\n\nexport const cronOverride: CronTaskOverride = {\n  disabled: true,\n};\n',
     "src/app/api/cron/other/task.ts": "export const cronTask = {};\n",
@@ -68,12 +68,12 @@ test("孤立した .override: 受ける点が無い・点はあるが対象が�
   assert.match(of("src/app/api/cron/gone/task.override.ts"), /隣に上書きの対象 task\.ts が無い/);
 });
 
-test("宣言に無い鍵: core ロールの enabled・プロフィールの fields・cron の未知の鍵・登録の上書きの apiAccess 以外の鍵(pnpm check extensions = build でも止まる)", () => {
+test("宣言に無い鍵: core ロールの enabled・プロフィールの fields と apiAccess・cron の未知の鍵・登録の上書きの apiAccess 以外の鍵(pnpm check extensions = build でも止まる)", () => {
   const problems = problemsOf({
     "src/domains/core/user/coreRoles/user.role.json": "{}\n",
     "src/domains/core/user/coreRoles/user.role.override.ts": "export const override = { enabled: false };\n",
-    "src/domains/core/userProfile/profiles/user.profile.json": "{}\n",
-    "src/domains/core/userProfile/profiles/user.profile.override.ts": "export const override = { fields: [] };\n",
+    "src/domains/core/userProfile/entities/userProfile/entity.json": ENTITY,
+    "src/domains/core/userProfile/entities/userProfile/entity.override.ts": "export const entityOverride = { fields: [], apiAccess: PUBLIC_READ };\n",
     "src/app/api/cron/a/task.ts": "export const cronTask = {};\n",
     "src/app/api/cron/a/task.override.ts": "export const cronOverride = { run: 1 };\n",
     "src/domains/core/user/entities/user/entity.json": ENTITY,
@@ -81,7 +81,8 @@ test("宣言に無い鍵: core ロールの enabled・プロフィールの fiel
   });
   const of = (path) => problems.find((p) => p.startsWith(`${path}:`)) ?? "";
   assert.match(of("src/domains/core/user/coreRoles/user.role.override.ts"), /enabled は上書きできない\(できるのは label・hasProfile/);
-  assert.match(of("src/domains/core/userProfile/profiles/user.profile.override.ts"), /fields は上書きできない/);
+  // プロフィールの登録(D376)の上書きは狭い対象の点 profileRegistrations が受ける: 表の形の fields も汎用の口の apiAccess も書けない
+  assert.match(of("src/domains/core/userProfile/entities/userProfile/entity.override.ts"), /fields・apiAccess は上書きできない\(できるのは tags・searchFields・audit・cache。宣言 src\/domains\/core\/userProfile\/extensionPoints\.ts の profileRegistrations\)/);
   assert.match(of("src/app/api/cron/a/task.override.ts"), /run は上書きできない\(できるのは schedule・disabled/);
   assert.match(of("src/domains/core/user/entities/user/entity.override.ts"), /nope は上書きできない\(できるのは apiAccess・cache。宣言 src\/lib\/domain\/extensionPoints\.ts の entities\)/);
 });

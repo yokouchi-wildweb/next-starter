@@ -400,13 +400,13 @@ roles/
 
 ### fork の上書き
 
-fork は上流の JSON を書き換えず、隣に上書きのファイルを 1 本置く。値を変えるだけで、表の形（fields・relations）は変えられない。
+fork は上流の JSON を書き換えず、隣に上書きのファイルを 1 本置く。値を変えるだけで、表の形（fields・relations）は変えられない。fork が自分のロールのプロフィールを足すときは、`userProfile/entities/<role>Profile/entity.json` を足して pnpm forge（足してよいのは宣言と、生成器がそこと `services/server/<role>ProfileBase.ts` に書く物だけ、点 profileRegistrations）。
 
 | ファイル | 書けるキー |
 |---------|-----------|
 | `user/roles/<id>.role.override.ts`（追加ロール） | `label`・`hasProfile`・`enabled` |
 | `user/coreRoles/<id>.role.override.ts`（core ロール） | `label`・`hasProfile` |
-| `userProfile/profiles/<role>.profile.override.ts` | `tags`・`searchFields`・`audit`（値は丸ごと置き換え） |
+| `userProfile/entities/<role>Profile/entity.override.ts`（プロフィールの登録、`export const entityOverride = { … } satisfies ProfileOverride`） | `tags`・`searchFields`・`audit`・`cache`（値は丸ごと置き換え。`apiAccess` は書けない: 汎用の口は閉じたまま。点 profileRegistrations） |
 
 ```typescript
 // src/domains/core/user/coreRoles/user.role.override.ts
