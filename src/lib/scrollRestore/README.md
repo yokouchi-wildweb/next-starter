@@ -6,15 +6,6 @@
 - Next 16 は戻りのスクロールを持たず、作り直す画面(中身が後から出る)では 0px のまま。ブラウザ自身の復元(`history.scrollRestoration` は auto のまま)が届かない所だけを補う
 - 戻るのは window と、印 `data-scroll-restore` の付いた内側のスクロールの要素。印の無い内側の要素は戻らないだけで壊れない
 
-## API
-
-- 入口 `@/lib/scrollRestore`(1 つだけ):
-  - `<ScrollRestoreRoot />`(`"use client"` の部品、何も描かず子を包まない): root の Provider の束 `src/wiring/AppProviders.tsx` に 1 回だけ置く(上流が置き済み)
-  - `SCROLL_RESTORE_ATTR` = `"data-scroll-restore"`: 内側のスクロールの要素に付ける印の属性(値 = 名前。同じ名前が並べば文書の順で分ける)
-  - `currentHistoryEntryKey()`: 今の履歴の項目の鍵(`navigation.currentEntry.key`、Navigation API の無い環境は URL。server は null)
-  - `isHistoryTraversal()`: 今の項目に戻る・進むで入ったか(リンク・push・replace・最初の読み込みは false)。戻る時だけデータを使い回す呼び手が使う(D160)
-  - 設定 `scrollRestoreConfig`(と `scrollRestoreConfigDef`)・型 `ScrollRestoreConfig` / `ScrollRestoreOverride`
-
 ## Usage
 
 ```tsx
@@ -24,6 +15,15 @@
 
 - 上流の印: 管理の本文の箱(`src/app/admin/(protected)/_layout/ResizableArea.tsx` の `admin-main`)と tableSuite の表の箱(`DataTable`・`EditableGridTable` の `table`、印刷の表は無し)
 - tableSuite は lib の依存を足さず、属性の名前(`data-scroll-restore`)で結ぶ
+
+## API
+
+- 入口 `@/lib/scrollRestore`(1 つだけ):
+  - `<ScrollRestoreRoot />`(`"use client"` の部品、何も描かず子を包まない): root の Provider の束 `src/wiring/AppProviders.tsx` に 1 回だけ置く(上流が置き済み)
+  - `SCROLL_RESTORE_ATTR` = `"data-scroll-restore"`: 内側のスクロールの要素に付ける印の属性(値 = 名前。同じ名前が並べば文書の順で分ける)
+  - `currentHistoryEntryKey()`: 今の履歴の項目の鍵(`navigation.currentEntry.key`、Navigation API の無い環境は URL。server は null)
+  - `isHistoryTraversal()`: 今の項目に戻る・進むで入ったか(リンク・push・replace・最初の読み込みは false)。戻る時だけデータを使い回す呼び手が使う(D160)
+  - 設定 `scrollRestoreConfig`(と `scrollRestoreConfigDef`)・型 `ScrollRestoreConfig` / `ScrollRestoreOverride`
 
 ## Extension
 
