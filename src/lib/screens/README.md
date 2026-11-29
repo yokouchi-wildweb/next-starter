@@ -344,18 +344,28 @@ export { WalletBalanceScreen as default, generateMetadata } from "./_screen/Wall
 
 ## Internals
 
-### Cache Components とこのリポ（D152）
+### Cache Components とこのリポ
 
-このリポは `cacheComponents: true`（`next.config.core.ts`）で動く。Next の公式の説明は 4 つの仕組みを持ち、このリポは 3 つを使い、1 つ（離れた画面の保ち）だけを使わない。
+このリポは `cacheComponents: true`（`next.config.core.ts`）で動く。Next の公式の説明は 4 つの仕組みを持ち、このリポは 3 つを使い、1 つ（離れた画面の保ち）だけを使わない（議会 20261103-144009-cache-components-adoption の結論）。
 
 - `use cache`（使う）: 関数・部品・ページの返り値を指令 1 つで覚える。このリポでは読みの持ち主の宣言から作る共有の読み（`createCrudService` の `cached`、`src/lib/crud` の README）と lib の中の `"use cache: remote"` だけが使う。参照: `node_modules/next/dist/docs/01-app/01-getting-started/08-caching.md`
 - 既定は都度読む（使う）: `use cache` の無い読みは要求のたびに走る。画面の読み（loader）は `createScreen` の境界（Suspense）の内側で待つ。参照: 同じ文書の Streaming uncached data
 - 静的な殻（PPR、使う）: 境界の外は先に描いた殻として配られ、境界の中は要求の時に流れ込む。待つ間は `ScreenWait`（範囲の守りは `<Guard>`）。参照: `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/cacheComponents.md`
 - Activity による移動（離れた画面の保ちだけ使わない）: Next は離れた画面を外さず React の `<Activity>` で隠し、state と DOM を残す（最大 3 画面）。参照: `node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md`
-  - 使わない理由: 戻った画面に前の state・ref が残り、effect は走り直すので、訪れるたびの初期化（取得の印、開いたままの一覧、一度だけの合図）が崩れる。部品ごとに「戻す・残す」を書き分ける形は書き漏れが残る（注文 20261126-141109 の件、D137・D151）
-  - 代わり: `createScreen` と `FrameParts` の項目の外側の包み `src/app/_layout/LeaveRemount` が、隠れる時に中身を外し、表に出る時に作り直す。Next の移動（router の cache・隠す仕組み）はそのまま
-  - 戻った時の続き: サーバー・URL・データのキャッシュ・sessionStorage に置く（上流は残す口を作らない、D151）。スクロールの位置は `src/lib/scrollRestore`、無限の一覧の読み込み済みの行は `useInfiniteScrollQuery` が戻る・進むの時だけ使い回す（D157〜D160）
-  - `useRouter().bfcacheId` の鍵・id の鍵は足さない（D141・D145）
+
+使わない背景と理由:
+
+- 実際の障害: 派生リポの本番で、ログアウトしてログインし直した後に前の利用者の状態が画面に残った。戻った画面には前の state・ref が残り、effect は走り直すので、訪れるたびの初期化（取得の印、開いたままの一覧、一度だけの合図）が崩れる（注文 20261126-141109-activity-state-carryover-root-fix）
+- 部品ごとの判断に頼る脆さ: 「戻った時に戻す・残す」を部品ごとに書き分け、lint や戻しの印で守る形を一度入れたが、書き漏れは検査で止められず、新しい部品のたびに同じ判断が要る（その仕組みは緊急の直しの notice 20261129-103604-cc-leave-hotfix-2 で消した）
+- Web の主なフレームワークの既定は離れたら作り直す: React Router / Remix・TanStack Router・Vue Router と Nuxt・SvelteKit・Angular・Astro・Solid は既定で作り直し、残すのは明示の口（KeepAlive・snapshot・RouteReuseStrategy など）だけ。既定で残すのは Ionic と各アプリの画面の積み（Flutter・iOS・Android・React Navigation）（議会の研究 cc-r12-route-retention-frameworks）
+- 全 fork が乗る前提: Next は次の大きな版で cacheComponents を全部のアプリで有効にし設定の口を消す（上の cacheComponents の文書）。設定で保ちを切る道は無いので、上流の作り手の中で作り直す形にし、全 fork が同じ形に乗る
+- 測りの事実: 作り直しの包みの後、動く画面で戻ると画面は作り直され、無限の一覧は取り直しの要求 0 で行と位置が戻った（注文 114・119・121 の確かめ: 60 行・scrollY 2000 → 別の画面 → 戻る/進む で要求 0・行 60・0.1 秒で 2000）
+
+代わりの形:
+
+- `createScreen` と `FrameParts` の項目の外側の包み `src/app/_layout/LeaveRemount` が、隠れる時に中身を外し、表に出る時に作り直す。Next の移動（router の cache・隠す仕組み）はそのまま
+- 戻った時の続きはサーバー・URL・データのキャッシュ・sessionStorage に置く（上流は残す口を作らない）。スクロールの位置は `src/lib/scrollRestore`、無限の一覧の読み込み済みの行は `useInfiniteScrollQuery` が戻る・進むの時だけ使い回す
+- `useRouter().bfcacheId` の鍵・画面の id の鍵は足さない（包みが作り直すので要らない）
 
 ### 仕組みによる保護（`pnpm test scripts/structure/routes/screens.test.mjs`）
 
