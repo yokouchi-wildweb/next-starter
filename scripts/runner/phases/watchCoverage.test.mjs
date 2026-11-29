@@ -52,7 +52,7 @@ const READS = {
   registry: { entries: ["scripts/structure/registry/check.mjs"], data: ["src/domains/**", "src/registry/*.ts", "src/**/*.{ts,tsx,mts}"] },
   role: {
     entries: ["scripts/structure/role/check.mjs"],
-    data: ["src/domains/core/user/roles/*", "src/domains/core/user/coreRoles/*", "src/domains/core/userProfile/profiles/*", "src/domains/core/user/extensions/roles.ts", "src/**/plugs/formInputs/*.ts"],
+    data: ["src/domains/core/user/roles/*", "src/domains/core/user/coreRoles/*", "src/domains/core/userProfile/entities/*/entity.json", "src/domains/core/user/extensions/roles.ts", "src/**/plugs/formInputs/*.ts"],
   },
   // ルート地図: src/app のページ・Screen・loader・guard と地図そのもの
   lockfile: { entries: ["scripts/structure/lockfile/generate.mjs"], data: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"] },

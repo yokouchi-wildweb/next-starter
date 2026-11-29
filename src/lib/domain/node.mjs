@@ -10,5 +10,15 @@ export * from "./fields/formInputs.mjs";
 export * from "./fields/presenterFor.mjs";
 export * from "./relations/relationOptions.mjs";
 export { junctionColumnsOf, junctionLinksOf, registrationTableName } from "./junction/links.mjs";
+export {
+  PROFILE_DOMAIN,
+  PROFILE_KEY,
+  PROFILE_USER_LINK,
+  isProfileDeclaration,
+  profileRegistrationOf,
+  profileRoleOf,
+  profileSingularOf,
+  profileTableOf,
+} from "./profile/profileDeclaration.mjs";
 export * from "./declarations.mjs";
 export { nodeDomainSource } from "./definition/nodeDomainSource.mjs";

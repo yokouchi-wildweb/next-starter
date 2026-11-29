@@ -4,7 +4,7 @@
 // 規則の正: src/domains/core/userProfile/README.md「リレーション設定」
 
 import { columnFunction } from "../../../../src/lib/domain/node.mjs";
-import { RELATION_FORM_INPUTS } from "../../domain/spec/domainJson.mjs";
+import { RELATION_FORM_INPUTS } from "../spec/domainJson.mjs";
 
 const RELATION_TYPES = new Set(["belongsTo", "belongsToMany"]);
 const ON_DELETE = new Set(["CASCADE", "RESTRICT", "SET_NULL"]);
@@ -26,7 +26,7 @@ export function profileRelationIssues(profile, registeredInputs = new Set()) {
     if (typeof relation.fieldName !== "string" || relation.fieldName.length === 0) {
       issues.push(`${where}: fieldName（外部キーの名前。例: ${relation.domain ?? "x"}_id）を書いてください`);
     }
-    // 外部キーの列は uuid の列関数の型だけ（生成器 generateProfileDrizzle.mjs と同じ判定。ほかは text 列になり Zod の uuid とずれる）
+    // 外部キーの列は uuid の列関数の型だけ（生成器 render/entities/profile/drizzle.mjs と同じ判定。ほかは text 列になり Zod の uuid とずれる）
     if (relation.fieldType !== undefined && columnFunction(relation.fieldType) !== "uuid") {
       issues.push(`${where}: fieldType ${JSON.stringify(relation.fieldType)} は使えません（省略か "uuid"。プロフィールの外部キーの検証は uuid 固定です）`);
     }

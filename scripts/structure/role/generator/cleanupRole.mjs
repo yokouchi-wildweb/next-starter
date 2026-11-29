@@ -37,7 +37,7 @@ export function cleanupRole(roleId, options = {}) {
     results.profile = cleanupProfile(roleId, { deleteEntity, updateHasProfile, silent: true });
 
     if (!silent) {
-      if (results.profile.generatedFolder) log("  ✓ entities/profiles/ のフォルダを削除");
+      if (results.profile.generatedFolder) log("  ✓ プロフィールの登録を削除");
     }
   }
 

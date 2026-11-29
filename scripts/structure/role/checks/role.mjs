@@ -1,4 +1,4 @@
-// 検査: ロール設定（<id>.role.json）の形と、プロフィール設定（<id>.profile.json）との対応。
+// 検査: ロール設定（<id>.role.json）の形と、プロフィールの登録（userProfile/entities/<id>Profile/entity.json、D376）との対応。
 // 生成器は JSON を読むだけで、ID の形・ファイル名・category・hasProfile を誰も確かめていなかった（対話の質問の中にだけあった）。
 // ファイル名がずれると user/extensions/roles.ts の import が壊れ、hasProfile とプロフィール設定がずれると黙って生成を飛ばすので止める。
 // 規則の正: src/domains/core/user/README.md（ロール設定）、src/domains/core/userProfile/README.md（プロフィール設定）
@@ -29,7 +29,7 @@ export function roleFolderIssues({ coreFileNames, addedFileNames }) {
 
 /**
  * @param {{ fileName: string, role: object, profileExists: boolean }} input
- *   fileName = ロール設定のファイル名、profileExists = <id>.profile.json があるか
+ *   fileName = ロール設定のファイル名、profileExists = プロフィールの登録があるか
  * @returns {string[]} 問題（空なら無し）
  */
 export function roleIssues({ fileName, role, profileExists }) {
@@ -47,7 +47,7 @@ export function roleIssues({ fileName, role, profileExists }) {
   if (typeof role.hasProfile !== "boolean") {
     issues.push(`hasProfile は true か false で書いてください（今: ${JSON.stringify(role.hasProfile)}）`);
   } else if (role.hasProfile && !profileExists) {
-    issues.push(`hasProfile: true ですがプロフィール設定 ${id}.profile.json がありません（作るか hasProfile を false に）`);
+    issues.push(`hasProfile: true ですがプロフィールの登録 src/domains/core/userProfile/entities/${id}Profile/entity.json がありません（作るか hasProfile を false に）`);
   }
   return issues;
 }
@@ -58,7 +58,7 @@ export function roleIssues({ fileName, role, profileExists }) {
  */
 export function roleWarnings({ role, profileExists }) {
   if (role?.hasProfile === false && profileExists) {
-    return [`hasProfile: false ですがプロフィール設定 ${role.id}.profile.json があります（生成し直さず、今ある生成物は残します。使うなら hasProfile を true に、使わないなら pnpm generate role -- --delete-profile で消す）`];
+    return [`hasProfile: false ですがプロフィールの登録 entities/${role.id}Profile/ があります（表は作ります。使うなら hasProfile を true に、使わないなら pnpm generate role -- --delete-profile で消す）`];
   }
   return [];
 }

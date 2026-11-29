@@ -7,7 +7,7 @@
 
 import { authConfig } from "@/domains/auth/config";
 import { profileConfigs } from "@/domains/core/userProfile/extensions/profileConfigs";
-import type { ProfileConfig } from "@/domains/core/userProfile/profiles";
+import type { ProfileConfig } from "@/domains/core/userProfile/types";
 
 const allowedRoles = authConfig.signup.allowedRoles;
 

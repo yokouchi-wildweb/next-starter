@@ -1,10 +1,11 @@
 // scripts/structure/role/generator/cleanupProfile.mjs
-// プロフィールの生成フォルダを消し、一覧を作り直す
+// プロフィールの登録(D376、宣言と表の一式・サービスの土台)を消し、一覧を作り直す
 
 import fs from "fs";
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
 import { overrideFileName, readRoleOverride, requireOverride, writeRoleOverrideKey } from "../overrides.mjs";
+import { findProfileRegistration } from "../profileRegistrations.mjs";
 import { findRoleFile, parentOwns } from "../rolePaths.mjs";
 import { writeProfileLists } from "./writeLists.mjs";
 
@@ -12,20 +13,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "../../../..");
 
 /**
- * entities/profiles/{roleId}/ フォルダを削除
+ * プロフィールの登録を消す: 登録のフォルダ entities/<ロール ID>Profile/(宣言 entity.json と表の一式)とサービスの土台 services/server/<登録名>Base.ts。
+ * 消すのはロール・プロフィールを消す命令だけ(pnpm generate role の作り直しは宣言を消さない)
  */
 function cleanupGeneratedFolder(roleId) {
-  const folderPath = path.join(
-    ROOT_DIR,
-    "src/domains/core/userProfile/entities/profiles",
-    roleId
-  );
-
-  if (fs.existsSync(folderPath)) {
-    fs.rmSync(folderPath, { recursive: true });
-    return true;
-  }
-  return false;
+  const found = findProfileRegistration(roleId);
+  if (!found) return false;
+  fs.rmSync(found.dir, { recursive: true });
+  const base = path.join(ROOT_DIR, "src/domains/core/userProfile/services/server", `${found.registration}Base.ts`);
+  if (fs.existsSync(base)) fs.rmSync(base);
+  return true;
 }
 
 /**
@@ -67,7 +64,7 @@ function updateRoleHasProfile(roleId) {
  * プロフィール関連のレジストリエントリをクリーンアップ
  * @param {string} roleId - ロールID
  * @param {Object} options - オプション
- * @param {boolean} options.deleteEntity - 生成フォルダも削除するか（デフォルト: true）
+ * @param {boolean} options.deleteEntity - プロフィールの登録(宣言ごと)も削除するか（デフォルト: true）
  * @param {boolean} options.updateHasProfile - hasProfile を false に更新するか（デフォルト: true）
  * @param {boolean} options.silent - ログ出力を抑制するか（デフォルト: false）
  */
@@ -85,11 +82,11 @@ export function cleanupProfile(roleId, options = {}) {
     roleHasProfile: updateHasProfile ? updateRoleHasProfile(roleId) : false,
   };
 
-  // 一覧は生成フォルダのあるプロフィールだけを並べる
+  // 一覧はプロフィールの登録から作り直す
   writeProfileLists();
 
   if (!silent) {
-    if (results.generatedFolder) log("  ✓ entities/profiles/ のフォルダを削除");
+    if (results.generatedFolder) log("  ✓ プロフィールの登録(entities/<ロール ID>Profile/ とサービスの土台)を削除");
     if (results.roleHasProfile) log("  ✓ ロール設定の hasProfile を false に更新");
 
     const anyModified = Object.values(results).some(Boolean);

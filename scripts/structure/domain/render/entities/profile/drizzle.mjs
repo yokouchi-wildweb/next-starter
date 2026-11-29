@@ -1,19 +1,9 @@
-// scripts/structure/role/generator/generateProfileDrizzle.mjs
-// entities/profiles/{roleId}/drizzle.ts の生成
+// scripts/structure/domain/render/entities/profile/drizzle.mjs
+// プロフィールの登録(D376)の entities/<ロール ID>Profile/drizzle.ts の本文
 
-import fs from "fs";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
-import { toCamelCase, toPascalCase, toSnakeCase } from "../../../../src/lib/stringCase/index.mjs";
-import { columnFunction, columnOptionsLiteral, fieldTypeSpec, isArrayFieldType } from "../../../../src/lib/domain/node.mjs";
+import { toCamelCase, toPascalCase, toSnakeCase } from "../../../../../../src/lib/stringCase/index.mjs";
+import { columnFunction, columnOptionsLiteral, fieldTypeSpec, isArrayFieldType, PROFILE_USER_LINK, profileTableOf } from "../../../../../../src/lib/domain/node.mjs";
 import { profileFileHeader } from "./header.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, "../../../..");
-const GENERATED_DIR = path.join(
-  ROOT_DIR,
-  "src/domains/core/userProfile/entities/profiles"
-);
 
 /**
  * 値をフォーマット（文字列は引用符で囲む）
@@ -42,7 +32,9 @@ function buildOnDeleteOption(behavior) {
  * fieldType から Drizzle のカラム型を生成
  */
 function getDrizzleColumnType(field) {
-  const { name, fieldType, defaultValue, nullable } = field;
+  const { name, fieldType, defaultValue } = field;
+  // NULL を許す列は宣言の列の形 column.notNull: false(entity.json の項目の鍵 column、src/lib/domain の COLUMN_KEYS)
+  const nullable = field.column?.notNull === false;
   const columnName = toSnakeCase(name);
   const camelName = toCamelCase(name);
 
@@ -56,7 +48,7 @@ function getDrizzleColumnType(field) {
   const options = columnOptionsLiteral(fieldType);
   if (typeFn === "boolean") {
     // Boolean型はデフォルトで notNull + default(false)
-    // NULLを許容したい場合のみ nullable: true を明示的に指定
+    // NULLを許容したい場合のみ column.notNull: false を明示的に指定
     columnDef = `boolean("${columnName}")`;
     if (nullable) {
       // 明示的にNULLを許容する場合
@@ -157,23 +149,14 @@ export function assertNoProfileJunction(relations) {
   if ((relations || []).some((r) => r.relationType === "belongsToMany")) throw new Error(PROFILE_JUNCTION_STOP);
 }
 
-/** ロールのプロフィールの SQL の表の名前(<ロール ID の snake>_profiles)。cache の生成器も表 → 登録を引くのに読む */
-export const profileTableName = (roleId) => `${toSnakeCase(roleId)}_profiles`;
-
-/** ロールのプロフィールの登録名(createCrudService の registration、D127。登録表の行は持たない) */
-export const profileRegistrationName = (roleId) => `${roleId}Profile`;
-
-/** プロフィール設定(<ロール ID>.profile.json)の置き場(リポの根からの相対) */
-export const PROFILES_DIR_REL = "src/domains/core/userProfile/profiles";
-
 /**
- * entities/profiles/{roleId}/drizzle.ts を生成
+ * entities/<ロール ID>Profile/drizzle.ts を生成
  */
-export function generateProfileDrizzle(roleConfig, profileConfig) {
+export function renderProfileDrizzle(roleConfig, profileConfig) {
   const roleId = roleConfig.id;
   const rolePascal = toPascalCase(roleId);
   const tableVar = `${rolePascal}ProfileTable`;
-  const tableName = profileTableName(roleId);
+  const tableName = profileTableOf(roleId);
 
   const { lines: fieldLines, imports } = generateFieldDefinitions(profileConfig.fields);
 
@@ -214,12 +197,10 @@ ${belongsTo.lines.join("\n")}\n`
 
   // 中間テーブルブロック
 
-  const content = `${profileFileHeader(roleId)}
-// src/domains/core/userProfile/entities/profiles/${roleId}/drizzle.ts
+  const content = `${profileFileHeader(roleId, "drizzle")}
 // ${roleConfig.label}（${roleId}）ロール用のプロフィールテーブル
 //
-// 元情報: src/domains/core/userProfile/profiles/${roleId}.profile.json
-// このファイルは pnpm generate role によって自動生成されました
+// 元情報: src/domains/core/userProfile/entities/${roleId}Profile/entity.json
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { ${Array.from(imports).join(", ")}, pgTable } from "drizzle-orm/pg-core";${relationImportBlock}
@@ -227,7 +208,7 @@ import { ${Array.from(imports).join(", ")}, pgTable } from "drizzle-orm/pg-core"
 /**
  * ${roleConfig.label}プロフィールテーブル
  *
- * @source ${roleId}.profile.json
+ * @source entities/${roleId}Profile/entity.json
  */
 export const ${tableVar} = pgTable("${tableName}", {
   // ==========================================================================
@@ -236,14 +217,14 @@ export const ${tableVar} = pgTable("${tableName}", {
   /** 主キー */
   id: uuid("id").primaryKey().defaultRandom(),
   /** UserTable.id への外部キー（1:1、unique制約で担保） */
-  userId: uuid("user_id")
+  ${PROFILE_USER_LINK.property}: uuid("${PROFILE_USER_LINK.column}")
     .notNull()
     .unique()
-    .references(() => UserTable.id, { onDelete: "cascade" }),
+    .references(() => UserTable.id, { onDelete: "${PROFILE_USER_LINK.onDelete.toLowerCase()}" }),
 ${belongsToBlock}
   // ==========================================================================
   // プロフィールフィールド
-  // @source ${roleId}.profile.json
+  // @source entities/${roleId}Profile/entity.json
   // ==========================================================================
 ${fieldLines.join("\n")}
 
@@ -261,12 +242,5 @@ export type ${rolePascal}Profile = typeof ${tableVar}.$inferSelect;
 export type ${rolePascal}ProfileInsert = typeof ${tableVar}.$inferInsert;
 `;
 
-  // entities/profiles/{roleId}/ フォルダを作成
-  const roleDir = path.join(GENERATED_DIR, roleId);
-  if (!fs.existsSync(roleDir)) {
-    fs.mkdirSync(roleDir, { recursive: true });
-  }
-
-  const filePath = path.join(roleDir, "drizzle.ts");
-  fs.writeFileSync(filePath, content);
+  return content;
 }

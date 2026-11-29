@@ -54,7 +54,7 @@ test("生成: 表の入口・ドメイン設定", () => {
     "src/domains/core/wallet/entities/drizzle.ts": 'export const A = pgTable("wallets", {});\n',
     "src/domains/core/wallet/entities/lots.ts": 'export const B = pgTable("wallet_lots", {});\n',
     "src/domains/core/wallet/types.ts": "export type X = 1;\n",
-    "src/domains/core/userProfile/entities/profiles/user/drizzle.ts": 'export const C = pgTable("user_profiles", {});\n',
+    "src/domains/core/userProfile/entities/userProfile/drizzle.ts": 'export const C = pgTable("user_profiles", {});\n',
     "src/domains/sample/entities/drizzle.ts": 'export const D = pgTable("samples", {});\n',
     ...declared("src/domains/core/chatRoom", '{ "label": "チャット", "plural": "chat_rooms", "addToAdminDataMenu": false }'),
     ...declared("src/domains/sample", '{ "label": "サンプル", "plural": "samples", "addToAdminDataMenu": true }'),
@@ -68,7 +68,7 @@ test("生成: 表の入口・ドメイン設定", () => {
   assert.deepEqual(
     schema.split("\n").filter((l) => l.startsWith("export *")),
     [
-      'export * from "@/domains/core/userProfile/entities/profiles/user/drizzle";',
+      'export * from "@/domains/core/userProfile/entities/userProfile/drizzle";',
       'export * from "@/domains/core/wallet/entities/drizzle";',
       'export * from "@/domains/core/wallet/entities/lots";',
       'export * from "@/domains/sample/entities/drizzle";',

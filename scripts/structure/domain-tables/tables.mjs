@@ -11,12 +11,14 @@ import { pathToFileURL } from "node:url";
 import { is } from "drizzle-orm";
 import { PgTable, getTableConfig } from "drizzle-orm/pg-core";
 
-import { nodeDomainSource, readDomains } from "../../../src/lib/domain/node.mjs";
+import { isProfileDeclaration, nodeDomainSource, profileRoleOf, readDomains } from "../../../src/lib/domain/node.mjs";
 import { readDistrictMapAt } from "../../../src/lib/districtMap/node.mjs";
 import { toSnakeCase } from "../../../src/lib/stringCase/index.mjs";
 import { createDomainContext } from "../domain/domain/context.mjs";
 import { createWorkspace } from "../domain/domain/workspace.mjs";
 import { renderDrizzleEntity } from "../domain/render/entities/drizzle/index.mjs";
+import { renderProfileDrizzle } from "../domain/render/entities/profile/drizzle.mjs";
+import { profileConfigOf } from "../domain/render/entities/profile/index.mjs";
 
 /**
  * @typedef {{ domain: string, registration: string, dir: string, domainDir: string, config: Record<string, unknown>, table: string, problems: string[] }} RegistrationToMatch
@@ -101,7 +103,11 @@ export async function renderExpected(repoRoot, registration, tempDir) {
   // hiddenColumns は表の事実でない(サービスの戻り値で null に置く TS のプロパティ名の一覧)。手で持つ登録はプロパティ名が宣言の項目名と違ってよいので、照らしの表には渡さない
   const { hiddenColumns: _hidden, ...config } = registration.config;
   const ctx = createDomainContext(workspace, registration.registration, { config });
-  const text = renderDrizzleEntity(ctx, workspace).replace(/from "([^"]+)"/g, (_, specifier) => `from "${resolveSpecifier(repoRoot, specifier)}"`);
+  // ロールごとのプロフィールの登録(鍵 profile、D376)は生成器のプロフィールの表(ユーザーとの結び user_id を鍵から作る)で組む
+  const rendered = isProfileDeclaration(config)
+    ? renderProfileDrizzle({ id: profileRoleOf(config), label: config.label ?? registration.registration }, profileConfigOf(config))
+    : renderDrizzleEntity(ctx, workspace);
+  const text = rendered.replace(/from "([^"]+)"/g, (_, specifier) => `from "${resolveSpecifier(repoRoot, specifier)}"`);
   // 1 回ごとに別の名前(import は同じ URL を読み直さない。同じ登録を組み直す起こす道具が続けて呼ぶ)
   const file = path.join(tempDir, `${registration.domain}.${registration.registration}.${++renderCount}.ts`);
   fs.writeFileSync(file, text);

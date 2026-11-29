@@ -8,7 +8,7 @@ import type { FieldValues, UseFormReturn } from "react-hook-form";
 import { Block } from "@/components/Layout/Block";
 import { FieldRenderer, type FieldRendererProps, type InsertFieldsMap, useRelationOptions } from "@/lib/formSuite";
 import { toCamelCase } from "@/lib/stringCase/index.mjs";
-import type { ProfileConfig } from "../../profiles";
+import type { ProfileConfig } from "../../types";
 import { getFieldConfigsForFormAsArray } from "../../utils";
 
 export type RoleProfileFieldsProps<TFieldValues extends FieldValues> = {
@@ -40,10 +40,9 @@ export type RoleProfileFieldsProps<TFieldValues extends FieldValues> = {
  *
  * @example
  * // 登録画面（registration タグのフィールドのみ）
- * import userProfile from ".../profiles/user.profile.json";
- * import contributorProfile from ".../profiles/contributor.profile.json";
+ * import { profileConfigs } from "@/domains/core/userProfile/extensions/profileConfigs";
  *
- * const profiles = { user: userProfile, contributor: contributorProfile };
+ * const profiles = { contributor: profileConfigs.contributor };
  *
  * <RoleProfileFields
  *   methods={methods}

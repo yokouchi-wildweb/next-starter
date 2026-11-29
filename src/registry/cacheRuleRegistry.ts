@@ -20,6 +20,7 @@ export const cacheRuleRegistry: CacheRuleTable = {
     "batchJob": "batchJob",
     "batchJobItem": "batchJob",
     "chatRoom": "chatRoom",
+    "contributorProfile": "userProfile",
     "coupon": "coupon",
     "couponAttributionReward": "couponAttributionReward",
     "couponHistory": "couponHistory",

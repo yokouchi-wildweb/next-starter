@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { profileSchemas } from "@/domains/core/userProfile/extensions/profileSchemas";
-import type { ProfileConfig } from "../profiles";
+import type { ProfileConfig } from "../types";
 
 /**
  * ロールに対応するプロフィールスキーマを取得

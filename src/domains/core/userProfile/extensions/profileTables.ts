@@ -3,7 +3,7 @@
 
 import type { PgTable } from "drizzle-orm/pg-core";
 
-import { ContributorProfileTable } from "@/domains/core/userProfile/entities/profiles/contributor/drizzle";
+import { ContributorProfileTable } from "@/domains/core/userProfile/entities/contributorProfile/drizzle";
 
 export const profileTables: Record<string, PgTable & Record<string, any>> = {
   contributor: ContributorProfileTable,

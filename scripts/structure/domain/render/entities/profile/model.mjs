@@ -1,19 +1,9 @@
-// scripts/structure/role/generator/generateProfileModel.mjs
-// entities/profiles/{roleId}/model.ts の生成
+// scripts/structure/domain/render/entities/profile/model.mjs
+// プロフィールの登録(D376)の entities/<ロール ID>Profile/model.ts の本文
 
-import fs from "fs";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
-import { toCamelCase, toPascalCase } from "../../../../src/lib/stringCase/index.mjs";
-import { isEnumFieldType, tsType } from "../../../../src/lib/domain/node.mjs";
+import { toCamelCase, toPascalCase } from "../../../../../../src/lib/stringCase/index.mjs";
+import { isEnumFieldType, tsType } from "../../../../../../src/lib/domain/node.mjs";
 import { profileFileHeader } from "./header.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, "../../../..");
-const GENERATED_DIR = path.join(
-  ROOT_DIR,
-  "src/domains/core/userProfile/entities/profiles"
-);
 
 // 型 → TS の型は型の表（src/lib/domain/fields/fieldTypes.mjs）
 const mapTsType = (fieldType) => tsType(fieldType);
@@ -29,9 +19,9 @@ function addField(lines, name, type, required) {
 }
 
 /**
- * entities/profiles/{roleId}/model.ts を生成
+ * entities/<ロール ID>Profile/model.ts を生成
  */
-export function generateProfileModel(roleConfig, profileConfig) {
+export function renderProfileModel(roleConfig, profileConfig) {
   const roleId = roleConfig.id;
   const rolePascal = toPascalCase(roleId);
 
@@ -68,12 +58,10 @@ export function generateProfileModel(roleConfig, profileConfig) {
   lines.push("  /** 更新日時 */");
   lines.push("  updatedAt: Date | null;");
 
-  const content = `${profileFileHeader(roleId)}
-// src/domains/core/userProfile/entities/profiles/${roleId}/model.ts
+  const content = `${profileFileHeader(roleId, "model")}
 // ${roleConfig.label}プロフィールのモデル型定義
 //
-// 元情報: src/domains/core/userProfile/profiles/${roleId}.profile.json
-// このファイルは pnpm generate role によって自動生成されました
+// 元情報: src/domains/core/userProfile/entities/${roleId}Profile/entity.json
 
 /**
  * ${roleConfig.label}プロフィールモデル
@@ -83,11 +71,5 @@ ${lines.join("\n")}
 };
 `;
 
-  const roleDir = path.join(GENERATED_DIR, roleId);
-  if (!fs.existsSync(roleDir)) {
-    fs.mkdirSync(roleDir, { recursive: true });
-  }
-
-  const filePath = path.join(roleDir, "model.ts");
-  fs.writeFileSync(filePath, content);
+  return content;
 }

@@ -5,6 +5,7 @@
 // ファイルを開かない(素の JS。地区の地図からも読める)。今の木を node:fs で読む source は ./nodeDomainSource.mjs
 
 import { DOMAIN_DECLARATION_FILE, DOMAIN_KEYS, ENTITIES_DIR, ENTITY_DECLARATION_FILE, ENTITY_FILE_KINDS, ENTITY_KEYS, ENTITY_NESTED_KEYS } from "./declaration.mjs";
+import { isProfileDeclaration } from "../profile/profileDeclaration.mjs";
 
 /** ドメインのフォルダの根(リポジトリ直下からの相対) */
 const DOMAINS_ROOT = "src/domains";
@@ -166,14 +167,16 @@ export function readDomains(source) {
 
 /**
  * ドメインの主の登録: 登録名 = ドメイン名の物(表 1 つのドメインは登録名 = ドメイン名、D335)、無ければ登録がちょうど 1 つの時のそれ。
- * どちらでもなければ null(登録が 0 か、ドメイン名でない登録が複数)
+ * どちらでもなければ null(登録が 0 か、ドメイン名でない登録が複数)。ロールごとのプロフィールの登録(鍵 profile、D376)は主にしない
+ * (ロールごとに 1 つずつ増える登録で、ドメイン userProfile そのものではない。ロール user のプロフィールの登録名 userProfile がドメイン名と同じでも主でない)
  * @param {DomainDeclaration} declaration
  * @returns {DomainRegistration | null}
  */
 export function primaryRegistrationOf(declaration) {
-  const named = declaration.registrations.find((registration) => registration.name === declaration.name);
+  const candidates = declaration.registrations.filter((registration) => !isProfileDeclaration(registration.entity));
+  const named = candidates.find((registration) => registration.name === declaration.name);
   if (named) return named;
-  return declaration.registrations.length === 1 ? declaration.registrations[0] : null;
+  return candidates.length === 1 && declaration.registrations.length === 1 ? candidates[0] : null;
 }
 
 /**

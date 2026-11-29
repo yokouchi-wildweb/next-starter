@@ -8,6 +8,7 @@ import { assertDomainFolderNames } from "../checks/domainFolder.mjs";
 import { applyOutputs } from "./apply.mjs";
 import { reportDryRun, summarizeDryRun } from "./dryRun.mjs";
 import { isHandManaged } from "../spec/categories.mjs";
+import { isProfileDeclaration } from "../../../../src/lib/domain/node.mjs";
 import { configTargets, loadDomainForGenerate, narrowTargets, refreshDistrictMap } from "./generate.mjs";
 import { assertPairs, collectionChildrenOf, involvesPairs, pairSummary, pendingChildrenIn, printPairNotices, resolvePairs } from "./pairs.mjs";
 import { planDomain } from "./plan.mjs";
@@ -39,8 +40,10 @@ export function planGenerateAll(workspace, selectedDomains, manualGenerate, only
   // この実行で書き出す従属(まだディスクに無い)はその後
   const units = domains.flatMap((domain) => {
     const onDisk = workspace.generationUnitsOf(domain);
-    const registrations = [...onDisk.filter((registration) => registration !== domain), ...pendingChildrenIn(pairs, domain)];
-    const own = onDisk.includes(domain) || registrations.length === 0;
+    // ドメイン名と同じ名前の登録が主(ロール user のプロフィールの登録 userProfile は名前が同じでも主でない、D376: 登録名で生成する)
+    const ownName = onDisk.includes(domain) && !isProfileDeclaration(workspace.readRegistrationConfig(domain, domain));
+    const registrations = [...onDisk.filter((registration) => registration !== domain || !ownName), ...pendingChildrenIn(pairs, domain)];
+    const own = ownName || registrations.length === 0;
     return [...(own ? [{ domain, registration: null }] : []), ...registrations.map((registration) => ({ domain, registration }))].map((unit, index) => ({ ...unit, firstUnit: index === 0 }));
   });
   const registrationsOfRun = units.map((unit) => unit.registration ?? unit.domain);

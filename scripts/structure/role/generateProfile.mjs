@@ -1,63 +1,30 @@
 #!/usr/bin/env node
 // scripts/structure/role/generateProfile.mjs
-// 既存のプロフィール設定に対して生成処理のみを実行するスクリプト
+// プロフィールの登録(entities/<roleId>Profile/entity.json、D376)の生成だけを行う: 表の一式とサービスの土台はドメインの生成器
+// (userProfile の全登録を pnpm generate domain と同じ道で)、プロフィールの一覧はロールの生成器
 // 使い方: pnpm generate role -- --profile <roleId> | --all（プロフィールのある全ロール）。既定は対話なし、-i のときだけロールを選ぶ。
-// プロフィール設定が見つからなければ終了コード 1
+// プロフィールの登録が見つからなければ終了コード 1
 
-import fs from "fs";
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
 import inquirer from "inquirer";
 import generate from "./generate.mjs";
 import { failUsage, parseRoleOpsArgs } from "./cliArgs.mjs";
+import { runGenerateAll } from "../domain/pipeline/generateAll.mjs";
+import { createWorkspace } from "../domain/domain/workspace.mjs";
+import { PROFILE_DOMAIN } from "../../../src/lib/domain/node.mjs";
+import { rolesWithProfile } from "./profileRegistrations.mjs";
 import { findRoleFile } from "./rolePaths.mjs";
 
 const USAGE = "pnpm generate role -- --profile <roleId> | --all [-i]";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "../../..");
-const PROFILES_DIR = path.join(ROOT_DIR, "src/domains/core/userProfile/profiles");
 
 const prompt = inquirer.createPromptModule();
 
-/**
- * プロフィール設定が存在するロールを取得
- */
-function getRolesWithProfile() {
-  if (!fs.existsSync(PROFILES_DIR)) {
-    return [];
-  }
-
-  const profileFiles = fs.readdirSync(PROFILES_DIR);
-  const roles = [];
-
-  for (const file of profileFiles) {
-    if (!file.endsWith(".profile.json")) continue;
-
-    const roleId = file.replace(".profile.json", "");
-    const profilePath = path.join(PROFILES_DIR, file);
-    const profileConfig = JSON.parse(fs.readFileSync(profilePath, "utf-8"));
-
-    // ロール設定も確認
-    let roleLabel = roleId;
-    const roleFile = findRoleFile(roleId);
-    const isCore = roleFile?.isCore ?? false;
-
-    if (roleFile) {
-      const roleConfig = JSON.parse(fs.readFileSync(roleFile.filePath, "utf-8"));
-      roleLabel = roleConfig.label || roleId;
-    }
-
-    roles.push({
-      id: roleId,
-      label: roleLabel,
-      isCore,
-      fieldCount: profileConfig.fields?.length || 0,
-    });
-  }
-
-  return roles;
-}
+/** userProfile の登録の表の一式とサービスの土台を書く(ドメインの生成器。登録表・地区の地図も作り直す) */
+const generateProfileTables = () => runGenerateAll(createWorkspace(ROOT_DIR), [PROFILE_DOMAIN], null, null);
 
 /**
  * メイン処理
@@ -67,15 +34,16 @@ export default async function generateProfile(roleIdArg, options = {}) {
   console.log("\n=== プロフィール生成 ===\n");
 
   // プロフィール設定があるロールを取得
-  const roles = getRolesWithProfile();
+  const roles = rolesWithProfile(findRoleFile);
 
   if (roles.length === 0) {
-    console.log("プロフィール設定が見つかりません。先に src/domains/core/userProfile/profiles/<roleId>.profile.json を書き、role.json の hasProfile を true にしてください。");
+    console.log("プロフィールの登録が見つかりません。先に src/domains/core/userProfile/entities/<roleId>Profile/entity.json(鍵 profile)を書き、role.json の hasProfile を true にしてください。");
     process.exitCode = 1;
     return;
   }
 
   if (all) {
+    generateProfileTables();
     for (const role of roles) await generate(role.id, { profileOnly: true });
     console.log(`\n=== プロフィールのある全 ${roles.length} ロールを生成しました ===\n次: pnpm db:push（表が変わったとき）\n`);
     return roles.map((role) => role.id);
@@ -103,13 +71,14 @@ export default async function generateProfile(roleIdArg, options = {}) {
     // 引数で指定された場合、存在確認
     const exists = roles.find((r) => r.id === selectedRoleId);
     if (!exists) {
-      console.log(`エラー: プロフィール設定 "${selectedRoleId}.profile.json" が見つかりません。`);
+      console.log(`エラー: プロフィールの登録 entities/${selectedRoleId}Profile/entity.json が見つかりません。`);
       process.exitCode = 1;
       return;
     }
   }
 
-  // プロフィールのみ生成
+  // プロフィールのみ生成(表の一式 → 一覧)
+  generateProfileTables();
   await generate(selectedRoleId, { profileOnly: true });
 
   console.log("\n=== 次のステップ ===\n");

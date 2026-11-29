@@ -7,11 +7,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { PROFILE_USER_LINK, isProfileDeclaration } from "../../../src/lib/domain/node.mjs";
 import { cacheDeclarationIssues } from "../domain/checks/cacheDeclarations.mjs";
 import { readCacheWorld, readDomainRows } from "../domain/domain/workspace.mjs";
 import { ruleOfDomainRead, ruleOfRegistration } from "../domain/spec/cache.mjs";
 import { tableOfRegistration } from "../registry/serviceRegistry/discover.mjs";
-import { PROFILES_DIR_REL, profileRegistrationName, profileTableName } from "../role/generator/generateProfileDrizzle.mjs";
 
 /** 表の置き場(リポの根からの相対) */
 export const CACHE_RULE_REGISTRY_FILE = "src/registry/cacheRuleRegistry.ts";
@@ -36,12 +36,11 @@ const byKey = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
 /**
  * 検査を通った世界 → 表(登録名 → 決まり、"<ドメイン>.<名>" → 決まり、キャッシュタグを投げる登録、全部の登録 → ドメイン、
- * SQL の表の名前 → 登録(Neon の全部の登録。registered:false の結びの登録も、登録表と同じ読み方 tableOfRegistration。
- * ロールのプロフィールの表も、その登録名 "<ロール ID>Profile" で))
- * @param {ReturnType<typeof readCacheWorld> & { profileRoles?: string[] }} world profileRoles = プロフィール設定のあるロール ID
+ * SQL の表の名前 → 登録(Neon の全部の登録。registered:false の結びの登録・ロールのプロフィールの登録も、登録表と同じ読み方 tableOfRegistration))
+ * @param {ReturnType<typeof readCacheWorld>} world
  * @returns {import("../../../src/lib/cacheTags/types").CacheRuleTable}
  */
-export function buildCacheRuleTable({ declarations, registrationsByDomain, registrationNames, entities = new Map(), profileRoles = [] }) {
+export function buildCacheRuleTable({ declarations, registrationsByDomain, registrationNames, entities = new Map() }) {
   const registrations = {};
   const reads = {};
   for (const { row, registration, cache } of declarations) {
@@ -60,10 +59,9 @@ export function buildCacheRuleTable({ declarations, registrationsByDomain, regis
     [...entities]
       .map(([name, entity]) => [tableOfRegistration(name, entity).table, name])
       .filter(([table]) => table !== null)
-      .concat(profileRoles.map((roleId) => [profileTableName(roleId), profileRegistrationName(roleId)]))
       .sort(byKey),
   );
-  return { registrations: sorted(registrations), reads: sorted(reads), invalidated, owners, tables, cascades: cascadesOf(entities, tables, profileRoles) };
+  return { registrations: sorted(registrations), reads: sorted(reads), invalidated, owners, tables, cascades: cascadesOf(entities, tables) };
 }
 
 /** 親の行の削除・更新で子の行が変わる外部キーの動き(RESTRICT・NO ACTION は子を変えないので足さない) */
@@ -73,13 +71,12 @@ const cascades = (action) => typeof action === "string" && CASCADING_ACTIONS.has
 /**
  * 外部キーの連鎖: 親の登録 → 子の登録(孫まで広げる、名前順。D170)。全部の entity.json の
  * relations の belongsTo(onDelete、前の形 onDeleteCascade: true も)と foreignKeys(onDelete・onUpdate、親は references.table を tables で引く)、
- * ロールのプロフィールの表(users への CASCADE)。自分への参照は足さない
+ * ロールのプロフィールの登録のユーザーとの結び(宣言に書かず鍵 profile から決まる PROFILE_USER_LINK、users への CASCADE)。自分への参照は足さない
  * @param {Map<string, Record<string, any>>} entities
  * @param {Record<string, string>} tables SQL の表の名前 → 登録
- * @param {string[]} profileRoles
  * @returns {Record<string, string[]>}
  */
-export function cascadesOf(entities, tables, profileRoles = []) {
+export function cascadesOf(entities, tables) {
   /** @type {Map<string, Set<string>>} 親 → 直の子 */
   const direct = new Map();
   const add = (parent, child) => {
@@ -95,9 +92,8 @@ export function cascadesOf(entities, tables, profileRoles = []) {
     for (const key of entity.foreignKeys ?? []) {
       if (cascades(key?.onDelete) || cascades(key?.onUpdate)) add(tables[key?.references?.table], child);
     }
+    if (isProfileDeclaration(entity) && cascades(PROFILE_USER_LINK.onDelete)) add(PROFILE_USER_LINK.target, child);
   }
-  const users = tables.users;
-  for (const roleId of profileRoles) add(users, profileRegistrationName(roleId));
   const result = {};
   for (const parent of [...direct.keys()].sort()) {
     const reached = new Set();
@@ -159,13 +155,6 @@ export function renderCacheRulesWiring() {
   ].join("\n");
 }
 
-/** プロフィール設定(<ロール ID>.profile.json)のあるロール ID(名前順) */
-function readProfileRoles(rootDir) {
-  const dir = path.join(rootDir, PROFILES_DIR_REL);
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((name) => name.endsWith(".profile.json")).map((name) => name.slice(0, -".profile.json".length)).sort();
-}
-
 /** 前の形の生成物(印のある <登録名>CachedReads.ts)の置き場 */
 function oldCachedReads(rootDir, rows) {
   const found = [];
@@ -190,7 +179,7 @@ export function planCacheRules(rootDir, rows = readDomainRows(rootDir)) {
   const world = readCacheWorld(rootDir, rows);
   const { issues, declared } = cacheDeclarationIssues(world);
   if (issues.length > 0) return { problems: issues, writes: [], removes: [], declared: 0 };
-  const content = renderCacheRuleRegistry(buildCacheRuleTable({ ...world, profileRoles: readProfileRoles(rootDir) }));
+  const content = renderCacheRuleRegistry(buildCacheRuleTable(world));
   const writes = [
     { path: CACHE_RULE_REGISTRY_FILE, content },
     { path: CACHE_RULES_WIRING_FILE, content: renderCacheRulesWiring() },

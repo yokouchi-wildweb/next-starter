@@ -235,7 +235,6 @@ add src/app/**/_screen/**/*.replace.{ts,tsx}  # Screen の丸ごと置き換え(
 add src/app/**/frame.override.ts  # 枠の宣言(下のリポ。相手 = 上流のルート。ルートを作ったリポの宣言は frame.ts、src/app/_layout/frame/README.md)
 region src/registry/**/*.ts  # 生成器 registry の fork の区画
 generated pnpm-lock.yaml  # 生成器 lockfile の出力
-generated src/domains/core/userProfile/entities/profiles/**  # 生成器 role の出力
 generated src/registry/serviceRegistry.ts  # 生成器 registry の出力
 generated src/registry/storagePurposeRegistry.ts  # 生成器 registry の出力
 generated src/registry/schemaRegistry.ts  # 生成器 registry の出力

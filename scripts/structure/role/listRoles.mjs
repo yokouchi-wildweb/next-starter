@@ -3,17 +3,9 @@
 // ロール一覧を表示するスクリプト
 
 import fs from "fs";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
 import { readRoleOverride, requireOverride } from "./overrides.mjs";
+import { findProfileRegistration } from "./profileRegistrations.mjs";
 import { listRoleFiles } from "./rolePaths.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, "../../..");
-const PROFILES_DIR = path.join(
-  ROOT_DIR,
-  "src/domains/core/userProfile/profiles"
-);
 
 /**
  * ロール情報を取得
@@ -24,13 +16,9 @@ function getRoles() {
       const config = { ...JSON.parse(fs.readFileSync(file.filePath, "utf-8")), ...requireOverride(readRoleOverride(file)) };
       const { isCore } = file;
 
-      // プロフィール設定の確認
-      let profileFieldCount = null;
-      const profilePath = path.join(PROFILES_DIR, `${config.id}.profile.json`);
-      if (fs.existsSync(profilePath)) {
-        const profileConfig = JSON.parse(fs.readFileSync(profilePath, "utf-8"));
-        profileFieldCount = profileConfig.fields?.length || 0;
-      }
+      // プロフィールの登録の確認
+      const registration = findProfileRegistration(config.id);
+      const profileFieldCount = registration ? registration.config.fields?.length || 0 : null;
 
       return {
         id: config.id,

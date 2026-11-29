@@ -69,9 +69,10 @@ test("pnpm generate role -- --toggle: ID と --on|--off が必須（無い・両
   assert.equal(run("toggleRole.mjs", "contributor", "--bogus").status, 1);
 });
 
-test("上書き: pnpm generate role が重ね、JSON は変えない。不正は止まり、空は通る(隣に対象なしは pnpm check extensions)。toggle と hasProfile の書き戻しは止まり、--remove-json は一緒に消す", () => {
+test("上書き: pnpm generate role が重ね、JSON は変えない。不正は止まり、空は通る(隣に対象なしは pnpm check extensions)。toggle と hasProfile の書き戻しは止まり、--remove-json は一緒に消す。プロフィールの一覧は登録から", () => {
   const rolesFile = path.join(root, "src/domains/core/user/extensions/roles.ts");
-  const profileDir = path.join(root, "src/domains/core/userProfile/profiles");
+  // ロール user のプロフィールの登録(D376、登録名 userProfile)。表の一式は pnpm generate domain が書く(ここはロールの生成器の一覧だけ)
+  const userProfileDir = path.join(root, "src/domains/core/userProfile/entities/userProfile");
   const extensions = path.join(root, "src/domains/core/userProfile/extensions");
   const list = (name) => fs.readFileSync(path.join(extensions, `${name}.ts`), "utf8");
   const typed = (type, body) => `import type { ${type} } from "../types";\nexport const override: ${type} = ${body};\n`;
@@ -79,19 +80,25 @@ test("上書き: pnpm generate role が重ね、JSON は変えない。不正は
   const writeRole = (file, text) => fs.writeFileSync(rolePath(file), text);
   writeRole("auditor.role.json", JSON.stringify({ id: "auditor", label: "監査", category: "user", hasProfile: false }));
 
-  // hasProfile: true の上書きでプロフィールが生成され、一覧の値が重なる。JSON はそのまま
+  // hasProfile: true の上書きでプロフィールの一覧に載り(宣言の写し・登録の土台)、一覧の値が重なる。JSON はそのまま
   const userBefore = fs.readFileSync(coreRolePath("user.role.json"), "utf8");
-  fs.writeFileSync(path.join(profileDir, "user.profile.json"), JSON.stringify({ roleId: "user", fields: [{ name: "nick", label: "呼び名", fieldType: "string", formInput: "textInput" }] }));
+  fs.mkdirSync(userProfileDir, { recursive: true });
+  const userProfile = { label: "会員プロフィール", singular: "user_profile", plural: "user_profiles", dbEngine: "Neon", idType: "uuid", profile: { role: "user", tags: { selfEdit: ["nick"] } }, searchFields: ["nick"], fields: [{ name: "nick", label: "呼び名", fieldType: "string", formInput: "textInput" }] };
+  fs.writeFileSync(path.join(userProfileDir, "entity.json"), JSON.stringify(userProfile));
   writeCore("user.role.override.ts", typed("CoreRoleOverride", '{ label: "会員", hasProfile: true }'));
-  fs.writeFileSync(path.join(profileDir, "user.profile.override.ts"), typed("ProfileOverride", '{ tags: { selfEdit: ["nick"] }, searchFields: ["nick"] }'));
   const generated = run("generate.mjs", "user");
   assert.equal(generated.status, 0, generated.stderr);
   assert.equal(fs.readFileSync(coreRolePath("user.role.json"), "utf8"), userBefore);
   assert.match(fs.readFileSync(rolesFile, "utf8"), /\{ \.\.\.userRole, label: "会員", hasProfile: true \} as RoleConfig/);
-  assert.match(list("profileConfigs"), /user: \{ \.\.\.userProfile, tags: \{"selfEdit":\["nick"\]\}, searchFields: \["nick"\] \} as ProfileConfig/);
-  assert.match(list("profileBases"), /user: createProfileBase\(UserProfileTable, \{ registration: "userProfile", defaultSearchFields: \["nick"\] \}\)/);
-  assert.doesNotMatch(list("profileBases"), /user\.profile\.json/);
-  assert.match(fs.readFileSync(path.join(root, "src/domains/core/userProfile/entities/profiles/user/drizzle.ts"), "utf8"), /nick/);
+  assert.match(list("profileConfigs"), /user: \{\n {4}"roleId": "user",/);
+  assert.match(list("profileConfigs"), /"tags": \{\n {6}"selfEdit": \[\n {8}"nick"/);
+  assert.match(list("profileConfigs"), /"searchFields": \[\n {6}"nick"/);
+  assert.doesNotMatch(list("profileConfigs"), /entity\.json/, "client も読む一覧は宣言を import しない");
+  assert.match(list("profileBases"), /import \{ userProfileBase \} from "@\/domains\/core\/userProfile\/services\/server\/userProfileBase";/);
+  assert.match(list("profileBases"), /user: userProfileBase,/);
+  assert.match(list("profileTables"), /import \{ UserProfileTable \} from "@\/domains\/core\/userProfile\/entities\/userProfile\/drizzle";/);
+  assert.match(list("profileSchemas"), /import \{ UserProfileSchema \} from "@\/domains\/core\/userProfile\/entities\/userProfile\/schema";/);
+  assert.equal(fs.existsSync(path.join(userProfileDir, "drizzle.ts")), false, "表の一式はロールの生成器が書かない");
 
   // 不正な上書きは止まる
   const bad = {
@@ -110,22 +117,7 @@ test("上書き: pnpm generate role が重ね、JSON は変えない。不正は
     assert.match(failed.stderr, /\[user\.role\.override\.ts\]/, name);
   }
 
-  // fields は上書きできない。タグは上書き後の項目で検査する
   writeCore("user.role.override.ts", typed("RoleOverride", "{ hasProfile: true }"));
-  const profileOverride = path.join(profileDir, "user.profile.override.ts");
-  fs.writeFileSync(profileOverride, typed("ProfileOverride", "{ fields: [] }"));
-  assert.match(run("generate.mjs", "--all").stderr, /知らないキー fields/);
-  fs.writeFileSync(profileOverride, typed("ProfileOverride", '{ tags: { selfEdit: ["missing"] } }'));
-  assert.match(run("generate.mjs", "--all").stderr, /tags "selfEdit" の "missing"/);
-  fs.writeFileSync(profileOverride, typed("ProfileOverride", '{ audit: { targetType: "x" } }'));
-  assert.match(run("generate.mjs", "--all").stderr, /audit\.actionPrefix/);
-  fs.writeFileSync(profileOverride, typed("ProfileOverride", '{ audit: { targetType: "userProfile", actionPrefix: "user_profile", trackedFields: ["nick"], bulkMode: "detail" } }'));
-  const audited = run("generate.mjs", "--all");
-  assert.equal(audited.status, 0, audited.stderr);
-  assert.match(list("profileBases"), /import \{ auditLogger \} from/);
-  assert.match(list("profileBases"), /user: createProfileBase\(UserProfileTable, \{ registration: "userProfile", defaultSearchFields: \(userProfile as ProfileConfig\)\.searchFields, audit: \{ enabled: true, targetType: "userProfile", actionPrefix: "user_profile", trackedFields: \["nick"\], bulkMode: "detail", recorder: auditLogger \} \}\)/);
-  assert.doesNotMatch(list("profileBases"), /contributor: .*audit/);
-  fs.writeFileSync(profileOverride, "// 親の上書きを外す\n");
 
   // 隣に対象の無い上書きは pnpm check extensions の孤立の検査(scripts/structure/extensions/orphans.mjs)。生成は止めない
   writeRole("user.role.override.ts", typed("RoleOverride", "{}"));
@@ -160,10 +152,8 @@ test("上書き: pnpm generate role が重ね、JSON は変えない。不正は
     assert.ok(fs.existsSync(coreRolePath(`${id}.role.json`)), id);
   }
 
-  // 空のプロフィールの上書きは通る
   const passed = run("generate.mjs", "--all");
   assert.equal(passed.status, 0, passed.stderr);
-  assert.match(list("profileConfigs"), /user: userProfile as ProfileConfig/);
 
   // toggle: enabled を上書きしていると JSON を書かず止まる
   const debuggerBefore = fs.readFileSync(rolePath("auditor.role.json"), "utf8");
@@ -178,17 +168,22 @@ test("上書き: pnpm generate role が重ね、JSON は変えない。不正は
   const stopped = run("deleteProfile.mjs", "user", "--confirm", "user");
   assert.equal(stopped.status, 1);
   assert.match(stopped.stderr, /user\.role\.override\.ts が決めています/);
-  assert.ok(fs.existsSync(path.join(root, "src/domains/core/userProfile/entities/profiles/user")));
+  assert.ok(fs.existsSync(path.join(userProfileDir, "entity.json")));
 
   // --remove-json は上書きも一緒に消す
   writeRole("auditor.role.override.ts", typed("RoleOverride", '{ label: "監査 2" }'));
   assert.equal(run("generate.mjs", "auditor").status, 0);
   assert.equal(run("deleteRole.mjs", "auditor", "--confirm", "auditor", "--remove-json").status, 0);
   assert.equal(fs.existsSync(rolePath("auditor.role.override.ts")), false);
-  // core ロールの上書きは消さずに直す。プロフィールは pnpm generate role -- --delete-profile --remove-json が上書きごと消す
+  // core ロールの上書きは消さずに直す。プロフィールは pnpm generate role -- --delete-profile が登録ごと消す(宣言・表の一式・土台)
   fs.unlinkSync(coreRolePath("user.role.override.ts"));
-  assert.equal(run("deleteProfile.mjs", "user", "--confirm", "user", "--remove-json").status, 0);
-  assert.equal(fs.existsSync(profileOverride), false);
+  fs.writeFileSync(path.join(root, "src/domains/core/userProfile/services/server/userProfileBase.ts"), "export const userProfileBase = {};\n");
+  assert.equal(run("deleteProfile.mjs", "user", "--confirm", "user", "--remove-json").status, 1, "--remove-json は廃止(登録ごと消す)");
+  const removed = run("deleteProfile.mjs", "user", "--confirm", "user");
+  assert.equal(removed.status, 0, removed.stderr);
+  assert.equal(fs.existsSync(userProfileDir), false);
+  assert.equal(fs.existsSync(path.join(root, "src/domains/core/userProfile/services/server/userProfileBase.ts")), false);
+  assert.doesNotMatch(list("profileBases"), /userProfileBase/);
 });
 
 test("ロールの一覧の並び(= enum user_role): 設定 user の roleOrder → 今の一覧 → 新しいロールは末尾。取り込みで上流の一覧になっても作り直しで設定の並びに戻る。重複は書かずに止まる", () => {
@@ -275,7 +270,7 @@ test("pnpm generate role -- --delete / pnpm generate role -- --delete-profile: I
   assert.equal(run("deleteRole.mjs", "nobody", "--confirm", "nobody").status, 1);
 });
 
-test("fork で親の持ち物の JSON は書かない・消さない: toggle は上書きの enabled、--delete --remove-json は enabled: false、hasProfile の書き戻しは上書き、プロフィールの JSON は残す。自分で足した JSON は今どおり", async () => {
+test("fork で親の持ち物の JSON は書かない・消さない: toggle は上書きの enabled、--delete --remove-json は enabled: false、hasProfile の書き戻しは上書き、親のプロフィールの登録は残す。自分で足した JSON は今どおり", async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "role-fork-"));
   try {
     // 親(Tier1 役) = 道具と role の置き場の写し。fork = その clone(親の remote = upstream)
@@ -283,7 +278,8 @@ test("fork で親の持ち物の JSON は書かない・消さない: toggle は
     await copyByImports({ from: repoRoot, to: parent, entries: COMMANDS.map((c) => `scripts/structure/role/${c}`), data: COPY });
     writeTier1RepoJson(parent);
     fs.writeFileSync(path.join(parent, ".gitignore"), "node_modules\n");
-    fs.writeFileSync(path.join(parent, "src/domains/core/userProfile/profiles/contributor.profile.json"), JSON.stringify({ roleId: "contributor", fields: [{ name: "nick", label: "呼び名", fieldType: "string", formInput: "textInput" }] }));
+    // 親のプロフィールの登録(写した userProfile の entities/contributorProfile/entity.json)
+    assert.ok(fs.existsSync(path.join(parent, "src/domains/core/userProfile/entities/contributorProfile/entity.json")));
     git(parent, "init", "-q", "-b", "main");
     git(parent, "add", "-A");
     git(parent, "commit", "-q", "-m", "base");
@@ -295,7 +291,7 @@ test("fork で親の持ち物の JSON は書かない・消さない: toggle は
     git(fork, "commit", "-q", "-am", "fork start");
     const runIn = (script, ...args) => spawnSync("node", [path.join(fork, "scripts/structure/role", script), ...args], { cwd: fork, encoding: "utf8", input: "", timeout: 20000, env: ENV });
     const roles = path.join(fork, "src/domains/core/user/roles");
-    const profiles = path.join(fork, "src/domains/core/userProfile/profiles");
+    const contributorProfile = path.join(fork, "src/domains/core/userProfile/entities/contributorProfile");
     const changed = () => git(fork, "status", "--porcelain", "--untracked-files=all").split("\n").filter(Boolean).map((line) => line.slice(3)).sort();
     const overrideText = () => fs.readFileSync(path.join(roles, "contributor.role.override.ts"), "utf8");
 
@@ -313,12 +309,12 @@ test("fork で親の持ち物の JSON は書かない・消さない: toggle は
     assert.equal(JSON.parse(fs.readFileSync(path.join(roles, "auditor.role.json"), "utf8")).enabled, false);
     assert.equal(fs.existsSync(path.join(roles, "auditor.role.override.ts")), false);
 
-    // hasProfile の書き戻し(--delete-profile): 親のロールは上書きに hasProfile: false、--remove-json でも親のプロフィールの JSON は残す
+    // hasProfile の書き戻し(--delete-profile): 親のロールは上書きに hasProfile: false、親のプロフィールの登録は残す
     fs.writeFileSync(path.join(roles, "contributor.role.override.ts"), 'import type { RoleOverride } from "../types";\n\n// 試し\nexport const override: RoleOverride = { enabled: true, hasProfile: true };\n');
-    const dropped = runIn("deleteProfile.mjs", "contributor", "--confirm", "contributor", "--remove-json");
+    const dropped = runIn("deleteProfile.mjs", "contributor", "--confirm", "contributor");
     assert.equal(dropped.status, 0, dropped.stderr);
-    assert.match(dropped.stdout, /contributor\.profile\.json は親の持ち物なので残しました/);
-    assert.ok(fs.existsSync(path.join(profiles, "contributor.profile.json")));
+    assert.match(dropped.stdout, /entities\/contributorProfile\/ は親の持ち物なので残しました/);
+    assert.ok(fs.existsSync(path.join(contributorProfile, "entity.json")));
     assert.match(overrideText(), /\/\/ 試し\nexport const override: RoleOverride = \{ enabled: true, hasProfile: false \};/);
 
     // --delete --remove-json: 親の JSON は消さずに上書きで enabled: false。自分の JSON は今どおり消す
@@ -326,7 +322,7 @@ test("fork で親の持ち物の JSON は書かない・消さない: toggle は
     assert.equal(deleted.status, 0, deleted.stderr);
     assert.ok(fs.existsSync(path.join(roles, "contributor.role.json")));
     assert.match(overrideText(), /\{ enabled: false, hasProfile: false \}/);
-    assert.equal(git(fork, "diff", "--name-only", "HEAD", "--", "src/domains/core/user/roles/contributor.role.json", "src/domains/core/userProfile/profiles/contributor.profile.json"), "");
+    assert.equal(git(fork, "diff", "--name-only", "HEAD", "--", "src/domains/core/user/roles/contributor.role.json", "src/domains/core/userProfile/entities/contributorProfile"), "");
     assert.equal(runIn("deleteRole.mjs", "auditor", "--confirm", "auditor", "--remove-json").status, 0);
     assert.equal(fs.existsSync(path.join(roles, "auditor.role.json")), false);
 

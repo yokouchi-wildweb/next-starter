@@ -6,6 +6,8 @@
 // - read / write がプリセットと構造的に一致すればプリセットの spread(`...PUBLIC_READ`)を、一致しなければ JSON リテラルを出力する
 // - 生成する登録の管理データ操作(truncateAll / export / import)は operations に必ず明示する(未指定 = none のため、生成物で意図を読めるようにする)
 
+import { isProfileDeclaration } from '../../../../src/lib/domain/node.mjs';
+
 // src/lib/domainAccess/accessPresets.ts のプリセットの写し。
 // 値の一致は scripts/structure/registry/serviceRegistry/serviceRegistry.test.mjs が TS 側を読み込んで検証する(片方だけ変えるとテストが落ちる)。
 const ADMIN_RULE = { roleCategories: ['admin'] };
@@ -53,6 +55,9 @@ export function buildGeneratedAccess(entity) {
  * @param {Record<string, any>} entity 登録の entity.json
  */
 export function accessOfDeclaration(entity) {
+  // ロールごとのプロフィールの登録(鍵 profile、D376): 汎用の口に出さない(管理はロールで引く /api/profile/[role]/*)。
+  // 宣言・上書きの apiAccess は読まない(権限を広げない)。管理データ操作も閉じたまま
+  if (isProfileDeclaration(entity)) return { ...structuredClone(ACCESS_PRESETS.INTERNAL_ONLY), operations: { truncateAll: 'none', export: 'none', import: 'none' } };
   if (entity.generate === false) {
     if (entity.apiAccess) return structuredClone(entity.apiAccess);
     return { ...structuredClone(FAIL_CLOSED_ACCESS), operations: { truncateAll: "none", export: "none", import: "none" } };

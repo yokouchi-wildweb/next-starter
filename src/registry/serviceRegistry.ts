@@ -273,6 +273,19 @@ export const serviceRegistry: DomainRegistry = {
       ...INTERNAL_ONLY,
     },
   },
+  contributorProfile: {
+    service: () => import("@/domains/core/userProfile/services/server/contributorProfileBase").then((m) => m.contributorProfileBase),
+    table: "contributor_profiles",
+    idColumn: "id",
+    access: {
+      ...INTERNAL_ONLY,
+      operations: {
+        truncateAll: "none",
+        export: "none",
+        import: "none",
+      },
+    },
+  },
   userTag: {
     service: () => import("@/domains/core/userTag/services/server/userTagService").then((m) => m.userTagService),
     table: "user_tags",

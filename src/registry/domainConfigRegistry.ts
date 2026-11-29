@@ -68,6 +68,7 @@ import userGroupVersionConfig from "@/domains/core/userGroup/entities/userGroupV
 import userGroupVersionMemberConfig from "@/domains/core/userGroup/entities/userGroupVersionMember/entity.json";
 import userLineProfileConfig from "@/domains/core/userLineProfile/entities/userLineProfile/entity.json";
 import userLoginEventConfig from "@/domains/core/userLoginEvent/entities/userLoginEvent/entity.json";
+import contributorProfileConfig from "@/domains/core/userProfile/entities/contributorProfile/entity.json";
 import userTagConfig from "@/domains/core/userTag/entities/userTag/entity.json";
 import userXProfileConfig from "@/domains/core/userXProfile/entities/userXProfile/entity.json";
 import walletConfig from "@/domains/core/wallet/entities/wallet/entity.json";
@@ -141,6 +142,7 @@ export const domainConfigMap = {
   user_group_version_member: { ...userGroupVersionMemberConfig, singular: "user_group_version_member", label: "userGroupVersionMember", fields: [] },
   user_line_profile: userLineProfileConfig,
   user_login_event: { ...userLoginEventConfig, singular: "user_login_event", label: "ログインの記録", fields: [] },
+  contributor_profile: contributorProfileConfig,
   user_tag: userTagConfig,
   user_x_profile: { ...userXProfileConfig, singular: "user_x_profile", label: "X のプロフィール", fields: [] },
   wallet: { ...walletConfig, singular: "wallet", label: "財布", fields: [] },
@@ -216,6 +218,7 @@ export const coreRegistrations: readonly string[] = [
   "userGroupVersionMember",
   "userLineProfile",
   "userLoginEvent",
+  "contributorProfile",
   "userTag",
   "userXProfile",
   "wallet",

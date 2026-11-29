@@ -26,6 +26,8 @@ export const COLLECTION_CHILD_CATEGORIES = ["entities", "serverServices", "field
 
 /** 多対多の結びの登録(関係の through が名指す登録、D354)が生成するカテゴリ。表のファイルだけ(汎用の口・画面・サービスを持たない) */
 export const JUNCTION_CATEGORIES = ["entities"];
+/** ロールごとのプロフィールの登録(entity.json の鍵 profile、D376)が生成するカテゴリ。表の一式とサービスの土台だけ(汎用の口・画面・hooks を持たない。管理は /api/profile/[role]/*) */
+export const PROFILE_CATEGORIES = ["entities"];
 
 /** 手で管理（登録の entity.json の generate: false）。生成器を一切通さない @param {object | null | undefined} config */
 export const isHandManaged = (config) => config?.generate === false;
@@ -33,11 +35,11 @@ export const isHandManaged = (config) => config?.generate === false;
 /**
  * 登録の entity.json の generate から、そのドメインで生成するカテゴリを決める
  * @param {object} config 登録の entity.json
- * @param {{ child?: boolean, junction?: boolean }} [options] child = 集まりの従属か、junction = 多対多の結びの登録か
+ * @param {{ child?: boolean, junction?: boolean, profile?: boolean }} [options] child = 集まりの従属か、junction = 多対多の結びの登録か、profile = プロフィールの登録か
  * @returns {Record<string, boolean>}
  */
-export function generateTargets(config, { child = false, junction = false } = {}) {
-  const on = config?.generate === false ? [] : junction ? JUNCTION_CATEGORIES : child ? COLLECTION_CHILD_CATEGORIES : GENERATE_CATEGORIES;
+export function generateTargets(config, { child = false, junction = false, profile = false } = {}) {
+  const on = config?.generate === false ? [] : profile ? PROFILE_CATEGORIES : junction ? JUNCTION_CATEGORIES : child ? COLLECTION_CHILD_CATEGORIES : GENERATE_CATEGORIES;
   return Object.fromEntries(GENERATE_CATEGORIES.map((category) => [category, on.includes(category)]));
 }
 

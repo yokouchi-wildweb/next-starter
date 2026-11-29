@@ -12,7 +12,7 @@ export const ENTITIES_DIR = "entities";
 export const ENTITY_DECLARATION_FILE = "entity.json";
 /**
  * 登録のフォルダの表のファイルの種類(entities/<登録名>/<種類>.ts。entities/<種類>.ts はそれを集める入口)。
- * entities/ の下のフォルダのうち entity.json かこの種類のファイルを持つ物が登録(ほかのフォルダ = 役割の表 profiles/ など、登録でない)。
+ * entities/ の下のフォルダのうち entity.json かこの種類のファイルを持つ物が登録(ほかのフォルダは登録でない)。
  * drizzle = Neon の表、firestore = Firestore のコレクションの道(どちらか一方、ほかの 3 つは両方)
  */
 export const ENTITY_FILE_KINDS = Object.freeze(["drizzle", "firestore", "schema", "form", "model"]);
@@ -69,8 +69,10 @@ export const ENTITY_TABLE_KEYS = new Set([...TABLE_KEYS, ...TABLE_SHAPE_KEYS]);
  * - service: 登録のサービスの結び付き { file, export }(services/server/ からの相対・export 名)。既定 <登録名>Service と違う時だけ
  * - adminList: 汎用の管理一覧の目録(src/registry/adminDomains.ts)に出すか(省略 = true。一覧の画面 /admin/<複数形>/page.tsx がある登録だけが出る)。
  *   false = 一覧の画面があっても目録に出さない(手で作った管理の画面を持ち、今の形の宣言を持たなかった登録。管理の一覧を黙って変えない)
+ * - profile: ロールごとのプロフィールの登録の印と事実 { role, tags }(D376、src/domains/core/userProfile の中だけ。読み方 ../profile/profileDeclaration.mjs)。
+ *   表のユーザーとの結び user_id は書かない(生成器が作る)。登録表の行は汎用の口に出さない(access は INTERNAL_ONLY、管理は /api/profile/[role]/*)
  */
-export const ENTITY_REGISTRATION_KEYS = new Set(["generate", "registered", "reason", "requires", "service", "adminList"]);
+export const ENTITY_REGISTRATION_KEYS = new Set(["generate", "registered", "reason", "requires", "service", "adminList", "profile"]);
 
 /** entity.json の鍵の全部 */
 export const ENTITY_KEYS = new Set([...ENTITY_TABLE_KEYS, ...ENTITY_REGISTRATION_KEYS, DECLARATION_COMMENT_KEY]);
@@ -119,6 +121,8 @@ export const VALUES_FROM_KEYS = new Set(["file", "export", DECLARATION_COMMENT_K
 export const DB_OBJECT_KEYS = new Set(["kind", "file", DECLARATION_COMMENT_KEY]);
 export const DB_OBJECT_KINDS = new Set(["trigger", "function"]);
 export const SERVICE_KEYS = new Set(["file", "export", DECLARATION_COMMENT_KEY]);
+/** プロフィールの鍵 profile の中の鍵(role = ロール ID、tags = 欄の札 → 欄の名前の一覧。tags の中は札の名前なので歩かない) */
+export const PROFILE_DECLARATION_KEYS = new Set(["role", "tags", DECLARATION_COMMENT_KEY]);
 
 /**
  * entity.json の入れ子の鍵の表(readDomain が歩く): 鍵 → { 中の鍵の集合, 配列か, さらに入れ子 }
@@ -137,4 +141,5 @@ export const ENTITY_NESTED_KEYS = {
   enums: { keys: ENUM_KEYS, list: true, nested: { valuesFrom: { keys: VALUES_FROM_KEYS, list: false } } },
   dbObjects: { keys: DB_OBJECT_KEYS, list: true },
   service: { keys: SERVICE_KEYS, list: false },
+  profile: { keys: PROFILE_DECLARATION_KEYS, list: false },
 };

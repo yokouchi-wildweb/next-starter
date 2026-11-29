@@ -64,7 +64,7 @@ export * from "@/domains/core/userGroup/entities/userGroupVersion/drizzle";
 export * from "@/domains/core/userGroup/entities/userGroupVersionMember/drizzle";
 export * from "@/domains/core/userLineProfile/entities/userLineProfile/drizzle";
 export * from "@/domains/core/userLoginEvent/entities/userLoginEvent/drizzle";
-export * from "@/domains/core/userProfile/entities/profiles/contributor/drizzle";
+export * from "@/domains/core/userProfile/entities/contributorProfile/drizzle";
 export * from "@/domains/core/userTag/entities/userTag/drizzle";
 export * from "@/domains/core/userXProfile/entities/userXProfile/drizzle";
 export * from "@/domains/core/wallet/entities/wallet/drizzle";

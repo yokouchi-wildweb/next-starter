@@ -2,9 +2,10 @@
 // プロフィール関連の型定義
 
 import type { extensionPoints } from "../extensionPoints";
-import type { ProfileConfig } from "../profiles";
+import type { ProfileConfig } from "./profileConfig";
 
 export type { ProfileBase } from "./profileBase";
+export type { ProfileConfig, ProfileRelationConfig } from "./profileConfig";
 export type { ProfileFieldConfig } from "./field";
 export type {
   CoreProfileFieldTag,

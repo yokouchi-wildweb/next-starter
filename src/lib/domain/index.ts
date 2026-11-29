@@ -94,5 +94,16 @@ export {
 // junction: 多対多の結びの登録の結びの読み方(D354。名前を組み立てない。"./node" からも出る。表そのものを引く getJunctionTable は "./server")
 export { junctionColumnsOf, junctionLinksOf, registrationTableName } from "./junction/links.mjs";
 
+// profile: ロールごとのプロフィールの登録の読み方(D376。宣言の鍵 profile、ユーザーとの結びは鍵から作る。"./node" からも出る)
+export {
+  PROFILE_DOMAIN,
+  PROFILE_KEY,
+  PROFILE_USER_LINK,
+  isProfileDeclaration,
+  profileRegistrationOf,
+  profileRoleOf,
+  profileTableOf,
+} from "./profile/profileDeclaration.mjs";
+
 // routes: ドメインの管理画面のパス
 export { getAdminPaths, type AdminPaths } from "./routes/adminPaths";

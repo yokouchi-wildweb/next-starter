@@ -1,64 +1,21 @@
 #!/usr/bin/env node
 // scripts/structure/role/deleteProfile.mjs
-// 使い方: pnpm generate role -- --delete-profile <roleId> --confirm <roleId> [--keep-generated] [--remove-json] [-i]
-// 既定は対話なし: --confirm に同じ ID を渡したときだけ消す。entities/profiles/<roleId>/ は既定で消す（--keep-generated で残す）、
-// 設定の JSON は既定で残す（--remove-json で消す）。-i のときだけ今までの対話（選択・確認）
-// プロフィール関連のレジストリエントリを削除するスクリプト
+// 使い方: pnpm generate role -- --delete-profile <roleId> --confirm <roleId> [-i]
+// 既定は対話なし: --confirm に同じ ID を渡したときだけ消す。-i のときだけ今までの対話（選択・確認）
+// プロフィールの登録（entities/<roleId>Profile/ = 宣言 entity.json と表の一式、サービスの土台 services/server/<登録名>Base.ts、D376）を消し、
+// ロールの hasProfile を false にする。fork で親の持ち物の登録は消さない（hasProfile を上書きで false にするだけ）
 
-import fs from "fs";
-import path, { dirname } from "path";
+import path from "path";
 import { fileURLToPath } from "url";
 import inquirer from "inquirer";
 import { failUsage, parseRoleOpsArgs } from "./cliArgs.mjs";
 import { findRoleFile, parentOwns } from "./rolePaths.mjs";
 import { cleanupProfile } from "./generator/cleanupProfile.mjs";
-import { removeOverride } from "./overrides.mjs";
+import { findProfileRegistration, rolesWithProfile } from "./profileRegistrations.mjs";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, "../../..");
-const PROFILES_DIR = path.join(ROOT_DIR, "src/domains/core/userProfile/profiles");
 
 const prompt = inquirer.createPromptModule();
-const USAGE = "pnpm generate role -- --delete-profile <roleId> --confirm <roleId> [--keep-generated] [--remove-json] [-i]";
-
-/**
- * プロフィール設定が存在するロールを取得
- */
-function getRolesWithProfile() {
-  if (!fs.existsSync(PROFILES_DIR)) {
-    return [];
-  }
-
-  const profileFiles = fs.readdirSync(PROFILES_DIR);
-  const roles = [];
-
-  for (const file of profileFiles) {
-    if (!file.endsWith(".profile.json")) continue;
-
-    const roleId = file.replace(".profile.json", "");
-    const profilePath = path.join(PROFILES_DIR, file);
-    const profileConfig = JSON.parse(fs.readFileSync(profilePath, "utf-8"));
-
-    // ロール設定も確認
-    let roleLabel = roleId;
-    const roleFile = findRoleFile(roleId);
-    const isCore = roleFile?.isCore ?? false;
-
-    if (roleFile) {
-      const roleConfig = JSON.parse(fs.readFileSync(roleFile.filePath, "utf-8"));
-      roleLabel = roleConfig.label || roleId;
-    }
-
-    roles.push({
-      id: roleId,
-      label: roleLabel,
-      isCore,
-      fieldCount: profileConfig.fields?.length || 0,
-    });
-  }
-
-  return roles;
-}
+const USAGE = "pnpm generate role -- --delete-profile <roleId> --confirm <roleId> [-i]";
 
 /**
  * メイン処理
@@ -68,10 +25,10 @@ export default async function deleteProfile(roleIdArg, options = {}) {
   console.log("\n=== プロフィール削除 ===\n");
 
   // プロフィール設定があるロールを取得
-  const roles = getRolesWithProfile();
+  const roles = rolesWithProfile(findRoleFile);
 
   if (roles.length === 0) {
-    console.log("プロフィール設定が見つかりません。");
+    console.log("プロフィールの登録が見つかりません。");
     process.exitCode = 1;
     return;
   }
@@ -84,7 +41,7 @@ export default async function deleteProfile(roleIdArg, options = {}) {
     return;
   }
   if (selectedRoleId && !roles.some((role) => role.id === selectedRoleId)) {
-    console.log(`エラー: "${selectedRoleId}" のプロフィール設定が見つかりません。`);
+    console.log(`エラー: "${selectedRoleId}" のプロフィールの登録が見つかりません。`);
     process.exitCode = 1;
     return;
   }
@@ -101,27 +58,14 @@ export default async function deleteProfile(roleIdArg, options = {}) {
     selectedRoleId = selected;
   }
 
-  let deleteEntity = !options.keepGenerated;
-  let deleteJson = Boolean(options.removeJson);
+  // fork で親の持ち物の登録は消さない(CLAUDE.md CORE_FILES): ロールの hasProfile を false にするだけ
+  const registration = findProfileRegistration(selectedRoleId);
+  const deleteEntity = !(registration && parentOwns(path.join(registration.dir, "entity.json")));
   if (interactive) {
-    // 削除オプションの確認
-    ({ deleteEntity } = await prompt({
-      type: "confirm",
-      name: "deleteEntity",
-      message: "生成フォルダ（entities/profiles/{roleId}/）も削除しますか？",
-      default: true,
-    }));
-    ({ deleteJson } = await prompt({
-      type: "confirm",
-      name: "deleteJson",
-      message: "プロフィール設定ファイル（*.profile.json）も削除しますか？",
-      default: false,
-    }));
-    // 最終確認
     const { confirm } = await prompt({
       type: "confirm",
       name: "confirm",
-      message: `プロフィール "${selectedRoleId}" を削除します。よろしいですか？`,
+      message: `プロフィール "${selectedRoleId}" を削除します（${deleteEntity ? "登録のフォルダとサービスの土台を消す" : "親の持ち物の登録は残し hasProfile を false に"}）。よろしいですか？`,
       default: false,
     });
     if (!confirm) {
@@ -131,29 +75,15 @@ export default async function deleteProfile(roleIdArg, options = {}) {
   } else if (options.confirm !== selectedRoleId) {
     failUsage(
       `${options.confirm === undefined ? "削除するには --confirm でロール ID を渡してください" : `--confirm "${options.confirm}" がロール ID と一致しません`}` +
-        `（消すもの: プロフィールの登録${deleteEntity ? "・entities/profiles/" + selectedRoleId + "/" : ""}${deleteJson ? "・" + selectedRoleId + ".profile.json" : ""}）。実行: pnpm generate role -- --delete-profile ${selectedRoleId} --confirm ${selectedRoleId}`,
+        `（消すもの: ${deleteEntity ? `プロフィールの登録 entities/${selectedRoleId}Profile/ とサービスの土台` : "なし(親の持ち物の登録は残し hasProfile を false に)"}）。実行: pnpm generate role -- --delete-profile ${selectedRoleId} --confirm ${selectedRoleId}`,
       USAGE,
     );
     return;
   }
 
-  // クリーンアップ実行
   console.log("");
   cleanupProfile(selectedRoleId, { deleteEntity });
-
-  // JSON ファイルの削除。fork で親の持ち物の JSON は消さない(CLAUDE.md CORE_FILES): 1 行で知らせる
-  if (deleteJson) {
-    const jsonPath = path.join(PROFILES_DIR, `${selectedRoleId}.profile.json`);
-    if (fs.existsSync(jsonPath) && parentOwns(jsonPath)) {
-      console.log(`  - ${selectedRoleId}.profile.json は親の持ち物なので残しました（hasProfile: false なので生成されません）`);
-    } else {
-      if (fs.existsSync(jsonPath)) {
-        fs.unlinkSync(jsonPath);
-        console.log(`  ✓ ${selectedRoleId}.profile.json を削除`);
-      }
-      if (removeOverride(PROFILES_DIR, `${selectedRoleId}.profile.json`)) console.log(`  ✓ ${selectedRoleId}.profile.override.ts を削除`);
-    }
-  }
+  if (!deleteEntity) console.log(`  - entities/${selectedRoleId}Profile/ は親の持ち物なので残しました（hasProfile: false）`);
 
   console.log("\n削除完了しました。\n");
 
@@ -163,8 +93,8 @@ export default async function deleteProfile(roleIdArg, options = {}) {
 // 直接実行された場合
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const { positional, interactive, values, flags } = parseRoleOpsArgs(process.argv.slice(2), { values: ["confirm"], flags: ["keep-generated", "remove-json"] });
-    deleteProfile(positional, { interactive, confirm: values.confirm, keepGenerated: flags.has("keep-generated"), removeJson: flags.has("remove-json") }).catch((err) => {
+    const { positional, interactive, values } = parseRoleOpsArgs(process.argv.slice(2), { values: ["confirm"] });
+    deleteProfile(positional, { interactive, confirm: values.confirm }).catch((err) => {
       console.error("エラー:", err.message);
       process.exit(1);
     });

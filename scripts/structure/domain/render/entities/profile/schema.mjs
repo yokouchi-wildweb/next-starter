@@ -1,19 +1,9 @@
-// scripts/structure/role/generator/generateProfileSchema.mjs
-// entities/profiles/{roleId}/schema.ts の生成（Zodスキーマ）
+// scripts/structure/domain/render/entities/profile/schema.mjs
+// プロフィールの登録(D376)の entities/<ロール ID>Profile/schema.ts の本文（Zodスキーマ）
 
-import fs from "fs";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
-import { toCamelCase, toPascalCase } from "../../../../src/lib/stringCase/index.mjs";
-import { isArrayFieldType, isEmailFieldType, isEnumFieldType, isTextFieldType, isTimestampFieldType, zodType } from "../../../../src/lib/domain/node.mjs";
+import { toCamelCase, toPascalCase } from "../../../../../../src/lib/stringCase/index.mjs";
+import { isArrayFieldType, isEmailFieldType, isEnumFieldType, isTextFieldType, isTimestampFieldType, zodType } from "../../../../../../src/lib/domain/node.mjs";
 import { profileFileHeader } from "./header.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, "../../../..");
-const GENERATED_DIR = path.join(
-  ROOT_DIR,
-  "src/domains/core/userProfile/entities/profiles"
-);
 
 // 型 → Zod は型の表（src/lib/domain/fields/fieldTypes.mjs）。プロフィールの日時は必須でも nullableDatetime（ドメインとの違い。今の生成物どおり）
 const mapZodType = (fieldType) => zodType(fieldType, false);
@@ -62,9 +52,9 @@ function fieldLine({ name, label, type, required, fieldType }) {
 }
 
 /**
- * entities/profiles/{roleId}/schema.ts を生成
+ * entities/<ロール ID>Profile/schema.ts を生成
  */
-export function generateProfileSchema(roleConfig, profileConfig) {
+export function renderProfileSchema(roleConfig, profileConfig) {
   const roleId = roleConfig.id;
   const rolePascal = toPascalCase(roleId);
 
@@ -117,12 +107,10 @@ export function generateProfileSchema(roleConfig, profileConfig) {
   }
   importStatements.push(`import { z } from "zod";`);
 
-  const content = `${profileFileHeader(roleId)}
-// src/domains/core/userProfile/entities/profiles/${roleId}/schema.ts
+  const content = `${profileFileHeader(roleId, "schema")}
 // ${roleConfig.label}プロフィールのZodスキーマ
 //
-// 元情報: src/domains/core/userProfile/profiles/${roleId}.profile.json
-// このファイルは pnpm generate role によって自動生成されました
+// 元情報: src/domains/core/userProfile/entities/${roleId}Profile/entity.json
 
 ${importStatements.join("\n")}
 
@@ -136,11 +124,5 @@ ${lines.join("\n")}
 export type ${rolePascal}ProfileData = z.infer<typeof ${rolePascal}ProfileSchema>;
 `;
 
-  const roleDir = path.join(GENERATED_DIR, roleId);
-  if (!fs.existsSync(roleDir)) {
-    fs.mkdirSync(roleDir, { recursive: true });
-  }
-
-  const filePath = path.join(roleDir, "schema.ts");
-  fs.writeFileSync(filePath, content);
+  return content;
 }

@@ -1,19 +1,9 @@
-// scripts/structure/role/generator/generateProfilePresenters.mjs
-// entities/profiles/{roleId}/presenters.ts の生成
+// scripts/structure/domain/render/entities/profile/presenters.mjs
+// プロフィールの登録(D376)の entities/<ロール ID>Profile/presenters.ts の本文
 
-import fs from "fs";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
-import { toCamelCase, toPascalCase } from "../../../../src/lib/stringCase/index.mjs";
-import { presenterFor } from "../../../../src/lib/domain/node.mjs";
+import { toCamelCase, toPascalCase } from "../../../../../../src/lib/stringCase/index.mjs";
+import { presenterFor } from "../../../../../../src/lib/domain/node.mjs";
 import { profileFileHeader } from "./header.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, "../../../..");
-const GENERATED_DIR = path.join(
-  ROOT_DIR,
-  "src/domains/core/userProfile/entities/profiles"
-);
 
 const buildOptionsMap = (options = []) => {
   return options
@@ -47,9 +37,9 @@ const buildFormatter = (field) => {
 };
 
 /**
- * entities/profiles/{roleId}/presenters.ts を生成
+ * entities/<ロール ID>Profile/presenters.ts を生成
  */
-export function generateProfilePresenters(roleConfig, profileConfig) {
+export function renderProfilePresenters(roleConfig, profileConfig) {
   const roleId = roleConfig.id;
   const rolePascal = toPascalCase(roleId);
 
@@ -68,12 +58,10 @@ export function generateProfilePresenters(roleConfig, profileConfig) {
     ? presenterEntries.join("\n")
     : "  // フィールドなし";
 
-  const content = `${profileFileHeader(roleId)}
-// src/domains/core/userProfile/entities/profiles/${roleId}/presenters.ts
+  const content = `${profileFileHeader(roleId, "presenters")}
 // ${roleConfig.label}プロフィールのプレゼンター
 //
-// 元情報: src/domains/core/userProfile/profiles/${roleId}.profile.json
-// このファイルは pnpm generate role によって自動生成されました
+// 元情報: src/domains/core/userProfile/entities/${roleId}Profile/entity.json
 
 import {
   formatBoolean,
@@ -93,11 +81,5 @@ ${body}
 };
 `;
 
-  const roleDir = path.join(GENERATED_DIR, roleId);
-  if (!fs.existsSync(roleDir)) {
-    fs.mkdirSync(roleDir, { recursive: true });
-  }
-
-  const filePath = path.join(roleDir, "presenters.ts");
-  fs.writeFileSync(filePath, content);
+  return content;
 }

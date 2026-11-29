@@ -1,18 +1,8 @@
-// scripts/structure/role/generator/generateProfileFieldConstants.mjs
-// entities/profiles/{roleId}/fieldConstants.ts の生成
+// scripts/structure/domain/render/entities/profile/fieldConstants.mjs
+// プロフィールの登録(D376)の entities/<ロール ID>Profile/fieldConstants.ts の本文
 
-import fs from "fs";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
-import { toCamelCase, toPascalCase } from "../../../../src/lib/stringCase/index.mjs";
+import { toCamelCase, toPascalCase } from "../../../../../../src/lib/stringCase/index.mjs";
 import { profileFileHeader } from "./header.mjs";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT_DIR = path.resolve(__dirname, "../../../..");
-const GENERATED_DIR = path.join(
-  ROOT_DIR,
-  "src/domains/core/userProfile/entities/profiles"
-);
 
 function formatOption(option, indent = 2) {
   const pad = " ".repeat(indent);
@@ -27,9 +17,9 @@ function formatOptions(options) {
 }
 
 /**
- * entities/profiles/{roleId}/fieldConstants.ts を生成
+ * entities/<ロール ID>Profile/fieldConstants.ts を生成
  */
-export function generateProfileFieldConstants(roleConfig, profileConfig) {
+export function renderProfileFieldConstants(roleConfig, profileConfig) {
   const roleId = roleConfig.id;
   const rolePascal = toPascalCase(roleId);
 
@@ -40,7 +30,7 @@ export function generateProfileFieldConstants(roleConfig, profileConfig) {
 
   // options を持つフィールドがなければスキップ
   if (optionFields.length === 0) {
-    return false;
+    return null;
   }
 
   const fieldMeta = optionFields.map((field) => {
@@ -60,22 +50,13 @@ export function generateProfileFieldConstants(roleConfig, profileConfig) {
     return `export const ${field.constantName} = ${optionsLiteral};`;
   });
 
-  const content = `${profileFileHeader(roleId)}
-// src/domains/core/userProfile/entities/profiles/${roleId}/fieldConstants.ts
+  const content = `${profileFileHeader(roleId, "fieldConstants")}
 // ${roleConfig.label}プロフィールのフィールド定数
 //
-// 元情報: src/domains/core/userProfile/profiles/${roleId}.profile.json
-// このファイルは pnpm generate role によって自動生成されました
+// 元情報: src/domains/core/userProfile/entities/${roleId}Profile/entity.json
 
 ${blocks.join("\n\n")}
 `;
 
-  const roleDir = path.join(GENERATED_DIR, roleId);
-  if (!fs.existsSync(roleDir)) {
-    fs.mkdirSync(roleDir, { recursive: true });
-  }
-
-  const filePath = path.join(roleDir, "fieldConstants.ts");
-  fs.writeFileSync(filePath, content);
-  return true;
+  return content;
 }

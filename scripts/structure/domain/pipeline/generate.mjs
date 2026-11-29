@@ -4,12 +4,15 @@
 
 import path from "node:path";
 import { preflightIssues, preflightWarnings } from "../checks/index.mjs";
+import { profileDeclarationIssues, profileDeclarationWarnings } from "../checks/profile.mjs";
+import { loadRoleConfigs } from "../domain/roles.mjs";
 import { readRegisteredFormInputs } from "../domain/formInputNames.mjs";
 import { createDomainContext } from "../domain/context.mjs";
 import { DISTRICT_MAP_FILE, toJsonl } from "../../../../src/lib/districtMap/index.mjs";
 import { readDistrictMapAt } from "../../../../src/lib/districtMap/node.mjs";
 import { file } from "../render/output.mjs";
-import { JUNCTION_CATEGORIES, generateTargets, isHandManaged, narrowGenerateTargets } from "../spec/categories.mjs";
+import { JUNCTION_CATEGORIES, PROFILE_CATEGORIES, generateTargets, isHandManaged, narrowGenerateTargets } from "../spec/categories.mjs";
+import { isProfileDeclaration } from "../../../../src/lib/domain/node.mjs";
 import { applyOutputs } from "./apply.mjs";
 import { reportDryRun, summarizeDryRun } from "./dryRun.mjs";
 import { assertPairs, collectionChildrenOf, groupOf, pairSummary, printPairNotices, resolvePairs } from "./pairs.mjs";
@@ -20,11 +23,13 @@ import { precheckServiceRegistry, regenerateServiceRegistry } from "./serviceReg
 function coreAliasIssue(workspace, ctx) {
   if (ctx.kind !== "core") return null;
   const tsconfig = path.join(workspace.rootDir, "tsconfig.json");
-  const alias = `"@/domains/${ctx.camel}/*"`;
+  // 別名はドメインのフォルダの名前(登録名でない: 主でない登録もドメインのフォルダの中に書く)
+  const folder = ctx.folder ?? ctx.camel;
+  const alias = `"@/domains/${folder}/*"`;
   if (workspace.exists(tsconfig) && workspace.readText(tsconfig).includes(alias)) return null;
   return (
-    `[${ctx.camel}] core のドメインの生成物は @/domains/${ctx.camel}/... で import します。` +
-    `tsconfig.json の compilerOptions.paths に ${alias}: ["./src/domains/core/${ctx.camel}/*"] を足してください（生成器は tsconfig.json を書きません）`
+    `[${ctx.camel}] core のドメインの生成物は @/domains/${folder}/... で import します。` +
+    `tsconfig.json の compilerOptions.paths に ${alias}: ["./src/domains/core/${folder}/*"] を足してください（生成器は tsconfig.json を書きません）`
   );
 }
 
@@ -46,9 +51,12 @@ export function loadDomainForGenerate(workspace, domainInput, io = console, over
   }
   if (isHandManaged(ctx.config)) return ctx;
   const registeredInputs = readRegisteredFormInputs(workspace);
-  const issues = [...preflightIssues(ctx, registeredInputs), coreAliasIssue(workspace, ctx)].filter(Boolean);
+  const profile = isProfileDeclaration(ctx.config) ? { domain: ctx.folder, registration: ctx.camel, config: ctx.config, roles: loadRoleConfigs(workspace), registeredInputs } : null;
+  const profileIssues = profile ? profileDeclarationIssues(profile).map((issue) => `[${ctx.camel}] ${issue}`) : [];
+  const issues = [...preflightIssues(ctx, registeredInputs), ...profileIssues, coreAliasIssue(workspace, ctx)].filter(Boolean);
   if (issues.length > 0) throw new Error(issues.join("\n"));
   for (const warning of preflightWarnings(ctx, registeredInputs)) io.warn(warning);
+  if (profile) for (const warning of profileDeclarationWarnings(profile)) io.warn(`[${ctx.camel}] ${warning}`);
   return ctx;
 }
 
@@ -56,14 +64,16 @@ export function loadDomainForGenerate(workspace, domainInput, io = console, over
  * 生成カテゴリを `--only` で絞り、絞られて生成しないカテゴリを知らせる
  * @param {Record<string, boolean>} gen generateTargets または手動選択
  * @param {string[] | null} only
- * @param {{ junction?: boolean }} [options] junction = 多対多の結びの登録(手動選択でも表のファイルだけ、D354)
+ * @param {{ junction?: boolean }} [options] junction = 多対多の結びの登録(手動選択でも表のファイルだけ、D354)。
+ *   プロフィールの登録(鍵 profile、D376)は宣言から決まり、手動選択でも表の一式とサービスの土台だけ
  */
 export function narrowTargets(ctx, gen, only, io = console, { junction = false } = {}) {
   if (isHandManaged(ctx.config)) {
     io.log(`[${ctx.camel}] generate: false（手で管理）のため何も書きません（作り直すときは generate を true に戻す）`);
     return generateTargets(ctx.config);
   }
-  const limited = junction ? Object.fromEntries(Object.entries(gen).map(([category, on]) => [category, on && JUNCTION_CATEGORIES.includes(category)])) : gen;
+  const allowed = isProfileDeclaration(ctx.config) ? PROFILE_CATEGORIES : junction ? JUNCTION_CATEGORIES : null;
+  const limited = allowed ? Object.fromEntries(Object.entries(gen).map(([category, on]) => [category, on && allowed.includes(category)])) : gen;
   const { gen: narrowed, skipped } = narrowGenerateTargets(limited, only ?? null);
   if (skipped.length > 0) {
     io.log(`[${ctx.camel}] このドメインでは生成しないカテゴリのためスキップ: ${skipped.join(", ")}`);
@@ -77,7 +87,7 @@ export function narrowTargets(ctx, gen, only, io = console, { junction = false }
  */
 export function configTargets(ctx, pairs, only, io = console) {
   const junction = pairs.junctions?.has(ctx.camel) ?? false;
-  return narrowTargets(ctx, generateTargets(ctx.config, { child: pairs.ownerOf.has(ctx.camel), junction }), only, io, { junction });
+  return narrowTargets(ctx, generateTargets(ctx.config, { child: pairs.ownerOf.has(ctx.camel), junction, profile: isProfileDeclaration(ctx.config) }), only, io, { junction });
 }
 
 /**

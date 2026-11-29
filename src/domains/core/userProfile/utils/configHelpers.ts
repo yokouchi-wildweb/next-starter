@@ -3,7 +3,7 @@
 
 import { profileConfigs } from "@/domains/core/userProfile/extensions/profileConfigs";
 import { getRolesByCategory, isRoleEnabled, type RoleCategory } from "@/domains/core/user/constants";
-import type { ProfileConfig } from "../profiles";
+import type { ProfileConfig } from "../types";
 
 /**
  * ロールカテゴリに属するプロフィール設定を取得

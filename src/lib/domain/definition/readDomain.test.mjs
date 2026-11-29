@@ -70,10 +70,10 @@ test("表 2 以上のドメインは登録がフォルダの名前順に並ぶ(�
   assert.deepEqual(auditLog.problems, []);
 });
 
-test("entities/ の下のサブフォルダだけのフォルダ(役割の表 profiles/ など)は登録でなく、schema.ts だけのフォルダは登録(entity.json が無いのは problems)", () => {
+test("entities/ の下のサブフォルダだけのフォルダは登録でなく、schema.ts だけのフォルダは登録(entity.json が無いのは problems)", () => {
   const source = memorySource({
     "src/domains/core/userProfile/domain.json": domainJson("プロフィール"),
-    "src/domains/core/userProfile/entities/profiles/contributor/index.ts": "",
+    "src/domains/core/userProfile/entities/nested/contributor/index.ts": "",
     "src/domains/core/userProfile/entities/legacy/schema.ts": "",
   });
   const userProfile = readDomain(source, "userProfile");

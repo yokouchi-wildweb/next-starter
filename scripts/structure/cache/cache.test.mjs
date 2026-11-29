@@ -64,21 +64,22 @@ test("表: 登録の標準の読みは自分が先頭 + readsFrom を広げた�
   });
 });
 
-test("表の tables: SQL の表の名前 → 登録(Neon の全部の登録、registered:false の結びの登録と entity.table も、ロールのプロフィールの表)、Firestore の登録は載らない", () => {
+test("表の tables: SQL の表の名前 → 登録(Neon の全部の登録、registered:false の結びの登録と entity.table も、ロールのプロフィールの登録も同じ読み方)、Firestore の登録は載らない", () => {
   const tree = {
     "src/domains/shop/domain.json": domainJson(),
     "src/domains/shop/entities/order/entity.json": { ...neon, singular: "order", plural: "orders" },
     "src/domains/shop/entities/orderTag/entity.json": { ...neon, singular: "order_tag", table: "order_tag_links", registered: false },
     "src/domains/shop/entities/cart/entity.json": { singular: "cart", dbEngine: "Firestore", fields: [{ name: "items" }] },
+    "src/domains/shop/entities/contributorProfile/entity.json": { ...neon, singular: "contributor_profile", plural: "contributor_profiles", profile: { role: "contributor", tags: {} } },
   };
   const shopRows = [row("shop")];
   withTree(tree, shopRows, (root) => {
-    const table = buildCacheRuleTable({ ...readCacheWorld(root, shopRows), profileRoles: ["contributor"] });
+    const table = buildCacheRuleTable(readCacheWorld(root, shopRows));
     assert.deepEqual(table.tables, { contributor_profiles: "contributorProfile", order_tag_links: "orderTag", orders: "order" });
   });
 });
 
-test("cascadesOf: belongsTo の CASCADE・SET_NULL(前の形 onDeleteCascade も)と foreignKeys の onDelete・onUpdate の連鎖を親 → 子(孫まで)に、RESTRICT・NO ACTION・自分への参照は足さない、プロフィールは users の子", () => {
+test("cascadesOf: belongsTo の CASCADE・SET_NULL(前の形 onDeleteCascade も)と foreignKeys の onDelete・onUpdate の連鎖を親 → 子(孫まで)に、RESTRICT・NO ACTION・自分への参照は足さない、プロフィールの登録は鍵 profile から user の子", () => {
   const entities = new Map([
     ["user", { table: "users" }],
     ["order", { relations: [{ relationType: "belongsTo", domain: "user", onDelete: "CASCADE" }] }],
@@ -88,9 +89,11 @@ test("cascadesOf: belongsTo の CASCADE・SET_NULL(前の形 onDeleteCascade も
     ["renamed", { foreignKeys: [{ columns: ["user_id"], references: { table: "users", columns: ["id"] }, onUpdate: "CASCADE" }] }],
     ["audit", { relations: [{ relationType: "belongsTo", domain: "user", onDelete: "RESTRICT" }, { relationType: "belongsTo", domain: "order" }] }],
     ["kept", { foreignKeys: [{ columns: ["order_id"], references: { table: "orders", columns: ["id"] }, onDelete: "NO ACTION" }] }],
+    // ロールのプロフィールの登録: ユーザーとの結びは宣言に書かず鍵 profile から(users への CASCADE、D376)
+    ["contributorProfile", { profile: { role: "contributor", tags: {} } }],
   ]);
   const tables = { users: "user", orders: "order", order_lines: "orderLine" };
-  assert.deepEqual(cascadesOf(entities, tables, ["contributor"]), {
+  assert.deepEqual(cascadesOf(entities, tables), {
     order: ["legacy", "note", "orderLine"],
     user: ["contributorProfile", "legacy", "note", "order", "orderLine", "renamed"],
   });

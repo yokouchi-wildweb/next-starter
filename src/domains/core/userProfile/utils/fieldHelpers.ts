@@ -3,7 +3,7 @@
 
 import type { FieldConfig } from "@/lib/formSuite";
 import type { ProfileFieldConfig } from "../types";
-import type { ProfileConfig } from "../profiles";
+import type { ProfileConfig } from "../types";
 
 /**
  * snake_case を camelCase に変換
