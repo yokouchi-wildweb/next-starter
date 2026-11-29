@@ -96,7 +96,7 @@ test("phase.json の outputs / regions: outputs は 1 つの形 { glob, kind, so
   // 古い短い形(glob の文字列・source の省略)は、このリポの宣言では止める(書き換えの道具を案内する)
   const shortForm = fixture(t);
   shortForm.add("structure", "registry", { generate: "check.mjs", outputs: ["src/registry/a.ts", { glob: "src/registry/b.ts", kind: "every-run" }] });
-  assert.throws(() => names(shortForm), (e) => /outputs\[0\] は .*outputs-form\.mjs/.test(e.message) && /outputs\[1\] の source が無い/.test(e.message));
+  assert.throws(() => names(shortForm), (e) => /outputs\[0\] は .*区切り flux-rebuild の道具 outputs-form/.test(e.message) && /outputs\[1\] の source が無い/.test(e.message));
 });
 
 test("順序: after を満たし、同じ段は上流が先で名前順、名簿に無い fork のフォルダは上流の全部の後に名前順 / 循環は止める", (t) => {
@@ -252,7 +252,7 @@ test("--range: 取り込む区間の差分を watch の範囲にして changed �
   assert.match(checkSeg.out, /structure\/registry: check 通る/);
   const own = f.exec(["check", "--phase=ship"], { changed });
   assert.equal(own.code, 2, "このリポの宣言としては古い outputs の形を止める");
-  assert.match(own.out, /outputs\[0\] は .*outputs-form\.mjs/);
+  assert.match(own.out, /outputs\[0\] は .*区切り flux-rebuild の道具 outputs-form/);
   for (const bad of ["--range=pre..seg", "--range=", "--range=...seg", "--range=pre..."]) {
     const r = f.exec(["check", "--phase=ship", bad], { changed });
     assert.equal(r.code, 2, bad);

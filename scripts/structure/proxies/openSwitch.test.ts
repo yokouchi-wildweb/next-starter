@@ -291,7 +291,6 @@ test("範囲: 読み手がどちらの一覧を読むか(字面)", () => {
   assert.match(read("scripts/structure/routes/map.mjs"), /import \{ configRules as featureGateRules \} from "\.\.\/\.\.\/\.\.\/src\/featureGate\/node\.ts"/);
   assert.match(read("scripts/structure/proxies/featureGate.test.mjs"), /const featureGateRules = withCoveredPatterns\(configRules\)/);
   assert.match(read("scripts/structure/cron/discover.ts"), /import \{ configPath \} from "@\/featureGate\/node"/);
-  assert.match(read(".notices/20261105-112509-feature-gate-automation.feature-gate-s3.mjs"), /node\.configRules \?\? node\.rules/);
   for (const rel of ["scripts/operations/db/push.ts", "scripts/operations/db/check-schema-roundtrip.ts"]) {
     assert.match(read(rel), /\{ rules, gatedSchema \}/, `${rel}: 表はスイッチを通した rules で外す`);
   }

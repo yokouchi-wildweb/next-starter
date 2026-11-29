@@ -52,7 +52,7 @@ export function checkSwitches(repoRoot, { isTier1, points, claims = CLAIMERS }) 
   const declared = new Set(replaces.map((r) => r.default));
   for (const defaultPath of findDefaults(repoRoot, claims).defaults) {
     if (!declared.has(defaultPath)) {
-      problems.push(`${defaultPath}: 差替点の宣言が無い(持ち主の地区の extensionPoints.ts に { change: "replace", default: "${defaultPath}", type, side }。fork は段 2 の移し替えの道具 .notices/20261122-213044-district-stage2.declarations.mjs で書く)`);
+      problems.push(`${defaultPath}: 差替点の宣言が無い(持ち主の地区の extensionPoints.ts に { change: "replace", default: "${defaultPath}", type, side }。fork は区切り district-stage2 の移し替えの道具 declarations(notice 20261122-213044-district-stage2、区切りの commit にある) で書く)`);
     }
   }
   for (const replace of replaces) {

@@ -22,7 +22,7 @@ test("strict: 1 つの形だけを通し、part を読む", () => {
 
 test("strict: 略記・欄の省略・知らない欄・空の part は止める", () => {
   const problemsOf = (/** @type {unknown} */ outputs) => normalizeGateOutputs(outputs, { strict: true }).problems.join("\n");
-  assert.match(problemsOf(["src/a.ts"]), /outputs\[0\] は \{ glob, kind, source, part\? \}.*outputs-form\.mjs/);
+  assert.match(problemsOf(["src/a.ts"]), /outputs\[0\] は \{ glob, kind, source, part\? \}.*区切り flux-rebuild の道具 outputs-form/);
   assert.match(problemsOf([{ glob: "src/a.ts", source: "x" }]), /outputs\[0\] の kind が無い/);
   assert.match(problemsOf([{ glob: "src/a.ts", kind: "every-run" }]), /outputs\[0\] の source が無い/);
   assert.match(problemsOf([{ ...FULL, extra: 1 }]), /知らない欄 extra/);

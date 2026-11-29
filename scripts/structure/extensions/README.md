@@ -29,13 +29,13 @@ export const extensionPoints = {
 };
 ```
 
-- **change**(必須、地区の議会 D35): 点の変え方の型。欄と合う型だけ書ける(dir・files の受け口と writer の一覧 = `add`、`overrides` = `override`、`placement` = `counterpart`、`default` = `replace`)。無い・合わない点は読み手が止める。段 2 より前の宣言は `.notices/20261122-213044-district-stage2.declarations.mjs` で書き足す
+- **change**(必須、地区の議会 D35): 点の変え方の型。欄と合う型だけ書ける(dir・files の受け口と writer の一覧 = `add`、`overrides` = `override`、`placement` = `counterpart`、`default` = `replace`)。無い・合わない点は読み手が止める。段 2 より前の宣言は 区切り district-stage2 の道具 declarations(notice 20261122-213044-district-stage2、区切りの commit にある) で書き足す
 - 宣言 2 段: その地区だけの点はこのファイル、「この種類の地区は全部この点を持つ」点(config.ts ↔ src/config の対置点など)は種類の表(`src/lib/districtMap/kinds.mjs` の `kindPointsOf`)。読み手が 2 つを合わせて地区の地図の `forkCan`(fork ができること)を出す
 - **リテラルだけ**で書く: 文字列・真偽・数・配列・object。変数・式・関数呼び出し・テンプレート・spread は失敗(生成器は TypeScript の構文木で字面を読み、実行しない)
 - 点の名前 = 一覧のファイル名 = export する一覧の名前。項目の種類の複数形 camelCase(ドメイン名・Registry を付けない)
 - fork の拡張点は fork 自身のフォルダ(fork が足したドメイン・lib)の `extensionPoints.ts` に宣言する。上流の持ち主のフォルダには足さない(旧い `extensionPoints.<x>.ts` は生成が止まり、移し方 = 共有の棚の印の移行の notice を案内する)
 - 省略できるキーと受け口でない点: API「宣言のキー」
-- **型だけの入口**(D33、注文 37): ドメインでない持ち主(lib・枠・proxies・門番・ルート)の点の `type.from` は、その持ち主の `@/<持ち主>/points`(lib は package.json の入口 `"./points"`、ほかは `<持ち主>/points.ts`)だけ。`points.ts` は約束の型だけを出す(`export type` だけ。型の定義は元の場所に 1 つ)。差す側の項目はここだけを型として読む。外れた宣言は `pnpm generate extensions`・`pnpm check extensions` が止める。fork の項目の import は段 3 の道具 `.notices/20261123-040814-district-stage3.points-entries.mjs` が書き換える。ドメインの点は問わない
+- **型だけの入口**(D33、注文 37): ドメインでない持ち主(lib・枠・proxies・門番・ルート)の点の `type.from` は、その持ち主の `@/<持ち主>/points`(lib は package.json の入口 `"./points"`、ほかは `<持ち主>/points.ts`)だけ。`points.ts` は約束の型だけを出す(`export type` だけ。型の定義は元の場所に 1 つ)。差す側の項目はここだけを型として読む。外れた宣言は `pnpm generate extensions`・`pnpm check extensions` が止める。fork の項目の import は区切り district-stage3 の道具 points-entries(notice 20261123-040814-district-stage3、区切りの commit にある) が書き換える。ドメインの点は問わない
 - **常設の宣言**(ドメインだけ、D22・D53・注文 35): どの機能の規則にも載らず常に開くドメインは、自分の `extensionPoints.ts` に `export const alwaysOpen = true;`(字面の true だけ。点を持たないドメインはこの 1 行だけのファイル)。読み手は同じ `declarations.mjs`、地区の地図の行の `alwaysOpen`。規則の `domains` に載るのに宣言がある・どちらも無いドメインは `pnpm generate district-map` が止める。lib・枠などは宣言できない(門番を持たず閉じない)。点の欄 `alwaysOn`(門番を掛けずに読む一覧)とは別の物
 
 ### 差替点(ちょうど 1 つ要る点、D24・D53)
@@ -107,7 +107,7 @@ routeFactoryDevice: { change: "add", plugs: true, export: "plug", type: { from: 
 | `<名前>.default.ts(x)` | 上流の既定の実装 | 上流 |
 | `<名前>.replace.ts(x)` | fork の丸ごと置き換え(既定と同じ export の形) | 足した Tier |
 
-- 宣言(差替点、宣言 2 段の 1 段目): 既定を中に持つ地区の `extensionPoints.ts` に `<点>: { change: "replace", default: "<既定のリポジトリ直下からのパス>", type: { from, name }, side }` を書く。点の名前 = スイッチの名前の先頭を小文字、`type` = 約束の型(既定が export する `<名前>Props` など)。`default` は宣言した地区の dir の中(枠の地区の宣言だけは src/app の下を通す: 枠の部品はルートの隣にもある。例 root の枠の `forkProviders` = `src/app/_providers/ForkProviders.default.tsx`)。fork の自前の既定は段 2 の移し替えの道具 `.notices/20261122-213044-district-stage2.declarations.mjs` が書く(側・持ち主が決まらない物は `--side` / `--owner` で決める)
+- 宣言(差替点、宣言 2 段の 1 段目): 既定を中に持つ地区の `extensionPoints.ts` に `<点>: { change: "replace", default: "<既定のリポジトリ直下からのパス>", type: { from, name }, side }` を書く。点の名前 = スイッチの名前の先頭を小文字、`type` = 約束の型(既定が export する `<名前>Props` など)。`default` は宣言した地区の dir の中(枠の地区の宣言だけは src/app の下を通す: 枠の部品はルートの隣にもある。例 root の枠の `forkProviders` = `src/app/_providers/ForkProviders.default.tsx`)。fork の自前の既定は区切り district-stage2 の移し替えの道具 declarations(notice 20261122-213044-district-stage2、区切りの commit にある) が書く(側・持ち主が決まらない物は `--side` / `--owner` で決める)
 - Tier が自分で足した差替点(上流のルートの `_components/` の自分の部品の `<名前>.default` + スイッチ、例 fork が下のリポに枠のヘッダーの見た目を替えさせる): 宣言はその Tier 自身の `src/app/<ルート>/_components/extensionPoints.ts`(持ち主 = その `_components/`、`default` はその中)、約束の型は同じフォルダの型だけの入口 `src/app/<ルート>/_components/points.ts` から(D33)。上流の `_layout/extensionPoints.ts` には書かない(上流の持ち物)。読み手・生成器は他の宣言と同じに読む(宣言 2 段の 1 段目、地区の地図には載らない)。下のリポは `<名前>.replace` で替え、中間の Tier の宣言を直さない。段 2 の道具はこの置き場を自分で選ぶ
 - 多段: 下の Tier は同じスイッチを書き換える(親の実装を使い続けるなら触らない)
 - page.tsx の 1 行スイッチ(`_screen` / `_components` を指す)・枠の layout.tsx の 1 行スイッチ(`_layout/<Layout>` / `_layout/<Layout>.replace` を指す)は別の仕組み(`src/lib/screens/README.md`、`pnpm test scripts/structure/routes/screens.test.mjs`)

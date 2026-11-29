@@ -364,8 +364,8 @@ const config = [
   // stores の廃止で閉じた lib へ移した物(checkpoint stores-removal、同じく shim なし。
   // 旧パスの import は tsc も止めるので、ここは置き換え先の案内だけ)と、棚の場所の整理で消した入口・動かした物(checkpoint shelf-s1、
   // 同じく shim なし。入口の行は exact: 配下の部品のファイル @/components/<Category>/<Unit> は検出しない。直し方は
-  // .notices/20261120-150000-shelf-s1.places.mjs が名前ごとに分ける)と、Form をほどいて Button・Input の単位へ移した物(checkpoint shelf-s2、
-  // 同じく shim なし。直し方は .notices/20261120-160000-shelf-s2.shelf.mjs)。
+  // 区切り shelf-s1 の道具 places(notice 20261120-150000-shelf-s1、区切りの commit にある) が名前ごとに分ける)と、Form をほどいて Button・Input の単位へ移した物(checkpoint shelf-s2、
+  // 同じく shim なし。直し方は 区切り shelf-s2 の道具 shelf(notice 20261120-160000-shelf-s2、区切りの commit にある))。
   // 書式: { from: "@/domains/...", to: "@/domains/...", until: "checkpoint <label> の次"[, exact: true | collapse: true] }
   {
     files: ["src/**/*.{ts,tsx}"],
@@ -461,7 +461,7 @@ const config = [
             { from: "@/components/Input/AsyncOptionSource/AsyncOptionListStates", to: "@/components/Input/AsyncOptionSource", until: SHELF_S2_MOVED, exact: true },
             { from: "@/components/Widgets/_shared", to: "@/components/Widgets/SliderParts", until: SHELF_S2_MOVED, collapse: true },
             { from: "@/components/Functional/FirebaseAnalytics", to: "@/app/_mounts/FirebaseAnalytics", until: SHELF_S2_MOVED, exact: true },
-            // 注文 12(区切り shelf-s3): 置き換え .notices/20261120-170000-shelf-s3.small.mjs
+            // 注文 12(区切り shelf-s3): 置き換え 区切り shelf-s3 の道具 small(notice 20261120-170000-shelf-s3、区切りの commit にある)
             { from: "@/utils/object", to: "@/lib/crud/server", until: SHELF_S3_MOVED, exact: true },
             { from: "@/utils/json", to: "@/lib/firebase", until: SHELF_S3_MOVED, exact: true },
             { from: "@/hooks/useAppStatus", to: "@/lib/appStatus", until: SHELF_S3_MOVED, exact: true },

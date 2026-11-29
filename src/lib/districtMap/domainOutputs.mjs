@@ -33,7 +33,7 @@ export function normalizeGateOutputs(outputs, { strict = false } = {}) {
   const problems = [];
   const entries = outputs.map((entry, index) => {
     if (typeof entry === "string") {
-      if (strict) problems.push(`outputs[${index}] は ${form}(glob の文字列の略記は古い形: .notices/20261124-033209-flux-rebuild.outputs-form.mjs で書き換える)`);
+      if (strict) problems.push(`outputs[${index}] は ${form}(glob の文字列の略記は古い形: 区切り flux-rebuild の道具 outputs-form(notice 20261124-033209-flux-rebuild、区切りの commit にある) で書き換える)`);
       else if (entry === "") problems.push(`outputs[${index}] の glob が空`);
       return { glob: entry, kind: "every-run" };
     }

@@ -45,7 +45,7 @@
 // 読むのは写し entities/display.ts。
 // client のコード = "use client" のファイル、または src の components/・hooks/・_components/ の下のファイル。
 // _components/ の下で "use client" の無い *Screen.tsx と loader.ts は server の差し替えなので対象外。テストも対象外。
-// 判定は isClientCodeFile に 1 つ(置き換えスクリプト .notices/20261101-121000-domain-display-client.domain-json-client-display.mjs も同じものを使う)。
+// 判定は isClientCodeFile に 1 つ(区切り domain-display-client の置き換えの道具 domain-json-client-display(notice 20261101-121000-domain-display-client、区切りの commit にある) も同じものを使う)。
 //
 // ── feature-gate-entries(D7、L1.3) ──
 // 門番 src/featureGate/ の外からは入口 3 つ(index.ts = @/featureGate・client.ts・node.ts)だけを読む(値も型も)。
@@ -625,7 +625,7 @@ const pointsEntry = {
     type: "problem",
     docs: { description: "差す側の項目は点の約束の型を持ち主の型だけの入口 points からだけ読む。points.ts は型だけ(D33)" },
     messages: {
-      viaPoints: '"{{source}}" の {{names}}: 点の約束の型は持ち主の型だけの入口 "{{entry}}" から import type で読む(D33。.notices/20261123-040814-district-stage3.points-entries.mjs が書き換える)',
+      viaPoints: '"{{source}}" の {{names}}: 点の約束の型は持ち主の型だけの入口 "{{entry}}" から import type で読む(D33。区切り district-stage3 の道具 points-entries(notice 20261123-040814-district-stage3、区切りの commit にある) が書き換える)',
       frameValue: '"{{source}}": 項目は枠・proxies から値を読まない(型は "{{entry}}" から import type で、D33)',
       pointsTypeOnly: "型だけの入口 points.ts は export type / import type だけを書く(値・ほかの文は置かない、D33)",
     },
@@ -769,14 +769,14 @@ const linkViaShelf = {
 // ── router-via-guard(D11、指令 18) ──
 // next/navigation の useRouter を直接 import しない。移動は未保存の編集の守り付きの router(import { useRouter } from "@/lib/unsavedGuard"、
 // 同じ名前・同じ形)を使う(棚の部品は useShelfRouter from "@/components/Navigation/NavigationPort")。例外は守りの lib の中だけ。
-// 上流 = error・fork = warn(link-via-shelf の対)。置き換え: .notices/20261106-094557-shared-shelf-admin-header-band.guarded-router.mjs
+// 上流 = error・fork = warn(link-via-shelf の対)。置き換え: 区切り shared-shelf-admin-header-band の道具 guarded-router(notice 20261106-094557-shared-shelf-admin-header-band、区切りの commit にある)
 const routerViaGuard = {
   meta: {
     type: "problem",
     docs: { description: "next/navigation の useRouter を直接 import しない(守り付きの router を使う)" },
     messages: {
       rawUseRouter:
-        '"next/navigation" の useRouter を直接 import しません。編集中の離脱を確かめる守り付きの router(import { useRouter } from "@/lib/unsavedGuard"、同じ形)を使います(棚の部品は useShelfRouter from "@/components/Navigation/NavigationPort"。置き換え: .notices/20261106-094557-shared-shelf-admin-header-band.guarded-router.mjs。src/lib/unsavedGuard/README.md)',
+        '"next/navigation" の useRouter を直接 import しません。編集中の離脱を確かめる守り付きの router(import { useRouter } from "@/lib/unsavedGuard"、同じ形)を使います(棚の部品は useShelfRouter from "@/components/Navigation/NavigationPort"。置き換え: 区切り shared-shelf-admin-header-band の道具 guarded-router(notice 20261106-094557-shared-shelf-admin-header-band、区切りの commit にある)。src/lib/unsavedGuard/README.md)',
     },
     schema: [],
   },
@@ -911,7 +911,7 @@ const clientNoDomainJson = {
     docs: { description: "client のコードはドメインの宣言(domain.json・entity.json)を import しない(写し entities/display.ts を読む)" },
     messages: {
       clientDomainJson:
-        '"{{source}}": client のコードはドメインの宣言(domain.json・entities/<登録名>/entity.json)を import しません。写し entities/display.ts の domainDisplay を読みます。写しに無いキーが要るときは理由を書いて eslint-disable(詳細: src/lib/domain/README.md。置き換え: .notices/20261101-121000-domain-display-client.domain-json-client-display.mjs)',
+        '"{{source}}": client のコードはドメインの宣言(domain.json・entities/<登録名>/entity.json)を import しません。写し entities/display.ts の domainDisplay を読みます。写しに無いキーが要るときは理由を書いて eslint-disable(詳細: src/lib/domain/README.md。置き換え: 区切り domain-display-client の道具 domain-json-client-display(notice 20261101-121000-domain-display-client、区切りの commit にある))',
     },
     schema: [],
   },

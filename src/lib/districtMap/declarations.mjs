@@ -145,7 +145,7 @@ function checkPoint(name, value) {
   /** @type {PointSpec} */
   const point = value;
   for (const key of Object.keys(point)) if (!KEYS.includes(key)) problems.push(`${name}: 未知のキー ${key}(使えるのは ${KEYS.join(" / ")})`);
-  // change: どの点も変え方の型を書く。型は欄と合う(段 2 の前の形は段 2 の移し替えの道具 .notices/20261122-213044-district-stage2.declarations.mjs で書き直す)
+  // change: どの点も変え方の型を書く。型は欄と合う(段 2 の前の形は区切り district-stage2 の移し替えの道具 declarations(notice 20261122-213044-district-stage2、区切りの commit にある) で書き直す)
   const expected = changeOfFields(point);
   if (point.change === undefined) problems.push(`${name}: change が無い(${CHANGES.join(" | ")} のどれか。欄から読むと ${expected}。段 2 の移し替えの道具で書き直す)`);
   else if (!oneOf(CHANGES, point.change)) problems.push(`${name}: change は ${CHANGES.join(" | ")}`);

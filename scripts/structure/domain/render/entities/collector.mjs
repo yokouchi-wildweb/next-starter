@@ -1,5 +1,5 @@
 // 表のファイル entities/<種類>.ts を登録のフォルダ entities/<登録名>/<種類>.ts へ移す時の本文の直し方(相対の import を 1 段深く・頭の道の注記、D335)。
-// 置き場の道具(.notices/20261126-014453-domain-decl.place.mjs)と生成器(render/entities/index.mjs)の両方がここの moveIntoRegistration を使う。
+// 置き場の道具(区切り domain-decl の道具 place(notice 20261126-014453-domain-decl、区切りの commit にある))と生成器(render/entities/index.mjs)の両方がここの moveIntoRegistration を使う。
 // 集める入口 entities/<種類>.ts は pnpm generate registry(scripts/structure/registry/alpha/entityCollectors.mjs)が書く
 
 import { ENTITY_FILE_KINDS } from "../../../../../src/lib/domain/node.mjs";

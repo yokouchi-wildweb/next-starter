@@ -73,7 +73,7 @@ featureGate の README の Internals を分けた文書(README が 20,000 字を
 
 - 数えない: 生成の一覧(`src/registry`)・`src/featureGate`・`pnpm generate extensions` の生成物(plugs の点の一覧は使う時に `gate.plugs` が閉じたドメインの項目を外す、D26。例: API の Factory の端末の束は生成物 `src/wiring/routeFactory.ts` の一覧から `src/wiring/apiRoute.ts` が門番で絞る)・テスト・型だけの import。動的 import と副作用 import は数える
 - 上流の違反は 0(全 Tier で同じ検査。上流の縮む表は 0 行になって表ごと消した)
-- 強さ: 全 Tier で落とす(区切り gate-s3 から。gate-s2 の間は Tier1 でない repo では表示だけだった)。fork の移行は codemod `.notices/20261105-112509-feature-gate-automation.feature-gate-s3.mjs`(今開いている機能の違反を `required/<規則>.ts` に書き出す。閉じた機能の違反は一覧に出すので手で直す。`.notices/README.md` の codemod の節)
+- 強さ: 全 Tier で落とす(区切り gate-s3 から。gate-s2 の間は Tier1 でない repo では表示だけだった)。fork の移行は 区切り gate-s3 の codemod feature-gate-s3(notice 20261105-112509-feature-gate-automation、区切りの commit にある)(今開いている機能の違反を `required/<規則>.ts` に書き出す。閉じた機能の違反は一覧に出すので手で直す。`.notices/README.md` の codemod の節)
 - 限界: 字面だけを見る。別のモジュールを経由した到達、2 の呼び出しが import の使い所を本当に守っているか、機能どうしの前提(payment が閉じれば wallet の画面も閉じる等)はたどらない
 
 ### 段階 build の検査(pnpm check proxies: 機能を要する設定の値・明示的に開けた子)

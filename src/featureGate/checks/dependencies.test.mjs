@@ -4,7 +4,7 @@
 // (3) その規則で閉じる住所の src/app の下 (4) 同じ規則のフォルダどうし (5) fork の required/<名前>、のどれかでなければ落とす。
 // 判定: ./dependencies.mjs。実行: pnpm test src/featureGate/checks/dependencies.test.mjs
 // - 例外の表も受け口も無い(注文 36、D22。前の受け口 src/featureGate/dependencyExceptions/ は生成器が止めて移し方を案内する)
-// - 強さ(L1.13): 区切り gate-s3 から全 Tier で落とす(fork の移行は codemod .notices/20261105-112509-feature-gate-automation.feature-gate-s3.mjs が required/ を書き出す)
+// - 強さ(L1.13): 区切り gate-s3 から全 Tier で落とす(fork の移行は 区切り gate-s3 の codemod feature-gate-s3(notice 20261105-112509-feature-gate-automation、区切りの commit にある) が required/ を書き出す)
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ const keyOf = (v) => `${v.file} → ${v.folder}`;
 
 /** 実リポの検査の結果: 全 Tier で落とす(gate-s3 から) */
 function enforce(problems, message) {
-  assert.deepEqual(problems, [], `${message}\n(fork の移行: npx tsx --import ./scripts/runner/preload/serverOnly.mjs .notices/20261105-112509-feature-gate-automation.feature-gate-s3.mjs)`);
+  assert.deepEqual(problems, [], `${message}\n(fork の移行: 区切り gate-s3 の codemod feature-gate-s3(notice 20261105-112509-feature-gate-automation、区切りの commit にある。npx tsx --import ./scripts/runner/preload/serverOnly.mjs で流す))`);
 }
 
 test("実リポ: 閉じられるフォルダを外から読むファイルは 5 つの形のどれか(違反 0)", () => {
