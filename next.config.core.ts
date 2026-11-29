@@ -86,6 +86,22 @@ const nextConfig: NextConfig = {
   // 穴(セッションの読みは印がある時 connection() を待つ: auth の getSessionUser)。Next の次の大きな版で true が唯一の動きになる
   cacheComponents: true,
   partialPrefetching: true,
+  // ビルドのメモリ(D370): Vercel Hobby の build 機(2 vCPU・8 GB)の半分前後に収める。fork は自分の next.config.ts を変えなくてよい。
+  // 量った値(2 コア・next build): 分身 31 本 8.6〜11 GB → 分身 1 本 5.1 GB → + ソースマップ無し 4.6 GB(research build-weight Q1)。
+  // 文書 node_modules/next/dist/docs/01-app/02-guides/memory-usage.md のほかの手: webpack の物(webpackMemoryOptimizations・
+  // build worker・cache)は Turbopack のビルドに効かない、preloadEntriesOnStart は起動の時(ビルドでない)、依存を減らすのは設定でない、
+  // 型の検査を外す(typescript.ignoreBuildErrors)は使わない: ビルドは /sluice を通らないデプロイの最後の守り
+  //
+  // 本番のソースマップを作らない(文書「Disable source maps」): ブラウザ・サーバー・事前描画の 3 つ。
+  // 要る fork(エラーの追跡など)は自分の next.config.ts で戻す
+  productionBrowserSourceMaps: false,
+  enablePrerenderSourceMaps: false,
+  experimental: {
+    // ビルドの作業の分身の数を機械の CPU 数から読まずに 1 に決める(既定は os.cpus() - 1 = 大きな機械ほど重い。Vercel の 2 vCPU でも 1)。
+    // 型 config-shared.d.ts にある experimental の鍵で、メモリの文書には書かれていない(効き目は上の量った値)
+    cpus: 1,
+    serverSourceMaps: false,
+  },
   generateBuildId: () => buildId,
   env: {
     NEXT_BUILD_ID: buildId,
