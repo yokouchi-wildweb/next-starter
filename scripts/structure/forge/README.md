@@ -2,7 +2,7 @@
 
 ## Overview
 
-- `pnpm forge` は、宣言(domain.json と entities/<登録名>/entity.json)・`*.role.json`・`*.profile.json` を書いた（直した）後に打つコマンド。何を変えたかでコマンドを選ばず、これ 1 つで、作り直せるものを全部作り直し、生成の後の検査を全部回す。
+- `pnpm forge` は、宣言(domain.json と entities/<登録名>/entity.json。ロールごとのプロフィールの登録も)・`*.role.json` を書いた（直した）後に打つコマンド。何を変えたかでコマンドを選ばず、これ 1 つで、作り直せるものを全部作り直し、生成の後の検査を全部回す。
 
 ## Usage
 

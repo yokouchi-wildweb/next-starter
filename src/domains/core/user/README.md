@@ -49,7 +49,7 @@
    }
    ```
 
-2. **hasProfile: true の場合** `userProfile/profiles/{role}.profile.json` を作成
+2. **hasProfile: true の場合** プロフィールの登録 `userProfile/entities/{role}Profile/entity.json`（鍵 `profile`）を作成
 
 3. **生成と DB スキーマ反映**（`user/extensions/roles.ts` と生成物は forge が書く）
    ```bash
