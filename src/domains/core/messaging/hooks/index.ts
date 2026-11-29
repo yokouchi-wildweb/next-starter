@@ -5,6 +5,7 @@ export { useMessageEndpoints } from "./useMessageEndpoints";
 export { INBOX_KEY, INBOX_UNREAD_COUNT_KEY } from "./messagingKeys";
 export { useInboxItems, type UseInboxItemsOptions } from "./useInboxItems";
 export { useInboxUnreadCount } from "./useInboxUnreadCount";
+export { INBOX_BELL_HREF, useInboxBell, type UseInboxBellOptions } from "./useInboxBell";
 export { useMarkInboxItemRead } from "./useMarkInboxItemRead";
 export { useMarkAllInboxRead } from "./useMarkAllInboxRead";
 export { ADMIN_MESSAGING_KEY, ADMIN_DISPATCHES_KEY, ADMIN_DISPATCH_CATEGORIES_KEY, adminDispatchKey } from "./messagingKeys";

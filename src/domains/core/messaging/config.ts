@@ -55,8 +55,10 @@ export type MessagingConfig = {
    * - showUnreadModal: 未読のお知らせのモーダル(InboxUnreadModal)を出す(既定 入)。上流の利用者の枠の点 userOverlays の項目(./plugs/userOverlays/inboxUnread.tsx)。
    *   お知らせの機能(門 messagingInbox)が閉なら入でも出ない(取りに行かない)
    * - unreadModalPaths: モーダルを出す住所(完全一致。末尾 * で前方一致)
+   * - showBell: 利用者のヘッダーの通知のベル(未読の数つき、押すと /messages)を出す(既定 入)。上流の利用者の枠の点 userHeaderActions の項目
+   *   (./plugs/userHeaderActions/inboxBell.tsx)。お知らせの機能(門 messagingInbox)が閉なら入でも出ない(取りに行かない)。未読のモーダルとは別の値
    */
-  inbox: { showUnreadModal: boolean; unreadModalPaths: readonly string[] };
+  inbox: { showUnreadModal: boolean; unreadModalPaths: readonly string[]; showBell: boolean };
   /**
    * 予約(送る口の scheduledAt)
    * - maxDaysAhead: 今から何日先まで予約できるか(過ぎた時刻と、これより先は 400)。拾うのは cron の周期(Hobby は 1 日 1 回)
@@ -99,7 +101,7 @@ const defaults: MessagingConfig = {
     chunkSize: 1000,
     budgetMs: 240_000,
   },
-  inbox: { showUnreadModal: true, unreadModalPaths: ["/"] },
+  inbox: { showUnreadModal: true, unreadModalPaths: ["/"], showBell: true },
   schedule: { maxDaysAhead: 90 },
   subscribers: { lagSeconds: 120, maxAttempts: 5, batchSize: 100, budgetMs: 240_000 },
   initialLayout: "simple",

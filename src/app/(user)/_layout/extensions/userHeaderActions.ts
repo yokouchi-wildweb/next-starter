@@ -3,4 +3,8 @@
 
 import type { FramePart } from "@/app/(user)/_layout/points";
 
-export const userHeaderActions: { domain: string | null; name: string; requires: readonly string[]; plug: FramePart }[] = [];
+import { part as userHeaderActions_messaging_inboxBell } from "@/domains/core/messaging/plugs/userHeaderActions/inboxBell";
+
+export const userHeaderActions: { domain: string | null; name: string; requires: readonly string[]; plug: FramePart }[] = [
+  { domain: "messaging", name: "inboxBell", requires: [], plug: userHeaderActions_messaging_inboxBell },
+];
