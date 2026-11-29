@@ -31,11 +31,11 @@ function tree(files: Record<string, string>): string {
 test("core と業務のドメインのタスク・移行を <ドメイン>:<名前> で集め、種類を分ける", () => {
   const root = tree({
     "src/domains/core/wallet/scripts/tasks/lots-init.ts": taskBody("wallet:lots-init"),
-    "src/domains/core/setting/scripts/migrations/copy-list-per-page.ts": taskBody("setting:copy-list-per-page"),
+    "src/domains/shop/scripts/migrations/fill-codes.ts": taskBody("shop:fill-codes"),
     "src/domains/shop/scripts/tasks/lots-init.ts": taskBody("shop:lots-init"),
   });
   assert.deepEqual(listOneShotTasks(root), [
-    { name: "setting:copy-list-per-page", domain: "setting", kind: "migration", file: "src/domains/core/setting/scripts/migrations/copy-list-per-page.ts", local: false },
+    { name: "shop:fill-codes", domain: "shop", kind: "migration", file: "src/domains/shop/scripts/migrations/fill-codes.ts", local: false },
     { name: "shop:lots-init", domain: "shop", kind: "task", file: "src/domains/shop/scripts/tasks/lots-init.ts", local: false },
     { name: "wallet:lots-init", domain: "wallet", kind: "task", file: "src/domains/core/wallet/scripts/tasks/lots-init.ts", local: false },
   ]);
@@ -147,7 +147,7 @@ test("リポジトリの本物の木: 置き方の誤りが無く、全部のタ
   const root = path.resolve(import.meta.dirname, "../../..");
   const tasks = listOneShotTasks(root);
   assert.ok(tasks.length >= 9, `タスクが ${tasks.length} 本しかない`);
-  assert.ok(tasks.some((t) => t.kind === "migration"));
+  // 移行は流し終えたら消す(core/scripts.md migrations)ので、本物の木に移行が無い時もある。種類の分け方は一時の木の試験が見る
   const cron = cronTaskNames(root);
   for (const file of tasks) {
     assert.ok(!cron.includes(file.name), file.name);

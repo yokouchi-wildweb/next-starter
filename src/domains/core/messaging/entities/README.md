@@ -22,8 +22,8 @@
 ## Internals
 
 - `message_key` が null の送信 = 前の送る口の送信と写した前のお知らせ。件名・本文は `headings`・`rendered`・`channel_counts` にあり、送信の読む口はそこから返す。写した前のお知らせの送信は `source` `legacy.notification`・`tags` `['legacy']`・`expand_cursor` `"~done"`（cron は拾わない）・`metadata.legacyNotificationId`。受信者ごとの監査ログ（`messaging.message.sent` / `failed`）は前の送信だけにある
-- 列 `vars`（テンプレート・版）は前の名前 `embedded` から改名した。前の列がある DB は `pnpm task messaging:rename-template-vars`（`scripts/migrations/rename-template-vars.ts`、冪等）を `pnpm db:push` の前に走らせる（push が先だと列を消して足すので宣言が失われる）
-- 送信の `vars` は前の列 `embedded_values`（DB のテンプレートの専用の値）をまとめた物、`system_template` は外した（その行はレイアウトと欄の中身を持つので自由連絡として読む、D171）。前の列がある DB は `pnpm task messaging:merge-dispatch-vars`（`scripts/migrations/merge-dispatch-vars.ts`、冪等）を `pnpm db:push` の前に走らせる（push が先だと `embedded_values` の値が失われる）
+- 列 `vars`（テンプレート・版）は前の名前 `embedded` から改名した（前の列を移す道具は区切り messaging-records の commit にある。notice 20261122-134000）
+- 送信の `vars` は前の列 `embedded_values`（DB のテンプレートの専用の値）をまとめた物、`system_template` は外した（その行はレイアウトと欄の中身を持つので自由連絡として読む、D171）。前の列を移す道具は区切り messaging-records の commit にある（notice 20261122-134000）
 - 集計の注意: 前の送る口のお知らせは前の送信と写した送信の 2 つに出る。analytics は `source` `legacy.notification` の送信を受け取り箱の既読の数だけに使う
 
 ## Verification

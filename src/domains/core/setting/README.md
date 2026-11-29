@@ -170,7 +170,7 @@ export const section: SettingSectionDefinition = {
 
 - `schema` を `z.object({ ... }).default({})` にし、`ui.parts` に部分ごとの欄(`order`・`field`)を書く。設定画面は部分ごとに `<キー>.<部分>` の欄を並べる(`ui.field` と `ui.parts` はどちらか一方)
 - 例: `plugs/settingFields/maintenance.ts`(`{ enabled, startAt, endAt }`)
-- 保存済みの別々のキーを 1 つにまとめるときは、移す task を付け、notice で「取り込んだら先に回す」と案内する(例: `pnpm task setting:merge-maintenance-keys`、Internals)
+- 保存済みの別々のキーを 1 つにまとめるときは、移す task を付け、notice で「取り込んだら先に回す」と案内する(移す task は `src/domains/<ドメイン>/scripts/migrations/`、core/scripts.md migrations)
 
 ### コードで持つキー
 
@@ -216,18 +216,9 @@ export default {
 - メモは問い合わせの回数を減らすだけで、DB を眠らせはしない。DB を眠らせたい読み(proxy の判定など)はキーを `codeValues` で持つ
 - cacheComponents 専用の API(`use cache`・`cacheTag`)は使わない
 
-### 3 キーのメンテナンスから 1 つのキーへの移行
-
-`pnpm task setting:merge-maintenance-keys`: 保存値の `maintenanceEnabled`・`maintenanceStartAt`・`maintenanceEndAt` を `maintenance` にまとめ、古いキーを消し、残りが 0 か確かめる(`remaining: 0`)。`maintenance` が既にある行は古いキーを消すだけ。冪等。
-
-### 実列 admin_list_per_page から jsonb への移行
-
-旧版の書き込みを止める → `pnpm task setting:copy-list-per-page`(写せなかった行 `missing` が残れば打ち直せる失敗 = exit 1 で止まる。`kept` = 保存済みの値を残した行)→ `pnpm db:push` → `pnpm db:push:check`(差分 0)。task より先に push すると列の値が失われる。task は冪等で、列が無ければ何もしない。
-
 ## Verification
 
-- `pnpm test src/domains/core/setting/services/server/settingStorage.test.ts src/domains/core/setting/scripts/migrations/copy-list-per-page.test.ts`(読み・保存・権限・フォーム)
+- `pnpm test src/domains/core/setting/services/server/settingStorage.test.ts`(読み・保存・権限・フォーム)
 - `pnpm test src/domains/core/setting/hooks/`(メンテナンスの自動遷移・フォームの hook。`adminFormHooks.test.tsx`)
 - `pnpm test src/domains/core/setting/utils/codeValues.test.ts`(コードで持つキーの検証・保存の拒否・期間の判定・読みのメモ)
-- `pnpm test src/domains/core/setting/scripts/migrations/merge-maintenance-keys.test.ts`(移す task の SQL)
 - `pnpm check extensions`(生成物の一致)

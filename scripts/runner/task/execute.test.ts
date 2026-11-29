@@ -187,7 +187,7 @@ test("TaskRerunnableError: 書いた後でも failed(鍵を取らない)、resul
 
 test("dryRunRefusal: --dry-run は宣言した作業だけ通す。宣言の無い作業・定期タスクは止める(名前を出す)、--dry-run の無い実行は止めない", () => {
   assert.equal(dryRunRefusal({ name: "wallet:bulk-grant", kind: "task", args: ["--dry-run"], dryRunDeclared: true }), null);
-  assert.match(dryRunRefusal({ name: "setting:merge-maintenance-keys", kind: "migration", args: ["--dry-run"], dryRunDeclared: false }) ?? "", /setting:merge-maintenance-keys は試し走り\(--dry-run\)を持ちません/);
+  assert.match(dryRunRefusal({ name: "shop:fill-codes", kind: "migration", args: ["--dry-run"], dryRunDeclared: false }) ?? "", /shop:fill-codes は試し走り\(--dry-run\)を持ちません/);
   assert.match(dryRunRefusal({ name: "storage-sweep", kind: "cron", args: ["--dry-run"], dryRunDeclared: false }) ?? "", /storage-sweep は定期タスク/);
-  assert.equal(dryRunRefusal({ name: "setting:merge-maintenance-keys", kind: "migration", args: [], dryRunDeclared: false }), null);
+  assert.equal(dryRunRefusal({ name: "shop:fill-codes", kind: "migration", args: [], dryRunDeclared: false }), null);
 });
