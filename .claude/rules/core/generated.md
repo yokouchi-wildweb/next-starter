@@ -4,6 +4,7 @@ paths:
   - "src/domains/*/*.ts"
   - "src/domains/*/{components,hooks,services,constants,types}/**"
   - "src/domains/*/plugs/adminBulkActions/**"
+  - "src/domains/core/userProfile/services/server/*ProfileBase.ts"
   - "src/{registry/**,**/extensions/**,**/*.generated.ts,lib/*/generated/**}"
   - "src/wiring/{backends,cron,dbAgent,formSuite,googleTag,pageGuard,routeFactory,serverErrorReport,startup}.ts"
   - "scripts/structure/domain/**"
