@@ -63,6 +63,7 @@
     - → 未保存の編集の守り `src/app/_layout/unsavedGuard/UnsavedGuardRoot.tsx`（`src/lib/unsavedGuard` + Overlays の Dialog + `src/config/lib/unsavedGuard.config.ts` の文 → 棚の Navigation の口）
       - 確認の開閉に state を持つ root の枠のクライアント側の Provider で、この入れ子は server なので中に書けない → root の枠の部品に置く。wiring へ戻さない（wiring どうしは import しない）
     - ドメインと fork の Provider は根の枠の点 `rootProviders` の項目(`<ドメイン>/plugs/rootProviders/<名前>.tsx`、生成された一覧 `@/app/_layout/extensions/rootProviders` を門番で絞る)。段 session(上流 auth の認証セッション)→ domain(上流 adminCommand の管理者コマンド)→ project(fork の Provider、前の ForkProviders の口、注文 32)。並べ方 `src/app/_layout/rootProviders.ts`
+    - 子を包まない常駐の部品は Provider でなく根の枠の点 `rootMounts` の項目(`<ドメイン>/plugs/rootMounts/<名前>.tsx` の `export const mount`。根の layout の `<RootMounts />` が AppProviders の内側で門番で絞って描く、D362)
 - `googleTag.ts`（生成物）: データに届くか = 届かない
   - 流入経路の判別表の一覧 `googleTagChannels`（上流は `domains/core/userAcquisition` の項目 = `getChannelDefinitions`。招待などの独自のリンクの印を GA4 の `campaign_source` / `campaign_medium` にする）+ `lib/googleTag` の `wireGoogleTag` → `GoogleTag`（server。root の `src/app/layout.tsx` が描き、表はシリアライズできる値として prop で渡る。宣言 `src/lib/googleTag/extensionPoints.ts`）
 - `formSuite.ts`（生成物）: データに届くか = いいえ

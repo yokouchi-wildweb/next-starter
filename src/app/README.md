@@ -11,7 +11,6 @@ Next.js App Router のルートディレクトリ。Route Group を活用して�
 | `admin/` | 管理者向け画面(守られた範囲 `(protected)/` の layout は noindex) |
 | `debug/` | デバッグ用画面（管理者カテゴリ + デバッガーロール限定。範囲は `debug/guard.ts`、layout は中身を `<Guard fallback>` で包み(守りは境界の内側)、守りの後の metadata `guardMetadata`(noindex)。断られた応答の索引避けは proxy の `X-Robots-Tag`） |
 | `api/` | API ルート |
-| `_mounts/` | root layout が 1 度だけ描く、子を包まない部品(SDK を包む lib を読むので棚 src/components に置けない物。`_mounts/README.md`) |
 
 ### (user)/ の構造
 
@@ -89,7 +88,7 @@ src/app/(user)/(protected)/wallet/[slug]/
 - 方針(ログイン要否など)の違うページで枠を共有するなら、枠をガードの外に置く。その方針専用の枠ならガードと同居してよい
 - 枠を出したくないページは、枠の外の兄弟の枝に置く(例: `(marketing)/` は `(user)/` の枠の外)。元の group の `error` / `not-found` も外れるので、要るなら兄弟側に置く。枠の一部を隠すだけならルートの隣の枠の宣言 `frame.ts` / `frame.override.ts`(`src/app/(user)/_layout/README.md`「枠の部位を隠す・fill(枠の宣言)」)
 - group の名前は今の語彙を使う: `(protected)` ログインが要る / `(public)` 公開 / `(auth)` ログイン・登録の流れ / `(legal)` 法的ページ / `(marketing)` 枠の外のランディング
-- root の `lang` は事業の素性(`@/business` の `htmlLang`、`src/lib/business/README.md`)、`viewport` は root の枠の設定(`src/app/_layout/config.ts`、上書き `src/config/layout/root.config.ts`)の値。fork が全ページに足す client 部品(バナーなど)と Provider は自分のドメインの `plugs/rootProviders/<名前>.tsx`(根の枠の点 rootProviders の項目、`export const provider` と `export const stage = "project"`。`src/app/_layout/extensionPoints.ts`)に書く(`/entry` などの枠の外のページにも届く)。`layout.tsx` は編集しない
+- root の `lang` は事業の素性(`@/business` の `htmlLang`、`src/lib/business/README.md`)、`viewport` は root の枠の設定(`src/app/_layout/config.ts`、上書き `src/config/layout/root.config.ts`)の値。全ページに 1 度だけ描く、子を包まない client 部品(バナー・SDK の置き場など)は自分のドメインの `plugs/rootMounts/<名前>.tsx`(根の枠の点 rootMounts の項目、`export const mount`。段は無い)、子を包む Provider は `plugs/rootProviders/<名前>.tsx`(点 rootProviders、`export const provider` と `export const stage`。fork は `"project"`)に書く(宣言 `src/app/_layout/extensionPoints.ts`。`/entry` などの枠の外のページにも届き、閉じたドメインの物は門番が外す)。上流の lib の常駐(SiteThemeSync・GlobalToast・FirebaseAnalytics・MicrosoftClarity など)は根の layout が手で描く。`layout.tsx` は編集しない
 - root layout は 1 つ(`src/app/layout.tsx`)。複数にすると root layout をまたぐ遷移が full reload になる
 
 自由: 段の数、名前、group か URL フォルダか、入れ子の順序、枠と認証の混在、ラベルだけの group(どれも禁止しない)。

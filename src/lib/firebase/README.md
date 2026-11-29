@@ -5,7 +5,7 @@
 Firebase SDK のクライアント・サーバーの初期化と、各種のユーティリティ。閉じた lib(`package.json` の exports)で、外からは 3 つの入口だけで読む。
 
 - `@/lib/firebase`(入口 `.`、client でも server でも読める): 誤り `FirebaseNotConfiguredError`・`getFirebasePhoneAuthErrorMessage`・`hasFirebaseErrorCode`、鍵の正規化 `normalizeJsonString`(firebase-admin を読まない純粋な関数。`scripts/operations/storage/iam/iamGrant.ts` も読む)、設定の型 `FirebaseOverride` など
-- `@/lib/firebase/client`(入口 `./client`、読み込むとブラウザの SDK の app を初期化する): `app`・`auth`・`fstore`・`isFirebaseClientConfigured`・Analytics・メールのリンクと確認コードの処理
+- `@/lib/firebase/client`(入口 `./client`、読み込むとブラウザの SDK の app を初期化する): `app`・`auth`・`fstore`・`isFirebaseClientConfigured`・Analytics(根の layout が手で描く常駐の部品 `FirebaseAnalytics` も)・メールのリンクと確認コードの処理
 - `@/lib/firebase/server`(入口 `./server`、Admin SDK): `isFirebaseServerConfigured`・`getServerApp` / `Auth` / `Firestore` / `Storage`・Firebase Auth のユーザー操作
 - 設定: `config.ts`(既定 + 上書き `src/config/lib/firebase.config.ts`)。lib の中は env を読まない(Usage「設定」)
 - ファイル: [src/lib/storage](../storage/README.md)(Firebase Storage のクライアント SDK の経路は無い。リポ直下の `storage.rules` は全拒否)
@@ -80,7 +80,7 @@ localStorage.setItem('debug_mode', 'true');
 
 ##### ページビューの自動トラッキング
 
-`src/app/layout.tsx` に `<FirebaseAnalytics />` コンポーネントが配置されており、送ってよいとき（上の 3.）はルート遷移時に自動で `page_view` イベントが送信されます。同意が後から出たときは、その時点のページの `page_view` を 1 回送ります。`page_view` を送るのはこのコンポーネントだけで、初期化は `send_page_view: false`（gtag が初期化のときに自分で送る page_view を止める。止めないと最初のページが 2 回数えられる）。GA4 のプロパティの拡張計測「ブラウザの履歴イベントに基づくページの変更」が有効だと、遷移ごとに gtag も送る(page_view が 2 回数えられる)
+この lib の `FirebaseAnalytics`(`@/lib/firebase/client`、`client/FirebaseAnalytics.tsx`)を根の layout `src/app/layout.tsx` が手で 1 度だけ描いており(lib の常駐は根の layout が描く)、送ってよいとき（上の 3.）はルート遷移時に自動で `page_view` イベントが送信されます。同意が後から出たときは、その時点のページの `page_view` を 1 回送ります。`page_view` を送るのはこのコンポーネントだけで、初期化は `send_page_view: false`（gtag が初期化のときに自分で送る page_view を止める。止めないと最初のページが 2 回数えられる）。GA4 のプロパティの拡張計測「ブラウザの履歴イベントに基づくページの変更」が有効だと、遷移ごとに gtag も送る(page_view が 2 回数えられる)
 
 ```tsx
 // src/app/layout.tsx（設定済み）

@@ -50,3 +50,9 @@ test("今までの通し方はそのまま: pathPatterns が覆うルートは�
   assert.deepEqual(open([RANK], [rankRoute]), []);
   assert.deepEqual(open([{ name: "plain", pathPatterns: ["/plain"] }], [file("export const x = 1;\n")]), []);
 });
+
+test("数えない: pnpm generate extensions の生成物(枠の点の一覧。閉じたドメインの項目は使う時に門番が外す)、印の無い同じ中身は数える", () => {
+  const list = { rel: "_layout/extensions/rootMounts.ts", segments: [], text: `// 生成物・編集不可: pnpm generate extensions が src/app/_layout/extensionPoints.ts から生成する\n${IMPORT}` };
+  assert.deepEqual(open([RANK], [list]), []);
+  assert.deepEqual(open([RANK], [{ ...list, text: IMPORT }]), ["_layout/extensions/rootMounts.ts"]);
+});

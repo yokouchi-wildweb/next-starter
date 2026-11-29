@@ -1,12 +1,13 @@
 "use client";
 
-// src/app/_mounts/FirebaseAnalytics.tsx
+// src/lib/firebase/client/FirebaseAnalytics.tsx
+// 根の layout が手で 1 度だけ描く lib の常駐の部品(D362: lib の常駐は根の layout が描く)
 
 import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { useAnalyticsConsent } from "@/lib/analyticsConsent";
-import { trackPageView } from "@/lib/firebase/client";
+import { trackPageView } from "./analytics";
 
 /**
  * Firebase Analytics ページビュートラッキングコンポーネント

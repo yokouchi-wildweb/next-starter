@@ -34,7 +34,7 @@
 - フック: `usePhoneVerification`(手順の状態と Firebase の呼び出し)・`usePhoneVerificationModal`(Promise で認証を求める)
 - サーバー: `checkPhoneAvailability`(重複の確認)・`verifyPhoneOtp`(ID トークンを checkRevoked で検証し番号の一致を確かめる)
 - 書き込みは user が持つ: `verifyPhoneOtp` が user の `updatePhoneVerified`(`@/domains/core/user/services/server/phoneVerification`、重複の確認と base.update で監査を通す)を呼ぶ。番号の形式(`E164_PHONE_REGEX`・`formatToE164`・`formatForDisplay`)も user の `utils/phoneNumber`(札 pv_write_via_user / pv_phone_format)
-- reCAPTCHA の置き場(`<Block id="phone-verification-recaptcha" />`)は root layout にある(札 pv_recaptcha_slot)
+- reCAPTCHA の置き場(`<Block id="phone-verification-recaptcha" />`)はこのドメインの根の常駐の部品 `plugs/rootMounts/recaptchaSlot.tsx`(根の枠の点 rootMounts、モーダルの外に 1 度だけ。閉じたドメインでは門番が外す。札 pv_recaptcha_slot)
 
 ## Verification
 

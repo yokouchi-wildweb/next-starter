@@ -7,6 +7,8 @@
 //   規則の pathPatterns のどれかに覆われるか、そのファイルの中で規則の名前で門番に聞く(門番で包む、D54): gate.enabled("<規則>")・
 //   gate.required("<規則>")・useGate().enabled("<規則>")・const <x> = useGate() の <x>.enabled("<規則>")(名前は文字列のリテラル、
 //   注釈の中は数えない、同じファイルの中だけ)。例外の表は持たない(D22・D54)
+//   pnpm generate extensions の生成物(枠の点の一覧 _layout/extensions/<点>.ts)は数えない: 閉じたドメインの項目は使う時に門番(gate.plugs)が外す
+//   (./dependencies.mjs と同じ、注文 30。印の無い同じ中身は数える)
 // - 汎用 CRUD: ドメイン名(フォルダ名の末尾)が汎用 API の登録にあり、閉じていない(INTERNAL_ONLY でない)なら /api/<名前> が覆われる
 // 使い手: scripts/structure/proxies/featureGate.test.mjs(実リポと fixture)
 
@@ -17,6 +19,9 @@ export const domainsOfRule = (rule) => [...new Set((rule.domains ?? []).map((fol
 
 /** features を持つ規則だけ(閉じるドメインのある規則) */
 export const rulesWithFeatures = (rules) => rules.filter((rule) => (rule.domains ?? []).length > 0);
+
+/** pnpm generate extensions の生成物の先頭(点の一覧。閉じたドメインの項目は使う時に門番が外す) */
+const EXTENSIONS_GENERATED_MARK = "// 生成物・編集不可: pnpm generate extensions が";
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -50,6 +55,7 @@ export function findOpenRouteImports(rules, routeFiles) {
   for (const rule of rulesWithFeatures(rules)) {
     const domains = domainsOfRule(rule);
     for (const file of routeFiles) {
+      if (file.text.startsWith(EXTENSIONS_GENERATED_MARK)) continue;
       const imported = domains.filter((domain) => new RegExp(`["']@/domains/(core/)?${escape(domain)}/`).test(file.text));
       if (imported.length === 0) continue;
       if (!rule.pathPatterns.some((pattern) => patternCoversRoute(pattern, file.segments)) && !asksGate(file.text, rule.name)) {

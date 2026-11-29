@@ -7,15 +7,15 @@ import { buildSiteThemeBootstrapScript, siteThemeConfig, SiteThemeSync } from "@
 import { GlobalScreenLoader } from "@/lib/globalLoader";
 import { GlobalToast, RedirectToastProvider } from "@/lib/toast";
 import { ViewportHeightWatcher } from "@/lib/viewport";
-import { Block } from "@/components/Layout/Block";
 import { MicrosoftClarity } from "@/lib/clarity";
+import { FirebaseAnalytics } from "@/lib/firebase/client";
 import { GoogleTag } from "@/wiring/googleTag";
 import { business } from "@/business";
 import { AppProviders } from "@/wiring/AppProviders";
 import { clientGateState } from "@/featureGate";
 
 import { ROOT_LAYOUT_CONFIG } from "./_layout/config";
-import { FirebaseAnalytics } from "./_mounts/FirebaseAnalytics";
+import { RootMounts } from "./_layout/RootMounts";
 
 // viewport は root の枠の設定(src/app/_layout/config.ts、上書き src/config/layout/root.config.ts)
 export const viewport: Viewport = ROOT_LAYOUT_CONFIG.viewport;
@@ -99,13 +99,15 @@ export default function RootLayout({
         {/* 境界は入れ子ごと包む: 認証セッションの読み(getSessionUser の promise、印がある時は connection() を待つ)を
             境界の内側で始める(Next の文書の形: 要求を読む promise は境界の内側で作る)。入れ子は DOM を出さないので殻は同じ */}
         <Suspense fallback={null}>
-          <AppProviders gate={clientGateState("user")}>{children}</AppProviders>
+          <AppProviders gate={clientGateState("user")}>
+            {children}
+            {/* 根の常駐の部品(点 rootMounts: <ドメイン>/plugs/rootMounts/、門番で絞る。lib の常駐は上で手で描く、D362) */}
+            <RootMounts />
+          </AppProviders>
         </Suspense>
         <Suspense fallback={null}>
           <RedirectToastProvider />
         </Suspense>
-        {/* Firebase Phone Auth用reCAPTCHAコンテナ（モーダル外に配置が必要） */}
-        <Block id="phone-verification-recaptcha" />
       </body>
     </html>
   );

@@ -1082,7 +1082,7 @@ const shelfPurity = {
     docs: { description: "棚(src/components)は features・app・wiring・registry・stores・services・フォームとデータの lib・SDK と SDK を包む lib・棚を読む lib を値で読まず、fetch を呼ばない(D50)" },
     messages: {
       place: '"{{source}}": 棚(src/components)は features・app・wiring・registry・stores・services を値で読みません。判断と値は外から props か口(provider / port)で受けます',
-      lib: '"{{source}}": 棚は lib/domain・lib/crud(フォームとデータ)と SDK を包む lib(lib/firebase・lib/firestore・lib/drizzle)を値で読みません。読む部品は使う側(ドメイン・src/app/_mounts)に置きます',
+      lib: '"{{source}}": 棚は lib/domain・lib/crud(フォームとデータ)と SDK を包む lib(lib/firebase・lib/firestore・lib/drizzle)を値で読みません。読む部品は使う側(ドメイン。根に 1 度描く物は持ち主の lib の入口か <ドメイン>/plugs/rootMounts)に置きます',
       package: '"{{source}}": 棚は react-hook-form・axios・firebase を値で読みません(フォームは @/lib/formSuite、通信はドメインの client・フック)',
       cycle: '"{{source}}": この lib は棚を値で読む(直接か、ほかの lib を通して)ので、棚から値で読むと輪になります。部品を lib の側に置くか、使う側で組みます',
       fetch: "棚は fetch を呼びません。通信はドメインの client・フックが持ち、部品は結果を props で受けます",

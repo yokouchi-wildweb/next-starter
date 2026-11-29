@@ -22,5 +22,8 @@ export type FrameSessionPlug = {
 /** 点 rootProviders の項目(export const provider): 子を包む Provider(client の部品) */
 export type RootProvider = ComponentType<{ children: ReactNode }>;
 
+/** 根の常駐の部品(点 rootMounts の export const mount): 根に 1 度だけ描く、子を包まない props なしの client の部品(D362) */
+export type RootMount = ComponentType;
+
 /** 枠の名前付きの増設点の項目(export const part): 枠が決まった場所に並べて描く部品(props なしの client の部品。利用者・管理の枠の点も同じ形) */
 export type FramePart = ComponentType;

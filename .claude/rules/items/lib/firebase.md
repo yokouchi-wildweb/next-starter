@@ -19,5 +19,5 @@ editing:
 - server_key_server_only: serviceAccountKey() is called only inside ./server, at use time, never at import
 - unconfigured_only: detect "not configured" only | configured but failing → the real error, never hidden
 - lazy_firestore: the Firestore crud resolves Firestore at the first call, never at construction
-- single_page_view: page_view is sent only by <FirebaseAnalytics /> | init keeps send_page_view: false
+- single_page_view: page_view is sent only by <FirebaseAnalytics /> (@/lib/firebase/client, drawn once by hand in the root layout) | init keeps send_page_view: false
 read: parts and entries → Overview | the config values file → Usage | set up Analytics, track events → Usage | server helpers, analytics functions → API | unconfigured mode → Internals

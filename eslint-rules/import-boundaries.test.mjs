@@ -686,7 +686,7 @@ test("rule shelf-purity: 棚の値の import の禁止(場所・フォームと�
       { code: `import type { UseFormReturn } from "react-hook-form";`, filename: part },
       { code: `import type { DomainDisplay } from "@/lib/domain";`, filename: part },
       { code: `import type { User } from "@/domains/user/entities";`, filename: part },
-      { code: `import { trackPageView } from "@/lib/firebase/client";`, filename: at("src/app/_mounts/FirebaseAnalytics.tsx") },
+      { code: `import { trackPageView } from "@/lib/firebase/client";`, filename: at("src/app/layout.tsx") },
       { code: `const r = await fetch("/x");`, filename: at("src/lib/x/thing.ts") },
       { code: `const r = await client.fetch("/x");`, filename: part },
     ],
@@ -736,7 +736,7 @@ test("config: shelf-purity は src/components(テストを除く)で error、棚
   const RAW = `import { trackPageView } from "@/lib/firebase/client";\nexport const x = trackPageView;\n`;
   assert.deepEqual(await lintAt("src/components/Functional/X.tsx", RAW), ["import-boundaries/shelf-purity:2"]);
   assert.deepEqual(await lintAt("src/components/Functional/X.test.tsx", RAW), []);
-  assert.deepEqual(await lintAt("src/app/_mounts/X.tsx", RAW), []);
+  assert.deepEqual(await lintAt("src/app/layout.tsx", RAW), []);
 });
 
 test("rule hooks-utils-no-domains: src/hooks・src/utils から features を値も型も(別名・相対)止め、ほかの場所と features 以外は通す", () => {

@@ -21,6 +21,7 @@ import {
   verifyPhone,
 } from "../services/client/phoneVerification";
 import { formatToE164 } from "@/domains/core/user/utils/phoneNumber";
+import { PHONE_VERIFICATION_RECAPTCHA_CONTAINER_ID } from "../constants";
 
 export type PhoneVerificationStep = "input" | "otp" | "complete";
 
@@ -54,7 +55,7 @@ export type UsePhoneVerificationReturn = PhoneVerificationState & {
   currentPhoneNumber: string | null;
 };
 
-const RECAPTCHA_CONTAINER_ID = "phone-verification-recaptcha";
+const RECAPTCHA_CONTAINER_ID = PHONE_VERIFICATION_RECAPTCHA_CONTAINER_ID;
 
 // Firebase Auth準備完了のタイムアウト（ミリ秒）
 const FIREBASE_AUTH_READY_TIMEOUT = 5000;
