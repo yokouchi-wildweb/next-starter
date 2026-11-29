@@ -14,6 +14,7 @@ not_here: typing into another tab (reconnecting Remote Control included) → /in
 1. what to run:
    - a new plain session → no command (it runs `claude --remote-control <name>`) | the place = the folder named, else the current repo
    - a council, team or any other program → the exact command after `--`, as named or as its own docs give it (this skill knows no team; a launcher that needs a picker cannot pick here → give it its arguments)
+     - e.g. a guild from a council's commission: `-- guild --commission=<id> --models=<spec>` (`--last` = the previous models): with either, no picker opens
 2. run `pnpm workflow agent-terminal open [--cwd=<dir>] [--name=<name>] [-- <command…>]`
 3. exit 3 → it opened nothing: show the printed line the user types themselves
    - exit 4 → the tab opened but its command failed at once: never say it opened | show the printed screen lines and the exit, then fix the arguments (e.g. the id) and open again, or tell the user
