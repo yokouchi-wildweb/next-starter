@@ -18,7 +18,7 @@ client_layer: client HTTP code lives in src/lib/** or services/client/** (axios 
 swr_keys: a domain's SWR keys live in one keys file under hooks/, never inline strings at call sites
 client_guards_ux_only: a client-side guard is UX only (bypassable) | data and permissions are guarded on the server
 activity_state: cacheComponents hides a left page in <Activity> | a Screen (createScreen) and every FrameParts item are taken down on hide and rebuilt on show by the wrapper inside them (src/app/_layout/LeaveRemount, not public to forks) → no state or ref carries over: no reset-on-leave mechanism, no lint for it
-  - work when a part goes away = a plain unmount cleanup | what must stay on return lives in the server, the URL, the data cache or sessionStorage
+  - work when a part goes away = a plain unmount cleanup | what must stay on return lives in the server, the URL, the data cache or sessionStorage | the scroll position is kept by src/lib/scrollRestore (nothing to write)
 ## stores (zustand)
 placement: app-wide mechanism → closed lib src/lib/\<name\>/ (state inside, via its entry; no src/stores) | domain-specific → domains/\<domain\>/stores/ | one-frame-only → app/\<route\>/_layout/stores/ | structure: stores/\<name\>/{index.ts, internalStore.ts, useStore.ts}, internalStore → useStore → hooks/useXxx (optional)
 rules: state only (logic in services) | UI side effects in useStore's useEffect | internalStore accessed only from useStore.ts | ref: src/lib/toast/stores (a lib-internal store)
