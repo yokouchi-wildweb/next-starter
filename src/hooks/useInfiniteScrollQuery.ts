@@ -674,7 +674,7 @@ export function useInfiniteScrollQuery<
     const previous = depsSeenRef.current;
     depsSeenRef.current = deps;
     if (!depsInitializedRef.current) {
-      // eslint-disable-next-line activity/once-ref-guard -- 初回の deps を覚えるだけ(戻った時は上の deps の値の比べが見る)
+      // 初回の deps を覚えるだけ
       depsInitializedRef.current = true;
       return;
     }

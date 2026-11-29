@@ -1,5 +1,5 @@
 // useSeamlessReel の読み込みの途中の戻しの検査(D153): 読み込みの途中に reset・次の load があったら、前の回の
-// 知らせ(進み・状態・失敗)と結果(ready / error)を戻した後の状態に入れない。SeamlessReel・音・ページを離れる時は偽物。
+// 知らせ(進み・状態・失敗)と結果(ready / error)を戻した後の状態に入れない。SeamlessReel・音は偽物。画面が外れる時(unmount)に reel を壊すことも見る(D154)。
 // 実行: pnpm test src/lib/seamlessVideo/hooks/useSeamlessReel.test.tsx
 // (package.json に type: module が無いので tsx は CJS として読む = top-level await 不可 → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -38,7 +38,6 @@ class FakeReel {
 const reels: FakeReel[] = [];
 mock.module("../core/SeamlessReel", { namedExports: { SeamlessReel: FakeReel } });
 mock.module("@/lib/webAudio", { namedExports: { getSharedAudioEngine: () => ({ unlock: async () => {} }) } });
-mock.module("@/lib/pageLeave", { namedExports: { useOnPageLeave: () => {} } });
 
 let act: typeof import("react").act;
 let createRoot: typeof import("react-dom/client").createRoot;
@@ -107,4 +106,17 @@ test("読み込みの途中に次の load をしたら、前の回の失敗は�
   await act(async () => reels[1].finish());
   assert.equal(view.latest.api!.status, "ready");
   await view.unmount();
+});
+
+test("画面が外れる時(unmount)に読み込み済みの reel を壊す(普通の effect の片付け、D154)", async () => {
+  const view = await mount();
+  await act(async () => {
+    const pending = view.latest.api!.load(frag);
+    reels[0].finish();
+    await pending;
+  });
+  assert.equal(reels.length, 1);
+  assert.equal(reels[0].destroyed, false, "mount の後の effect では壊さない");
+  await view.unmount();
+  assert.equal(reels[0].destroyed, true);
 });

@@ -290,7 +290,7 @@ export const loadWalletBalanceScreen = createLoader({
 
 ### Screen の書き方（画面の作り手 createScreen）
 
-画面は `createScreen({ load, render, metadata? })` 1 つで書く（D110・D147）。設定済み版は `@/wiring/screen` の `createScreen`（lib の汎用版 `createScreenMaker({ defaultFallback })` に既定の待つ間の表示 `src/app/_layout/ScreenWait` を結んだ物。画面は lib の汎用版を直に読まない）。
+画面は `createScreen({ load, render, metadata? })` 1 つで書く（D110・D147）。設定済み版は `@/wiring/screen` の `createScreen`（lib の汎用版 `createScreenMaker({ defaultFallback, wrap })` に既定の待つ間の表示 `src/app/_layout/ScreenWait` と離れたら外す包み `src/app/_layout/LeaveRemount` を結んだ物。画面は lib の汎用版を直に読まない）。
 
 ```tsx
 // src/app/(user)/(protected)/wallet/[slug]/_screen/WalletBalanceScreen.tsx
@@ -317,7 +317,7 @@ export { WalletBalanceScreen as default, generateMetadata } from "./_screen/Wall
 ```
 
 - `load`: 同じルートの loader をそのまま、設定の最初の項目に渡す（包む関数・式は不可。検査は呼び出しの頭の字面だけを読み、render の JSX を読まない）。データの無い画面も access だけの loader を渡す。差し替え Screen（`_components/`）は `../_screen/loader` か自分の `./loader`（`_components/loader.ts`）
-- `Screen(props)`: 境界（Suspense）の内側の部品が `await load(props)` の後にだけ `render(data, props)` を返す。見出しを含む本文は範囲とページの確かめが解けてからだけ描かれ、作り手の外には何も描かない。`render` は async でもよい
+- `Screen(props)`: 一番外は離れたら外す包み（`wrap`、境界の外側。<Activity> で隠れた画面の中身を外し、戻った時に作り直す = 離れた画面の state・ref は持ち越さない、D137・D151。内側に置くと #185 の無限の描き直し）、その中の境界（Suspense）の内側の部品が `await load(props)` の後にだけ `render(data, props)` を返す。見出しを含む本文は範囲とページの確かめが解けてからだけ描かれ、作り手の外には何も描かない。`render` は async でもよい
 - load を待つ間の表示は画面ごとに渡さない: 全部の画面が `ScreenWait`（fork は `ScreenWait.replace` で丸ごと替える、D147）
 - `metadata` → `generateMetadata(props)`: 値なら load を通してから返す(公開の鎖 = 範囲の全段とページの access が public の loader(`publicChain`)では load を待たずに返し、殻と `<head>` に入る、D119)、関数 `(data, props)` なら load の結果で作る、省略なら load を呼ばずに `{}`（範囲の layout の `guardMetadata` が先に守る）。loader は鍵のプリミティブで React の cache に入るので、本文と題名の 2 つの呼びは 1 回の読みになる
 - load の redirect / notFound はそのまま投げる（本文も題名も返さない）

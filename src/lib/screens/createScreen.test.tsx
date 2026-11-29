@@ -1,5 +1,5 @@
 // 画面の作り手(createScreenMaker → createScreen、D110)の契約
-// - Screen = 境界(Suspense)の内側の部品が load の後にだけ render(data, props) を返す。待つ間の表示は作り手の既定だけ(画面ごとの指定は無い、D147)
+// - Screen = 包み(離れたら外す、結び目が渡す)の中の境界(Suspense)の内側の部品が load の後にだけ render(data, props) を返す。待つ間の表示は作り手の既定だけ(画面ごとの指定は無い、D147)
 // - load が投げたら(redirect / notFound)render も題名も返さない
 // - generateMetadata = 値は load を通してから、関数は load の結果で、省略は load を呼ばずに空
 // 描画器を通さず、要素の木を直に辿る(内側の部品は async の関数なので呼んで待つ)
@@ -14,7 +14,11 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<str
 const props: Props = { params: Promise.resolve({ id: "1" }), searchParams: Promise.resolve({}) };
 
 const DEFAULT = <span>default-wait</span>;
-const createScreen = createScreenMaker({ defaultFallback: DEFAULT });
+/** 境界の外側の包み(上流は src/app/_layout/LeaveRemount、ここでは目印だけの部品) */
+function Wrap({ children }: { readonly children: ReactNode }) {
+  return <>{children}</>;
+}
+const createScreen = createScreenMaker({ defaultFallback: DEFAULT, wrap: Wrap });
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -26,11 +30,14 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-/** Screen の返す境界を開き、fallback と内側の部品を取り出す */
+/** Screen の返す包みと境界を開き、fallback と内側の部品を取り出す */
 function open(node: ReactNode) {
   assert.ok(isValidElement(node));
-  const boundary = node as ReactElement<{ fallback: ReactNode; children: ReactElement }>;
-  assert.equal(boundary.type, Suspense, "外側は境界(Suspense)だけ");
+  const wrapped = node as ReactElement<{ children: ReactNode }>;
+  assert.equal(wrapped.type, Wrap, "一番外は包み(境界の外側、D151)");
+  const boundary = wrapped.props.children as ReactElement<{ fallback: ReactNode; children: ReactElement }>;
+  assert.ok(isValidElement(boundary));
+  assert.equal(boundary.type, Suspense, "包みの中は境界(Suspense)だけ");
   const inner = boundary.props.children;
   assert.ok(isValidElement(inner));
   const body = () => (inner.type as (p: unknown) => Promise<ReactNode>)(inner.props);

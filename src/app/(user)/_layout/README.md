@@ -224,7 +224,7 @@ BottomNavは固定表示のため、フッターなど下部コンテンツが�
 
 枠はドメインを値も型も読まない。部品は持ち主のドメインの `plugs/<点>/<名前>.tsx` に `export const part`(型 `FramePart`、`@/app/_layout/types`)で置き、`pnpm generate extensions`。閉じたドメインの部品は門番(`useGate().plugs`)が名前ごと一覧から外す。fork が枠を差し替えても同じ一覧(`./extensions/<点>.ts`)を `@/app/_layout/FrameParts` で描ける。
 
-- 枠の中の差し込み(点の部品・header / footer / bottomNav / banner / background の slot)は全部 Suspense(fallback null)の内側で描かれる: セッション・URL を読んでよく、読んでも殻の枠を止めない(点の部品は `FrameParts` が項目ごとに、slot は部位の包み `FramePart` か UserLayout が包む)。包みの無い読み手が枠の境界にあると、枠は殻の DOM に入っても流れの終わりまで隠れる(build の殻の検査が名指す)
+- 枠の中の差し込み(点の部品・header / footer / bottomNav / banner / background の slot)は全部 Suspense(fallback null)の内側で描かれる: セッション・URL を読んでよく、読んでも殻の枠を止めない(点の部品は `FrameParts` が項目ごとに、slot は部位の包み `FramePart` か UserLayout が包む)。`FrameParts` は各項目の Suspense の外側を `LeaveRemount`(`src/app/_layout/LeaveRemount.tsx`、離れたら外す包み、createScreen と FrameParts の 2 か所の専用で fork のコードからは使わない)で包む: 枠が <Activity> で隠れたら項目を外し、表に出たら作り直す(D137・D142)。包みの無い読み手が枠の境界にあると、枠は殻の DOM に入っても流れの終わりまで隠れる(build の殻の検査が名指す)
 
 - `userHeaderActions`: ヘッダーの右側(fork が `actions` を渡さないとき、既定の CTA の前)。並びは項目の `export const order` → `<差す側>/<名前>`。上流の項目は messaging の通知のベル(`inboxBell`、order 0)
   - ベルの持ち主は messaging、置き場はこの点(枠は鈴を持たない)。門 `messagingInbox` が閉・未ログイン・`messagingConfig.inbox.showBell` が切なら描かず取りに行かない(部品と流れ → `src/domains/core/messaging/components/README.md`)

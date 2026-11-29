@@ -10,7 +10,7 @@
 // load を待つ間の表示は画面ごとに指定しない: 結び目(src/wiring/screen.tsx)が渡す既定 1 つ(src/app/_layout/ScreenWait の 1 行スイッチ、
 // fork は .replace で丸ごと替える。D147)。lib が src/app を読めないので結び目が渡す。手順と規則: ./README.md
 
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type ComponentType, type ReactNode } from "react";
 import type { Metadata } from "next";
 
 import type { ScreenProps } from "./types";
@@ -38,6 +38,11 @@ export type ScreenConfig<TProps, TData> = {
 export type ScreenMakerConfig = {
   /** 全部の画面の load を待つ間の表示(画面ごとの指定は無い、D147) */
   readonly defaultFallback: ReactNode;
+  /**
+   * 画面の境界(Suspense)の外側の包み: 離れた画面(<Activity> で隠れる)の中身を外し、表に出る時に作り直す(D137・D151)。
+   * lib が src/app を読めないので結び目が渡す(上流は src/app/_layout/LeaveRemount)。Suspense の内側には置かない(#185 の無限の描き直し)
+   */
+  readonly wrap: ComponentType<{ readonly children: ReactNode }>;
 };
 
 export type CreatedScreen<TProps> = {
@@ -52,7 +57,7 @@ export type CreateScreen = <TProps = ScreenProps, TData = void>(
 ) => CreatedScreen<TProps>;
 
 /** 既定の fallback を結んだ作り手を作る(結び目 src/wiring/screen.tsx だけが呼ぶ) */
-export function createScreenMaker({ defaultFallback }: ScreenMakerConfig): CreateScreen {
+export function createScreenMaker({ defaultFallback, wrap: Wrap }: ScreenMakerConfig): CreateScreen {
   return function createScreen<TProps = ScreenProps, TData = void>(
     config: ScreenConfig<TProps, TData>,
   ): CreatedScreen<TProps> {
@@ -63,9 +68,11 @@ export function createScreenMaker({ defaultFallback }: ScreenMakerConfig): Creat
 
     function Screen(props: TProps) {
       return (
-        <Suspense fallback={defaultFallback}>
-          <ScreenBody screenProps={props} />
-        </Suspense>
+        <Wrap>
+          <Suspense fallback={defaultFallback}>
+            <ScreenBody screenProps={props} />
+          </Suspense>
+        </Wrap>
       );
     }
 

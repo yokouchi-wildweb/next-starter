@@ -15,7 +15,6 @@ import {
 import { Button } from "@/components/Button/Button";
 import { type ButtonStyleProps } from "@/components/Button/variants";
 import { cn } from "@/lib/cn";
-import { useOnPageLeave } from "@/lib/pageLeave";
 
 export type TextVariant = "default" | "primary" | "secondary" | "accent" | "sr-only";
 export type TextAlign = "left" | "center" | "right";
@@ -153,12 +152,6 @@ export function Dialog({
     },
     [],
   );
-  // <Activity> に隠されて戻った時: 解けない Promise(遷移して戻らない onConfirm など)の lock と「処理中...」を残さない
-  useOnPageLeave(() => {
-    runIdRef.current += 1;
-    lockRef.current = false;
-    setLoadingAction(null);
-  });
 
   const footerAlignClass =
     footerAlign === "left"

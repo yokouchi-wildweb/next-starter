@@ -22,7 +22,6 @@ import {
 import { getPairedDeviceErrorReason } from "@/domains/pairedDevice/utils/errorReason";
 import { useDomainMutation } from "@/lib/crud";
 import { isHttpError } from "@/lib/errors";
-import { useOnPageLeave } from "@/lib/pageLeave";
 
 import { SESSION_DEVICE_KEY } from "./keys";
 
@@ -134,12 +133,6 @@ export function useStartDevicePairing(options: UseStartDevicePairingOptions = {}
     autoStartedRef.current = true;
     void start();
   }, [autoStart, start]);
-  // 自動の開始は訪れるたび: <Activity> に隠されて戻った時に前の待ち・終わった画面を残さない(離れた時に戻し、戻った時の effect が始め直す)
-  useOnPageLeave(() => {
-    autoStartedRef.current = false;
-    generationRef.current += 1;
-    setState(INITIAL_STATE);
-  });
 
   const { phase, pollIntervalSeconds, failures, lastError } = state;
   useEffect(() => {

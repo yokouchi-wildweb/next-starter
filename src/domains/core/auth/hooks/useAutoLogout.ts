@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { useLogout } from "@/domains/core/auth/hooks/useLogout";
-import { useOnPageLeave } from "@/lib/pageLeave";
 
 export type UseAutoLogoutOptions = {
   /** ログアウト後の遷移先(内部パス。/logout の loader が限定済みの値を渡す) */
@@ -30,10 +29,6 @@ export function useAutoLogout({ redirectTo }: UseAutoLogoutOptions) {
     hasTriggered.current = true;
     retry();
   }, [retry]);
-  // 訪れるたびにログアウトする: <Activity> に隠された /logout に戻った時も発火し直す(離れた時に ref を戻す)
-  useOnPageLeave(() => {
-    hasTriggered.current = false;
-  });
 
   return { isLoading, error, retry } as const;
 }
