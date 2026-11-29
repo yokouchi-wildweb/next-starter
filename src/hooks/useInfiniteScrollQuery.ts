@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSWRConfig } from "swr";
 
 import type { PaginatedResult } from "@/lib/crud";
+import { currentHistoryEntryKey, isHistoryTraversal } from "@/lib/scrollRestore";
 
 import type { CursorPage } from "./cursorPage";
 
@@ -295,6 +297,49 @@ export function computeInitialState<TItem>(
   };
 }
 
+// ============================================================================
+// 戻る・進むの時だけの使い回し(D160)
+// ============================================================================
+
+/** データのキャッシュ(SWR の cache)に持つ読み込み済みの状態 */
+export type InfiniteScrollSnapshot<TItem> = {
+  items: TItem[];
+  total: number;
+  hasMore: boolean;
+  lastFetchedPage: number;
+  removedSinceFetch: number;
+  nextCursor: string | null;
+};
+
+/**
+ * 覚えの鍵 = 履歴の項目の鍵 + 一覧の条件(モード・limit・initialPage・params・deps の字面)。
+ * 同じ項目で同じ条件の一覧は 1 つとみなす(フックの位置 useId は client の mount ごとに変わりうるので使わない)。
+ * 項目の鍵が無い(server)・条件が字面にできない時は null(覚えない)
+ */
+export function infiniteScrollCacheKey(
+  entryKey: string | null,
+  condition: { cursor: boolean; limit: number; initialPage: number; params: unknown; deps: ReadonlyArray<unknown> | undefined },
+): string | null {
+  if (entryKey === null) return null;
+  try {
+    return `infiniteScroll:${entryKey}:${JSON.stringify([condition.cursor, condition.limit, condition.initialPage, condition.params ?? null, condition.deps ?? null])}`;
+  } catch {
+    return null;
+  }
+}
+
+/** 覚えた状態を初期化の状態にする */
+export function initialStateFromSnapshot<TItem>(snapshot: InfiniteScrollSnapshot<TItem>): InfiniteScrollInitialState<TItem> {
+  return {
+    hasInitialData: true,
+    items: snapshot.items,
+    total: snapshot.total,
+    lastFetchedPage: snapshot.lastFetchedPage,
+    hasMore: snapshot.hasMore,
+    nextCursor: snapshot.nextCursor,
+  };
+}
+
 /** カーソルのモードの終端判定: nextCursor が null、または 0 件の応答 (サーバーの不具合でも無限に取らない) */
 export function computeCursorHasMore(nextCursor: string | null, batchSize: number): boolean {
   return nextCursor !== null && batchSize > 0;
@@ -313,6 +358,9 @@ export function computeCursorHasMore(nextCursor: string | null, batchSize: numbe
  * - `initialData` があればそのデータで初期化し、該当分の fetch はスキップ。
  *   `loadMore` 時は `lastFetchedPage + 1` を取得する。
  * - `deps` 変化で全状態リセット → `initialData` があれば再初期化、無ければ再フェッチ。
+ * - 戻る・進む(`@/lib/scrollRestore` の isHistoryTraversal)で入った時だけ、同じ履歴の項目・同じ条件で読み込み済みだった状態を
+ *   データのキャッシュ(SWR の cache)から使い回し、初回の取得をしない(`initialData` より先。D160)。リンクで入った時は今のまま。
+ *   スクロールの位置は lib/scrollRestore が戻す
  * - `fetcher` identity 変化だけでは再取得しない。`fetcher` が外部値に依存する場合は
  *   `deps` に同じキーを含めること (現行の呼び出しパターンはすべてこの契約に従っている)。
  *
@@ -352,7 +400,18 @@ export function useInfiniteScrollQuery<
   const isCursorModeRef = useRef<boolean>(isCursorMode);
   const initialData = options.initialData;
 
-  const initialState = computeInitialState(initialData, isCursorMode, limit, initialPage);
+  // 戻る・進むで入った時だけ、同じ履歴の項目・同じ条件で読み込み済みだった状態を使う(mount の時に 1 回読む、D160)
+  const { cache } = useSWRConfig();
+  const cacheKeyNow = () =>
+    infiniteScrollCacheKey(currentHistoryEntryKey(), { cursor: options.cursorFetcher !== undefined, limit, initialPage, params, deps });
+  const [restored] = useState<InfiniteScrollSnapshot<TItem> | null>(() => {
+    if (!enabled || !isHistoryTraversal()) return null;
+    const key = cacheKeyNow();
+    const data = key === null ? undefined : (cache.get(key)?.data as InfiniteScrollSnapshot<TItem> | undefined);
+    return data ?? null;
+  });
+
+  const initialState = restored ? initialStateFromSnapshot(restored) : computeInitialState(initialData, isCursorMode, limit, initialPage);
   const hasInitialData = initialState.hasInitialData;
   const initialItems = initialState.items;
   const initialTotal = initialState.total;
@@ -385,7 +444,7 @@ export function useInfiniteScrollQuery<
   const itemsRef = useRef<TItem[]>(initialItems);
   const lastFetchedPageRef = useRef<number>(initialLastFetchedPage);
   // 直近の取得以降に removeItems で外した件数 (次の取得位置の補正用)
-  const removedSinceFetchRef = useRef<number>(0);
+  const removedSinceFetchRef = useRef<number>(restored?.removedSinceFetch ?? 0);
   const requestIdRef = useRef<number>(0);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const sentinelNodeRef = useRef<HTMLElement | null>(null);
@@ -423,8 +482,27 @@ export function useInfiniteScrollQuery<
   // 次に取る位置(公開の nextPage)の描画用の写し。位置の ref を書いた所で一緒に入れる(描画中に ref を読まない)
   const [positionSnapshot, setPositionSnapshot] = useState({
     lastFetchedPage: initialLastFetchedPage,
-    removedSinceFetch: 0,
+    removedSinceFetch: restored?.removedSinceFetch ?? 0,
   });
+
+  // 読み込み済みの状態をデータのキャッシュに覚える(取得・removeItems・updateItems・revalidate の後。戻る・進むで使い回す、D160)。
+  // 取得の誤りの後と、まだ 1 件も無いのに続きがある状態は覚えない(戻った時に空のまま取得しない形にしない)
+  useEffect(() => {
+    if (!enabled || !hasFetchedOnce || error !== null || (items.length === 0 && hasMore)) return;
+    const key = cacheKeyNow();
+    if (key === null) return;
+    const snapshot: InfiniteScrollSnapshot<TItem> = {
+      items,
+      total,
+      hasMore,
+      lastFetchedPage: positionSnapshot.lastFetchedPage,
+      removedSinceFetch: positionSnapshot.removedSinceFetch,
+      nextCursor: nextCursorRef.current,
+    };
+    cache.set(key, { data: snapshot });
+    // 鍵の材料(params・deps)は描画ごとの字面で読む。覚えるのは状態が変わった時だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, total, hasMore, positionSnapshot, hasFetchedOnce, enabled, error, cache]);
 
   const fetchPage = useCallback(async (pageToFetch: number, skip: number) => {
     if (!enabledRef.current) return;
