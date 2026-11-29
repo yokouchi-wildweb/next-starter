@@ -10,7 +10,7 @@ change: replace = the pageGuardUser item (exactly one; upstream auth plugs/pageG
 rules:
 using:
 - pg_value_import: values of this lib are imported only in src/wiring/** (a guard.ts takes the root from @/wiring/pageGuard, a child from its parent's extend) | types anyone (lint import-boundaries/page-guard-via-wiring)
-- pg_guard_boundary: a range layout renders `<Guard fallback={<its loading />}>` around its content and never awaits the guard at its top | Guard runs the whole range inside the Suspense and returns children only when it passes (a refusal throws redirect / notFound inside)
+- pg_guard_boundary: a range layout renders `<Guard>` around its content and never awaits the guard at its top | the wait = the root's (defineRootGuard second argument { wait }), a range changes its own with `fallback` | Guard runs the whole range inside the Suspense and returns children only when it passes (a refusal throws redirect / notFound inside)
 - pg_display_user: Guard returns no user | a screen shows the user through the root AuthSessionProvider → useAuthSession
 - pg_loader_key: a loader's key(props) only picks cache-key primitives from params / searchParams, never fetches data
 - pg_extra_access: an extra access check before fetching uses `await allows(rule)` of load's context, not an own role check
