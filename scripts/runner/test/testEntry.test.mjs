@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { reachable, selectChanged } from "./changed.mjs";
-import { BASE_ARGS, DEFAULT_TEST_TIMEOUT, globLiteral, parseArgs, run, select, testTimeoutArgs } from "./run.mjs";
+import { BASE_ARGS, DEFAULT_TEST_TIMEOUT, TEST_MIN_CONCURRENCY, globLiteral, parseArgs, run, select, testConcurrency, testTimeoutArgs } from "./run.mjs";
 import { EXCLUDED, flagsOf, groupOf, NAMED_ONLY, TEST_FILE } from "./scan.mjs";
 
 const FILES = ["src/a/a.test.ts", "src/a/b.db.test.ts", "src/c/c.test.mjs", "tests/mine/m.test.ts", "scripts/x/x.test.mts"];
@@ -103,10 +103,20 @@ test("--changed: servers/ の下の変更が範囲にある時だけ、その下
   assert.ok(!(await pick([], [])).includes("servers/room/src/core/room.test.ts"));
 });
 
+test("重ねる数 testConcurrency: CPU 数 - 1 と下限 4 の大きい方を、使ってよいメモリの半分 ÷ 0.75 GB で抑える、少なくとも 1(D372)", () => {
+  const GB = 1024 ** 3;
+  assert.equal(TEST_MIN_CONCURRENCY, 4);
+  assert.equal(testConcurrency(2, 8 * GB), 4, "2 コア 8 GB(Vercel Hobby の build 機の形)= 4");
+  assert.equal(testConcurrency(1, 8 * GB), 4, "1 コアでも 4(起動の待ちを重ねる)");
+  assert.equal(testConcurrency(32, 98 * GB), 31, "多コアの手元は node の既定(CPU 数 - 1)のまま");
+  assert.equal(testConcurrency(32, 2 * GB), 1, "2 GB の容器は 1(半分 1 GB ÷ 0.75 GB)");
+  assert.equal(testConcurrency(8, 3 * GB), 2, "3 GB は 2(半分 1.5 GB ÷ 0.75 GB)");
+});
+
 test("起動: 下駄と module mocks を常に付け、群(db は ENV_FILE)とフラグごとに束ねて 1 回ずつ、落ちたら exit 1、許可されないフラグは起動せず exit 2", async () => {
   const calls = [];
   const flags = { "scripts/x/x.test.mts": { flags: ["--a"] } };
-  const deps = { repo: "/r", files: FILES, changed: noRange, log: () => {}, readFlags: (_r, f) => flags[f] ?? { flags: [] } };
+  const deps = { repo: "/r", files: FILES, changed: noRange, log: () => {}, readFlags: (_r, f) => flags[f] ?? { flags: [] }, concurrency: 4 };
   const savedOpen = process.env.FEATURE_GATE_OPEN;
   process.env.FEATURE_GATE_OPEN = "all";
   let code;
@@ -118,7 +128,8 @@ test("起動: 下駄と module mocks を常に付け、群(db は ENV_FILE)と�
   }
   assert.equal(code, 1);
   assert.ok(calls.every((c) => c.open === undefined), "門番の全開スイッチ FEATURE_GATE_OPEN は子に渡さない");
-  const t = testTimeoutArgs(null).args;
+  // 重ねる数(testConcurrency、D372)は束ごとに同じ値を時間の上限の後に渡す
+  const t = [...testTimeoutArgs(null).args, "--test-concurrency=4"];
   assert.deepEqual(calls.map((c) => [c.args.slice(BASE_ARGS.length), c.app === ".env.development"]), [
     [[...t, "--test", "src/a/a.test.ts", "src/c/c.test.mjs", "tests/mine/m.test.ts"], process.env.ENV_FILE === ".env.development"],
     [[...t, "--test", "src/a/b.db.test.ts"], true],
@@ -152,8 +163,8 @@ test("[param] の下: パスの絞り込みで選び、--test には glob にな
   assert.equal(globLiteral("src/app/[...slug]/a.test.ts"), "src/app/[[]...slug[]]/a.test.ts");
   assert.equal(globLiteral("src/app/(user)/a.test.ts"), "src/app/(user)/a.test.ts");
   const calls = [];
-  await run([file], { repo: "/r", files, changed: noRange, log: () => {}, readFlags: () => ({ flags: [] }), spawn: (args) => (calls.push(args), 0) });
-  assert.deepEqual(calls.map((a) => a.slice(BASE_ARGS.length)), [[...testTimeoutArgs(null).args, "--test", globLiteral(file)]]);
+  await run([file], { repo: "/r", files, changed: noRange, log: () => {}, readFlags: () => ({ flags: [] }), concurrency: 2, spawn: (args) => (calls.push(args), 0) });
+  assert.deepEqual(calls.map((a) => a.slice(BASE_ARGS.length)), [[...testTimeoutArgs(null).args, "--test-concurrency=2", "--test", globLiteral(file)]]);
   // 実物: [id] の下の置き物を node --test に渡すと 1 本回る(そのままのパスだと node は [id] を i か d の 1 文字と読み 0 本)
   const dir = mkdtempSync(join(tmpdir(), "runner-bracket-"));
   mkdirSync(join(dir, "[id]"));

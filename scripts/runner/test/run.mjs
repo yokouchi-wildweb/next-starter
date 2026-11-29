@@ -20,10 +20,12 @@
 //   exit 0 = 全部通る(0 本も含む)| 1 = 落ちた | 2 = 引数・フラグの誤り
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changedFiles, globToRegExp } from "../phases/changed.mjs";
 import { phaseTestFiles } from "../phases/scan.mjs";
+import { usableMemory } from "../machine.mjs";
 import { scanTree, selectChanged } from "./changed.mjs";
 import { GROUPS, NAMED_ONLY, groupOf, listTestFiles, readFlags } from "./scan.mjs";
 
@@ -37,6 +39,24 @@ export const BASE_ARGS = [
   "--experimental-test-module-mocks",
 ];
 const USAGE = "pnpm test [<パス | glob>...] [--group=unit|fork|db] [--db] [--changed] [--list] [--file-timeout=<秒>] [--test-timeout=<秒>]";
+/**
+ * 重ねて起動するファイルの数の下限(D372): 2 コアの機械でも 1 本ずつにしない(起動 1 本約 0.4 秒が直列に積もる)。
+ * 量った値(research test-startup Q4、2 コア taskset -c 0,1・pnpm test 全体): 1 本 582 秒 1.8 GB / 2 本 499 秒 2.4 GB / 4 本 373 秒 3.0 GB
+ */
+export const TEST_MIN_CONCURRENCY = 4;
+/** 重ねるファイル 1 本ごとに見込むメモリ(バイト): 上の 4 本 3.0 GB ÷ 4(D371 のビルドの二段に倣い、使ってよいメモリの半分までに抑える) */
+export const TEST_FILE_BYTES = 0.75 * 1024 ** 3;
+
+/**
+ * node --test の --test-concurrency の数: max(1, min(max(CPU 数 - 1, TEST_MIN_CONCURRENCY), floor(使ってよいメモリ × 0.5 / TEST_FILE_BYTES)))。
+ * 多コアの機械は node の既定(CPU 数 - 1)のまま、2 コアは 4、メモリの少ない機械(容器)はその半分まで
+ * @param {number} [cpus]
+ * @param {number} [memory] 使ってよいメモリ(バイト、../machine.mjs)
+ */
+export function testConcurrency(cpus = availableParallelism(), memory = usableMemory()) {
+  return Math.max(1, Math.min(Math.max(cpus - 1, TEST_MIN_CONCURRENCY), Math.floor((memory * 0.5) / TEST_FILE_BYTES)));
+}
+
 /** test() 1 つの時間の上限の既定(秒) */
 export const DEFAULT_TEST_TIMEOUT = 60;
 const SECONDS = /^\d+(\.\d+)?$/;
@@ -152,6 +172,8 @@ export async function run(argv, { repo = join(HERE, "../../.."), log = console.l
     if (!batches.has(key)) batches.set(key, { db: groupOf(f) === "db", flags: fl.flags, files: [] });
     batches.get(key).files.push(f);
   }
+  // 重ねて起動するファイルの数(D372、testConcurrency)。テストは concurrency を渡す
+  const concurrency = deps.concurrency ?? testConcurrency();
   let code = 0;
   for (const b of batches.values()) {
     const env = { ...process.env };
@@ -162,7 +184,7 @@ export async function run(argv, { repo = join(HERE, "../../.."), log = console.l
     if (opts.fileTimeout !== null) env.TEST_FILE_TIMEOUT = opts.fileTimeout;
     if (b.db && !env.ENV_FILE) env.ENV_FILE = ".env.development";
     log(`test: ${b.files.length} 本${b.db ? "(db)" : ""}${b.flags.length ? ` ${b.flags.join(" ")}` : ""}`);
-    if (spawn([...BASE_ARGS, ...timeout.args, ...b.flags, "--test", ...b.files.map(globLiteral)], env, repo) !== 0) code = 1;
+    if (spawn([...BASE_ARGS, ...timeout.args, `--test-concurrency=${concurrency}`, ...b.flags, "--test", ...b.files.map(globLiteral)], env, repo) !== 0) code = 1;
   }
   return code;
 }

@@ -2,13 +2,13 @@
 // Next の設定の Tier1 の本体(core)。各リポの素の next.config.ts(型 5 self)がこれを読み、足す・包む・外す。ここは Tier1 だけが書く
 
 import crypto from "node:crypto";
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { NextConfig } from "next";
 
 import { getAppEnv } from "./src/lib/appEnv";
 import { readForkIdentity } from "@/lib/forkOwnership/node.mjs";
+import { usableMemory } from "./scripts/runner/machine.mjs";
 
 // ビルドごとに一意なID（デプロイ検知用）
 const buildId = crypto.randomUUID();
@@ -76,7 +76,7 @@ export const imageRemotePatterns: ImageRemotePatterns = [
 ];
 
 // ビルドの分身の数(D370・D371)。ビルド機(Vercel・CI)は 1 本に固める(機械を読まない: Vercel Hobby の build 機は 2 vCPU・8 GB)。
-// 手元の機械は min(CPU 数 - 1, メモリの半分 ÷ 分身 1 本のメモリ)、少なくとも 1 本(メモリは容器の上限 cgroup が小さければそちら)
+// 手元の機械は min(CPU 数 - 1, メモリの半分 ÷ 分身 1 本のメモリ)、少なくとも 1 本(メモリは容器の上限 cgroup が小さければそちら: scripts/runner/machine.mjs)
 export const isBuildMachine = Boolean(process.env.VERCEL || process.env.CI);
 
 /**
@@ -86,22 +86,8 @@ export const isBuildMachine = Boolean(process.env.VERCEL || process.env.CI);
  */
 export const BUILD_WORKER_BYTES = 4.5 * 1024 ** 3;
 
-/** 容器のメモリの上限(cgroup v2 の memory.max か v1 の memory.limit_in_bytes)。無い・上限なし = null */
-function containerMemoryLimit(): number | null {
-  for (const file of ["/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"]) {
-    try {
-      const value = Number(fs.readFileSync(file, "utf8").trim());
-      if (Number.isFinite(value) && value > 0) return value;
-    } catch {
-      // 無い(cgroup の無い環境・別の版)
-    }
-  }
-  return null;
-}
-
 /** 手元の機械の分身の数: min(CPU 数 - 1, floor(メモリの半分 / BUILD_WORKER_BYTES))、少なくとも 1 */
-export function localBuildWorkers(cpus = os.availableParallelism(), totalmem = os.totalmem(), limit = containerMemoryLimit()): number {
-  const memory = limit !== null && limit < totalmem ? limit : totalmem;
+export function localBuildWorkers(cpus = os.availableParallelism(), memory = usableMemory()): number {
   return Math.max(1, Math.min(cpus - 1, Math.floor((memory * 0.5) / BUILD_WORKER_BYTES)));
 }
 

@@ -51,7 +51,8 @@ pnpm test --file-timeout=300    # 1 ファイルの時間の上限(テストの�
 
 - 走査: 毎回、git の追跡 + 未追跡(無視されない物)の `*.test.{ts,tsx,mts,mjs,js,cjs}`。一覧ファイルは無い。除く物: `tests/e2e/`(動いているアプリを外から見る物、playwright = `pnpm e2e`)・`*.types.test.*`(型のテスト = `pnpm typecheck` が見る)。段階が回すテスト(phase.json の `check` がテストのファイル・`tests` の欄、`scripts/runner/phases/scan.mjs` の `phaseTestFiles`)は名指しでない時(全体・`--changed`・`--group`)に除き、除いた本数と段階の名を出す(`--list` は 1 本ずつ。段階の入口のテストはテストの段で繰り返さない、D389)。`servers/`(別のプログラム)は引数のパス・glob がそこを名指しした時(`pnpm test servers/room`)と、`--changed` の範囲に `servers/` の下の変更がある時だけ(/sluice が変えた時に回す)
 - 群(ファイル名で決まる): `db` = `*.db.test.*` / `fork` = `tests/` の下(fork が足すテスト)/ `unit` = それ以外
-- 起動: `node <tsx の cli> --import ./scripts/runner/preload/serverOnly.mjs --import ./scripts/runner/preload/fileTimeout.mjs --experimental-test-module-mocks --test-timeout=<ms> --test <files>`(1 ファイル 1 プロセス)
+- 起動: `node <tsx の cli> --import ./scripts/runner/preload/serverOnly.mjs --import ./scripts/runner/preload/fileTimeout.mjs --experimental-test-module-mocks --test-timeout=<ms> --test-concurrency=<n> --test <files>`(1 ファイル 1 プロセス)
+  - 重ねる数 `<n>` = `run.mjs` の `testConcurrency()`(D372): max(CPU 数 - 1, 4) を、使ってよいメモリ(容器の上限 cgroup が小さければそちら、`scripts/runner/machine.mjs`)の半分 ÷ 0.75 GB で抑え、少なくとも 1。多コアの機械は node の既定(CPU 数 - 1)のまま、2 コアでも 1 本ずつにしない(起動 1 本約 0.4 秒が直列に積もる)。1 つのプロセスにまとめる `--test-isolation=none` は使わない(`@/` の別名と mock.module が壊れる)
   - `--test` の後のファイルを node は glob として読む → 入口はパスの `[ ] { } * ?` を `[x]` の形にして渡す(`[id]/` の下は `[[]id[]]/`)。そのまま渡すと `src/app/**/[id]/` の下のテストが 0 本になり、黙って通る
   - `npx` は通さない: コマンドを shell に渡すので、shell の glob が `[[]id[]]` を `[id]` に戻してしまう(tsx の cli を node で直に起動する)
 - `--changed`: 範囲(段階 = `scripts/runner/phases` の検査の束、の watch と同じ: 比べる枝との分岐点..HEAD + 作業ツリー + 未追跡、`scripts/runner/phases/changed.mjs`)の変更したファイルについて、テストのファイルから import を辿って(dpdm、`@/` は tsconfig)届くテストと、変更したファイルと同じフォルダのテストを選ぶ。辿れなかったテストは同じフォルダの規則だけで選び「依存を辿れなかった」と出す。範囲が決まらなければ全部回す
