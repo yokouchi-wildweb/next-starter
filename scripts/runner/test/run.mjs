@@ -12,16 +12,21 @@
 //   時間の上限: test() 1 つごと 既定 60 秒(node の --test-timeout。--test-timeout=<秒> か env TEST_TIMEOUT、0 = なし)と、
 //   1 ファイルごと 既定 120 秒 = テストが全部終わった後に出ないでいる時間(preload/fileTimeout.mjs が子の中で見張る。押さえは起動から
 //   その 10 倍。--file-timeout=<秒> か env TEST_FILE_TIMEOUT、0 = なし)。
-//   起動: node <tsx の cli> --import ./scripts/runner/preload/serverOnly.mjs --import ./scripts/runner/preload/fileTimeout.mjs --experimental-test-module-mocks
+//   起動: node <tsx の cli> --import ./scripts/runner/preload/serverOnly.mjs --import ./scripts/runner/preload/fileTimeout.mjs
+//         --import ./scripts/runner/preload/fileTimes.mjs --experimental-test-module-mocks
 //         [--test-timeout=<ms>] [// test-flags:] --test <files>
 //   (node --test と同じく 1 ファイル 1 プロセス)。--test の後のファイルは node が glob として読むので、[ ] { } * ? は 1 文字の組 [x] で
 //   そのものに戻して渡す(globLiteral。src/app/**/[id]/ の下のテストが 0 本になって黙って通るのを防ぐ)。npx は通さない: npx は
 //   コマンドを shell に渡し、shell の glob が [[]id[]] を [id] に戻してしまう(tsx の cli を node で直に起動する)。db の群は env ENV_FILE=.env.development(未設定なら)。門番の全開スイッチ FEATURE_GATE_OPEN は子に渡さない。
+//   遅いファイル: 全体の実行(パスも --changed も無い。--group・--db は可)の終わりに、時間のかかったファイルの上位 15 本を秒で出す(D373)。
+//   出すだけで止めない。時間は子の中の preload/fileTimes.mjs が env TEST_FILE_TIMES の一時ファイル(os.tmpdir() の下、実行ごと)へ書き、
+//   入口が読んで出した後に消す(落ちた時も)。リポジトリに状態のファイルは残さない
 //   exit 0 = 全部通る(0 本も含む)| 1 = 落ちた | 2 = 引数・フラグの誤り
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { availableParallelism } from "node:os";
-import { dirname, join } from "node:path";
+import { availableParallelism, tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changedFiles, globToRegExp } from "../phases/changed.mjs";
 import { phaseTestFiles } from "../phases/scan.mjs";
@@ -36,6 +41,8 @@ export const BASE_ARGS = [
   "./scripts/runner/preload/serverOnly.mjs",
   "--import",
   "./scripts/runner/preload/fileTimeout.mjs",
+  "--import",
+  "./scripts/runner/preload/fileTimes.mjs",
   "--experimental-test-module-mocks",
 ];
 const USAGE = "pnpm test [<パス | glob>...] [--group=unit|fork|db] [--db] [--changed] [--list] [--file-timeout=<秒>] [--test-timeout=<秒>]";
@@ -55,6 +62,33 @@ export const TEST_FILE_BYTES = 0.75 * 1024 ** 3;
  */
 export function testConcurrency(cpus = availableParallelism(), memory = usableMemory()) {
   return Math.max(1, Math.min(Math.max(cpus - 1, TEST_MIN_CONCURRENCY), Math.floor((memory * 0.5) / TEST_FILE_BYTES)));
+}
+
+/** 全体の実行の終わりに出す遅いファイルの本数(D373) */
+export const SLOWEST_FILES = 15;
+
+/**
+ * 遅いファイルの行: preload/fileTimes.mjs の書いた行(1 行 { file, ms })を時間の長い順に limit 本、`  <秒、小数 1 桁>  <リポジトリからの道>`。
+ * 読めない行(重なった書き込みで壊れた物)は飛ばす。0 本なら空
+ * @param {string} text
+ * @param {string} repo
+ */
+export function slowestFiles(text, repo, limit = SLOWEST_FILES) {
+  const rows = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const { file, ms } = JSON.parse(line);
+      if (typeof file === "string" && Number.isFinite(ms)) rows.push({ file, ms });
+    } catch {
+      // 壊れた行は飛ばす(出すだけの一覧)
+    }
+  }
+  rows.sort((a, b) => b.ms - a.ms);
+  return rows.slice(0, limit).map(({ file, ms }) => {
+    const shown = file.startsWith("/") ? relative(repo, file) : file;
+    return `  ${(ms / 1000).toFixed(1).padStart(6)}  ${shown}`;
+  });
 }
 
 /** test() 1 つの時間の上限の既定(秒) */
@@ -137,7 +171,7 @@ const defaultSpawn = ([bin, ...rest], env, repo) => {
   return spawnSync(process.execPath, [cli, ...rest], { cwd: repo, env, stdio: "inherit" }).status ?? 1;
 };
 
-/** 本体: 終了コード(テストは repo・log・spawn・files・changed・tree を渡す) */
+/** 本体: 終了コード(テストは repo・log・spawn・files・changed・tree・concurrency・tmp(遅いファイルの一時フォルダの親)を渡す) */
 export async function run(argv, { repo = join(HERE, "../../.."), log = console.log, spawn = defaultSpawn, ...deps } = {}) {
   const opts = parseArgs(argv);
   if (opts.problem) {
@@ -174,19 +208,43 @@ export async function run(argv, { repo = join(HERE, "../../.."), log = console.l
   }
   // 重ねて起動するファイルの数(D372、testConcurrency)。テストは concurrency を渡す
   const concurrency = deps.concurrency ?? testConcurrency();
-  let code = 0;
-  for (const b of batches.values()) {
-    const env = { ...process.env };
-    // 門番の全開スイッチは子に渡さない: テストは規則の値か overrideSwitches で開閉を作る(上流の開発の env の FEATURE_GATE_OPEN=all を
-    // シェルで export していても答えが揺れない)。スイッチそのものを試すテストは自分で env を置く(scripts/structure/proxies/openSwitch.test.ts の withEnv)
-    delete env.FEATURE_GATE_OPEN;
-    // ファイルごとの時間の上限(preload/fileTimeout.mjs が読む)。フラグが env より勝つ
-    if (opts.fileTimeout !== null) env.TEST_FILE_TIMEOUT = opts.fileTimeout;
-    if (b.db && !env.ENV_FILE) env.ENV_FILE = ".env.development";
-    log(`test: ${b.files.length} 本${b.db ? "(db)" : ""}${b.flags.length ? ` ${b.flags.join(" ")}` : ""}`);
-    if (spawn([...BASE_ARGS, ...timeout.args, `--test-concurrency=${concurrency}`, ...b.flags, "--test", ...b.files.map(globLiteral)], env, repo) !== 0) code = 1;
+  // 遅いファイルの一覧(D373)は全体の実行だけ: 一時ファイルは実行ごとに os.tmpdir() の下に作り、終わりに消す(落ちた時も)
+  const whole = !opts.patterns.length && !opts.changed;
+  const timesDir = whole ? mkdtempSync(join(deps.tmp ?? tmpdir(), "test-times-")) : null;
+  const timesFile = timesDir && join(timesDir, "times.jsonl");
+  try {
+    let code = 0;
+    for (const b of batches.values()) {
+      const env = { ...process.env };
+      // 門番の全開スイッチは子に渡さない: テストは規則の値か overrideSwitches で開閉を作る(上流の開発の env の FEATURE_GATE_OPEN=all を
+      // シェルで export していても答えが揺れない)。スイッチそのものを試すテストは自分で env を置く(scripts/structure/proxies/openSwitch.test.ts の withEnv)
+      delete env.FEATURE_GATE_OPEN;
+      // ファイルごとの時間の上限(preload/fileTimeout.mjs が読む)。フラグが env より勝つ
+      if (opts.fileTimeout !== null) env.TEST_FILE_TIMEOUT = opts.fileTimeout;
+      if (b.db && !env.ENV_FILE) env.ENV_FILE = ".env.development";
+      // ファイルごとの時間の記録先(preload/fileTimes.mjs が読む)。全体の実行でない時は外す(外の env の値も子に渡さない)
+      if (timesFile) env.TEST_FILE_TIMES = timesFile;
+      else delete env.TEST_FILE_TIMES;
+      log(`test: ${b.files.length} 本${b.db ? "(db)" : ""}${b.flags.length ? ` ${b.flags.join(" ")}` : ""}`);
+      if (spawn([...BASE_ARGS, ...timeout.args, `--test-concurrency=${concurrency}`, ...b.flags, "--test", ...b.files.map(globLiteral)], env, repo) !== 0) code = 1;
+    }
+    if (timesFile) {
+      let text = "";
+      try {
+        text = readFileSync(timesFile, "utf8");
+      } catch {
+        // 1 本も書かれなかった(子が全部 kill された等): 出す物が無い
+      }
+      const lines = slowestFiles(text, repo);
+      if (lines.length) {
+        log(`test: 遅いファイル(上位 ${SLOWEST_FILES}、秒)`);
+        for (const l of lines) log(l);
+      }
+    }
+    return code;
+  } finally {
+    if (timesDir) rmSync(timesDir, { recursive: true, force: true });
   }
-  return code;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = await run(process.argv.slice(2));

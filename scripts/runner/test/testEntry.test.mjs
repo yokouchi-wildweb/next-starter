@@ -1,13 +1,13 @@
 // scripts/runner/test/testEntry.test.mjs — pnpm test の入口(走査・群・test-flags・--changed・起動の束ね方)。実行: pnpm test scripts/runner/test
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { reachable, selectChanged } from "./changed.mjs";
-import { BASE_ARGS, DEFAULT_TEST_TIMEOUT, TEST_MIN_CONCURRENCY, globLiteral, parseArgs, run, select, testConcurrency, testTimeoutArgs } from "./run.mjs";
+import { BASE_ARGS, DEFAULT_TEST_TIMEOUT, SLOWEST_FILES, TEST_MIN_CONCURRENCY, globLiteral, parseArgs, run, select, slowestFiles, testConcurrency, testTimeoutArgs } from "./run.mjs";
 import { EXCLUDED, flagsOf, groupOf, NAMED_ONLY, TEST_FILE } from "./scan.mjs";
 
 const FILES = ["src/a/a.test.ts", "src/a/b.db.test.ts", "src/c/c.test.mjs", "tests/mine/m.test.ts", "scripts/x/x.test.mts"];
@@ -142,6 +142,8 @@ test("起動: 下駄と module mocks を常に付け、群(db は ENV_FILE)と�
       "./scripts/runner/preload/serverOnly.mjs",
       "--import",
       "./scripts/runner/preload/fileTimeout.mjs",
+      "--import",
+      "./scripts/runner/preload/fileTimes.mjs",
       "--experimental-test-module-mocks",
     ]);
   assert.ok(!BASE_ARGS.includes("--test-force-exit"), "force-exit は報告の終わりを消すので付けない(README 終わり方)");
@@ -271,4 +273,82 @@ test("時間の上限は数え始めがテストの後(実物): 上限より長�
   assert.equal(stuck.status, 1, stuck.stdout + stuck.stderr);
   assert.match(stuck.stdout + stuck.stderr, /時間切れ 3 秒\(起動から\): stuck\.test\.mjs/);
   assert.ok(Date.now() - started < 20_000, "押さえで止まる");
+});
+
+test("遅いファイル slowestFiles: 時間の長い順に 15 本、秒は小数 1 桁、リポジトリからの道、壊れた行は飛ばす(D373)", () => {
+  assert.equal(SLOWEST_FILES, 15);
+  const rows = Array.from({ length: 20 }, (_, i) => JSON.stringify({ file: `/r/src/f${i}.test.ts`, ms: i * 1000 + 50 }));
+  const text = [...rows, '{"file":"/r/src/broken', "", JSON.stringify({ file: "src/rel.test.ts", ms: 99_999 })].join("\n");
+  const lines = slowestFiles(text, "/r");
+  assert.equal(lines.length, 15);
+  assert.equal(lines[0], `  ${"100.0".padStart(6)}  src/rel.test.ts`);
+  assert.equal(lines[1], `  ${"19.1".padStart(6)}  src/f19.test.ts`);
+  assert.equal(lines[14], `  ${"6.0".padStart(6)}  src/f6.test.ts`, "6050 ms は 6.0 秒(小数 1 桁)");
+  assert.deepEqual(slowestFiles("", "/r"), []);
+});
+
+test("遅いファイル(入口): 全体の実行だけ子に TEST_FILE_TIMES を渡して上位を出す、パス・--changed では渡さず出さない、一時フォルダは落ちた時も消える", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "runner-times-parent-"));
+  const base = { repo: "/r", files: FILES, changed: () => ({ files: ["src/a/a.test.ts"] }), tree: async () => ({}), readFlags: () => ({ flags: [] }), concurrency: 4, tmp };
+  const write = (env, file, ms) => writeFileSync(env.TEST_FILE_TIMES, `${JSON.stringify({ file, ms })}\n`, { flag: "a" });
+  // 全体の実行: 束ごとの子が同じ一時ファイルへ書き、終わりに長い順で出る(落ちた束があっても出す)
+  const logs = [];
+  const seen = [];
+  const code = await run([], { ...base, log: (l) => logs.push(l), spawn: (args, env) => {
+    seen.push(env.TEST_FILE_TIMES);
+    write(env, "/r/src/a/a.test.ts", 1200);
+    write(env, "/r/tests/mine/m.test.ts", 3400);
+    return 1;
+  } });
+  assert.equal(code, 1);
+  assert.ok(seen.every((f) => typeof f === "string" && f.startsWith(tmp)), "一時ファイルは tmp の下");
+  const at = logs.indexOf(`test: 遅いファイル(上位 ${SLOWEST_FILES}、秒)`);
+  assert.ok(at >= 0, logs.join("\n"));
+  assert.equal(logs[at + 1], `  ${"3.4".padStart(6)}  tests/mine/m.test.ts`);
+  assert.deepEqual(readdirSync(tmp), [], "一時フォルダは消える");
+  // --group・--db も全体の実行
+  const dbLogs = [];
+  await run(["--db"], { ...base, log: (l) => dbLogs.push(l), spawn: (_a, env) => (write(env, "/r/src/a/b.db.test.ts", 500), 0) });
+  assert.ok(dbLogs.some((l) => l.startsWith("test: 遅いファイル")));
+  // パス・--changed: 子に渡さない(外の env の値も外す)、出さない、一時フォルダを作らない
+  const saved = process.env.TEST_FILE_TIMES;
+  process.env.TEST_FILE_TIMES = "/elsewhere/times.jsonl";
+  try {
+    for (const argv of [["src/a"], ["--changed"]]) {
+      const l = [];
+      const envs = [];
+      await run(argv, { ...base, log: (x) => l.push(x), spawn: (_a, env) => (envs.push(env.TEST_FILE_TIMES), 0) });
+      assert.ok(envs.length > 0 && envs.every((v) => v === undefined), argv.join(" "));
+      assert.ok(!l.some((x) => x.startsWith("test: 遅いファイル")), argv.join(" "));
+    }
+  } finally {
+    if (saved === undefined) delete process.env.TEST_FILE_TIMES;
+    else process.env.TEST_FILE_TIMES = saved;
+  }
+  // 起動が投げても消える
+  await assert.rejects(run([], { ...base, log: () => {}, spawn: () => { throw new Error("boom"); } }), /boom/);
+  assert.deepEqual(readdirSync(tmp), []);
+});
+
+test("遅いファイル(実物): preload/fileTimes.mjs は子ごとに 1 行 { file, ms } を書く、TEST_FILE_TIMES が無ければ書かない", () => {
+  const dir = mkdtempSync(join(tmpdir(), "runner-times-"));
+  writeFileSync(join(dir, "a.test.mjs"), 'import { test } from "node:test";\ntest("a", () => {});\n');
+  writeFileSync(join(dir, "b.test.mjs"), 'import { test } from "node:test";\ntest("b", async () => { await new Promise((r) => setTimeout(r, 300)); });\n');
+  const preload = join(import.meta.dirname, "../preload/fileTimes.mjs");
+  const out = join(dir, "times.jsonl");
+  const env = { ...process.env, TEST_FILE_TIMES: out };
+  delete env.NODE_TEST_CONTEXT;   // 外側の node --test の子として報告を親に回さず、自分で数を出させる
+  const r = spawnSync(process.execPath, ["--import", preload, "--test", "a.test.mjs", "b.test.mjs"], { cwd: dir, encoding: "utf8", env, timeout: 30_000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const rows = readFileSync(out, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(rows.map((x) => x.file.split("/").pop()).sort(), ["a.test.mjs", "b.test.mjs"], "親の node --test は書かない(子ごとに 1 行)");
+  assert.ok(rows.every((x) => Number.isInteger(x.ms) && x.ms > 0));
+  assert.ok(rows.find((x) => x.file.endsWith("b.test.mjs")).ms >= 300, "読み込みから終わりまで");
+  const none = join(dir, "none.jsonl");
+  const envNone = { ...env };
+  delete envNone.TEST_FILE_TIMES;
+  const r2 = spawnSync(process.execPath, ["--import", preload, "--test", "a.test.mjs"], { cwd: dir, encoding: "utf8", env: envNone, timeout: 30_000 });
+  assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  assert.ok(!existsSync(none));
+  assert.deepEqual(readdirSync(dir).sort(), ["a.test.mjs", "b.test.mjs", "times.jsonl"]);
 });
