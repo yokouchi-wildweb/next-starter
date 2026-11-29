@@ -92,8 +92,14 @@ describe("静的グループへ書く口(実 DB、戻す)", { skip }, () => {
         assert.equal((await stages()).length, 1, "下書きの版が 1 つ");
 
         // 続きの呼び出しで入れ替わる(下書きは消える、残る一員の created_at はそのまま)
+        // skipped はその呼び出しの束で飛ばした数: gone が 1 束目に入るかは id(乱数)の順で決まるので、2 回の和で確かめる
         const done = await w.replaceMembers(g.id, next);
-        assert.deepEqual(done, { status: "replaced", memberCount: 3, added: 2, removed: 1, skipped: 1 });
+        if (done.status !== "replaced") assert.fail(`置き換えが終わらない: ${done.status}`);
+        assert.deepEqual(
+          { memberCount: done.memberCount, added: done.added, removed: done.removed },
+          { memberCount: 3, added: 2, removed: 1 },
+        );
+        assert.equal(first.skipped + done.skipped, 1, "削除した利用者 gone は 2 回のどちらかで 1 度だけ飛ばす");
         assert.deepEqual(sorted(await members()), sorted([u2, u3, u4]));
         assert.equal((await stages()).length, 0);
         assert.equal((await createdAtOf(u2))?.getTime(), u2Joined?.getTime());

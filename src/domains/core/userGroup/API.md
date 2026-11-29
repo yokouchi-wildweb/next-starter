@@ -23,7 +23,7 @@
 - `replaceMembers(groupId, source, { deadline?, maxChunks?, restart? })` → `{ status: "replaced", memberCount, added, removed, skipped }` か `{ status: "incomplete", staged, skipped }`
   - `source` = 利用者 id の配列か、keyset の供給 `(after, limit) => Promise<string[]>`（`after` より大きい id を昇順で `limit` 件、空 = 終わり。型 `UserIdSupplier`）
   - 締切（既定 = 今 + `recompute.budgetMs`）で止まれば `incomplete`（前の一員のまま）。同じ供給でもう一度呼ぶと続きから書く（締切が過ぎていても 1 回の呼び出しで少なくとも 1 束）。`restart: true` は下書きを捨てて最初から
-  - 無い・削除された利用者は書かずに `skipped` に数える
+  - 無い・削除された利用者は書かずに `skipped` に数える。`skipped` はその呼び出しの束で飛ばした数（続きの呼び出しをまたいで足さない。全体の数は呼び出しごとの和）
 - `addMembers(groupId, userIds)` → `{ added, skipped, memberCount }`
 - `removeMembers(groupId, userIds)` → `{ removed, memberCount }`（一員でない id は何もしない）
 - 人数の上限: 置き換えは超えた束で止めて下書きを消し 409（前の一員のまま）、足すは書かずに 409
