@@ -3,7 +3,7 @@
 // 実行: pnpm test src/hooks/useInfiniteScrollQuery.back.test.tsx(tsx + node:test。jsdom の上でフックと ScrollRestoreRoot を描く)
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { createElement, Fragment } from "react";
+import { createElement, Fragment, StrictMode } from "react";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/list", pretendToBeVisual: true });
@@ -50,7 +50,7 @@ const offsetFetcher = (failOnCall = 0) => {
 };
 
 /** ScrollRestoreRoot と一覧を 1 つ描く(画面の作り直し = mount し直し) */
-const mount = async (fetcher: ReturnType<typeof offsetFetcher>["fetcher"], options: { q?: string; enabled?: boolean } = {}) => {
+const mount = async (fetcher: ReturnType<typeof offsetFetcher>["fetcher"], options: { q?: string; enabled?: boolean; strict?: boolean } = {}) => {
   const latestRef: { current: Query | null } = { current: null };
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -65,7 +65,8 @@ const mount = async (fetcher: ReturnType<typeof offsetFetcher>["fetcher"], optio
     return null;
   };
   await act(async () => {
-    root.render(createElement(Fragment, null, createElement(ScrollRestoreRoot), createElement(Probe)));
+    const tree = createElement(Fragment, null, createElement(ScrollRestoreRoot), createElement(Probe));
+    root.render(options.strict ? createElement(StrictMode, null, tree) : tree);
   });
   return { query: () => latestRef.current!, unmount: () => act(async () => root.unmount()) };
 };
@@ -154,4 +155,71 @@ test("取得の誤りの後は覚えず、戻っても取り直す", async () =>
   const again = await mount(retry.fetcher);
   assert.deepEqual(retry.pages, [1]);
   await again.unmount();
+});
+
+test("全ページを読み終えた一覧(hasMore=false)も、戻りで覚えの全部で描き取り直さない(router の受け手が先に足されていても)", async () => {
+  const { flushSync } = await import("react-dom");
+  linkTo("entry-6");
+  const first = offsetFetcher();
+  const view = await mount(first.fetcher);
+  for (let i = 0; i < 3; i += 1) await act(async () => view.query().loadMore());
+  assert.equal(view.query().hasMore, false, "全ページを読み終えた");
+  assert.deepEqual(view.query().items, ROWS);
+  await view.unmount();
+
+  // Next の router の受け手は ScrollRestoreRoot より先に足される(受け手の順そのものは src/lib/scrollRestore/restore.test.ts が見る)
+  const back = offsetFetcher();
+  const latestRef: { current: Query | null } = { current: null };
+  const Probe = () => {
+    latestRef.current = useInfiniteScrollQuery<string, { q: string }>({ fetcher: back.fetcher as never, limit: LIMIT, params: { q: "all" } });
+    return null;
+  };
+  const screenRoot = createRoot(document.createElement("div"));
+  const routerListener = () => flushSync(() => screenRoot.render(createElement(Probe)));
+  window.addEventListener("popstate", routerListener);
+  const holder = createRoot(document.createElement("div"));
+  await act(async () => holder.render(createElement(ScrollRestoreRoot)));
+  linkTo("entry-7");
+  navigation.currentEntry.key = "entry-6";
+  await act(async () => {
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  window.removeEventListener("popstate", routerListener);
+  assert.deepEqual(latestRef.current!.items, ROWS, "読み込み済みの全部");
+  assert.equal(latestRef.current!.hasMore, false);
+  assert.deepEqual(back.pages, [], "取り直さない");
+  await act(async () => screenRoot.unmount());
+  await act(async () => holder.unmount());
+});
+
+test("StrictMode の二度の effect でも、覚えで描いた後に続きのページを取りに行かない(全ページを読み終えた一覧も)", async () => {
+  linkTo("entry-8");
+  const first = offsetFetcher();
+  const view = await mount(first.fetcher);
+  for (let i = 0; i < 3; i += 1) await act(async () => view.query().loadMore());
+  assert.equal(view.query().hasMore, false);
+  await view.unmount();
+
+  linkTo("entry-9");
+  await traverseTo("entry-8");
+  const back = offsetFetcher();
+  const again = await mount(back.fetcher, { strict: true });
+  assert.deepEqual(again.query().items, ROWS);
+  assert.deepEqual(back.pages, [], "飛ばした tick の走らせ直しで取らない");
+  await act(async () => again.query().loadMore());
+  assert.deepEqual(back.pages, [], "hasMore=false の続きは取らない");
+  await again.unmount();
+
+  linkTo("entry-10");
+  const partial = offsetFetcher();
+  const partialView = await mount(partial.fetcher);
+  await partialView.unmount();
+  linkTo("entry-11");
+  await traverseTo("entry-10");
+  const partialBack = offsetFetcher();
+  const partialAgain = await mount(partialBack.fetcher, { strict: true });
+  assert.deepEqual(partialBack.pages, [], "続きがある一覧も、戻った直後は取らない");
+  await act(async () => partialAgain.query().loadMore());
+  assert.deepEqual(partialBack.pages, [2], "続きは loadMore で覚えた位置から");
+  await partialAgain.unmount();
 });

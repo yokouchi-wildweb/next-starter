@@ -4,6 +4,7 @@
 // (試しが DOM の道具なしで確かめる)。部品 ./ScrollRestoreRoot.tsx が本物の環境で 1 回始める。
 // - 覚える: scroll(window と印 data-scroll-restore の要素、capture で拾う)のその時の履歴の項目の鍵の下に、要素ごとの位置を覚える
 //   (鍵と位置はその場で取り、保存だけ 1 フレームに 1 回まとめる: リンクで移った後の rAF で前の位置を新しい項目に書かない)
+// - 目印: 戻る・進むで入った項目を、Navigation API の navigate(traverse)か capture の段の popstate で、他の受け手より先に記す
 // - 戻す: popstate のその場で始め(描き終わりの effect を待たない)、毎フレーム印を探し直して(後から出る要素)覚えた位置へ scrollTo。
 //   全部届くか、上限の時間か、利用者の操作(wheel・touchstart・keydown・pointerdown)でやめる。覚えの無い項目では何もしない
 // - ブラウザの復元(history.scrollRestoration)と history.state は読み書きしない。再読み込み・bfcache の戻り・iOS のスワイプはブラウザに任せる
@@ -53,8 +54,22 @@ export type ScrollRestoreEnv = {
   entryKey(): string;
   /** 合図を受けた今の項目を「戻る・進むで入った」と記す(./entryKey.ts の markTraversal) */
   markTraversal(key: string): void;
+  /**
+   * Navigation API(あれば)。navigate の合図(navigationType "traverse")は popstate より前に来るので、そこで行き先の項目を記す。
+   * 無い環境は popstate を capture の段で受けて記す(どちらも他の受け手、例えば Next の router より先)
+   */
+  navigation?: ScrollRestoreNavigation;
   now(): number;
   timeoutMs: number;
+};
+
+/** navigate の合図の最小の形(Navigation API の NavigateEvent の一部) */
+export type ScrollRestoreNavigateEvent = { readonly navigationType: string; readonly destination: { readonly key?: string | null } };
+
+/** Navigation API の最小の形 */
+export type ScrollRestoreNavigation = {
+  addEventListener(type: "navigate", listener: (event: ScrollRestoreNavigateEvent) => void): void;
+  removeEventListener(type: "navigate", listener: (event: ScrollRestoreNavigateEvent) => void): void;
 };
 
 /** 印の要素の名前(印の値 + 同じ値の中の文書の順) */
@@ -170,13 +185,22 @@ export function startScrollRestore(env: ScrollRestoreEnv): () => void {
     step();
   };
 
+  // 戻る・進むの目印は、行き先の画面を描く受け手より先に付ける。React は popstate の中の更新を同期で描くので、
+  // Next の router の受け手が先に走ると、作り直した画面の mount(useInfiniteScrollQuery の覚えを読む所)が目印より前になる
+  const onNavigate = (event: ScrollRestoreNavigateEvent) => {
+    const key = event.destination?.key;
+    if (event.navigationType === "traverse" && key) env.markTraversal(key);
+  };
+
   env.win.addEventListener("scroll", onScroll, { capture: true, passive: true });
-  env.win.addEventListener("popstate", onPopState);
+  env.win.addEventListener("popstate", onPopState, { capture: true });
+  env.navigation?.addEventListener("navigate", onNavigate);
   return () => {
     stopRestore();
     if (saveFrame) env.win.cancelAnimationFrame(saveFrame);
     saveFrame = 0;
     env.win.removeEventListener("scroll", onScroll, { capture: true });
-    env.win.removeEventListener("popstate", onPopState);
+    env.win.removeEventListener("popstate", onPopState, { capture: true });
+    env.navigation?.removeEventListener("navigate", onNavigate);
   };
 }

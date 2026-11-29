@@ -438,7 +438,17 @@ export function useInfiniteScrollQuery<
   );
   // pendingPageRef の先頭から捨てる件数 (removeItems で詰まった分の取得済み行)
   const pendingSkipRef = useRef<number>(0);
-  const skipNextFetchRef = useRef<boolean>(hasInitialData);
+  // 取得を飛ばす tick(初めの値・reset の initialData・戻りの覚えで描いた tick)。null = 飛ばさない。
+  // 1 回で消す印にしない: StrictMode の二度の effect・<Activity> の表に出た時の走らせ直しは同じ tick のまま来るので、
+  // 消すと飛ばした後に続きのページ(覚えで hasMore=false でも)を取りに行く
+  const skipFetchTickRef = useRef<number | null>(hasInitialData ? 0 : null);
+  // 次に振る tick(setFetchTick の写し。飛ばす tick を先に決めるため)
+  const fetchTickRef = useRef<number>(0);
+  const bumpFetchTick = useCallback((skip: boolean) => {
+    fetchTickRef.current += 1;
+    skipFetchTickRef.current = skip ? fetchTickRef.current : null;
+    setFetchTick(fetchTickRef.current);
+  }, []);
 
   // 内部スナップショット ref
   const itemsRef = useRef<TItem[]>(initialItems);
@@ -595,19 +605,15 @@ export function useInfiniteScrollQuery<
   // fetch 実行トリガ。mount / loadMore / retry / reset からここに集約される。
   useEffect(() => {
     if (!enabled) return;
-    if (skipNextFetchRef.current) {
-      skipNextFetchRef.current = false;
-      return;
-    }
+    if (skipFetchTickRef.current === fetchTick) return;
     fetchPage(pendingPageRef.current, pendingSkipRef.current);
   }, [enabled, fetchTick, fetchPage]);
 
   const triggerFetch = useCallback((pageToFetch: number, skip = 0) => {
     pendingPageRef.current = pageToFetch;
     pendingSkipRef.current = skip;
-    skipNextFetchRef.current = false;
-    setFetchTick((tick) => tick + 1);
-  }, []);
+    bumpFetchTick(false);
+  }, [bumpFetchTick]);
 
   // 取得済み範囲の続きを取る (removeItems で詰まった分を補正する)
   const fetchNext = useCallback(() => {
@@ -664,9 +670,8 @@ export function useInfiniteScrollQuery<
 
     pendingPageRef.current = hasInit ? nextLastFetched + 1 : initialPageRef.current;
     pendingSkipRef.current = 0;
-    skipNextFetchRef.current = hasInit;
-    setFetchTick((tick) => tick + 1);
-  }, []);
+    bumpFetchTick(hasInit);
+  }, [bumpFetchTick]);
 
   const reset = useCallback(() => {
     applyReset(undefined);
@@ -691,9 +696,8 @@ export function useInfiniteScrollQuery<
     pendingSkipRef.current = 0;
     lastFetchedPageRef.current = initialPageRef.current - 1;
     setPositionSnapshot({ lastFetchedPage: lastFetchedPageRef.current, removedSinceFetch: removedSinceFetchRef.current });
-    skipNextFetchRef.current = false;
-    setFetchTick((tick) => tick + 1);
-  }, []);
+    bumpFetchTick(false);
+  }, [bumpFetchTick]);
 
   const updateItems = useCallback(
     (

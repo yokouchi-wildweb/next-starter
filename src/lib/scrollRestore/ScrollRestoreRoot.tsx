@@ -9,6 +9,16 @@ import { scrollRestoreConfig } from "./config";
 import { currentHistoryEntryKey, markTraversal } from "./entryKey";
 import { SCROLL_RESTORE_ATTR, startScrollRestore, type ScrollElement } from "./restore";
 
+type Navigation = NonNullable<Parameters<typeof startScrollRestore>[0]["navigation"]>;
+
+/** Navigation API(合図を受けられる物だけ。無い環境は popstate の capture の段だけで記す) */
+function navigationApi(): Navigation | undefined {
+  const navigation = (window as unknown as { navigation?: Partial<Navigation> }).navigation;
+  return typeof navigation?.addEventListener === "function" && typeof navigation.removeEventListener === "function"
+    ? (navigation as Navigation)
+    : undefined;
+}
+
 /** 何も描かない(覚えと合わせ直しを 1 回始める) */
 export function ScrollRestoreRoot(): null {
   useEffect(
@@ -20,6 +30,7 @@ export function ScrollRestoreRoot(): null {
         storage: window.sessionStorage,
         entryKey: () => currentHistoryEntryKey() ?? window.location.href,
         markTraversal,
+        navigation: navigationApi(),
         now: () => performance.now(),
         timeoutMs: scrollRestoreConfig.restoreTimeoutMs,
       }),
