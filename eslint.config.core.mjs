@@ -2,6 +2,9 @@
 // ESLint の設定の Tier1 の本体(core)。各リポの素の eslint.config.mjs(型 5 self)がこれを読み、後ろに自分の設定を足す。ここは Tier1 だけが書く。
 // 全 Tier の必須の規則(eslint-rules/required-rules.mjs)は、素の版で緩めても pnpm check eslint が止める
 
+import { fileURLToPath } from "node:url";
+
+import { includeIgnoreFile } from "@eslint/compat";
 import nextConfig from "eslint-config-next";
 
 import auditPlugin from "./eslint-rules/audit-action-naming.mjs";
@@ -52,14 +55,11 @@ const SHELF_S3_MOVED = "checkpoint shelf-s3 で削除済み";
 
 const config = [
   ...nextConfig,
+  // Git が無視する物は lint もしない。取り出し物・生成物の場所を足すたびに除外を書き足さずに済む
+  includeIgnoreFile(fileURLToPath(new URL(".gitignore", import.meta.url)), ".gitignore"),
   {
     ignores: [
       "src/_stash/**",
-      ".firebase/**",
-      ".next/**",
-      "node_modules/**",
-      // Claude Code が作るワークツリー (リポジトリ丸ごとの複製)。lint するとファイルが二重になる
-      ".claude/worktrees/**",
       // 生成器テンプレートのうち、プレースホルダー(__ASYNC__function / __RelationTableImports__import 等)が
       // TypeScript として構文エラーになるファイルだけを除外する(パースできないので lint しようがない)。
       // 他のテンプレートは lint 対象のまま(生パレット色・ClientService 直接 import 等の検査を生成元で効かせる)。
