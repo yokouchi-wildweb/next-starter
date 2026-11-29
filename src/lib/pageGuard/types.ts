@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 
 import type { DomainApiAccessRule } from "@/lib/domainAccess";
 
-import type { GuardProps } from "./guardBoundary";
+import type { GuardProps, GuardWait } from "./guardBoundary";
 
 /** access の評価結果(API の Factory と同じ語彙) */
 export type PageAccessDecision = "granted" | "not_found" | "unauthenticated" | "forbidden";
@@ -107,10 +107,16 @@ export type PageLoaderConfig<TProps, TKey extends readonly LoaderKeyValue[], TDa
  */
 export type PageLoader<TProps, TData> = ((props: TProps) => Promise<TData>) & { readonly publicChain: boolean };
 
+/** root の範囲の作り手の 2 つ目の引数(root の guard.ts だけが渡す。子の範囲は extend で継ぐ) */
+export type PageGuardOptions = {
+  /** 範囲の守りを確かめる間の既定の部品(上流は src/app/_layout/ScreenWait の 1 行スイッチ、D148)。<Guard fallback> で範囲ごとに替えられる */
+  readonly wait: GuardWait;
+};
+
 /** 範囲の guard.ts が export する 4 つ(Guard・createLoader・guardMetadata・extend) */
 export type PageGuard<TUser extends PageGuardUser = PageGuardUser> = {
   /**
-   * 範囲の layout が描く守りの境界(`<Guard fallback={<ScreenWait />}>{children}</Guard>`)。
+   * 範囲の layout が描く守りの境界(`<Guard>{children}</Guard>`、待つ間は root の wait。`fallback` を渡せばその範囲だけ替わる)。
    * Suspense の内側で範囲の全段を評価してから children を返す。断られた訪問者には redirect / notFound を投げ、children は描かない
    */
   Guard: (props: GuardProps) => ReactNode;

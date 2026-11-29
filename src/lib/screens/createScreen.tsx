@@ -1,13 +1,14 @@
 // src/lib/screens/createScreen.tsx
 //
-// 画面の作り手(D110・D119)。画面は createScreen({ load, render, fallback?, metadata? }) 1 つで書く:
+// 画面の作り手(D110・D119・D147)。画面は createScreen({ load, render, metadata? }) 1 つで書く:
 // - Screen(props) = 境界(Suspense)の内側の部品が load(props) を待ってから render(data, props) を返す。
 //   見出しを含む本文は load(範囲とページの確かめ)が解けてからだけ描かれ、作り手の外には何も描かない
 // - generateMetadata(props) = 題名も load の後だけ。metadata を省くと load を呼ばずに空(範囲の layout の guardMetadata が先に守る)。
 //   例外は公開の鎖(load.publicChain、範囲の全段とページの access が public = D60 の遅らせる鎖)の値の題名: load を待たずに返す
 //   (殻と <head> に入る、D119)。守りの鎖の値と、load の結果を受ける関数は load の確かめの後
 // - load の redirect / notFound はそのまま投げる(本文も題名も返さない)
-// 既定の fallback は lib が src/app を読めないので結び目(src/wiring/screen.tsx)が渡す。手順と規則: ./README.md
+// load を待つ間の表示は画面ごとに指定しない: 結び目(src/wiring/screen.tsx)が渡す既定 1 つ(src/app/_layout/ScreenWait の 1 行スイッチ、
+// fork は .replace で丸ごと替える。D147)。lib が src/app を読めないので結び目が渡す。手順と規則: ./README.md
 
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
@@ -30,14 +31,12 @@ export type ScreenConfig<TProps, TData> = {
   readonly load: ScreenLoad<TProps, TData>;
   /** load の後にだけ呼ばれる本文(見出しを含む) */
   readonly render: (data: TData, props: TProps) => ReactNode | Promise<ReactNode>;
-  /** load を待つ間の表示。省略 = 結び目の既定(src/app/_layout/ScreenWait) */
-  readonly fallback?: ReactNode;
   /** 省略 = 空の題名(load を呼ばない) */
   readonly metadata?: ScreenMetadata<TData, TProps>;
 };
 
 export type ScreenMakerConfig = {
-  /** fallback を省いた画面の待つ間の表示 */
+  /** 全部の画面の load を待つ間の表示(画面ごとの指定は無い、D147) */
   readonly defaultFallback: ReactNode;
 };
 
@@ -64,7 +63,7 @@ export function createScreenMaker({ defaultFallback }: ScreenMakerConfig): Creat
 
     function Screen(props: TProps) {
       return (
-        <Suspense fallback={config.fallback ?? defaultFallback}>
+        <Suspense fallback={defaultFallback}>
           <ScreenBody screenProps={props} />
         </Suspense>
       );

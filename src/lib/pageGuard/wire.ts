@@ -5,12 +5,12 @@
 
 import { createPageGuard } from "./createPageGuard";
 import type { AnyPageGuardUserPlug, GuardUserOf } from "./plugs";
-import type { PageGuard, PageGuardDeps, PageGuardPolicy } from "./types";
+import type { PageGuard, PageGuardDeps, PageGuardOptions, PageGuardPolicy } from "./types";
 
 /** 点 pageGuardUser の一覧(ちょうど 1 つ。生成の検査が 0 個・2 個以上を止め、常設のドメインの項目なので門番で外れない) */
 export function wirePageGuard<M>(lists: {
   pageGuardUser: readonly { plug: AnyPageGuardUserPlug }[];
-}): (policy: PageGuardPolicy) => PageGuard<GuardUserOf<M>> {
+}): (policy: PageGuardPolicy, options: PageGuardOptions) => PageGuard<GuardUserOf<M>> {
   const [entry] = lists.pageGuardUser;
   if (!entry) throw new Error("pageGuardUser: 項目がありません(常設のドメインの項目がちょうど 1 つ要る。pnpm generate extensions)");
   return createPageGuard(entry.plug.deps as PageGuardDeps<GuardUserOf<M>>);

@@ -3,7 +3,7 @@
 
 export { createPageGuard } from "./createPageGuard";
 export { wirePageGuard } from "./wire";
-export type { GuardProps } from "./guardBoundary";
+export type { GuardProps, GuardWait } from "./guardBoundary";
 export type { AnyPageGuardUserPlug, GuardUserOf, PageGuardUserPlug } from "./plugs";
 export type {
   LoaderKeyValue,
@@ -11,6 +11,7 @@ export type {
   PageAccessDecision,
   PageGuard,
   PageGuardDeps,
+  PageGuardOptions,
   PageGuardPolicy,
   PageGuardUser,
   PageLoader,

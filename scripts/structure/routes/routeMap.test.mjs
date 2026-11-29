@@ -57,18 +57,18 @@ export const ${name} = createLoader({
   load: async () => ({}),
 });`;
 const ROOT_GUARD = `import "server-only";
+import { ScreenWait } from "@/app/_layout/ScreenWait";
 import { defineRootGuard } from "@/wiring/pageGuard";
 
-export const { Guard, createLoader, guardMetadata, extend } = defineRootGuard({ access: "public" });`;
+export const { Guard, createLoader, guardMetadata, extend } = defineRootGuard({ access: "public" }, { wait: ScreenWait });`;
 const childGuard = (parentPath, policy) => `import "server-only";
 import { extend as extendParent } from "${parentPath}";
 
 export const { Guard, createLoader, guardMetadata, extend } = extendParent(${policy});`;
 const GUARD_LAYOUT = `import { Guard, guardMetadata } from "./guard";
-import { ScreenWait } from "@/app/_layout/ScreenWait";
 export const generateMetadata = guardMetadata({ robots: { index: false, follow: false } });
 export default function L({ children }) {
-  return <Guard fallback={<ScreenWait />}>{children}</Guard>;
+  return <Guard>{children}</Guard>;
 }`;
 
 /** /x(root の public)と /admin/y(admin 範囲)のページを持つ正常な木 */
@@ -247,13 +247,25 @@ test("buildRouteMap: guard.ts の範囲の layout が守りの境界を描かな
     healthyTree({ "src/app/admin/layout.tsx": `export default function L({ children }) { return children; }` }),
   );
   assert.ok(missing.problems.some((p) => p.includes("守りの境界を描いていない")));
+  // 待つ間の表示は Guard の既定(root の wait、D148): fallback を渡す範囲も渡さない範囲も通る
+  const ownWait = buildRouteMap(
+    healthyTree({
+      "src/app/admin/layout.tsx": `import { Guard, guardMetadata } from "./guard";
+export const generateMetadata = guardMetadata();
+export default function L({ children }) {
+  return <Guard fallback={<p className="wait" />}>{children}</Guard>;
+}`,
+    }),
+  );
+  assert.ok(!ownWait.problems.some((p) => p.includes("守りの境界")), ownWait.problems.join("\n"));
+  assert.ok(!buildRouteMap(healthyTree()).problems.some((p) => p.includes("守りの境界")));
   const awaited = buildRouteMap(
     healthyTree({
       "src/app/admin/layout.tsx": `import { Guard, guard, guardMetadata } from "./guard";
 export const generateMetadata = guardMetadata();
 export default async function L({ children }) {
   await guard();
-  return <Guard fallback={null}>{children}</Guard>;
+  return <Guard>{children}</Guard>;
 }`,
     }),
   );
@@ -265,7 +277,7 @@ import { authGuard } from "@/domains/core/auth/services/server/authorization";
 export const generateMetadata = guardMetadata();
 export default async function L({ children }) {
   await ${"authGuard"}({ allowRoles: ["admin"] });
-  return <Guard fallback={null}>{children}</Guard>;
+  return <Guard>{children}</Guard>;
 }`,
     }),
   );
@@ -278,7 +290,7 @@ test("buildRouteMap: guard.ts の範囲の layout が metadata を守りの後�
       "src/app/admin/layout.tsx": `import { Guard } from "./guard";
 export const metadata = { title: "管理" };
 export default function L({ children }) {
-  return <Guard fallback={null}>{children}</Guard>;
+  return <Guard>{children}</Guard>;
 }`,
     }),
   );
@@ -289,7 +301,7 @@ export default function L({ children }) {
 export const generateMetadata = guardMetadata();
 export const metadata = { robots: { index: false } };
 export default function L({ children }) {
-  return <Guard fallback={null}>{children}</Guard>;
+  return <Guard>{children}</Guard>;
 }`,
     }),
   );

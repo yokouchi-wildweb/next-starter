@@ -178,11 +178,11 @@ function checkLayout(layoutFile, fileSet, read) {
     const { policy } = parseGuardFile(read(guardFile));
     const needsCall = policy && policy.access !== "public";
     if (needsCall && !sources.some(([, src]) => layoutRendersGuard(src))) {
-      problems.push(`${layoutFile}: 隣の guard.ts があるのに守りの境界を描いていない(<Guard fallback={<その範囲の loading />}>{children}</Guard>)`);
+      problems.push(`${layoutFile}: 隣の guard.ts があるのに守りの境界を描いていない(<Guard>{children}</Guard>)`);
     }
     for (const [file, src] of sources) {
       if (layoutAwaitsGuard(src)) {
-        problems.push(`${file}: 範囲の守りを layout の頭で待っている(await guard() は境界の外で要求を待つ。<Guard fallback={…}> の内側で確かめる)`);
+        problems.push(`${file}: 範囲の守りを layout の頭で待っている(await guard() は境界の外で要求を待つ。<Guard> の内側で確かめる)`);
       }
     }
     if (needsCall && !sources.some(([, src]) => layoutGuardsMetadata(src))) {

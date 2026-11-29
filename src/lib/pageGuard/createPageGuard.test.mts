@@ -4,6 +4,7 @@
 // - loader は範囲とページの access を単独で評価し、拒否なら load を呼ばない。public の主体は利用可能な status のときだけ
 // - key が返すプリミティブが load に渡る
 // - Guard(範囲の layout の守りの境界)は Suspense の内側で範囲を評価してから children を返し、断られた訪問者には投げる
+// - Guard の待つ間の表示は省くと root の wait(子の範囲も継ぐ)、fallback を渡すとその物(D148)
 // - 全段 public で setup 誘導の無い鎖は、load が getUser()・allows() を呼んだ時だけ利用者を解く(それ以外は先に評価)
 // - その鎖の既定は load の前に connection()。load の無い loader と shell: true の load は待たない(殻に入る)
 // - access の評価は差し込む関数(束の evaluateAccess)。ここでは auth の評価と同じ答えを返す小さな代わりを置く
@@ -73,7 +74,10 @@ const editor: FakeUser = { userId: "e1", role: "editor", status: "active" };
 const inactive: FakeUser = { userId: "u2", role: "user", status: "inactive" };
 const suspendedAdmin: FakeUser = { userId: "a2", role: "admin", status: "suspended" };
 
-const root = defineRootGuard({ access: "public" });
+/** root の範囲の待つ間の既定(上流の guard.ts では ScreenWait) */
+const Wait = () => null;
+
+const root = defineRootGuard({ access: "public" }, { wait: Wait });
 const userRange = root.extend({
   access: { roleCategories: ["admin", "user"] },
   redirectTo: "/login",
@@ -341,6 +345,19 @@ test("guardMetadata: 許された訪問者には base を返す(省略は空)", 
   assert.deepEqual(await userRange.guardMetadata({ robots: { index: false, follow: false } })(), { robots: { index: false, follow: false } });
   assert.deepEqual(await userRange.guardMetadata()(), {});
   assert.deepEqual(await root.guardMetadata()(), {});
+});
+
+/** Guard の境界(Suspense)の fallback */
+const fallbackOf = (range: typeof adminRange, props: { fallback?: unknown }) =>
+  (range.Guard({ ...props, children: null as never } as never) as { props: { fallback: unknown } }).props.fallback;
+
+test("Guard: fallback を省くと root の wait、子の範囲も継ぐ。渡せばその物(null も)", () => {
+  for (const range of [root, userRange, adminRange]) {
+    const fallback = fallbackOf(range, {}) as { type: unknown };
+    assert.equal(fallback.type, Wait);
+  }
+  assert.equal(fallbackOf(adminRange, { fallback: "own" }), "own");
+  assert.equal(fallbackOf(adminRange, { fallback: null }), null);
 });
 
 /** Guard の要素から境界の内側の部品(守りを待ってから children を返す)を取り出して走らせる */

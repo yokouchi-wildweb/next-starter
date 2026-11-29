@@ -31,7 +31,7 @@ src/app/(user)/(protected)/wallet/[slug]/
 | page.tsx | `src/app/<route>/page.tsx` | 下流 | `export { XScreen as default, generateMetadata } from "./_screen/XScreen";` の 1 行(`generateMetadata` は必ず)。書けるセグメント設定(`preferredRegion` / `maxDuration`)は page.tsx に書く。`dynamic`・`dynamicParams`・`fetchCache`・`revalidate`・`runtime` は書かない(cacheComponents と両立しない。lint `segment-config/cc-incompatible` が全 Tier error、page.tsx・layout.tsx の切り替えの形の検査でも違反。layout.tsx・route.ts も同じ)。題名は Screen の createScreen の `metadata` に書く(page.tsx・Screen の静的な `metadata` は検査が止める) |
 | 既定画面（page 層） | `src/app/<route>/_screen/<Name>Screen.tsx` | ルートを作った側 | 1 ルート 1 Screen。Server Component（`"use client"` 不可）。loader を await してセクションコンテナを描く。状態を持たない |
 | loader | `src/app/<route>/_screen/loader.ts` | ルートを作った側 | **契約**。最寄りの guard.ts の `createLoader` で作る page 入口（access の評価 → ドメインのサービスを呼んで組み立てる・redirect / notFound）。ルートの付属物なので Screen の隣に置く |
-| 範囲の方針 | `src/app/<range>/guard.ts`（layout.tsx の隣、root は `src/app/guard.ts`） | 範囲を作った側 | 配下の全ページに掛かる方針（親の `extend` で狭めるだけ）。layout は待たずに `<Guard fallback={<ScreenWait />}>` で子の入口を包む（API の「範囲（guard.ts）と loader の書き方」） |
+| 範囲の方針 | `src/app/<range>/guard.ts`（layout.tsx の隣、root は `src/app/guard.ts`） | 範囲を作った側 | 配下の全ページに掛かる方針（親の `extend` で狭めるだけ）。layout は待たずに `<Guard>` で子の入口を包む(待つ間は既定の ScreenWait)（API の「範囲（guard.ts）と loader の書き方」） |
 | 既定 Screen 専用の部品 | `src/app/<route>/_screen/<Part>.tsx` または `_screen/<dir>/` | ルートを作った側 | 契約外。そのルートの既定 Screen だけが使う部品（例: `(user)/_screen/StarterHome/`、`(marketing)/entry/_screen/CampaignSection.tsx`、`maintenance/_screen/MaintenanceAutoRedirect.tsx`）。Screen からは相対 import。テストは Screen と `loader.ts` 以外を検査しない。複数ルートで使う部品はドメインの `components/` へ |
 | 下流の画面・page 専用部品 | `src/app/<route>/_components/` | 下流 | 下の「fork の物は `_components/`」。差し替え画面は `<Name>Screen.tsx` と命名する（部品の命名は自由。既存の部品を改名する必要はない） |
 | 管理画面の取得本体 | `src/domains/core/admin/services/server/screenData/` | 上流 | pnpm generate domain の管理画面が共有する取得の本体（service は外から受ける）。各ルートの `_screen/loader.ts` が `src/domains/core/admin/services/server/screenParts.ts` の共通部品の組を通して使う |
@@ -87,7 +87,7 @@ src/app/(user)/(protected)/points/
 ```
 
 画面の一覧へ手で足す登録は無い。`pnpm test scripts/structure/routes/screens.test.mjs` が page.tsx を自動検出し、スイッチ形であること・Screen が存在し Server Component であること・Screen が createScreen の呼び出しで load が同じルートの loader であること・loader の規律を検査する。ルート地図（`src/app/route-map.jsonl`）は生成物なので、ページを足したら `pnpm generate routes` で書き直してコミットする（鎖（page → Screen → loader → 最寄りの guard.ts → root）を辿れないページは生成失敗。コミットした地図とのずれは `pnpm check routes` が出荷の門で止める。Internals の「ルート地図（`src/app/route-map.jsonl`）」）。
-新しい範囲（別の方針）が要るなら、その範囲の dir に子の guard.ts（最寄りの親の `extend`）と、中身を `<Guard fallback={<ScreenWait />}>` で包む layout.tsx を置く（loading.tsx は置かない。API の「範囲（guard.ts）と loader の書き方」）。
+新しい範囲（別の方針）が要るなら、その範囲の dir に子の guard.ts（最寄りの親の `extend`）と、中身を `<Guard>` で包む layout.tsx を置く（loading.tsx は置かない。API の「範囲（guard.ts）と loader の書き方」）。
 
 #### 上流の画面を変えたい（例: `/wallet/[slug]`）
 
@@ -99,7 +99,7 @@ src/app/(user)/(protected)/points/
    ```tsx
    export { WalletBalanceScreen as default, generateMetadata } from "./_components/WalletBalanceScreen";
    ```
-4. コピーした Screen の `render`（と `metadata`・`fallback`）を変える。`load` の loader（`load<Name>Screen`）はそのまま渡す
+4. コピーした Screen の `render`（と `metadata`）を変える（待つ間の表示は画面ごとに替えない: 全体は `ScreenWait.replace`）。`load` の loader（`load<Name>Screen`）はそのまま渡す
    - レイアウトやタイトルだけ → セクションコンテナ（`domains/<domain>/components/<Name>`）はそのまま描く
    - 部品の並びや一部の部品 → 付いてくるのが見た目と並べ方だけなら、セクションコンテナも `_components/` にコピーし、部品と hook は core から import する。フォームの state や送信が付いてくるなら `/order`
    - 見た目を全部作り直す → hook だけ使って自作
@@ -235,7 +235,7 @@ export const { Guard, createLoader, guardMetadata, extend } = extendRoot({
 ```
 
 - 置き場は範囲の layout.tsx の隣。export は `Guard` / `createLoader` / `guardMetadata` / `extend` の 4 つだけ（方針の値は外へ出さない）。方針は字面のオブジェクトで書く（ルート地図が読む。変数・スプレッドは生成失敗）
-- layout は async にせず頭で守りを待たない。中身を `<Guard fallback={<ScreenWait />}>{children}</Guard>` で包み、守りは境界（Suspense）の内側で確かめる（利用者は返らない。表示用の利用者は client の `useAuthSession`）。public でない guard.ts の隣の layout が `<Guard fallback>` を描かない・頭で `await guard()` する・旧ガード（`authGuard` 等）を呼ぶと地図の生成が失敗する
+- layout は async にせず頭で守りを待たない。中身を `<Guard>{children}</Guard>` で包み（待つ間は root の guard.ts の既定 ScreenWait）、守りは境界（Suspense）の内側で確かめる（利用者は返らない。表示用の利用者は client の `useAuthSession`）。public でない guard.ts の隣の layout が `<Guard>` を描かない・頭で `await guard()` する・旧ガード（`authGuard` 等）を呼ぶと地図の生成が失敗する
 - Guard が止めるのは範囲の layout が描く枠と子の入口。ページの区画は Guard と別に描かれるので、ページの中身と題名は画面の作り手 `createScreen`（load の後にだけ描く・返す）が止め、データは loader が独立に認可する（D105）。待ちの境界は範囲の Guard と画面の `createScreen` の中だけで、上流は loading.tsx を置かない（段ごとの loading を求める検査も無い）
 - public でない範囲の layout は metadata を `export const generateMetadata = guardMetadata({...})` で出す（静的な `export const metadata` は書かない）。守りを先に通して断られた訪問者の応答に配下のページの題名を出さないため（`src/lib/pageGuard/README.md`「Guard と createLoader」）。書かないと地図の生成が失敗する（`checks.mjs` の `layoutGuardsMetadata`）
 - 上流の guard.ts は編集しない。fork が範囲を狭めたいときは、その下に子の guard.ts を置いて親の `extend` で作る（広げることはできない）
@@ -290,7 +290,7 @@ export const loadWalletBalanceScreen = createLoader({
 
 ### Screen の書き方（画面の作り手 createScreen）
 
-画面は `createScreen({ load, render, fallback?, metadata? })` 1 つで書く（D110）。設定済み版は `@/wiring/screen` の `createScreen`（lib の汎用版 `createScreenMaker({ defaultFallback })` に既定の待つ間の表示 `src/app/_layout/ScreenWait` を結んだ物。画面は lib の汎用版を直に読まない）。
+画面は `createScreen({ load, render, metadata? })` 1 つで書く（D110・D147）。設定済み版は `@/wiring/screen` の `createScreen`（lib の汎用版 `createScreenMaker({ defaultFallback })` に既定の待つ間の表示 `src/app/_layout/ScreenWait` を結んだ物。画面は lib の汎用版を直に読まない）。
 
 ```tsx
 // src/app/(user)/(protected)/wallet/[slug]/_screen/WalletBalanceScreen.tsx
@@ -318,7 +318,7 @@ export { WalletBalanceScreen as default, generateMetadata } from "./_screen/Wall
 
 - `load`: 同じルートの loader をそのまま、設定の最初の項目に渡す（包む関数・式は不可。検査は呼び出しの頭の字面だけを読み、render の JSX を読まない）。データの無い画面も access だけの loader を渡す。差し替え Screen（`_components/`）は `../_screen/loader` か自分の `./loader`（`_components/loader.ts`）
 - `Screen(props)`: 境界（Suspense）の内側の部品が `await load(props)` の後にだけ `render(data, props)` を返す。見出しを含む本文は範囲とページの確かめが解けてからだけ描かれ、作り手の外には何も描かない。`render` は async でもよい
-- `fallback`: load を待つ間の表示。省略 = `ScreenWait`（fork は `ScreenWait.replace` で丸ごと替える）、画面ごとはここで渡す
+- load を待つ間の表示は画面ごとに渡さない: 全部の画面が `ScreenWait`（fork は `ScreenWait.replace` で丸ごと替える、D147）
 - `metadata` → `generateMetadata(props)`: 値なら load を通してから返す(公開の鎖 = 範囲の全段とページの access が public の loader(`publicChain`)では load を待たずに返し、殻と `<head>` に入る、D119)、関数 `(data, props)` なら load の結果で作る、省略なら load を呼ばずに `{}`（範囲の layout の `guardMetadata` が先に守る）。loader は鍵のプリミティブで React の cache に入るので、本文と題名の 2 つの呼びは 1 回の読みになる
 - load の redirect / notFound はそのまま投げる（本文も題名も返さない）
 - page.tsx は `export { XScreen as default, generateMetadata } from "./_screen/XScreen"` の 1 形（`generateMetadata` は必ず。静的な `metadata` は page.tsx にも Screen にも書かない = 題名は createScreen の `metadata`）。`viewport` / `generateViewport` の再 export と、Next が静的解析する設定(`preferredRegion` / `maxDuration`)は page.tsx に書ける(`dynamic` 等 5 つは書かない: 上の表)
@@ -446,7 +446,7 @@ src/app/admin/(protected)/samples/
   - loader の `access` = `createLoader({ access })` の字面。管理画面の共通部品の組（`adminListParts("sample")` 等）は `{"registry":"sample.search"}`（serviceRegistry の entry から操作ごとに解く）。自前の load を書く loader も `access: <組>.access` なら同じ値に読む（同じファイルで 1 回だけ `const x = adminListParts("sample")` と束ねた `x.access`、またはインラインの `adminListParts("sample").access`
     - 組の関数は `@/domains/core/admin/services/server/screenParts` から import、domain は文字列の字面）。access を手書きの字面にすると domain の access が変わっても追随しないので、組を使う loader はこちらにする。`allowStatuses` は書いたときだけ（字面で読めない値は `{"expr":"USER_STATUSES"}`）
   - guard の `policy` = `defineRootGuard({…})` / 親の `extend({…})` の字面（`access`・`allowStatuses`・`redirectTo`・`forbiddenRedirectTo`・`returnBack`・`statusRedirects`・`setupRedirectTo` の順）
-- 生成失敗（`pnpm generate routes` が非 0、行と理由）: page.tsx から Screen を解決できない / Screen が `@/wiring/screen` の createScreen の呼び出しでない・その `load:` が同じルートの loader でない・静的な `metadata` を出す（`pnpm test scripts/structure/routes/screens.test.mjs` も同じ解析で検査）/ loader が最寄りの guard.ts の `createLoader` を使わない / 鎖のどれかの段の `forbiddenRedirectTo` が同じ鎖の `redirectTo`(ログイン)と同じ値(D116) / access・方針・extend の親が字面で読めない / guard.ts の範囲の layout（とスイッチ先）が `authGuard` 等の旧ガードを直接呼ぶ / public でない guard.ts の隣の layout が `<Guard fallback>` を描かない・頭で `await guard()` する
+- 生成失敗（`pnpm generate routes` が非 0、行と理由）: page.tsx から Screen を解決できない / Screen が `@/wiring/screen` の createScreen の呼び出しでない・その `load:` が同じルートの loader でない・静的な `metadata` を出す（`pnpm test scripts/structure/routes/screens.test.mjs` も同じ解析で検査）/ loader が最寄りの guard.ts の `createLoader` を使わない / 鎖のどれかの段の `forbiddenRedirectTo` が同じ鎖の `redirectTo`(ログイン)と同じ値(D116) / access・方針・extend の親が字面で読めない / guard.ts の範囲の layout（とスイッチ先）が `authGuard` 等の旧ガードを直接呼ぶ / public でない guard.ts の隣の layout が `<Guard>` を描かない・頭で `await guard()` する
 - 解析は `checks.mjs`（`checkScreenLoaderCall`・`parseLoaderGuard`・`parseGuardFile`・`layoutRendersGuard`・`layoutAwaitsGuard`・`layoutGuardsMetadata`・`parseLiteral`）で、地図と `pnpm test scripts/structure/routes/screens.test.mjs` が共有する
 - 既知の限界: 字面だけを読む。import の別名（`createLoader as x`）・変数に入れた方針・スプレッドは読めない（生成失敗になる）。組の access も上の 2 形だけ: 分割代入・別ファイルから import した組・let / var・名前の再宣言や再代入・`.access` の先まで辿る式は生成失敗（`pnpm test src/lib/screens/checks.test.mjs`）。Screen の `return` の後（JSX の中）の await は数えない
 - 地図は生成物: merge で衝突した時の解き方は `pnpm generate routes` での作り直し

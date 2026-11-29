@@ -9,7 +9,7 @@ Next.js App Router のルートディレクトリ。Route Group を活用して�
 | `(user)/` | ユーザー向けフロントエンド |
 | `(marketing)/` | ランディングページ等。`(user)/` の枠(ヘッダー・フッター)の外の兄弟の枝。枠は `_layout/MarketingLayout`(既定は素通し、`_layout/README.md`) |
 | `admin/` | 管理者向け画面(守られた範囲 `(protected)/` の layout は noindex) |
-| `debug/` | デバッグ用画面（管理者カテゴリ + デバッガーロール限定。範囲は `debug/guard.ts`、layout は中身を `<Guard fallback>` で包み(守りは境界の内側)、守りの後の metadata `guardMetadata`(noindex)。断られた応答の索引避けは proxy の `X-Robots-Tag`） |
+| `debug/` | デバッグ用画面（管理者カテゴリ + デバッガーロール限定。範囲は `debug/guard.ts`、layout は中身を `<Guard>` で包み(守りは境界の内側)、守りの後の metadata `guardMetadata`(noindex)。断られた応答の索引避けは proxy の `X-Robots-Tag`） |
 | `api/` | API ルート |
 
 ### (user)/ の構造
@@ -124,7 +124,7 @@ loader はドメインの features ではなくルートの中に置く（複数
 
 - ルートセグメント: `kebab-case`
 - Route Group: `(lowercase)`
-- ファイル: `page.tsx`, `layout.tsx`, `error.tsx`(上流は `loading.tsx` を置かない: 待つ間は画面の createScreen の fallback と範囲の Guard の fallback = ScreenWait)
+- ファイル: `page.tsx`, `layout.tsx`, `error.tsx`(上流は `loading.tsx` を置かない: 待つ間は画面の createScreen と範囲の Guard の既定 = ScreenWait、画面ごとの指定は無い)
 
 ### レイアウト継承
 
@@ -136,7 +136,7 @@ src/app/
 │   ├── layout.tsx          ← ユーザー側の枠(1 行スイッチ → _layout/)
 │   ├── (protected)/
 │   │   ├── guard.ts        ← 範囲の方針(ログイン必須・status 別の行き先)。root の src/app/guard.ts を extend
-│   │   └── layout.tsx      ← <Guard fallback={<ScreenWait />}> で子の入口を包む(守りは境界の内側)+ generateMetadata = guardMetadata()。枠はガードの外 = (user)/layout.tsx。ページの中身と題名は createScreen が止める
+│   │   └── layout.tsx      ← <Guard> で子の入口を包む(守りは境界の内側)+ generateMetadata = guardMetadata()。枠はガードの外 = (user)/layout.tsx。ページの中身と題名は createScreen が止める
 │   ├── (public)/ (auth)/ (legal)/   ← layout なし。(user) の枠をそのまま継ぐ
 │   └── demo/ maintenance/
 ├── (marketing)/
@@ -145,7 +145,7 @@ src/app/
 ├── admin/                  ← URL フォルダの layout(枠 = 1 行スイッチ → _layout/。ガードは (protected)/ の layout)
 └── debug/
     ├── guard.ts            ← 管理者カテゴリ + デバッガーの範囲
-    └── layout.tsx          ← <Guard fallback={<ScreenWait />}> で子の入口を包む + generateMetadata = guardMetadata()
+    └── layout.tsx          ← <Guard> で子の入口を包む + generateMetadata = guardMetadata()
 ```
 
 - layout はサーバー側でデータを取らない（services/server・DB・loader を import しない。認可は authorization の関数だけ）。取得は loader で行う。lint `page-authz`、詳細: [auth README「置き場所の検査」](../domains/core/auth/README.md)

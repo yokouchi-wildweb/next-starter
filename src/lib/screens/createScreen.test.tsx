@@ -1,5 +1,5 @@
 // 画面の作り手(createScreenMaker → createScreen、D110)の契約
-// - Screen = 境界(Suspense)の内側の部品が load の後にだけ render(data, props) を返す。fallback は既定か画面の指定
+// - Screen = 境界(Suspense)の内側の部品が load の後にだけ render(data, props) を返す。待つ間の表示は作り手の既定だけ(画面ごとの指定は無い、D147)
 // - load が投げたら(redirect / notFound)render も題名も返さない
 // - generateMetadata = 値は load を通してから、関数は load の結果で、省略は load を呼ばずに空
 // 描画器を通さず、要素の木を直に辿る(内側の部品は async の関数なので呼んで待つ)
@@ -68,12 +68,13 @@ test("render は async でもよい(待ってから返す)", async () => {
   assert.equal((contentOf(out) as ReactElement<{ children: number }>).props.children, 4);
 });
 
-test("fallback: 省略は既定、指定は画面の物", () => {
+test("fallback: どの画面も作り手の既定(設定に fallback の鍵は無い)", () => {
   const plain = createScreen<Props, void>({ load: async () => undefined, render: () => null });
   assert.equal(open(plain.Screen(props)).fallback, DEFAULT);
-  const own = <span>own</span>;
-  const custom = createScreen<Props, void>({ load: async () => undefined, render: () => null, fallback: own });
-  assert.equal(open(custom.Screen(props)).fallback, own);
+  const other = createScreen<Props, number>({ load: async () => 1, render: (n) => <p>{n}</p> });
+  assert.equal(open(other.Screen(props)).fallback, DEFAULT);
+  // @ts-expect-error 画面ごとの待つ間の表示は渡せない(ScreenWait の差し替え 1 本、D147)
+  createScreen<Props, void>({ load: async () => undefined, render: () => null, fallback: <span>own</span> });
 });
 
 test("load が投げたら(redirect / notFound)render も題名も返さず、そのまま投げる", async () => {

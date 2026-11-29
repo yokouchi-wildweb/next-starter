@@ -9,13 +9,14 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { createGuardBoundary } from "./guardBoundary";
+import { createGuardBoundary, type GuardWait } from "./guardBoundary";
 
 import type {
   LoaderKeyValue,
   PageAccess,
   PageGuard,
   PageGuardDeps,
+  PageGuardOptions,
   PageGuardPolicy,
   PageGuardUser,
   PageLoader,
@@ -98,6 +99,7 @@ function principalFor<TUser extends PageGuardUser>(
 function buildGuard<TUser extends PageGuardUser>(
   deps: PageGuardDeps<TUser>,
   levels: readonly PageGuardPolicy[],
+  wait: GuardWait,
 ): PageGuard<TUser> {
   const enforceRange = async (): Promise<TUser | null> => {
     const user = await deps.resolveUser();
@@ -105,8 +107,8 @@ function buildGuard<TUser extends PageGuardUser>(
     return user;
   };
 
-  // 範囲の layout が描く境界: 守りを Suspense の内側で確かめてから children を返す(./guardBoundary.tsx)
-  const Guard = createGuardBoundary(enforceRange);
+  // 範囲の layout が描く境界: 守りを Suspense の内側で確かめてから children を返す(./guardBoundary.tsx)。待つ間の既定は root の wait(D148)
+  const Guard = createGuardBoundary(enforceRange, wait);
 
   // 遅らせる鎖: 範囲の全段とページが public で、前提の判定(setup 誘導)の無い鎖。範囲の評価を先に回さない(public は誰でも通る)。
   // 既定は load の前に connection() を待つ(request 時に読む。build の事前の描画で DB・保管庫を読まない、古い値を殻に焼かない)。
@@ -151,15 +153,16 @@ function buildGuard<TUser extends PageGuardUser>(
     return base;
   };
 
-  const extend = (policy: PageGuardPolicy): PageGuard<TUser> => buildGuard(deps, [...levels, policy]);
+  // 子の範囲は親の段と待つ間の既定を継ぐ
+  const extend = (policy: PageGuardPolicy): PageGuard<TUser> => buildGuard(deps, [...levels, policy], wait);
 
   return { Guard, createLoader, guardMetadata, extend };
 }
 
 /**
  * 束を結んだ root の範囲の作り手を返す(./wire.ts の wirePageGuard が 1 回だけ呼ぶ)。
- * root の guard.ts が方針を渡して範囲を作り、子の guard.ts は親の extend で作る。
+ * root の guard.ts が方針と待つ間の既定(options.wait、上流は ScreenWait)を渡して範囲を作り、子の guard.ts は親の extend で作る。
  */
 export function createPageGuard<TUser extends PageGuardUser>(deps: PageGuardDeps<TUser>) {
-  return (policy: PageGuardPolicy): PageGuard<TUser> => buildGuard(deps, [policy]);
+  return (policy: PageGuardPolicy, options: PageGuardOptions): PageGuard<TUser> => buildGuard(deps, [policy], options.wait);
 }

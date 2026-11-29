@@ -1080,15 +1080,15 @@ export function parseGuardFile(source) {
 }
 
 /**
- * layout(か 1 行スイッチ先)が範囲の守りの境界 `<Guard fallback={…}>` を描いているか(`./guard` から import)。
- * 守りは layout の頭で待たず境界の内側で確かめる(D76)
+ * layout(か 1 行スイッチ先)が範囲の守りの境界 `<Guard>` を描いているか(`./guard` から import)。
+ * 守りは layout の頭で待たず境界の内側で確かめる(D76)。待つ間の表示は Guard の既定(root の guard.ts の wait)なので fallback は見ない(D148)
  * @param {string} source
  * @returns {boolean}
  */
 export function layoutRendersGuard(source) {
   const src = stripComments(source);
   const imp = namedImportSource(src, "Guard");
-  return Boolean(imp && imp.source === "./guard" && /<Guard\b[^>]*\bfallback\s*=/.test(src));
+  return Boolean(imp && imp.source === "./guard" && /<Guard\b/.test(src));
 }
 
 /**
