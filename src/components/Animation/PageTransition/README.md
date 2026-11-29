@@ -2,7 +2,7 @@
 
 ## Overview
 
-ページの深さ(パスのセグメント数)の差からスライドの向きを決める、ページ切り替えの演出(`@/components/Animation/PageTransition`)。layout で `children` を包んで使う。深くなれば右から左、浅くなれば左から右へ滑る。
+包む layout の下の段(`useSelectedLayoutSegments()`、ルートグループは数えない)の数の差からスライドの向きを決める、ページ切り替えの演出(`@/components/Animation/PageTransition`)。layout で `children` を包んで使う。深くなれば右から左、浅くなれば左から右へ滑る。
 
 ## Usage
 
@@ -26,5 +26,6 @@
 
 ## Internals
 
-- `AnimatePresence`(`mode="popLayout"`)の中の `motion.div` をパスごとに作り直し、出ていくページは `FrozenRouter` が最初の render の `LayoutRouterContext` を持ち続けて描く(exit の間に新しいページへ変わらない)
+- `AnimatePresence`(`mode="popLayout"`)の中の `motion.div` を包む layout の下の段の字面ごとに作り直し、出ていくページは `FrozenRouter` が最初の render の `LayoutRouterContext` を持ち続けて描く(exit の間に新しいページへ変わらない)
+- 子の key に文書全体の道(`usePathname()`)を使わない: cacheComponents では離れた枠が `<Activity>` に隠れたまま残り、文書の道で決めると枠の外への移動でも隠れた枠の中に新しい子が足され、戻ると前の子と並んで本文が 2 回描かれる(注文 126・127)。段は枠の中の移動でだけ変わる
 - 切り替えの間は `motion.div` の transform も fixed の子孫の包含ブロックになる(止まると transform は外れる)。`contain={false}` で外れるのは止まっている間の包含ブロック
