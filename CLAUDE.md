@@ -195,7 +195,7 @@ scope: rules that apply even outside that item | detail in its card and README
 - expiry_prune (MANDATORY): a row deletion by expiry or age (expiresAt, age days, per-row days) = an item of the @/lib/cron expiry receptacle \<domain\>/plugs/expiryRules/\<name\>.ts (type 3), run by the one budgeted prune cron src/app/api/cron/expiry-prune/ | never a new per-table prune cron → items/lib/cron.md
 - pii_prune_kept: an expiry item that deletes personal data (pii: true) refuses a fork override enabled:false → items/lib/cron.md
 - outbox (MANDATORY): a durable external side effect (a provider call that must happen) → enqueueOutbox(tx, …) in the same TX as the source-of-truth update, run after commit (kickOutbox, then the outbox cron) | never call the provider directly inside the TX, nor after it without the outbox → items/domains/outbox.md
-- analytics_perf: before adding per-domain caches or snapshot tables → withAnalyticsCache or analytics rollups → items/domains/analytics.md
+- analytics_perf: before adding per-domain caches or snapshot tables → a shared read declared (entity.json cache / own domain.json cache.reads) + service.cached / cachedReadsOf(\<own domain\>).define, or analytics rollups → items/domains/analytics.md
 - ai_agent: generic runtime src/lib/ai/, each agent owns its safety boundary → items/lib/{ai,dbAgent}.md
 
 ## DOCS

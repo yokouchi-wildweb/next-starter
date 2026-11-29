@@ -22,8 +22,8 @@ roles: added roles src/domains/core/user/roles/*.role.json, core roles (admin, u
 media_collection: several media per record → a mediaCollection field (collection.registration = the child), never a new mediaUploaderMulti text[] column (existing multi columns keep working) | ref: src/domains/README.md, src/lib/crud/collections/README.md
 - the child is a registration in the owner's domain (entities/\<child\>/), never a domain of its own: pnpm generate domain writes and wires it | ownership = the owner's field + the same domain + the child's required CASCADE belongsTo, no mark
 field_types: a fieldType's meaning (column, Zod, TS, form default, check group, datetime) = only the table src/lib/domain/fields/fieldTypes.mjs (fieldTypeSpec / helpers) | never compare or list fieldType names outside it (lint field-type-guard: error in Tier1, warn in forks) | ref: src/lib/domain/README.md
-cache_declaration: a read's cache lives in its owner's declaration (D353) → `pnpm generate cache` writes services/server/\<registration\>CachedReads.ts | shape, lifetime caps, readsDomains → src/domains/README.md cache | checked by pnpm check domain (generate false too)
+cache_declaration: a read's cache lives in its owner's declaration (D353) → `pnpm generate cache` writes the rule table src/registry/cacheRuleRegistry.ts (+ the knot src/wiring/cacheRules.ts) | keys kind / life / readsFrom, life capped by the config maxLifeSeconds → src/domains/README.md cache | checked by pnpm check domain (generate false too)
 - a registration's standard reads → its entities/\<registration\>/entity.json "cache" (every registration, no domain-wide default) | fork: entity.override.ts "cache" replaces it
-- a read spanning registrations → domain.json "cache.reads" (vocabulary pending) | no cache.json
-- a hand-managed registration's \<registration\>Base.ts passes createCrudService `cacheTags: { domain: "<camel>" }` itself (generate true: pnpm generate domain writes it)
+- a read spanning registrations → domain.json "cache.reads".\<name\> = { kind, life, readsFrom? }
+- createCrudService needs the registration (no cacheTags option): a hand-managed \<registration\>Base.ts passes it, generate true writes it
 config_utils: src/lib/domain/ (extractFields, getRelationsOf and the other *Of functions take a domain copy; client index.ts, server server.ts)

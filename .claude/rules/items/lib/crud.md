@@ -8,6 +8,8 @@ use: always
 change: none → /order <direct parent>
 rules:
 using:
+- registration_required: createCrudService takes the registration (its writes mark that registration's cache tags; no cacheTags option)
+- cached_mouth: service.cached.get / list / search / count and cached.define read through the shared cache | JSON-serializable args, define once at module top | decision paths never read service.cached (core/services.md cache_decision_path)
 - upsert_full_shape: upsert takes a full Insert; partial change → update()
 - hidden_decl_place: defineHiddenColumns right after the table in entities/drizzle.ts
 - coll_no_bulk: collection values never go through bulk* or replaceByQuery (400)
