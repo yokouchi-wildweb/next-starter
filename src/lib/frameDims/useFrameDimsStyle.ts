@@ -39,8 +39,13 @@ export function readFrameDimsStyle(
 }
 
 let cache: { key: string; style: FrameDimsStyle } = { key: "", style: EMPTY_STYLE };
+/** 前の読みの後に変化の知らせがあったか(購読の無い間はいつも読み直す) */
+let stale = true;
 
+/** 外枠の計算値を読む。共有の購読が変化を知らせた後の最初の 1 回だけ読み直し、同じ値なら同じ style の物を返す(使い手の数に依らない、D149) */
 function getSnapshot(): FrameDimsStyle {
+  if (!stale && sharedSubscribe.active()) return cache.style;
+  stale = false;
   const style = readFrameDimsStyle(currentFrameRoot(), (element) => getComputedStyle(element));
   const key = JSON.stringify(style);
   if (key !== cache.key) cache = { key, style };
@@ -105,13 +110,47 @@ export function subscribeFrameDims(onChange: () => void, { getRoot, subscribeRoo
   };
 }
 
-const subscribe = (onChange: () => void) =>
-  subscribeFrameDims(onChange, {
-    getRoot: currentFrameRoot,
-    subscribeRoots: subscribeFrameRoots,
-    win: window,
-    createObserver: (callback) => new MutationObserver(callback),
-  });
+/**
+ * 1 つの見張りを購読者で分ける: 最初の購読者で start を 1 回走らせ、知らせを全員へ配り、最後の購読者が外れたら止める(参照の数、D149)。
+ * active() = 見張りが動いているか
+ */
+export function shareSubscription(start: (notify: () => void) => () => void) {
+  const listeners = new Set<() => void>();
+  let stop: (() => void) | null = null;
+  const notify = () => {
+    for (const listener of [...listeners]) listener();
+  };
+  const subscribe = (listener: () => void): (() => void) => {
+    listeners.add(listener);
+    stop ??= start(notify);
+    return () => {
+      if (!listeners.delete(listener) || listeners.size > 0) return;
+      stop?.();
+      stop = null;
+    };
+  };
+  return Object.assign(subscribe, { active: () => stop !== null });
+}
+
+/** 使い手(useFrameDimsStyle)全員で分ける 1 つの見張り。変化で読みを古い印にしてから知らせる */
+const sharedSubscribe = shareSubscription((notify) => {
+  // 見張りの始まりの前の読み(最初の描画)は古いかもしれないので、始まりで読み直しの印を付ける
+  stale = true;
+  return subscribeFrameDims(
+    () => {
+      stale = true;
+      notify();
+    },
+    {
+      getRoot: currentFrameRoot,
+      subscribeRoots: subscribeFrameRoots,
+      win: window,
+      createObserver: (callback) => new MutationObserver(callback),
+    },
+  );
+});
+
+const subscribe = (onChange: () => void) => sharedSubscribe(onChange);
 
 /**
  * body 直下へ portal する部品が、枠の寸法変数(--app-header-height / --app-banner-height / --app-bottom-nav-height)を

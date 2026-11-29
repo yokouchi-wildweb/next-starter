@@ -51,8 +51,9 @@ export default { vars: { header: "--my-header-height" } } satisfies FrameDimsOve
 ## Internals
 
 - 隠す・出すの切り替え、画面幅の変化、枠の出入り(登録・外し)に表示中も追随する(登録した外枠の MutationObserver + resize + 登録の購読、1 フレームに 1 回読み直す。外枠が替われば observer を付け直す)
+- 見張りは使い手の数に依らず 1 つ(`shareSubscription`: 最初の使い手で始め、最後の使い手が外れたら止める)。計算値の読みは変化の知らせごとに 1 回で、同じ値なら同じ style の物(D149)
 - 登録は lib の中の module の並び(`frameRoot.ts`)。body 直下の部品は枠の React の木の外にも置かれる(GlobalToast は root layout)ので context ではなく登録にした
 
 ## Verification
 
-`pnpm test src/lib/frameDims`(外枠の値の写し方・設定の既定・上書きした名前・登録の順と外し・observe の指定と付け直し)
+`pnpm test src/lib/frameDims`(外枠の値の写し方・設定の既定・上書きした名前・登録の順と外し・observe の指定と付け直し・見張りの共有)

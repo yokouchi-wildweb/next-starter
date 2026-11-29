@@ -97,6 +97,20 @@ test("終わりの関数は 1 回だけ効く(2 回目で他の分を外さな�
   await act(async () => root.unmount());
 });
 
+test("unmount の後に終わりを呼んでも何もしない(他の部品の分を外さない)", async () => {
+  const { a, b, root, App, shown } = await mount();
+  let endB!: () => void;
+  await act(async () => {
+    a("A");
+    endB = b("B");
+  });
+  await act(async () => root.render(h(App, { withB: false })));
+  assert.equal(shown(), "A");
+  await act(async () => endB());
+  assert.equal(shown(), "A", "b の片付けの後の終わりは a の分に触れない");
+  await act(async () => root.unmount());
+});
+
 test("unmount はその部品が出してまだ終わっていない分だけ外す", async () => {
   const { a, b, root, App, shown } = await mount();
   await act(async () => {

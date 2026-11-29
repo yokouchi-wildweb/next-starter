@@ -38,6 +38,7 @@ try {
 ## Internals
 
 - 状態: lib の中の store が出している分を手形(id)ごとに出した順で持つ(`stores/internalStore.ts`)。表示 = 1 つ以上、options = 並びの最後
+- 終わりの 1 回: フックがその部品の出した手形の集まりを持ち、終わりの関数は集まりから外せた時だけ store から外す(2 回目・unmount の片付けの後は何もしない。真偽の印を別に持たない、D149)
 - 描画: 棚の `ScreenLoader`(mode="fullscreen")をそのまま描く(`GlobalScreenLoader.tsx`。種類の型 `LoaderSpinnerVariant` = 棚の `SpinnerVariant`、`spinner.ts`)
 - `className` は外側の要素に足す。重ねる層はいつも `cover-layer`(数で持ち上げる指定は無い)
 - package.json に `sideEffects` を書かないのは、読み込み時に zustand の store を作るため
@@ -45,4 +46,4 @@ try {
 ## Verification
 
 - `ScreenLoader` と同じ出力になること: 棚の側のテスト `src/components/Overlays/Loading/globalLoaderParity.test.tsx`(既定とすべての種類)
-- 重なり・1 回だけ効く終わり・unmount の分: `src/lib/globalLoader/useGlobalLoader.test.tsx`
+- 重なり・1 回だけ効く終わり・unmount の分・unmount の後の終わり: `src/lib/globalLoader/useGlobalLoader.test.tsx`

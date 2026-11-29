@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 import { frameDimsConfigDef } from "./config";
 import { currentFrameRoot, registerFrameRoot, subscribeFrameRoots } from "./frameRoot";
-import { FRAME_OBSERVE_OPTIONS, readFrameDimsStyle, subscribeFrameDims } from "./useFrameDimsStyle";
+import { FRAME_OBSERVE_OPTIONS, readFrameDimsStyle, shareSubscription, subscribeFrameDims } from "./useFrameDimsStyle";
 
 const element = (name: string, connected = true) => ({ tagName: name, isConnected: connected }) as unknown as Element;
 const frameRoot = element("DIV");
@@ -153,4 +153,35 @@ test("外枠が替わると前の observer を外して新しい外枠に付け�
   fake.swap(next);
   assert.deepEqual(fake.disconnected, [frameRoot]);
   assert.equal(fake.observes.at(-1)?.target, next);
+});
+
+test("見張りの共有: 購読者 2 人で observer と resize は 1 つ、知らせは 2 人へ、1 人外れても続き、2 人目で止まる", () => {
+  const fake = fakeEnv(frameRoot);
+  let starts = 0;
+  const subscribe = shareSubscription((notify) => {
+    starts += 1;
+    return subscribeFrameDims(notify, fake.env);
+  });
+  const calls = { a: 0, b: 0 };
+  assert.equal(subscribe.active(), false);
+  const offA = subscribe(() => (calls.a += 1));
+  const offB = subscribe(() => (calls.b += 1));
+  assert.equal(starts, 1);
+  assert.equal(fake.observes.length, 1);
+  assert.equal(subscribe.active(), true);
+  fake.mutate();
+  fake.flush();
+  assert.deepEqual(calls, { a: 1, b: 1 });
+  offA();
+  offA();
+  assert.equal(fake.listeners.has("resize"), true, "1 人残る間は見張りが続く");
+  fake.listeners.get("resize")?.();
+  fake.flush();
+  assert.deepEqual(calls, { a: 1, b: 2 });
+  offB();
+  assert.equal(fake.listeners.has("resize"), false);
+  assert.deepEqual(fake.disconnected, [frameRoot]);
+  assert.equal(subscribe.active(), false);
+  subscribe(() => {});
+  assert.equal(starts, 2, "全員が外れた後の購読者で始め直す");
 });

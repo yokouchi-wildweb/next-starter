@@ -24,7 +24,7 @@ import { useGlobalLoaderActions, type LoaderOptions } from "./stores";
  */
 export function useGlobalLoader() {
   const { add, remove } = useGlobalLoaderActions();
-  /** この部品が出してまだ終わっていない手形 */
+  /** この部品が出してまだ終わっていない手形(終わりの 1 回もこの集まりで決める: 外せた時だけ効く) */
   const owned = useRef(new Set<number>());
 
   useEffect(() => {
@@ -40,12 +40,9 @@ export function useGlobalLoader() {
       const resolved: LoaderOptions = typeof options === "string" ? { message: options } : (options ?? {});
       const id = add(resolved);
       owned.current.add(id);
-      let ended = false;
+      // 集まりから外せた時だけ効く: 2 回目の終わりと、unmount の片付けの後の終わりは何もしない(D149)
       return () => {
-        if (ended) return;
-        ended = true;
-        owned.current.delete(id);
-        remove(id);
+        if (owned.current.delete(id)) remove(id);
       };
     },
     [add, remove],
