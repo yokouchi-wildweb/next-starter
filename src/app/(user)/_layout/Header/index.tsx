@@ -56,7 +56,7 @@ export const UserNavigation = ({ leading, actions, menuActions }: UserNavigation
           <>
             {actions === undefined ? (
               <>
-                {/* 点 userHeaderActions の部品(上流の項目は 0) */}
+                {/* 点 userHeaderActions の部品(上流は messaging の通知のベル) */}
                 <FrameParts items={userHeaderActions} />
                 {/* PC版: ヘッダー右側にCTAボタン */}
                 <Button variant="default" size="sm" className="hidden sm:inline-flex">

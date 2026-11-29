@@ -108,14 +108,14 @@ export { AcmeUserLayout as default } from "./_layout/UserLayout.replace";
 | prop | 既定 | 描く位置 |
 |------|------|---------|
 | `leading` | なし | `header-left` の先頭(ブランドの前)。例: 戻るボタン |
-| `actions` | PC だけに出る「お問い合わせ」 | `header-right`(SP メニューの開閉ボタンの前)。要素はそのまま描くので SP のヘッダーにも出る。PC だけにするなら要素側で `hidden sm:flex` 等 |
+| `actions` | 点 `userHeaderActions` の部品(上流は messaging の通知のベル)+ PC だけに出る「お問い合わせ」 | `header-right`(SP メニューの開閉ボタンの前)。要素はそのまま描くので SP のヘッダーにも出る。PC だけにするなら要素側で `hidden sm:flex` 等 |
 | `menuActions` | 幅いっぱいの「お問い合わせ」 | SP メニューのパネル下部。`null` で下部の領域ごと描かない |
 
-fork は `UserLayout.replace.tsx` で header slot に渡す(戻るボタン・通知ベル・設定リンク等を Header のファイルを編集せずに足せる):
+fork は `UserLayout.replace.tsx` で header slot に渡す(戻るボタン・設定リンク等を Header のファイルを編集せずに足せる。`actions` を渡すと点 `userHeaderActions` の項目 = 上流の通知のベルは描かれないので、ベルも要るなら自分の `actions` に `FrameParts` で点の部品を置く):
 
 ```tsx
 // src/app/(user)/_layout/UserLayout.replace.tsx
-<UserLayout header={<UserNavigation leading={<BackButton />} actions={<NotificationBell />} menuActions={null} />}>
+<UserLayout header={<UserNavigation leading={<BackButton />} actions={<><FrameParts items={userHeaderActions} /><SettingsLink /></>} menuActions={null} />}>
   {children}
 </UserLayout>
 ```
@@ -226,7 +226,9 @@ BottomNavは固定表示のため、フッターなど下部コンテンツが�
 
 - 枠の中の差し込み(点の部品・header / footer / bottomNav / banner / background の slot)は全部 Suspense(fallback null)の内側で描かれる: セッション・URL を読んでよく、読んでも殻の枠を止めない(点の部品は `FrameParts` が項目ごとに、slot は部位の包み `FramePart` か UserLayout が包む)。包みの無い読み手が枠の境界にあると、枠は殻の DOM に入っても流れの終わりまで隠れる(build の殻の検査が名指す)
 
-- `userHeaderActions`: ヘッダーの右側(fork が `actions` を渡さないとき、既定の CTA の前)。並びは項目の `export const order` → `<差す側>/<名前>`。上流の項目は 0
+- `userHeaderActions`: ヘッダーの右側(fork が `actions` を渡さないとき、既定の CTA の前)。並びは項目の `export const order` → `<差す側>/<名前>`。上流の項目は messaging の通知のベル(`inboxBell`、order 0)
+  - ベルの持ち主は messaging、置き場はこの点(枠は鈴を持たない)。門 `messagingInbox` が閉・未ログイン・`messagingConfig.inbox.showBell` が切なら描かず取りに行かない(部品と流れ → `src/domains/core/messaging/components/README.md`)
+  - `actions` を渡した header(自前のベルを持つ fork)は点の項目ごと描かないので、ベルは 2 重にならない。自前の `actions` に上流のベルも並べるなら `<FrameParts items={userHeaderActions} />`(`@/app/_layout/FrameParts` と `./extensions/userHeaderActions`)を置く。見た目を替えたベルは枠の外(`_components` か自分のドメインの項目)で messaging の `InboxBell` + `useInboxBell` から組む
 - `userOverlays`: 外枠の末尾に重ねる部品。上流は messaging の未読のお知らせのモーダル
 - `userMenuItems`: ヘッダー(PC のナビ・SP のメニュー)とボトムナビのメニュー項目。差す側は `<ドメイン>/plugs/userMenuItems/<名前>.ts` に `export const item`(型 `UserMenuPlugItem`、`@/app/(user)/_layout/points`)= `{ menu: "header" | "bottomNav", audience: "authenticated" | "guest" | "all", after?: <設定の項目の鍵>, entry: <そのメニューの項目> }`。自分のコード(一覧・カタログ)から `entry` を組み立ててよい(設定の上書きは字面の値だけのまま)
   - 並び: 設定の項目の後、`after` の鍵の項目の直後(無い・設定に無い鍵 = 末尾。ヘッダーはログアウトの前)。同じ位置は項目の `export const order` → `<差す側>/<名前>`。上流は項目を差さない(差さない fork は今のまま)

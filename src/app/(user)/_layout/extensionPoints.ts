@@ -5,7 +5,7 @@
 
 export const extensionPoints = {
   // ヘッダーの右側(fork が UserNavigation に actions を渡さないとき、上流の既定の CTA の前に並ぶ): <ドメイン>/plugs/userHeaderActions/<名前>.tsx。
-  // 並びは項目の export const order(数)→ <差す側>/<名前>。上流の項目は 0(fork の通知のベル・設定の入口など)
+  // 並びは項目の export const order(数)→ <差す側>/<名前>。上流の項目は messaging の通知のベル(order 0)。fork は設定の入口などを差す
   userHeaderActions: {
     change: "add",
     plugs: true,
