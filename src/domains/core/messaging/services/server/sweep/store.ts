@@ -20,6 +20,7 @@ import type { MessageDispatchInsert } from "../../../entities/model";
 import { MessageDispatchRecipientTable } from "../../../entities/drizzle";
 import { MESSAGE_EXPAND_DONE } from "../../../constants/domain";
 import { isDispatchId } from "../dispatchId";
+import type { MessageStoreExecutor } from "../sendMessage/store";
 import { boundInboxImageRefs } from "../inbox/imageBinding";
 import { cleanupDetachedInboxImages, detachInboxImages, storageInboxImageLedger } from "../inbox/imageBindingLedger";
 import { bindExpansionImage } from "./expandImage";
@@ -75,186 +76,194 @@ async function freezeRecipients(tx: TransactionClient, dispatchId: string, freez
   }
 }
 
-export const drizzleMessageSweepStore: MessageSweepStore = {
-  async activateScheduled(now, limit) {
-    const due = db
-      .select({ id: MessageDispatchTable.id })
-      .from(MessageDispatchTable)
-      // 削除した予約の送信は拾わない(D88)
-      .where(
-        and(
-          eq(MessageDispatchTable.status, "scheduled"),
-          lte(MessageDispatchTable.scheduled_at, now),
-          isNull(MessageDispatchTable.deleted_at),
-        ),
-      )
-      .limit(limit)
-      .for("update", { skipLocked: true });
-    const rows = await db
-      .update(MessageDispatchTable)
-      .set({ status: "processing", updatedAt: now })
-      .where(inArray(MessageDispatchTable.id, due))
-      .returning({ id: MessageDispatchTable.id });
-    return rows.length;
-  },
+/**
+ * 掃き出しの store を、渡した db か取引(executor)の上に作る。中の取引は executor の取引(取引を渡せば savepoint)。
+ * 呼び手は大域の db の drizzleMessageSweepStore を使い、実 DB の試しは取引を渡して最後に戻す
+ */
+export function createDrizzleMessageSweepStore(executor: MessageStoreExecutor): MessageSweepStore {
+  return {
+    async activateScheduled(now, limit) {
+      const due = executor
+        .select({ id: MessageDispatchTable.id })
+        .from(MessageDispatchTable)
+        // 削除した予約の送信は拾わない(D88)
+        .where(
+          and(
+            eq(MessageDispatchTable.status, "scheduled"),
+            lte(MessageDispatchTable.scheduled_at, now),
+            isNull(MessageDispatchTable.deleted_at),
+          ),
+        )
+        .limit(limit)
+        .for("update", { skipLocked: true });
+      const rows = await executor
+        .update(MessageDispatchTable)
+        .set({ status: "processing", updatedAt: now })
+        .where(inArray(MessageDispatchTable.id, due))
+        .returning({ id: MessageDispatchTable.id });
+      return rows.length;
+    },
 
-  async expandOne(dispatchId, step) {
-    return db.transaction(async (tx) => {
+    async expandOne(dispatchId, step) {
+      return executor.transaction(async (tx) => {
+        const conditions = [
+          eq(MessageDispatchTable.status, "processing"),
+          // 古い送る口の行(レイアウトなし)は展開しない。テンプレートからの送信は message_key が null なので鍵では見ない(D128)
+          isNotNull(MessageDispatchTable.layout),
+          // 削除した送信は展開しない(削除は展開の位置も終わりにする。念のため)
+          isNull(MessageDispatchTable.deleted_at),
+          or(isNull(MessageDispatchTable.expand_cursor), ne(MessageDispatchTable.expand_cursor, MESSAGE_EXPAND_DONE)),
+        ];
+        if (dispatchId) conditions.push(eq(MessageDispatchTable.id, dispatchId));
+        const [dispatch] = await tx
+          .select()
+          .from(MessageDispatchTable)
+          .where(and(...conditions))
+          .orderBy(asc(MessageDispatchTable.createdAt))
+          .limit(1)
+          .for("update", { skipLocked: true });
+        if (!dispatch) return false;
+        // 共有のお知らせの行の画像は送信に結ぶ(送信の行を排他で持ったこの取引の中で)
+        const write = await bindExpansionImage(storageInboxImageLedger, tx, dispatch, await step(dispatch));
+        if (write.freeze) {
+          const frozen = await freezeRecipients(tx, dispatch.id, write.freeze);
+          const patch: Partial<MessageDispatchInsert> = frozen ? write.patch : write.freeze.timeoutPatch;
+          await tx.update(MessageDispatchTable).set(patch).where(eq(MessageDispatchTable.id, dispatch.id));
+          return true;
+        }
+        if (write.rows.length > 0) {
+          const created = await tx
+            .insert(MessageDeliveryTable)
+            .values(write.rows)
+            .onConflictDoNothing({
+              target: [MessageDeliveryTable.dispatch_id, MessageDeliveryTable.channel, MessageDeliveryTable.recipient_key],
+            })
+            .returning();
+          // 内部の事件(止めた行など)は配達の行と同じ取引で
+          const events = write.eventsFor?.(created) ?? [];
+          if (events.length > 0) await tx.insert(MessageEventTable).values(events);
+        }
+        if (write.inboxItem) await tx.insert(MessageInboxItemTable).values(write.inboxItem);
+        await tx.update(MessageDispatchTable).set(write.patch).where(eq(MessageDispatchTable.id, dispatch.id));
+        return true;
+      });
+    },
+
+    async claimDue({ now, limit, leaseUntil, lockToken, dispatchId }) {
+      const conditions = [
+        lte(MessageDeliveryTable.next_attempt_at, now),
+        inArray(MessageDeliveryTable.status, ["queued", "sent"]),
+        or(isNull(MessageDeliveryTable.locked_until), lt(MessageDeliveryTable.locked_until, now)),
+      ];
+      if (dispatchId) conditions.push(eq(MessageDeliveryTable.dispatch_id, dispatchId));
+      const due = executor
+        .select({ id: MessageDeliveryTable.id })
+        .from(MessageDeliveryTable)
+        .where(and(...conditions))
+        .orderBy(asc(MessageDeliveryTable.next_attempt_at))
+        .limit(limit)
+        .for("update", { skipLocked: true });
+      return executor
+        .update(MessageDeliveryTable)
+        .set({ status: "sending", locked_until: leaseUntil, lock_token: lockToken, updatedAt: now })
+        .where(inArray(MessageDeliveryTable.id, due))
+        .returning();
+    },
+
+    async updateClaimed(id, lockToken, patch, events) {
+      const where = and(eq(MessageDeliveryTable.id, id), eq(MessageDeliveryTable.lock_token, lockToken));
+      if (!events?.length) {
+        await executor.update(MessageDeliveryTable).set(patch).where(where);
+        return;
+      }
+      await executor.transaction(async (tx) => {
+        const updated = await tx.update(MessageDeliveryTable).set(patch).where(where).returning({ id: MessageDeliveryTable.id });
+        // lease を失った処理(lock_token が合わない)は行も事件も書かない
+        if (updated.length > 0) await tx.insert(MessageEventTable).values([...events]);
+      });
+    },
+
+    async markStaleSending(now, limit) {
+      const stale = executor
+        .select({ id: MessageDeliveryTable.id })
+        .from(MessageDeliveryTable)
+        .where(and(eq(MessageDeliveryTable.status, "sending"), lt(MessageDeliveryTable.locked_until, now)))
+        .limit(limit)
+        .for("update", { skipLocked: true });
+      const rows = await executor
+        .update(MessageDeliveryTable)
+        .set({
+          status: "unknown",
+          last_error: "stale_sending",
+          next_attempt_at: null,
+          locked_until: null,
+          lock_token: null,
+          updatedAt: now,
+        })
+        .where(inArray(MessageDeliveryTable.id, stale))
+        .returning({ id: MessageDeliveryTable.id });
+      return rows.length;
+    },
+
+    async findDispatches(ids) {
+      // uuid の形でない id は無い送信(管理の「続きを送る」の [id]。Postgres の 500 にしない)
+      const valid = ids.filter(isDispatchId);
+      if (valid.length === 0) return [];
+      return executor.select().from(MessageDispatchTable).where(inArray(MessageDispatchTable.id, valid));
+    },
+
+    async findCompletable(limit, dispatchId) {
+      const pending = executor
+        .select({ id: MessageDeliveryTable.id })
+        .from(MessageDeliveryTable)
+        .where(
+          and(
+            eq(MessageDeliveryTable.dispatch_id, MessageDispatchTable.id),
+            or(inArray(MessageDeliveryTable.status, [...IN_FLIGHT]), isNotNull(MessageDeliveryTable.next_attempt_at)),
+          ),
+        );
       const conditions = [
         eq(MessageDispatchTable.status, "processing"),
-        // 古い送る口の行(レイアウトなし)は展開しない。テンプレートからの送信は message_key が null なので鍵では見ない(D128)
-        isNotNull(MessageDispatchTable.layout),
-        // 削除した送信は展開しない(削除は展開の位置も終わりにする。念のため)
-        isNull(MessageDispatchTable.deleted_at),
-        or(isNull(MessageDispatchTable.expand_cursor), ne(MessageDispatchTable.expand_cursor, MESSAGE_EXPAND_DONE)),
+        eq(MessageDispatchTable.expand_cursor, MESSAGE_EXPAND_DONE),
+        notExists(pending),
       ];
       if (dispatchId) conditions.push(eq(MessageDispatchTable.id, dispatchId));
-      const [dispatch] = await tx
+      return executor
         .select()
         .from(MessageDispatchTable)
         .where(and(...conditions))
         .orderBy(asc(MessageDispatchTable.createdAt))
-        .limit(1)
-        .for("update", { skipLocked: true });
-      if (!dispatch) return false;
-      // 共有のお知らせの行の画像は送信に結ぶ(送信の行を排他で持ったこの取引の中で)
-      const write = await bindExpansionImage(storageInboxImageLedger, tx, dispatch, await step(dispatch));
-      if (write.freeze) {
-        const frozen = await freezeRecipients(tx, dispatch.id, write.freeze);
-        const patch: Partial<MessageDispatchInsert> = frozen ? write.patch : write.freeze.timeoutPatch;
-        await tx.update(MessageDispatchTable).set(patch).where(eq(MessageDispatchTable.id, dispatch.id));
-        return true;
+        .limit(limit);
+    },
+
+    async aggregateDeliveries(dispatchId) {
+      const rows = await executor
+        .select({
+          channel: MessageDeliveryTable.channel,
+          status: MessageDeliveryTable.status,
+          reason: MessageDeliveryTable.reason,
+          count: count(),
+        })
+        .from(MessageDeliveryTable)
+        .where(eq(MessageDeliveryTable.dispatch_id, dispatchId))
+        .groupBy(MessageDeliveryTable.channel, MessageDeliveryTable.status, MessageDeliveryTable.reason);
+      return rows.map((row) => ({ channel: row.channel, status: row.status, reason: row.reason ?? null, count: Number(row.count) }));
+    },
+
+    async updateDispatch(id, patch, events) {
+      if (!events?.length) {
+        await executor.update(MessageDispatchTable).set(patch).where(eq(MessageDispatchTable.id, id));
+        return;
       }
-      if (write.rows.length > 0) {
-        const created = await tx
-          .insert(MessageDeliveryTable)
-          .values(write.rows)
-          .onConflictDoNothing({
-            target: [MessageDeliveryTable.dispatch_id, MessageDeliveryTable.channel, MessageDeliveryTable.recipient_key],
-          })
-          .returning();
-        // 内部の事件(止めた行など)は配達の行と同じ取引で
-        const events = write.eventsFor?.(created) ?? [];
-        if (events.length > 0) await tx.insert(MessageEventTable).values(events);
-      }
-      if (write.inboxItem) await tx.insert(MessageInboxItemTable).values(write.inboxItem);
-      await tx.update(MessageDispatchTable).set(write.patch).where(eq(MessageDispatchTable.id, dispatch.id));
-      return true;
-    });
-  },
+      await executor.transaction(async (tx) => {
+        await tx.update(MessageDispatchTable).set(patch).where(eq(MessageDispatchTable.id, id));
+        await tx.insert(MessageEventTable).values([...events]);
+      });
+    },
+  };
+}
 
-  async claimDue({ now, limit, leaseUntil, lockToken, dispatchId }) {
-    const conditions = [
-      lte(MessageDeliveryTable.next_attempt_at, now),
-      inArray(MessageDeliveryTable.status, ["queued", "sent"]),
-      or(isNull(MessageDeliveryTable.locked_until), lt(MessageDeliveryTable.locked_until, now)),
-    ];
-    if (dispatchId) conditions.push(eq(MessageDeliveryTable.dispatch_id, dispatchId));
-    const due = db
-      .select({ id: MessageDeliveryTable.id })
-      .from(MessageDeliveryTable)
-      .where(and(...conditions))
-      .orderBy(asc(MessageDeliveryTable.next_attempt_at))
-      .limit(limit)
-      .for("update", { skipLocked: true });
-    return db
-      .update(MessageDeliveryTable)
-      .set({ status: "sending", locked_until: leaseUntil, lock_token: lockToken, updatedAt: now })
-      .where(inArray(MessageDeliveryTable.id, due))
-      .returning();
-  },
-
-  async updateClaimed(id, lockToken, patch, events) {
-    const where = and(eq(MessageDeliveryTable.id, id), eq(MessageDeliveryTable.lock_token, lockToken));
-    if (!events?.length) {
-      await db.update(MessageDeliveryTable).set(patch).where(where);
-      return;
-    }
-    await db.transaction(async (tx) => {
-      const updated = await tx.update(MessageDeliveryTable).set(patch).where(where).returning({ id: MessageDeliveryTable.id });
-      // lease を失った処理(lock_token が合わない)は行も事件も書かない
-      if (updated.length > 0) await tx.insert(MessageEventTable).values([...events]);
-    });
-  },
-
-  async markStaleSending(now, limit) {
-    const stale = db
-      .select({ id: MessageDeliveryTable.id })
-      .from(MessageDeliveryTable)
-      .where(and(eq(MessageDeliveryTable.status, "sending"), lt(MessageDeliveryTable.locked_until, now)))
-      .limit(limit)
-      .for("update", { skipLocked: true });
-    const rows = await db
-      .update(MessageDeliveryTable)
-      .set({
-        status: "unknown",
-        last_error: "stale_sending",
-        next_attempt_at: null,
-        locked_until: null,
-        lock_token: null,
-        updatedAt: now,
-      })
-      .where(inArray(MessageDeliveryTable.id, stale))
-      .returning({ id: MessageDeliveryTable.id });
-    return rows.length;
-  },
-
-  async findDispatches(ids) {
-    // uuid の形でない id は無い送信(管理の「続きを送る」の [id]。Postgres の 500 にしない)
-    const valid = ids.filter(isDispatchId);
-    if (valid.length === 0) return [];
-    return db.select().from(MessageDispatchTable).where(inArray(MessageDispatchTable.id, valid));
-  },
-
-  async findCompletable(limit, dispatchId) {
-    const pending = db
-      .select({ id: MessageDeliveryTable.id })
-      .from(MessageDeliveryTable)
-      .where(
-        and(
-          eq(MessageDeliveryTable.dispatch_id, MessageDispatchTable.id),
-          or(inArray(MessageDeliveryTable.status, [...IN_FLIGHT]), isNotNull(MessageDeliveryTable.next_attempt_at)),
-        ),
-      );
-    const conditions = [
-      eq(MessageDispatchTable.status, "processing"),
-      eq(MessageDispatchTable.expand_cursor, MESSAGE_EXPAND_DONE),
-      notExists(pending),
-    ];
-    if (dispatchId) conditions.push(eq(MessageDispatchTable.id, dispatchId));
-    return db
-      .select()
-      .from(MessageDispatchTable)
-      .where(and(...conditions))
-      .orderBy(asc(MessageDispatchTable.createdAt))
-      .limit(limit);
-  },
-
-  async aggregateDeliveries(dispatchId) {
-    const rows = await db
-      .select({
-        channel: MessageDeliveryTable.channel,
-        status: MessageDeliveryTable.status,
-        reason: MessageDeliveryTable.reason,
-        count: count(),
-      })
-      .from(MessageDeliveryTable)
-      .where(eq(MessageDeliveryTable.dispatch_id, dispatchId))
-      .groupBy(MessageDeliveryTable.channel, MessageDeliveryTable.status, MessageDeliveryTable.reason);
-    return rows.map((row) => ({ channel: row.channel, status: row.status, reason: row.reason ?? null, count: Number(row.count) }));
-  },
-
-  async updateDispatch(id, patch, events) {
-    if (!events?.length) {
-      await db.update(MessageDispatchTable).set(patch).where(eq(MessageDispatchTable.id, id));
-      return;
-    }
-    await db.transaction(async (tx) => {
-      await tx.update(MessageDispatchTable).set(patch).where(eq(MessageDispatchTable.id, id));
-      await tx.insert(MessageEventTable).values([...events]);
-    });
-  },
-};
+export const drizzleMessageSweepStore: MessageSweepStore = createDrizzleMessageSweepStore(db);
 
 export const drizzleMessageRetentionStore: MessageRetentionStore = {
   async deleteEventsBefore(cutoff, limit, maxSeq) {
