@@ -103,6 +103,11 @@ async function applyUpdate(
 
   const { newPassword, profileData, user_tag_ids, ...restRawData } = rawData;
 
+  // 状態は状態の履歴と節目 statusChanged を書くサービスだけが書く(スキーマに無いので、黙って捨てずに断る)
+  if ("status" in restRawData && restRawData.status !== undefined) {
+    throw new DomainError("ステータスはこの更新では変更できません(ステータス変更の操作を使ってください)", { status: 400 });
+  }
+
   const current = await userBase.get(id);
   if (!current) {
     throw new DomainError("ユーザーが見つかりません", { status: 404 });

@@ -31,6 +31,14 @@
 
 ステータス遷移の記録は ステータス遷移履歴(表 = [API.md「ステータス遷移履歴の表」](./API.md#ステータス遷移履歴の表user_status_histories)、記録の仕組み = [Internals.md「ステータス遷移履歴」](./Internals.md#ステータス遷移履歴user_status_histories))、操作の監査は audit_logs（`user.withdrew` / `user.status.changed` 等）が担う。
 
+### 他のドメインから users を書く
+
+users の行を書くのは `services/server` だけ(状態の履歴と節目 userLifecycle を必ず通すため)。他のドメインは `userBase` も `UserTable` の書き込みも使わず、`userService` の名前のある入口を呼ぶ:
+
+- 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withUserLifecycleTransaction`。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
+- セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`
+- `update` / `updateSelf` は status を書かない: status を渡すと 400(黙って捨てない)
+
 ## Usage
 
 ### ロールを足す
