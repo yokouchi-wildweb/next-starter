@@ -5,7 +5,9 @@
 // 提供元の UID は providerUid があれば渡す(今までと同じ。在らない UID は口の実装が成功として扱う)
 
 import { completeSessionInvalidation, type SessionInvalidationReason } from "@/domains/core/auth/services/server/sessionInvalidation";
-import { userService } from "@/domains/core/user/services/server/userService";
+// user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
+import { findProviderAccount } from "@/domains/core/user/services/server/finders/findProviderAccount";
+import { invalidateSessionBoundary } from "@/domains/core/user/services/server/sessionBoundary";
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 
 /** 失効させる遷移の先と、監査の理由 */
@@ -19,12 +21,12 @@ export const item: UserLifecycleItem = {
   statusChanged: {
     tx: async (event, tx) => {
       if (!REASON_BY_STATUS[event.to]) return;
-      await userService.invalidateSessionBoundary(event.userId, tx);
+      await invalidateSessionBoundary(event.userId, tx);
     },
     afterCommit: async (event) => {
       const reason = REASON_BY_STATUS[event.to];
       if (!reason) return;
-      const account = await userService.findProviderAccount(event.userId);
+      const account = await findProviderAccount(event.userId);
       await completeSessionInvalidation({ userId: event.userId, providerUid: account?.providerUid, reason });
     },
   },

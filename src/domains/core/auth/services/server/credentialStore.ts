@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/credentialStore.ts
 //
 // 口 auth の local の store(LocalCredentialStore)= users の providerType local の行。読み書きは user の公開の
-// userService.localCredentials だけを通す(行の持ち主は user)。呼び手の TX を受ける。
+// localCredentials だけを通す(行の持ち主は user)。呼び手の TX を受ける。
 // - accountId = users.provider_uid(local の行は作る時に UUID)、passwordHash = local_password(ハッシュのまま)
 // - disabled = 論理削除済み。状態(ban・ロック等)でのログインの可否はドメインの判定(localLogin)で、口では書かない
 // - 名前は書かない(users.name は withUserNameGuard の道だけ)。displayName の変更は無視する
@@ -10,7 +10,8 @@
 import type { LocalCredentialRecord, LocalCredentialStore } from "@/lib/authBackend/server";
 import { AuthOperationUnsupportedError } from "@/lib/authBackend/server";
 import type { User } from "@/domains/core/user/entities";
-import { userService } from "@/domains/core/user/services/server/userService";
+// user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
+import { localCredentials } from "@/domains/core/user/services/server/localCredentials";
 import type { DbTransaction } from "@/lib/crud/server";
 
 function toRecord(user: User): LocalCredentialRecord {
@@ -26,7 +27,7 @@ function toRecord(user: User): LocalCredentialRecord {
 
 /** users の local の行の上の store。tx を渡せばその中で読み書きする */
 export function createCredentialStore(tx?: DbTransaction): LocalCredentialStore {
-  const rows = userService.localCredentials;
+  const rows = localCredentials;
   return {
     async findByEmail(email) {
       const user = await rows.findByEmail(email, tx);
