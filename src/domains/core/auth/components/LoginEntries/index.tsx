@@ -2,12 +2,12 @@
 // ログインの入口の一覧の部品(外部のログインの手段)。入口はサーバーの読み手 listLoginEntries が loader で作り、props で受ける。
 // - 入口の項目(kind method): 開始の route(/api/auth/methods/<名前>/start)へ移るリンク
 // - Firebase の OAuth の入口(kind firebase): 設定 oauthFlow が redirect なら /signup/oauth へ移る(今の流れ)、popup なら小窓で済ませて
-//   本登録へ(遷移ガード経由)/ ログインした = ページの読み直しで戻り先(休会中は復帰画面)。Firebase の入口はシート 02 で退役する
+//   本登録へ(遷移ガード経由)/ ログインした = ページの読み直しで戻り先(休会中は復帰画面)。押した時の流れは hook useLoginEntryActions。
+//   Firebase の入口はシート 02 で退役する
 // 入口が無ければ何も描かない(既定の設定 loginEntries [] = 今と同じ見た目)
 
 "use client";
 
-import { useState } from "react";
 import { FaGoogle, FaYahoo, FaFacebook, FaXTwitter } from "react-icons/fa6";
 import { LogInIcon } from "lucide-react";
 
@@ -17,18 +17,9 @@ import { Flex } from "@/components/Layout/Flex";
 import { Stack } from "@/components/Layout/Stack";
 import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
-import { authConfig } from "@/domains/auth/config";
 import type { FirebaseLoginEntry } from "@/domains/core/auth/constants/loginEntries";
-import { resolveOAuthTransition } from "@/domains/core/auth/hooks/oauth/transition";
-import {
-  isPopupBlockedError,
-  isPopupClosedByUserError,
-  useFirebaseOAuthLogin,
-} from "@/domains/core/auth/hooks/oauth/useFirebaseOAuthLogin";
+import { useLoginEntryActions } from "@/domains/core/auth/hooks/oauth/useLoginEntryActions";
 import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
-import { useRouter } from "@/lib/unsavedGuard";
-import { useGuardedNavigation } from "@/lib/transitionGuard";
-import { reloadTo } from "@/lib/url";
 
 export type LoginEntriesProps = {
   /** 画面に出す入口(loader が listLoginEntries で作る。並びはそのまま) */
@@ -36,10 +27,6 @@ export type LoginEntriesProps = {
   /** 登録済みの利用者が小窓でログインした後の戻り先(既定 "/")。リンクの戻り先は entries の href に載っている */
   redirectTo?: string;
 };
-
-const DEFAULT_REDIRECT_PATH = "/";
-const POPUP_BLOCKED_MESSAGE = "ログインの小窓を開けませんでした。ブラウザのポップアップの許可を確かめてください。";
-const POPUP_FAILED_MESSAGE = "ログインに失敗しました。しばらくしてからお試しください。";
 
 type EntryLook = { icon: React.ComponentType<{ className?: string }>; iconColor: string };
 
@@ -73,38 +60,13 @@ function EntryContent({ entry }: { entry: LoginEntry }) {
 
 const BUTTON_CLASS = "group w-full justify-center border-muted-foreground/50";
 
-export function LoginEntries({ entries, redirectTo = DEFAULT_REDIRECT_PATH }: LoginEntriesProps) {
-  const router = useRouter();
-  const { guardedPush } = useGuardedNavigation();
-  const { oauthFlow, loginWithPopup } = useFirebaseOAuthLogin();
-  const [pending, setPending] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+export function LoginEntries({ entries, redirectTo }: LoginEntriesProps) {
+  // 押した時の流れ(小窓・遷移の守り)は公開 hook に置く。部品は描くだけ
+  const { openFirebaseEntry, pending, errorMessage } = useLoginEntryActions({ redirectTo });
 
   if (entries.length === 0) {
     return null;
   }
-
-  // 小窓の方式: 押した時に開き(小窓は利用者の操作の中でしか開けない)、結果で次の画面へ移す(/signup/oauth の流れと同じ行き先)
-  const loginByPopup = async (entry: Extract<LoginEntry, { kind: "firebase" }>) => {
-    setPending(true);
-    setErrorMessage(null);
-    try {
-      const result = await loginWithPopup(entry.providerType);
-      const transition = resolveOAuthTransition(
-        result.outcome,
-        result.outcome === "alreadyRegistered" && result.requiresReactivation,
-        { afterVerificationPath: authConfig.signup.afterVerificationPath, redirectTo },
-      );
-      if (!transition) return;
-      if (transition.kind === "push") guardedPush(transition.path);
-      else reloadTo(transition.path);
-    } catch (error) {
-      if (isPopupClosedByUserError(error)) return;
-      setErrorMessage(isPopupBlockedError(error) ? POPUP_BLOCKED_MESSAGE : POPUP_FAILED_MESSAGE);
-    } finally {
-      setPending(false);
-    }
-  };
 
   return (
     <Block>
@@ -118,6 +80,7 @@ export function LoginEntries({ entries, redirectTo = DEFAULT_REDIRECT_PATH }: Lo
           entry.kind === "method" ? (
             // 開始の route はサーバーが提供元へ移す: 画面の遷移でなく普通のリンクで移る(先読みしない)
             <Button key={entry.name} variant="outline" className={BUTTON_CLASS} asChild>
+              {/* eslint-disable-next-line raw-elements/no-raw-element -- 開始の route は副作用のある GET(state の cookie を書き提供元へ移す)で、文書の遷移として 1 回だけ走らせる。Navigation/Link(next/link)は prefetch={false} でも hover で先読みし、押すと RSC の取得で移るので合わない */}
               <a href={entry.href}>
                 <EntryContent entry={entry} />
               </a>
@@ -129,13 +92,7 @@ export function LoginEntries({ entries, redirectTo = DEFAULT_REDIRECT_PATH }: Lo
               variant="outline"
               className={BUTTON_CLASS}
               disabled={pending}
-              onClick={() => {
-                if (oauthFlow === "popup") {
-                  void loginByPopup(entry);
-                  return;
-                }
-                router.push(entry.href);
-              }}
+              onClick={() => openFirebaseEntry(entry)}
             >
               <EntryContent entry={entry} />
             </Button>

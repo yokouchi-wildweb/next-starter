@@ -110,7 +110,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - Firebase: `{ name, label(ブランド名 Google・Yahoo! JAPAN・Facebook・X), kind: "firebase", href: /signup/oauth?provider=…&returnTo=…, providerType }`
   - 設定の揃わない項目は黙って出さない(秘密が無い = 切、同じ名前の Firebase の入口にも落とさない)。項目でも Firebase の名前でもない名前は出さず、プロセスで 1 度だけ `console.warn`(打ち間違い)
   - 「〜でログインする」の文は画面が組み立てる(label はブランド名だけ)
-- Firebase の入口の進め方 `authConfig.oauthFlow`: `redirect`(既定。画面は href へ移り、戻りは `/signup/oauth` の `useOAuthSignupFlow`)/ `popup`(画面はボタンで `useFirebaseOAuthLogin().loginWithPopup(providerType)`、API.md「OAuth の登録・ログイン」)。Firebase の OAuth の入口と一緒にシート 02 で退役する
+- Firebase の入口の進め方 `authConfig.oauthFlow`: `redirect`(既定。画面は href へ移り、戻りは `/signup/oauth` の `useOAuthSignupFlow`)/ `popup`(画面はボタンで小窓。部品 `LoginEntries` は公開 hook `useLoginEntryActions` を呼び、その中が `useFirebaseOAuthLogin().loginWithPopup(providerType)` と遷移の守りを持つ。API.md「OAuth の登録・ログイン」)。Firebase の OAuth の入口と一緒にシート 02 で退役する
 - fork の移行(旧 `thirdPartyProviders`・Extra の `oauthFlow`): `.notices/20261130-133000-fork-entry.login-entries.mjs`(区切り fork-entry の notice が名指す)
 
 ### 新しい認証手段(身元の確認 → createWithIdentity → bindVerifiedIdentity → establishSession)
