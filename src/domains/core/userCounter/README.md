@@ -94,7 +94,8 @@ export const GET = createMeRoute(
 ### cron と DB 反映
 
 - 日次行の削除: 増設点 expiryRules の項目 `plugs/expiryRules/userDailyCounterPrune.ts` を 1 本の cron `expiry-prune` が日次で回す（手動は `pnpm task expiry-prune`）
-- 削除対象は**日次行のみ**。累計（user_counters）は消えない
+- 削除対象は**日次行のみ**。累計（user_counters）は期限では消えない
+- 利用者の物理削除では本人の累計と日次の行を両方消す: user の点 userLifecycle の節目 hardDeleting の項目 `plugs/userLifecycle/counters.ts`(同じ TX、`deleteAllOfUser`。どちらの表も users への FK が無く cascade では消えないため)。機能 userCounter が閉なら走らない
 - `schemaRegistry` に登録済み。機能を開けてから `pnpm db:push` で表を作る（誰が打つかは repo.json の agent.db_push）
 
 ## API
@@ -110,6 +111,7 @@ import: `import { counterService } from "@/domains/userCounter/services/server/c
 - `getCountersByPrefix(userId, prefix, { limit=100, offset=0 }?) → Promise<UserCounter[]>` … 前方一致一覧
 - `getTodayCount(userId, key) → Promise<number>` … 当日（dailyTimeZone 基準）のカウント。日次制限判定用
 - `getDailySeries(userId, key, { from?, to? }?) → Promise<{ date, count }[]>` … 日別推移。0 の日は行が無い（歯抜け）
+- `deleteAllOfUser(userId, tx) → Promise<void>` … 本人の累計と日次の行を全部消す（利用者の物理削除の節目から。ほかの道からは呼ばない）
 - `...base`（CRUD）も温存。`get(id)` 等は serviceRegistry の汎用 admin ルート用
 
 ### アクセス
