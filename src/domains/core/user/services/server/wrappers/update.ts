@@ -59,7 +59,9 @@ async function applyUpdate(
     throw new DomainError("ステータスはこの更新では変更できません(ステータス変更の操作を使ってください)", { status: 400 });
   }
   // パスワードは auth の setAccountPassword(POST /api/admin/user/[userId]/password)だけが書く(黙って捨てずに断る)
-  if (hasValue(rawData.newPassword) || hasValue(rawData.localPassword)) {
+  // 型(UpdateUserInput)には無いキー: 外から来た値として読む
+  const untrusted = rawData as Record<string, unknown>;
+  if (hasValue(untrusted.newPassword) || hasValue(untrusted.localPassword)) {
     throw new DomainError("パスワードはこの更新では変更できません(パスワード設定の操作を使ってください)", { status: 400 });
   }
 

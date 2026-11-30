@@ -16,6 +16,7 @@ import { useToast } from "@/lib/toast";
 import { err } from "@/lib/errors";
 import type { User } from "@/domains/core/user/entities";
 import { useUpdateUser } from "@/domains/core/user/hooks/useUpdateUser";
+import { useSetAccountPassword } from "@/domains/core/auth/hooks/useSetAccountPassword";
 import { formatForDisplay, formatToE164 } from "@/domains/core/user/utils/phoneNumber";
 import { UserInfoHeader } from "./UserInfoHeader";
 
@@ -130,14 +131,14 @@ function EmailSection({ user, onSuccess }: SectionProps) {
 
 function PasswordSection({ user, onSuccess }: SectionProps) {
   const [password, setPassword] = useState("");
-  const { trigger, isMutating } = useUpdateUser();
+  const { trigger, isMutating } = useSetAccountPassword();
   const { showToast } = useToast();
 
   const isValid = password.trim().length >= 8;
 
   const handleSave = async () => {
     try {
-      await trigger({ id: user.id, data: { newPassword: password.trim() } });
+      await trigger({ userId: user.id, password: password.trim() });
       showToast("パスワードを更新しました", "success");
       setPassword("");
       onSuccess();
