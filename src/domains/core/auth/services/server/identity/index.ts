@@ -7,3 +7,11 @@ export { findByIdentity, type IdentityKey } from "./findByIdentity";
 export { listByIssuer, type ListByIssuerOptions, type ListByIssuerResult } from "./listByIssuer";
 export { trustSystemIdentity, type SystemTrustReason } from "./trustSystemIdentity";
 export { isBoundIdentity, type BoundIdentity, type BoundUser } from "./boundIdentity";
+// 身元の節目(auth.identityLifecycle): 受け口 identityLifecycle の走らせ手。linked は createWithIdentity が走らせる、unlinked は K3 から
+export { runIdentityLifecycle } from "./lifecycle";
+export type {
+  IdentityLifecycleEventBase,
+  IdentityLifecycleEvents,
+  IdentityLifecycleItem,
+  IdentityLifecycleMilestone,
+} from "@/domains/core/auth/types";

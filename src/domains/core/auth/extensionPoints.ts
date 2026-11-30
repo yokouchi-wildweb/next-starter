@@ -41,6 +41,17 @@ export const extensionPoints = {
     type: { from: "@/app/_layout/points", name: "FrameSessionPlug" },
     side: "client",
   },
+  // 身元の節目(auth.identityLifecycle、D15(c)): <ドメイン>/plugs/identityLifecycle/<名前>.ts の export const item(0 個以上)。
+  // 節目 linked・unlinked ごとに tx の段と afterCommit の段(形は user の userLifecycle と同じ)。
+  // 常に読む(ログインの道から走る): 門番を掛けず、項目の enabled で閉じる。走らせ手 services/server/identity/lifecycle/
+  identityLifecycle: {
+    change: "add",
+    plugs: true,
+    export: "item",
+    type: { from: "@/domains/core/auth/types", name: "IdentityLifecycleItem" },
+    side: "server",
+    alwaysOn: true,
+  },
 };
 
 // 常設(どの機能の規則にも載らず常に開く、明示の宣言 D22・D53)。規則の domains に載せると地区の地図の生成で止まる

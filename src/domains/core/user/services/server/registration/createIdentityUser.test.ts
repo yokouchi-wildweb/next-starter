@@ -184,8 +184,8 @@ test("新規: active・email null・signupIp で作り、状態の履歴と監�
     "insert:own.sp",
     "transition:own.sp",
     "audit:user.registered:own.sp",
-    "invalidate",
     "loginEvent",
+    "invalidate",
   ]);
   assert.equal(state.loginEvents[0].eventType, "signup");
   assert.equal(state.loginEvents[0].ip, "203.0.113.1");
@@ -306,7 +306,10 @@ test("tx を渡せば自分で開かずその中 (savepoint) で行う(呼び手
   await withUserLifecycleTransaction(undefined, async (callerTx) => {
     calls.length = 0;
     await m.createIdentityUser(input({ tx: callerTx }));
+    // signup の記録は一番外のコミットの後(コミット前の別接続では users の FK で落ちる)
+    assert.equal(calls.includes("loginEvent"), false);
   });
+  assert.equal(calls.at(-1), "loginEvent");
 
   assert.equal(calls.includes("db.transaction"), false);
   assert.equal(calls[0], "savepoint:own");

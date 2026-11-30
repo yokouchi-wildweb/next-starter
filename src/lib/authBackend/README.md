@@ -71,8 +71,8 @@ const stop = auth.observeSession((session) => { /* 今の状態ですぐ 1 回�
 import { loginMethodRegistry } from "@/wiring/authBackend";
 
 const method = loginMethodRegistry.find("google"); // 名前 = 項目のファイル名。無ければ null(呼び手が 404 などに)
-const url = await method.start.authorizationUrl(state, nonce, redirectUri); // 送り出すのは呼び手
-const identity = await method.verify({ code, nonce, redirectUri }); // { issuer, subject, email, emailVerified, authTime }
+const url = await method.start.authorizationUrl(state, nonce, redirectUri, codeChallenge); // 送り出すのは呼び手
+const identity = await method.verify({ code, nonce, redirectUri, codeVerifier }); // { issuer, subject, email, emailVerified, authTime }
 const buttons = loginMethodRegistry.list().map(({ name, label }) => ({ name, label })); // 画面へは loader で名前と表示名だけ
 ```
 
@@ -149,8 +149,8 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - 項目 `LoginMethodItem`(`<lib>/plugs/loginMethods/<名前>.ts` の `export const method`、型は `./points`)
   - `issuer`: 身元の発行者の字面(提供元のトークンの iss そのまま、D4)。項目どうしで重ならない(重なれば結び目が作る時に投げる)
   - `label`: ボタンなどに出す名前
-  - `start.authorizationUrl(state, nonce, redirectUri)` → 認可の URL(文字列か Promise)
-  - `verify({ code, nonce, redirectUri, codeVerifier? })` → `LoginMethodIdentity` = `{ issuer, subject, email, emailVerified, authTime }`(通らなければ `AuthCredentialRejectedError`)
+  - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`code_challenge_method=S256` と一緒に載せる
+  - `verify({ code, nonce, redirectUri, codeVerifier })`(`codeVerifier` = start の codeChallenge の元、コードの交換に載せる。PKCE を受けない提供元なら使わない) → `LoginMethodIdentity` = `{ issuer, subject, email, emailVerified, authTime }`(通らなければ `AuthCredentialRejectedError`)
 - 読み手 `LoginMethodRegistry` = `{ list(), find(name) }`、返す項目 `LoginMethod` = 項目 + `name`(ファイル名)
 - 結び目の作り手 `wireLoginMethods({ loginMethods })`(入口 `.`)。生成物 `src/wiring/authBackend.ts` が門番で絞った一覧を渡し `loginMethodRegistry` を出す
 

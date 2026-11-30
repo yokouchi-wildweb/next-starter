@@ -10,8 +10,8 @@ export type LoginMethodVerifyInput = {
   nonce: string;
   /** start で使った戻り先(提供元がコードの交換で同じ値を求める) */
   redirectUri: string;
-  /** PKCE を使う項目だけ: start で作った code_challenge の元 */
-  codeVerifier?: string;
+  /** PKCE(S256)の code_verifier: start で渡した codeChallenge の元。コードの交換に載せる(PKCE を受けない提供元なら使わない) */
+  codeVerifier: string;
 };
 
 /** verify が返す、確かめた身元。(issuer, subject) が身元の一意の鍵(D4) */
@@ -33,7 +33,8 @@ export type LoginMethodItem = {
   label: string;
   /** ログインの開始: 提供元の認可の URL を作る(送り出すのは呼び手) */
   start: {
-    authorizationUrl(state: string, nonce: string, redirectUri: string): string | Promise<string>;
+    /** codeChallenge = PKCE の S256 の code_challenge(呼び手が code_verifier から作る)。認可の URL に code_challenge_method=S256 と載せる */
+    authorizationUrl(state: string, nonce: string, redirectUri: string, codeChallenge: string): string | Promise<string>;
   };
   /** 戻った認可コードを交換して身元を確かめる。通らなければ AuthCredentialRejectedError */
   verify(input: LoginMethodVerifyInput): Promise<LoginMethodIdentity>;

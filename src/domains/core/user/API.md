@@ -133,7 +133,7 @@ const { user, isNewUser, isRejoin } = await userService.createIdentityUser({
 
 | 見つかった行 | すること | 戻り値 |
 |------|------|------|
-| なし | 新規作成: `active`・`email`（省略 = null）・`isDemo` false・`signupIp` → 状態の履歴 `null → active`（`signup_activate`）→ 監査 `user.registered` → tx の後にログインの記録 `signup` | `isNewUser: true` |
+| なし | 新規作成: `active`・`email`（省略 = null）・`isDemo` false・`signupIp` → 状態の履歴 `null → active`（`signup_activate`）→ 監査 `user.registered` → 一番外のコミットの後にログインの記録 `signup`（queueAfterCommit。呼び手が tx を渡しても失わない） | `isNewUser: true` |
 | `pending` | 本登録と同じく `active` に（状態の履歴 `signup_activate`・監査 `user.registered`） | `isNewUser: false` |
 | `withdrawn` | 上流の再登録の規則で `active` に（`signupIp`・状態の履歴 `signup_activate`・監査 `user.rejoined`・ログインの記録 `signup`） | `isRejoin: true` |
 | その他（`active`・`inactive`・`suspended`・`security_locked` など） | 何も変えずに返す（判断は `establishSession` の状態の分岐） | `isNewUser: false` |

@@ -74,19 +74,32 @@ const { sessionUser, requiresReactivation, expiresAt } = await establishSession(
 import { bindVerifiedIdentity } from "@/domains/core/auth/services/server/identity";
 
 const verified = await getAuthOperations().verifyCredential({ kind: "idToken", token: idToken }); // 照合(401 は呼び手)
-const identity = await bindVerifiedIdentity(verified, { providerType: "email" });
+const identity = await bindVerifiedIdentity(verified);
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 }); // 居ない時の扱いは呼び手(404・400・作る)
 ```
 
-- 利用者を引く(今は providerType + 照合した accountId)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は秘匿カラム localPassword を null にした行 = createCrudService の戻り値と同じ形、carried は照合の資格の時刻・手段・身元)
+- 利用者を引く(身元 = 照合した iss と accountId を `findByIdentity` で)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は秘匿カラム localPassword を null にした行 = createCrudService の戻り値と同じ形、carried は照合の資格の時刻・手段・身元)
 - 状態の分岐はしない(登録の流れは pending の利用者を結ぶ)。セッションの分岐は `establishSession` の `assertSessionStatus`
 - 本登録は結ぶのを 2 回: 本登録の前(pending の利用者・境目の比べ)と `registerFromAuth` の後(セッション用)。利用者を差し替える道具は無い
 - 身元の証しの無い道(デモ)は `trustSystemIdentity(user, { reason: "demo" })`(`trust: "system"`、運ぶ値は強さ不明 = idn なし)。足すときは `SystemTrustReason` に名前と理由を足す
 - `BoundIdentity` は型の印とモジュールの中の印(WeakSet)の 2 重で、作り手 2 つの外では作れない(`isBoundIdentity`)
 
+### 外部ログイン(lib authBackend の増設点 loginMethods の項目、auth.loginFlow)
+
+提供元でのログイン(OAuth の認可コード)は項目を足すだけで動く。流れ・ルート・セッションは auth が持ち、項目は提供元と話して身元を返すだけ(項目の作り方は `src/lib/authBackend/README.md` Extension)。
+
+- ルート: `GET /api/auth/methods/[name]/start?redirect_after=<サイト内のパス>` → 提供元の認可の画面 → `GET /api/auth/methods/[name]/callback`(`[name]` = 項目のファイル名、知らない名前は 404)。どちらもメンテナンス中も通す(`maintenance: "pass"`、ログインと同じ)
+- 項目の一覧はルートが `@/wiring/authBackend` の `loginMethodRegistry` を読み、サービス(`services/server/loginMethods`: `startLoginMethod`・`completeLoginMethod`)へ渡す(ドメインは wiring を読まない、D16)
+- 開始と戻りをつなぐ cookie(`loginMethods/flowState.ts`): 方法ごとに 1 つ(`auth_login_method_<名前>`、path は `/api/auth/methods/<名前>`、httpOnly・lax・600 秒)。中身は乱数の state(CSRF)・nonce(ID トークンの nonce)・PKCE の code_verifier(認可の URL には S256 の code_challenge)・戻り先。戻りで照らし、成功・失敗とも消す
+- 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/methods/<名前>/callback`(Host ヘッダからは作らない)
+- 戻りの順: state の照合 → 提供元の誤り(`error`)・コード無し → 項目の `verify` → 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)→ `findByIdentity` → 居ない・`pending`・`withdrawn` なら `createWithIdentity`(表示名は渡さず既定名、`withdrawn` は上流の再登録の規則のまま。新規なら同じ TX で身元の節目 `linked`)→ `bindVerifiedIdentity`(手段 `oauth`)→ `establishSession`
+- 認証時刻: 項目が返さなければ(LINE の verify は返さない)コードを交換した時刻。提供元が今このブラウザにコードを出した = 利用者が今提供元を通ったので、失効の境目(`sessions_invalidated_at`)より後の認証として扱う(null のままだと境目のある利用者がその方法で二度と入れない)
+- 戻り先: 休会中(`inactive`)は `/reactivate`、他は開始の `redirect_after`(既定 `/`。新規の印は付けない)。失敗は `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`failed`。中身はサーバーの記録だけ)
+- 今の列で読める発行元は LINE の iss(`https://access.line.me`)だけ。ほかの発行元の項目(Google など)は `findByIdentity` が 500(K3 の身元の表で読める)
+
 ### 新しい認証手段(身元の確認 → createWithIdentity → bindVerifiedIdentity → establishSession)
 
-fork が上流に無いログインの方法(LINE など)を足すときの組み方。口の契約は `API.md`。
+loginMethods の項目で足せない方法(認可コードの流れでない物)を fork が route ごと足すときの組み方。口の契約は `API.md`。
 
 ```ts
 // ① 身元の確認（fork の物: OAuth のコードの交換・id token の検証など）
@@ -136,6 +149,7 @@ return response;
 ## API
 
 - 公開の口(新しい認証手段)と公開 hook の契約: `API.md`(この README の API を分けた文書)
+- 外部ログイン: `GET /api/auth/methods/[name]/start`・`GET /api/auth/methods/[name]/callback`(Usage「外部ログイン」)
 - `POST /api/auth/send-email-link`・`/pre-register`・`/register`・`/send-early-registration-link`・`/forgot-password`・`/firebase/login`・`/local/login`・`/logout`・`/firebase-token`・`/account-exists`・`/email-exists`・`/verify-password`、`GET /api/auth/session`(確認と再発行)
 
 ### システムの連絡(メール)
@@ -161,6 +175,12 @@ return response;
 - ほかの置き場: サインアップの入切 = 門番の規則 `signup`・mode = `user/config.ts` の `signupMode`・セッション Cookie = `lib/jwt`・メールチェック = `lib/spamGuard`
 - メールの見た目を替える fork はレイアウトの描き方の `.replace`、文言は上書きの `values`
 - 登録の後の処理は milestone の定義(`user_registered`)を置く(Usage「登録フロー」)
+- 外部ログインの方法を足す: lib の `plugs/loginMethods/<名前>.ts`(`src/lib/authBackend/README.md` Extension)。auth の側は何も足さない
+- 身元の節目(受け口 `identityLifecycle`、0 個以上、`<ドメイン>/plugs/identityLifecycle/<名前>.ts` の `export const item: IdentityLifecycleItem`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
+  - 節目: `linked`(身元を利用者に結んだ後)・`unlinked`(外した後)。出来事 = `{ userId, isDemo, issuer, subject }`
+  - 段: `tx`(同じ TX の中。外部への副作用は `enqueueOutbox` に積むだけ)・`afterCommit`(一番外のコミットの後、tx なし、失敗は記録して続ける)。`required` 既定 true(投げれば TX ごと戻る)、false は項目ごとの savepoint で失敗はそこだけ戻す。`enabled` で閉じる(門番は掛けない)。形は user の `userLifecycle` と同じで、TX と afterCommit の順番待ちも共有する(`withUserLifecycleTransaction`)
+  - 走る所: `linked` = `createWithIdentity` の `identity` の枝で利用者を新しく作った時(同じ TX。外部ログインの新規もここ)。`account` の枝・`registerFromAuth`・管理画面の作成は今の列では発行元の字面が手元に無いので走らない。`unlinked` は今の列に身元を外す道が無いので走らない(どちらも K3 の身元の表で全部の道から走る)
+  - 走らせ手: `runIdentityLifecycle(milestone, event, tx?)`(`services/server/identity`)
 
 ## Internals
 
