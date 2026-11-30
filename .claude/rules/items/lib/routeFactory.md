@@ -20,7 +20,9 @@ using:
 - demo_by_factory: demo skipping is the factory's
 - return_url_confirms_nothing: a provider return route only redirects
 - backend_errors: a BackendNoneSelectedError becomes 501 code backend_not_selected, any other BackendNotConfiguredError 500 code backend_not_configured (after DomainError, before the generic 500) | the body never names the port, implementation or missing env | a webhook answers its own 503 first
-- maintenance_pass_only: during maintenance (the routeFactoryMaintenance item, upstream from setting; empty = never) every POST / PUT / PATCH / DELETE stops with 503 code "maintenance" | `maintenance: "pass"` only on a route whose stop loses data or locks admins out (payment webhook / completion / provider return, login, logout) | never as a convenience; the stop is the safe default
+- maintenance_pass_only: during maintenance (the routeFactoryMaintenance item, upstream from setting; empty = never) every POST / PUT / PATCH / DELETE stops with 503 code "maintenance" | never as a convenience; the stop is the safe default
+  - `maintenance: "pass"` only on a route whose stop locks admins out (login, logout) | `maintenance: "always"` only on a route whose stop loses data even in the strict freeze (payment webhook / completion / provider return)
+  - strict level: only "always" writes pass ("pass" routes and bypass users get 503)
 - proxy_create_admin_entry: creating a record on behalf of another user goes through a separate admin entry, never the generic or the self route
 editing:
 - authz_before_demo: access is evaluated before the demo skip

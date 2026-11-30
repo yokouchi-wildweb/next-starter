@@ -38,7 +38,7 @@
   - テスト `routeFactory.test.mts`: Factory の契約（主体の解き方・allowStatuses・拒否の body・DomainError）を、汎用版に本物の認可の判定（`domains/core/auth` の `evaluateApiAccessRule`）を差し込んで回す。閉じた lib は features を読めず、汎用版を値で読めるのは wiring だけ（lint `route-factory-via-wiring`）なのでここに置く
 - `cronRoute.ts`: データに届くか = 届く（生成物 `cron.ts` の項目 → 設定の DB の読み。import してよいのは cron の `route.ts`）
   - `lib/cron` の `createCronTaskRoute` + 門番（`@/featureGate` の `gate.path`）→ `createCronTaskRoute`（cron の `route.ts` はここから import する。タスクの住所 `/api/cron/<name>` が閉じていれば本体を呼ばずに skipped。`src/lib/cron/README.md`）
-  - + メンテナンスの口 `maintenance` → 生成物 `cron.ts` の点 `cronMaintenance`（0〜1 個、上流は `domains/core/setting` の項目。空ならメンテナンスで飛ばさない。期間中は `maintenance: "pass"` でないタスクを skipped。`src/lib/cron/README.md` Internals「メンテナンス」）
+  - + メンテナンスの口 `maintenance` → 生成物 `cron.ts` の点 `cronMaintenance`（0〜1 個、上流は `domains/core/setting` の項目。空ならメンテナンスで飛ばさない。期間中は段で飛ばす: 通常の段は `maintenance: "pass"` / `"always"` でないタスク、厳しい段は `"always"` でないタスクを skipped。`src/lib/cron/README.md` Internals「メンテナンス」）
   - + 失敗したタスクの口 `onServerError` → 生成物 `serverErrorReport.ts` の `serverErrorReport.report`（scope cron、name = タスク名、extra ok:false・durationMs）
 - `expiryPrune.ts`: データに届くか = 届く（`@/lib/cron/server` の本物の表で期限の行を消す。import してよいのは cron `expiry-prune` の `task.ts`）
   - `lib/cron` の `runExpiryRules` + 生成物 `cron.ts` の点 `expiryRules` の項目を門番 `gate.plugs` で絞った物 + 本物の表 `drizzleExpiryStore` → `runExpiryPrune({ checkpoint, budgetMs? })`(締切は既定 240 秒の予算からここで作る。印は task.ts が `@/domains/cronCheckpoint` から渡す。`src/lib/cron/README.md` Internals「期限の削除の 1 本」)

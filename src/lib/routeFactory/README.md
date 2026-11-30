@@ -80,7 +80,7 @@ export const POST = createApiRoute(
 - **webhook**（`POST /api/webhook/payment`）: provider の署名を検証し、無効なら何もしない。`skipForDemo: false`
 - **ルームサーバーのコールバック**: `verifyRoomCallback(req)` で検証（`src/lib/realtimeRoom/README.md`）
 - **決済サービスからの戻り先**（`/api/wallet/purchase/callback`）: 利用者のブラウザが戻る入口。クエリを戻り先ページへ写して redirect する。支払いの確定は status route（本人照合 + provider 照会）と webhook（署名検証）が守る
-- 決済の完了の通知・戻りの POST は `maintenance: "pass"` を書く（下の「メンテナンス中の書き込みの停止」。止めると進行中の支払いの完了を取りこぼす。厳しい段でも通すべき決済の完了・支払いの webhook は `"always"`）
+- 決済の完了の通知・戻りの POST は `maintenance: "always"` を書く（下の「メンテナンス中の書き込みの停止」。止めると進行中の支払いの完了を取りこぼすので、厳しい段でも通す）
 
 ### メンテナンス中の書き込みの停止
 
@@ -102,7 +102,8 @@ export const POST = createApiRoute(
   - `"pass"`: 止めると困る経路: 決済の webhook・完了・戻り、ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）。厳しい段では止まる
   - `"always"`: 切り替えの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）。それ以外に書かない（凍結の意味がなくなる）
 - 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みはいつも止まる（通常の段では管理者は通る）
-- Tier1 で `"pass"` を書いているルート: `POST /api/webhook/payment`・`POST /api/wallet/purchase/callback`・`POST /api/wallet/purchase/[id]/paidy/confirm`・`…/paypal/confirm`・`…/bank-transfer/confirm`（自社振込の完了の唯一の入口）・`POST /api/auth/firebase/login`・`POST /api/auth/local/login`・`POST /api/auth/logout`。一覧は `git grep -n 'maintenance: "pass"' -- src/app`。`"always"` の一覧は `git grep -n 'maintenance: "always"' -- src/app`
+- Tier1 で `"always"` を書いているルート（決済の完了と支払いの webhook）: `POST /api/webhook/payment`・`POST /api/wallet/purchase/callback`・`POST /api/wallet/purchase/[id]/paidy/confirm`・`…/paypal/confirm`・`…/bank-transfer/confirm`（自社振込の完了の唯一の入口）。一覧は `git grep -n 'maintenance: "always"' -- src/app`
+- Tier1 で `"pass"` を書いているルート: `POST /api/auth/firebase/login`・`POST /api/auth/local/login`・`POST /api/auth/logout`（厳しい段では止まる）。一覧は `git grep -n 'maintenance: "pass"' -- src/app`
 - 既定で止まる例: `wallet/purchase/initiate`・`auth/register`・`auth/pre-register`・`webhook/line`・`webhook/messaging/**`（provider は 503 を受けて自分の方針で再送する）・端末のルート
 - クライアントは `isMaintenanceError(error)`（`@/lib/errors`）で見分け、文言は `err(error, fallback)` で出す
 - 期間の切り替わりは設定の読みのメモ（`readMemoMs`、既定 10 秒）だけ遅れる。止まったかの確かめ方は `src/domains/core/setting/README.md` の「メンテナンスで止まる物と確かめ方」
