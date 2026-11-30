@@ -3,8 +3,8 @@
 import type { SessionUser } from "@/domains/core/auth/entities/session";
 import { userService } from "@/domains/core/user/services/server/userService";
 // デモ利用者の行を作るのは user(users への書き込み・状態の履歴・名前の規則は user の持ち物。D124)
+// 作った後の節目 created(via demo)は user の書き手が走らせる(点 userLifecycle)
 import { createGuestDemoUser } from "@/domains/core/user/services/server/creation/createGuestDemoUser";
-import { onDemoUserCreated } from "./onDemoUserCreated";
 import { demoSessionMaxAgeSeconds, issueSessionToken } from "@/domains/core/auth/services/server/session/sessionToken";
 
 export type DemoLoginInput = {
@@ -47,9 +47,6 @@ export async function demoLogin(input: DemoLoginInput = {}): Promise<DemoLoginRe
   if (!user) {
     user = await createGuestDemoUser();
     isNewUser = true;
-
-    // 拡張ポイント：関連レコードの挿入
-    await onDemoUserCreated(user.id);
   }
 
   // 最終認証日時を更新

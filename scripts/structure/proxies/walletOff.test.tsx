@@ -99,8 +99,8 @@ test("(b) 常時実行の拡張点: wallet / payment のフォルダを読む項
   const files = items.map((item) => item.file);
   for (const expected of [
     "src/domains/core/wallet/plugs/batchJobJobHandlers/walletBulkAdjust.ts",
-    "src/domains/core/wallet/plugs/userCleanupHandlers/wallet.ts",
-    "src/domains/core/purchaseRequest/plugs/userCleanupHandlers/purchaseRequest.ts",
+    "src/domains/core/wallet/plugs/userLifecycle/wallet.ts",
+    "src/domains/core/purchaseRequest/plugs/userLifecycle/purchaseRequest.ts",
   ]) assert.ok(files.includes(expected), `${expected} が常時の項目の走査に入らない(走査を確認)`);
   // 規則の enabled と同じ config の式を直に読む項目(gate を通らない。L1.10: 設定の議会の指令 03 が gate に直す)。
   // 本物の config では規則と同じ値で閉じるので、式が同じことだけ確かめて既知として出す

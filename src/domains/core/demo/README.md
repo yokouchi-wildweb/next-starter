@@ -10,7 +10,6 @@
 - `demoConfig`(`config.ts`): 下の Extension の表の値
 - `DEMO_USER_ID_KEY`(`constants`): 同じブラウザで同じデモ利用者に戻るための localStorage のキー
 - server `demoLogin`(`services/server/demoLogin.ts`): 覚えた ID のデモ利用者か新しいデモ利用者でセッションを発行する
-- server `onDemoUserCreated`(`services/server/onDemoUserCreated.ts`): 新しいデモ利用者に関連の行を足す受け口。既定(`.default.ts`)は何もしない
 - client: `demoLogin`(POST `/api/demo-login`)・`bankTransferVision`(POST `/api/demo/bank-transfer-vision`、振込明細画像の判定デモ。入力と応答の型は `types/bankTransferVision.ts`)
 - hooks: `useDemoLogin`(/demo-login の画面)・`useBankTransferVisionDemo`(/demo/bank-transfer-vision の画面。結果・読み込み中・エラーの文言)
 - 部品: `DemoUserList`(/admin/users/demo の一覧、入口 `components/index.ts`)
@@ -29,7 +28,7 @@
 | `session.maxAgeSeconds` | `600` | auth の `demoSessionMaxAgeSeconds`(デモのログインの機能 `demoLogin` が開のときだけ、閉なら通常の長さ) |
 | `adminList.selectionTable` | `false` | `components/DemoUserList` の表(選択のテーブル) |
 
-- 新しいデモ利用者に行を足すときは `onDemoUserCreated` を 1 行スイッチで fork の `onDemoUserCreated.replace.ts` に向ける(形: `scripts/structure/extensions/README.md`)
+- 新しいデモ利用者に行を足すときは user の点 `userLifecycle` に項目を差す(自分のドメインの `plugs/userLifecycle/<名前>.ts`、節目 `created` で `event.via === "demo"` のときだけ)。デモ利用者を作る user の書き手が節目を走らせる(`src/domains/core/user/Extension.md`)
 
 ## Internals
 
