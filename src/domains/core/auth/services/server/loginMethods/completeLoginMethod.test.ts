@@ -91,7 +91,7 @@ function responseCookies() {
 }
 
 let flow: typeof import("./index");
-let issuer: { LOCAL_AUTH_ISSUER: string; AuthCredentialRejectedError: new (message?: string) => Error };
+let issuer: Pick<typeof import("@/lib/authBackend/server"), "LOCAL_AUTH_ISSUER" | "AuthCredentialRejectedError">;
 before(async () => {
   flow = await import("./index");
   const server = await import("@/lib/authBackend/server");
@@ -245,7 +245,7 @@ test("断る: state 違い・cookie 無しは invalid_state、提供元の誤り
 
 test("断る: verify の拒否・発行元の食い違いは rejected、403 は forbidden、自前の発行元を名乗る項目は failed", async () => {
   const method = methodOf();
-  state.verifyError = new issuer.AuthCredentialRejectedError("bad code");
+  state.verifyError = new issuer.AuthCredentialRejectedError();
   let started_ = await started(method);
   assert.equal((await completed(method, { code: "c1", state: started_.stateValue }, started_.cookie.value)).result.error, "rejected");
 

@@ -25,7 +25,7 @@ before(async () => {
 test("required で、本人の行を渡された取引で消す", async () => {
   assert.equal(item.required, true);
   const tx = { marker: "tx" };
-  await item.hardDeleting?.tx?.({ userId: "u1", isDemo: false, via: "signup" }, tx as never);
+  await item.hardDeleting?.tx?.({ userId: "u1", isDemo: false }, tx as never);
   assert.deepEqual(calls, [["u1", tx]]);
 });
 

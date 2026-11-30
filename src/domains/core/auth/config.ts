@@ -5,7 +5,7 @@
 // reCAPTCHA の閾値 = lib/routeFactory の設定(src/lib/routeFactory/config.ts、上書き src/config/lib/routeFactory.config.ts)
 
 import override, { type Extra } from "@/config/domains/auth.config";
-import { OAUTH_PROVIDER_IDS, type RoleCategory } from "@/domains/core/user/constants";
+import type { RoleCategory } from "@/domains/core/user/constants";
 import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfig";
 
 /**
@@ -23,13 +23,6 @@ export type HideMyEmailAction = "disabled" | "block" | "challenge";
  * - ask: 利用者に選ばせる(今は guide と同じ。同じメールの扱いの画面ができた時に同じ値を読む)
  */
 export type SameEmailPolicy = "separate" | "guide" | "ask";
-
-/**
- * Firebase の OAuth の入口の名前(loginEntries に書ける。同じ名前の loginMethods の項目があれば項目が勝つ)。
- * Firebase の OAuth の入口は シート 02 で退役する(その時 oauthFlow も消える)
- */
-export const FIREBASE_LOGIN_ENTRIES = OAUTH_PROVIDER_IDS;
-export type FirebaseLoginEntry = keyof typeof FIREBASE_LOGIN_ENTRIES;
 
 /** Firebase の OAuth の入口の進め方: redirect = 提供元のページへ移って戻る(/signup/oauth)/ popup = 小窓で済ませる */
 export type OAuthFlow = "redirect" | "popup";
