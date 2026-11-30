@@ -33,7 +33,7 @@ export type LoginMethodItem = {
   issuer: string;
   /** ログインの画面のボタンなどに出す名前 */
   label: string;
-  /** 提供元が表示名を返さない時の利用者の既定の名前(例: "LINEユーザー")。省略 = 呼び手の既定 */
+  /** この方法で新しく作った利用者の表示名の既定(省略 = 呼び手の既定。呼び手の設定の値が先に効く) */
   defaultDisplayName?: string;
   /** 鍵・秘密の値が揃っているか。false の項目は読み手の list / find に出ない(開始・戻りは 404、画面にボタンが出ない)。省略 = いつも true */
   isConfigured?: () => boolean;

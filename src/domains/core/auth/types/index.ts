@@ -7,3 +7,4 @@ export type {
   IdentityLifecycleMilestone,
   IdentityLifecycleStage,
 } from "./identityLifecycle";
+export type { ExternalIdOwner } from "./externalIdOwner";
