@@ -3,7 +3,7 @@
 // セッションを出す口(establishSession)と部品(assertSessionStatus / issueSessionToken)の検査(DB・秘密鍵なし)。
 // - 状態の分岐: security_locked・pending・withdrawn は 403、inactive は復帰の印、他は許可
 // - issueSessionToken: クレームは DB の値から + 運ぶ値(auth_time / amr / idn、分からない値と身元の無い道は書かない)、maxAge の既定は isDemo でデモ / 通常、明示すればその値
-// - establishSession: 拒否なら最終ログインも cookie も書かない。許可なら 最終ログイン(ip)→ 署名 → cookie の順
+// - establishSession: BoundIdentity(作り手の物)だけを受ける。拒否なら最終ログインも cookie も書かない。許可なら 最終ログイン(ip)→ 署名 → cookie の順
 // 実行: pnpm test src/domains/core/auth/services/server/session/establishSession.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -35,9 +35,11 @@ mock.module("@/lib/jwt", {
 });
 
 let m: typeof import("./establishSession");
+let identity: typeof import("../identity");
 let demoMaxAge: number;
 before(async () => {
   m = await import("./establishSession");
+  identity = await import("../identity");
   demoMaxAge = (await import("@/domains/core/demo/config")).demoConfig.session.maxAgeSeconds;
 });
 
@@ -123,19 +125,31 @@ test("issueSessionToken: クレームは DB の値、maxAge の既定は isDemo 
   assert.equal((await m.issueSessionToken(user("active", true), unknown, { maxAge: 1000 })).maxAge, 1000);
 });
 
+/** 作り手を通した利用者(デモと同じシステムの信頼の作り手で。照合の資格から結ぶ道は identity の検査) */
+const bound = (status: string) => identity.trustSystemIdentity(user(status) as never, { reason: "demo" });
+
+test("establishSession: 作り手を通らない物(形を真似た物)は 500 で何も書かない", async () => {
+  const jar = cookieJar();
+  const fake = { user: user("active"), carried, trust: "verified" } as never;
+  await assert.rejects(m.establishSession({ cookies: jar.cookies, identity: fake }), (e: unknown) => e instanceof DomainError && e.status === 500);
+  assert.deepEqual(calls, []);
+});
+
 test("establishSession: 拒否なら最終ログインも cookie も書かない", async () => {
   const jar = cookieJar();
-  await assert.rejects(m.establishSession({ cookies: jar.cookies, user: user("withdrawn"), carried, ip: "203.0.113.1" }));
+  await assert.rejects(m.establishSession({ cookies: jar.cookies, identity: bound("withdrawn"), ip: "203.0.113.1" }));
   assert.deepEqual(calls, []);
   assert.equal(jar.set.length, 0);
 });
 
 test("establishSession: 許可なら 最終ログイン(ip)→ 署名 → cookie の順", async () => {
   const jar = cookieJar();
-  const result = await m.establishSession({ cookies: jar.cookies, user: user("inactive"), carried, ip: "203.0.113.1" });
+  const result = await m.establishSession({ cookies: jar.cookies, identity: bound("inactive"), ip: "203.0.113.1" });
   assert.deepEqual(calls, [`lastAuth:${user("x").id}:203.0.113.1`, "sign", "cookie"]);
   assert.equal(result.requiresReactivation, true);
   assert.equal(result.sessionUser.status, "inactive");
   assert.equal(jar.set[0]?.value, `token-${user("x").id}`);
   assert.equal(jar.set[0]?.options.maxAge, 1000);
+  // システムの信頼の道は運ぶ値なし(新しいクレームを書かない)
+  assert.equal("auth_time" in (signed[0]?.claims ?? {}) || "idn" in (signed[0]?.claims ?? {}), false);
 });
