@@ -5,7 +5,7 @@
 // reCAPTCHA の閾値 = lib/routeFactory の設定(src/lib/routeFactory/config.ts、上書き src/config/lib/routeFactory.config.ts)
 
 import override, { type Extra } from "@/config/domains/auth.config";
-import type { RoleCategory } from "@/domains/core/user/constants";
+import { OAUTH_PROVIDER_IDS, type RoleCategory } from "@/domains/core/user/constants";
 import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfig";
 
 /**
@@ -24,17 +24,27 @@ export type HideMyEmailAction = "disabled" | "block" | "challenge";
  */
 export type SameEmailPolicy = "separate" | "guide" | "ask";
 
+/**
+ * Firebase の OAuth の入口の名前(loginEntries に書ける。同じ名前の loginMethods の項目があれば項目が勝つ)。
+ * Firebase の OAuth の入口は シート 02 で退役する(その時 oauthFlow も消える)
+ */
+export const FIREBASE_LOGIN_ENTRIES = OAUTH_PROVIDER_IDS;
+export type FirebaseLoginEntry = keyof typeof FIREBASE_LOGIN_ENTRIES;
+
+/** Firebase の OAuth の入口の進め方: redirect = 提供元のページへ移って戻る(/signup/oauth)/ popup = 小窓で済ませる */
+export type OAuthFlow = "redirect" | "popup";
+
 /** 外部ログインで退会済みの利用者が戻った時: rejoin = 再登録する / refuse = 断る(/login?login_error=withdrawn) */
 export type LoginMethodWithdrawn = "rejoin" | "refuse";
 
 export type AuthConfig = {
-  /** サードパーティ認証の提供元ごとの有効化 */
-  thirdPartyProviders: {
-    google: boolean;
-    yahoo: boolean;
-    facebook: boolean;
-    twitter: boolean;
-  };
+  /**
+   * ログインの入口の並び(画面に出す順)。名前 = loginMethods の項目の名前(項目のファイル名)か Firebase の OAuth の入口
+   * (google | yahoo | facebook | twitter)。設定の揃わない項目・知らない名前は出ない(読み手 services/server/loginEntries.ts)
+   */
+  loginEntries: readonly string[];
+  /** Firebase の OAuth の入口の進め方(Firebase の OAuth の入口と一緒にシート 02 で退役する) */
+  oauthFlow: OAuthFlow;
   signup: {
     /** 認証完了後の遷移先パス */
     afterVerificationPath: string;
@@ -79,12 +89,8 @@ export type AuthConfig = {
 };
 
 const defaults: AuthConfig = {
-  thirdPartyProviders: {
-    google: false,
-    yahoo: false,
-    facebook: false,
-    twitter: false,
-  },
+  loginEntries: [],
+  oauthFlow: "redirect",
   signup: {
     afterVerificationPath: "/signup/register",
     showRegistrationSteps: true,
@@ -109,9 +115,6 @@ export const authConfigDef = defineConfig(defaults, { label: "auth" });
 
 /** 上書きのファイルの型(`export default { ... } satisfies AuthOverride`)。fork 独自の鍵は上書きの `export type Extra` */
 export type AuthOverride<E extends object = Record<never, never>> = OverrideOf<typeof authConfigDef, E>;
-
-/** サードパーティ認証の提供元の名前 */
-export type ThirdPartyProvider = keyof AuthConfig["thirdPartyProviders"];
 
 /** 合成済みの設定(上流の値 + 上書き、fork が Extra で足した鍵も入る) */
 export const authConfig: WithExtra<AuthConfig, Extra> = authConfigDef.compose<Extra>(override);

@@ -13,6 +13,8 @@ export type LoginMethodRegistry = {
   list(): LoginMethod[];
   /** 名前(項目のファイル名)で引く。無い・設定が揃っていなければ null */
   find(name: string): LoginMethod | null;
+  /** 結んだ項目の名前か(設定に依らない。入口の並びの打ち間違いと設定の無い項目を分ける) */
+  isKnown(name: string): boolean;
 };
 
 /** 一覧から読み手を作る。2 つの項目が同じ issuer を名乗れば投げる(issuer は身元の一意の鍵の片方、D4) */
@@ -31,5 +33,6 @@ export function wireLoginMethods({ loginMethods }: { loginMethods: readonly Logi
       const method = methods.find((candidate) => candidate.name === name);
       return method && isConfigured(method) ? method : null;
     },
+    isKnown: (name) => methods.some((method) => method.name === name),
   };
 }
