@@ -8,6 +8,7 @@ import { wireStartup } from "@/lib/startup";
 import type { StartupTask } from "@/lib/startup/points";
 
 export const startupTasks: { domain: string | null; name: string; requires: readonly string[]; load: () => Promise<StartupTask> }[] = [
+  { domain: null, name: "authBackendStatus", requires: [], load: async () => { if (process.env.NEXT_RUNTIME === "nodejs") { const { createBackendStatusTask } = await import("@/lib/backends"); const { authBackendStatus } = await import("@/lib/authBackend/server"); return createBackendStatusTask(authBackendStatus); } return { name: "backends.auth", runtime: "nodejs", run: () => {} }; } },
   { domain: null, name: "mailBackendStatus", requires: [], load: async () => { if (process.env.NEXT_RUNTIME === "nodejs") { const { createBackendStatusTask } = await import("@/lib/backends"); const { mailBackendStatus } = await import("@/lib/mail"); return createBackendStatusTask(mailBackendStatus); } return { name: "backends.mail", runtime: "nodejs", run: () => {} }; } },
 ];
 
