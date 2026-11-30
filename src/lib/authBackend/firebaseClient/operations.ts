@@ -44,7 +44,8 @@ export type FirebaseClientSdk = {
   applyActionCode(code: string): Promise<void>;
   signInWithEmailLink(email: string, url: string): Promise<{ user: FirebaseClientUser }>;
   updatePassword(user: FirebaseClientUser, newPassword: string): Promise<void>;
-  createVerifier(container: string | HTMLElement): FirebaseClientVerifier;
+  /** onExpired = 人の確認の有効期限切れ(reCAPTCHA の expired-callback) */
+  createVerifier(container: string | HTMLElement, onExpired?: () => void): FirebaseClientVerifier;
   /** add: まだ無い電話番号を結ぶ確認を始める(confirm で結ぶ) */
   linkWithPhoneNumber(
     user: FirebaseClientUser,
@@ -233,7 +234,7 @@ export function createFirebaseAuthClientOperations(loadSdk: () => Promise<Fireba
         // サインアップ直後など状態が揃っていない時のために、読み直してからトークンを新しくする
         await user.reload();
         await user.getIdToken(true);
-        const verifier = sdk.createVerifier(input.challengeContainer);
+        const verifier = sdk.createVerifier(input.challengeContainer, input.onChallengeExpired);
         let cleared = false;
         const clear = () => {
           if (cleared) return;

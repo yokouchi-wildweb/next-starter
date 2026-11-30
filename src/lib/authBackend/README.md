@@ -122,7 +122,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `checkActionCode(code)` → `ActionCodeInfo` = `{ operation: "passwordReset" | "changeEmail" | "signIn" | "verifyEmail" | "other", email, previousEmail }`、`applyActionCode(code)`
   - `isEmailSignInLink(url)`(同期)・`signInWithEmailLink({ email, url })` → `AuthClientSignIn`(語は 2 つで `signInWithEmailLink`)
   - `changePassword({ email, currentPassword, newPassword })`(今のパスワードで確かめ直してから変える)
-  - `linkPhoneNumber({ phoneNumber, mode: "add" | "replace", challengeContainer })` → `PhoneLinkChallenge` = `{ confirm(code) → AuthClientSignIn, clear() }`(人の確認(reCAPTCHA)は `challengeContainer` の要素か id に置く。ログインしていなければ `AuthCredentialRejectedError`、番号のぶつかりは `AuthAccountExistsError("phoneNumber")`)
+  - `linkPhoneNumber({ phoneNumber, mode: "add" | "replace", challengeContainer, onChallengeExpired? })` → `PhoneLinkChallenge` = `{ confirm(code) → AuthClientSignIn, clear() }`(人の確認(reCAPTCHA)は `challengeContainer` の要素か id に置く。その有効期限が切れると `onChallengeExpired` を呼ぶ。ログインしていなければ `AuthCredentialRejectedError`、番号のぶつかりは `AuthAccountExistsError("phoneNumber")`)
   - メールリンク・電話の `AuthClientSignIn` は提供元でのログインなので `app` はいつも null
   - 不正・期限切れのコード・リンク・トークン・資格は `AuthCredentialRejectedError`
 

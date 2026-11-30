@@ -42,7 +42,8 @@ export const firebaseClientSdk: FirebaseClientSdk = {
   applyActionCode: (code) => applyActionCode(auth, code),
   signInWithEmailLink: (email, url) => signInWithEmailLink(auth, email, url),
   updatePassword: (user, newPassword) => updatePassword(asUser(user), newPassword),
-  createVerifier: (container) => new RecaptchaVerifier(auth, container, { size: "invisible" }),
+  createVerifier: (container, onExpired) =>
+    new RecaptchaVerifier(auth, container, { size: "invisible", ...(onExpired ? { "expired-callback": onExpired } : {}) }),
   linkWithPhoneNumber: (user, phoneNumber, verifier) => linkWithPhoneNumber(asUser(user), phoneNumber, asVerifier(verifier)),
   verifyPhoneNumber: (phoneNumber, verifier) => new PhoneAuthProvider(auth).verifyPhoneNumber(phoneNumber, asVerifier(verifier)),
   async replacePhoneNumber(user, verificationId, code) {

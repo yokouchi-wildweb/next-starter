@@ -63,6 +63,8 @@ export type PhoneLinkInput = {
   phoneNumber: string;
   mode: "add" | "replace";
   challengeContainer: string | HTMLElement;
+  /** 人の確認(reCAPTCHA 等)の有効期限が切れた時に呼ぶ(任意)。呼ばれたら確認のコードを送り直す */
+  onChallengeExpired?: () => void;
 };
 
 /** 確認のコードを送った後の続き。confirm でコードを照らして結ぶ。clear で人の確認の部品を片づける(何度呼んでもよい) */

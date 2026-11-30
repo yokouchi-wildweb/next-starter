@@ -4,18 +4,9 @@
 
 import { isDevelopment } from "@/lib/appEnv";
 import { useState, useCallback, useRef } from "react";
-import {
-  RecaptchaVerifier,
-  linkWithPhoneNumber,
-  PhoneAuthProvider,
-  linkWithCredential,
-  unlink,
-  onAuthStateChanged,
-  type ConfirmationResult,
-  type User,
-} from "firebase/auth";
-import { auth } from "@/lib/firebase/client";
+import type { AuthClientSession, PhoneLinkChallenge } from "@/lib/authBackend/client";
 import { getFirebasePhoneAuthErrorMessage } from "@/lib/firebase";
+import { getAuthClientOperations, providerErrorCode } from "@/domains/core/auth/services/client/authClientPort";
 import {
   checkPhoneAvailability,
   verifyPhone,
@@ -57,8 +48,8 @@ export type UsePhoneVerificationReturn = PhoneVerificationState & {
 
 const RECAPTCHA_CONTAINER_ID = PHONE_VERIFICATION_RECAPTCHA_CONTAINER_ID;
 
-// Firebase Auth準備完了のタイムアウト（ミリ秒）
-const FIREBASE_AUTH_READY_TIMEOUT = 5000;
+// 認証の口のログインの準備完了のタイムアウト（ミリ秒）
+const AUTH_READY_TIMEOUT = 5000;
 
 // デバッグ用ログ関数（開発環境のみ出力）
 // uid / email / 電話番号 / verificationId などの個人情報・認証情報は渡さないこと
@@ -69,46 +60,66 @@ const debugLog = (message: string, data?: unknown) => {
   }
 };
 
-/**
- * Firebase Authが準備完了するまで待機し、現在のユーザーを返す
- * サインアップ直後など、useFirebaseAuthSyncの同期完了前に呼び出された場合に対応
- */
-const waitForFirebaseAuth = (): Promise<User> => {
-  return new Promise((resolve, reject) => {
-    // すでにユーザーが存在する場合は即座に返す
-    if (auth.currentUser) {
-      debugLog("Firebase Auth already has currentUser");
-      resolve(auth.currentUser);
-      return;
-    }
+/** 画面に出す文言: 提供元の誤りの名前(口の誤りは cause に持つ)で電話認証の文言の表を引く */
+const phoneAuthErrorMessage = (error: unknown, fallbackMessage: string) =>
+  getFirebasePhoneAuthErrorMessage({ code: providerErrorCode(error) ?? undefined }, fallbackMessage);
 
-    debugLog("Waiting for Firebase Auth to be ready...");
+/**
+ * 認証の口のログインが準備完了するまで待機し、現在のセッションを返す
+ * サインアップ直後など、useFirebaseAuthSyncの同期完了前に呼び出された場合に対応
+ * (observeSession は今の状態ですぐ 1 回呼ばれる。ログイン済みならそこで返る)
+ */
+const waitForSession = (): Promise<AuthClientSession> => {
+  return new Promise((resolve, reject) => {
+    debugLog("Waiting for auth session to be ready...");
+    let settled = false;
+    let unsubscribe: (() => void) | null = null;
+    const finish = () => {
+      settled = true;
+      clearTimeout(timeoutId);
+      unsubscribe?.();
+    };
 
     const timeoutId = setTimeout(() => {
-      unsubscribe();
+      if (settled) return;
+      finish();
       reject(new Error("認証の準備がタイムアウトしました。ページを再読み込みしてください。"));
-    }, FIREBASE_AUTH_READY_TIMEOUT);
+    }, AUTH_READY_TIMEOUT);
 
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        clearTimeout(timeoutId);
-        unsubscribe();
-        debugLog("Firebase Auth is ready");
-        resolve(user);
-      }
-    });
+    try {
+      unsubscribe = getAuthClientOperations().observeSession((session) => {
+        if (session && !settled) {
+          finish();
+          debugLog("Auth session is ready");
+          resolve(session);
+        }
+      });
+      // すぐ呼ばれて済んでいたら、ここで聞くのをやめる
+      if (settled) unsubscribe();
+    } catch (error) {
+      finish();
+      reject(error);
+    }
   });
+};
+
+/** ログイン中か(認証の口のトークンが得られるか)。得られなければ「ログインが必要です」 */
+const assertSignedIn = async () => {
+  const idToken = await getAuthClientOperations().getIdToken();
+  if (idToken === null) {
+    throw new Error("ログインが必要です");
+  }
 };
 
 /**
  * 電話番号認証フローを管理するフック（ハイブリッド方式）
  *
  * このフックは以下の2つの処理を行います：
- * 1. Firebase側: 既存ユーザーに電話番号プロバイダをリンク（MFA対応可能）
+ * 1. 認証の口(提供元)の側: 既存ユーザーに電話番号をリンク（Firebase では電話番号プロバイダ、MFA対応可能）
  * 2. 自前DB側: phoneNumber, phoneVerifiedAtを保存（ビジネスロジック用）
  *
  * 前提条件:
- * - ユーザーがFirebase Authでログイン済みであること
+ * - ユーザーが認証の口(提供元)でログイン済みであること
  * - 電話番号が他のユーザーに使用されていないこと
  *
  * 使用例:
@@ -135,47 +146,41 @@ export function usePhoneVerification(
   const [error, setError] = useState<Error | null>(null);
   const [phoneVerifiedAt, setPhoneVerifiedAt] = useState<Date | null>(null);
 
-  const confirmationResultRef = useRef<ConfirmationResult | null>(null);
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  // 変更モード用: verificationIdを保持
-  const verificationIdRef = useRef<string | null>(null);
+  // 確認のコードを送った後の続き(confirm でコードを照らして結ぶ。clear で人の確認(reCAPTCHA)の部品を片づける)
+  const challengeRef = useRef<PhoneLinkChallenge | null>(null);
 
-  // RecaptchaVerifierの初期化
-  const initRecaptchaVerifier = useCallback(() => {
-    debugLog("initRecaptchaVerifier called");
-
-    if (recaptchaVerifierRef.current) {
-      debugLog("RecaptchaVerifier already exists, reusing");
-      return recaptchaVerifierRef.current;
+  // 今の続きを片づける(人の確認の部品も)
+  const clearChallenge = useCallback(() => {
+    const challenge = challengeRef.current;
+    if (challenge) {
+      debugLog("Clearing phone link challenge");
+      challenge.clear();
+      challengeRef.current = null;
     }
-
-    const container = document.getElementById(RECAPTCHA_CONTAINER_ID);
-    debugLog("reCAPTCHA container element", {
-      containerId: RECAPTCHA_CONTAINER_ID,
-      exists: !!container,
-      innerHTML: container?.innerHTML
-    });
-
-    debugLog("Creating new RecaptchaVerifier", {
-      authApp: auth.app.name,
-      authConfig: auth.config
-    });
-
-    const verifier = new RecaptchaVerifier(auth, RECAPTCHA_CONTAINER_ID, {
-      size: "invisible",
-      callback: () => {
-        debugLog("reCAPTCHA callback: verification SUCCESS");
-      },
-      "expired-callback": () => {
-        debugLog("reCAPTCHA callback: EXPIRED");
-        setError(new Error("reCAPTCHAの有効期限が切れました。再度お試しください。"));
-      },
-    });
-
-    debugLog("RecaptchaVerifier created successfully");
-    recaptchaVerifierRef.current = verifier;
-    return verifier;
   }, []);
+
+  // 確認のコードを送る(登録 = add、変更 = replace。人の確認は RECAPTCHA_CONTAINER_ID の要素に置く)
+  const startChallenge = useCallback(
+    async (e164PhoneNumber: string) => {
+      const container = document.getElementById(RECAPTCHA_CONTAINER_ID);
+      debugLog("reCAPTCHA container element", {
+        containerId: RECAPTCHA_CONTAINER_ID,
+        exists: !!container,
+      });
+      debugLog(`Calling linkPhoneNumber (${mode} mode)...`);
+      challengeRef.current = await getAuthClientOperations().linkPhoneNumber({
+        phoneNumber: e164PhoneNumber,
+        mode: mode === "change" ? "replace" : "add",
+        challengeContainer: RECAPTCHA_CONTAINER_ID,
+        onChallengeExpired: () => {
+          debugLog("reCAPTCHA callback: EXPIRED");
+          setError(new Error("reCAPTCHAの有効期限が切れました。再度お試しください。"));
+        },
+      });
+      debugLog("linkPhoneNumber SUCCESS");
+    },
+    [mode],
+  );
 
   // OTP送信
   const sendOtp = useCallback(async () => {
@@ -184,23 +189,22 @@ export function usePhoneVerification(
     setError(null);
 
     try {
-      // Firebase Authが準備完了するまで待機してユーザーを取得
+      // 認証の口のログインが準備完了するまで待機してセッションを取得
       // サインアップ直後など、useFirebaseAuthSyncの同期完了前でも対応可能
-      let currentUser: User;
+      let session: AuthClientSession;
       try {
-        currentUser = await waitForFirebaseAuth();
+        session = await waitForSession();
       } catch (authError) {
-        debugLog("waitForFirebaseAuth failed", {
+        debugLog("waitForSession failed", {
           errorMessage: authError instanceof Error ? authError.message : String(authError),
         });
         throw authError;
       }
 
-      debugLog("currentUser check", {
-        exists: !!currentUser,
-        hasEmail: !!currentUser?.email,
-        hasPhoneNumber: !!currentUser?.phoneNumber,
-        providerId: currentUser?.providerId,
+      debugLog("session check", {
+        exists: !!session,
+        hasEmail: !!session.email,
+        hasPhoneNumber: !!session.phoneNumber,
       });
 
       const e164PhoneNumber = formatToE164(phoneNumber);
@@ -217,18 +221,11 @@ export function usePhoneVerification(
         throw new Error("この電話番号は既に使用されています");
       }
 
-      // RecaptchaVerifierを初期化
-      debugLog("Initializing RecaptchaVerifier...");
-      const verifier = initRecaptchaVerifier();
-      debugLog("RecaptchaVerifier ready", { verifierType: verifier.type });
-
       // ユーザー情報を最新化してからIDトークンをリフレッシュ
       debugLog("Reloading user and refreshing ID token...");
       try {
-        // サインアップ直後など、Firebase Authの状態が完全に同期されていない場合に対応
-        await currentUser.reload();
-        debugLog("User reloaded successfully");
-        await currentUser.getIdToken(true);
+        // サインアップ直後など、提供元の状態が完全に同期されていない場合に対応
+        await getAuthClientOperations().getIdToken({ refresh: true });
         debugLog("ID token refreshed successfully");
       } catch (tokenError) {
         debugLog("User reload or ID token refresh failed", {
@@ -238,36 +235,9 @@ export function usePhoneVerification(
         throw new Error("認証セッションが無効です。再ログインしてください。");
       }
 
-      if (mode === "change") {
-        // 変更モード: PhoneAuthProvider.verifyPhoneNumberを使用
-        // OTP検証後にunlink→linkWithCredentialを行う
-        debugLog("Calling PhoneAuthProvider.verifyPhoneNumber (change mode)...");
-
-        const provider = new PhoneAuthProvider(auth);
-        const verificationId = await provider.verifyPhoneNumber(
-          e164PhoneNumber,
-          verifier
-        );
-
-        debugLog("verifyPhoneNumber SUCCESS");
-
-        verificationIdRef.current = verificationId;
-        confirmationResultRef.current = null;
-      } else {
-        // 登録モード: linkWithPhoneNumberを使用
-        debugLog("Calling linkWithPhoneNumber (register mode)...");
-
-        const confirmationResult = await linkWithPhoneNumber(
-          currentUser,
-          e164PhoneNumber,
-          verifier
-        );
-
-        debugLog("linkWithPhoneNumber SUCCESS");
-
-        confirmationResultRef.current = confirmationResult;
-        verificationIdRef.current = null;
-      }
+      // 確認のコードを送る(変更モードは OTP 検証で今の番号を外して付け替える)
+      clearChallenge();
+      await startChallenge(e164PhoneNumber);
 
       setPhoneNumber(e164PhoneNumber);
       setStep("otp");
@@ -288,100 +258,52 @@ export function usePhoneVerification(
         // 自前のバリデーションエラーはそのまま
         errorMessage = errMessage;
       } else {
-        errorMessage = getFirebasePhoneAuthErrorMessage(err, "SMS送信に失敗しました。しばらく経ってからお試しください。");
+        errorMessage = phoneAuthErrorMessage(err, "SMS送信に失敗しました。しばらく経ってからお試しください。");
       }
 
       const error = new Error(errorMessage);
       setError(error);
 
-      // RecaptchaVerifierをリセット
-      const verifier = recaptchaVerifierRef.current;
-      if (verifier) {
-        debugLog("Clearing RecaptchaVerifier after error");
-        verifier.clear();
-        recaptchaVerifierRef.current = null;
-      }
+      // 人の確認の部品をリセット
+      clearChallenge();
 
       throw error;
     } finally {
       setIsLoading(false);
     }
-  }, [phoneNumber, mode, initRecaptchaVerifier]);
+  }, [phoneNumber, mode, clearChallenge, startChallenge]);
 
   // OTP検証
   const verifyOtp = useCallback(async (otpCode: string) => {
-    debugLog("verifyOtp called", { mode, hasConfirmationResult: !!confirmationResultRef.current, hasVerificationId: !!verificationIdRef.current });
+    debugLog("verifyOtp called", { mode, hasChallenge: !!challengeRef.current });
 
     setIsLoading(true);
     setError(null);
 
     try {
-      const currentUser = auth.currentUser;
-      if (!currentUser) {
-        throw new Error("ログインが必要です");
+      await assertSignedIn();
+
+      const challenge = challengeRef.current;
+      if (!challenge) {
+        throw new Error("先にSMSを送信してください");
       }
 
-      if (mode === "change") {
-        // 変更モード: verificationIdを使用してcredentialを作成
-        if (!verificationIdRef.current) {
-          throw new Error("先にSMSを送信してください");
-        }
-
-        debugLog("Creating PhoneAuthCredential (change mode)...");
-        const credential = PhoneAuthProvider.credential(
-          verificationIdRef.current,
-          otpCode
-        );
-
-        // 既存の電話番号プロバイダをアンリンク
-        debugLog("Unlinking existing phone provider...");
-        try {
-          await unlink(currentUser, PhoneAuthProvider.PROVIDER_ID);
-          debugLog("Unlink SUCCESS");
-        } catch (unlinkError) {
-          // 電話番号が紐づいていない場合はスキップ
-          debugLog("Unlink skipped or failed (may not have phone linked)", {
-            errorCode: (unlinkError as { code?: string })?.code,
-          });
-        }
-
-        // 新しい電話番号をリンク
-        debugLog("Linking new phone credential...");
-        const userCredential = await linkWithCredential(currentUser, credential);
-        debugLog("linkWithCredential SUCCESS");
-
-        // IDトークンを取得
-        const idToken = await userCredential.user.getIdToken();
-
-        // サーバーに検証完了を通知してDBを更新
-        const result = await verifyPhone({
-          phoneNumber,
-          idToken,
-        });
-
-        setPhoneVerifiedAt(new Date(result.phoneVerifiedAt));
-        setStep("complete");
-      } else {
-        // 登録モード: confirmationResultを使用
-        if (!confirmationResultRef.current) {
-          throw new Error("先にSMSを送信してください");
-        }
-
-        debugLog("Confirming OTP (register mode)...");
-        const userCredential = await confirmationResultRef.current.confirm(otpCode);
-
-        // IDトークンを取得
-        const idToken = await userCredential.user.getIdToken();
-
-        // サーバーに検証完了を通知してDBを更新
-        const result = await verifyPhone({
-          phoneNumber,
-          idToken,
-        });
-
-        setPhoneVerifiedAt(new Date(result.phoneVerifiedAt));
-        setStep("complete");
+      // コードを照らして電話番号をリンク(変更モードは今の番号を外してから付け替える)し、IDトークンを受け取る
+      debugLog(`Confirming OTP (${mode} mode)...`);
+      const { idToken } = await challenge.confirm(otpCode);
+      debugLog("confirm SUCCESS");
+      if (idToken === null) {
+        throw new Error("認証セッションが無効です。再ログインしてください。");
       }
+
+      // サーバーに検証完了を通知してDBを更新
+      const result = await verifyPhone({
+        phoneNumber,
+        idToken,
+      });
+
+      setPhoneVerifiedAt(new Date(result.phoneVerifiedAt));
+      setStep("complete");
     } catch (err) {
       debugLog("verifyOtp ERROR", {
         errorName: err instanceof Error ? err.name : "Unknown",
@@ -389,7 +311,7 @@ export function usePhoneVerification(
         errorCode: (err as { code?: string })?.code,
       });
 
-      const errorMessage = getFirebasePhoneAuthErrorMessage(err, "認証コードの検証に失敗しました。");
+      const errorMessage = phoneAuthErrorMessage(err, "認証コードの検証に失敗しました。");
       const error = new Error(errorMessage);
       setError(error);
       throw error;
@@ -402,71 +324,37 @@ export function usePhoneVerification(
   const resendOtp = useCallback(async () => {
     debugLog("resendOtp called", { mode });
 
-    // RecaptchaVerifierをリセットして再初期化
-    const existingVerifier = recaptchaVerifierRef.current;
-    if (existingVerifier) {
-      existingVerifier.clear();
-      recaptchaVerifierRef.current = null;
-    }
+    // 前の続き(人の確認の部品も)を片づけて送り直す
+    clearChallenge();
 
     setIsLoading(true);
     setError(null);
 
     try {
-      // ログイン中のユーザーを取得
-      const currentUser = auth.currentUser;
-      if (!currentUser) {
-        throw new Error("ログインが必要です");
-      }
+      // ログイン中かを確かめる
+      await assertSignedIn();
 
-      const verifier = initRecaptchaVerifier();
-
-      if (mode === "change") {
-        // 変更モード: PhoneAuthProvider.verifyPhoneNumberを使用
-        debugLog("Resending with PhoneAuthProvider.verifyPhoneNumber (change mode)...");
-        const provider = new PhoneAuthProvider(auth);
-        const verificationId = await provider.verifyPhoneNumber(
-          phoneNumber,
-          verifier
-        );
-
-        verificationIdRef.current = verificationId;
-        confirmationResultRef.current = null;
-      } else {
-        // 登録モード: linkWithPhoneNumberを使用
-        debugLog("Resending with linkWithPhoneNumber (register mode)...");
-        const confirmationResult = await linkWithPhoneNumber(
-          currentUser,
-          phoneNumber,
-          verifier
-        );
-
-        confirmationResultRef.current = confirmationResult;
-        verificationIdRef.current = null;
-      }
-
+      // 同じ番号でもう一度確認のコードを送る(再送 = 送る操作をもう一度)
+      debugLog(`Resending (${mode} mode)...`);
+      await startChallenge(phoneNumber);
     } catch (err) {
       debugLog("resendOtp ERROR", {
         errorMessage: err instanceof Error ? err.message : String(err),
         errorCode: (err as { code?: string })?.code,
       });
 
-      const errorMessage = getFirebasePhoneAuthErrorMessage(err, "SMS再送信に失敗しました。しばらく経ってからお試しください。");
+      const errorMessage = phoneAuthErrorMessage(err, "SMS再送信に失敗しました。しばらく経ってからお試しください。");
       const error = new Error(errorMessage);
       setError(error);
 
-      // RecaptchaVerifierをリセット
-      const verifier = recaptchaVerifierRef.current;
-      if (verifier) {
-        verifier.clear();
-        recaptchaVerifierRef.current = null;
-      }
+      // 人の確認の部品をリセット
+      clearChallenge();
 
       throw error;
     } finally {
       setIsLoading(false);
     }
-  }, [phoneNumber, mode, initRecaptchaVerifier]);
+  }, [phoneNumber, mode, clearChallenge, startChallenge]);
 
   // リセット
   const reset = useCallback(() => {
@@ -475,15 +363,8 @@ export function usePhoneVerification(
     setIsLoading(false);
     setError(null);
     setPhoneVerifiedAt(null);
-    confirmationResultRef.current = null;
-    verificationIdRef.current = null;
-
-    const verifierToReset = recaptchaVerifierRef.current;
-    if (verifierToReset) {
-      verifierToReset.clear();
-      recaptchaVerifierRef.current = null;
-    }
-  }, []);
+    clearChallenge();
+  }, [clearChallenge]);
 
   return {
     step,
