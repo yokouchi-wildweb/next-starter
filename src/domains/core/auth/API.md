@@ -36,6 +36,21 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - `BoundIdentity` = `{ user(秘匿カラム localPassword は null = createCrudService の行と同じ形), carried, trust: "verified" | "system" }`。establishSession はこれしか受けない(形を真似た物は 500)
 - `carried`(`SessionCarried`、照合の資格から作り手が作る: 手段は何を証したかを宣言する)= `{ authTime: 秒 | null, methods: ("pwd" | "link" | "sms" | "oauth" | "token")[], identity: { issuer, subject } | null }`。issuer = 検証したトークンの iss をそのまま(iss の無い手段は項目が宣言した固定の文字列、自前は `"local"`)、身元の証しの無い道は `identity: null`。分からない値は null / 空で書かない(強さ不明)。クレームと読み方は `README.md` Internals「セッションのクレーム」
 - 運ぶ値を読む: `getSessionCarried()`(`services/server/session/getSessionUser.ts`)= 検証したトークンの値、セッション無しは null、古いトークンは強さ不明
+- 状態を変えた後の出し直し: `refreshSessionForUser(cookies, user)`(`services/server/session/refreshSessionForUser.ts`)= 変えた後の DB の行を渡すだけ。セッションの利用者の組み立て(今の列の provider の 2 列を含む、K3 まで)と運ぶ値の写し(`getSessionCarried` ?? 強さ不明)は auth が持つ。復帰の route(`POST /api/account-lifecycle/reactivate`)が呼ぶ
+
+### 資格の要約(getCredentialSummary)
+
+画面がパスワードの項目や方法の出し分けを providerType で書かずに読む要約(D14・D15(a))。
+
+| 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
+|------|------|------|------|
+| `getCredentialSummary` | `@/domains/core/auth/services/server/credentialSummary` | `userId` → `{ hasPassword, methods: AuthMethod[], selfPasswordChange }` \| null | 居なければ null |
+| `GET /api/me/credentials` | `createMeRoute`（本人） | → 要約そのもの | 行が無ければ 404 |
+| `GET /api/admin/user/[userId]/credentials` | `createApiRoute`（`roleCategories: ["admin"]`） | → 要約そのもの | 居なければ 404 |
+
+- `hasPassword`: パスワードの資格を持つか(管理の認証のタブのパスワードの欄)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(マイページのパスワードの項目・変更の画面の入口)。`methods`: 使える方法(セッションのクレーム amr と同じ語)
+- 今の列からの読み替え(`summarizeCredentials`、K3 で身元と資格の表に替わる): `email` → `{ true, [pwd, link], true }`、`local` でハッシュあり → `{ true, [pwd], false }`・ハッシュなし(シミュレーターなど)→ `{ false, [], false }`、`custom` → `{ false, [token], false }`、ほかの提供元(google.com・line・oidc・saml …)→ `{ false, [oauth], false }`
+- ハッシュは読むだけで返さない。client の読み手は `useCredentialSummary` / `useAdminCredentialSummary`(画面の作業票で足す)
 
 ### 管理者によるパスワード設定
 
