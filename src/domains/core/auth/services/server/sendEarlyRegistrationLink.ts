@@ -1,8 +1,5 @@
 // src/domains/core/auth/services/server/sendEarlyRegistrationLink.ts
 
-import type { ActionCodeSettings } from "firebase-admin/auth";
-
-import { getServerAuth } from "@/lib/firebase/server";
 import { business } from "@/business";
 import { message as earlyRegistrationMessage } from "@/domains/core/auth/plugs/messages/earlyRegistration";
 import { sendMailMessage } from "@/domains/core/auth/services/server/sendMailMessage";
@@ -10,6 +7,8 @@ import { toDirectSignInLink } from "@/domains/core/auth/services/server/toDirect
 import { appendInviteLinkParam } from "@/domains/core/referral/lib/inviteLinkCookie";
 import { gate } from "@/featureGate";
 import { DomainError } from "@/lib/errors";
+
+import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
 
 export type SendEarlyRegistrationLinkParams = {
   /** 送信先メールアドレス */
@@ -25,7 +24,7 @@ export type SendEarlyRegistrationLinkParams = {
 };
 
 /**
- * Firebase Admin SDK で事前登録用サインインリンクを生成し、連絡 auth.earlyRegistration を送る口(messagingService.sendMessage)で送ります。
+ * 口 auth で事前登録用サインインリンクを生成し、連絡 auth.earlyRegistration を送る口(messagingService.sendMessage)で送ります。
  * 生成リンクは firebaseapp.com の中継ページを経由しないアプリ直リンクに
  * 組み直して送信します（toDirectSignInLink 参照）。
  */
@@ -34,7 +33,6 @@ export async function sendEarlyRegistrationLink({
   origin,
   inviteCode,
 }: SendEarlyRegistrationLinkParams): Promise<void> {
-  const auth = getServerAuth();
   const baseUrl = `${origin.replace(/\/$/, "")}/signup/verify`;
   let continueUrl = `${baseUrl}?email=${encodeURIComponent(email)}`;
   // 紹介の機能が閉じていれば招待のパラメータを付けない(呼び手の route も空にして渡すが、呼び手が増えても漏らさない)
@@ -42,19 +40,12 @@ export async function sendEarlyRegistrationLink({
     continueUrl = appendInviteLinkParam(continueUrl, inviteCode);
   }
 
-  const actionCodeSettings: ActionCodeSettings = {
-    url: continueUrl,
-    handleCodeInApp: true,
-  };
-
   let firebaseGeneratedUrl: string;
 
   try {
-    firebaseGeneratedUrl = await auth.generateSignInWithEmailLink(
-      email,
-      actionCodeSettings,
-    );
+    firebaseGeneratedUrl = await getAuthOperations().createEmailLink({ kind: "signIn", email, continueUrl });
   } catch (error) {
+    rethrowIfNotConfigured(error);
     const reason = error instanceof Error ? error.message : String(error);
     throw new DomainError(
       `サインインリンクの生成に失敗しました: ${reason}`,

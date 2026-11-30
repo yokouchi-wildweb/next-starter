@@ -17,7 +17,7 @@ import { registerFromAuth } from "@/domains/core/user/services/server/registrati
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import { DomainError } from "@/lib/errors";
-import { getServerAuth } from "@/lib/firebase/server";
+import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 import { gate } from "@/featureGate";
 import { couponService } from "@/domains/core/coupon/services/server/couponService";
@@ -25,6 +25,7 @@ import type { RegistrationInviteCodeResult } from "@/domains/core/auth/entities/
 import { INVITE_CODE_REDEEM_SCOPE } from "@/domains/core/referral/constants/inviteCodeScope";
 import { recordSignupAcquisition } from "@/domains/core/userAcquisition/services/server";
 import { messagingService } from "@/domains/core/messaging/services/server";
+import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
 import { recordSignupMarketingConsent } from "./marketingConsent";
 import { runPostRegistrationMilestones } from "./postRegistrationMilestones";
 import { recordSignupFailure } from "./signupAudit";
@@ -105,22 +106,23 @@ export async function register(
     throw await fail("role_disabled", error);
   }
 
-  const auth = getServerAuth();
+  const auth = getAuthOperations();
 
-  let decodedToken;
+  let decodedToken: VerifiedCredential;
   try {
-    // checkRevoked=true: 失効済み（revokeRefreshTokens 後）・無効化されたユーザーのトークンも拒否する。
-    decodedToken = await auth.verifyIdToken(idToken, true);
+    // 口 auth で検証する(失効済み・無効化されたアカウントのトークンも拒む)。
+    decodedToken = await auth.verifyCredential({ kind: "idToken", token: idToken });
   } catch (error) {
+    rethrowIfNotConfigured(error);
     console.error("Failed to verify ID token in register", error);
     throw await fail("token_invalid", new DomainError("認証情報の検証に失敗しました", { status: 401 }));
   }
 
-  if (!decodedToken?.uid) {
+  if (!decodedToken.accountId) {
     throw await fail("provider_uid_missing", new DomainError("プロバイダー UID を特定できませんでした", { status: 400 }));
   }
 
-  if (decodedToken.uid !== providerUid) {
+  if (decodedToken.accountId !== providerUid) {
     throw await fail("credential_mismatch", new DomainError("認証情報が一致しません", { status: 400 }));
   }
 
@@ -148,7 +150,7 @@ export async function register(
   // 全セッション失効の境目より前に認証した Firebase のセッションからは登録もセッションも進めない
   // (パスワードの書き換えより前。Firebase の取り消しが失敗していても止める。./session/invalidationBoundary.ts)
   try {
-    assertAuthenticatedAfterInvalidation(decodedToken, existingUser);
+    assertAuthenticatedAfterInvalidation({ auth_time: decodedToken.authTime ?? undefined }, existingUser);
   } catch (error) {
     throw await fail("session_invalidated", error, existingUser);
   }
@@ -163,9 +165,10 @@ export async function register(
     }
 
     try {
-      await auth.updateUser(providerUid, { password });
+      await auth.updateAccount(providerUid, { password });
     } catch (error) {
-      console.error("Failed to update Firebase password in register", error);
+      rethrowIfNotConfigured(error);
+      console.error("Failed to update the provider password in register", error);
       throw await fail("password_set_failed", new DomainError("パスワードの設定に失敗しました", { status: 500 }), existingUser);
     }
   }

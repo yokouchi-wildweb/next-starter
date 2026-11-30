@@ -1,10 +1,13 @@
 // src/domains/core/auth/services/server/verifyIdTokenRevoked.test.ts
 //
 // Firebase ID トークンの検証が失効を確かめることの検査（Firebase 不要）。
-// 1. src の verifyIdToken 呼び出しはすべて checkRevoked=true を渡す（呼び出しが増えても漏れない）
-// 2. 失効したトークン（Admin SDK が auth/id-token-revoked を投げる）は既存の 401 の経路で拒否される
+// 1. src の verifyIdToken 呼び出しはすべて checkRevoked=true を渡す（呼び出しが増えても漏れない。
+//    auth のサービスは口 auth を通すので、呼び出しは lib/authBackend の firebase の操作と verifyPhoneOtp に残る）
+// 2. 失効したトークンは既存の 401 の経路で拒否される
+//    - preRegister: 口 auth(差し替え口の偽物)が AuthCredentialRejectedError を投げる
+//    - verifyPhoneOtp: Admin SDK(偽物)が auth/id-token-revoked を投げる
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
-import { before, beforeEach, mock, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -12,6 +15,7 @@ import path from "node:path";
 import { DomainError } from "@/lib/errors";
 
 const calls: unknown[][] = [];
+const portCalls: unknown[] = [];
 let revoked = false;
 
 mock.module("@/lib/firebase/server", {
@@ -43,11 +47,29 @@ let preRegister: typeof import("./preRegistration").preRegister;
 let verifyPhoneOtp: typeof import("@/domains/core/phoneVerification/services/server/verifyPhoneOtp").verifyPhoneOtp;
 before(async () => {
   ({ preRegister } = await import("./preRegistration"));
+  const { setAuthAdapterOverride, AuthCredentialRejectedError } = await import("@/lib/authBackend/server");
+  setAuthAdapterOverride({
+    isConfigured: () => ({ configured: true }),
+    bind: () =>
+      ({
+        verifyCredential: async (credential: { kind: string; token?: string }) => {
+          portCalls.push(credential);
+          if (revoked) throw new AuthCredentialRejectedError();
+          return { accountId: "provider-uid", email: null, phoneNumber: null, authTime: null };
+        },
+      }) as unknown as import("@/lib/authBackend/server").AuthOperations,
+  });
   ({ verifyPhoneOtp } = await import("@/domains/core/phoneVerification/services/server/verifyPhoneOtp"));
+});
+
+after(async () => {
+  const { setAuthAdapterOverride } = await import("@/lib/authBackend/server");
+  setAuthAdapterOverride(null);
 });
 
 beforeEach(() => {
   calls.length = 0;
+  portCalls.length = 0;
   revoked = false;
   mock.method(console, "error", () => {});
 });
@@ -63,10 +85,11 @@ async function assertRejected401(run: () => Promise<unknown>) {
   });
 }
 
-test("preRegister は checkRevoked=true で検証し、失効したトークンを 401 で拒否する", async () => {
+test("preRegister は口 auth で idToken を検証し、失効したトークンを 401 で拒否する", async () => {
   revoked = true;
   await assertRejected401(() => preRegister(preRegisterInput));
-  assert.deepEqual(calls, [["token", true]]);
+  assert.deepEqual(portCalls, [{ kind: "idToken", token: "token" }]);
+  assert.deepEqual(calls, []);
 });
 
 test("verifyPhoneOtp は checkRevoked=true で検証し、失効したトークンを 401 で拒否する", async () => {
@@ -102,6 +125,6 @@ test("src の Firebase Admin の verifyIdToken 呼び出しはすべて checkRev
       if (!/,\s*true\s*$/.test(match[1])) missing.push(where);
     }
   }
-  assert.ok(found.length >= 4, `呼び出しが見つからない（検査の正規表現が古い可能性）: ${found.join(", ")}`);
+  assert.ok(found.length >= 2, `呼び出しが見つからない（検査の正規表現が古い可能性）: ${found.join(", ")}`);
   assert.deepEqual(missing, []);
 });
