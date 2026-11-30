@@ -21,8 +21,6 @@ export type CreateDemoUserInput = {
 };
 
 export type UpdateUserInput = Partial<Omit<UserOptionalFields, "localPassword">> & {
-  localPassword?: string | null;
-  newPassword?: string | null;
   profileData?: Record<string, unknown>;
   user_tag_ids?: string[];
 };

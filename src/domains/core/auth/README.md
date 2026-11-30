@@ -104,6 +104,7 @@ return response;
 - 利用者が替わる所(ログアウト・ログインの成功・登録の完了・外部ログインの登録済みのログイン・デモのログイン)の移りはページの読み直し(`reloadTo`、`@/lib/url`。D139): SWR・隠れた画面・全体の store・上書きを 1 回で捨て、前の人の値を残さない。client の遷移(router)では残る。`useLogout` の `skipRedirect` を使う呼び手は自分で読み直す
   - 移る前のトーストは読み直しで消える: ログインの後の知らせは session を作る要求に名前(`announce`、`constants/loginAnnouncement.ts`)を送り、route が `src/lib/toast` の redirect の cookie を積んで読み直しの後に出す(上流: 外部ログインの登録済みの `alreadyRegistered`)
 - パスワード再設定メール: `useForgotPassword` → `services/client/forgotPassword.ts`(`sendPasswordResetEmail`)→ `POST /api/auth/forgot-password`
+- 管理者による利用者のパスワード設定: `useSetAccountPassword` → `services/client/setAccountPassword.ts` → `POST /api/admin/user/[userId]/password`(サーバーは `services/server/setAccountPassword.ts`: 保存先の振り分けとセッション失効)。user の更新(`update`)はパスワードを受けない
 - 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの手段 `ThirdPartySignupOptions` + 新規登録へのリンク。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
 - 管理者ログイン: `AdminLogin` + `useAdminLogin` → `POST /api/auth/local/login`(`ownPasswordRoleCategories` の区分のみ、既定 admin、失敗は `loginAudit` で記録・ロックアウト判定)
 - 登録まわりの失敗の記録: メールリンク・先行登録リンク・本登録・パスワード再設定の失敗は `signupAudit.recordSignupFailure` が理由つきで audit_logs に残す(`auth.signup.failed` / `auth.password_reset.failed`、流れと理由 = `constants/signupFailure.ts`、`loginAudit` と同じ形・個人情報の方針・保持 90 日・bestEffort)。黙った止め(使い捨てメール・Hide My Email)も記録し、利用者への答えは変えない
