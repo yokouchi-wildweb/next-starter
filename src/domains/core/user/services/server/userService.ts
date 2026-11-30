@@ -8,6 +8,8 @@ import { findByProvider } from "./finders/findByProvider";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { localCredentials } from "./localCredentials";
 import { withdrawUser } from "./withdrawUser";
+import { pauseUser, reactivateUser } from "./pauseResume";
+import { invalidateSessionBoundary } from "./sessionBoundary";
 import {
   createAdmin,
   createGeneralUser,
@@ -97,6 +99,11 @@ export const userService = {
   seedCreate,
   // 退会済みにして後片付けまで(本人の退会・管理のソフトデリート。呼び手の節目の TX で)
   withdrawUser,
+  // 休会 / 復帰の状態を書く(accountLifecycle。判定と監査は呼び手、tx は省略可)
+  pauseUser,
+  reactivateUser,
+  // セッション失効の境界時刻を書く(auth の invalidateSessionsForUser。提供元の失効と監査は auth)
+  invalidateSessionBoundary,
   // registration (auth)
   registerFromAuth,
   preRegisterFromAuth,

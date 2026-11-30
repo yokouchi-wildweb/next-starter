@@ -47,7 +47,7 @@ export const UserCoreSchema = z.object({
   failedLoginCount: z.number().int().nonnegative().default(0),
   lockedUntil: z.coerce.date().nullish(),
   lastFailedLoginAt: z.coerce.date().nullish(),
-  // セッション失効境界時刻。invalidateSessionsForUser 経由でのみ更新される。
+  // セッション失効境界時刻。user の invalidateSessionBoundary(auth の invalidateSessionsForUser が呼ぶ)だけが書く。
   sessionsInvalidatedAt: z.coerce.date().nullish(),
   user_tag_ids: z.array(z.string()).optional(),
 });
@@ -65,12 +65,12 @@ export const UserOptionalSchema = UserCoreSchema.partial().extend({
  * avatarUrl: 管理者が自分のアバターを /api/me/profile で変える経路にも使われるため含める
  * （update ラッパーは操作者が admin ならこのスキーマを使う）。書けるのは storage binding が通す
  * 「操作者本人が上げた未紐付けの ref」か同じ値・null だけで、他人の画像は 400 になる。
+ * status は含めない: 状態は changeStatus など状態の履歴(節目 statusChanged)を書くサービスだけが書く(update は status を 400 で拒む)。
  */
 export const UserUpdateByAdminSchema = UserOptionalSchema.pick({
   name: true,
   email: true,
   localPassword: true,
-  status: true,
   role: true,
   isDemo: true,
   phoneNumber: true,

@@ -4,7 +4,7 @@ import type { User } from "@/domains/core/user/entities";
 import type { UserStatus } from "@/domains/core/user/types";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { invalidateSessionsForUser } from "@/domains/core/auth/services/server/sessionInvalidation";
-import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
+import { writeStatusTransition } from "@/domains/core/user/services/server/statusTransition";
 import type { DbTransaction } from "@/lib/crud/server";
 import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { DomainError } from "@/lib/errors";
@@ -45,22 +45,18 @@ export async function changeStatus(input: ChangeStatusInput, tx?: DbTransaction)
   // ロックアウト関連カウンタを同時リセットし、再ログイン可能な状態に戻す。
   const isAdminUnlock = beforeStatus === "security_locked" && newStatus !== "security_locked";
 
-  const updatePayload: Partial<User> = { status: newStatus };
-  if (isAdminUnlock) {
-    updatePayload.failedLoginCount = 0;
-    updatePayload.lockedUntil = null;
-    updatePayload.lastFailedLoginAt = null;
-  }
+  const unlockColumns: Partial<User> | undefined = isAdminUnlock
+    ? { failedLoginCount: 0, lockedUntil: null, lastFailedLoginAt: null }
+    : undefined;
 
   // 節目の TX(tx を渡すなら、その一番外は withUserLifecycleTransaction で開いてあること)
   const updatedUser = await withUserLifecycleTransaction(tx, async (trx) => {
-    const updated = await userBase.update(userId, updatePayload, trx);
-
-    await recordStatusTransition({
+    const updated = await writeStatusTransition({
       userId,
       fromStatus: beforeStatus,
       toStatus: newStatus,
       trigger: "admin_change_status",
+      columns: unlockColumns,
       tx: trx,
     });
 

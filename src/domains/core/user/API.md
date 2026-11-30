@@ -16,6 +16,11 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 - 秘匿カラム（localPassword）: `entities/drizzle.ts` の `defineHiddenColumns(UserTable, ["localPassword"])` 宣言により、`userService`（createCrudService）の全戻り値・他ドメインの `withRelations` 展開で 常に null 化 され、API レスポンスに乗ることはない。サーバー内部でハッシュを読む正規経路は `services/server/finders/findByIdWithSecrets.ts`（ID 指定・削除済み含む）・`findByLocalEmail.ts`（ローカルログイン用）と、口 auth の local の store 用の `finders/findLocalCredential.ts`（`userService.localCredentials` の読み: local の行をメール・provider_uid で読む。書きは `localCredentials.ts` が資格の欄だけ。呼び手の TX を受け、ハッシュをスキーマを通さずそのまま書く。読み手は auth の credentialStore だけ）のみ。仕組みの詳細は `src/lib/crud/README.md` の hiddenColumns 節を参照。
 
 - 更新の入口: `userService.update(id, data)` = 認可済みの呼び手用（汎用 API は管理者限定、サーバー内の処理。管理者のスキーマで検証し、セッションは読まない）。`userService.updateSelf(actor, data)` = 本人用（`actor` は route の `ctx.user`。本人のスキーマ、非管理者のローカル認証は 400）。
+  - どちらも status は書かない: data に `status` があると 400（状態は `changeStatus` / `withdrawUser` / `pauseUser` / `reactivateUser`。README「他のドメインから users を書く」）。
+
+- 状態とセッションの境界の入口（他のドメイン用。シグネチャ）:
+  - `pauseUser({ userId, fromStatus, tx? }) → User` / `reactivateUser({ userId, fromStatus, tx? }) → User`: 状態と遷移の履歴を節目の TX で書く（tx 省略 = ここで開く）
+  - `invalidateSessionBoundary(userId, tx?) → Date`: `sessions_invalidated_at` と `updated_at` を今にする
 
 - 検証の失敗: スキーマが書いた文はそのまま返し、Zod の既定の文（"Invalid url" など）は `src/domains/core/user/config.ts の updateValidation` の固定文に置き換える。失敗した項目の path と code だけを server にログ（値は出さない）。
 
@@ -76,7 +81,7 @@ pending, active, inactive, suspended, banned, security_locked, withdrawn
 |---------|------|
 | `UserCoreSchema` | 全フィールドの基本スキーマ |
 | `UserOptionalSchema` | 更新用（フィールドをオプショナル化） |
-| `UserUpdateByAdminSchema` | 管理者による更新用 |
+| `UserUpdateByAdminSchema` | 管理者による更新用（status は含まない） |
 | `UserSelfUpdateSchema` | ユーザー自身による更新用 |
 
 ### 表示名のスキーマ
