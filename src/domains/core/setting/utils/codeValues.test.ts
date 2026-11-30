@@ -13,11 +13,14 @@ import { fields } from "../definitions";
 import { createReadMemo } from "../services/server/readMemo";
 import { assertNotCodeValues } from "../services/server/save";
 import { resolveCodeValues } from "./codeValues";
-import { isMaintenanceWindowActive } from "./maintenanceWindow";
+import { activeMaintenanceLevel } from "./maintenanceWindow";
 
 test("codeValues: キーの定義で検証し、書かない部分はキーの既定値、日時の文字列は Date", () => {
   const values = resolveCodeValues({ maintenance: { enabled: true, endAt: "2026-12-01T04:00:00+09:00" } }, fields);
-  assert.deepEqual(values.maintenance, { enabled: true, startAt: null, endAt: new Date("2026-11-30T19:00:00Z") });
+  assert.deepEqual(values.maintenance, { enabled: true, startAt: null, endAt: new Date("2026-11-30T19:00:00Z"), level: "normal" });
+  // 段は書けば検証して持つ(strict は切り替えの命令・codeValues だけが立てる)
+  assert.equal(resolveCodeValues({ maintenance: { enabled: true, level: "strict" } }, fields).maintenance?.level, "strict");
+  assert.throws(() => resolveCodeValues({ maintenance: { enabled: true, level: "hard" } }, fields), /"maintenance"/);
   assert.deepEqual(resolveCodeValues({}, fields), {});
   assert.ok(Object.isFrozen(values));
 });
@@ -37,14 +40,17 @@ test("保存: コードで持つキーを送ったら 409、送っていない(u
   assert.doesNotThrow(() => assertNotCodeValues({ maintenance: { enabled: true } }, []));
 });
 
-test("期間の判定: 無効・開始前・期間中・終了時刻ちょうど・端なし", () => {
-  const value = { enabled: true, startAt: new Date(1000), endAt: new Date(2000) };
-  assert.equal(isMaintenanceWindowActive({ ...value, enabled: false }, 1500), false);
-  assert.equal(isMaintenanceWindowActive(value, 999), false);
-  assert.equal(isMaintenanceWindowActive(value, 1000), true);
-  assert.equal(isMaintenanceWindowActive(value, 1999), true);
-  assert.equal(isMaintenanceWindowActive(value, 2000), false);
-  assert.equal(isMaintenanceWindowActive({ enabled: true, startAt: null, endAt: null }, 0), true);
+test("期間の判定: 無効・開始前・期間中・終了時刻ちょうど・端なしは段か null を返す", () => {
+  const value = { enabled: true, startAt: new Date(1000), endAt: new Date(2000), level: "normal" as const };
+  assert.equal(activeMaintenanceLevel({ ...value, enabled: false }, 1500), null);
+  assert.equal(activeMaintenanceLevel(value, 999), null);
+  assert.equal(activeMaintenanceLevel(value, 1000), "normal");
+  assert.equal(activeMaintenanceLevel(value, 1999), "normal");
+  assert.equal(activeMaintenanceLevel(value, 2000), null);
+  assert.equal(activeMaintenanceLevel({ enabled: true, startAt: null, endAt: null, level: "normal" }, 0), "normal");
+  // 厳しい段も期間は同じ判定(期間の外は null)
+  assert.equal(activeMaintenanceLevel({ ...value, level: "strict" }, 1500), "strict");
+  assert.equal(activeMaintenanceLevel({ ...value, level: "strict" }, 2000), null);
 });
 
 test("読みのメモ: 期限の中は読まない、期限の外・clear の後は読み直す、0 は毎回、同時の読みは 1 本、失敗は覚えない", async () => {

@@ -4,6 +4,8 @@
 export { verifyCronRequest } from "./auth";
 export { createCronRoute, createCronTaskRoute } from "./createCronRoute";
 export type { CreateCronRouteDeps, CreateCronRouteOptions, CronHandler, CronRouteGate, CronMaintenancePlug, CronRouteMaintenance, CronServerErrorInput } from "./createCronRoute";
+export { skipsForMaintenance } from "./maintenance";
+export type { CronMaintenanceDeclaration, CronMaintenanceLevel } from "./maintenance";
 export type { CronTaskDefinition, CronTaskOverride, CronTaskResult } from "./types";
 export { isAtMostDailySchedule, isValidCronExpression, matchesCronExpression } from "./cronExpression";
 export {

@@ -12,6 +12,7 @@ import nextServer from "next/server";
 // next/server は本物のまま connection だけ空にする(入口を読み込む前に置く)
 mock.module("next/server", { namedExports: { ...nextServer, connection: async () => {} } });
 const { createCronRoute } = await import("./createCronRoute.ts");
+const { skipsForMaintenance } = await import("./maintenance.ts");
 
 // 認証を通す(段階 development、src/lib/cron/auth.ts)
 const restoreAppEnv = setAppEnv("development");
@@ -81,13 +82,13 @@ test("handler が投げても 500 で返し、文脈は外に漏れない", asyn
   assert.equal(getAuditContext(), null);
 });
 
-test("メンテナンスの期間は本体を呼ばずに skipped(reason maintenance)、pass の宣言は走る、口が無ければ今の通り", async () => {
+test("通常の段: 本体を呼ばずに skipped(reason maintenance)、pass の宣言は走る、口が無ければ今の通り", async () => {
   let ran = 0;
   const handler = async () => {
     ran += 1;
     return {};
   };
-  const active = { maintenance: { isActive: async () => true } };
+  const active = { maintenance: { activeLevel: async () => "normal" as const } };
   const original = console.log;
   console.log = () => {};
   try {
@@ -109,14 +110,59 @@ test("メンテナンスの期間は本体を呼ばずに skipped(reason mainten
   }
 });
 
+test('厳しい段: "always" だけ走り(段を読まない)、"pass" と宣言なしは skipped', async () => {
+  let ran = 0;
+  let reads = 0;
+  const handler = async () => {
+    ran += 1;
+    return {};
+  };
+  const strict = {
+    maintenance: {
+      activeLevel: async () => {
+        reads += 1;
+        return "strict" as const;
+      },
+    },
+  };
+  const original = console.log;
+  console.log = () => {};
+  try {
+    for (const maintenance of [undefined, "pass"] as const) {
+      const res = await createCronRoute({ name: "s-skip", handler, maintenance }, strict)(new Request("http://localhost/api/cron/s-skip"));
+      assert.deepEqual(await res.json(), { ok: true, skipped: true, reason: "maintenance" });
+    }
+    assert.equal(ran, 0);
+    reads = 0;
+    const always = await createCronRoute({ name: "s-always", handler, maintenance: "always" }, strict)(
+      new Request("http://localhost/api/cron/s-always"),
+    );
+    assert.equal((await always.json()).skipped, undefined);
+    assert.equal(ran, 1);
+    assert.equal(reads, 0);
+  } finally {
+    console.log = original;
+  }
+});
+
+test("skipsForMaintenance: 期間の外は走る、通常は pass / always、厳しいは always だけ", () => {
+  assert.equal(skipsForMaintenance(undefined, null), false);
+  assert.equal(skipsForMaintenance(undefined, "normal"), true);
+  assert.equal(skipsForMaintenance("pass", "normal"), false);
+  assert.equal(skipsForMaintenance("always", "normal"), false);
+  assert.equal(skipsForMaintenance(undefined, "strict"), true);
+  assert.equal(skipsForMaintenance("pass", "strict"), true);
+  assert.equal(skipsForMaintenance("always", "strict"), false);
+});
+
 test("閉じた・無効のタスクではメンテナンスの期間を読まない", async () => {
   let reads = 0;
   const deps = {
     gate: { isClosed: (pathname: string) => pathname.endsWith("/m-closed") },
     maintenance: {
-      isActive: async () => {
+      activeLevel: async () => {
         reads += 1;
-        return true;
+        return "normal" as const;
       },
     },
   };

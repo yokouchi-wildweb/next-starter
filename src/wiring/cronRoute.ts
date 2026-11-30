@@ -19,7 +19,7 @@ const maintenancePlug = gate.plugs(cronMaintenance)[0]?.plug;
 
 const cronRouteDeps: CreateCronRouteDeps = {
   gate: { isClosed: (pathname: string) => !gate.path(pathname).open },
-  // メンテナンス中は task.ts で maintenance: "pass" を宣言したタスクだけ走る(判定は API・画面と同じ isMaintenanceActive)
+  // メンテナンス中は段で飛ばす: 通常は task.ts で maintenance: "pass" | "always"、厳しい段は "always" のタスクだけ走る(段は API と同じ getActiveMaintenanceLevel)
   ...(maintenancePlug ? { maintenance: maintenancePlug.deps } : {}),
   // 失敗したタスクはサーバーの失敗の記録へ(既定の 1 行 + fork の送り先。src/lib/serverErrorReport/README.md)
   onServerError: (error, input) =>

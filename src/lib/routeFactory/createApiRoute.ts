@@ -13,7 +13,7 @@ import { readClientIp } from "@/lib/request";
 import { runWithUserDirtyTracking } from "@/lib/userDirty/server";
 import { runWithCacheTags } from "@/lib/cacheTags/server";
 
-import type { RouteGateDeps, RouteRateLimitDeps, RouteServerErrorDeps, RouteUserBase, RouteUserDeps } from "./deps";
+import type { RouteGateDeps, RouteMaintenanceDeclaration, RouteRateLimitDeps, RouteServerErrorDeps, RouteUserBase, RouteUserDeps } from "./deps";
 import { accessDenialResponse } from "./enforceAccess";
 import { maintenanceDenial, type RouteMaintenanceCheck } from "./maintenance";
 import { resolveRouteUser } from "./routeUser";
@@ -132,11 +132,13 @@ export type ApiRouteBaseConfig<TCategory extends string = string> = {
   recaptcha?: RecaptchaConfig;
   /**
    * メンテナンス中も書き込みを通す宣言（省略 = 止める）。
-   * 期間中、書き込みのメソッド（POST・PUT・PATCH・DELETE）は 503 + code "maintenance" で止まる（管理者・debugger 等の
-   * バイパスできる利用者は通る）。止めると取りこぼす経路（決済の完了の通知・戻り、ログイン）だけが "pass" を書く。
+   * 期間中、書き込みのメソッド（POST・PUT・PATCH・DELETE）は 503 + code "maintenance" で止まる。
+   * - "pass": 通常の段では通す（管理者・debugger 等のバイパスできる利用者も通常の段では通る）。厳しい段では止まる。
+   *   止めると困る経路（ログイン・ログアウト等）が書く
+   * - "always": 厳しい段でも通す。止めると取りこぼす決済の完了・支払いの webhook だけが書く
    * 中央の一覧は無い: 通す経路はそのルート自身が宣言する。詳細: src/lib/routeFactory/README.md
    */
-  maintenance?: "pass";
+  maintenance?: RouteMaintenanceDeclaration;
   /**
    * Factory 自身が断った時(回数制限の 429・reCAPTCHA の 403 / 428)に呼ぶ口(省略可)。答えが決まった後・返す前に、
    * 監査の文脈(IP・UA・requestId)の中で待って呼ぶ。口の誤りは記録して飲み込み、答えは変えない(bestEffort)。

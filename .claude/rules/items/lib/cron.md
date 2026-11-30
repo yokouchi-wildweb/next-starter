@@ -30,7 +30,8 @@ using:
   - remove: rows are picked without row locks in small batches (default 50, 1-1000) | idempotent per row (a row already gone counts as removed) | re-check ctx.condition in the owner's TX before deleting | return failed keys, never throw for one row (they are recorded and picked again next run)
   - another domain's table: an item that deletes rows of a table its own domain does not own passes remove calling that owner's public service (a rule, no check)
 - regenerate_after_override: placing or changing task.override.ts is followed by pnpm generate cron (plan = repo.json vercel.plan, or -- --plan <hobby|pro>; vercel_plan)
-- maintenance_pass_only: scheduled runs skip during maintenance (the cronMaintenance item, upstream from setting; empty = never) | `maintenance: "pass"` in task.ts only for a task whose skip loses data | an upstream task a fork must keep running → disable it in task.override.ts + its own task folder with pass (task.override.ts has no maintenance key)
+- maintenance_pass_only: scheduled runs skip during maintenance (the cronMaintenance item, upstream from setting, answers the level; empty = never) | `maintenance: "pass"` in task.ts only for a task whose skip loses data | an upstream task a fork must keep running → disable it in task.override.ts + its own task folder with pass (task.override.ts has no maintenance key)
+  - strict level (the switch freeze) skips "pass" tasks too | `maintenance: "always"` only for a task that must run even in the freeze (none upstream) | route and pnpm task --due judge with skipsForMaintenance
 editing:
 - index_exports_all: index.ts exports every name the README and task files import from @/lib/cron
 read: add a task → Usage | budgeted batches → Usage | expiry items → Usage | expiry functions → API | expiry overrides → Extension | expiry runner → Internals | override an upstream task → Extension | gate, enabled → Internals | checks → Verification | schedulers → Usage | auth → API

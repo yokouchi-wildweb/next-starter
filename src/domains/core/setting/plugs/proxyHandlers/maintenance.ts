@@ -1,6 +1,7 @@
 // src/domains/core/setting/plugs/proxyHandlers/maintenance.ts
 // 点 proxyHandlers(src/proxies/extensionPoints.ts)の項目: メンテナンスの期間中は許可パスとバイパスできる利用者の外を /maintenance へ。
-// 段 maintenance(鎖の最初、D30)。判定は設定ドメインの config と settingService(許可パスでは期間を読まない)
+// 段 maintenance(鎖の最初、D30)。判定は設定ドメインの config と settingService(許可パスでは期間を読まない)。
+// メンテナンスの段(normal | strict)は画面では区別しない: 厳しい段で変わるのは API の書き込みと cron だけ(src/domains/core/setting/README.md「メンテナンスの段」)
 
 import { NextResponse } from "next/server";
 

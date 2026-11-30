@@ -18,6 +18,7 @@ import { NextResponse, connection } from "next/server";
 import { runAsSystem } from "@/lib/audit/server";
 import { runWithCacheTags } from "@/lib/cacheTags/server";
 import { verifyCronRequest } from "./auth";
+import { skipsForMaintenance, type CronMaintenanceDeclaration, type CronMaintenanceLevel } from "./maintenance";
 import type { CronTaskDefinition } from "./types";
 import { cronTaskPath } from "./vercelCrons";
 
@@ -47,8 +48,8 @@ export type CronServerErrorInput = {
  * メンテナンスの判定（省略可の依存）。lib は設定を読まないので、点 cronMaintenance の項目(上流は setting が差す)を wiring（src/wiring/cronRoute.ts）が結ぶ
  */
 export type CronRouteMaintenance = {
-  /** 今メンテナンスの期間か（飛ばすかを決める時だけ読む） */
-  isActive: () => Promise<boolean>;
+  /** 今のメンテナンスの段。期間の外なら null（飛ばすかを決める時だけ読む。"always" のタスクでは読まない） */
+  activeLevel: () => Promise<CronMaintenanceLevel | null>;
 };
 
 /** 点 cronMaintenance の項目(./extensionPoints.ts。上流は setting が差す) */
@@ -81,7 +82,7 @@ export type CreateCronRouteOptions<T extends Record<string, unknown>> = {
    */
   enabled?: () => boolean;
   /** メンテナンス中も走らせる宣言（CronTaskDefinition の maintenance と同じ）。省略時 = 期間中は飛ばす */
-  maintenance?: "pass";
+  maintenance?: CronMaintenanceDeclaration;
 };
 
 /**
@@ -92,7 +93,8 @@ export type CreateCronRouteOptions<T extends Record<string, unknown>> = {
  * - 認証失敗: 401
  * - 機能が閉じている（deps.gate が `/api/cron/<name>` を閉と答えた）: 200 { ok: true, skipped: true, reason: "closed" }
  * - 追加の条件が false: 200 { ok: true, skipped: true, reason: "disabled" }
- * - メンテナンスの期間（deps.maintenance が active と答え、"pass" の宣言が無い）: 200 { ok: true, skipped: true, reason: "maintenance" }
+ * - メンテナンスの期間（deps.maintenance が段を答え、宣言がその段で走らない: 通常は "pass" / "always" だけ、厳しいは "always" だけ走る）:
+ *   200 { ok: true, skipped: true, reason: "maintenance" }
  * - 実行成功: 200 { ok: true, ...result }
  * - 実行失敗: 500 { ok: false, error }。記録は口（deps.onServerError）があればその 1 行、無ければ JSON の error 行
  *
@@ -121,8 +123,12 @@ export function createCronRoute<T extends Record<string, unknown> = Record<strin
       return NextResponse.json({ ok: true, skipped: true, reason: "disabled" });
     }
 
-    // メンテナンス中は飛ばす（期間の判定は閉・無効でない時だけ読む）。止めてはいけないタスクは "pass" を宣言する
-    if (deps.maintenance && options.maintenance !== "pass" && (await deps.maintenance.isActive())) {
+    // メンテナンス中は飛ばす（段は閉・無効でなく "always" でない時だけ読む）。止めてはいけないタスクは "pass" / "always" を宣言する
+    if (
+      deps.maintenance &&
+      options.maintenance !== "always" &&
+      skipsForMaintenance(options.maintenance, await deps.maintenance.activeLevel())
+    ) {
       console.log(JSON.stringify({ level: "info", scope: "cron", task: options.name, ok: true, skipped: true, reason: "maintenance" }));
       return NextResponse.json({ ok: true, skipped: true, reason: "maintenance" });
     }
