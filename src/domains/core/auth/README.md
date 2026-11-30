@@ -53,7 +53,7 @@
 
 ### セッションを出す(establishSession)
 
-新しい認証手段(fork の LINE ログインなど)の route は、身元を確かめて DB の利用者の行を引いた後に `establishSession` を呼ぶ。
+新しい認証手段(fork の LINE ログインなど)の route は、身元を確かめて利用者に結んだ(`BoundIdentity`、下の「確かめた身元を利用者に結ぶ」)後に `establishSession` を呼ぶ。`establishSession` は `BoundIdentity` しか受けない(形を真似た物は 500)。
 
 ```ts
 import { establishSession } from "@/domains/core/auth/services/server/session/establishSession";
@@ -61,13 +61,30 @@ import { establishSession } from "@/domains/core/auth/services/server/session/es
 const response = NextResponse.json({ ok: true });
 const { sessionUser, requiresReactivation, expiresAt } = await establishSession({
   cookies: response.cookies, // 応答の Cookie
-  user,                      // DB の現在値の行（{ id, role, status, isDemo, providerType, providerUid, name }）
-  carried,                   // その手段が確かめた事実（必須。下の「セッションのクレーム」）
+  identity,                  // bindVerifiedIdentity(照合した資格)か trustSystemIdentity(デモ)の戻り値
   ip,                        // ログインの記録に残す IP（省略可）
 });
 ```
 
-### 新しい認証手段(身元の確認 → createFromProvider → establishSession)
+### 確かめた身元を利用者に結ぶ(bindVerifiedIdentity)
+
+`services/server/identity`(入口 `index.ts`)。ログイン・本登録・仮登録・メールのリンク・loginMethods の項目が全部通る 1 つの関数(D13)。
+
+```ts
+import { bindVerifiedIdentity } from "@/domains/core/auth/services/server/identity";
+
+const verified = await getAuthOperations().verifyCredential({ kind: "idToken", token: idToken }); // 照合(401 は呼び手)
+const identity = await bindVerifiedIdentity(verified, { providerType: "email" });
+if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 }); // 居ない時の扱いは呼び手(404・400・作る)
+```
+
+- 利用者を引く(今は providerType + 照合した accountId)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は秘匿カラムなし、carried は照合の資格の時刻・手段・身元)
+- 状態の分岐はしない(登録の流れは pending の利用者を結ぶ)。セッションの分岐は `establishSession` の `assertSessionStatus`
+- 本登録は結ぶのを 2 回: 本登録の前(pending の利用者・境目の比べ)と `registerFromAuth` の後(セッション用)。利用者を差し替える道具は無い
+- 身元の証しの無い道(デモ)は `trustSystemIdentity(user, { reason: "demo" })`(`trust: "system"`、運ぶ値は強さ不明 = idn なし)。足すときは `SystemTrustReason` に名前と理由を足す
+- `BoundIdentity` は型の印とモジュールの中の印(WeakSet)の 2 重で、作り手 2 つの外では作れない(`isBoundIdentity`)
+
+### 新しい認証手段(身元の確認 → createFromProvider → bindVerifiedIdentity → establishSession)
 
 fork が上流に無いログインの方法(LINE など)を足すときの組み方。口の契約は `API.md`。
 
@@ -83,15 +100,17 @@ const { user, isNewUser } = await userService.createFromProvider({
   ip,
 });
 
-// ③ セッションを出す（上の「セッションを出す」）
+// ③ 確かめた身元を利用者に結ぶ（照合の結果: issuer = 検証したトークンの iss をそのまま、iss の無い手段は項目が宣言した固定の文字列。
+//    "line:" のような短い名前は作らない）
+const identity = await bindVerifiedIdentity(
+  { accountId: providerUid, email: null, phoneNumber: null, authTime, issuer, method: "oauth" },
+  { providerType: "line" },
+);
+if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 });
+
+// ④ セッションを出す（上の「セッションを出す」）
 const response = NextResponse.json({ ok: true, isNewUser });
-await establishSession({
-  cookies: response.cookies,
-  user,
-  // 検証したトークンの iss をそのまま(iss の無い手段は項目が宣言した固定の文字列)。"line:" のような短い名前は作らない
-  carried: { authTime, methods: ["oauth"], identity: { issuer, subject: providerUid } },
-  ip,
-});
+await establishSession({ cookies: response.cookies, identity, ip });
 return response;
 ```
 
@@ -175,6 +194,7 @@ return response;
 
 ### セッションを出す口
 
+- 受けるのは `BoundIdentity` だけ(作り手 2 つの外の物は 500。失効の境目の比べを飛ばした利用者ではセッションを出せない)
 - 順番: ① 状態の分岐 `assertSessionStatus`(`security_locked` / `pending` / `withdrawn` は 403、`inactive` は `requiresReactivation: true`、`suspended` / `banned` はセッションを出して画面が `/restricted` へ)→ ② `userService.updateLastAuthenticated`(最終ログイン・`metadata.loginHistory`・`user_login_events`・ロックアウトの数の解除)→ ③ `issueSessionToken(user, carried, options?)`(`SessionUser` を組み立てて、運ぶ値のクレームと一緒に署名。既定の maxAge は `isDemo` でデモの短い時間 / 通常)→ ④ `issueSessionCookie`
 - 拒否(403)なら何も書かない(最終ログインも Cookie も)。Cookie は分岐を通った後でしか出ないので迂回できない
 - 退会者(`withdrawn`)は 403 = 上流の既定(戻るには仮登録 → 本登録の再登録の道)
