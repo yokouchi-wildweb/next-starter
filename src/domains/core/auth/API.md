@@ -50,7 +50,8 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 - `hasPassword`: パスワードの資格を持つか(管理の認証のタブのパスワードの欄)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(マイページのパスワードの項目・変更の画面の入口)。`methods`: 使える方法(セッションのクレーム amr と同じ語)
 - 今の列からの読み替え(`summarizeCredentials`、K3 で身元と資格の表に替わる): `email` → `{ true, [pwd, link], true }`、`local` でハッシュあり → `{ true, [pwd], false }`・ハッシュなし(シミュレーターなど)→ `{ false, [], false }`、`custom` → `{ false, [token], false }`、ほかの提供元(google.com・line・oidc・saml …)→ `{ false, [oauth], false }`
-- ハッシュは読むだけで返さない。client の読み手は `useCredentialSummary` / `useAdminCredentialSummary`(画面の作業票で足す)
+- ハッシュは読むだけで返さない。client の読み手: 本人 = `useCredentialSummary()` → `{ summary, isLoading, error }`(`@/domains/core/auth/hooks/useCredentialSummary`、client の口 `fetchCredentialSummary`、SWR のキー `hooks/keys.ts`)、管理 = `useAdminCredentialSummary`
+- サーバーで描く画面は loader で `getCredentialSummary` を読んで渡す: `/mypage/account` の loader → `AccountDetails` の `credentialSummary`(パスワードの項目 = `selfPasswordChange`)、`/mypage/account/password` の loader(`selfPasswordChange` が偽かメール無しは `/mypage/account` へ)
 
 ### 管理者によるパスワード設定
 
