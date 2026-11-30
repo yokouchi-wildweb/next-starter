@@ -3,6 +3,7 @@
 // pnpm ops db inspect の純粋な部品(inspect.ts は先頭で guard を通すので、テストはここを読む)。
 // - splitJsonFlag: 引数から --json を外す(query の SQL に混ぜない)
 // - rowsAsJson: 行を JSON の配列 1 つにする(機械が読む形。表の出力は今のまま)
+// - coreTablesOf / triggerFindings: triggers の上流の表の集め方と、上流 / 自前への分け方
 
 /** 引数から --json を外し、残りと旗を返す */
 export const splitJsonFlag = (args: readonly string[]): { args: string[]; json: boolean } => ({
@@ -81,4 +82,39 @@ export function splitMinRows(args: readonly string[]): { args: string[]; minRows
     return false;
   });
   return { args: rest, minRows };
+}
+
+/** pg_trigger の 1 行(triggers が読む欄。FK の制約のための内部のトリガーは問いで外してある) */
+export type TriggerRow = {
+  table: string;
+  trigger: string;
+  function: string;
+  definition: string;
+};
+
+/** 地区の地図(district-map.jsonl の本文)から上流の表 = src/domains/core のドメインの表を集める */
+export function coreTablesOf(districtMapJsonl: string): Set<string> {
+  const tables = new Set<string>();
+  for (const line of districtMapJsonl.split("\n")) {
+    if (!line.trim()) continue;
+    const district = JSON.parse(line) as { kind?: string; core?: boolean; tables?: string[] };
+    if (district.kind !== "domains" || district.core !== true) continue;
+    for (const table of district.tables ?? []) tables.add(table);
+  }
+  return tables;
+}
+
+/** triggers の結果: 上流の表のトリガー(あれば終了コード 1)と、リポ自身の表のトリガー(知らせるだけ) */
+export type TriggerFindings = {
+  upstream: TriggerRow[];
+  own: TriggerRow[];
+  exitCode: 0 | 1;
+};
+
+/** トリガーの行を上流の表(coreTables)とリポ自身の表に分け、表 → トリガーの名前の順に並べる */
+export function triggerFindings(rows: readonly TriggerRow[], coreTables: ReadonlySet<string>): TriggerFindings {
+  const sorted = [...rows].sort((a, b) => a.table.localeCompare(b.table) || a.trigger.localeCompare(b.trigger));
+  const upstream = sorted.filter((row) => coreTables.has(row.table));
+  const own = sorted.filter((row) => !coreTables.has(row.table));
+  return { upstream, own, exitCode: upstream.length > 0 ? 1 : 0 };
 }

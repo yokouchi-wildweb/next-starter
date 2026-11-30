@@ -1,10 +1,10 @@
 // scripts/operations/db/inspect.test.ts — pnpm test scripts/operations/db/inspect.test.ts
-// pnpm ops db inspect の純粋な部品: --json の旗の外し方と、行の JSON(表の出力は今のまま、DB には繋がない)
+// pnpm ops db inspect の純粋な部品: --json の旗の外し方、行の JSON、seqscans の並べ方、triggers の上流の表と分け方(DB には繋がない)
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { rowsAsJson, seqScanRows, splitJsonFlag, splitMinRows } from "./lib.inspect";
+import { coreTablesOf, rowsAsJson, seqScanRows, splitJsonFlag, splitMinRows, triggerFindings } from "./lib.inspect";
 
 test("splitJsonFlag: --json を外して旗にし、SQL の語は残す", () => {
   assert.deepEqual(splitJsonFlag(["query", "SELECT 1", "--json"]), { args: ["query", "SELECT 1"], json: true });
@@ -36,4 +36,28 @@ test("splitMinRows: --min-rows=<n> を外す、無ければ undefined、整数�
   assert.deepEqual(splitMinRows(["seqscans", "--min-rows=50"]), { args: ["seqscans"], minRows: 50 });
   assert.deepEqual(splitMinRows(["seqscans"]), { args: ["seqscans"], minRows: undefined });
   assert.throws(() => splitMinRows(["--min-rows=x"]), /0 以上の整数/);
+});
+
+test("coreTablesOf: src/domains/core のドメインの表だけを集める(自前のドメイン・ほかの種類・空行は外す)", () => {
+  const jsonl = [
+    JSON.stringify({ kind: "domains", name: "user", core: true, tables: ["users", "user_status_histories"] }),
+    JSON.stringify({ kind: "domains", name: "shop", core: false, tables: ["shops"] }),
+    JSON.stringify({ kind: "lib", name: "cron", tables: ["x"] }),
+    JSON.stringify({ kind: "domains", name: "demo", core: true, tables: [] }),
+    "",
+  ].join("\n");
+  assert.deepEqual([...coreTablesOf(jsonl)].sort(), ["user_status_histories", "users"]);
+});
+
+test("triggerFindings: 上流の表のトリガーがあれば 1、自前の表だけなら 0(知らせるだけ)、表 → 名前の順", () => {
+  const core = new Set(["users", "wallets"]);
+  const row = (table: string, trigger: string) => ({ table, trigger, function: `${trigger}_fn`, definition: `CREATE TRIGGER ${trigger}` });
+  assert.deepEqual(triggerFindings([], core), { upstream: [], own: [], exitCode: 0 });
+  const own = triggerFindings([row("shops", "b"), row("shops", "a")], core);
+  assert.equal(own.exitCode, 0);
+  assert.deepEqual(own.own.map((r) => r.trigger), ["a", "b"]);
+  const mixed = triggerFindings([row("wallets", "w"), row("shops", "s"), row("users", "u2"), row("users", "u1")], core);
+  assert.equal(mixed.exitCode, 1);
+  assert.deepEqual(mixed.upstream.map((r) => `${r.table}.${r.trigger}`), ["users.u1", "users.u2", "wallets.w"]);
+  assert.deepEqual(mixed.own.map((r) => r.table), ["shops"]);
 });

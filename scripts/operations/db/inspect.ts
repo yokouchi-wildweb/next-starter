@@ -1,5 +1,5 @@
 // scripts/operations/db/inspect.ts
-// データベースCLIツール - クエリ実行、テーブル一覧、構造確認
+// データベースCLIツール - クエリ実行、テーブル一覧、構造確認、統計・トリガーの点検(読むだけ)
 
 import { guardEntry } from "../../runner/guard";
 
@@ -8,12 +8,27 @@ guardEntry({ write: process.argv[2] === "query", db: true, what: `pnpm ops db in
 
 import postgres from "postgres";
 
-import { rowsAsJson, seqScanRows, splitJsonFlag, splitMinRows, SEQ_SCAN_DEFAULT_MIN_ROWS, SEQ_SCAN_FLAG_ROWS } from "./lib.inspect";
-import type { SeqScanStatRow } from "./lib.inspect";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { DISTRICT_MAP_FILE } from "@/lib/districtMap/index.mjs";
+
+import {
+  coreTablesOf,
+  rowsAsJson,
+  seqScanRows,
+  splitJsonFlag,
+  splitMinRows,
+  triggerFindings,
+  SEQ_SCAN_DEFAULT_MIN_ROWS,
+  SEQ_SCAN_FLAG_ROWS,
+} from "./lib.inspect";
+import type { SeqScanStatRow, TriggerRow } from "./lib.inspect";
+import { readTableGraph } from "./clear/plan";
 
 const sql = postgres(process.env.DATABASE_URL!, { prepare: false });
 
-type Command = "query" | "tables" | "describe" | "count" | "seqscans";
+type Command = "query" | "tables" | "describe" | "count" | "seqscans" | "triggers";
 
 function printTable(rows: Record<string, unknown>[]) {
   if (rows.length === 0) {
@@ -164,6 +179,48 @@ async function listSeqScans(minRows: number | undefined, json: boolean) {
   printTable(rows.map((row) => ({ ...row, flagged: row.flagged ? "yes" : "" })));
 }
 
+/**
+ * アプリの表(schemaRegistry の表)に付いたトリガーと、その関数(読むだけ)。
+ * 上流の表(src/domains/core のドメインの表、地区の地図から)に 1 つでもあれば終了コード 1、
+ * リポ自身の表のトリガーは知らせるだけ(終了コード 0)。FK の制約のための内部のトリガーは数えない
+ */
+async function listTriggers(json: boolean) {
+  // env ロード後に読み込む(schemaRegistry 側の import が env に依存しないよう動的 import)
+  const schema = await import("@/registry/schemaRegistry");
+  const names = readTableGraph(schema).names;
+  const coreTables = coreTablesOf(readFileSync(join(process.cwd(), DISTRICT_MAP_FILE), "utf8"));
+  const rows = (await sql`
+    SELECT c.relname AS "table",
+           t.tgname AS "trigger",
+           p.proname AS "function",
+           pg_get_triggerdef(t.oid) AS "definition"
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_proc p ON p.oid = t.tgfoid
+    WHERE NOT t.tgisinternal
+      AND n.nspname = 'public'
+      AND c.relname = ANY(${names})
+  `) as unknown as TriggerRow[];
+  const { upstream, own, exitCode } = triggerFindings(rows, coreTables);
+  if (json) {
+    console.log(rowsAsJson([...upstream.map((row) => ({ ...row, upstream: true })), ...own.map((row) => ({ ...row, upstream: false }))]));
+  } else if (upstream.length === 0 && own.length === 0) {
+    console.log("none(アプリの表にトリガーは無い)");
+  } else {
+    if (upstream.length > 0) {
+      console.log(`上流の表のトリガー ${upstream.length} 件(上流の表にトリガー・関数を置かない: 利用者の節目の派生の行・副作用は userLifecycle の項目へ。core/db.md db_triggers)\n`);
+      printTable(upstream);
+    }
+    if (own.length > 0) {
+      console.log(`\nこのリポ自身の表のトリガー ${own.length} 件(知らせるだけ)\n`);
+      printTable(own);
+    }
+  }
+  await sql.end();
+  process.exit(exitCode);
+}
+
 async function main() {
   const { args: withoutJson, json } = splitJsonFlag(process.argv.slice(2));
   const { args, minRows } = splitMinRows(withoutJson);
@@ -199,6 +256,10 @@ async function main() {
       await listSeqScans(minRows, json);
       break;
 
+    case "triggers":
+      await listTriggers(json);
+      break;
+
     default:
       console.log(`
 データベースCLIツール
@@ -209,6 +270,7 @@ async function main() {
   pnpm ops db inspect describe <table>  テーブル構造を表示
   pnpm ops db inspect count [table]     行数を表示（テーブル省略で全テーブル）
   pnpm ops db inspect seqscans [--min-rows=<n>] [--json]  seq scan で多く読まれている表(読むだけ、既定 1000 行以上の表)
+  pnpm ops db inspect triggers [--json]  アプリの表のトリガーと関数(読むだけ。上流の表に 1 つでもあれば終了コード 1)
 
 例:
   pnpm ops db inspect query "SELECT * FROM users LIMIT 5"

@@ -31,7 +31,7 @@ pnpm live | live:app | live:room | live:all      # デプロイ(本番は確認�
 ```bash
 pnpm ops setup env                                  # .env.development と .env.production を作る(最初の一歩)
 pnpm db:push && pnpm ops db seed --all              # DB を作ってシードを入れる
-pnpm ops db inspect tables | describe <表> | count [表] | query "SQL" | seqscans [--min-rows=<n>]   # seqscans = seq scan で多く読まれる表(読むだけ)
+pnpm ops db inspect tables | describe <表> | count [表] | query "SQL" | seqscans [--min-rows=<n>] | triggers   # seqscans = seq scan で多く読まれる表、triggers = アプリの表のトリガー(上流の表にあれば終了コード 1)。どちらも読むだけ
 pnpm ops db clear [--all]                           # データを消す(閉じた機能の表は選べない)
 pnpm ops data export|import|update|delete <domain>  # 全ドメイン共通のデータ操作(operations/data/README.md)
 pnpm ops features list | set <規則名> on|off        # 機能を閉じる規則の一覧と入切
