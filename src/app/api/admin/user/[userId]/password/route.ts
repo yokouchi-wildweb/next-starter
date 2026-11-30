@@ -17,8 +17,8 @@ export const POST = createApiRoute<RouteParams>(
   {
     operation: "POST /api/admin/user/[userId]/password",
     operationType: "write",
+    // skipForDemo は省略(write はデモで自動で飛ばす: デモの管理者は他人のパスワードを変えない。今までの汎用 PUT と同じ)
     access: { roleCategories: ["admin"] },
-    skipForDemo: false,
   },
   async (req, { params }) => {
     const { userId } = await params;
