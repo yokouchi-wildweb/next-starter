@@ -149,6 +149,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - 項目 `LoginMethodItem`(`<lib>/plugs/loginMethods/<名前>.ts` の `export const method`、型は `./points`)
   - `issuer`: 身元の発行者の字面(提供元のトークンの iss そのまま、D4)。項目どうしで重ならない(重なれば結び目が作る時に投げる)
   - `label`: ボタンなどに出す名前
+  - `defaultDisplayName`(任意): この方法で新しく作った利用者の表示名の既定(例「LINEユーザー」。ドメイン認証の設定の値が先に効く)
   - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`code_challenge_method=S256` と一緒に載せる
   - `verify({ code, nonce, redirectUri, codeVerifier })`(`codeVerifier` = start の codeChallenge の元、コードの交換に載せる。PKCE を受けない提供元なら使わない) → `LoginMethodIdentity` = `{ issuer, subject, email, emailVerified, authTime }`(通らなければ `AuthCredentialRejectedError`)
 - 読み手 `LoginMethodRegistry` = `{ list(), find(name) }`、返す項目 `LoginMethod` = 項目 + `name`(ファイル名)
