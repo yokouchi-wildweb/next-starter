@@ -10,6 +10,8 @@ change: counterpart = src/config/domains/auth.config.ts | screens: _components/ 
 rules:
 using:
 - one_account_per_provider: identity = (provider_type, provider_uid), never merge by email | admins and users share one users table
+- login_methods: an OAuth code-flow login = a lib loginMethods item only (routes GET /api/auth/methods/[name]/start, /callback + flow completeLoginMethod are auth's) | never a fork route for it
+- identity_lifecycle: work on an identity being linked / unlinked = an item <domain>/plugs/identityLifecycle/<name>.ts (tx stage same TX, afterCommit) | linked fires in createWithIdentity's identity branch only until K3
 - new_sign_in: verify identity → createWithIdentity({ identity: { issuer, subject } }) → bindVerifiedIdentity → establishSession (identity entry: services/server/identity), never copy their status / signing / cookie code | audit = their user.registered / user.rejoined
 - provider_types: USER_PROVIDER_TYPES only | missing kind → /order, never extend the enum
 - issuers: callers pass D4 issuer strings (verified iss as is / "local"), never providerType | the issuer → provider_type reading lives only in identity/issuerReading.ts (goes at K3) | unknown issuer → /order

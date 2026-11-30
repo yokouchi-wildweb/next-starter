@@ -4,7 +4,7 @@
 // - issuerReading: local / Firebase の iss / LINE の iss / 知らない発行元(500)、作るときの 1 つの provider_type(Firebase・local は断る)
 // - findByIdentity: 並びで引き、秘匿カラムを null にする / listByIssuer: providerType in の絞りとページ
 // - user の受け口 userProviderAccount の auth の項目: 作る(409 の写し)・消す・復元のパスワード(local は何もしない、失敗は 500)
-// - createWithIdentity: identity → 読み替えた provider_type で書き手へ / account → 口でアカウントを作り email の行、
+// - createWithIdentity: identity → 読み替えた provider_type で書き手へ、新規なら同じ TX で身元の節目 linked / account → 口でアカウントを作り email の行、
 //   同じメールは 409、行の作成が失敗したら作ったアカウントを消して元の誤りを返す
 // 実行: pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -20,6 +20,7 @@ const state = {
   createError: null as unknown,
   lastSearch: null as Record<string, unknown> | null,
   lastCreate: null as Record<string, unknown> | null,
+  isNewUser: true,
 };
 
 mock.module("@/domains/core/user/services/server/userService", {
@@ -37,9 +38,35 @@ mock.module("@/domains/core/user/services/server/userService", {
         state.lastCreate = input;
         calls.push(`createIdentityUser:${input.providerType}:${input.providerUid}`);
         if (state.insertError) throw state.insertError;
-        return { user: { id: "new" }, isNewUser: true, isRejoin: false };
+        return { user: { id: "new" }, isNewUser: state.isNewUser, isRejoin: false };
       },
     },
+  },
+});
+
+// 節目の TX は偽物(呼び手の tx をそのまま渡す)。身元の節目の一覧は linked を記録する項目 1 つ
+mock.module("@/domains/core/user/services/server/lifecycle", {
+  namedExports: {
+    withUserLifecycleTransaction: async (tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(tx ?? { label: "lifecycle-tx" }),
+    queueAfterCommit: () => {},
+  },
+});
+mock.module("@/domains/core/auth/extensions/identityLifecycle", {
+  namedExports: {
+    identityLifecycle: [
+      {
+        domain: "test",
+        name: "recorder",
+        requires: [],
+        plug: {
+          linked: {
+            tx: async (event: { userId: string; issuer: string; subject: string }, tx: { label?: string }) => {
+              calls.push(`linked:${event.userId}:${event.issuer}:${event.subject}:${tx.label ?? "-"}`);
+            },
+          },
+        },
+      },
+    ],
   },
 });
 
@@ -82,6 +109,7 @@ beforeEach(() => {
   state.createError = null;
   state.lastSearch = null;
   state.lastCreate = null;
+  state.isNewUser = true;
   mock.method(console, "error", () => {});
 });
 
@@ -119,13 +147,20 @@ test("listByIssuer: providerType in の絞りと page・limit を渡す", async 
   assert.deepEqual(state.lastSearch?.where, { field: "providerType", op: "in", value: ["line"] });
 });
 
-test("createWithIdentity identity: 読み替えた provider_type で user の書き手へ(呼び手は providerType を渡さない)", async () => {
+test("createWithIdentity identity: 読み替えた provider_type で user の書き手へ(呼び手は providerType を渡さない)、新規は同じ TX で linked", async () => {
   const result = await m.createWithIdentity({ identity: { issuer: "https://access.line.me", subject: "U1" }, displayName: "たろう", ip: "203.0.113.1" });
   assert.equal(result.isNewUser, true);
-  assert.deepEqual(calls, ["createIdentityUser:line:U1"]);
+  assert.deepEqual(calls, ["createIdentityUser:line:U1", "linked:new:https://access.line.me:U1:lifecycle-tx"]);
+  assert.deepEqual(state.lastCreate?.tx, { label: "lifecycle-tx" });
   assert.equal(state.lastCreate?.displayName, "たろう");
   assert.equal(state.lastCreate?.ip, "203.0.113.1");
   await assert.rejects(m.createWithIdentity({ identity: { issuer: FIREBASE, subject: "x" }, displayName: null }), isStatus(500));
+
+  // 既存(新規でない)は linked を走らせない
+  calls.length = 0;
+  state.isNewUser = false;
+  await m.createWithIdentity({ identity: { issuer: "https://access.line.me", subject: "U1" }, displayName: null });
+  assert.deepEqual(calls, ["createIdentityUser:line:U1"]);
 });
 
 test("createWithIdentity account: 口でアカウントを作り、選んだ実装の provider_type と email の行", async () => {

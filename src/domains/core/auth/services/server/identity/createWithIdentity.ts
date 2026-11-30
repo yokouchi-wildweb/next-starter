@@ -6,17 +6,21 @@
 //   (./issuerReading.ts の providerTypeToCreate: Firebase の iss と local は 1 つに決まらないので断る。K3 で外す)
 // - account: { email, password }(提供元のアカウントを今作る)。口 auth(getAuthOperations)で作り、選んだ実装の provider_type の行にする。
 //   同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500(未設定はそのまま)。行の作成が失敗したら作ったアカウントを消す
+// 身元の枝で利用者を新しく作ったら、同じ TX で身元の節目 linked を走らせる(受け口 identityLifecycle、./lifecycle)。
+// account の枝・registerFromAuth・管理画面の作成は今の列では発行元の字面が手元に無いので走らせない(K3 で身元の書き込みが auth に寄る)。
 // 行を書くのは user の書き手(userService.createIdentityUser: 既存・本登録待ち・退会者の再登録・名前の規則・節目 created)。
 // 身元の無い利用者(デモ・シミュレーター・管理画面で作るだけ)はここを通らない(user の公開の create)
 
 import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
 import type { User } from "@/domains/core/user/entities";
+import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { DbTransaction } from "@/lib/crud/server";
 
 import type { IdentityKey } from "./findByIdentity";
 import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import { providerTypeToCreate } from "./issuerReading";
+import { runIdentityLifecycle } from "./lifecycle";
 
 type CreateWithIdentityCommon = {
   /** 提供元の表示名。名前の規則(sanitizeUserName・既定名・重複の扱い)を通して users.name になる */
@@ -48,10 +52,19 @@ export type CreateWithIdentityResult = {
 export async function createWithIdentity(input: CreateWithIdentityInput): Promise<CreateWithIdentityResult> {
   const common = { displayName: input.displayName, role: input.role ?? REGISTRATION_DEFAULT_ROLE, ip: input.ip, tx: input.tx };
   if (input.identity) {
-    return userService.createIdentityUser({
-      ...common,
-      providerType: providerTypeToCreate(input.identity.issuer),
-      providerUid: input.identity.subject,
+    const identity = input.identity;
+    const providerType = providerTypeToCreate(identity.issuer);
+    // 行の作成と身元の節目 linked を 1 つの TX で(linked の required の項目が投げれば作成ごと戻る)
+    return withUserLifecycleTransaction(input.tx, async (tx) => {
+      const result = await userService.createIdentityUser({ ...common, tx, providerType, providerUid: identity.subject });
+      if (result.isNewUser) {
+        await runIdentityLifecycle(
+          "linked",
+          { userId: result.user.id, isDemo: result.user.isDemo === true, issuer: identity.issuer, subject: identity.subject },
+          tx,
+        );
+      }
+      return result;
     });
   }
 

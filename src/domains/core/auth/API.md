@@ -13,7 +13,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | 口 | 置き場（import） | 引数 → 戻り値 | tx | 失敗時 |
 |------|------|------|------|------|
 | `establishSession` | `@/domains/core/auth/services/server/session/establishSession` | `{ cookies, identity: BoundIdentity, ip? }` → `{ sessionUser, requiresReactivation, expiresAt }` | なし（最終ログインの更新 `updateLastAuthenticated` も中でする） | `security_locked` / `pending` / `withdrawn` は 403 で何も書かない(`README.md` Internals「セッションを出す口」) |
-| `createWithIdentity` | `@/domains/core/auth/services/server/identity` | `{ identity: { issuer, subject } } \| { account: { email, password } }` + `{ displayName, role?, ip?, tx? }` → `{ user, isNewUser, isRejoin }` | 呼び手の tx（savepoint、一番外は `withUserLifecycleTransaction`）か自分の 1 つ。ログインの記録 signup は tx の後 | 無いロールは 400。知らない発行元・Firebase の iss / `"local"` だけからの作成は 500（下の「身元の公開の口」）。`account` の同じメールは 409、ほかの提供元の誤りは 500。同時の作成の unique 違反は引き直して既存を返す |
+| `createWithIdentity` | `@/domains/core/auth/services/server/identity` | `{ identity: { issuer, subject } } \| { account: { email, password } }` + `{ displayName, role?, ip?, tx? }` → `{ user, isNewUser, isRejoin }` | 呼び手の tx（savepoint、一番外は `withUserLifecycleTransaction`）か自分の 1 つ。`identity` で新規なら同じ TX で身元の節目 `linked`。ログインの記録 signup は一番外のコミットの後 | 無いロールは 400。知らない発行元・Firebase の iss / `"local"` だけからの作成は 500（下の「身元の公開の口」）。`account` の同じメールは 409、ほかの提供元の誤りは 500。同時の作成の unique 違反は引き直して既存を返す |
 | `findByIdentity` | `@/domains/core/auth/services/server/identity` | `{ issuer, subject }`, `{ tx? }` → 利用者（`localPassword` は null）\| null | 渡せば呼び手の tx | 知らない発行元は 500。状態は見ない（退会者を断る呼び手はこれで見る） |
 | `listByIssuer` | `@/domains/core/auth/services/server/identity` | `issuer`, `{ page, limit }` → `{ results, total }`（作成の新しい順、公開の列） | なし | 知らない発行元は 500。全件は取らない |
 | `issueOAuthState` / `verifyOAuthState` | `@/lib/line` | `{ redirectAfter, cookieName? }` → `{ state, nonceCookie }` / `{ state, cookies, cookieName? }` → `{ ok, redirectAfter }` | なし | 照合の失敗は `{ ok: false }`（戻り先を信用せず `/` へ。cookie は呼び手が消す）（[lib/line README](../../../lib/line/README.md#oauth-の-state-と-nonce-cookieissueoauthstate--verifyoauthstate)） |
@@ -22,6 +22,21 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
 - `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(口 auth の照合の結果 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
 - `bindVerifiedIdentity(verified)` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。身元(`verified.issuer` と `accountId`)で `findByIdentity` と同じに引く。居なければ null、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
+
+### 外部ログインの流れ(startLoginMethod・completeLoginMethod)
+
+`@/domains/core/auth/services/server/loginMethods`。ルート `GET /api/auth/methods/[name]/start`・`/callback` だけが呼ぶ(項目の読み手 `loginMethodRegistry` はルートが `@/wiring/authBackend` から渡す)。流れの中身は `README.md` Usage「外部ログイン」。
+
+| 口 | 引数 → 戻り値 | 失敗時 |
+|------|------|------|
+| `startLoginMethod` | `{ registry, name, redirectAfter, cookies }` → `{ authorizationUrl }`(流れの cookie を `cookies` に置く) | 知らない名前は 404 |
+| `completeLoginMethod` | `{ registry, name, query, requestCookies, responseCookies, ip? }` → `{ redirectTo, error: LoginMethodErrorCode \| null }`(成功ならセッションの cookie を書く) | 知らない名前は 404。ほかは投げずに `redirectTo = /login?login_error=<code>`(`LOGIN_METHOD_ERROR_CODES`) |
+
+### 身元の節目(受け口 identityLifecycle)
+
+- 項目の型 `IdentityLifecycleItem`・出来事 `IdentityLifecycleEvents`(`@/domains/core/auth/types`)。節目 `linked` / `unlinked`、出来事 `{ userId, isDemo, issuer, subject }`
+- 走らせ手 `runIdentityLifecycle(milestone, event, tx?)`(`@/domains/core/auth/services/server/identity`): tx を渡す = その中(一番外は `withUserLifecycleTransaction`)、渡さない = 自分で開く。順は required(一覧の順)→ 任意(savepoint)→ afterCommit(一番外のコミットの後)
+- 走る所と書き方: `README.md` Extension
 
 ### 身元の公開の口(createWithIdentity・findByIdentity・listByIssuer)
 
