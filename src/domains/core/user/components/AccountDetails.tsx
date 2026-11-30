@@ -13,6 +13,7 @@ import { Para } from "@/components/TextBlocks/Para";
 import { gate } from "@/featureGate";
 import { userConfig } from "@/domains/user/config";
 import type { User } from "@/domains/core/user/entities";
+import type { CredentialSummary } from "@/domains/core/auth/services/client/credentialSummary";
 import { formatForDisplay } from "@/domains/core/user/utils/phoneNumber";
 import { isAccountItemEditable } from "@/domains/core/user/utils/accountItems";
 
@@ -21,6 +22,8 @@ import { AccountPageHeader } from "@/domains/core/user/components/common/Account
 
 export type AccountDetailsProps = {
   user: User;
+  /** 本人の資格の要約(auth の getCredentialSummary / useCredentialSummary)。パスワードの項目は selfPasswordChange で出す */
+  credentialSummary: CredentialSummary;
 };
 
 type AccountDetailItemProps = {
@@ -52,7 +55,7 @@ function AccountDetailItem({ href, icon: Icon, label, value }: AccountDetailItem
   );
 }
 
-export function AccountDetails({ user }: AccountDetailsProps) {
+export function AccountDetails({ user, credentialSummary }: AccountDetailsProps) {
   return (
     <Section>
       <Stack gap="md">
@@ -107,7 +110,7 @@ export function AccountDetails({ user }: AccountDetailsProps) {
               }
             />
           )}
-          {isAccountItemEditable("password") && user.providerType === "email" && (
+          {isAccountItemEditable("password") && credentialSummary.selfPasswordChange && (
             <AccountDetailItem
               href="/mypage/account/password"
               icon={LockIcon}

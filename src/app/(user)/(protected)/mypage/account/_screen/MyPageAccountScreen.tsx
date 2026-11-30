@@ -11,10 +11,10 @@ import { loadMyPageAccountScreen } from "./loader";
 
 export const { Screen: MyPageAccountScreen, generateMetadata } = createScreen({
   load: loadMyPageAccountScreen,
-  render: ({ user }) => (
+  render: ({ user, credentialSummary }) => (
     <>
       <UserPageTitle srOnly>アカウント基本情報</UserPageTitle>
-      <AccountDetails user={user} />
+      <AccountDetails user={user} credentialSummary={credentialSummary} />
     </>
   ),
 });
