@@ -4,6 +4,8 @@
 // - 開始: 流れの cookie と認可の URL(state・nonce・PKCE の S256)、知らない名前は 404
 // - 戻り: 新規は作って結んでセッション / 既存は作らない / withdrawn は作る(再登録)/ 休会中は /reactivate
 // - 断る: state 違い(invalid_state)・提供元の誤り・verify の拒否(rejected)・発行元の食い違い(rejected)・403(forbidden)
+// - 値: 別の利用者が持つ外部の id(guide・ask = linked_account / separate = 作る)・退会済み(refuse = withdrawn / rejoin = 作る)・
+//   表示名(設定 → 項目の既定 → null = 作り手の「ユーザー」)
 // - 認証時刻: 項目が返さなければコードを交換した時刻、手段は oauth
 // 実行: pnpm test src/domains/core/auth/services/server/loginMethods/completeLoginMethod.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -24,7 +26,22 @@ const state = {
   verifyResult: null as unknown,
   verifyError: null as unknown,
   lastVerify: null as Record<string, unknown> | null,
+  owner: null as string | null,
 };
+const config = {
+  sameEmailPolicy: "guide" as "separate" | "guide" | "ask",
+  loginMethodWithdrawn: "rejoin" as "rejoin" | "refuse",
+  loginMethodDisplayNames: {} as Record<string, string>,
+};
+mock.module("@/domains/core/auth/config", { namedExports: { authConfig: config } });
+mock.module("./externalIdOwner", {
+  namedExports: {
+    findExternalIdOwner: async (key: { issuer: string; subject: string }) => {
+      calls.push(`owner:${key.subject}`);
+      return state.owner;
+    },
+  },
+});
 
 mock.module("../identity", {
   namedExports: {
@@ -91,6 +108,10 @@ beforeEach(() => {
   state.verifyResult = { issuer: "https://idp.example", subject: "S1", email: "a@example.com", emailVerified: true, authTime: 1700000000 };
   state.verifyError = null;
   state.lastVerify = null;
+  state.owner = null;
+  config.sameEmailPolicy = "guide";
+  config.loginMethodWithdrawn = "rejoin";
+  config.loginMethodDisplayNames = {};
   mock.method(console, "error", () => {});
 });
 
@@ -160,7 +181,7 @@ test("戻り: 新規は作って結び(手段 oauth・項目の認証時刻)、�
   const { cookie, stateValue } = await started(method);
   const { result, jar } = await completed(method, { code: "c1", state: stateValue }, cookie.value);
   assert.deepEqual(result, { redirectTo: "/mypage", error: null });
-  assert.deepEqual(calls, ["find:S1", "create:S1:null:198.51.100.7", "bind", "session:198.51.100.7"]);
+  assert.deepEqual(calls, ["find:S1", "owner:S1", "create:S1:null:198.51.100.7", "bind", "session:198.51.100.7"]);
   const saved = JSON.parse(Buffer.from(cookie.value, "base64url").toString("utf-8"));
   assert.deepEqual(state.lastVerify, {
     code: "c1",
@@ -242,4 +263,61 @@ test("断る: verify の拒否・発行元の食い違いは rejected、403 は 
   const local = methodOf({ issuer: issuer.LOCAL_AUTH_ISSUER });
   started_ = await started(local);
   assert.equal((await completed(local, { code: "c1", state: started_.stateValue }, started_.cookie.value)).result.error, "failed");
+});
+
+test("値 sameEmailPolicy: 別の利用者が持つ外部の id は guide・ask で作らず linked_account、separate は作る。持ち主が居なければ聞くだけ", async () => {
+  const method = methodOf();
+  state.owner = "u-other";
+  for (const policy of ["guide", "ask"] as const) {
+    calls.length = 0;
+    config.sameEmailPolicy = policy;
+    const { cookie, stateValue } = await started(method);
+    const { result } = await completed(method, { code: "c1", state: stateValue }, cookie.value);
+    assert.deepEqual(result, { redirectTo: "/login?login_error=linked_account", error: "linked_account" }, policy);
+    assert.equal(calls.some((c) => c.startsWith("create:") || c === "bind"), false, policy);
+  }
+  calls.length = 0;
+  config.sameEmailPolicy = "separate";
+  const { cookie, stateValue } = await started(method);
+  const { result } = await completed(method, { code: "c1", state: stateValue }, cookie.value);
+  assert.equal(result.error, null);
+  assert.deepEqual(calls, ["find:S1", "create:S1:null:198.51.100.7", "bind", "session:198.51.100.7"]);
+});
+
+test("値 sameEmailPolicy: 身元で引ける利用者が居れば持ち主を聞かない(今までどおりログイン)", async () => {
+  const method = methodOf();
+  state.existing = { id: "u1", status: "active" };
+  state.owner = "u-other";
+  const { cookie, stateValue } = await started(method);
+  const { result } = await completed(method, { code: "c1", state: stateValue }, cookie.value);
+  assert.equal(result.error, null);
+  assert.equal(calls.some((c) => c.startsWith("owner:")), false);
+});
+
+test("値 loginMethodWithdrawn: refuse は退会済みを withdrawn で断り作らない、rejoin は作る", async () => {
+  const method = methodOf();
+  state.existing = { id: "u1", status: "withdrawn" };
+  config.loginMethodWithdrawn = "refuse";
+  let started1 = await started(method);
+  const refused = await completed(method, { code: "c1", state: started1.stateValue }, started1.cookie.value);
+  assert.deepEqual(refused.result, { redirectTo: "/login?login_error=withdrawn", error: "withdrawn" });
+  assert.equal(calls.some((c) => c.startsWith("create:")), false);
+  calls.length = 0;
+  config.loginMethodWithdrawn = "rejoin";
+  started1 = await started(method);
+  const rejoined = await completed(method, { code: "c1", state: started1.stateValue }, started1.cookie.value);
+  assert.equal(rejoined.result.error, null);
+  assert.equal(calls.some((c) => c.startsWith("create:")), true);
+});
+
+test("表示名: 設定 loginMethodDisplayNames → 項目の defaultDisplayName → null(作り手の「ユーザー」)", async () => {
+  const withDefault = methodOf({ defaultDisplayName: "IdPユーザー" });
+  let s1 = await started(withDefault);
+  await completed(withDefault, { code: "c1", state: s1.stateValue }, s1.cookie.value);
+  assert.ok(calls.includes("create:S1:IdPユーザー:198.51.100.7"));
+  calls.length = 0;
+  config.loginMethodDisplayNames = { idp: "設定の名前" };
+  s1 = await started(withDefault);
+  await completed(withDefault, { code: "c1", state: s1.stateValue }, s1.cookie.value);
+  assert.ok(calls.includes("create:S1:設定の名前:198.51.100.7"));
 });

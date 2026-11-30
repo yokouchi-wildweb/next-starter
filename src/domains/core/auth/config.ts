@@ -16,6 +16,17 @@ import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfi
  */
 export type HideMyEmailAction = "disabled" | "block" | "challenge";
 
+/**
+ * 外部ログインで新しく入る身元を、別の利用者が既に持っていた時の扱い(外部の id の持ち主は受け口 externalIdOwners が答える)
+ * - separate: 別の利用者として作る(元の連携はそのまま)
+ * - guide: 作らず、持っている利用者でログインするよう案内する(/login?login_error=linked_account)
+ * - ask: 利用者に選ばせる(今は guide と同じ。同じメールの扱いの画面ができた時に同じ値を読む)
+ */
+export type SameEmailPolicy = "separate" | "guide" | "ask";
+
+/** 外部ログインで退会済みの利用者が戻った時: rejoin = 再登録する / refuse = 断る(/login?login_error=withdrawn) */
+export type LoginMethodWithdrawn = "rejoin" | "refuse";
+
 export type AuthConfig = {
   /** サードパーティ認証の提供元ごとの有効化 */
   thirdPartyProviders: {
@@ -51,6 +62,15 @@ export type AuthConfig = {
    * 既定は管理者の区分だけ。["admin", "user"] で一般の利用者も入れる(ロック・状態・パスワードの確かめは同じ)
    */
   ownPasswordRoleCategories: readonly RoleCategory[];
+  /** 外部ログインの身元を別の利用者が既に持っていた時の扱い */
+  sameEmailPolicy: SameEmailPolicy;
+  /** 外部ログインで退会済みの利用者が戻った時の扱い */
+  loginMethodWithdrawn: LoginMethodWithdrawn;
+  /**
+   * 外部ログインで新しく作った利用者の表示名(鍵 = ログインの方法の名前 = 項目のファイル名)。
+   * 無い方法は項目の defaultDisplayName、それも無ければ「ユーザー」
+   */
+  loginMethodDisplayNames: Readonly<Record<string, string>>;
   /** 重複登録の警告モーダルの文言(本文は行ごと) */
   rateLimitWarning: {
     title: string;
@@ -76,6 +96,9 @@ const defaults: AuthConfig = {
     hideMyEmailAction: "challenge",
   },
   ownPasswordRoleCategories: ["admin"],
+  sameEmailPolicy: "guide",
+  loginMethodWithdrawn: "rejoin",
+  loginMethodDisplayNames: {},
   rateLimitWarning: {
     title: "重複したユーザー登録が確認されました。",
     bodyLines: ["同一人物による複数アカウントの作成は", "重大な利用規約違反となります。"],

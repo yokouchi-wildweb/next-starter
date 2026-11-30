@@ -31,6 +31,8 @@ export type LoginMethodItem = {
   issuer: string;
   /** ログインの画面のボタンなどに出す名前 */
   label: string;
+  /** この方法で新しく作った利用者の表示名の既定(省略 = 呼び手の既定。呼び手の設定の値が先に効く) */
+  defaultDisplayName?: string;
   /** ログインの開始: 提供元の認可の URL を作る(送り出すのは呼び手) */
   start: {
     /** codeChallenge = PKCE の S256 の code_challenge(呼び手が code_verifier から作る)。認可の URL に code_challenge_method=S256 と載せる */

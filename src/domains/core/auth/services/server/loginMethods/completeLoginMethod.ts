@@ -3,7 +3,11 @@
 // 外部ログインの戻り(GET /api/auth/methods/[name]/callback、auth.loginFlow)。項目の一覧は route が渡す(D16)。
 // 順: 流れの cookie と state を照らす → 提供元の誤りのクエリ → 項目の verify(コード・nonce・戻り先・PKCE の codeVerifier)→
 // 身元の発行元が項目の issuer と同じか(違えば断る)→ findByIdentity → 居ない・pending・withdrawn なら createWithIdentity
-// (withdrawn は上流の再登録の規則のまま。新規なら同じ TX で身元の節目 linked)→ bindVerifiedIdentity(手段 oauth)→ establishSession。
+// (新規なら同じ TX で身元の節目 linked)→ bindVerifiedIdentity(手段 oauth)→ establishSession。
+// - 居ない(新しい身元): 作る前に受け口 externalIdOwners に聞き、別の利用者が持っていれば設定 sameEmailPolicy(guide・ask = 断って
+//   持っている利用者でのログインへ案内 linked_account / separate = 作る、元の連携はそのまま)
+// - withdrawn: 設定 loginMethodWithdrawn(rejoin = 上流の再登録の規則 / refuse = 断る withdrawn)
+// - 表示名: 設定 loginMethodDisplayNames[名前] → 項目の defaultDisplayName → 作り手の既定「ユーザー」
 // - 認証時刻: 項目が返さなければ(LINE の verify は返さない)コードを交換した時刻にする。提供元がこのブラウザに今コードを出した =
 //   利用者が今提供元を通った、なので失効の境目(sessions_invalidated_at)より後の認証として扱える
 // - 戻り先: 休会中は /reactivate、他は開始の redirect_after(既定 "/")。失敗は /login?login_error=<code>(中身はサーバーの記録だけ)
@@ -15,13 +19,16 @@ import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 import { AuthCredentialRejectedError, LOCAL_AUTH_ISSUER, type LoginMethodRegistry } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 
+import { authConfig } from "@/domains/core/auth/config";
+
 import { bindVerifiedIdentity, createWithIdentity, findByIdentity } from "../identity";
 import { establishSession } from "../session/establishSession";
+import { findExternalIdOwner } from "./externalIdOwner";
 import { clearLoginFlowState, readLoginFlowState, type LoginFlowCookieReader } from "./flowState";
 import { loginMethodRedirectUri } from "./redirectUri";
 
 /** 失敗の戻り先のクエリ login_error の値 */
-export const LOGIN_METHOD_ERROR_CODES = ["invalid_state", "provider_error", "rejected", "forbidden", "failed"] as const;
+export const LOGIN_METHOD_ERROR_CODES = ["invalid_state", "provider_error", "rejected", "forbidden", "withdrawn", "linked_account", "failed"] as const;
 export type LoginMethodErrorCode = (typeof LOGIN_METHOD_ERROR_CODES)[number];
 
 /** 失敗のときの戻り先(サイト内のパス) */
@@ -108,9 +115,17 @@ export async function completeLoginMethod(params: CompleteLoginMethodParams): Pr
 
     const identityKey = { issuer: verified.issuer, subject: verified.subject };
     const existing = await findByIdentity(identityKey);
+    if (existing?.status === "withdrawn" && authConfig.loginMethodWithdrawn === "refuse") {
+      throw new LoginMethodFlowError("withdrawn", `退会済みの利用者の外部ログインを断った(${method.name})`);
+    }
+    if (!existing && authConfig.sameEmailPolicy !== "separate" && (await findExternalIdOwner(identityKey))) {
+      // 別の利用者が連携で持つ外部の id: 作らず、その利用者でのログインへ案内する(ask は今は guide と同じ)
+      throw new LoginMethodFlowError("linked_account", `外部の id を別の利用者が持っている(${method.name})`);
+    }
     if (!existing || existing.status === "pending" || existing.status === "withdrawn") {
-      // 新規は作る(同じ TX で linked)/ pending は本登録 / withdrawn は上流の再登録の規則(値で断るのは order 15)
-      await createWithIdentity({ identity: identityKey, displayName: null, ip: params.ip });
+      // 新規は作る(同じ TX で linked)/ pending は本登録 / withdrawn は上流の再登録の規則
+      const displayName = authConfig.loginMethodDisplayNames[method.name] ?? method.defaultDisplayName ?? null;
+      await createWithIdentity({ identity: identityKey, displayName, ip: params.ip });
     }
 
     const bound = await bindVerifiedIdentity({

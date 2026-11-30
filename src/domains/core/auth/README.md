@@ -92,9 +92,12 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 - 項目の一覧はルートが `@/wiring/authBackend` の `loginMethodRegistry` を読み、サービス(`services/server/loginMethods`: `startLoginMethod`・`completeLoginMethod`)へ渡す(ドメインは wiring を読まない、D16)
 - 開始と戻りをつなぐ cookie(`loginMethods/flowState.ts`): 方法ごとに 1 つ(`auth_login_method_<名前>`、path は `/api/auth/methods/<名前>`、httpOnly・lax・600 秒)。中身は乱数の state(CSRF)・nonce(ID トークンの nonce)・PKCE の code_verifier(認可の URL には S256 の code_challenge)・戻り先。戻りで照らし、成功・失敗とも消す
 - 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/methods/<名前>/callback`(Host ヘッダからは作らない)
-- 戻りの順: state の照合 → 提供元の誤り(`error`)・コード無し → 項目の `verify` → 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)→ `findByIdentity` → 居ない・`pending`・`withdrawn` なら `createWithIdentity`(表示名は渡さず既定名、`withdrawn` は上流の再登録の規則のまま。新規なら同じ TX で身元の節目 `linked`)→ `bindVerifiedIdentity`(手段 `oauth`)→ `establishSession`
+- 戻りの順: state の照合 → 提供元の誤り(`error`)・コード無し → 項目の `verify` → 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)→ `findByIdentity` → 居ない・`pending`・`withdrawn` なら `createWithIdentity`(新規なら同じ TX で身元の節目 `linked`)→ `bindVerifiedIdentity`(手段 `oauth`)→ `establishSession`
+  - 居ない(新しい身元): 作る前に受け口 `externalIdOwners` に聞く(Extension)。別の利用者が持っていれば設定 `sameEmailPolicy`: `guide`(既定)・`ask` = 作らず `linked_account` で断り、持っている利用者でのログインへ案内 / `separate` = 作る(元の連携はそのまま)。身元で引ける利用者が居れば聞かない
+  - `withdrawn`: 設定 `loginMethodWithdrawn`: `rejoin`(既定)= 上流の再登録の規則 / `refuse` = 作らず `withdrawn` で断る
+  - 表示名: 設定 `loginMethodDisplayNames[<名前>]` → 項目の `defaultDisplayName` → 作り手の既定「ユーザー」
 - 認証時刻: 項目が返さなければ(LINE の verify は返さない)コードを交換した時刻。提供元が今このブラウザにコードを出した = 利用者が今提供元を通ったので、失効の境目(`sessions_invalidated_at`)より後の認証として扱う(null のままだと境目のある利用者がその方法で二度と入れない)
-- 戻り先: 休会中(`inactive`)は `/reactivate`、他は開始の `redirect_after`(既定 `/`。新規の印は付けない)。失敗は `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`failed`。中身はサーバーの記録だけ)
+- 戻り先: 休会中(`inactive`)は `/reactivate`、他は開始の `redirect_after`(既定 `/`。新規の印は付けない)。失敗は `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`linked_account`・`failed`。中身はサーバーの記録だけ)
 - 今の列で読める発行元は LINE の iss(`https://access.line.me`)だけ。ほかの発行元の項目(Google など)は `findByIdentity` が 500(K3 の身元の表で読める)
 
 ### 新しい認証手段(身元の確認 → createWithIdentity → bindVerifiedIdentity → establishSession)
@@ -171,11 +174,15 @@ return response;
 
 ## Extension
 
-- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `thirdPartyProviders`(提供元ごとの有効化)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`ownPasswordRoleCategories`(自前のパスワードで入れるロールの区分、既定 `["admin"]` = 管理者だけ)・`rateLimitWarning`(重複登録の警告の文言)
+- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `thirdPartyProviders`(提供元ごとの有効化)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`ownPasswordRoleCategories`(自前のパスワードで入れるロールの区分、既定 `["admin"]` = 管理者だけ)・`sameEmailPolicy`(外部ログインの身元を別の利用者が持っていた時: `separate` | `guide` | `ask`、既定 `guide`。`ask` は今は `guide` と同じで、同じメールの扱いの画面ができた時に同じ値を読む)・`loginMethodWithdrawn`(外部ログインで退会済みの利用者が戻った時: `rejoin` | `refuse`、既定 `rejoin`)・`loginMethodDisplayNames`(外部ログインで作った利用者の表示名、鍵 = 方法の名前、既定 `{}`)・`rateLimitWarning`(重複登録の警告の文言)
 - ほかの置き場: サインアップの入切 = 門番の規則 `signup`・mode = `user/config.ts` の `signupMode`・セッション Cookie = `lib/jwt`・メールチェック = `lib/spamGuard`
 - メールの見た目を替える fork はレイアウトの描き方の `.replace`、文言は上書きの `values`
 - 登録の後の処理は milestone の定義(`user_registered`)を置く(Usage「登録フロー」)
 - 外部ログインの方法を足す: lib の `plugs/loginMethods/<名前>.ts`(`src/lib/authBackend/README.md` Extension)。auth の側は何も足さない
+- 外部の id の持ち主(受け口 `externalIdOwners`、0 個以上、`<ドメイン>/plugs/externalIdOwners/<名前>.ts` の `export const owner: ExternalIdOwner`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
+  - 項目 = `{ issuer, ownerOf(subject) → users.id | null }`。外部の id(発行元の字面と subject)を連携などで持つ利用者を答える(auth は提供元の名前と持ち主の表を持たない)
+  - 走る所: 外部ログインの戻りで、身元で引ける利用者が居ない時だけ、作る前に 1 回(読むだけ、TX の外)。発行元の合う項目に順に聞き、最初の答え。答えがあれば設定 `sameEmailPolicy` が決める
+  - 門番で閉じたドメインの項目は外す(読み手 `services/server/loginMethods/externalIdOwner.ts`)。上流の項目: userLineProfile の `line`(LINE の id を `user_line_profiles` から)
 - 身元の節目(受け口 `identityLifecycle`、0 個以上、`<ドメイン>/plugs/identityLifecycle/<名前>.ts` の `export const item: IdentityLifecycleItem`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
   - 節目: `linked`(身元を利用者に結んだ後)・`unlinked`(外した後)。出来事 = `{ userId, isDemo, issuer, subject }`
   - 段: `tx`(同じ TX の中。外部への副作用は `enqueueOutbox` に積むだけ)・`afterCommit`(一番外のコミットの後、tx なし、失敗は記録して続ける)。`required` 既定 true(投げれば TX ごと戻る)、false は項目ごとの savepoint で失敗はそこだけ戻す。`enabled` で閉じる(門番は掛けない)。形は user の `userLifecycle` と同じで、TX と afterCommit の順番待ちも共有する(`withUserLifecycleTransaction`)
