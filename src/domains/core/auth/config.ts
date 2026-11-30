@@ -5,6 +5,7 @@
 // reCAPTCHA の閾値 = lib/routeFactory の設定(src/lib/routeFactory/config.ts、上書き src/config/lib/routeFactory.config.ts)
 
 import override, { type Extra } from "@/config/domains/auth.config";
+import type { RoleCategory } from "@/domains/core/user/constants";
 import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfig";
 
 /**
@@ -45,6 +46,11 @@ export type AuthConfig = {
     /** Hide My Email 検知時のアクション */
     hideMyEmailAction: HideMyEmailAction;
   };
+  /**
+   * 自前のパスワード(local の資格、POST /api/auth/local/login)で入れるロールの区分。
+   * 既定は管理者の区分だけ。["admin", "user"] で一般の利用者も入れる(ロック・状態・パスワードの確かめは同じ)
+   */
+  ownPasswordRoleCategories: readonly RoleCategory[];
   /** 重複登録の警告モーダルの文言(本文は行ごと) */
   rateLimitWarning: {
     title: string;
@@ -69,6 +75,7 @@ const defaults: AuthConfig = {
     emailVerificationRedirect: "auto",
     hideMyEmailAction: "challenge",
   },
+  ownPasswordRoleCategories: ["admin"],
   rateLimitWarning: {
     title: "重複したユーザー登録が確認されました。",
     bodyLines: ["同一人物による複数アカウントの作成は", "重大な利用規約違反となります。"],

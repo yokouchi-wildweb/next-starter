@@ -15,6 +15,7 @@ import { getServerAuth, isFirebaseServerConfigured } from "@/lib/firebase/server
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 import type { User } from "@/domains/core/user/entities";
 import { getRoleCategory } from "@/domains/core/user/constants";
+import { authConfig } from "@/domains/auth/config";
 import { issueSessionToken } from "./session/sessionToken";
 
 export type LocalLoginInput = z.infer<typeof LocalLoginSchema> & {
@@ -48,10 +49,10 @@ export type LocalLoginResult = {
   firebaseCustomToken: string | null;
 };
 
-// 管理者カテゴリのアカウントであることを確認し、一般ユーザーのログインを遮断する。
-// 違反時は recordLoginFailure で監査ログを残してから throw する。
-async function assertAdminRole(user: User, email: string): Promise<void> {
-  if (getRoleCategory(user.role) !== "admin") {
+// 自前のパスワードで入れるロールの区分(authConfig.ownPasswordRoleCategories、既定 admin だけ)であることを確認し、ほかの区分のログインを遮断する。
+// 違反時は recordLoginFailure で監査ログを残してから throw する(理由の語は監査の語彙のため not_admin_role のまま)。
+async function assertOwnPasswordRole(user: User, email: string): Promise<void> {
+  if (!authConfig.ownPasswordRoleCategories.includes(getRoleCategory(user.role))) {
     await recordLoginFailure({ user, email, reason: "not_admin_role" });
     throw new DomainError("このアカウントではログインできません", { status: 403 });
   }
@@ -115,7 +116,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // 権限・ロック状態・ステータスのチェックを先に行い、以降の処理を早期に中断する。
   // ロック検査はパスワード検証より先に置き、短期ロック中の試行を即ブロックする
   // (カウントを増分しないことで攻撃者が永続ロックへの到達を意図的に早められないようにする)。
-  await assertAdminRole(user, email);
+  await assertOwnPasswordRole(user, email);
   await assertNotLocked(user, email);
   await assertLoginableStatus(user, email);
 
@@ -195,7 +196,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // Firebase Storage のセキュリティルールで認証を通すためのカスタムトークンを生成する。
   // Firebase のサーバー側が未設定なら作らない(ログインの前提にしない)。設定済みで失敗したときは今まで通り失敗させる(障害を隠さない)
   const firebaseCustomToken = isFirebaseServerConfigured()
-    ? await getServerAuth().createCustomToken(sessionUser.userId, { admin: true })
+    ? await getServerAuth().createCustomToken(sessionUser.userId, { admin: getRoleCategory(user.role) === "admin" })
     : null;
 
   // 呼び出し元へセッション情報とユーザー情報をまとめて返す。
