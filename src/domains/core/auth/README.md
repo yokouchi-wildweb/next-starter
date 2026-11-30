@@ -151,7 +151,7 @@ return response;
 ### セッション
 
 - JWT のみのセッション。セッションテーブルは持たない。Cookie 名は `__session`(`src/lib/jwt/config.ts` の `cookieName`、上書き `src/config/lib/jwt.config.ts`。もともと Firebase Hosting が転送する唯一の Cookie 名に合わせた物)。`SameSite=Lax` / `HttpOnly` / `Secure` / `path=/`(`constants/session.ts`)
-- 有効期限は既定 7 日(`lib/jwt` の設定)、デモユーザー 10 分(`demo` の設定の `session.maxAgeSeconds`、デモのログインの機能が開のとき)。`GET /api/auth/session` で再発行するローリングセッション。再発行も `resolveSessionUser`(DB 照合・強制失効チェック)を通し、新トークンは DB の現在値から `refreshSessionCookie` で署名する(失効済み / ユーザー不在 → 401 + Cookie 削除)
+- 有効期限は既定 7 日(`lib/jwt` の設定)、デモユーザー 10 分(`demo` の設定の `session.maxAgeSeconds`、デモのログインの機能が開のとき)。`GET /api/auth/session` で再発行するローリングセッション。再発行も `resolveSessionUser`(DB 照合・強制失効チェック)を通し、新トークンは DB の現在値と旧トークンの運ぶ値(`getSessionCarried`)から `refreshSession` で署名する(変わるのは発行時刻と期限だけ)(失効済み / ユーザー不在 → 401 + Cookie 削除)
 - `resolveSessionUser`(`services/server/session/token.ts`)が JWT 検証後に DB から現在値を引いて `SessionUser` を組み立てる。管理画面でのステータス・ロール変更は次のリクエストで反映される。DB 障害時は null(安全側)
 - 強制失効: `invalidateSessionsForUser`(`services/server/sessionInvalidation.ts`)が user の `userService.invalidateSessionBoundary` で `users.sessions_invalidated_at` を更新し(users を書くのは user のサービスだけ)、それより前に発行された JWT(`iat < sessions_invalidated_at`)を `resolveSessionUser` が拒否する
   - 提供元の ID トークンをセッションに替えるとき(`createFirebaseSession`・`register`)も、口の照合の結果の `authTime`(その提供元のセッションの認証時刻)が境目より前なら 401(Firebase の取り消しが失敗していても止まる)。比較は `services/server/session/invalidationBoundary.ts`
@@ -171,14 +171,14 @@ return response;
   - `amr` = 手段の短い名前の配列 → `methods`。語彙は lib/authBackend の `AUTH_METHODS`: `pwd`(パスワード)・`link`(メールのリンク)・`sms`(電話の確認コード)・`oauth`(外部の提供元)・`token`(発行済みのトークン)
   - `idn` = `{ iss, sub }` → `identity { issuer, subject }` = 身元の一意の鍵(D4)。iss は検証したトークンの iss をそのまま(Firebase = `https://securetoken.google.com/<projectId>`)、自前 = 予約の `"local"`(`LOCAL_AUTH_ISSUER`)、iss の無い手段 = 項目が宣言した固定の文字列。`firebase:` / `line:` のような短い名前は作らない
 - 発行する道ごとの値: Firebase のログイン・本登録 = 照合した ID トークンの時刻・手段(sign_in_provider から)・身元(`carriedOfVerifiedCredential`)| 自前のログイン = 今・`pwd`・`local` + provider_uid | デモ = 何も運ばない(`UNKNOWN_CARRIED`、身元の証しが無い)| 身元の無い道(デモ・システムの信頼)は `idn` を載せない
-- 強さ不明: 新しいクレームの無いトークン(この形より前に出した物・デモ)も受ける。ログインとしては有効で、運ぶ値は `authTime: null`・手段なし・身元なし。段上げ(step-up)の条件は満たさない(K3 まで)。ローリングの再発行(`refreshSessionCookie`)は今は強さ不明で出し直す(古いトークンの値を写すのは refreshSession)
+- 強さ不明: 新しいクレームの無いトークン(この形より前に出した物・デモ)も受ける。ログインとしては有効で、運ぶ値は `authTime: null`・手段なし・身元なし。段上げ(step-up)の条件は満たさない(K3 まで)。ローリングの再発行・復帰の後の出し直し(`refreshSession(cookies, { user, carried })`)は旧トークンの運ぶ値をそのまま写す(強さ不明は強さ不明のまま、時刻・手段を作らない)
 
 ### セッションを出す口
 
 - 順番: ① 状態の分岐 `assertSessionStatus`(`security_locked` / `pending` / `withdrawn` は 403、`inactive` は `requiresReactivation: true`、`suspended` / `banned` はセッションを出して画面が `/restricted` へ)→ ② `userService.updateLastAuthenticated`(最終ログイン・`metadata.loginHistory`・`user_login_events`・ロックアウトの数の解除)→ ③ `issueSessionToken(user, carried, options?)`(`SessionUser` を組み立てて、運ぶ値のクレームと一緒に署名。既定の maxAge は `isDemo` でデモの短い時間 / 通常)→ ④ `issueSessionCookie`
 - 拒否(403)なら何も書かない(最終ログインも Cookie も)。Cookie は分岐を通った後でしか出ないので迂回できない
 - 退会者(`withdrawn`)は 403 = 上流の既定(戻るには仮登録 → 本登録の再登録の道)
-- 上流のログイン 5 か所(`firebaseSession`・`localLogin`・`demoLogin`・`registration`・`refreshSessionCookie`)も部品 `assertSessionStatus` / `issueSessionToken` を使う(route が Cookie を書く形のため、route と service の戻り値は変えていない)。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物
+- 上流のログイン 5 か所(`firebaseSession`・`localLogin`・`demoLogin`・`registration`・`refreshSession`)も部品 `assertSessionStatus` / `issueSessionToken` を使う(route が Cookie を書く形のため、route と service の戻り値は変えていない)。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物
 - メール / OAuth のログイン(`createFirebaseSession`)も最終ログインの更新は `updateLastAuthenticated`(`user_login_events` に行が残り、成功でパスワードのロックアウトの数が消える)
 
 ### 宣伝の同意
