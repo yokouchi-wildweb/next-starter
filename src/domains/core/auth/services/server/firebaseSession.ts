@@ -9,10 +9,11 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { getPublicColumns } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
+import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
-import { getServerAuth } from "@/lib/firebase/server";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 
+import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
 import { assertAuthenticatedAfterInvalidation } from "./session/invalidationBoundary";
 import { assertSessionStatus, issueSessionToken } from "./session/sessionToken";
 
@@ -51,26 +52,23 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   // プロバイダー識別子と Firebase ID トークンを抽出する。
   const { providerType, providerUid, idToken, ip } = parsed.data;
 
-  // サーバー用の Firebase Admin SDK インスタンスを取得する。
-  const auth = getServerAuth();
-
-  let decodedToken: Awaited<ReturnType<typeof auth.verifyIdToken>>;
+  let verified: VerifiedCredential;
   try {
-    // ID トークンを検証して署名と有効期限をチェックする。
-    // checkRevoked=true: 失効済み（revokeRefreshTokens 後）・無効化されたユーザーのトークンも拒否する。
-    decodedToken = await auth.verifyIdToken(idToken, true);
+    // ID トークンを口 auth で検証する(署名・有効期限。失効済み・無効化されたアカウントのトークンも拒む)。
+    verified = await getAuthOperations().verifyCredential({ kind: "idToken", token: idToken });
   } catch (error) {
+    rethrowIfNotConfigured(error);
     console.error("Failed to verify ID token in createFirebaseSession", error);
     throw new DomainError("認証情報の検証に失敗しました", { status: 401 });
   }
 
   // 検証結果に UID が含まれているかを確認し、不足時は不正リクエストとみなす。
-  if (!decodedToken?.uid) {
+  if (!verified.accountId) {
     throw new DomainError("プロバイダー UID を特定できませんでした", { status: 400 });
   }
 
   // リクエストで指定した UID と検証結果が一致するかを確認する。
-  if (decodedToken.uid !== providerUid) {
+  if (verified.accountId !== providerUid) {
     throw new DomainError("認証情報が一致しません", { status: 400 });
   }
 
@@ -88,7 +86,7 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
 
   // 全セッション失効の境目より前に認証した Firebase のセッションからは、新しいセッションを出さない
   // (Firebase の取り消しが失敗していても止める。./session/invalidationBoundary.ts)
-  assertAuthenticatedAfterInvalidation(decodedToken, user);
+  assertAuthenticatedAfterInvalidation({ auth_time: verified.authTime ?? undefined }, user);
 
   // 状態の分岐(security_locked・pending・withdrawn は 403。inactive は復帰フラグを立ててセッション発行、
   // suspended・banned はセッション発行後に /restricted へ誘導)。establishSession と同じ部品

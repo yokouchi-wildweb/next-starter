@@ -1,21 +1,16 @@
 // src/domains/core/auth/services/server/firebaseSession.lastAuth.test.ts
 //
-// メール / OAuth のログイン(createFirebaseSession)の最終ログインの更新の検査(DB・Firebase なし)。
+// メール / OAuth のログイン(createFirebaseSession)の最終ログインの更新の検査(DB・Firebase なし。口 auth は差し替え口で偽物)。
 // 他のログインと同じ userService.updateLastAuthenticated(ip)を使う(user_login_events の記録・ロックアウトの数の解除)。
 // 拒否(403)なら呼ばない。トークンは通常の maxAge
 // 実行: pnpm test src/domains/core/auth/services/server/firebaseSession.lastAuth.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
-import { before, beforeEach, mock, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 const calls: string[] = [];
 let currentUser: Record<string, unknown> | null = null;
 
-mock.module("@/lib/firebase/server", {
-  namedExports: {
-    getServerAuth: () => ({ verifyIdToken: async () => ({ uid: "provider-uid" }) }),
-  },
-});
 // db.select(...).from(...).where(...).limit(1) → [currentUser]
 const chain = { from: () => chain, where: () => chain, limit: async () => (currentUser ? [currentUser] : []) };
 mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: { select: () => chain } } });
@@ -38,6 +33,20 @@ mock.module("@/lib/jwt", {
 let createFirebaseSession: typeof import("./firebaseSession").createFirebaseSession;
 before(async () => {
   ({ createFirebaseSession } = await import("./firebaseSession"));
+  const { setAuthAdapterOverride } = await import("@/lib/authBackend/server");
+  // 口 auth の偽物: idToken をいつも provider-uid の身元として通す
+  setAuthAdapterOverride({
+    isConfigured: () => ({ configured: true }),
+    bind: () =>
+      ({
+        verifyCredential: async () => ({ accountId: "provider-uid", email: null, phoneNumber: null, authTime: null }),
+      }) as unknown as import("@/lib/authBackend/server").AuthOperations,
+  });
+});
+
+after(async () => {
+  const { setAuthAdapterOverride } = await import("@/lib/authBackend/server");
+  setAuthAdapterOverride(null);
 });
 
 beforeEach(() => {

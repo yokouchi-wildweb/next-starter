@@ -8,7 +8,9 @@ import type { User } from "@/domains/core/user/entities";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { preRegisterFromAuth } from "@/domains/core/user/services/server/registration";
 import { DomainError } from "@/lib/errors";
-import { getServerAuth } from "@/lib/firebase/server";
+import type { VerifiedCredential } from "@/lib/authBackend/server";
+
+import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
 
 export type PreRegistrationInput = z.infer<typeof PreRegistrationSchema>;
 
@@ -28,22 +30,21 @@ export async function preRegister(input: unknown): Promise<PreRegistrationResult
   const ip = (input as { ip?: string })?.ip;
   const emailFromRequest = email ?? undefined;
 
-  const auth = getServerAuth();
-
-  let decoded;
+  let decoded: VerifiedCredential;
   try {
-    // checkRevoked=true: 失効済み（revokeRefreshTokens 後）・無効化されたユーザーのトークンも拒否する。
-    decoded = await auth.verifyIdToken(idToken, true);
+    // 口 auth で検証する(失効済み・無効化されたアカウントのトークンも拒む)。
+    decoded = await getAuthOperations().verifyCredential({ kind: "idToken", token: idToken });
   } catch (error) {
+    rethrowIfNotConfigured(error);
     console.error("Failed to verify ID token in preRegister", error);
     throw new DomainError("認証情報の検証に失敗しました", { status: 401 });
   }
 
-  if (!decoded?.uid) {
+  if (!decoded.accountId) {
     throw new DomainError("プロバイダー UID を特定できませんでした", { status: 400 });
   }
 
-  if (decoded.uid !== providerUid) {
+  if (decoded.accountId !== providerUid) {
     throw new DomainError("認証情報が一致しません", { status: 400 });
   }
 
