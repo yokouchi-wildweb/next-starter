@@ -2,7 +2,7 @@
 paths:
   - "src/domains/core/user/**"
   - "src/config/domains/user.config.ts"
-  - "src/**/plugs/{userAdminManageTabs,userLifecycle,userMypageMenu,userReservedNames}/**"
+  - "src/**/plugs/{userAdminManageTabs,userLifecycle,userMypageMenu,userProviderAccount,userReservedNames}/**"
 ---
 # domains/user
 what: users (admins too), roles, status history, display names, delete cleanup | userService
