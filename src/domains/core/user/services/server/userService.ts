@@ -7,6 +7,7 @@ import { findByLocalEmail } from "./finders/findByLocalEmail";
 import { findByProvider } from "./finders/findByProvider";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { localCredentials } from "./localCredentials";
+import { withdrawUser } from "./withdrawUser";
 import {
   createAdmin,
   createGeneralUser,
@@ -94,6 +95,8 @@ export const userService = {
   createGuestDemoUser,
   // シード(pnpm ops db seed)の行を入れる入口: デモの利用者だけ
   seedCreate,
+  // 退会済みにして後片付けまで(本人の退会・管理のソフトデリート。呼び手の節目の TX で)
+  withdrawUser,
   // registration (auth)
   registerFromAuth,
   preRegisterFromAuth,

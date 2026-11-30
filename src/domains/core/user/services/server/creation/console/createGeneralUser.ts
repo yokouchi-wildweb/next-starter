@@ -7,7 +7,6 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
 import { hasFirebaseErrorCode } from "@/lib/firebase";
 import { getServerAuth } from "@/lib/firebase/server";
-import { db } from "@/lib/drizzle";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
 import {
   assertUserNameAvailable,
@@ -18,6 +17,7 @@ import { recordStatusTransition } from "@/domains/core/user/services/server/stat
 import { userBase } from "../../userBase";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
+import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 
 export type CreateGeneralUserInput = {
   name: string;
@@ -93,31 +93,39 @@ export async function createGeneralUser(data: CreateGeneralUserInput): Promise<U
     name: data.name,
   });
 
-  const [user] = await withUserNameGuard({ name: values.name }, (tx) =>
-    (tx ?? db).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
-  );
-  userBase.invalidateRequestMemo();
+  // 行・状態の履歴(節目 statusChanged)・節目 created・監査を 1 つの節目の TX で
+  const user = await withUserLifecycleTransaction(undefined, async (tx) => {
+    const [created] = await withUserNameGuard({ name: values.name, tx }, (guardTx) =>
+      (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
+    );
+    userBase.invalidateRequestMemo();
 
-  await recordStatusTransition({
-    userId: user.id,
-    fromStatus: null,
-    toStatus: "active",
-    trigger: "admin_create",
-  });
+    await recordStatusTransition({
+      userId: created.id,
+      fromStatus: null,
+      toStatus: "active",
+      trigger: "admin_create",
+      tx,
+    });
+    await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
 
-  await auditLogger.record({
-    targetType: "user",
-    targetId: user.id,
-    subjectUserId: user.id,
-    action: "user.created_by_admin",
-    before: null,
-    after: {
-      role: user.role,
-      status: user.status,
-      email: user.email,
-      name: user.name,
-      providerType: user.providerType,
-    },
+    await auditLogger.record({
+      targetType: "user",
+      targetId: created.id,
+      subjectUserId: created.id,
+      action: "user.created_by_admin",
+      before: null,
+      after: {
+        role: created.role,
+        status: created.status,
+        email: created.email,
+        name: created.name,
+        providerType: created.providerType,
+      },
+      tx,
+    });
+
+    return created;
   });
 
   return user;

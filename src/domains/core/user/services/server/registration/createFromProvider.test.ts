@@ -6,7 +6,7 @@
 // - 既存 active はそのまま / pending → user.registered / withdrawn → user.rejoined・signupIp・signup
 // - 名前: 空なら既定名、unique 有効で使用中なら suffix、無効なら判定しない
 // - (provider_type, provider_uid) の unique 違反は引き直して既存として返す。他のエラーはそのまま
-// - tx を渡せばその中 (savepoint) で、渡さなければ自分で 1 つ開く
+// - tx を渡せばその中 (savepoint) で(一番外は節目の TX withUserLifecycleTransaction)、渡さなければ自分で 1 つ開く
 // 実行: pnpm test src/domains/core/user/services/server/registration/createFromProvider.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -294,15 +294,22 @@ test("unique 違反で引き直しても無い・他の DB エラー: そのま�
   await assert.rejects(m.createFromProvider(input()), /boom/);
 });
 
-test("tx を渡せば自分で開かずその中 (savepoint) で行う", async () => {
-  const callerTx = makeTx("caller");
-  await m.createFromProvider(input({ tx: callerTx }));
+test("tx を渡せば自分で開かずその中 (savepoint) で行う(呼び手の一番外は節目の TX)", async () => {
+  const { withUserLifecycleTransaction } = await import("@/domains/core/user/services/server/lifecycle");
+  await withUserLifecycleTransaction(undefined, async (callerTx) => {
+    calls.length = 0;
+    await m.createFromProvider(input({ tx: callerTx }));
+  });
 
   assert.equal(calls.includes("db.transaction"), false);
-  assert.equal(calls[0], "savepoint:caller");
-  assert.ok(calls.includes("insert:caller.sp"));
-  assert.ok(calls.includes("transition:caller.sp"));
-  assert.ok(calls.includes("audit:user.registered:caller.sp"));
+  assert.equal(calls[0], "savepoint:own");
+  assert.ok(calls.includes("insert:own.sp"));
+  assert.ok(calls.includes("transition:own.sp"));
+  assert.ok(calls.includes("audit:user.registered:own.sp"));
+});
+
+test("節目の TX の外の tx を渡すと投げる(節目の afterCommit を黙って失わない)", async () => {
+  await assert.rejects(m.createFromProvider(input({ tx: makeTx("foreign") })), /withUserLifecycleTransaction/);
 });
 
 test("role: 省略 = 既定のロール、無いロールは 400 で何も書かない", async () => {

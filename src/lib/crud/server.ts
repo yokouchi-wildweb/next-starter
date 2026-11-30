@@ -109,6 +109,8 @@ export type {
 
 // ストレージ連動(メディア列)
 export { applyStorageBinding } from "./storageIntegration/applyStorageBinding";
+export { provideCrudAfterCommit } from "./storageIntegration/afterCommitSink";
+export type { CrudAfterCommitSink, CrudAfterCommitTask } from "./storageIntegration/afterCommitSink";
 export type {
   CrudStorageField,
   StorageFieldsAugmented,

@@ -7,11 +7,10 @@ import type { DbTransaction } from "@/lib/crud/server";
 /** 利用者を作った道 */
 export type UserLifecycleVia = "signup" | "demo" | "seed" | "admin" | "identity";
 
-/** どの節目の出来事にもある欄 */
+/** どの節目の出来事にもある欄(作った道 via は作った時だけ分かるので created の出来事だけが持つ) */
 export type UserLifecycleEventBase = {
   userId: string;
   isDemo: boolean;
-  via: UserLifecycleVia;
 };
 
 /** 変わったことを知らせる属性 */
@@ -19,8 +18,8 @@ export type UserLifecycleAttribute = "name" | "email" | "phoneNumber" | "role";
 
 /** 節目ごとの出来事 */
 export type UserLifecycleEvents = {
-  /** 作られた後 */
-  created: UserLifecycleEventBase;
+  /** 作られた後(via = 作った道) */
+  created: UserLifecycleEventBase & { via: UserLifecycleVia };
   /** 状態の遷移の後(recordStatusTransition と同じ単位: 退会・休会・復帰・ロック・BAN・本登録) */
   statusChanged: UserLifecycleEventBase & { from: string | null; to: string; trigger: string };
   /** 名前・メール・電話・ロールの変更の後 */

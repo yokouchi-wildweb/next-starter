@@ -6,7 +6,7 @@ import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
-import { db } from "@/lib/drizzle";
+import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userBase } from "../userBase";
 import { getPublicColumns } from "@/lib/crud/server";
 
@@ -32,15 +32,20 @@ export async function createGuestDemoUser(): Promise<User> {
     name: "デモユーザー",
   });
 
-  const [user] = await db.insert(UserTable).values(values).returning(getPublicColumns(UserTable));
-  userBase.invalidateRequestMemo();
+  // 行・状態の履歴(節目 statusChanged)・節目 created を 1 つの節目の TX で
+  return withUserLifecycleTransaction(undefined, async (tx) => {
+    const [user] = await tx.insert(UserTable).values(values).returning(getPublicColumns(UserTable));
+    userBase.invalidateRequestMemo();
 
-  await recordStatusTransition({
-    userId: user.id,
-    fromStatus: null,
-    toStatus: "active",
-    trigger: "demo_create",
+    await recordStatusTransition({
+      userId: user.id,
+      fromStatus: null,
+      toStatus: "active",
+      trigger: "demo_create",
+      tx,
+    });
+    await runUserLifecycle("created", { ...lifecycleBaseOf(user), via: "demo" }, tx);
+
+    return user as User;
   });
-
-  return user;
 }

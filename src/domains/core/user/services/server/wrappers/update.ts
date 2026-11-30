@@ -17,7 +17,12 @@ import { resolveUserNameForGuard, withUserNameGuard } from "../helpers/nameAvail
 import { planPasswordChange } from "../helpers/passwordChange";
 import { assertSelfUpdateAllowed, selfUpdateSchema } from "../helpers/selfUpdate";
 import { userFacingValidationMessage } from "../helpers/validationMessage";
+import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import type { UserLifecycleAttribute } from "@/domains/core/user/types";
 import { userConfig } from "@/domains/user/config";
+
+/** 節目 attributesChanged が知らせる属性 */
+const LIFECYCLE_ATTRIBUTES = ["name", "email", "phoneNumber", "role"] as const satisfies readonly UserLifecycleAttribute[];
 
 async function updateFirebaseEmail(uid: string, email: string): Promise<void> {
   const auth = getServerAuth();
@@ -185,12 +190,23 @@ async function applyUpdate(
 
   // ユーザー情報の更新 (表示名が変わる場合・デモから通常に戻す場合は一意性ガードを通す)
   const nameForGuard = resolveUserNameForGuard(current, updatePayload);
+  // 名前・メール・電話・ロールのうち値が変わった鍵(節目 attributesChanged)
+  const changedAttributes = LIFECYCLE_ATTRIBUTES.filter(
+    (key) => updatePayload[key] !== undefined && updatePayload[key] !== current[key],
+  );
+  // 行の更新と節目 attributesChanged を 1 つの節目の TX で
   const updatedUser =
     Object.keys(updatePayload).length === 0
       ? current
-      : await withUserNameGuard({ name: nameForGuard, excludeUserId: id }, (tx) =>
-          userBase.update(id, updatePayload, tx),
-        );
+      : await withUserLifecycleTransaction(undefined, async (tx) => {
+          const updated = await withUserNameGuard({ name: nameForGuard, excludeUserId: id, tx }, (guardTx) =>
+            userBase.update(id, updatePayload, guardTx ?? tx),
+          );
+          if (changedAttributes.length > 0) {
+            await runUserLifecycle("attributesChanged", { ...lifecycleBaseOf(updated), changed: changedAttributes }, tx);
+          }
+          return updated;
+        });
 
   // パスワード変更が発生した場合は全セッションを失効させる (既存 JWT 無効化 + Firebase revoke)。
   // local: localPassword (DB側) が更新された場合。

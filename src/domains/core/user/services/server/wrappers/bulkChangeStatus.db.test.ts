@@ -41,7 +41,9 @@ describe("bulkChangeStatus(実 DB)", { skip }, () => {
     const { eq, like, inArray } = await import("drizzle-orm");
     const { UserTable, UserStatusHistoryTable } = await import("@/domains/core/user/entities/drizzle");
     const { USER_PROVIDER_TYPES } = await import("@/domains/core/user/constants");
-    withTx = (fn) => db.transaction((tx) => fn(tx as never));
+    // 外の transaction は節目の TX(changeStatus に tx を渡す呼び手の決まり、user の withUserLifecycleTransaction)
+    const { withUserLifecycleTransaction } = await import("@/domains/core/user/services/server/lifecycle");
+    withTx = (fn) => withUserLifecycleTransaction(undefined, (tx) => fn(tx as never));
     makeUser = async (over = {}) => {
       const [row] = await db
         .insert(UserTable)
