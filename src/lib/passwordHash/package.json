@@ -1,0 +1,6 @@
+{
+  "exports": {
+    "./server": "./server.ts"
+  },
+  "libs": []
+}
