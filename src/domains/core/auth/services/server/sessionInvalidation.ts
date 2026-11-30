@@ -6,7 +6,8 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { userBase as userBase } from "@/domains/core/user/services/server/userBase";
 import { db } from "@/lib/drizzle";
-import { revokeAuthTokens } from "@/lib/firebase/server";
+
+import { getAuthOperations } from "./authPort";
 
 /**
  * 全セッション失効の発火理由 (監査ログ metadata.reason に格納される値)。
@@ -28,7 +29,7 @@ export type SessionInvalidationReason =
 
 export type InvalidateSessionsForUserInput = {
   userId: string;
-  /** Firebase Auth リフレッシュトークン revoke 用の UID。null/undefined ならスキップ */
+  /** 提供元の側のログインの失効(口 auth の revokeSessions)用の UID。null/undefined ならスキップ */
   providerUid: string | null | undefined;
   reason: SessionInvalidationReason;
 };
@@ -39,7 +40,7 @@ export type InvalidateSessionsForUserInput = {
  * 動作:
  * 1. users.sessions_invalidated_at を now() に更新
  *    → resolveSessionUser が次回検証時に JWT.iat < sessions_invalidated_at で null を返す
- * 2. Firebase Auth の リフレッシュトークンを revoke (best-effort)
+ * 2. 提供元の側のログインを失効 (口 auth の revokeSessions。Firebase = リフレッシュトークンの revoke、best-effort)
  *    → Firebase Storage 等の直接アクセスも遮断
  * 3. 監査ログ auth.session.invalidated を bestEffort で記録
  *
@@ -59,10 +60,10 @@ export async function invalidateSessionsForUser({
     .where(eq(UserTable.id, userId));
   userBase.invalidateRequestMemo();
 
-  // 2. Firebase 側のリフレッシュトークン revoke (best-effort)
+  // 2. 提供元の側のログインの失効 (best-effort)
   if (providerUid) {
     try {
-      await revokeAuthTokens(providerUid);
+      await getAuthOperations().revokeSessions(providerUid);
     } catch (error) {
       // Firebase revoke 失敗は warn のみ。我々の JWT は (1) で失効済みなので
       // 認証フローの観点では十分に守られている。

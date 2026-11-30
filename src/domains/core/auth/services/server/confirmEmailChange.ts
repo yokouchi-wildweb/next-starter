@@ -1,16 +1,15 @@
 // src/domains/core/auth/services/server/confirmEmailChange.ts
 //
 // Firebase Auth 側で更新されたメールアドレスを DB に同期する(POST /api/me/email/confirm の本体)。
-// auth ↔ users の同期経路(core の資産)。Firebase Admin の呼び出しはこのサービスに閉じる。
+// auth ↔ users の同期経路(core の資産)。提供元のアカウントは口 auth(./authPort)で読む。
 
 import { userService } from "@/domains/core/user/services/server/userService";
 import { DomainError } from "@/lib/errors";
-import { getServerAuth } from "@/lib/firebase/server";
+
+import { getAuthOperations } from "./authPort";
 
 /** 本人(userId)の Firebase Auth の最新メールアドレスを読み、DB と違えば更新する */
 export async function confirmEmailChange(userId: string): Promise<{ success: true; email: string }> {
-  const auth = getServerAuth();
-
   const currentUser = await userService.get(userId);
   if (!currentUser) {
     throw new DomainError("ユーザーが見つかりません", { status: 404 });
@@ -20,8 +19,11 @@ export async function confirmEmailChange(userId: string): Promise<{ success: tru
     throw new DomainError("Firebase ユーザー情報が見つかりません", { status: 400 });
   }
 
-  // Firebase Admin SDK で最新のメールアドレスを取得
-  const firebaseUser = await auth.getUser(currentUser.providerUid);
+  // 提供元の最新のメールアドレスを取得(アカウントが無いのは今までどおり 500 の扱い)
+  const firebaseUser = await getAuthOperations().getAccount(currentUser.providerUid);
+  if (!firebaseUser) {
+    throw new DomainError("提供元のユーザー情報を取得できませんでした", { status: 500 });
+  }
 
   const newEmail = firebaseUser.email;
   if (!newEmail) {

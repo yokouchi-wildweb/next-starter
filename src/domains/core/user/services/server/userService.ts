@@ -6,6 +6,7 @@ import { findByIdWithSecrets } from "./finders/findByIdWithSecrets";
 import { findByLocalEmail } from "./finders/findByLocalEmail";
 import { findByProvider } from "./finders/findByProvider";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
+import { localCredentials } from "./localCredentials";
 import {
   createAdmin,
   createGeneralUser,
@@ -69,6 +70,8 @@ export const userService = {
   findByLocalEmail,
   findByIdWithSecrets,
   checkAdminUserExists,
+  // 自前の資格の行(auth の credentialStore だけが読む。TX を受け、ハッシュをそのまま書く)
+  localCredentials,
   findSignupSummariesByIds,
   // wrappers
   updateLastAuthenticated,
