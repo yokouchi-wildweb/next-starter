@@ -5,6 +5,7 @@ import { checkAdminUserExists } from "./finders/checkAdminUserExists";
 import { findByIdWithSecrets } from "./finders/findByIdWithSecrets";
 import { findByLocalEmail } from "./finders/findByLocalEmail";
 import { findByProvider } from "./finders/findByProvider";
+import { findProviderAccount } from "./finders/findProviderAccount";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { localCredentials } from "./localCredentials";
 import { withdrawUser } from "./withdrawUser";
@@ -32,6 +33,7 @@ import { searchWithProfile } from "./wrappers/searchWithProfile";
 import { bulkUpdate, bulkUpdateByIds } from "./wrappers/bulkUpdate";
 import { checkLockState, recordFailedLogin, clearLockState } from "./wrappers/lockoutPolicy";
 
+export type { UserProviderAccount } from "./finders/findProviderAccount";
 export { requireUserRecord } from "./resolvers/requireUserRecord";
 export {
   formatShortLockMessage,
@@ -73,6 +75,8 @@ export const userService = {
   findByLocalEmail,
   findByIdWithSecrets,
   checkAdminUserExists,
+  // 提供元の欄だけ(auth の userLifecycle の項目が TX の中で読む。論理削除済みも返す)
+  findProviderAccount,
   // 自前の資格の行(auth の credentialStore だけが読む。TX を受け、ハッシュをそのまま書く)
   localCredentials,
   findSignupSummariesByIds,

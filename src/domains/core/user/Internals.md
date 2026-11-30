@@ -110,7 +110,7 @@ export const UserTable = pgTable("users", {
 | 本人退会 | accountLifecycle の `services/server/withdraw.ts`（`active` のみ可） | status を `withdrawn` に変更 + クリーンアップ + 監査ログ `user.withdrew`（1 トランザクション）。行は残る。アバターなどのファイルも残す |
 | ソフトデリート（管理者） | `wrappers/softDelete.ts` / `POST /api/admin/user/[userId]/delete`（汎用 `DELETE /api/user/:id` = `wrappers/delete.ts` も同じ） | `deleted_at` 設定 + status を `withdrawn` に変更 + クリーンアップ + 監査ログ `user.soft_deleted`（1 トランザクション）。ファイルは残す（復元できるように） |
 | 復元 | `wrappers/restore.ts`（汎用 `/api/user/[id]/restore`） | `deleted_at` を戻す（表示名衝突時は自動サフィックス） |
-| 物理削除（管理者） | `wrappers/hardDelete.ts` / `DELETE /api/admin/user/[userId]/hard-delete` | 削除前のユーザー情報全体を `before` に入れた監査ログ `user.hard_deleted` を記録 → user カテゴリなら Firebase Auth も削除 → DB 行を物理削除（アバターの実物も消える）→ その人の未使用のアップロードを取り消す |
+| 物理削除（管理者） | `wrappers/hardDelete.ts` / `DELETE /api/admin/user/[userId]/hard-delete` | 削除前のユーザー情報全体を `before` に入れた監査ログ `user.hard_deleted` を記録 → DB 行を物理削除（同じ TX の削除の直前の節目 hardDeleting で auth の項目が提供元のアカウントを消す。providerType が local でない行だけ。アバターの実物も消える）→ その人の未使用のアップロードを取り消す |
 
 物理削除を分けている理由:
 
@@ -138,6 +138,7 @@ user の書き手が節目を走らせる(項目の書き方は `Extension.md`�
 - `attributesChanged`: `update`(名前・メール・電話・ロールのうち値が変わった鍵)・`changeRole`
 - `cleanup`: `withdrawUser`(退会済みにする user の入口。本人の退会 accountLifecycle の withdraw・管理のソフトデリートが呼ぶ)
 - `hardDeleting`: `hardDelete` が行の削除と同じ TX で、削除の直前に
+- 上流の項目(auth): `providerAccount`(attributesChanged = メール・電話番号を提供元へ、hardDeleting = 提供元のアカウントを削除。tx の段で同期に呼び、誤りは今までの 409 / 500 で TX ごと戻す)・`sessionInvalidation`(statusChanged で banned / security_locked = 境界時刻を TX の中、提供元の失効と監査 `auth.session.invalidated` をコミットの後)。どちらも required。この同期・失効・削除を user の書き手は呼ばない
 - 上流の項目(cleanup の段): `wallet`(全ウォレットの balance / locked_balance を 0 にクリア + 履歴記録)・`messagingEndpoints`・`messagingPreferences`(required)・`purchaseRequest`(pending / processing を expired、required: false)
 
 ### ステータス遷移履歴(user_status_histories)

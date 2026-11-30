@@ -40,16 +40,25 @@ export type InvalidateSessionsForUserInput = {
  *    → Firebase Storage 等の直接アクセスも遮断
  * 3. 監査ログ auth.session.invalidated を bestEffort で記録
  *
- * 呼び出し元: パスワード変更 (update wrapper) / status=banned,security_locked 遷移 (changeStatus wrapper)。
+ * 呼び出し元: パスワード変更 (update wrapper)。
+ * status=banned,security_locked への遷移は auth の userLifecycle の項目 plugs/userLifecycle/sessionInvalidation.ts が
+ * 同じ 2 段を節目に分けて行う(1 を遷移の TX の中、2・3 = completeSessionInvalidation をコミットの後)。
  */
-export async function invalidateSessionsForUser({
+export async function invalidateSessionsForUser(input: InvalidateSessionsForUserInput): Promise<void> {
+  // 1. DB の境界時刻を更新(users を書くのは user のサービスだけ)
+  await userService.invalidateSessionBoundary(input.userId);
+  await completeSessionInvalidation(input);
+}
+
+/**
+ * 境界時刻を書いた後の残り: 2. 提供元の側のログインの失効 (best-effort) と 3. 監査ログ。
+ * 境界時刻を TX の中で書いた呼び手(userLifecycle の項目)は、コミットの後にこれだけを呼ぶ
+ */
+export async function completeSessionInvalidation({
   userId,
   providerUid,
   reason,
 }: InvalidateSessionsForUserInput): Promise<void> {
-  // 1. DB の境界時刻を更新(users を書くのは user のサービスだけ)
-  await userService.invalidateSessionBoundary(userId);
-
   // 2. 提供元の側のログインの失効 (best-effort)
   if (providerUid) {
     try {

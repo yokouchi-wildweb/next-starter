@@ -7,7 +7,6 @@ import { userBase, baseOptions } from "../userBase";
 import { DomainError } from "@/lib/errors";
 import { omitUndefined } from "@/lib/crud/server";
 import { getServerAuth } from "@/lib/firebase/server";
-import { hasFirebaseErrorCode } from "@/lib/firebase";
 import { hasRoleProfile, type UserRoleType } from "@/domains/core/user/constants";
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import { syncBelongsToManyRelations } from "@/lib/crud/server";
@@ -24,53 +23,12 @@ import { userConfig } from "@/domains/user/config";
 /** 節目 attributesChanged が知らせる属性 */
 const LIFECYCLE_ATTRIBUTES = ["name", "email", "phoneNumber", "role"] as const satisfies readonly UserLifecycleAttribute[];
 
-async function updateFirebaseEmail(uid: string, email: string): Promise<void> {
-  const auth = getServerAuth();
-  try {
-    await auth.updateUser(uid, { email });
-  } catch (error) {
-    if (hasFirebaseErrorCode(error, "auth/email-already-exists")) {
-      throw new DomainError("同じメールアドレスのユーザーが既に存在します", { status: 409 });
-    }
-    throw new DomainError("メールアドレスの更新に失敗しました", { status: 500 });
-  }
-}
-
 async function updateFirebasePassword(uid: string, password: string): Promise<void> {
   const auth = getServerAuth();
   try {
     await auth.updateUser(uid, { password });
   } catch {
     throw new DomainError("パスワードの更新に失敗しました", { status: 500 });
-  }
-}
-
-async function updateFirebasePhoneNumber(uid: string, phoneNumber: string | null): Promise<void> {
-  const auth = getServerAuth();
-  try {
-    await auth.updateUser(uid, { phoneNumber });
-  } catch (error) {
-    if (hasFirebaseErrorCode(error, "auth/phone-number-already-exists")) {
-      throw new DomainError("同じ電話番号のユーザーが既に存在します", { status: 409 });
-    }
-    throw new DomainError("電話番号の更新に失敗しました", { status: 500 });
-  }
-
-  // 電話番号クリア時は phone プロバイダーも解除する
-  // （プロバイダーが残ると再登録時に auth/provider-already-linked エラーになる）
-  // updateUser の phoneNumber:null と providersToUnlink は同時指定できないため分離
-  if (phoneNumber === null) {
-    try {
-      const user = await auth.getUser(uid);
-      const hasPhoneProvider = user.providerData.some(
-        (p) => p.providerId === "phone",
-      );
-      if (hasPhoneProvider) {
-        await auth.updateUser(uid, { providersToUnlink: ["phone"] });
-      }
-    } catch {
-      // プロバイダー解除失敗は電話番号クリア自体には影響しないため無視
-    }
   }
 }
 
@@ -147,33 +105,12 @@ async function applyUpdate(
   const { localPassword, ...rest } = result.data;
   const phoneNumber = parsedData.phoneNumber as string | null | undefined;
 
-  const shouldSyncFirebaseEmail =
-    current.providerType === "email" &&
-    typeof rest.email === "string" &&
-    rest.email.length > 0 &&
-    rest.email !== current.email;
-
-  if (shouldSyncFirebaseEmail) {
-    await updateFirebaseEmail(current.providerUid, rest.email as string);
-  }
-
+  // メール・電話番号の提供元への同期は auth の userLifecycle の項目(attributesChanged、下の節目の TX の中)が行う。
+  // 提供元の誤り(409 / 500)はそこで投げられ、行の更新ごと戻る
   const shouldSyncFirebasePassword = passwordPlan.firebasePassword !== undefined;
 
   if (passwordPlan.firebasePassword !== undefined) {
     await updateFirebasePassword(current.providerUid, passwordPlan.firebasePassword);
-  }
-
-  // 電話番号の Firebase 同期（local はFirebase Auth不使用のためDB更新のみ）
-  const shouldSyncFirebasePhone =
-    current.providerType !== "local" &&
-    phoneNumber !== undefined &&
-    phoneNumber !== current.phoneNumber;
-
-  if (shouldSyncFirebasePhone) {
-    await updateFirebasePhoneNumber(
-      current.providerUid,
-      phoneNumber ?? null,
-    );
   }
 
   const updatePayload = omitUndefined(rest) as Partial<User>;
