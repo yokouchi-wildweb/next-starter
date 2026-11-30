@@ -155,6 +155,7 @@ const config = [
   // - scripts-no-static-wiring: 道具(scripts・ドメインの scripts・.notices の codemod)→ src/wiring の静的 import 禁止、import() は可(D79)
   // - seed-reader: ドメインのシード src/domains/**/seed.ts を読むのは scripts/runner/seed だけ(D52)
   // - tools-no-db-write: ドメインの scripts/tasks・scripts/operations(db を除く)・seed.ts・scripts/workflow/dev-admin → DB を直接書く部品の import 禁止、移行は例外(D75・D90)
+  // - users-single-writer: user(src/domains/core/user)の外で UserTable を insert / update / delete に渡さない。書くのは userService の入口(user.singleWriter)。テスト・移行は対象外
   {
     files: ["src/**/*.{ts,tsx,mts,mjs,js,cjs}", "scripts/**/*.{ts,mts,mjs,js,cjs}", ".notices/*.mjs"],
     plugins: { "import-boundaries": importBoundariesPlugin },
@@ -163,6 +164,7 @@ const config = [
       "import-boundaries/src-no-district-map": "error",
       "import-boundaries/scripts-no-static-wiring": "error",
       "import-boundaries/tools-no-db-write": "error",
+      "import-boundaries/users-single-writer": "error",
       "import-boundaries/seed-reader": "error",
     },
   },

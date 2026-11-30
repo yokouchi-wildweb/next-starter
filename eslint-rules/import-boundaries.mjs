@@ -76,6 +76,14 @@
 
 // 限界: 直接の import だけを見る(値を変数に入れて別ファイルへ渡す形は追わない)。
 //
+// ── users-single-writer(計画書 06 user.singleWriter、評議会 D32) ──
+// users の行を書くのは user の services/server だけ(状態の履歴・節目 userLifecycle を必ず通すため)。src/domains/core/user/** の外では、
+// user の entities(src/domains/core/user/entities/** に解ける import)の UserTable を drizzle の insert / update / delete に渡さない
+// (`db.insert(UserTable)`・`tx.update(UserTable)`・別名・namespace の `ns.UserTable` も)。読み・join・FK の参照は自由。
+// 外のドメインは userService の名前のある入口(changeStatus・withdrawUser・pauseUser・invalidateSessionBoundary 等)を呼ぶ。
+// 数えない物: テストとテストの補助(*.test.*・__tests__/、DB の検査は下準備の利用者を直に入れる)・移行 src/domains/**/scripts/migrations/**(DB の段の作業)。
+// 限界: 静的な import だけを見る。生 SQL(sql`update users …`)・表を変数に入れて渡す形・動的 import / require は追わない
+//
 // ── seed-reader(D52) ──
 // ドメインのシード src/domains/**/seed.ts(データだけ)を読むのはシードのランナー scripts/runner/seed/** だけ(静的・動的とも)。
 // アプリ・ほかの道具はシードを読まない(デモのデータが本番の経路に混ざらないため)。
@@ -531,6 +539,66 @@ const toolsNoDbWrite = {
       const hit = classifyDbWriteImport(source, resolveImport(source, context.filename, repoRoot), specifiers);
       if (hit) context.report({ node, messageId: "dbWrite", data: { source, what: hit.what } });
     });
+  },
+};
+
+const USER_DOMAIN = "src/domains/core/user";
+const USER_ENTITIES = "src/domains/core/user/entities";
+const USER_TABLE_NAME = "UserTable";
+const DB_WRITE_METHODS = new Set(["insert", "update", "delete"]);
+const MIGRATION_FILE = /^src\/domains\/.+\/scripts\/migrations\//;
+
+/** users-single-writer を掛けるファイルか(user の中・テストと補助・移行は外す) */
+export const isUsersWriteGuardedFile = (rel) =>
+  !isUnder(rel, USER_DOMAIN) && !/\.test\.[cm]?[jt]sx?$/.test(rel) && !/(^|\/)__tests__\//.test(rel) && !MIGRATION_FILE.test(rel);
+
+const usersSingleWriter = {
+  meta: {
+    type: "problem",
+    docs: { description: "users を書くのは user の services/server だけ: user の外で UserTable を insert / update / delete に渡さない(user.singleWriter)" },
+    messages: {
+      write:
+        "UserTable を {{method}} に渡しています。users の行を書くのは user の services/server だけです(状態の履歴・節目 userLifecycle を通すため)。userService の入口(changeStatus・withdrawUser・pauseUser・reactivateUser・invalidateSessionBoundary・update 等)を呼びます。読み・join・FK の参照は可",
+    },
+    schema: [],
+  },
+  create(context) {
+    const repoRoot = repoRootOf(context);
+    if (!isUsersWriteGuardedFile(repoRelative(context.filename, repoRoot))) return {};
+    const tableNames = new Set();
+    const namespaces = new Set();
+    const isUserTable = (arg) => {
+      if (!arg) return false;
+      if (arg.type === "Identifier") return tableNames.has(arg.name);
+      return (
+        arg.type === "MemberExpression" &&
+        !arg.computed &&
+        arg.object.type === "Identifier" &&
+        namespaces.has(arg.object.name) &&
+        arg.property.type === "Identifier" &&
+        arg.property.name === USER_TABLE_NAME
+      );
+    };
+    return {
+      ImportDeclaration(node) {
+        if (node.importKind === "type" || typeof node.source.value !== "string") return;
+        const resolved = resolveImport(node.source.value, context.filename, repoRoot);
+        if (!resolved || !isUnder(resolved, USER_ENTITIES)) return;
+        for (const spec of node.specifiers) {
+          if (spec.type === "ImportNamespaceSpecifier") namespaces.add(spec.local.name);
+          else if (spec.type === "ImportSpecifier" && spec.importKind !== "type") {
+            const imported = spec.imported.type === "Identifier" ? spec.imported.name : String(spec.imported.value);
+            if (imported === USER_TABLE_NAME) tableNames.add(spec.local.name);
+          }
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") return;
+        if (!DB_WRITE_METHODS.has(callee.property.name)) return;
+        if (isUserTable(node.arguments[0])) context.report({ node, messageId: "write", data: { method: callee.property.name } });
+      },
+    };
   },
 };
 
@@ -1132,6 +1200,7 @@ const plugin = {
     "seed-reader": seedReader,
     "scripts-no-static-wiring": scriptsNoStaticWiring,
     "tools-no-db-write": toolsNoDbWrite,
+    "users-single-writer": usersSingleWriter,
     "lib-self-relative": libSelfRelative,
     "shelf-purity": shelfPurity,
   },
