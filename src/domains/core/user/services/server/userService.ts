@@ -16,6 +16,7 @@ import {
   createGeneralUser,
   createDemoUser,
   createGuestDemoUser,
+  createIdentitylessUser,
 } from "./creation";
 import { seedCreate } from "./creation/seedCreate";
 import { registerFromAuth, preRegisterFromAuth, createIdentityUser } from "./registration";
@@ -100,6 +101,8 @@ export const userService = {
   createGeneralUser,
   createDemoUser,
   createGuestDemoUser,
+  // 身元を持たない利用者を作る公開の作り手(デモ・シミュレーター・管理の側の記録。身元つきは auth の createWithIdentity)
+  createIdentitylessUser,
   // シード(pnpm ops db seed)の行を入れる入口: デモの利用者だけ
   seedCreate,
   // 退会済みにして後片付けまで(本人の退会・管理のソフトデリート。呼び手の節目の TX で)

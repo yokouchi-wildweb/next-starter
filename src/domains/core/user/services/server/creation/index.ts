@@ -2,3 +2,4 @@
 
 export * from "./console";
 export * from "./createGuestDemoUser";
+export * from "./createIdentitylessUser";
