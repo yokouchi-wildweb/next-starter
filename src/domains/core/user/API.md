@@ -114,7 +114,7 @@ pending, active, inactive, suspended, banned, security_locked, withdrawn
 身元 `(providerType, providerUid)` つきの利用者を引く・作る user の書き手。**呼ぶのは auth の `createWithIdentity` だけ**（D15(a)）。
 fork の新しい認証手段・管理画面の作成は auth の公開の口 `createWithIdentity({ identity: { issuer, subject } } | { account })` を呼ぶ（発行元 → providerType の読み替えは auth の中、
 [auth API「身元の公開の口」](../auth/API.md#身元の公開の口createwithidentityfindbyidentitylistbyissuer)）。providerType を取るのは今の users の列のためで、K3（身元の表）で形が変わる。
-身元の無い利用者（デモ・シミュレーター・管理画面で作るだけ）は通らない（公開の create）。
+身元の無い利用者（デモ・シミュレーター・管理画面で作るだけ）は通らない（下の `createIdentitylessUser`）。
 
 ```ts
 import { userService } from "@/domains/core/user/services/server/userService";
@@ -146,6 +146,29 @@ const { user, isNewUser, isRejoin } = await userService.createIdentityUser({
 - 退会者を断るのは呼び手（呼ぶ前に auth の `findByIdentity` で状態を見て、`createWithIdentity` を呼ばない）
 - 入れない物: 招待コード・流入の記録・プロフィール（呼び手がこの後に行う）。提供元のアカウントは作らない（作るのは auth の `createWithIdentity` の `account`）
 - テスト: `pnpm test src/domains/core/user/services/server/registration/createIdentityUser.test.ts`
+
+### 身元を持たない利用者の作り手(createIdentitylessUser)
+
+ログインの身元を持たない利用者を作る user の公開の作り手（D15(a)）。デモ・シミュレーター（自前の行でパスワードなし、例 `"simulator:<uuid>"`）・管理の側だけの記録など。
+身元つき（ログインできる利用者）は auth の `createWithIdentity`。ここは auth も提供元も呼ばない。
+
+```ts
+import { userService } from "@/domains/core/user/services/server/userService";
+
+const user = await userService.createIdentitylessUser({
+  name,                          // 名前の規則(withUserNameGuard)を通す
+  role,                          // 省略 = "user"(assertRoleEnabled)
+  providerType: "local",         // "local"(自前の行、パスワードなし) | "custom"(アプリが決めた id の行)
+  providerUid: `simulator:${id}`,// providerType の中で一意(同じ行があれば 409)
+  isDemo,                        // 省略 = false
+  via: "admin",                  // "demo" | "seed" | "admin"(節目 created の via。管理画面から作るシミュレーターの行は "admin")
+  tx,                            // 呼び手の節目の TX(省略 = 自分で 1 つ開く)
+});
+```
+
+- 1 つの節目の TX で: 名前の規則の中で行(`active`・`email` null・パスワードなし)→ 状態の履歴 `null → active`(きっかけ: demo・seed = `demo_create`、admin = `admin_create`)→ 節目 `created`(via)→ 監査 `user.created`(after に via)
+- 既存の作り手(`createGuestDemoUser`・`seedCreate`)はこれを通らない: ゲストは全員「デモユーザー」で名前の規則を通さず、監査も残さない(載せると名前の一意が有効なリポで 409・ゲストのログインごとに監査が増える)
+- テスト: `pnpm test src/domains/core/user/services/server/creation/createIdentitylessUser.test.ts`
 
 ### 名前の公開の部品
 

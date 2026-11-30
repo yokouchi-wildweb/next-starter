@@ -39,7 +39,7 @@ users の行を書くのは `services/server` だけ(状態の履歴と節目 us
 - セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`(banned / security_locked への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
 - 提供元のアカウント(メール・電話番号の同期、物理削除の時の削除)は user が呼ばない: auth の userLifecycle の項目 `providerAccount` が節目の TX の中で行う。行は `findProviderAccount(userId, tx?)`(提供元の欄だけ、TX の中の書いたばかりの値、論理削除済みも)で読む
 - 提供元のアカウントを作る・消す・パスワードを書くのも user は提供元(Firebase など)を直に呼ばない: 管理画面の一般利用者の作成(`createGeneralUser`)・デモの一般利用者の作成(`createDemoUser`)・ソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`、口 auth を通す)に頼む。同じメールは 409・ほかの提供元の誤りは 500・復元のパスワードの書き込みの失敗は 500(今までと同じ)。行の作成が失敗したら作ったアカウントを消す。項目が無い構成では一般利用者をパスワードで作れない(500)
-- 身元つきの利用者(新しいログインの方法)は auth の `createWithIdentity` が作る(user の書き手 `createIdentityUser` を auth だけが呼ぶ)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
+- 身元つきの利用者(新しいログインの方法)は auth の `createWithIdentity` が作る(user の書き手 `createIdentityUser` を auth だけが呼ぶ)。身元を持たない利用者(デモ・シミュレーター・管理の側の記録)は user の公開の `createIdentitylessUser`(API.md)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
 - `update` / `updateSelf` は status を書かない: status を渡すと 400(黙って捨てない)
 
 ## Usage
@@ -420,6 +420,7 @@ const SORT_OPTIONS = [...DEFAULT_USER_LIST_SORT_OPTIONS, { label: "保有コイ�
 - `pnpm test src/domains/core/user`(マイページのメニュー・アバター・一般ユーザー一覧・管理モーダル)
 - 表示名の判定: `pnpm test src/domains/core/user/services/server/helpers/nameAvailability.test.ts`(DB 不要な判定だけ。同時実行の直列化と SQL の判定スコープは対象外)
 - 身元つきの利用者の書き手: `pnpm test src/domains/core/user/services/server/registration/createIdentityUser.test.ts`
+- 身元を持たない利用者の作り手: `pnpm test src/domains/core/user/services/server/creation/createIdentitylessUser.test.ts`
 - 登録の完了のメールの文面: `pnpm test src/domains/core/user/messages`
 
 ## Related

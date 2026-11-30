@@ -11,6 +11,7 @@ change: counterpart = src/config/domains/user.config.ts | override = <name>.over
 rules:
 using:
 - no_raw_users_write: users and names are written only via userService (identity-bearing users: auth createWithIdentity, which alone calls userService.createIdentityUser) | refuse withdrawn users via auth findByIdentity first, not a createWithIdentity option
+- identityless_create: a user with no login identity (demo, simulator rows like local "simulator:<uuid>" without a password, admin-side records) → userService.createIdentitylessUser (via demo | seed | admin) | never createWithIdentity or a raw insert for them
 - self_update: routes with user input → userService.updateSelf, not update
 - secrets: findByIdWithSecrets / findByLocalEmail output never reaches HTTP
 - ip_search: IP lookups → userLoginEvent, not metadata
