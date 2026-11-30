@@ -133,6 +133,7 @@ const methodOf = (overrides: Partial<LoginMethod> = {}): LoginMethod => ({
 const registryOf = (method: LoginMethod): LoginMethodRegistry => ({
   list: () => [method],
   find: (name) => (name === method.name ? method : null),
+  isKnown: (name) => name === method.name,
 });
 
 /** 開始して、戻りに使う cookie と state を返す */

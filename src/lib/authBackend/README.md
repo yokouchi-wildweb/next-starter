@@ -153,7 +153,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `isConfigured?()`: 鍵・秘密の値が揃っているか。false の項目は読み手の `list` / `find` に出ない(開始・戻りは 404、画面にボタンが出ない)。省略 = いつも true
   - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`code_challenge_method=S256` と一緒に載せる
   - `verify({ code, nonce, redirectUri, codeVerifier })`(`codeVerifier` = start の codeChallenge の元、コードの交換に載せる。PKCE を受けない提供元なら使わない) → `LoginMethodIdentity` = `{ issuer, subject, email, emailVerified, displayName, authTime }`(通らなければ `AuthCredentialRejectedError`)
-- 読み手 `LoginMethodRegistry` = `{ list(), find(name) }`(設定の揃わない項目は出さない)、返す項目 `LoginMethod` = 項目 + `name`(ファイル名)
+- 読み手 `LoginMethodRegistry` = `{ list(), find(name), isKnown(name) }`(list / find は設定の揃わない項目を出さない。isKnown は設定に依らず結んだ項目か)、返す項目 `LoginMethod` = 項目 + `name`(ファイル名)
 - 結び目の作り手 `wireLoginMethods({ loginMethods })`(入口 `.`)。生成物 `src/wiring/authBackend.ts` が門番で絞った一覧を渡し `loginMethodRegistry` を出す
 
 ### 共通

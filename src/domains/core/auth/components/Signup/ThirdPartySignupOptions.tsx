@@ -20,7 +20,8 @@ export type ThirdPartySignupOptionsProps = {
 export function ThirdPartySignupOptions({ redirectTo }: ThirdPartySignupOptionsProps) {
   const router = useRouter();
 
-  const thirdPartyConfig = authConfig.thirdPartyProviders;
+  // 入口の並び authConfig.loginEntries のうち Firebase の OAuth の入口だけを、その順で出す(つなぎ。T38 で listLoginEntries の画面に替わる)
+  const loginEntries = authConfig.loginEntries;
 
   const options = [
     {
@@ -54,7 +55,9 @@ export function ThirdPartySignupOptions({ redirectTo }: ThirdPartySignupOptionsP
       iconColor: "text-foreground",
       providerId: OAUTH_PROVIDER_IDS.twitter,
     },
-  ].filter((option) => thirdPartyConfig[option.key]);
+  ]
+    .filter((option) => loginEntries.includes(option.key))
+    .sort((a, b) => loginEntries.indexOf(a.key) - loginEntries.indexOf(b.key));
 
   if (options.length === 0) {
     return null;

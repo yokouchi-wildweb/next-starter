@@ -1,6 +1,6 @@
 // src/lib/authBackend/loginMethods/registry.test.ts
 //
-// 外部ログインの項目の読み手(wireLoginMethods)の検査: 名前で引く・並び・設定の揃わない項目を出さない(呼ぶたびに尋ねる)・issuer の重なりで投げる
+// 外部ログインの項目の読み手(wireLoginMethods)の検査: 名前で引く・並び・設定の揃わない項目を出さない(呼ぶたびに尋ねる)・isKnown・issuer の重なりで投げる
 // 実行: pnpm test src/lib/authBackend/loginMethods/registry.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -30,6 +30,8 @@ test("isConfigured が false の項目は list / find に出ない(呼ぶたび�
   });
   assert.deepEqual(registry.list().map((m) => m.name), ["b"]);
   assert.equal(registry.find("a"), null);
+  assert.equal(registry.isKnown("a"), true, "設定に依らず結んだ項目");
+  assert.equal(registry.isKnown("zzz"), false);
   configured = true;
   assert.deepEqual(registry.list().map((m) => m.name), ["a", "b"]);
   assert.equal(registry.find("a")?.name, "a");

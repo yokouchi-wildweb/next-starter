@@ -137,6 +137,14 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 - 中で `useOAuthPhase`(認証の段階: initial / redirecting / processing / completed / alreadyRegistered / invalidProcess)を進め、段階が決まると移る: `completed` = `authConfig.signup.afterVerificationPath?method=thirdParty` へ遷移ガード経由 / `alreadyRegistered` + 休会中 = `/reactivate` へページの読み直し / `alreadyRegistered` = `redirectTo` へページの読み直し(利用者が替わる、D139)。成功トースト「登録済みユーザーでログインしました」は session の要求(`announce: "alreadyRegistered"`)で route が積む redirect の cookie から読み直しの後に出る(`constants/loginAnnouncement.ts`、`src/lib/toast` の redirect)
 - 画面は `phase` ごとの表示(読み込み中・`InvalidProcessState`)だけを描く。`useOAuthPhase` は段階だけが要る呼び出し向けに残る(遷移はしない)
+- 小窓の方式(`authConfig.oauthFlow: "popup"`): `useFirebaseOAuthLogin()`(`hooks/oauth/useFirebaseOAuthLogin.ts`)→ `{ oauthFlow, loginWithPopup(providerType) }`。`loginWithPopup` はボタンの操作の中で呼ぶ(小窓は利用者の操作の中でしか開けない)→ `{ outcome: "completed" }`(仮登録した。本登録へ)\| `{ outcome: "alreadyRegistered", requiresReactivation }`(ログインした。休会中は `/reactivate`)。移る先は画面。`oauthFlow` が `redirect` なら投げる(入口の href へ移る)
+  - 後処理は `useOAuthCredentialLogin().completeLogin(providerType, credential)`(抽出 → 存在の確認 → セッション / 仮登録、409 は登録済みとして、失敗したら Firebase のサインインを解く)
+  - 小窓の誤り: `isPopupBlockedError(error)`(開けなかった。案内を出す)・`isPopupClosedByUserError(error)`(利用者が閉じた。黙ってよい)
+  - Firebase の OAuth の入口と一緒にシート 02 で退役する
+
+#### ログインの入口(サーバーの読み手)
+
+- `listLoginEntries(registry, { redirectTo? })`(`@/domains/core/auth/services/server/loginEntries`)→ `LoginEntry[]` = `{ name, label, kind: "method", href }` \| `{ name, label, kind: "firebase", href, providerType }`。loader が `@/wiring/authBackend` の `loginMethodRegistry` を渡す。並び・飛ばす名前・href は `README.md` Usage「ログインの入口」
 
 #### 画面の処理(`/email/verify`・`/logout`・`/signup/complete`)
 
