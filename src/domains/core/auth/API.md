@@ -65,7 +65,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 | 名前 | 引数 | 戻り値 |
 | --- | --- | --- |
-| `useEmailPasswordLogin()`(hook) | なし | `{ signIn, isLoading }`。`signIn({ email, password })` → `{ credential, requiresReactivation }`(失敗は投げる) |
+| `useEmailPasswordLogin()`(hook) | なし | `{ signIn, isLoading }`。`signIn({ email, password })` → `{ session, requiresReactivation }`(session = 認証の口のログインしたアカウント `AuthClientSession`、失敗は投げる) |
 | `UserLoginEmailForm`(部品、入口 `@/domains/core/auth/components/UserLogin`) | `redirectTo?: string`(ログインの後の移り先、既定 `"/"`) | メールとパスワードの欄・パスワードを忘れた人へのリンク・誤りの文・送信ボタンを描く |
 
 - `UserLoginEmailForm` は入力の状態・送信(二重の送信を止める)・休会中の利用者の `/reactivate` への移動・失敗の文「ログインが失敗しました」を自分で持つ。既定の `UserLogin` もこれを描く

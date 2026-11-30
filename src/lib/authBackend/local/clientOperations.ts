@@ -12,11 +12,11 @@ function unsupported(operation: string): never {
   throw new AuthOperationUnsupportedError(IMPLEMENTATION, operation);
 }
 
-export function createLocalAuthClientOperations(app: AuthClientAppSession): AuthClientOperations {
+export function createLocalAuthClientOperations<R>(app: AuthClientAppSession<R>): AuthClientOperations<R> {
   return {
     async signInWithPassword(input) {
-      const session = await app.signInWithPassword(input);
-      return { session, idToken: null };
+      const { session, result } = await app.signInWithPassword(input);
+      return { session, idToken: null, app: result };
     },
     signOut: () => app.signOut(),
     // 渡す提供元のトークンは無い(アプリのセッションは cookie)

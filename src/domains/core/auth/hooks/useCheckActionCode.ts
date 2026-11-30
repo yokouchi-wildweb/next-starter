@@ -4,7 +4,18 @@
 
 import { useCallback, useState } from "react";
 
-import { checkActionCodeValidity } from "@/lib/firebase/client";
+import { getAuthClientOperations } from "@/domains/core/auth/services/client/authClientPort";
+
+/** アクションコードが有効か(認証の口の checkActionCode が通れば有効。期限切れ・無効・扱わない実装は false) */
+async function isActionCodeValid(oobCode: string): Promise<boolean> {
+  try {
+    await getAuthClientOperations().checkActionCode(oobCode);
+    return true;
+  } catch (error) {
+    console.warn("checkActionCode() に失敗しました", error);
+    return false;
+  }
+}
 
 export function useCheckActionCode() {
 
@@ -15,7 +26,7 @@ export function useCheckActionCode() {
     setIsLoading(true);
 
     try {
-      const valid = await checkActionCodeValidity(oobCode);
+      const valid = await isActionCodeValid(oobCode);
       setIsValid(valid);
       return valid;
 

@@ -2,6 +2,7 @@
 // 口 auth の画面の側(選ぶ点 authClient)の契約(defineBackendContract)。上流の実装・fake・フォークの実装が自分のテストから同じ契約を流す。
 // 前提: 流す実装はアカウント authClientContractAccount(メールとパスワード)でログインできる状態で渡す
 // (local は記憶の中のアプリのセッションで bind する。提供元の実装は偽の SDK にこのアカウントを置く)。
+// アプリのセッションの操作のログインの結果({ accountId })は、それでログインした実装なら AuthClientSignIn.app にそのまま返ることも契約。
 // 実装が扱わない操作は AuthOperationUnsupportedError を投げることが契約(宣言の provides に無い語)
 
 import assert from "node:assert/strict";
@@ -19,7 +20,7 @@ export const authClientContractAccount = {
   password: "contract-pass-123",
 } as const;
 
-function ops(adapter: AuthClientAdapter): AuthClientOperations {
+function ops(adapter: AuthClientAdapter): AuthClientOperations<{ accountId: string }> {
   return adapter.bind(createMemoryAppSession([authClientContractAccount]));
 }
 
@@ -65,6 +66,9 @@ export const authClientContract = defineBackendContract<AuthClientAdapter>("auth
       assert.ok(signIn.session.accountId);
       assert.equal(signIn.session.email, email);
       assert.ok(signIn.idToken === null || typeof signIn.idToken === "string");
+      // アプリのセッションの操作でログインした実装は、その結果をそのまま app で返す。提供元でのログインは null
+      if (signIn.idToken === null) assert.deepEqual(signIn.app, { accountId: authClientContractAccount.accountId });
+      else assert.equal(signIn.app, null);
       await auth.signOut();
       await auth.signOut(); // ログインしていなくても成功
     },

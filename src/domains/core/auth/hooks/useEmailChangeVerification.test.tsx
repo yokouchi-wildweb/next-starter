@@ -1,4 +1,4 @@
-// useEmailChangeVerification の検査(jsdom の上でフックを動かす。URL・セッション・Firebase・userClient は偽物)。
+// useEmailChangeVerification の検査(jsdom の上でフックを動かす。URL・セッション・認証の口(authClientPort)・userClient は偽物)。
 // - oobCode を省略: URL の ?oobCode= を読む / 渡した値(null も)は URL より優先(今の呼び方の互換)
 // - loginHref = /login?returnTo=<今のパス + oobCode>
 // - コードなし: エラー / 未ログイン: require_login / ログイン済み: 検証して completed
@@ -31,13 +31,14 @@ mock.module(pathToFileURL(require.resolve("next/navigation")).href, {
 mock.module("@/domains/core/auth/hooks/useAuthSession", {
   namedExports: { useAuthSession: () => ({ isAuthenticated: authenticated }) },
 });
-mock.module("@/lib/firebase/client", {
+mock.module("@/domains/core/auth/services/client/authClientPort", {
   namedExports: {
-    getEmailChangeInfo: async () => ({ newEmail: "new@example.test" }),
-    applyEmailChange: async (code: string) => {
-      applied.push(code);
-      return true;
-    },
+    getAuthClientOperations: () => ({
+      checkActionCode: async () => ({ operation: "changeEmail", email: "new@example.test", previousEmail: "old@example.test" }),
+      applyActionCode: async (code: string) => {
+        applied.push(code);
+      },
+    }),
   },
 });
 mock.module("@/domains/core/user/services/client/userClient", {

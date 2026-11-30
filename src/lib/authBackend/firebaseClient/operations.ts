@@ -107,8 +107,9 @@ function toSession(user: FirebaseClientUser): AuthClientSession {
   return { accountId: user.uid, email: user.email ?? null, phoneNumber: user.phoneNumber ?? null };
 }
 
+/** 提供元でのログインの結果(アプリのセッションの操作は使わないので app は null) */
 async function toSignIn(user: FirebaseClientUser): Promise<AuthClientSignIn> {
-  return { session: toSession(user), idToken: await user.getIdToken() };
+  return { session: toSession(user), idToken: await user.getIdToken(), app: null };
 }
 
 const OPERATIONS: Record<string, ActionCodeOperation> = {

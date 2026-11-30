@@ -16,10 +16,13 @@ export type AuthClientSession = {
  * ログインの結果
  * - idToken: サーバーの verifyCredential({ kind: "idToken" }) に渡してアプリのセッションを作るトークン。
  *   null = 実装がもうアプリのセッションを作った(local。渡すトークンは無い)
+ * - app: 実装がアプリのセッションの操作でログインした時、その操作が返した結果 R(呼び手の物をそのまま通す)。
+ *   提供元でログインした時は null(R の既定 never = いつも null)
  */
-export type AuthClientSignIn = {
+export type AuthClientSignIn<R = never> = {
   session: AuthClientSession;
   idToken: string | null;
+  app: R | null;
 };
 
 export type PasswordSignInInput = {
@@ -68,10 +71,13 @@ export type PhoneLinkChallenge = {
   clear(): void;
 };
 
-/** 画面の側の口の操作。どの実装を選んでも呼び手は同じ操作を呼ぶ。扱わない操作は AuthOperationUnsupportedError */
-export type AuthClientOperations = {
+/**
+ * 画面の側の口の操作。どの実装を選んでも呼び手は同じ操作を呼ぶ。扱わない操作は AuthOperationUnsupportedError。
+ * R = bind で渡したアプリのセッションの操作のログインの結果(signInWithPassword の app で返る)
+ */
+export type AuthClientOperations<R = never> = {
   /** 誤り・在らない・無効化されたアカウントは AuthCredentialRejectedError */
-  signInWithPassword(input: PasswordSignInInput): Promise<AuthClientSignIn>;
+  signInWithPassword(input: PasswordSignInInput): Promise<AuthClientSignIn<R>>;
   /** サーバーが発行したトークン(Firebase のカスタムトークン等)で提供元にログインする。通らなければ AuthCredentialRejectedError */
   signInWithToken(token: string): Promise<AuthClientSession>;
   /** ログインしていなくても成功する */
@@ -100,11 +106,12 @@ export type AuthClientOperations = {
 
 /**
  * アプリのセッションの操作。呼び手(ドメインの services/client)が渡す(lib はアプリのルートを知らない)。
- * 提供元のトークンを持たない実装(local)が、ログイン・ログアウトをアプリのセッションで行うのに使う
+ * 提供元のトークンを持たない実装(local)が、ログイン・ログアウトをアプリのセッションで行うのに使う。
+ * R = ログインの結果のうち呼び手が要る物(lib は中を見ず、AuthClientSignIn.app でそのまま返す)
  */
-export type AuthClientAppSession = {
+export type AuthClientAppSession<R = void> = {
   /** アプリにパスワードでログインし、セッションを作る。資格の誤りは AuthCredentialRejectedError で投げる */
-  signInWithPassword(input: PasswordSignInInput): Promise<AuthClientSession>;
+  signInWithPassword(input: PasswordSignInInput): Promise<{ session: AuthClientSession; result: R }>;
   /** アプリのセッションを終える */
   signOut(): Promise<void>;
 };
@@ -114,5 +121,5 @@ export type AuthClientAppSession = {
  * bind = 呼び手がアプリのセッションの操作を渡して操作を得る、ただ 1 つの道。アプリのセッションを使わない実装(firebase)は無視する
  */
 export type AuthClientAdapter = BackendAdapter & {
-  bind(app: AuthClientAppSession): AuthClientOperations;
+  bind<R>(app: AuthClientAppSession<R>): AuthClientOperations<R>;
 };

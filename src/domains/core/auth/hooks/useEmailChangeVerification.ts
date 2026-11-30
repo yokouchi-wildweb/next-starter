@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { useAuthSession } from "@/domains/core/auth/hooks/useAuthSession";
-import { getEmailChangeInfo, applyEmailChange } from "@/lib/firebase/client";
+import { getAuthClientOperations } from "@/domains/core/auth/services/client/authClientPort";
 import { userClient } from "@/domains/core/user/services/client/userClient";
 import { isHttpError } from "@/lib/errors";
 
@@ -33,6 +33,32 @@ export type UseEmailChangeVerificationReturn = {
   /** 未ログイン時のログイン画面への href(ログイン後にこの画面へ oobCode 付きで戻る) */
   loginHref: string;
 };
+
+/** メールアドレス変更のコードなら新しいアドレス(変更用でない・無効・期限切れは null) */
+async function readEmailChangeTarget(oobCode: string): Promise<{ newEmail: string | null } | null> {
+  try {
+    const info = await getAuthClientOperations().checkActionCode(oobCode);
+    if (info.operation !== "changeEmail") {
+      console.warn("このアクションコードはメールアドレス変更用ではありません", info.operation);
+      return null;
+    }
+    return { newEmail: info.email };
+  } catch (error) {
+    console.warn("checkActionCode() に失敗しました", error);
+    return null;
+  }
+}
+
+/** コードを適用してメールアドレスの変更を確定する(失敗は false) */
+async function applyEmailChangeCode(oobCode: string): Promise<boolean> {
+  try {
+    await getAuthClientOperations().applyActionCode(oobCode);
+    return true;
+  } catch (error) {
+    console.error("applyActionCode() に失敗しました", error);
+    return false;
+  }
+}
 
 export function useEmailChangeVerification({
   oobCode: oobCodeParam,
@@ -70,7 +96,7 @@ export function useEmailChangeVerification({
 
       try {
         // 1. アクションコードの情報を取得
-        const info = await getEmailChangeInfo(oobCode!);
+        const info = await readEmailChangeTarget(oobCode!);
         if (!isActive) return;
 
         if (!info || !info.newEmail) {
@@ -81,8 +107,8 @@ export function useEmailChangeVerification({
 
         setNewEmail(info.newEmail);
 
-        // 2. Firebase Authでメールアドレス変更を適用（auth.currentUser 不要）
-        const applied = await applyEmailChange(oobCode!);
+        // 2. 認証の口でメールアドレス変更を適用（提供元のログインは不要）
+        const applied = await applyEmailChangeCode(oobCode!);
         if (!isActive) return;
 
         if (!applied) {

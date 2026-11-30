@@ -42,13 +42,16 @@ import { getAuthClientAdapter, AuthCredentialRejectedError } from "@/lib/authBac
 
 // app = アプリのセッションの操作(ドメインの services/client が作る)。使わない実装(firebase)は無視する
 const auth = getAuthClientAdapter().bind({
-  signInWithPassword: (input) => loginWithPassword(input), // アプリにログインし AuthClientSession を返す
+  signInWithPassword: async (input) => {
+    const res = await loginWithPassword(input); // アプリにログインする
+    return { session: toSession(res.user), result: res }; // result は app でそのまま戻る
+  },
   signOut: () => logout(),
 });
 
-const { session, idToken } = await auth.signInWithPassword({ email, password });
+const { session, idToken, app } = await auth.signInWithPassword({ email, password });
 if (idToken !== null) await createSession({ idToken }); // 提供元のトークンをアプリのセッションに替える(firebase)
-// idToken === null → 実装がもうアプリのセッションを作った(local)
+// idToken === null → 実装がもうアプリのセッションを作った(local)。app = 渡した操作が返した result
 
 const stop = auth.observeSession((session) => { /* 今の状態ですぐ 1 回、変わるたびに */ });
 ```
@@ -107,10 +110,10 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 
 ### 画面の側の点 authClient
 
-- `AuthClientAdapter` = `BackendAdapter & { bind(app: AuthClientAppSession): AuthClientOperations }`(`plugs/authClient/<名前>.ts` の `export const adapter`)
-- `AuthClientAppSession` = 呼び手が渡すアプリのセッションの操作 `{ signInWithPassword(input) → AuthClientSession, signOut() }`(資格の誤りは `AuthCredentialRejectedError` で投げる)
+- `AuthClientAdapter` = `BackendAdapter & { bind<R>(app: AuthClientAppSession<R>): AuthClientOperations<R> }`(`plugs/authClient/<名前>.ts` の `export const adapter`)
+- `AuthClientAppSession<R>` = 呼び手が渡すアプリのセッションの操作 `{ signInWithPassword(input) → { session: AuthClientSession, result: R }, signOut() }`(資格の誤りは `AuthCredentialRejectedError` で投げる。R = 呼び手が要るログインの結果、lib は中を見ない)
 - `AuthClientOperations`(語 = 能力の名前 `auth.<語>`)
-  - `signInWithPassword({ email, password })` → `AuthClientSignIn` = `{ session, idToken }`(idToken = サーバーの `verifyCredential({ kind: "idToken" })` に渡すトークン、null = 実装がもうアプリのセッションを作った)
+  - `signInWithPassword({ email, password })` → `AuthClientSignIn<R>` = `{ session, idToken, app }`(idToken = サーバーの `verifyCredential({ kind: "idToken" })` に渡すトークン、null = 実装がもうアプリのセッションを作った。app = アプリのセッションの操作でログインした時のその結果 R、提供元でのログインは null)
   - `signInWithToken(token)` → `AuthClientSession`(サーバーが発行したトークン(Firebase のカスタムトークン等)でのログイン)
   - `signOut()`(ログインしていなくても成功)
   - `observeSession(listener)` → 聞くのをやめる関数(listener は今の状態ですぐ 1 回)
@@ -120,6 +123,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `isEmailSignInLink(url)`(同期)・`signInWithEmailLink({ email, url })` → `AuthClientSignIn`(語は 2 つで `signInWithEmailLink`)
   - `changePassword({ email, currentPassword, newPassword })`(今のパスワードで確かめ直してから変える)
   - `linkPhoneNumber({ phoneNumber, mode: "add" | "replace", challengeContainer })` → `PhoneLinkChallenge` = `{ confirm(code) → AuthClientSignIn, clear() }`(人の確認(reCAPTCHA)は `challengeContainer` の要素か id に置く。ログインしていなければ `AuthCredentialRejectedError`、番号のぶつかりは `AuthAccountExistsError("phoneNumber")`)
+  - メールリンク・電話の `AuthClientSignIn` は提供元でのログインなので `app` はいつも null
   - 不正・期限切れのコード・リンク・トークン・資格は `AuthCredentialRejectedError`
 
 | 実装 | 扱う操作 | トークン | 課金 | env |

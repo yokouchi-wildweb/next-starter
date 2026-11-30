@@ -119,12 +119,13 @@ test("firebase は画面の側の口の契約を満たす(偽の SDK の口)", a
   assertAllPass(await authClientContract.run(firebaseAdapter(createFakeFirebaseClientSdk([authClientContractAccount]))));
 });
 
-test("local はログインとログアウトを渡したアプリのセッションで行い、トークンを返さない", async () => {
+test("local はログインとログアウトを渡したアプリのセッションで行い、トークンを返さず、ログインの結果をそのまま返す", async () => {
   const { createMemoryAppSession } = await import("./memoryAppSession");
   const app = createMemoryAppSession([authClientContractAccount]);
   const auth = localAdapter.bind(app);
   const result = await auth.signInWithPassword({ email: authClientContractAccount.email, password: authClientContractAccount.password });
   assert.equal(result.idToken, null);
+  assert.deepEqual(result.app, { accountId: authClientContractAccount.accountId });
   assert.equal(app.current?.accountId, authClientContractAccount.accountId);
   await auth.signOut();
   assert.equal(app.current, null);
