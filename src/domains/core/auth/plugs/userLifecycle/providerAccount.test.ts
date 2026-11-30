@@ -13,11 +13,9 @@ import type { DbTransaction } from "@/lib/crud/server";
 const calls: string[] = [];
 let account: Record<string, unknown> | null = null;
 
-mock.module("@/domains/core/user/services/server/userService", {
+mock.module("@/domains/core/user/services/server/finders/findProviderAccount", {
   namedExports: {
-    userService: {
-      findProviderAccount: async () => account,
-    },
+    findProviderAccount: async () => account,
   },
 });
 

@@ -12,21 +12,19 @@ import assert from "node:assert/strict";
 const calls: unknown[][] = [];
 let row: Record<string, unknown> | null = null;
 
-mock.module("@/domains/core/user/services/server/userService", {
+mock.module("@/domains/core/user/services/server/localCredentials", {
   namedExports: {
-    userService: {
-      localCredentials: {
-        findByEmail: async (...args: unknown[]) => {
-          calls.push(["findByEmail", ...args]);
-          return row;
-        },
-        findByProviderUid: async (...args: unknown[]) => {
-          calls.push(["findByProviderUid", ...args]);
-          return row;
-        },
-        update: async (...args: unknown[]) => {
-          calls.push(["update", ...args]);
-        },
+    localCredentials: {
+      findByEmail: async (...args: unknown[]) => {
+        calls.push(["findByEmail", ...args]);
+        return row;
+      },
+      findByProviderUid: async (...args: unknown[]) => {
+        calls.push(["findByProviderUid", ...args]);
+        return row;
+      },
+      update: async (...args: unknown[]) => {
+        calls.push(["update", ...args]);
       },
     },
   },

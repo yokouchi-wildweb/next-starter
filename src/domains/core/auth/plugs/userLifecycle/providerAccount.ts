@@ -8,7 +8,8 @@
 // 提供元の誤りは今までの DomainError に写して投げる(required: TX ごと戻り、同じ応答になる)。未設定は写さず素通し
 
 import { getAuthOperations, rethrowIfNotConfigured } from "@/domains/core/auth/services/server/authPort";
-import { userService } from "@/domains/core/user/services/server/userService";
+// user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
+import { findProviderAccount } from "@/domains/core/user/services/server/finders/findProviderAccount";
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 import { AuthAccountExistsError } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
@@ -44,7 +45,7 @@ export const item: UserLifecycleItem = {
   attributesChanged: {
     tx: async (event, tx) => {
       if (!event.changed.includes("email") && !event.changed.includes("phoneNumber")) return;
-      const account = await userService.findProviderAccount(event.userId, tx);
+      const account = await findProviderAccount(event.userId, tx);
       if (!account || !isProviderHeld(account.providerType)) return;
       if (event.changed.includes("email") && account.providerType === "email" && account.email) {
         await syncField(tx, account.providerUid, "email", account.email);
@@ -56,7 +57,7 @@ export const item: UserLifecycleItem = {
   },
   hardDeleting: {
     tx: async (event, tx) => {
-      const account = await userService.findProviderAccount(event.userId, tx);
+      const account = await findProviderAccount(event.userId, tx);
       if (!account || !isProviderHeld(account.providerType) || !account.providerUid) return;
       await getAuthOperations(tx).deleteAccount(account.providerUid);
     },
