@@ -9,18 +9,14 @@
 // 行を書くのは user の書き手(userService.createIdentityUser: 既存・本登録待ち・退会者の再登録・名前の規則・節目 created)。
 // 身元の無い利用者(デモ・シミュレーター・管理画面で作るだけ)はここを通らない(user の公開の create)
 
-import { userService } from "@/domains/core/user/services/server/userService";
-import { AuthAccountExistsError } from "@/lib/authBackend/server";
-import type { DbTransaction } from "@/lib/crud/server";
-import { DomainError } from "@/lib/errors";
+import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
 import type { User } from "@/domains/core/user/entities";
+import { userService } from "@/domains/core/user/services/server/userService";
+import type { DbTransaction } from "@/lib/crud/server";
 
-import { getAuthOperations, rethrowIfNotConfigured } from "../authPort";
 import type { IdentityKey } from "./findByIdentity";
-import { accountProviderType, providerTypeToCreate } from "./issuerReading";
-
-/** 同じメールのアカウントが在る時の文言(管理画面の作成と同じ) */
-const ACCOUNT_EXISTS_MESSAGE = "同じメールアドレスのユーザーが既に存在します";
+import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
+import { providerTypeToCreate } from "./issuerReading";
 
 type CreateWithIdentityCommon = {
   /** 提供元の表示名。名前の規則(sanitizeUserName・既定名・重複の扱い)を通して users.name になる */
@@ -50,7 +46,7 @@ export type CreateWithIdentityResult = {
 
 /** 身元つきの利用者を引く・作る(既存は返す、pending は本登録、withdrawn は再登録。断るなら先に findByIdentity で状態を見る) */
 export async function createWithIdentity(input: CreateWithIdentityInput): Promise<CreateWithIdentityResult> {
-  const common = { displayName: input.displayName, role: input.role, ip: input.ip, tx: input.tx };
+  const common = { displayName: input.displayName, role: input.role ?? REGISTRATION_DEFAULT_ROLE, ip: input.ip, tx: input.tx };
   if (input.identity) {
     return userService.createIdentityUser({
       ...common,
@@ -59,27 +55,15 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
     });
   }
 
-  const providerType = accountProviderType();
-  const ops = getAuthOperations(input.tx);
-  const { email, password } = input.account;
-  let accountId: string;
+  const account = await createProviderAccount(
+    { email: input.account.email, password: input.account.password, displayName: input.displayName || undefined },
+    input.tx,
+  );
   try {
-    ({ accountId } = await ops.createAccount({ email, password, displayName: input.displayName || undefined }));
-  } catch (error) {
-    rethrowIfNotConfigured(error);
-    if (error instanceof AuthAccountExistsError) {
-      throw new DomainError(ACCOUNT_EXISTS_MESSAGE, { status: 409 });
-    }
-    throw error;
-  }
-
-  try {
-    return await userService.createIdentityUser({ ...common, providerType, providerUid: accountId, email });
+    return await userService.createIdentityUser({ ...common, ...account, email: input.account.email });
   } catch (error) {
     // 行が無いアカウントを提供元に残さない(消すのは失敗しても記録だけ。元の誤りを返す)
-    await ops.deleteAccount(accountId).catch((deleteError: unknown) => {
-      console.error("[auth.createWithIdentity] failed to delete the provider account after a failed insert", deleteError);
-    });
+    await removeProviderAccountQuietly(account, input.tx);
     throw error;
   }
 }

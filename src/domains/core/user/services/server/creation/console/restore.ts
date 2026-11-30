@@ -3,12 +3,12 @@
 import type { User } from "@/domains/core/user/entities";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
-import { getServerAuth } from "@/lib/firebase/server";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
 import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { createHash } from "@/utils/hash";
 import { userBase } from "../../userBase";
+import { providerAccountItem } from "./providerAccount";
 
 export type RestoreSoftDeletedUserInput = {
   existingUser: User;
@@ -43,17 +43,14 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
     deletedAt: existingUser.deletedAt,
   };
 
-  // Firebase 認証ユーザーの場合はパスワードを更新
+  // メールとパスワードの提供元のアカウントの行は、パスワードと表示名を提供元に書く(受け口 userProviderAccount の項目、上流は auth。失敗は 500)
   if (existingUser.providerType === "email") {
-    const auth = getServerAuth();
-    try {
-      await auth.updateUser(existingUser.providerUid, {
-        password: localPassword,
-        displayName: name || undefined,
-      });
-    } catch {
-      throw new DomainError("Firebase認証情報の更新に失敗しました", { status: 500 });
-    }
+    await providerAccountItem().setPassword({
+      providerType: existingUser.providerType,
+      providerUid: existingUser.providerUid,
+      password: localPassword,
+      displayName: name || undefined,
+    });
   }
 
   const updatePayload: Partial<User> = {

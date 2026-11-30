@@ -40,6 +40,18 @@ export const extensionPoints = {
     side: "server",
     alwaysOn: true,
   },
+  // 提供元のアカウント(0〜1 個、上流は auth が差す): <ドメイン>/plugs/userProviderAccount/<名前>.ts の export const item。
+  // 管理画面の一般利用者・デモの一般利用者の作成と復元が、提供元のアカウントを作る・消す・パスワードを書くのを頼む(user は auth を読まない、D3)。
+  // 常に読む(管理画面の作成は常設の道): 門番を掛けない。空なら一般利用者をパスワードで作れない(500)。読み手 services/server/creation/console/providerAccount.ts
+  userProviderAccount: {
+    change: "add",
+    plugs: true,
+    export: "item",
+    type: { from: "@/domains/core/user/types", name: "UserProviderAccountItem" },
+    side: "server",
+    max: 1,
+    alwaysOn: true,
+  },
   // 管理のユーザー管理モーダルのタブ: <ドメイン>/plugs/userAdminManageTabs/<名前>.tsx の export const tab(上流の項目は 0)。
   // 上流の 6 つのタブの後ろに order → key の順で並ぶ。上流のタブは置き換えない(書き方: Extension.md「管理のユーザー管理モーダルのタブ(拡張点 userAdminManageTabs)」)
   userAdminManageTabs: {
