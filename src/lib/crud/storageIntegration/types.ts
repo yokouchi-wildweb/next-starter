@@ -81,7 +81,8 @@ export interface CrudStorageBinding {
   duplicateValues(source: Row): Promise<Row>;
   /**
    * TX の commit 後に実物を片付ける（ベストエフォート。失敗は掃除 cron が拾う）。
-   * 呼び出し元から tx を渡された操作では呼ばない（外側の TX がまだ commit されていないため。掃除 cron が片付ける）。
+   * 呼び出し元から tx を渡された操作ではここで呼ばない（外側の TX がまだ commit されていないため）。呼び手が provideCrudAfterCommit で
+   * sink を渡していれば sink に積み、呼び手が commit の後に走らせる。無ければ掃除 cron が片付ける。
    */
   afterCommit(cleanups: readonly CrudStorageCleanup[]): Promise<void>;
 }

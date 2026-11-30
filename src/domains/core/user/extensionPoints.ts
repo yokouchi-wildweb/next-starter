@@ -40,15 +40,6 @@ export const extensionPoints = {
     side: "server",
     alwaysOn: true,
   },
-  // 退会・ソフトデリートの後片付け: <ドメイン>/plugs/userCleanupHandlers/<名前>.ts の export const handler
-  userCleanupHandlers: {
-    change: "add",
-    plugs: true,
-    export: "handler",
-    type: { from: "@/domains/core/user/services/server/cleanup", name: "UserCleanupItem" },
-    side: "server",
-    alwaysOn: true,
-  },
   // 管理のユーザー管理モーダルのタブ: <ドメイン>/plugs/userAdminManageTabs/<名前>.tsx の export const tab(上流の項目は 0)。
   // 上流の 6 つのタブの後ろに order → key の順で並ぶ。上流のタブは置き換えない(書き方: Extension.md「管理のユーザー管理モーダルのタブ(拡張点 userAdminManageTabs)」)
   userAdminManageTabs: {

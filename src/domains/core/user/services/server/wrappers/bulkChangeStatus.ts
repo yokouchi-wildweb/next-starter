@@ -13,7 +13,7 @@ import type { User } from "@/domains/core/user/entities";
 import type { BulkChangeStatusParams, BulkChangeStatusResult } from "@/domains/core/user/types";
 import { BULK_STATUS_TARGETS } from "@/domains/core/user/constants/status";
 import { getRoleCategory } from "@/domains/core/user/utils/roleHelpers";
-import { db } from "@/lib/drizzle";
+import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { DomainError } from "@/lib/errors";
 import { userBase } from "../userBase";
 import { afterStatusChange, changeStatus } from "./changeStatus";
@@ -64,7 +64,7 @@ export async function bulkChangeStatus(params: BulkChangeStatusParams): Promise<
         continue;
       }
       try {
-        await db.transaction((trx) => changeStatus({ userId, newStatus: params.newStatus, reason }, trx));
+        await withUserLifecycleTransaction(undefined, (trx) => changeStatus({ userId, newStatus: params.newStatus, reason }, trx));
         result.changed.push({ userId, from: current.status });
       } catch (error) {
         result.failed.push({ userId, error: error instanceof Error ? error.message : String(error) });

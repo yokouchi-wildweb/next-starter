@@ -2,10 +2,8 @@
 
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
-import { executeCleanup } from "@/domains/core/user/services/server/executeCleanup";
-import { setStatusWithdrawn } from "@/domains/core/user/services/server/setStatusWithdrawn";
-import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
-import { db } from "@/lib/drizzle";
+import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { withdrawUser } from "@/domains/core/user/services/server/withdrawUser";
 import { userBase } from "../userBase";
 
 export type SoftDeleteInput = {
@@ -32,18 +30,11 @@ export async function softDelete(input: SoftDeleteInput): Promise<void> {
     throw new DomainError("このユーザーは既に削除されています", { status: 400 });
   }
 
-  await db.transaction(async (tx) => {
+  await withUserLifecycleTransaction(undefined, async (tx) => {
     await userBase.delete(userId, tx);
-    await setStatusWithdrawn(userId, tx);
-    // すでに withdrawn だった場合（本人退会後の管理者削除等）はヘルパー側で no-op
-    await recordStatusTransition({
-      userId,
-      fromStatus: currentUser.status,
-      toStatus: "withdrawn",
-      trigger: "admin_soft_delete",
-      tx,
-    });
-    await executeCleanup(userId, tx);
+    // 退会済み・状態の履歴(節目 statusChanged)・節目 cleanup。
+    // すでに withdrawn だった場合（本人退会後の管理者削除等）は履歴と statusChanged が no-op
+    await withdrawUser({ userId, fromStatus: currentUser.status, trigger: "admin_soft_delete", tx });
 
     await auditLogger.record({
       targetType: "user",

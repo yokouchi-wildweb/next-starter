@@ -5,7 +5,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import type { DbTransaction } from "@/lib/crud/server";
+import { provideCrudAfterCommit, type DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 
 type AfterCommitTask = { label: string; run: () => Promise<void> };
@@ -58,8 +58,14 @@ export async function withUserLifecycleTransaction<T>(
     return handler(tx);
   }
   const scope: LifecycleScope = { queue: [] };
-  // ロールバック(投げた)なら積んだ物は捨てる: runQueue に届かない
-  const result = await scopeStore.run(scope, () => db.transaction((innerTx) => handler(innerTx as DbTransaction)));
+  // ロールバック(投げた)なら積んだ物は捨てる: runQueue に届かない。
+  // TX の中で tx を渡した crud の書き込みのファイルの片付け(storage binding の afterCommit)も同じ順番待ちに積む
+  const result = await scopeStore.run(scope, () =>
+    provideCrudAfterCommit(
+      (task) => scope.queue.push({ label: "crud storage cleanup", run: task }),
+      () => db.transaction((innerTx) => handler(innerTx as DbTransaction)),
+    ),
+  );
   // コミットの後は範囲の外で走らせる(afterCommit から新しい節目を開いても、別の一番外の TX になる)
   await scopeStore.exit(() => runQueue(scope.queue));
   return result;

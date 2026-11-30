@@ -5,6 +5,7 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
 import { getServerAuth } from "@/lib/firebase/server";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
+import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { createHash } from "@/utils/hash";
 import { userBase } from "../../userBase";
@@ -69,37 +70,42 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
     updatePayload.isDemo = isDemo;
   }
 
-  // restore（deletedAt を null に）+ 新しい情報での更新 (表示名の一意性ガード込み)
-  const updatedUser = await withUserNameGuard(
-    { name, excludeUserId: existingUser.id },
-    async (tx) => {
-      await userBase.restore(existingUser.id, tx);
-      return userBase.update(existingUser.id, updatePayload, tx);
-    },
-  );
+  // restore（deletedAt を null に）+ 新しい情報での更新 (表示名の一意性ガード込み)・状態の履歴(節目 statusChanged)・
+  // 節目 created(管理者からの再登録)・監査を 1 つの節目の TX で
+  const updatedUser = await withUserLifecycleTransaction(undefined, async (tx) => {
+    const restored = await withUserNameGuard({ name, excludeUserId: existingUser.id, tx }, async (guardTx) => {
+      await userBase.restore(existingUser.id, guardTx ?? tx);
+      return userBase.update(existingUser.id, updatePayload, guardTx ?? tx);
+    });
 
-  await recordStatusTransition({
-    userId: existingUser.id,
-    fromStatus: existingUser.status,
-    toStatus: "active",
-    trigger: "admin_restore",
-  });
+    await recordStatusTransition({
+      userId: existingUser.id,
+      fromStatus: existingUser.status,
+      toStatus: "active",
+      trigger: "admin_restore",
+      tx,
+    });
+    await runUserLifecycle("created", { ...lifecycleBaseOf(restored), via: isDemo ? "demo" : "admin" }, tx);
 
-  await auditLogger.record({
-    targetType: "user",
-    targetId: updatedUser.id,
-    subjectUserId: updatedUser.id,
-    action: "user.reregistered_by_admin",
-    before,
-    after: {
-      role: updatedUser.role,
-      status: updatedUser.status,
-      email: updatedUser.email,
-      name: updatedUser.name,
-      providerType: updatedUser.providerType,
-      deletedAt: null,
-    },
-    reason: "管理者による再登録",
+    await auditLogger.record({
+      targetType: "user",
+      targetId: restored.id,
+      subjectUserId: restored.id,
+      action: "user.reregistered_by_admin",
+      before,
+      after: {
+        role: restored.role,
+        status: restored.status,
+        email: restored.email,
+        name: restored.name,
+        providerType: restored.providerType,
+        deletedAt: null,
+      },
+      reason: "管理者による再登録",
+      tx,
+    });
+
+    return restored;
   });
 
   return updatedUser;

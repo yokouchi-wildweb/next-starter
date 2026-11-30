@@ -128,19 +128,17 @@ export const UserTable = pgTable("users", {
   - 残る: 他の業務行に紐付いたファイル、チャットの添付など他の人のデータが参照しうるファイル
   - 公開の用途の画像は、消してもブラウザ・CDN のキャッシュに残りうる
 
-### クリーンアップハンドラの仕組み
+### 利用者の節目の走らせ方(userLifecycle)
 
-退会・ソフトデリート時に、他ドメインのリソース後始末を実行する仕組み。項目は `<ドメイン>/plugs/userCleanupHandlers/<名前>.ts`（`export const handler: UserCleanupItem`）、実行は `services/server/cleanup.ts` の `runCleanupItems`、呼び手の入口は `services/server/executeCleanup.ts`。
+user の書き手が節目を走らせる(項目の書き方は `Extension.md`「利用者の節目(拡張点 userLifecycle)」)。
 
-- accountLifecycle の `withdraw.ts` / `wrappers/softDelete.ts` の両方がトランザクション内で `executeCleanup(userId, tx)` を呼ぶ
-- ステータス変更（`withdrawn` への更新）は項目の責務外。呼び出し元が自前で行う（softDelete は `setStatusWithdrawn`）
-
-| 種類 | 失敗時の挙動 | 上流の登録 |
-|------|-------------|-----------|
-| `required: true` | 例外をそのまま投げ、トランザクション全体（ステータス変更・監査ログ含む）をロールバック | `wallet`（全ウォレットの balance / locked_balance を 0 にクリア + 履歴記録）・`messagingEndpoints`（端末の帳簿の本人の行を消す）・`messagingPreferences`（連絡の好みの本人の行を消す） |
-| `required: false` | `console.error` に記録して続行 | `purchaseRequest`（pending / processing の購入リクエストを expired に。onExpire を持つ purchase_type は per-row でフック呼び出し） |
-
-`required: true` → `false` の順に、それぞれファイル名の順で逐次実行する。`enabled` が false の項目は走らない（機能が無効ならテーブルが無い場合があるため。閉じられる機能を import する項目は `enabled` を書く、`pnpm test src/featureGate scripts/structure/proxies`）。
+- 一番外の TX は `withUserLifecycleTransaction(tx?, fn)`(`services/server/lifecycle`): AsyncLocalStorage で afterCommit の順番待ちを持ち、commit の後に走らせる(ロールバックなら捨てる)。その中で tx を渡した crud の書き込みのファイルの片付け(storage binding の afterCommit、`provideCrudAfterCommit`)も同じ順番待ちに積む
+- `created`: 作る所(createAdmin・createGeneralUser・createDemoUser・restore・createGuestDemoUser・seedCreate・createFromProvider の新規・setPending の新規)が行・状態の履歴・監査と同じ TX で。`via` = admin / demo / seed / identity / signup
+- `statusChanged`: `recordStatusTransition`(`statusHistory.ts`)が履歴の行と一緒に走らせる(tx 必須)。状態を書く所はどこでもこれを呼ぶので漏れない。ログインのロックだけは、ロックを先に確定させてから履歴と節目を別の TX で(履歴の失敗でロックを戻さない)
+- `attributesChanged`: `update`(名前・メール・電話・ロールのうち値が変わった鍵)・`changeRole`
+- `cleanup`: `withdrawUser`(退会済みにする user の入口。本人の退会 accountLifecycle の withdraw・管理のソフトデリートが呼ぶ)
+- `hardDeleting`: `hardDelete` が行の削除と同じ TX で、削除の直前に
+- 上流の項目(cleanup の段): `wallet`(全ウォレットの balance / locked_balance を 0 にクリア + 履歴記録)・`messagingEndpoints`・`messagingPreferences`(required)・`purchaseRequest`(pending / processing を expired、required: false)
 
 ### ステータス遷移履歴(user_status_histories)
 

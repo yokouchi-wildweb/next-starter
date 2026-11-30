@@ -2,7 +2,7 @@
 paths:
   - "src/domains/core/user/**"
   - "src/config/domains/user.config.ts"
-  - "src/**/plugs/{userAdminManageTabs,userCleanupHandlers,userMypageMenu,userReservedNames}/**"
+  - "src/**/plugs/{userAdminManageTabs,userLifecycle,userMypageMenu,userReservedNames}/**"
 ---
 # domains/user
 what: users (admins too), roles, status history, display names, delete cleanup | userService
@@ -24,9 +24,9 @@ using:
 - no_copy: modal tabs → userAdminManageTabs | mypage cards → userMypageMenu (no gate checks) | avatar → useAvatarChange | user list → useGeneralUserListTable
 - menu_own: edit your own mypage item in place, no override | new action kind → /order
 - wallet_gate: a file importing wallet parts checks useGate().enabled("wallet")
-- cleanup_tx: handlers write only via the passed tx | unsure → required | optional writes in tx.transaction
 - lifecycle_items: a userLifecycle item writes derived rows / same-DB data in the tx stage with the passed tx | external effects → enqueueOutbox(tx, …) only | afterCommit = loseable work only (cache tags, marks, metrics) | items stay light (bulk ops call per user), heavy work → outbox
 - lifecycle_tx: a writer that runs userLifecycle inside its own tx opens the outermost tx with withUserLifecycleTransaction (else runUserLifecycle throws) | never run afterCommit work inside the tx
+- status_milestone: recordStatusTransition takes the tx and fires statusChanged itself | withdrawing a user → userService.withdrawUser (status, history, cleanup milestone)
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 editing:
 - no_silent_password: newPassword with no password route → 400, never success

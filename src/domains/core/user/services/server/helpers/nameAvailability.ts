@@ -191,16 +191,18 @@ export function buildSuffixedUserName(baseName: string, n: number, maxLength: nu
  * トランザクションを張らず write() をそのまま実行するため、既存挙動への影響はない。
  *
  * write に渡る tx は base.create / base.update / base.restore の第3引数にそのまま渡せる。
+ * tx(呼び手の TX、例 節目の TX withUserLifecycleTransaction)を渡すと新しい TX を張らず、その中でロック・判定・write を行う
+ * (write には常にその tx が渡る)。ロックは呼び手の TX の終わりで解ける
  */
 export async function withUserNameGuard<T>(
-  { name, excludeUserId }: { name: string | null | undefined; excludeUserId?: string },
+  { name, excludeUserId, tx: outerTx }: { name: string | null | undefined; excludeUserId?: string; tx?: DbTransaction },
   write: (tx?: DbTransaction) => Promise<T>,
 ): Promise<T> {
   if (!userConfig.name.unique.enabled || !name || !name.trim()) {
-    return write();
+    return write(outerTx);
   }
 
-  return db.transaction(async (tx) => {
+  const guarded = async (tx: DbTransaction) => {
     await lockUserName(tx, name);
 
     if (await isUserNameTaken(name, { excludeUserId, executor: tx })) {
@@ -208,7 +210,9 @@ export async function withUserNameGuard<T>(
     }
 
     return write(tx);
-  });
+  };
+
+  return outerTx ? guarded(outerTx) : db.transaction(guarded);
 }
 
 /**

@@ -6,7 +6,7 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { invalidateSessionsForUser } from "@/domains/core/auth/services/server/sessionInvalidation";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import type { DbTransaction } from "@/lib/crud/server";
-import { runWithTransaction } from "@/lib/drizzle";
+import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { DomainError } from "@/lib/errors";
 import { userBase } from "../userBase";
 
@@ -52,7 +52,8 @@ export async function changeStatus(input: ChangeStatusInput, tx?: DbTransaction)
     updatePayload.lastFailedLoginAt = null;
   }
 
-  const updatedUser = await runWithTransaction(tx, async (trx) => {
+  // 節目の TX(tx を渡すなら、その一番外は withUserLifecycleTransaction で開いてあること)
+  const updatedUser = await withUserLifecycleTransaction(tx, async (trx) => {
     const updated = await userBase.update(userId, updatePayload, trx);
 
     await recordStatusTransition({

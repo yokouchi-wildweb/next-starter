@@ -15,6 +15,7 @@ import {
   isUserNameTaken,
   lockUserName,
 } from "@/domains/core/user/services/server/helpers/nameAvailability";
+import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import type { UserProviderType } from "@/domains/core/user/types";
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
@@ -22,7 +23,6 @@ import { recordLoginEvent } from "@/domains/userLoginEvent/services/server";
 import { getPublicColumns } from "@/lib/crud/server";
 import { isPgUniqueViolation } from "@/lib/crud/server";
 import type { DbExecutor, DbTransaction } from "@/lib/crud/server";
-import { db } from "@/lib/drizzle";
 import { userBase } from "@/domains/core/user/services/server/userBase";
 
 /** 表示名が空になったとき (プロバイダーが名前を返さない・使えない文字だけ) の既定名 */
@@ -89,7 +89,8 @@ export async function createFromProvider(
     }
   };
 
-  const outcome = input.tx ? await run(input.tx) : await db.transaction(run);
+  // 節目の TX(呼び手の tx を渡すなら、その一番外は withUserLifecycleTransaction で開いてあること)
+  const outcome = await withUserLifecycleTransaction(input.tx, run);
   userBase.invalidateRequestMemo();
 
   // IP 横断検索用テーブル (user_login_events) の signup。新規・再登録のときだけ。
@@ -151,6 +152,7 @@ async function writeInTx(
     trigger: "signup_activate",
     tx,
   });
+  await runUserLifecycle("created", { ...lifecycleBaseOf(user), via: "identity" }, tx);
 
   await auditLogger.record({
     targetType: "user",

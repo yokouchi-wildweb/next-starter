@@ -1,10 +1,13 @@
 // src/domains/core/user/services/server/statusHistory.ts
 
-import { UserStatusHistoryTable } from "@/domains/core/user/entities/drizzle";
+import { eq } from "drizzle-orm";
+
+import { UserStatusHistoryTable, UserTable } from "@/domains/core/user/entities/drizzle";
 import type { UserStatusTransitionTrigger } from "@/domains/core/user/entities";
 import type { UserStatus } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";
-import { db } from "@/lib/drizzle";
+
+import { runUserLifecycle } from "./lifecycle";
 
 export type RecordStatusTransitionInput = {
   userId: string;
@@ -12,14 +15,17 @@ export type RecordStatusTransitionInput = {
   fromStatus: UserStatus | null;
   toStatus: UserStatus;
   trigger: UserStatusTransitionTrigger;
-  /** 呼び出し元がトランザクション内なら必ず渡す（本体更新とのロールバック整合性） */
-  tx?: DbTransaction;
+  /**
+   * 状態を書いた TX(必須: 本体の更新・履歴・節目 statusChanged を同じ TX に置く)。
+   * 一番外の TX は withUserLifecycleTransaction で開いてあること(節目の afterCommit の順番待ち)
+   */
+  tx: DbTransaction;
 };
 
 /**
- * ユーザーステータス遷移を user_status_histories に記録する（常時オン）。
+ * ユーザーステータス遷移を user_status_histories に記録し、節目 statusChanged(受け口 userLifecycle)を同じ TX で走らせる（常時オン）。
  *
- * - fromStatus === toStatus の場合は no-op（upsert 等で同一ステータスが再設定されるケース）
+ * - fromStatus === toStatus の場合は no-op（upsert 等で同一ステータスが再設定されるケース。節目も走らない）
  * - 集計用の恒久データ。保持期限つきの audit_logs とは責務が別（こちらは prune されない）
  *
  * 【重要】users.status を書き換える処理を新設・変更したら、必ず本関数の呼び出しを追加すること。
@@ -36,11 +42,17 @@ export async function recordStatusTransition(
     return;
   }
 
-  const executor = tx ?? db;
-  await executor.insert(UserStatusHistoryTable).values({
+  await tx.insert(UserStatusHistoryTable).values({
     userId,
     fromStatus,
     toStatus,
     trigger,
   });
+
+  const [row] = await tx.select({ isDemo: UserTable.isDemo }).from(UserTable).where(eq(UserTable.id, userId)).limit(1);
+  await runUserLifecycle(
+    "statusChanged",
+    { userId, isDemo: row?.isDemo === true, from: fromStatus, to: toStatus, trigger },
+    tx,
+  );
 }

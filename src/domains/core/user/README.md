@@ -392,7 +392,7 @@ const SORT_OPTIONS = [...DEFAULT_USER_LIST_SORT_OPTIONS, { label: "保有コイ�
 
 ## Extension
 
-- マイページのアカウントの項目・マイページのメニュー・利用者の節目(拡張点 userLifecycle)・退会時のクリーンアップハンドラ・登録の完了のメール: `Extension.md`(この README の Extension を分けた文書)
+- マイページのアカウントの項目・マイページのメニュー・利用者の節目(拡張点 userLifecycle)・登録の完了のメール: `Extension.md`(この README の Extension を分けた文書)
 - 管理のユーザー管理モーダルのタブ: `Extension.md`「管理のユーザー管理モーダルのタブ(拡張点 userAdminManageTabs)」
 - 表示名の予約名: `Extension.md`「表示名の予約名プロバイダ(拡張点 userReservedNames)」
 - 管理一覧の一括操作: 受け口 `adminBulkActions/`(Usage「一括更新」)

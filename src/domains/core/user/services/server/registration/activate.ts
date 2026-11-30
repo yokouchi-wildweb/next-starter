@@ -4,6 +4,7 @@ import type { User } from "@/domains/core/user/entities";
 import { UserActivationSchema } from "@/domains/core/user/entities/schema";
 import type { UserRoleType } from "@/domains/core/user/constants";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
+import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userBase } from "../userBase";
 import { DomainError } from "@/lib/errors";
@@ -47,24 +48,28 @@ export async function activate(
     throw new DomainError(message, { status: 400 });
   }
 
-  const user = await withUserNameGuard(
-    { name: result.data.name, excludeUserId: userId },
-    (tx) =>
+  // 行の更新・状態の履歴(節目 statusChanged)を 1 つの節目の TX で
+  const user = await withUserLifecycleTransaction(undefined, async (tx) => {
+    const activated = await withUserNameGuard({ name: result.data.name, excludeUserId: userId, tx }, (guardTx) =>
       userBase.update(
         userId,
         {
           ...result.data,
           deletedAt: null,
         } as Parameters<typeof userBase.update>[1],
-        tx,
+        guardTx ?? tx,
       ),
-  );
+    );
 
-  await recordStatusTransition({
-    userId,
-    fromStatus: current.status,
-    toStatus: "active",
-    trigger: "signup_activate",
+    await recordStatusTransition({
+      userId,
+      fromStatus: current.status,
+      toStatus: "active",
+      trigger: "signup_activate",
+      tx,
+    });
+
+    return activated;
   });
 
   return user;

@@ -61,7 +61,7 @@ createCrudService(SampleTable, {
 - **bulkUpdateByIds / bulkUpdateByQuery / bulkUpdate / bulkUpsert**: メディア列を変える呼び出しは DomainError 400。行ごとに update を使う
 - **TX と後片付け**
   - 呼び出し元が tx を渡さなければ、内部で TX を張る。commit 後に `afterCommit` で実物を消す（ベストエフォート）
-  - tx を渡された場合は、外側の TX がまだ commit されていないので消さない
+  - tx を渡された場合は、外側の TX がまだ commit されていないので消さない。一番外の TX を開く呼び手が `provideCrudAfterCommit(sink, fn)`(`@/lib/crud/server`)で囲めば、その中で tx を渡された操作の片付けが sink に積まれ、呼び手が自分の commit の後に走らせる(ロールバックなら捨てる)。例: user の節目の TX(`withUserLifecycleTransaction`)
   - どちらの場合も、消し残しは台帳に deleted・`object_removed_at` null として残り、掃除 cron が片付ける
 - **actor**: routeFactory が敷く AuditContext の actorId。`runAsSystem` の中では null（所有者 null のサーバー内の書き込みだけが紐付く）。binding の紐付けのための読み出しで、業務の認可に使う手段ではない（[routeFactory README「業務処理に利用者が要るとき」](../../routeFactory/README.md)）
 - **storageFields**: storage を指定したサービスは、binding の列の宣言（`name` / `purpose` / `multi` / `scope`）を読み取り専用の `service.storageFields` で出す。指定しないサービスでは undefined。どの列がメディア列かを知る正本で、dataMigration の import / export が使う（クライアントの申告は信用しない）

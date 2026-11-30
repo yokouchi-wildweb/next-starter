@@ -13,9 +13,9 @@ import {
 import { DomainError } from "@/lib/errors";
 import { hasFirebaseErrorCode } from "@/lib/firebase";
 import { getServerAuth } from "@/lib/firebase/server";
-import { db } from "@/lib/drizzle";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
+import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import type { CreateDemoUserInput } from "../../../types";
@@ -89,17 +89,7 @@ async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
     isDemo: true,
   });
 
-  const [user] = await db.insert(UserTable).values(values).returning(getPublicColumns(UserTable));
-  userBase.invalidateRequestMemo();
-
-  await recordStatusTransition({
-    userId: user.id,
-    fromStatus: null,
-    toStatus: "active",
-    trigger: "demo_create",
-  });
-
-  return user;
+  return insertDemoUser(values);
 }
 
 async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
@@ -152,15 +142,24 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
     isDemo: true,
   });
 
-  const [user] = await db.insert(UserTable).values(values).returning(getPublicColumns(UserTable));
-  userBase.invalidateRequestMemo();
+  return insertDemoUser(values);
+}
 
-  await recordStatusTransition({
-    userId: user.id,
-    fromStatus: null,
-    toStatus: "active",
-    trigger: "demo_create",
+/** 行・状態の履歴(節目 statusChanged)・節目 created を 1 つの節目の TX で */
+function insertDemoUser(values: Awaited<ReturnType<typeof UserCoreSchema.parseAsync>>): Promise<User> {
+  return withUserLifecycleTransaction(undefined, async (tx) => {
+    const [user] = await tx.insert(UserTable).values(values).returning(getPublicColumns(UserTable));
+    userBase.invalidateRequestMemo();
+
+    await recordStatusTransition({
+      userId: user.id,
+      fromStatus: null,
+      toStatus: "active",
+      trigger: "demo_create",
+      tx,
+    });
+    await runUserLifecycle("created", { ...lifecycleBaseOf(user), via: "demo" }, tx);
+
+    return user as User;
   });
-
-  return user;
 }
