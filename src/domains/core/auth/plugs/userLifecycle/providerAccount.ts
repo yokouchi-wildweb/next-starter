@@ -1,5 +1,7 @@
 // src/domains/core/auth/plugs/userLifecycle/providerAccount.ts
-// 提供元(口 auth)が持つアカウントを users の行に合わせる。対象は providerType が local でない行(提供元が持つアカウント)だけ。
+// 提供元(口 auth)が持つアカウントを users の行に合わせる。対象は提供元がアカウントを持つ行だけ:
+// local(自前の資格、アプリが持つ)と custom(ゲスト・シードのデモ利用者 "demo-user-…"。提供元にその uid のアカウントは無い。
+// Storage の custom token の uid は users.id で providerUid ではない)は飛ばす
 // - attributesChanged: メール(providerType email で値がある時)・電話番号(null = 外す。phone のリンクも外れる)を提供元へ
 // - hardDeleting: 物理削除の直前に提供元のアカウントを消す(在らなくても成功)
 // tx の段で同期に呼ぶ(D10。送り箱 outbox に積むのは計画書 03)。行は TX の中で読む(書いたばかりのメール・電話番号)。
@@ -13,6 +15,11 @@ import type { DbTransaction } from "@/lib/crud/server";
 import { DomainError } from "@/lib/errors";
 
 type Field = "email" | "phoneNumber";
+
+/** 提供元がアカウントを持たない providerType(自前の資格・デモ利用者) */
+const NOT_PROVIDER_HELD: ReadonlySet<string> = new Set(["local", "custom"]);
+
+const isProviderHeld = (providerType: string) => !NOT_PROVIDER_HELD.has(providerType);
 
 /** 欄ごとの今までの文(ぶつかり 409 / ほか 500) */
 const MESSAGES: Record<Field, { conflict: string; failed: string }> = {
@@ -38,7 +45,7 @@ export const item: UserLifecycleItem = {
     tx: async (event, tx) => {
       if (!event.changed.includes("email") && !event.changed.includes("phoneNumber")) return;
       const account = await userService.findProviderAccount(event.userId, tx);
-      if (!account || account.providerType === "local") return;
+      if (!account || !isProviderHeld(account.providerType)) return;
       if (event.changed.includes("email") && account.providerType === "email" && account.email) {
         await syncField(tx, account.providerUid, "email", account.email);
       }
@@ -50,7 +57,7 @@ export const item: UserLifecycleItem = {
   hardDeleting: {
     tx: async (event, tx) => {
       const account = await userService.findProviderAccount(event.userId, tx);
-      if (!account || account.providerType === "local" || !account.providerUid) return;
+      if (!account || !isProviderHeld(account.providerType) || !account.providerUid) return;
       await getAuthOperations(tx).deleteAccount(account.providerUid);
     },
   },

@@ -4,6 +4,8 @@
 // - mode: デモモード(有効時、デモ利用者以外はデモの入口へ転送)。読み手は proxy の項目 ./plugs/proxyHandlers/demoMode.ts
 // - session: デモ利用者のセッションの長さ。読み手は auth(デモのログインの機能 demoLogin が開のときだけ)
 // - adminList: 管理画面のデモ利用者の一覧。読み手は user の DemoUserList
+// - guestExpiry: ゲストのデモ利用者(デモのログインが作る匿名の行)を最後の利用から days 日で物理削除する。読み手は増設点 expiryRules の項目
+//   ./plugs/expiryRules/guestDemoUsers.ts(1 本の定期処理 expiry-prune が走らせる)
 // デモのページ・デモのログイン・デモ利用者の管理画面の住所の入切は門番の規則 demoPages・demoLogin・adminDemoUsers。このフォルダは常設(規則の domains に載らない)
 
 import override from "@/config/domains/demo.config";
@@ -29,6 +31,12 @@ export type DemoConfig = {
     /** 管理画面のデモ利用者の一覧で選択のテーブルを使う */
     selectionTable: boolean;
   };
+  guestExpiry: {
+    /** ゲストのデモ利用者を期限で消す(既定 false = 消さない) */
+    enabled: boolean;
+    /** 最後の利用(最終ログイン、無ければ作成)からの日数。過ぎた行を消す */
+    days: number;
+  };
 };
 
 const defaults: DemoConfig = {
@@ -43,6 +51,10 @@ const defaults: DemoConfig = {
   },
   adminList: {
     selectionTable: false,
+  },
+  guestExpiry: {
+    enabled: false,
+    days: 7,
   },
 };
 
