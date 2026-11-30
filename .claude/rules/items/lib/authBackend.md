@@ -16,6 +16,7 @@ using:
 - bind_store: server operations come only from adapter.bind(store) | the store reads / writes the caller's credential records inside the caller's tx | no per-op deps argument
 - bind_app: client operations come only from getAuthClientAdapter().bind(app) | app = the caller domain's services/client sign-in / sign-out of the app session | the lib knows no route
 - id_token_null: a client sign-in result with idToken null means the implementation already made the app session (local) | otherwise exchange the token on the server through verifyCredential
+- app_result: what the app session sign-in returns as result (R) comes back untouched as AuthClientSignIn.app | null on a provider sign-in | read the caller's facts (e.g. reactivation) from it, never a side channel
 - local_always: createLocalAuthOperations is exported whatever is selected (admins sign in with local passwords in a firebase repo too)
 - via_adapter: callers use getAuthAdapter() / getAuthClientAdapter(), never a plugs item or the generated extensions file directly | tests swap with setAuthAdapterOverride / setAuthClientAdapterOverride
 - facts_errors: the lib throws AuthAccountExistsError / AuthAccountNotFoundError / AuthCredentialRejectedError / AuthOperationUnsupportedError | the caller maps them to DomainError

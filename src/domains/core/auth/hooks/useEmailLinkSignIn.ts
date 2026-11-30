@@ -5,8 +5,8 @@
 // メールリンクでサインインするためのカスタムフック
 import { useCallback, useState } from "react";
 
-import { signInWithEmailLinkClient } from "@/lib/firebase/client";
-import type { HttpError } from "@/lib/errors";
+import { getAuthClientOperations, toAuthHttpError } from "@/domains/core/auth/services/client/authClientPort";
+import { HttpError } from "@/lib/errors";
 
 /**
  * メールリンクサインイン用のフック
@@ -21,7 +21,16 @@ export function useEmailLinkSignIn() {
       setError(null); // 前回のエラーをリセット
 
       try {
-        await signInWithEmailLinkClient(email, link); // Firebase サービスに委譲
+        const url = link ?? window.location.href; // 指定が無ければ現在の URL を使う
+        const ops = getAuthClientOperations();
+        if (!ops.isEmailSignInLink(url)) {
+          throw new HttpError({ message: "メールリンクが無効です" }); // 無効なリンクなら統一エラーとして扱う
+        }
+        try {
+          await ops.signInWithEmailLink({ email, url }); // 認証の口に委譲
+        } catch (signInError) {
+          throw toAuthHttpError(signInError, "メールリンクでのサインインに失敗しました"); // 例外は HttpError へ正規化
+        }
       } catch (err) {
         setError(err as HttpError); // HttpError をそのまま保持
         throw err; // 呼び出し元にもエラーを伝搬

@@ -3,13 +3,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { signOut } from "firebase/auth";
 
 import { useCheckActionCode } from "@/domains/core/auth/hooks/useCheckActionCode";
 import { usePreRegistration } from "@/domains/core/auth/hooks/usePreRegistration";
-import { signInWithEmailLinkClient } from "@/lib/firebase/client";
+import { getAuthClientOperations } from "@/domains/core/auth/services/client/authClientPort";
 import { isHttpError } from "@/lib/errors";
-import { auth } from "@/lib/firebase/client";
 import type { UserProviderType } from "@/domains/core/user/types";
 
 const EMAIL_PROVIDER: UserProviderType = "email";
@@ -36,10 +34,9 @@ export function useVerificationPhase({ oobCode, savedEmail }: UseVerificationPha
     let isActive = true;
 
     async function resolve() {
-      // 既にログイン済みの場合は一度ログアウトしてから処理を開始する
-      if (auth.currentUser) {
-        await signOut(auth);
-      }
+      const ops = getAuthClientOperations();
+      // 既にログイン済みの場合は一度ログアウトしてから処理を開始する(ログインしていなくても成功する)
+      await ops.signOut();
 
       if (!oobCode) {
         // 受け取った URL に認証コードが含まれていない場合は手続きが継続できない
@@ -65,19 +62,15 @@ export function useVerificationPhase({ oobCode, savedEmail }: UseVerificationPha
       setPhase("verifying");
 
       try {
-        // Firebase Auth でメールリンクによるサインインを実行
-        const credential = await signInWithEmailLinkClient(savedEmail);
+        // 認証の口でメールリンクによるサインインを実行(サーバーに送る検証用トークンも受け取る)
+        const { session, idToken } = await ops.signInWithEmailLink({ email: savedEmail, url: window.location.href });
         if (!isActive) return;
-
-        const user = credential.user;
-        // サーバーに送る検証用トークンを取得
-        const idToken = await user.getIdToken();
-        if (!isActive) return;
+        if (idToken === null) throw new Error("メールリンクのサインインでトークンを得られませんでした");
 
         // サインイン結果をもとにユーザーを仮登録（UPSERT）
         await preRegister({
           providerType: EMAIL_PROVIDER,
-          providerUid: user.uid,
+          providerUid: session.accountId,
           idToken,
           email: savedEmail,
         });
@@ -88,7 +81,7 @@ export function useVerificationPhase({ oobCode, savedEmail }: UseVerificationPha
         console.error("メールリンク認証処理に失敗しました", error);
 
         if (isHttpError(error) && error.status === 409) {
-          await signOut(auth);
+          await ops.signOut();
           if (!isActive) return;
           setPhase("alreadyRegistered");
           return;

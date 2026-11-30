@@ -3,9 +3,8 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
 
-import { auth } from "@/lib/firebase/client";
+import { getAuthClientOperations, providerErrorCode } from "@/domains/core/auth/services/client/authClientPort";
 
 type ResetPasswordPhase =
   | "initial"
@@ -49,7 +48,7 @@ export function useResetPassword({ oobCode }: UseResetPasswordParams): UseResetP
 
       try {
         // oobCodeを検証してメールアドレスを取得
-        const userEmail = await verifyPasswordResetCode(auth, oobCode!);
+        const userEmail = await getAuthClientOperations().verifyPasswordResetCode(oobCode!);
         if (!isActive) return;
 
         setEmail(userEmail);
@@ -58,7 +57,7 @@ export function useResetPassword({ oobCode }: UseResetPasswordParams): UseResetP
         if (!isActive) return;
 
         console.error("パスワードリセットコードの検証に失敗しました", err);
-        setError(getFirebaseAuthErrorMessage(err));
+        setError(getResetPasswordErrorMessage(err));
         setPhase("error");
       }
     }
@@ -83,12 +82,12 @@ export function useResetPassword({ oobCode }: UseResetPasswordParams): UseResetP
       setError(null);
 
       try {
-        await confirmPasswordReset(auth, oobCode, newPassword);
+        await getAuthClientOperations().confirmPasswordReset(oobCode, newPassword);
         setPhase("completed");
         return true;
       } catch (err) {
         console.error("パスワードリセットに失敗しました", err);
-        setError(getFirebaseAuthErrorMessage(err));
+        setError(getResetPasswordErrorMessage(err));
         setPhase("ready");
         return false;
       } finally {
@@ -112,25 +111,23 @@ export function useResetPassword({ oobCode }: UseResetPasswordParams): UseResetP
 }
 
 /**
- * Firebase Authのエラーコードを日本語メッセージに変換
+ * 認証の口の誤り(提供元の誤りの名前は providerErrorCode で読む)を日本語メッセージに変換
  */
-function getFirebaseAuthErrorMessage(err: unknown): string {
+function getResetPasswordErrorMessage(err: unknown): string {
+  const code = providerErrorCode(err);
+  if (code === "auth/expired-action-code") {
+    return "リンクの有効期限が切れています。再度パスワードリセットをお試しください。";
+  }
+  if (code === "auth/invalid-action-code") {
+    return "無効なリンクです。既に使用されているか、リンクが正しくありません。";
+  }
+  if (code === "auth/weak-password") {
+    return "パスワードが弱すぎます。6文字以上で設定してください。";
+  }
+  if (code === "auth/network-request-failed") {
+    return "ネットワークエラーが発生しました。接続を確認してください。";
+  }
   if (err instanceof Error) {
-    const message = err.message;
-
-    if (message.includes("auth/expired-action-code")) {
-      return "リンクの有効期限が切れています。再度パスワードリセットをお試しください。";
-    }
-    if (message.includes("auth/invalid-action-code")) {
-      return "無効なリンクです。既に使用されているか、リンクが正しくありません。";
-    }
-    if (message.includes("auth/weak-password")) {
-      return "パスワードが弱すぎます。6文字以上で設定してください。";
-    }
-    if (message.includes("auth/network-request-failed")) {
-      return "ネットワークエラーが発生しました。接続を確認してください。";
-    }
-
     return err.message;
   }
 
