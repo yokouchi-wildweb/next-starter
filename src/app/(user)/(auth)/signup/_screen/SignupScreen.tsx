@@ -17,10 +17,10 @@ const URL_AFTER_EMAIL_SENT = "/signup/email-sent";
 
 export const { Screen: SignupScreen, generateMetadata } = createScreen({
   load: loadSignupScreen,
-  render: () => (
+  render: ({ loginEntries }) => (
     <UserPage containerType="narrowStack">
       <UserPageTitle>ユーザー登録</UserPageTitle>
-      <Signup urlAfterEmailSent={URL_AFTER_EMAIL_SENT} />
+      <Signup urlAfterEmailSent={URL_AFTER_EMAIL_SENT} loginEntries={loginEntries} />
     </UserPage>
   ),
 });
