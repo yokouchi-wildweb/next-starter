@@ -1,6 +1,7 @@
 {
   "exports": {
     "./server": "./server.ts",
+    "./client": "./client.ts",
     "./node": "./node.ts",
     "./points": "./points.ts"
   },

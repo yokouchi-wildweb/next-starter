@@ -27,4 +27,32 @@ export const extensionPoints = {
       compat: { from: "fixed", value: "firebase" },
     },
   },
+  // 選ぶ点: 認証の口の画面の側。口 auth の点なので、選択表 backend-selection.json の auth が server の点 auth と同じ名前の項目を選ぶ。
+  // 実装 = plugs/authClient/<名前>.ts の declaration + adapter。生成物 ./extensions/authClient.ts が選んだ 1 つの adapter だけを読む。compat = 今までの実装 firebase
+  authClient: {
+    change: "add",
+    plugs: true,
+    export: "adapter",
+    type: { from: "@/lib/authBackend/points", name: "AuthClientAdapter" },
+    side: "client",
+    select: {
+      port: "auth",
+      optional: false,
+      words: [
+        "signInWithPassword",
+        "signInWithToken",
+        "signOut",
+        "observeSession",
+        "getIdToken",
+        "verifyPasswordResetCode",
+        "confirmPasswordReset",
+        "checkActionCode",
+        "applyActionCode",
+        "signInWithEmailLink",
+        "changePassword",
+        "linkPhoneNumber",
+      ],
+      compat: { from: "fixed", value: "firebase" },
+    },
+  },
 };
