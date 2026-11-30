@@ -33,7 +33,7 @@ mock.module("@/lib/firebase/server", {
   },
 });
 mock.module("@/domains/core/user/services/server/userService", {
-  namedExports: { userService: { findByProvider: async () => null } },
+  namedExports: { userService: { findByProviderUid: async () => null } },
 });
 mock.module("@/domains/core/user/services/server/registration", {
   namedExports: { preRegisterFromAuth: async () => ({ id: "u1" }) },

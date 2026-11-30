@@ -40,7 +40,7 @@ mock.module("@/domains/core/user/services/server/userService", {
     userService: {
       findByLocalEmail: async () => admin,
       // 確かめた身元を結ぶ bindVerifiedIdentity の引き(local + provider_uid)
-      findByProvider: async () => admin,
+      findByProviderUid: async () => admin,
       checkLockState: () => ({ kind: "none" }),
       updateLastAuthenticated: async () => {},
       recordFailedLogin: async () => ({ kind: "none" }),

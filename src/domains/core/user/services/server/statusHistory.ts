@@ -30,7 +30,7 @@ export type RecordStatusTransitionInput = {
  *
  * 【重要】users.status を書き換える処理を新設・変更したら、必ず本関数の呼び出しを追加すること。
  * 既存の記録箇所: withdraw / pause / reactivate / softDelete / changeStatus(bulkChangeStatus もこれを通る) / activate /
- * setPending / restore / createAdmin / createGeneralUser / createDemoUser / createFromProvider /
+ * setPending / restore / createAdmin / createGeneralUser / createDemoUser / createIdentityUser /
  * createGuestDemoUser / lockoutPolicy(recordFailedLogin)
  */
 export async function recordStatusTransition(

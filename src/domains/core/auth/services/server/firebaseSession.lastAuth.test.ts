@@ -11,11 +11,11 @@ import assert from "node:assert/strict";
 const calls: string[] = [];
 let currentUser: Record<string, unknown> | null = null;
 
-// 利用者は確かめた身元を結ぶ bindVerifiedIdentity が userService.findByProvider で引く → currentUser
+// 利用者は確かめた身元を結ぶ bindVerifiedIdentity が findByIdentity → userService.findByProviderUid で引く → currentUser
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
-      findByProvider: async () => currentUser,
+      findByProviderUid: async () => currentUser,
       updateLastAuthenticated: async (userId: string, options?: { ip?: string }) => {
         calls.push(`lastAuth:${userId}:${options?.ip ?? "-"}`);
       },

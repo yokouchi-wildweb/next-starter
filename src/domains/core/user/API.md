@@ -109,18 +109,21 @@ pending, active, inactive, suspended, banned, security_locked, withdrawn
 
 - `userService.bulkChangeStatus({ userIds, newStatus, reason, onlyFrom?, dryRun })` → `{ changed, skipped: [{ userId, why }], failed: [{ userId, error }] }`(README Usage「状態をまとめて変える」)
 
-### 外部の認証の身元から作る口(createFromProvider)
+### 身元つきの利用者の書き手(createIdentityUser)
 
-新しい認証手段（fork の LINE ログインなど）で、外部の身元 `(providerType, providerUid)` から有効な利用者を引く・作る公開の口。
-名前の規則・状態の履歴・ログインの記録・監査を写さずに済ませる。使い方の全体（身元の確認 → この口 → `establishSession`）は
-[auth README「新しい認証手段」](../auth/README.md#新しい認証手段身元の確認--createfromprovider--establishsession)。
+身元 `(providerType, providerUid)` つきの利用者を引く・作る user の書き手。**呼ぶのは auth の `createWithIdentity` だけ**（D15(a)）。
+fork の新しい認証手段・管理画面の作成は auth の公開の口 `createWithIdentity({ identity: { issuer, subject } } | { account })` を呼ぶ（発行元 → providerType の読み替えは auth の中、
+[auth API「身元の公開の口」](../auth/API.md#身元の公開の口createwithidentityfindbyidentitylistbyissuer)）。providerType を取るのは今の users の列のためで、K3（身元の表）で形が変わる。
+身元の無い利用者（デモ・シミュレーター・管理画面で作るだけ）は通らない（公開の create）。
 
 ```ts
 import { userService } from "@/domains/core/user/services/server/userService";
 
-const { user, isNewUser, isRejoin } = await userService.createFromProvider({
-  providerType: "line",     // USER_PROVIDER_TYPES の値
+// auth の createWithIdentity の中（ほかの呼び手は createWithIdentity を使う）
+const { user, isNewUser, isRejoin } = await userService.createIdentityUser({
+  providerType,             // auth が発行元から読み替えた USER_PROVIDER_TYPES の値
   providerUid: lineUserId,  // プロバイダー側の利用者 ID
+  email,                    // 提供元のアカウントを作った時のメール（外部の身元は省略 = null）
   displayName,              // プロバイダーの表示名（名前の規則を通す）
   ip,                       // signupIp とログインの記録 signup（省略可）
   role,                     // 省略 = REGISTRATION_DEFAULT_ROLE（assertRoleEnabled）
@@ -130,7 +133,7 @@ const { user, isNewUser, isRejoin } = await userService.createFromProvider({
 
 | 見つかった行 | すること | 戻り値 |
 |------|------|------|
-| なし | 新規作成: `active`・`email` null・`isDemo` false・`signupIp` → 状態の履歴 `null → active`（`signup_activate`）→ 監査 `user.registered` → tx の後にログインの記録 `signup` | `isNewUser: true` |
+| なし | 新規作成: `active`・`email`（省略 = null）・`isDemo` false・`signupIp` → 状態の履歴 `null → active`（`signup_activate`）→ 監査 `user.registered` → tx の後にログインの記録 `signup` | `isNewUser: true` |
 | `pending` | 本登録と同じく `active` に（状態の履歴 `signup_activate`・監査 `user.registered`） | `isNewUser: false` |
 | `withdrawn` | 上流の再登録の規則で `active` に（`signupIp`・状態の履歴 `signup_activate`・監査 `user.rejoined`・ログインの記録 `signup`） | `isRejoin: true` |
 | その他（`active`・`inactive`・`suspended`・`security_locked` など） | 何も変えずに返す（判断は `establishSession` の状態の分岐） | `isNewUser: false` |
@@ -140,13 +143,13 @@ const { user, isNewUser, isRejoin } = await userService.createFromProvider({
 - tx: 書き込み（引く・名前・作成または有効化・状態の履歴・監査）は 1 つの tx の中の savepoint で行う。呼び手の tx を渡せばそこで一緒に確定・巻き戻しする
 - 同時に 2 回来て `(provider_type, provider_uid)` の unique 違反になったら savepoint だけ巻き戻して引き直し、既存として返す（他の DB エラーはそのまま）
 - 戻り値の `user` は公開の列だけ（`localPassword` は含まない）
-- 退会者を断るのは呼び手（呼ぶ前に `userService.findByProvider` で状態を見て、この口を呼ばない）
-- 入れない物: 招待コード・流入の記録・プロフィール（呼び手がこの後に行う）。Firebase Auth のアカウントは作らない
-- テスト: `pnpm test src/domains/core/user/services/server/registration/createFromProvider.test.ts`
+- 退会者を断るのは呼び手（呼ぶ前に auth の `findByIdentity` で状態を見て、`createWithIdentity` を呼ばない）
+- 入れない物: 招待コード・流入の記録・プロフィール（呼び手がこの後に行う）。提供元のアカウントは作らない（作るのは auth の `createWithIdentity` の `account`）
+- テスト: `pnpm test src/domains/core/user/services/server/registration/createIdentityUser.test.ts`
 
 ### 名前の公開の部品
 
-利用者を作る・名前を書く処理は普通 `createFromProvider`（外部の身元）や `userService` の作成・更新。名前を自分で扱うときの部品（どれも公開）:
+利用者を作る・名前を書く処理は普通 auth の `createWithIdentity`（身元つき）や `userService` の作成・更新。名前を自分で扱うときの部品（どれも公開）:
 
 | 部品 | 場所 | すること |
 |------|------|------|

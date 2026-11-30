@@ -10,7 +10,7 @@ use: always
 change: counterpart = src/config/domains/user.config.ts | override = <name>.override.ts | add = items in your own domain's plugs/<point>/ (user's points)
 rules:
 using:
-- no_raw_users_write: users and names are written only via createFromProvider / userService | refuse withdrawn users via findByProvider first, not a createFromProvider option
+- no_raw_users_write: users and names are written only via userService (identity-bearing users: auth createWithIdentity, which alone calls userService.createIdentityUser) | refuse withdrawn users via auth findByIdentity first, not a createWithIdentity option
 - self_update: routes with user input → userService.updateSelf, not update
 - secrets: findByIdWithSecrets / findByLocalEmail output never reaches HTTP
 - ip_search: IP lookups → userLoginEvent, not metadata
@@ -31,4 +31,4 @@ using:
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 editing:
 - no_silent_password: newPassword with no password route → 400, never success
-read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createFromProvider → src/domains/core/user/API.md API | mypage, cleanup, lifecycle → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals
+read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createIdentityUser → src/domains/core/user/API.md API | mypage, cleanup, lifecycle → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals

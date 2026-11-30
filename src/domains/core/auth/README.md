@@ -84,7 +84,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 - 身元の証しの無い道(デモ)は `trustSystemIdentity(user, { reason: "demo" })`(`trust: "system"`、運ぶ値は強さ不明 = idn なし)。足すときは `SystemTrustReason` に名前と理由を足す
 - `BoundIdentity` は型の印とモジュールの中の印(WeakSet)の 2 重で、作り手 2 つの外では作れない(`isBoundIdentity`)
 
-### 新しい認証手段(身元の確認 → createFromProvider → bindVerifiedIdentity → establishSession)
+### 新しい認証手段(身元の確認 → createWithIdentity → bindVerifiedIdentity → establishSession)
 
 fork が上流に無いログインの方法(LINE など)を足すときの組み方。口の契約は `API.md`。
 
@@ -92,20 +92,16 @@ fork が上流に無いログインの方法(LINE など)を足すときの組�
 // ① 身元の確認（fork の物: OAuth のコードの交換・id token の検証など）
 const { providerUid, displayName, issuer, authTime } = await verifyWithProvider(request);
 
-// ② 利用者を引く・作る（src/domains/core/user/API.md「外部の認証の身元から作る口(createFromProvider)」）
-const { user, isNewUser } = await userService.createFromProvider({
-  providerType: "line",
-  providerUid,
+// ② 利用者を引く・作る（API.md「身元の公開の口」。issuer = 検証したトークンの iss をそのまま、iss の無い手段は項目が宣言した固定の文字列。
+//    "line:" のような短い名前は作らない。providerType は渡さない）
+const { user, isNewUser } = await createWithIdentity({
+  identity: { issuer, subject: providerUid },
   displayName,
   ip,
 });
 
-// ③ 確かめた身元を利用者に結ぶ（照合の結果: issuer = 検証したトークンの iss をそのまま、iss の無い手段は項目が宣言した固定の文字列。
-//    "line:" のような短い名前は作らない）
-const identity = await bindVerifiedIdentity(
-  { accountId: providerUid, email: null, phoneNumber: null, authTime, issuer, method: "oauth" },
-  { providerType: "line" },
-);
+// ③ 確かめた身元を利用者に結ぶ（同じ身元で引く）
+const identity = await bindVerifiedIdentity({ accountId: providerUid, email: null, phoneNumber: null, authTime, issuer, method: "oauth" });
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 });
 
 // ④ セッションを出す（上の「セッションを出す」）
@@ -114,8 +110,8 @@ await establishSession({ cookies: response.cookies, identity, ip });
 return response;
 ```
 
-- providerType は `USER_PROVIDER_TYPES`(`user/constants/provider.ts`、users の enum)の値。`line` / `oidc` / `custom` などは既にある
-- 退会者(`withdrawn`)の既定は上流の再登録の規則(`createFromProvider` が `active` に戻し、監査 `user.rejoined`)。断る fork は ② の前に `userService.findByProvider` で状態を見て、自分のエラーを返す
+- 発行元から今の users の provider_type への読み替えは auth の中(`services/server/identity/issuerReading.ts`、K3 で消える)。読める発行元は `"local"`・Firebase の iss・LINE の iss。ほかの発行元は 500(上流へ足す依頼)
+- 退会者(`withdrawn`)の既定は上流の再登録の規則(`createWithIdentity` が `active` に戻し、監査 `user.rejoined`)。断る fork は ② の前に `findByIdentity({ issuer, subject })` で状態を見て、自分のエラーを返す
 - 作成の監査は口の `user.registered` / `user.rejoined`
 - 招待コード・流入の記録・プロフィールは ② の後に fork の呼び手が行う
 

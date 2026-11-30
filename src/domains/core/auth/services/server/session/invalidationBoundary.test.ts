@@ -22,7 +22,7 @@ mock.module("@/lib/firebase/server", {
   namedExports: {
     // checkRevoked=true でも通る = Firebase の取り消しが失敗した(またはまだ届いていない)状態
     getServerAuth: () => ({
-      verifyIdToken: async () => ({ uid: "provider-uid", auth_time: authTime }),
+      verifyIdToken: async () => ({ uid: "provider-uid", auth_time: authTime, iss: "https://securetoken.google.com/test" }),
       updateUser: async () => void firebaseCalls.push("updateUser"),
     }),
   },
@@ -33,7 +33,7 @@ mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
       updateLastAuthenticated: async () => {},
-      findByProvider: async () => currentUser,
+      findByProviderUid: async () => currentUser,
     },
   },
 });
