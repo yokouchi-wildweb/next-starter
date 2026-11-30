@@ -54,7 +54,7 @@ before(async () => {
         verifyCredential: async (credential: { kind: string; token?: string }) => {
           portCalls.push(credential);
           if (revoked) throw new AuthCredentialRejectedError();
-          return { accountId: "provider-uid", email: null, phoneNumber: null, authTime: null };
+          return { accountId: "provider-uid", email: null, phoneNumber: null, authTime: null, issuer: "https://securetoken.google.com/test", method: "pwd" };
         },
       }) as unknown as import("@/lib/authBackend/server").AuthOperations,
   });

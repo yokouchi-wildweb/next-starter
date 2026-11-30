@@ -36,12 +36,28 @@ export type AuthCredential =
   | { kind: "idToken"; token: string }
   | { kind: "password"; email: string; password: string };
 
-/** 照合できた資格が示す身元。authTime = 提供元でログインした時刻(秒)、分からなければ null */
+/**
+ * 認証の手段の短い名前(セッションのクレーム amr の語彙。RFC 8176 の考えに倣う)
+ * pwd = パスワード / link = メールのリンク / sms = 電話の確認コード / oauth = 外部の提供元のログイン / token = 発行済みのトークン(カスタムトークン等)
+ */
+export const AUTH_METHODS = ["pwd", "link", "sms", "oauth", "token"] as const;
+export type AuthMethod = (typeof AUTH_METHODS)[number];
+
+/** 自前(local)の資格の発行者の文字列(セッションのクレーム idn.iss。予約) */
+export const LOCAL_AUTH_ISSUER = "local";
+
+/**
+ * 照合できた資格が示す身元。authTime = 提供元でログインした時刻(秒)、分からなければ null。
+ * issuer = 身元の発行者(提供元のトークンの iss をそのまま。Firebase = https://securetoken.google.com/<projectId>、自前 = "local")、
+ * (issuer, accountId) が身元の一意の鍵。method = その資格を得た手段(分からなければ null)
+ */
 export type VerifiedCredential = {
   accountId: string;
   email: string | null;
   phoneNumber: string | null;
   authTime: number | null;
+  issuer: string;
+  method: AuthMethod | null;
 };
 
 /** メールに載せるリンクの種類: signIn = メールリンクでのログイン / passwordReset / changeEmail = 新しいアドレスの確認 */

@@ -62,6 +62,7 @@ const response = NextResponse.json({ ok: true });
 const { sessionUser, requiresReactivation, expiresAt } = await establishSession({
   cookies: response.cookies, // 応答の Cookie
   user,                      // DB の現在値の行（{ id, role, status, isDemo, providerType, providerUid, name }）
+  carried,                   // その手段が確かめた事実（必須。下の「セッションのクレーム」）
   ip,                        // ログインの記録に残す IP（省略可）
 });
 ```
@@ -72,7 +73,7 @@ fork が上流に無いログインの方法(LINE など)を足すときの組�
 
 ```ts
 // ① 身元の確認（fork の物: OAuth のコードの交換・id token の検証など）
-const { providerUid, displayName } = await verifyWithProvider(request);
+const { providerUid, displayName, issuer, authTime } = await verifyWithProvider(request);
 
 // ② 利用者を引く・作る（src/domains/core/user/API.md「外部の認証の身元から作る口(createFromProvider)」）
 const { user, isNewUser } = await userService.createFromProvider({
@@ -84,7 +85,13 @@ const { user, isNewUser } = await userService.createFromProvider({
 
 // ③ セッションを出す（上の「セッションを出す」）
 const response = NextResponse.json({ ok: true, isNewUser });
-await establishSession({ cookies: response.cookies, user, ip });
+await establishSession({
+  cookies: response.cookies,
+  user,
+  // 検証したトークンの iss をそのまま(iss の無い手段は項目が宣言した固定の文字列)。"line:" のような短い名前は作らない
+  carried: { authTime, methods: ["oauth"], identity: { issuer, subject: providerUid } },
+  ip,
+});
 return response;
 ```
 
@@ -154,9 +161,21 @@ return response;
 - JWT の署名・検証・Cookie 抽出の汎用部分は [lib/jwt](../../../lib/jwt/README.md)
 - `local` の管理者ログインは Firebase なしで完了する: Firebase のサーバー側が未設定(`isFirebaseServerConfigured()` が false)ならカスタムトークンを作らず `firebaseCustomToken: null` を返し、`useAdminLogin` は null かクライアントの Firebase が未設定なら Firebase Auth に触れない。設定済みなら今まで通りカスタムトークンでサインインする(Storage のルール・chatRoom・`useFirebaseAuthSync` 用)。設定済みで失敗したときはログインも失敗する
 
+### セッションのクレーム
+
+トークンは 2 つの値を持つ(型は `entities/session.ts`):
+
+- DB の値 `SessionDbValues`(userId・role・status・isDemo・name): リクエストごとに DB から読む。クレームの role 等は信用しない。`SessionUser` はこれに `providerType` / `providerUid` を足した形(クレームも DB の値も K3 まで今のまま)
+- 運ぶ値 `SessionCarried`(発行の時に分かった事実。読むのは `getSessionCarried()`、`services/server/session/getSessionUser.ts`):
+  - `auth_time` = 認証した時刻(秒)→ `authTime`
+  - `amr` = 手段の短い名前の配列 → `methods`。語彙は lib/authBackend の `AUTH_METHODS`: `pwd`(パスワード)・`link`(メールのリンク)・`sms`(電話の確認コード)・`oauth`(外部の提供元)・`token`(発行済みのトークン)
+  - `idn` = `{ iss, sub }` → `identity { issuer, subject }` = 身元の一意の鍵(D4)。iss は検証したトークンの iss をそのまま(Firebase = `https://securetoken.google.com/<projectId>`)、自前 = 予約の `"local"`(`LOCAL_AUTH_ISSUER`)、iss の無い手段 = 項目が宣言した固定の文字列。`firebase:` / `line:` のような短い名前は作らない
+- 発行する道ごとの値: Firebase のログイン・本登録 = 照合した ID トークンの時刻・手段(sign_in_provider から)・身元(`carriedOfVerifiedCredential`)| 自前のログイン = 今・`pwd`・`local` + provider_uid | デモ = 何も運ばない(`UNKNOWN_CARRIED`、身元の証しが無い)| 身元の無い道(デモ・システムの信頼)は `idn` を載せない
+- 強さ不明: 新しいクレームの無いトークン(この形より前に出した物・デモ)も受ける。ログインとしては有効で、運ぶ値は `authTime: null`・手段なし・身元なし。段上げ(step-up)の条件は満たさない(K3 まで)。ローリングの再発行(`refreshSessionCookie`)は今は強さ不明で出し直す(古いトークンの値を写すのは refreshSession)
+
 ### セッションを出す口
 
-- 順番: ① 状態の分岐 `assertSessionStatus`(`security_locked` / `pending` / `withdrawn` は 403、`inactive` は `requiresReactivation: true`、`suspended` / `banned` はセッションを出して画面が `/restricted` へ)→ ② `userService.updateLastAuthenticated`(最終ログイン・`metadata.loginHistory`・`user_login_events`・ロックアウトの数の解除)→ ③ `issueSessionToken`(`SessionUser` を組み立てて署名。既定の maxAge は `isDemo` でデモの短い時間 / 通常)→ ④ `issueSessionCookie`
+- 順番: ① 状態の分岐 `assertSessionStatus`(`security_locked` / `pending` / `withdrawn` は 403、`inactive` は `requiresReactivation: true`、`suspended` / `banned` はセッションを出して画面が `/restricted` へ)→ ② `userService.updateLastAuthenticated`(最終ログイン・`metadata.loginHistory`・`user_login_events`・ロックアウトの数の解除)→ ③ `issueSessionToken(user, carried, options?)`(`SessionUser` を組み立てて、運ぶ値のクレームと一緒に署名。既定の maxAge は `isDemo` でデモの短い時間 / 通常)→ ④ `issueSessionCookie`
 - 拒否(403)なら何も書かない(最終ログインも Cookie も)。Cookie は分岐を通った後でしか出ないので迂回できない
 - 退会者(`withdrawn`)は 403 = 上流の既定(戻るには仮登録 → 本登録の再登録の道)
 - 上流のログイン 5 か所(`firebaseSession`・`localLogin`・`demoLogin`・`registration`・`refreshSessionCookie`)も部品 `assertSessionStatus` / `issueSessionToken` を使う(route が Cookie を書く形のため、route と service の戻り値は変えていない)。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物

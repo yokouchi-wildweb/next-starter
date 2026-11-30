@@ -4,7 +4,7 @@
 
 import { hashPassword, verifyPassword } from "@/lib/passwordHash/server";
 
-import type { AuthAccount, AuthOperations, LocalCredentialRecord, LocalCredentialStore } from "../adapter";
+import { LOCAL_AUTH_ISSUER, type AuthAccount, type AuthOperations, type LocalCredentialRecord, type LocalCredentialStore } from "../adapter";
 import {
   AuthAccountExistsError,
   AuthAccountNotFoundError,
@@ -84,7 +84,14 @@ export function createLocalAuthOperations(store: LocalCredentialStore): AuthOper
       if (!record || record.disabled || !(await verifyPassword(credential.password, record.passwordHash))) {
         throw new AuthCredentialRejectedError();
       }
-      return { accountId: record.accountId, email: record.email, phoneNumber: record.phoneNumber, authTime: null };
+      return {
+        accountId: record.accountId,
+        email: record.email,
+        phoneNumber: record.phoneNumber,
+        authTime: null,
+        issuer: LOCAL_AUTH_ISSUER,
+        method: "pwd",
+      };
     },
 
     // 自前は提供元のトークンを持たない。アプリのセッションの失効は呼び手(sessions_invalidated_at、D3)

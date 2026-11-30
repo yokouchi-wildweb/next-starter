@@ -2,8 +2,8 @@
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
-import type { SessionUser, TokenPayload } from "@/domains/core/auth/entities/session";
-import { SessionUserSchema, TokenPayloadSchema } from "@/domains/core/auth/entities/session";
+import type { SessionCarried, SessionUser, TokenPayload } from "@/domains/core/auth/entities/session";
+import { SessionUserSchema, TokenPayloadSchema, UNKNOWN_CARRIED, carriedFromPayload } from "@/domains/core/auth/entities/session";
 import { issueSessionCookie } from "@/domains/core/auth/services/server/session/issueSessionCookie";
 import { findUserById } from "@/domains/core/user/services/server/finders/findUserById";
 import {
@@ -78,11 +78,13 @@ async function verifyAndParseToken(token: string): Promise<TokenPayload | null> 
 
 /**
  * セッションの利用者を DB で確かめた結果。
- * - { user }: 確かめられた（user = null は未ログイン同然: JWT 不正・削除済み・失効）
+ * - { user }: 確かめられた（user = null は未ログイン同然: JWT 不正・削除済み・失効）。user があれば carried = 検証したトークンが運ぶ値
+ *   (新しいクレームの無いトークンは強さ不明 UNKNOWN_CARRIED)
  * - { unavailable }: 確かめられない（DB アクセス障害）。「利用者なし」とは区別する
  */
 export type SessionUserOutcome =
-  | { user: SessionUser | null; unavailable?: undefined }
+  | { user: SessionUser; carried: SessionCarried; unavailable?: undefined }
+  | { user: null; carried?: undefined; unavailable?: undefined }
   | { user?: undefined; unavailable: true; error: unknown };
 
 /**
@@ -141,7 +143,7 @@ export async function resolveSessionUserOutcome(token: string): Promise<SessionU
     return { user: null };
   }
 
-  return { user: parsed.data };
+  return { user: parsed.data, carried: carriedFromPayload(payload) };
 }
 
 /**
@@ -191,7 +193,8 @@ export async function refreshSessionCookie(
   cookiesStore: ResponseCookies,
   user: SessionUser,
 ): Promise<{ expiresAt: Date }> {
-  // SessionUser からトークンを署名する(isDemo ならデモの短い時間)。establishSession と同じ部品
+  // SessionUser からトークンを署名する(isDemo ならデモの短い時間)。establishSession と同じ部品。
+  // 運ぶ値は今は強さ不明で出し直す(古いトークンの値を写すのは T21 の refreshSession)
   const { token, expiresAt, maxAge } = await issueSessionToken({
     id: user.userId,
     role: user.role,
@@ -200,7 +203,7 @@ export async function refreshSessionCookie(
     providerType: user.providerType,
     providerUid: user.providerUid,
     name: user.name ?? null,
-  });
+  }, UNKNOWN_CARRIED);
 
   issueSessionCookie({
     cookies: cookiesStore,
