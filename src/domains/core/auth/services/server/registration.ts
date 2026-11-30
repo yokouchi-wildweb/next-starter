@@ -33,8 +33,8 @@ import type {
   AcquisitionExtras,
   AcquisitionTouch,
 } from "@/domains/core/userAcquisition/entities/model";
-import { assertAuthenticatedAfterInvalidation } from "./session/invalidationBoundary";
-import { carriedOfVerifiedCredential, issueSessionToken } from "./session/sessionToken";
+import { bindVerifiedIdentity, type BoundIdentity } from "./identity";
+import { issueBoundSessionToken } from "./session/establishSession";
 
 export type RegistrationInput = z.infer<typeof RegistrationSchema>;
 
@@ -141,19 +141,20 @@ export async function register(
     }
   }
 
-  const existingUser = await userService.findByProvider(providerType, providerUid);
+  // 確かめた身元を仮登録の利用者に結ぶ(1 回目)。全セッション失効の境目より前に認証した Firebase のセッションからは
+  // 登録もセッションも進めない(パスワードの書き換えより前。Firebase の取り消しが失敗していても止める。./identity/bindVerifiedIdentity.ts)
+  let pendingIdentity: BoundIdentity | null;
+  try {
+    pendingIdentity = await bindVerifiedIdentity(decodedToken, { providerType });
+  } catch (error) {
+    // 監査の対象を今まで通り利用者にするため、この時だけ読み直す
+    throw await fail("session_invalidated", error, await userService.findByProvider(providerType, providerUid));
+  }
 
-  if (!existingUser) {
+  if (!pendingIdentity) {
     throw await fail("not_pre_registered", new DomainError("仮登録が完了していません。先に仮登録を行ってください", { status: 400 }));
   }
-
-  // 全セッション失効の境目より前に認証した Firebase のセッションからは登録もセッションも進めない
-  // (パスワードの書き換えより前。Firebase の取り消しが失敗していても止める。./session/invalidationBoundary.ts)
-  try {
-    assertAuthenticatedAfterInvalidation({ auth_time: decodedToken.authTime ?? undefined }, existingUser);
-  } catch (error) {
-    throw await fail("session_invalidated", error, existingUser);
-  }
+  const existingUser = pendingIdentity.user;
 
   if (USER_REGISTERED_STATUSES.includes(existingUser.status)) {
     throw await fail("already_registered", new DomainError("このアカウントはすでに本登録が完了しています", { status: 409 }), existingUser);
@@ -253,9 +254,13 @@ export async function register(
     inviteCode: inviteCodeResult,
   });
 
-  // セッションに格納する情報を組み立ててトークンを署名する(通常の maxAge)。establishSession と同じ部品
+  // 本登録の後の利用者に結び直して(2 回目、利用者を差し替える道具は無い)トークンを署名する(通常の maxAge)。
   // 運ぶ値 = 照合した ID トークンの時刻・手段・身元
-  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, carriedOfVerifiedCredential(decodedToken), {
+  const sessionIdentity = await bindVerifiedIdentity(decodedToken, { providerType });
+  if (!sessionIdentity) {
+    throw new DomainError("ユーザー情報が見つかりません", { status: 404 });
+  }
+  const { sessionUser, token, expiresAt, maxAge } = await issueBoundSessionToken(sessionIdentity, {
     maxAge: SESSION_DEFAULT_MAX_AGE_SECONDS,
   });
 

@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/identity/bindVerifiedIdentity.test.ts
 //
 // 確かめた身元 → 利用者(bindVerifiedIdentity・trustSystemIdentity)の検査(DB なし)。
-// - 居ない → null / 居る → 結んだ利用者(秘匿カラムなし)と照合の資格からの運ぶ値
+// - 居ない → null / 居る → 結んだ利用者(秘匿カラムは null)と照合の資格からの運ぶ値
 // - 失効の境目: 境目があって認証時刻が前・無い → 401、境目と同じ秒・後・境目なし → 通す
 // - 作り手の物だけが isBoundIdentity。形を真似た物は false。システムの信頼は強さ不明
 // 実行: pnpm test src/domains/core/auth/services/server/identity/bindVerifiedIdentity.test.ts
@@ -59,12 +59,12 @@ test("居ない → null(呼び手が 404・400・作るを決める)", async ()
   assert.deepEqual(lookups, ["email:fb-uid"]);
 });
 
-test("居る → 結んだ利用者(秘匿カラムなし)と運ぶ値", async () => {
+test("居る → 結んだ利用者(秘匿カラムは null)と運ぶ値", async () => {
   row = user(null);
   const bound = await m.bindVerifiedIdentity(verified(BOUNDARY_S), { providerType: "email" });
   assert.ok(bound && m.isBoundIdentity(bound));
   assert.equal(bound.trust, "verified");
-  assert.equal("localPassword" in bound.user, false);
+  assert.equal(bound.user.localPassword, null);
   assert.deepEqual(bound.carried, {
     authTime: BOUNDARY_S,
     methods: ["link"],

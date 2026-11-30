@@ -39,6 +39,8 @@ mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
       findByLocalEmail: async () => admin,
+      // 確かめた身元を結ぶ bindVerifiedIdentity の引き(local + provider_uid)
+      findByProvider: async () => admin,
       checkLockState: () => ({ kind: "none" }),
       updateLastAuthenticated: async () => {},
       recordFailedLogin: async () => ({ kind: "none" }),
@@ -52,9 +54,9 @@ mock.module("@/lib/passwordHash/server", { namedExports: { verifyPassword: async
 mock.module("@/domains/core/auditLog/services/server", { namedExports: { auditLogger: { record: async () => {} } } });
 mock.module("@/domains/core/messaging/services/server", { namedExports: { messagingService: { sendMessage: async () => ({ deliveries: [] }) } } });
 mock.module("./loginAudit", { namedExports: { recordLoginFailure: async () => {} } });
-mock.module("./session/sessionToken", {
+mock.module("./session/establishSession", {
   namedExports: {
-    issueSessionToken: async (user: { id: string }) => ({
+    issueBoundSessionToken: async ({ user }: { user: { id: string } }) => ({
       sessionUser: { userId: user.id },
       token: "jwt",
       expiresAt: new Date("2030-01-01T00:00:00Z"),

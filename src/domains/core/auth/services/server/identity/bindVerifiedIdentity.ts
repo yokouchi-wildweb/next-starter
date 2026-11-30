@@ -31,6 +31,7 @@ export async function bindVerifiedIdentity(
 
   assertAuthenticatedAfterInvalidation({ auth_time: verified.authTime ?? undefined }, found);
 
-  const { localPassword: _secret, ...user } = found;
+  // 秘匿カラムは null にして持つ(createCrudService の戻り値と同じ形。ハッシュを結んだ身元に残さない)
+  const user = { ...found, localPassword: null };
   return makeBoundIdentity(user, carriedOfVerifiedCredential(verified), "verified");
 }

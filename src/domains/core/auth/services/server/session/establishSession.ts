@@ -9,8 +9,9 @@
 //   cookie は分岐を通った後でしか出ないので、守りを迂回できない
 // - assertSessionStatus: 状態の分岐(上流の既定)。security_locked・pending・withdrawn は 403、inactive は復帰の印
 //   (退会者 withdrawn は 403 = 上流の既定。再登録は仮登録 → 本登録の道。さらに拒否を足すのは fork の呼び手)
-// - issueSessionToken: DB の現在値の利用者から SessionUser を組み立て、トークンを署名する(既定の maxAge は isDemo で
-//   デモの短い時間 / 通常)。上流の 5 か所(firebaseSession・localLogin・demoLogin・registration・refreshSession)もこれを使う
+// - issueBoundSessionToken: BoundIdentity からトークンを署名する(cookie は書かない。route が自分で cookie を書く上流の道
+//   firebaseSession・registration・localLogin・demoLogin が使う。状態の分岐・最終ログインは呼び手が持つ)。
+//   署名の部品 issueSessionToken を呼ぶのはここと出し直しの refreshSession(./token.ts)だけ
 // 詳細: src/domains/core/auth/README.md「セッション」
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
@@ -22,9 +23,9 @@ import { DomainError } from "@/lib/errors";
 import { isBoundIdentity, type BoundIdentity } from "../identity";
 
 import { issueSessionCookie } from "./issueSessionCookie";
-import { assertSessionStatus, issueSessionToken } from "./sessionToken";
+import { assertSessionStatus, issueSessionToken, type IssuedSessionToken } from "./sessionToken";
 
-export { assertSessionStatus, issueSessionToken, type IssuedSessionToken, type SessionSubject } from "./sessionToken";
+export { assertSessionStatus, type IssuedSessionToken, type SessionSubject } from "./sessionToken";
 
 export type EstablishSessionParams = {
   /** 応答の cookie(NextResponse の response.cookies) */
@@ -45,19 +46,36 @@ export type EstablishSessionResult = {
   expiresAt: Date;
 };
 
+/** 作り手(bindVerifiedIdentity・trustSystemIdentity)を通らない物は出さない(プログラムの誤り。失効の境目の比べを飛ばさない) */
+function assertBound(identity: unknown): asserts identity is BoundIdentity {
+  if (!isBoundIdentity(identity)) {
+    throw new DomainError("セッションを出せません", { status: 500 });
+  }
+}
+
+/**
+ * BoundIdentity からトークンを署名する(cookie は書かない。書くのは呼び手の route)。状態の分岐と最終ログインの更新はしない
+ * (呼び手の流れが持つ: firebaseSession は assertSessionStatus、localLogin は自分の失敗の記録つきの分岐)。
+ * maxAge の既定: isDemo ならデモの短い時間、他は通常
+ */
+export async function issueBoundSessionToken(
+  identity: BoundIdentity,
+  options: { maxAge?: number } = {},
+): Promise<IssuedSessionToken> {
+  assertBound(identity);
+  return issueSessionToken(identity.user, identity.carried, options);
+}
+
 /**
  * 状態を確かめてからセッションを出す(新しい認証手段の route の入口)。
  * 拒否(403)なら何も書かない(最終ログインも cookie も)。
  */
 export async function establishSession(params: EstablishSessionParams): Promise<EstablishSessionResult> {
-  if (!isBoundIdentity(params.identity)) {
-    // 作り手を通らない利用者(プログラムの誤り)。失効の境目の比べを飛ばしたセッションは出さない
-    throw new DomainError("セッションを出せません", { status: 500 });
-  }
-  const { user, carried } = params.identity;
+  assertBound(params.identity);
+  const { user } = params.identity;
   const { requiresReactivation } = assertSessionStatus(user);
   await userService.updateLastAuthenticated(user.id, { ip: params.ip });
-  const issued = await issueSessionToken(user, carried);
+  const issued = await issueBoundSessionToken(params.identity);
   issueSessionCookie({
     cookies: params.cookies,
     token: issued.token,
