@@ -31,7 +31,10 @@
 
 ## Internals
 
-- フック: `usePhoneVerification`(手順の状態と Firebase の呼び出し)・`usePhoneVerificationModal`(Promise で認証を求める)
+- フック: `usePhoneVerification`(手順の状態と認証の口の呼び出し)・`usePhoneVerificationModal`(Promise で認証を求める)
+  - 画面の側の口の操作は auth の `getAuthClientOperations()`(`@/domains/core/auth/services/client/authClientPort`)から得る。`firebase/auth` は読まない(口は `src/lib/authBackend` の点 authClient)
+  - 送る = `linkPhoneNumber`(登録 = add、変更 = replace、人の確認は reCAPTCHA の置き場の id、期限切れは `onChallengeExpired`)・再送 = 前の続きを `clear` して同じ操作をもう一度・照らす = 続きの `confirm`(ID トークンを返す)・ログインの待ちは `observeSession`(5 秒)
+  - 文言は提供元の誤りの名前で引く(口の誤りは cause に持つ: auth の `providerErrorCode` を `getFirebasePhoneAuthErrorMessage` に渡す)
 - サーバー: `checkPhoneAvailability`(重複の確認)・`verifyPhoneOtp`(ID トークンを認証の口 `verifyCredential` で照合し(失効・無効化も拒む)、照合結果の番号との一致を確かめる)
   - 口の操作は auth の `getAuthOperations`(`@/domains/auth/services/server/authPort`)から得る。Firebase Admin は直接読まない(口は `src/lib/authBackend`)
   - 照合の失敗はどれも 401(提供元の未設定・通信の障害も今は 401 に含めている)
