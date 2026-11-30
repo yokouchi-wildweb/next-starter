@@ -65,12 +65,12 @@ export const UserOptionalSchema = UserCoreSchema.partial().extend({
  * avatarUrl: 管理者が自分のアバターを /api/me/profile で変える経路にも使われるため含める
  * （update ラッパーは操作者が admin ならこのスキーマを使う）。書けるのは storage binding が通す
  * 「操作者本人が上げた未紐付けの ref」か同じ値・null だけで、他人の画像は 400 になる。
+ * localPassword は含めない: パスワードは auth の setAccountPassword だけが書く。
  * status は含めない: 状態は changeStatus など状態の履歴(節目 statusChanged)を書くサービスだけが書く(update は status を 400 で拒む)。
  */
 export const UserUpdateByAdminSchema = UserOptionalSchema.pick({
   name: true,
   email: true,
-  localPassword: true,
   role: true,
   isDemo: true,
   phoneNumber: true,
@@ -79,12 +79,11 @@ export const UserUpdateByAdminSchema = UserOptionalSchema.pick({
 });
 /**
  * 一般ユーザーが自身でプロフィール情報を更新する際のスキーマ。
- * 許可するフィールドをホワイトリストで明示的に指定。
+ * 許可するフィールドをホワイトリストで明示的に指定(パスワードは含めない: 本人の変更は auth の流れ)。
  */
 export const UserSelfUpdateSchema = UserOptionalSchema.pick({
   name: true,
   email: true,
-  localPassword: true,
   avatarUrl: true,
 });
 // 登録経路（本登録・仮登録）のエラーはそのまま DomainError のメッセージになり、利用者に届く。

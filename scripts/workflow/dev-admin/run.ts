@@ -4,7 +4,7 @@
 // pnpm workflow dev-admin run --check — 読むだけ: 管理者がいるかを JSON 1 行で出す(作らない・直さない。守りは読む入口)。
 // 開発の進め方の道具(業務の操作ではないので user ドメインのタスクにしない、L1.30)。何をするか・止まる条件は lib.ts の先頭。
 // 下準備(env ファイルの読み込み・DB 未設定の止め・監査の system 文脈)はタスクのランナーの部品 scripts/runner/task/prepare.ts を使う。
-// server-only の下駄は pnpm workflow が .ts に付ける。利用者を作る処理は userService を動的 import で呼ぶ(DB は直接書かない)。
+// server-only の下駄は pnpm workflow が .ts に付ける。利用者を作る処理は userService、パスワードの再設定は auth の setAccountPassword を動的 import で呼ぶ(DB は直接書かない)。
 
 import { guardEntry } from "../../runner/guard";
 import { asSystem, loadEnvFile, requireDatabase } from "../../runner/task/prepare";
@@ -26,6 +26,7 @@ async function ensureDevAdmin(): Promise<Record<string, unknown>> {
 
   const { userService } = await import("@/domains/core/user/services/server/userService");
   const { verifyPassword } = await import("@/lib/passwordHash/server");
+  const { setAccountPassword } = await import("@/domains/core/auth/services/server/setAccountPassword");
 
   const password = devAdminPassword(process.env.AUTH_JWT_SECRET as string);
 
@@ -36,12 +37,14 @@ async function ensureDevAdmin(): Promise<Record<string, unknown>> {
       return existing ? "restored" : "created";
     }
     const notes: string[] = [];
-    if (!(await verifyPassword(password, existing.localPassword))) {
-      await userService.update(existing.id, { newPassword: password });
+    const passwordReset = !(await verifyPassword(password, existing.localPassword));
+    if (passwordReset) {
+      // ロックアウトの数のリセットとセッション失効も auth の setAccountPassword がする
+      await setAccountPassword(existing.id, password);
       notes.push("password-reset");
     }
     if (existing.lockedUntil || existing.failedLoginCount > 0) {
-      await userService.clearLockState(existing.id);
+      if (!passwordReset) await userService.clearLockState(existing.id);
       notes.push("unlocked");
     }
     if (existing.role !== "admin" || existing.status !== "active") {

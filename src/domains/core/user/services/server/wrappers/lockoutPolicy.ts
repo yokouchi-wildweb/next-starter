@@ -8,6 +8,7 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { db } from "@/lib/drizzle";
+import type { DbTransaction } from "@/lib/crud/server";
 import type { User } from "@/domains/core/user/entities";
 import { userBase } from "../userBase";
 
@@ -175,8 +176,8 @@ export async function recordFailedLogin(
  *
  * status は本関数では変更しない (呼び出し側で扱う)。
  */
-export async function clearLockState(userId: string): Promise<void> {
-  await db
+export async function clearLockState(userId: string, tx?: DbTransaction): Promise<void> {
+  await (tx ?? db)
     .update(UserTable)
     .set({
       failedLoginCount: 0,

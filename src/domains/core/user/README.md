@@ -415,7 +415,6 @@ const SORT_OPTIONS = [...DEFAULT_USER_LIST_SORT_OPTIONS, { label: "保有コイ�
 ## Verification
 
 - `pnpm test src/domains/core/user`(マイページのメニュー・アバター・一般ユーザー一覧・管理モーダル)
-- パスワードの振り分け: `pnpm test src/domains/core/user/services/server/helpers/passwordChange.test.ts`
 - 表示名の判定: `pnpm test src/domains/core/user/services/server/helpers/nameAvailability.test.ts`(DB 不要な判定だけ。同時実行の直列化と SQL の判定スコープは対象外)
 - 外部の身元から作る口: `pnpm test src/domains/core/user/services/server/registration/createFromProvider.test.ts`
 - 登録の完了のメールの文面: `pnpm test src/domains/core/user/messages`
