@@ -7,7 +7,8 @@
 
 import { gate } from "@/featureGate";
 import { demoConfig } from "@/domains/core/demo/config";
-import { SessionUserSchema, type SessionUser } from "@/domains/core/auth/entities/session";
+import { SessionUserSchema, carriedToClaims, type SessionCarried, type SessionUser } from "@/domains/core/auth/entities/session";
+import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS, signUserToken } from "@/lib/jwt";
 
@@ -25,10 +26,21 @@ export type SessionSubject = {
 /** 署名したセッション(route が cookie を書くときの値) */
 export type IssuedSessionToken = {
   sessionUser: SessionUser;
+  /** トークンが運ぶ値(署名したクレーム auth_time / amr / idn の元) */
+  carried: SessionCarried;
   token: string;
   expiresAt: Date;
   maxAge: number;
 };
+
+/** 口 auth で照合した資格から運ぶ値を作る(時刻・手段・身元 = その資格の発行者 iss と id) */
+export function carriedOfVerifiedCredential(verified: VerifiedCredential): SessionCarried {
+  return {
+    authTime: verified.authTime,
+    methods: verified.method ? [verified.method] : [],
+    identity: { issuer: verified.issuer, subject: verified.accountId },
+  };
+}
 
 /**
  * 状態の分岐(上流の既定)。許可なら inactive のときだけ requiresReactivation: true(セッションは出し、復帰の画面へ)。
@@ -56,10 +68,13 @@ export function demoSessionMaxAgeSeconds(): number {
 
 /**
  * SessionUser を組み立ててトークンを署名する。cookie は書かない(書くのは呼び手 = route か establishSession)。
+ * carried = その道が確かめた事実(認証した時刻・手段・身元)。クレーム auth_time / amr / idn として運ぶ
+ * (分からない値は書かない。身元の無い道 = デモは idn を書かない。src/domains/core/auth/README.md「セッションのクレーム」)。
  * maxAge の既定: isDemo ならデモの短い時間(demoSessionMaxAgeSeconds)、他は通常
  */
 export async function issueSessionToken(
   user: SessionSubject,
+  carried: SessionCarried,
   options: { maxAge?: number } = {},
 ): Promise<IssuedSessionToken> {
   const sessionUser = SessionUserSchema.parse({
@@ -83,8 +98,9 @@ export async function issueSessionToken(
       providerType: sessionUser.providerType,
       providerUid: sessionUser.providerUid,
       name: sessionUser.name,
+      ...carriedToClaims(carried),
     },
     options: { maxAge },
   });
-  return { sessionUser, token, expiresAt, maxAge };
+  return { sessionUser, carried, token, expiresAt, maxAge };
 }

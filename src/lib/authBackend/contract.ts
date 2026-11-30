@@ -81,6 +81,8 @@ export const authContract = defineBackendContract<AuthAdapter>("auth", [
       const ok = await supported(() => auth.verifyCredential({ kind: "password", email: "pw@example.com", password: "right-pass" }));
       if (ok === undefined) return;
       assert.equal(ok.accountId, accountId);
+      assert.equal(ok.method, "pwd");
+      assert.equal(typeof ok.issuer, "string");
       await assert.rejects(
         auth.verifyCredential({ kind: "password", email: "pw@example.com", password: "wrong-pass" }),
         AuthCredentialRejectedError,

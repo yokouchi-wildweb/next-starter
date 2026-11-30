@@ -15,7 +15,7 @@ import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 
 import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
 import { assertAuthenticatedAfterInvalidation } from "./session/invalidationBoundary";
-import { assertSessionStatus, issueSessionToken } from "./session/sessionToken";
+import { assertSessionStatus, carriedOfVerifiedCredential, issueSessionToken } from "./session/sessionToken";
 
 export type FirebaseSessionInput = z.infer<typeof FirebaseSessionSchema>;
 
@@ -96,7 +96,8 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   await userService.updateLastAuthenticated(user.id, { ip });
 
   // セッションで扱うユーザー情報を組み立ててトークンを署名する(通常の maxAge)
-  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, {
+  // 運ぶ値 = 照合した ID トークンの時刻・手段(sign_in_provider)・身元(iss と uid)
+  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, carriedOfVerifiedCredential(verified), {
     maxAge: SESSION_DEFAULT_MAX_AGE_SECONDS,
   });
 

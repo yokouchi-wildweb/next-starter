@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 
 import { parseSessionCookie } from "@/lib/jwt";
-import type { SessionUser } from "@/domains/core/auth/entities/session";
+import type { SessionCarried, SessionUser } from "@/domains/core/auth/entities/session";
 import { resolveSessionUserOutcome, type SessionUserOutcome } from "./token";
 
 /**
@@ -42,6 +42,16 @@ const getSessionUserOutcome = cache(async (): Promise<SessionUserOutcome> => {
 export const getSessionUser = async (): Promise<SessionUser | null> => {
   const outcome = await getSessionUserOutcome();
   return outcome.unavailable ? null : outcome.user;
+};
+
+/**
+ * 現在のセッションのトークンが運ぶ値(認証した時刻・手段・身元。getSessionUser と同じ 1 回の引き)。
+ * セッションが無い・確かめられない(失効・DB 障害)= null。新しいクレームの無いトークン = 強さ不明(authTime null)。
+ * 段上げ(step-up)の判定の材料。利用者の値(role・status 等)は getSessionUser(DB の現在値)から読む
+ */
+export const getSessionCarried = async (): Promise<SessionCarried | null> => {
+  const outcome = await getSessionUserOutcome();
+  return outcome.user ? outcome.carried : null;
 };
 
 /** DB 障害でセッションの利用者を確かめられない（getSessionUserForRoute が投げる） */

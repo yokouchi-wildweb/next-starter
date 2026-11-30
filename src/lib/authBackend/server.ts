@@ -23,4 +23,6 @@ export type {
   LocalCredentialStore,
   UpdateAccountInput,
   VerifiedCredential,
+  AuthMethod,
 } from "./adapter";
+export { AUTH_METHODS, LOCAL_AUTH_ISSUER } from "./adapter";

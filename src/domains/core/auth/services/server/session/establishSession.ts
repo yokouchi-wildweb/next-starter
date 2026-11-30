@@ -13,7 +13,7 @@
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
-import type { SessionUser } from "@/domains/core/auth/entities/session";
+import type { SessionCarried, SessionUser } from "@/domains/core/auth/entities/session";
 import { userService } from "@/domains/core/user/services/server/userService";
 
 import { issueSessionCookie } from "./issueSessionCookie";
@@ -26,6 +26,12 @@ export type EstablishSessionParams = {
   cookies: ResponseCookies;
   /** DB の現在値の利用者(createFromProvider・findByProvider などで引いた行) */
   user: SessionSubject;
+  /**
+   * その認証手段が確かめた事実(必須: 手段は何を証したかを宣言する)。authTime = 認証した時刻(秒、分からなければ null)、
+   * methods = 手段の短い名前(pwd / link / sms / oauth / token)、identity = { issuer, subject }(issuer = 検証したトークンの iss をそのまま、
+   * iss の無い手段は項目が宣言した固定の文字列。新しい短い名前 "line:" などは作らない)。身元の証しの無い道は identity: null
+   */
+  carried: SessionCarried;
   /** ログインの記録(users.metadata.loginHistory・user_login_events)に残す IP */
   ip?: string;
 };
@@ -44,7 +50,7 @@ export type EstablishSessionResult = {
 export async function establishSession(params: EstablishSessionParams): Promise<EstablishSessionResult> {
   const { requiresReactivation } = assertSessionStatus(params.user);
   await userService.updateLastAuthenticated(params.user.id, { ip: params.ip });
-  const issued = await issueSessionToken(params.user);
+  const issued = await issueSessionToken(params.user, params.carried);
   issueSessionCookie({
     cookies: params.cookies,
     token: issued.token,

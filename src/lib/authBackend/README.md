@@ -100,7 +100,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `verifyCredential({ kind: "idToken", token } | { kind: "password", email, password })` → `VerifiedCredential`(通らなければ `AuthCredentialRejectedError`)
   - `revokeSessions(accountId)`: 提供元の側のログインの失効(アプリのセッションの失効は呼び手)
   - `createEmailLink({ kind: "signIn" | "passwordReset" | "changeEmail", email, newEmail?, continueUrl })` → URL(送るのは呼び手)
-- `AuthAccount` = `{ accountId, email, phoneNumber, disabled }`、`VerifiedCredential` = `{ accountId, email, phoneNumber, authTime }`(authTime = 提供元でログインした秒、無ければ null)
+- `AuthAccount` = `{ accountId, email, phoneNumber, disabled }`、`VerifiedCredential` = `{ accountId, email, phoneNumber, authTime, issuer, method }`(authTime = 提供元でログインした秒、無ければ null。issuer = 身元の発行者 = 提供元のトークンの iss をそのまま、自前は `LOCAL_AUTH_ISSUER` = "local"、(issuer, accountId) が身元の一意の鍵。method = 手段の短い名前 `AuthMethod`(`AUTH_METHODS` = pwd / link / sms / oauth / token、Firebase は sign_in_provider から写す)、分からなければ null)
 - `LocalCredentialStore` = `findByEmail` / `findById` / `create`(accountId を決めて返す)/ `update` / `delete`、記録 `LocalCredentialRecord` = `{ accountId, email, passwordHash, displayName, phoneNumber, disabled }`
 
 | 実装 | 資格 | createEmailLink | revokeSessions | 課金 | env |

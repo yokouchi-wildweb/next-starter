@@ -39,7 +39,7 @@ before(async () => {
     isConfigured: () => ({ configured: true }),
     bind: () =>
       ({
-        verifyCredential: async () => ({ accountId: "provider-uid", email: null, phoneNumber: null, authTime: null }),
+        verifyCredential: async () => ({ accountId: "provider-uid", email: null, phoneNumber: null, authTime: null, issuer: "https://securetoken.google.com/test", method: "pwd" }),
       }) as unknown as import("@/lib/authBackend/server").AuthOperations,
   });
 });

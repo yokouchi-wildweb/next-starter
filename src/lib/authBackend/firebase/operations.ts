@@ -6,7 +6,7 @@ import type { Auth, UserRecord } from "firebase-admin/auth";
 
 import { hasFirebaseErrorCode } from "@/lib/firebase";
 
-import type { AuthAccount, AuthOperations } from "../adapter";
+import type { AuthAccount, AuthMethod, AuthOperations } from "../adapter";
 import {
   AuthAccountExistsError,
   AuthAccountNotFoundError,
@@ -23,6 +23,26 @@ function toAccount(user: UserRecord): AuthAccount {
     phoneNumber: user.phoneNumber ?? null,
     disabled: user.disabled,
   };
+}
+
+/** Firebase の ID トークンの firebase.sign_in_provider → 手段の短い名前(知らない値・無い = null) */
+function methodOfSignInProvider(provider: unknown): AuthMethod | null {
+  if (typeof provider !== "string" || provider.length === 0) return null;
+  switch (provider) {
+    case "password":
+      return "pwd";
+    case "emailLink":
+      return "link";
+    case "phone":
+      return "sms";
+    case "custom":
+      return "token";
+    case "anonymous":
+      return null;
+    default:
+      // google.com・apple.com・oidc.* ・saml.* など外部の提供元
+      return "oauth";
+  }
 }
 
 function isAuthErrorCode(error: unknown): boolean {
@@ -123,6 +143,8 @@ export function createFirebaseAuthOperations(getAuth: () => Auth): AuthOperation
         email: typeof decoded.email === "string" ? decoded.email : null,
         phoneNumber: typeof decoded.phone_number === "string" ? decoded.phone_number : null,
         authTime: typeof decoded.auth_time === "number" ? decoded.auth_time : null,
+        issuer: decoded.iss,
+        method: methodOfSignInProvider(decoded.firebase?.sign_in_provider),
       };
     },
 

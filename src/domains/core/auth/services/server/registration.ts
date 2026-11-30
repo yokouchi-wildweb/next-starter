@@ -34,7 +34,7 @@ import type {
   AcquisitionTouch,
 } from "@/domains/core/userAcquisition/entities/model";
 import { assertAuthenticatedAfterInvalidation } from "./session/invalidationBoundary";
-import { issueSessionToken } from "./session/sessionToken";
+import { carriedOfVerifiedCredential, issueSessionToken } from "./session/sessionToken";
 
 export type RegistrationInput = z.infer<typeof RegistrationSchema>;
 
@@ -254,7 +254,8 @@ export async function register(
   });
 
   // セッションに格納する情報を組み立ててトークンを署名する(通常の maxAge)。establishSession と同じ部品
-  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, {
+  // 運ぶ値 = 照合した ID トークンの時刻・手段・身元
+  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, carriedOfVerifiedCredential(decodedToken), {
     maxAge: SESSION_DEFAULT_MAX_AGE_SECONDS,
   });
 

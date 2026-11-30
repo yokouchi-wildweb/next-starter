@@ -18,6 +18,8 @@ import { resolveSessionUserFromTokenOnly } from "./token";
  * - 監査ログの actor_id (= userId) 抽出 — userId は JWT で十分
  * - 全 API ルート基盤でのデモユーザー判定 (isDemo) — stale 化リスクが極小
  * - その他、認可とは無関係でリクエストごとに DB を引くコストを払えない高頻度処理
+ *
+ * トークンが運ぶ値(認証した時刻・手段・身元)は getSessionCarried(getSessionUser.ts、失効を確かめた後の値)から読む
  */
 export async function getTokenOnlySession(): Promise<SessionUser | null> {
   const cookieStore = await cookies();

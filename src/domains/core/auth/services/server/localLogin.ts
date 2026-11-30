@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import type { SessionUser } from "@/domains/core/auth/entities/session";
+import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import { verifyPassword } from "@/lib/passwordHash/server";
 import { userService, formatShortLockMessage, PERMANENT_LOCK_MESSAGE } from "@/domains/core/user/services/server/userService";
 import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messages/accountLocked";
@@ -183,7 +184,13 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   const requiresReactivation = user.status === "inactive";
 
   // セッションに格納する情報を組み立ててトークンを署名する(通常の maxAge)。establishSession と同じ部品
-  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, {
+  // 運ぶ値 = 今パスワードで確かめた(時刻 = 今、手段 pwd、身元 = 自前の発行者 "local" と provider_uid)
+  const carried = {
+    authTime: Math.floor(Date.now() / 1000),
+    methods: ["pwd" as const],
+    identity: { issuer: LOCAL_AUTH_ISSUER, subject: user.providerUid },
+  };
+  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, carried, {
     maxAge: SESSION_DEFAULT_MAX_AGE_SECONDS,
   });
 

@@ -2,7 +2,7 @@
 //
 // セッションを出す口(establishSession)と部品(assertSessionStatus / issueSessionToken)の検査(DB・秘密鍵なし)。
 // - 状態の分岐: security_locked・pending・withdrawn は 403、inactive は復帰の印、他は許可
-// - issueSessionToken: クレームは DB の値から、maxAge の既定は isDemo でデモ / 通常、明示すればその値
+// - issueSessionToken: クレームは DB の値から + 運ぶ値(auth_time / amr / idn、分からない値と身元の無い道は書かない)、maxAge の既定は isDemo でデモ / 通常、明示すればその値
 // - establishSession: 拒否なら最終ログインも cookie も書かない。許可なら 最終ログイン(ip)→ 署名 → cookie の順
 // 実行: pnpm test src/domains/core/auth/services/server/session/establishSession.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -56,6 +56,10 @@ const user = (status: string, isDemo = false) => ({
   name: "たろう",
 });
 
+/** 運ぶ値(LINE の項目が宣言した発行者の文字列の例) */
+const carried = { authTime: 1_700_000_000, methods: ["oauth" as const], identity: { issuer: "https://access.line.me", subject: "U123" } };
+const unknown = { authTime: null, methods: [], identity: null };
+
 const cookieJar = () => {
   const set: Array<{ name: string; value: string; options: Record<string, unknown> }> = [];
   return {
@@ -84,7 +88,7 @@ test("状態の分岐: security_locked・pending・withdrawn は 403、inactive 
 });
 
 test("issueSessionToken: クレームは DB の値、maxAge の既定は isDemo で決まり、明示すればその値", async () => {
-  const normal = await m.issueSessionToken(user("active"));
+  const normal = await m.issueSessionToken(user("active"), carried);
   assert.equal(normal.maxAge, 1000);
   assert.equal(normal.sessionUser.userId, user("active").id);
   assert.deepEqual(signed[0]?.claims, {
@@ -94,34 +98,41 @@ test("issueSessionToken: クレームは DB の値、maxAge の既定は isDemo 
     providerType: "line",
     providerUid: "U123",
     name: "たろう",
+    auth_time: 1_700_000_000,
+    amr: ["oauth"],
+    idn: { iss: "https://access.line.me", sub: "U123" },
   });
+  assert.deepEqual(normal.carried, carried);
+  // 強さ不明・身元の無い道(デモ)は新しいクレームを書かない
+  await m.issueSessionToken(user("active", true), unknown);
+  assert.equal("auth_time" in (signed[1]?.claims ?? {}) || "amr" in (signed[1]?.claims ?? {}) || "idn" in (signed[1]?.claims ?? {}), false);
   // デモの短い時間はデモのログインの機能 demoLogin が開のときだけ(上流の既定は閉、D115)。閉なら通常の長さ
   const { overrideSwitches } = await import("@/featureGate/ruleList");
   const restore = overrideSwitches({ demoLogin: true });
   try {
-    assert.equal((await m.issueSessionToken(user("active", true))).maxAge, demoMaxAge);
+    assert.equal((await m.issueSessionToken(user("active", true), unknown)).maxAge, demoMaxAge);
   } finally {
     restore();
   }
   const closed = overrideSwitches({ demoLogin: false });
   try {
-    assert.equal((await m.issueSessionToken(user("active", true))).maxAge, 1000);
+    assert.equal((await m.issueSessionToken(user("active", true), unknown)).maxAge, 1000);
   } finally {
     closed();
   }
-  assert.equal((await m.issueSessionToken(user("active", true), { maxAge: 1000 })).maxAge, 1000);
+  assert.equal((await m.issueSessionToken(user("active", true), unknown, { maxAge: 1000 })).maxAge, 1000);
 });
 
 test("establishSession: 拒否なら最終ログインも cookie も書かない", async () => {
   const jar = cookieJar();
-  await assert.rejects(m.establishSession({ cookies: jar.cookies, user: user("withdrawn"), ip: "203.0.113.1" }));
+  await assert.rejects(m.establishSession({ cookies: jar.cookies, user: user("withdrawn"), carried, ip: "203.0.113.1" }));
   assert.deepEqual(calls, []);
   assert.equal(jar.set.length, 0);
 });
 
 test("establishSession: 許可なら 最終ログイン(ip)→ 署名 → cookie の順", async () => {
   const jar = cookieJar();
-  const result = await m.establishSession({ cookies: jar.cookies, user: user("inactive"), ip: "203.0.113.1" });
+  const result = await m.establishSession({ cookies: jar.cookies, user: user("inactive"), carried, ip: "203.0.113.1" });
   assert.deepEqual(calls, [`lastAuth:${user("x").id}:203.0.113.1`, "sign", "cookie"]);
   assert.equal(result.requiresReactivation, true);
   assert.equal(result.sessionUser.status, "inactive");
