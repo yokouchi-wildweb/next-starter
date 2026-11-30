@@ -186,7 +186,7 @@ return response;
   - `amr` = 手段の短い名前の配列 → `methods`。語彙は lib/authBackend の `AUTH_METHODS`: `pwd`(パスワード)・`link`(メールのリンク)・`sms`(電話の確認コード)・`oauth`(外部の提供元)・`token`(発行済みのトークン)
   - `idn` = `{ iss, sub }` → `identity { issuer, subject }` = 身元の一意の鍵(D4)。iss は検証したトークンの iss をそのまま(Firebase = `https://securetoken.google.com/<projectId>`)、自前 = 予約の `"local"`(`LOCAL_AUTH_ISSUER`)、iss の無い手段 = 項目が宣言した固定の文字列。`firebase:` / `line:` のような短い名前は作らない
 - 発行する道ごとの値: Firebase のログイン・本登録 = 照合した ID トークンの時刻・手段(sign_in_provider から)・身元(`carriedOfVerifiedCredential`)| 自前のログイン = 今・`pwd`・`local` + provider_uid | デモ = 何も運ばない(`UNKNOWN_CARRIED`、身元の証しが無い)| 身元の無い道(デモ・システムの信頼)は `idn` を載せない
-- 強さ不明: 新しいクレームの無いトークン(この形より前に出した物・デモ)も受ける。ログインとしては有効で、運ぶ値は `authTime: null`・手段なし・身元なし。段上げ(step-up)の条件は満たさない(K3 まで)。ローリングの再発行・復帰の後の出し直し(`refreshSession(cookies, { user, carried })`)は旧トークンの運ぶ値をそのまま写す(強さ不明は強さ不明のまま、時刻・手段を作らない)
+- 強さ不明: 新しいクレームの無いトークン(この形より前に出した物・デモ)も受ける。ログインとしては有効で、運ぶ値は `authTime: null`・手段なし・身元なし。段上げ(step-up)の条件は満たさない(K3 まで)。ローリングの再発行(`refreshSession(cookies, { user, carried })`)・復帰の後の出し直し(`refreshSessionForUser(cookies, user)`、route は行を渡すだけ)は旧トークンの運ぶ値をそのまま写す(強さ不明は強さ不明のまま、時刻・手段を作らない)
 
 ### セッションを出す口
 
