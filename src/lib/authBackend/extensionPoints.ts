@@ -55,4 +55,19 @@ export const extensionPoints = {
       compat: { from: "fixed", value: "firebase" },
     },
   },
+  // 外部ログインの増設点(D22・D5): 外部の提供元(Google・LINE …)でのログインはこの点の項目だけを通す。口 auth の選ぶ点とは別で、どの実装を選んでも並ぶ。
+  // 項目 = <lib>/plugs/loginMethods/<名前>.ts の export const method(lib の plugs にだけ置く。DB を持たない)。
+  // 一覧と結び目は生成物 src/wiring/authBackend.ts(lib は一覧を読まない)。上流の項目は 0
+  loginMethods: {
+    change: "add",
+    plugs: true,
+    export: "method",
+    type: { from: "@/lib/authBackend/points", name: "LoginMethodItem" },
+    side: "server",
+    target: "wiring",
+  },
 };
+
+// 結び目: src/wiring/authBackend.ts の loginMethodRegistry = wireLoginMethods({ loginMethods: 門番で絞った一覧 })。
+// 読み手は route・wiring の呼び手で、ドメイン認証へ引数で渡す(ドメインは wiring を読まない)
+export const wire = { name: "wireLoginMethods", export: "loginMethodRegistry", side: "server" };

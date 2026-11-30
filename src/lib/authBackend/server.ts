@@ -1,5 +1,6 @@
 // src/lib/authBackend/server.ts
-// 入口 "./server": 認証の口の使い口(選んだ実装・差し替え口)・自前の操作(選択に依らずいつも、D20)・口の状態(server の点と画面の側の点 authClient)・誤り
+// 入口 "./server": 認証の口の使い口(選んだ実装・差し替え口)・自前の操作(選択に依らずいつも、D20)・口の状態(server の点と画面の側の点 authClient)・誤り・
+// 外部ログインの項目の型(読み手は生成物 src/wiring/authBackend.ts の loginMethodRegistry)
 
 export { getAuthAdapter, setAuthAdapterOverride } from "./override";
 export { createLocalAuthOperations } from "./local/operations";
@@ -25,4 +26,6 @@ export type {
   VerifiedCredential,
   AuthMethod,
 } from "./adapter";
+export type { LoginMethod, LoginMethodIdentity, LoginMethodItem, LoginMethodVerifyInput } from "./loginMethods/types";
+export type { LoginMethodRegistry } from "./loginMethods/registry";
 export { AUTH_METHODS, LOCAL_AUTH_ISSUER } from "./adapter";

@@ -6,7 +6,8 @@
   - `auth`(サーバーの側): アカウントの作成・変更・照合・メールリンクの発行
   - `authClient`(画面の側): ログイン・ログアウト・ログインの監視・トークン・確認のコード・メールリンクでのログイン・パスワードの変更・電話番号の確認
   - どちらも同じ口の点なので、選択表の `auth` 1 つが両方の点で同じ名前の実装(`local`・`firebase`)を選ぶ
-- 外部の提供元でのログイン(Google・LINE 等)とその開始(OAuth)はこの口の物ではない(loginMethods の物)。Firebase・Supabase の中の外部ログインの機能は使わない
+- 外部の提供元でのログイン(Google・LINE 等)とその開始(OAuth)はこの口の物ではない。同じ lib の増設点 `loginMethods` の項目だけを通る。Firebase・Supabase の中の外部ログインの機能は使わない
+  - `loginMethods` は選ぶ点とは別: 選択表に依らず、どの実装を選んだリポでも項目を並べる。項目は提供元と話すだけで DB を持たない(身元の結び付け・利用者の作成・セッションはドメイン認証)
 - ドメイン認証(`src/domains/core/auth`)とは別物: 身元と資格の表・ロック・監査・通知・状態の分岐・セッションはドメイン、提供元の操作だけがこの lib
 - `@/domains` も `@/config` も読まない。呼び手の物は bind で渡す: サーバーは自前の資格の読み書き `bind(store)`(lib は DB を持たない)、画面はアプリのセッションの操作 `bind(app)`(lib はアプリのルートを知らない)
 - 自前の操作 `createLocalAuthOperations` は選択に依らずいつも出す(firebase を選んだリポでも管理者は自前のパスワードで入る)
@@ -62,6 +63,18 @@ const stop = auth.observeSession((session) => { /* 今の状態ですぐ 1 回�
 
 - 選択表 `backend-selection.json` の `auth`(両方の点に効く)。書くのは `pnpm workflow backend-selection set auth <local | firebase>` だけ(手で書かない)。鍵が無いリポは `fill` が `firebase` を書く(compat fixed)
 - 生成物 `./extensions/auth.ts`・`./extensions/authClient.ts` が選んだ 1 項目の `adapter` だけを読む(`pnpm generate extensions`)
+
+### 外部ログインの項目を読む
+
+```ts
+// route・wiring の呼び手だけが読む(ドメインは wiring を読まない)。ドメイン認証のサービスへ引数で渡す
+import { loginMethodRegistry } from "@/wiring/authBackend";
+
+const method = loginMethodRegistry.find("google"); // 名前 = 項目のファイル名。無ければ null(呼び手が 404 などに)
+const url = await method.start.authorizationUrl(state, nonce, redirectUri); // 送り出すのは呼び手
+const identity = await method.verify({ code, nonce, redirectUri }); // { issuer, subject, email, emailVerified, authTime }
+const buttons = loginMethodRegistry.list().map(({ name, label }) => ({ name, label })); // 画面へは loader で名前と表示名だけ
+```
 
 ### テストで fake を入れる
 
@@ -131,6 +144,16 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 | local | signInWithPassword・signOut(アプリのセッションの操作で)・getIdToken(いつも null) | 無し(アプリのセッションの cookie) | none | 無し |
 | firebase | すべて | Firebase の ID トークン | mau | NEXT_PUBLIC_FIREBASE_API_KEY・NEXT_PUBLIC_FIREBASE_PROJECT_ID |
 
+### 外部ログインの増設点 loginMethods
+
+- 項目 `LoginMethodItem`(`<lib>/plugs/loginMethods/<名前>.ts` の `export const method`、型は `./points`)
+  - `issuer`: 身元の発行者の字面(提供元のトークンの iss そのまま、D4)。項目どうしで重ならない(重なれば結び目が作る時に投げる)
+  - `label`: ボタンなどに出す名前
+  - `start.authorizationUrl(state, nonce, redirectUri)` → 認可の URL(文字列か Promise)
+  - `verify({ code, nonce, redirectUri, codeVerifier? })` → `LoginMethodIdentity` = `{ issuer, subject, email, emailVerified, authTime }`(通らなければ `AuthCredentialRejectedError`)
+- 読み手 `LoginMethodRegistry` = `{ list(), find(name) }`、返す項目 `LoginMethod` = 項目 + `name`(ファイル名)
+- 結び目の作り手 `wireLoginMethods({ loginMethods })`(入口 `.`)。生成物 `src/wiring/authBackend.ts` が門番で絞った一覧を渡し `loginMethodRegistry` を出す
+
 ### 共通
 
 - 誤り(事実だけ。利用者への文言と状態コードは呼び手が決める): `AuthAccountExistsError`(`field`: email | phoneNumber)・`AuthAccountNotFoundError`・`AuthCredentialRejectedError`・`AuthOperationUnsupportedError`(`implementation`・`operation`)。写した元の誤りは `cause`
@@ -139,6 +162,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - 入口
   - `./server`: サーバーの点の使い口・自前の操作・口の状態(両方)・誤り・型
   - `./client`: 画面の側の点の使い口・誤り・型(node・firebase-admin は読まない)
+  - `.`: 外部ログインの結び目の作り手 `wireLoginMethods`(生成物 `src/wiring/authBackend.ts` が読む)
   - `./points`: 型だけ
   - `./node`: `authContract`・`authClientContract`・`authClientContractAccount`・`createMemoryCredentialStore`・`createMemoryAppSession`
 
@@ -147,6 +171,9 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - 実装を足す: 自分の lib の `plugs/auth/<名前>.ts`・`plugs/authClient/<名前>.ts`(口の点のすべてに同じ名前で)に字面の `declaration`(provides = 扱う語だけ)と `adapter` を書き、`authContract`・`authClientContract` をテストから流す。扱わない操作・資格は `AuthOperationUnsupportedError` を投げる
 - 画面の側の項目は読んだだけでブラウザの SDK を初期化しない(起動時の知らせが `./server` から項目を読む): `isConfigured` は SDK を読まずに判定し、SDK は操作の中で遅い import で読む
 - 選ぶ点の宣言は `extensionPoints.ts`(`select.port: "auth"`、任意でない口)
+- 外部ログインを足す: 自分の lib の `plugs/loginMethods/<名前>.ts` に `export const method: LoginMethodItem`(型は `@/lib/authBackend/points`)を置き `pnpm generate extensions`
+  - lib の plugs にだけ置く(ドメインには置かない)。DB を読み書きしない、受け取った値を確かめて身元を返すだけ。ID トークンの検証は `src/lib/oidcVerify` を使える
+  - 鍵・秘密の値は自分の lib の config の値のファイルから読む(lib は process.env を読まない)
 
 ## Internals
 

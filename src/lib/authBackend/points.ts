@@ -28,3 +28,5 @@ export type {
   PhoneLinkChallenge,
   PhoneLinkInput,
 } from "./clientAdapter";
+export type { LoginMethod, LoginMethodIdentity, LoginMethodItem, LoginMethodVerifyInput } from "./loginMethods/types";
+export type { LoginMethodRegistry } from "./loginMethods/registry";
