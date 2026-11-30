@@ -90,8 +90,8 @@ const factories = createRouteFactories<DevicesByKind, SessionUser, UserStatus, A
   domains: serviceRegistry,
   // 門番: 閉じた機能の住所の API は Factory も 404（proxy の 404 の安全網、D19）
   gate: { isClosed: (pathname) => !gate.path(pathname).open },
-  // メンテナンス: 期間中の書き込みのメソッドを止める。判定は画面の proxy と同じ持ち主(setting)の項目。
-  // 通す経路はルートが maintenance: "pass" で宣言する(src/lib/routeFactory/README.md)
+  // メンテナンス: 期間中の書き込みのメソッドを段(通常 / 厳しい)に応じて止める。判定は画面の proxy と同じ持ち主(setting)の項目。
+  // 通す経路はルートが maintenance: "pass"(通常の段だけ)| "always"(厳しい段でも)で宣言する(src/lib/routeFactory/README.md)
   ...(maintenancePlug ? { maintenance: maintenancePlug.deps } : {}),
   // 想定外の失敗(500)はサーバーの失敗の記録へ(既定の 1 行 + fork の送り先。src/lib/serverErrorReport/README.md)
   serverError: {

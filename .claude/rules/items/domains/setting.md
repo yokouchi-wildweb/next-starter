@@ -20,7 +20,9 @@ using:
   - a listed key is read as its code value everywhere (never from the DB; public reads give saved or code values) | read-only in the admin (only that key's fields; the rest of the section still saves) | a save is refused (save.ts → 409)
 - one_key_groups: values that mean nothing apart (changing one alone breaks the meaning, e.g. a switch and its window) are one key with parts (schema z.object + ui.parts), never separate keys or a group mark | the admin lays the parts out as fields | merging saved keys ships a migration task and a notice step
 - read_memo: the settings DB read is memoized per instance for config readMemoMs (0 = off), cleared by a save in that instance; other instances see old values up to that long | never the cacheComponents APIs (use cache, cacheTag) | to keep the DB idle, list the key in codeValues
-- maintenance_window: the maintenance key's window is judged only by utils/maintenanceWindow.ts isMaintenanceWindowActive
+- maintenance_window: the maintenance key's window and level are judged only by utils/maintenanceWindow.ts activeMaintenanceLevel (level inside the window, null outside) | servers read settingService.getActiveMaintenanceLevel; isMaintenanceActive = in the window, any level
+- maintenance_level: level normal (default) | strict = the switch freeze: API writes pass only on routes marked maintenance "always" ("pass" routes and bypassRoles get 503), cron runs only "always" tasks, pages are the same in both levels
+  - level is never in the admin form (no ui part): strict blocks the admin's own save | strict is raised and lowered only by the switch command, codeValues or endAt
 - public_saved_only: public reads give saved values only | computed values → the owner domain's route and hook
 editing:
 - single_writer: save.ts is the only writer | defaults are never stored

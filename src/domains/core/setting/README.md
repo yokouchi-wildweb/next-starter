@@ -18,8 +18,9 @@
 import { settingService } from "@/domains/core/setting/services/server/settingService";
 
 const setting = await settingService.getGlobalSetting();
-const { maintenance } = await settingService.readSettingKeys(["maintenance"]); // { enabled, startAt, endAt }
-const inMaintenance = await settingService.isMaintenanceActive();
+const { maintenance } = await settingService.readSettingKeys(["maintenance"]); // { enabled, startAt, endAt, level }
+const inMaintenance = await settingService.isMaintenanceActive(); // 段は問わない(画面・/api/health)
+const level = await settingService.getActiveMaintenanceLevel(); // "normal" | "strict" | null(期間の外)
 ```
 
 - 全キーの読みは `getGlobalSetting`、必要なキーだけの読みは `readSettingKeys`
@@ -68,21 +69,29 @@ await saveSettingAsActor(user, { adminListPerPage: 50 }); // 主体のロール�
 
 ### メンテナンスで止まる物と確かめ方
 
-キー `maintenance` の期間(`settingService.isMaintenanceActive()`)に止まる物。どれも同じ判定を読み、管理者・debugger(`canBypassMaintenance`、config の `maintenance.bypassRoles`)は通る。
+キー `maintenance` の期間(`settingService.getActiveMaintenanceLevel()` が段を返す、`isMaintenanceActive()` = 期間の中か)に止まる物。どれも同じ判定を読む。通常の段では管理者・debugger(`canBypassMaintenance`、config の `maintenance.bypassRoles`)は通る。
 
-| 経路 | 止め方 | 通す宣言 |
-|---|---|---|
-| 画面の移動 | proxy の項目(`plugs/proxyHandlers/maintenance.ts`)が `/maintenance` へ送る。`/api` などの許可パスは通す | config の `maintenance.allowedPaths` / `allowedPrefixes` |
-| API の書き込み(`POST`・`PUT`・`PATCH`・`DELETE`) | API ルートの Factory が 503 + `code: "maintenance"`。`GET` は通る | ルートの `maintenance: "pass"`(`src/lib/routeFactory/README.md`「メンテナンス中の書き込みの停止」) |
-| 定期タスク(Vercel Cron・`pnpm task --due`) | 本体を呼ばずに skipped(`reason: "maintenance"`)。名前指定の `pnpm task <name>` は走る | `task.ts` の `maintenance: "pass"`(`src/lib/cron/README.md` Internals「メンテナンス」) |
+| 経路 | 通常の段(`normal`) | 厳しい段(`strict`) | 通す宣言 |
+|---|---|---|---|
+| 画面の移動 | proxy の項目(`plugs/proxyHandlers/maintenance.ts`)が `/maintenance` へ送る。`/api` などの許可パスと管理者は通す | 通常と同じ(画面は段を区別しない) | config の `maintenance.allowedPaths` / `allowedPrefixes` |
+| API の書き込み(`POST`・`PUT`・`PATCH`・`DELETE`) | API ルートの Factory が 503 + `code: "maintenance"`。`"pass"` のルートと管理者は通る。`GET` は通る | `"always"` のルートの外は全部 503(`"pass"` のログイン・ログアウトも管理者も)。`GET` は通る | ルートの `maintenance: "pass"` / `"always"`(`src/lib/routeFactory/README.md`「メンテナンス中の書き込みの停止」) |
+| 定期タスク(Vercel Cron・`pnpm task --due`) | 本体を呼ばずに skipped(`reason: "maintenance"`)。`"pass"` のタスクは走る。名前指定の `pnpm task <name>` は走る | `"always"` のタスクだけ走る。名前指定は走る | `task.ts` の `maintenance: "pass"` / `"always"`(`src/lib/cron/README.md` Internals「メンテナンス」) |
+
+#### メンテナンスの段
+
+キー `maintenance` の部分 `level`: `normal`(既定、今までのメンテナンス) | `strict`(厳しい: 切り替えの凍結。書き込みを通すのは `maintenance: "always"` の決済の完了・支払いの webhook だけ)。
+
+- `level` は設定画面に出さない(`ui.parts` に無い)。厳しい段では管理者の保存(`PUT /api/setting/admin`)も 503 になり、画面からは戻せないため
+- 立てて戻すのは: 切り替えの命令(計画書 02)・`codeValues`(`maintenance: { enabled: true, level: "strict", … }`)・終了日時 `endAt`(過ぎれば期間の外 = 止めない)だけ
+- 画面でメンテナンスの欄を保存すると `level` はキーの既定値 `normal` になる(部分を持つキーは全体を検証して保存する。厳しい段の間は保存自体が 503)
 
 期間に入れてから、書き込みが本当に止まったかを確かめる:
 
 1. 待つ: 設定の読みのメモ `readMemoMs`(既定 10 秒)+ 動いている要求の最長の時間(長い route は `maxDuration` まで)。ほかのインスタンスは最大でこの間、前の値を読む(Internals「読みのメモ」)。キーを `codeValues` で持つ場合は、その値の配備が行き渡った時が切り替わり
-2. 状態: `GET /api/health` の `maintenance.active` が `true`(管理者でない閲覧で `bypassed: false`)
-3. API: 管理者でない利用者(またはログアウト中)で書き込みの操作をすると 503 + `code: "maintenance"`(画面には「メンテナンス中」の文言が出る)
+2. 状態: `GET /api/health` の `maintenance.active` が `true`(管理者でない閲覧で `bypassed: false`。`bypassed` は画面のバイパスで、厳しい段では管理者も書き込めない)
+3. API: 管理者でない利用者(またはログアウト中)で書き込みの操作をすると 503 + `code: "maintenance"`(画面には「メンテナンス中」の文言が出る)。厳しい段では管理者の書き込みとログインも 503
 4. 定期タスク: ログ(`scope: "cron"` / `scope: "task-cli"`)の各タスクに `skipped: true, reason: "maintenance"` が出る
-5. DB: `pnpm ops db inspect query "SQL"` で書き込みの多い表の最新の行(`max(created_at)` / `max(updated_at)` や件数)を時間をおいて 2 回読み、動いていない。動いているなら、`maintenance: "pass"` のルート・タスク(決済の完了の通知など、止めない経路)か管理者の操作かを確かめる
+5. DB: `pnpm ops db inspect query "SQL"` で書き込みの多い表の最新の行(`max(created_at)` / `max(updated_at)` や件数)を時間をおいて 2 回読み、動いていない。動いているなら、`maintenance: "pass"` / `"always"` のルート・タスク(決済の完了の通知など、止めない経路)か管理者の操作かを確かめる(厳しい段で動いてよいのは `"always"` だけ)
 
 ## API
 
@@ -169,7 +178,7 @@ export const section: SettingSectionDefinition = {
 片方だけ変えると意味が壊れる値(入切とその期間など)は、部分を持つ 1 つのキーにする(別々のキーにしない)。
 
 - `schema` を `z.object({ ... }).default({})` にし、`ui.parts` に部分ごとの欄(`order`・`field`)を書く。設定画面は部分ごとに `<キー>.<部分>` の欄を並べる(`ui.field` と `ui.parts` はどちらか一方)
-- 例: `plugs/settingFields/maintenance.ts`(`{ enabled, startAt, endAt }`)
+- 例: `plugs/settingFields/maintenance.ts`(`{ enabled, startAt, endAt, level }`。`level` は `ui.parts` に載せない部分: 画面に出さない部分は parts から外す)
 - 保存済みの別々のキーを 1 つにまとめるときは、移す task を付け、notice で「取り込んだら先に回す」と案内する(移す task は `src/domains/<ドメイン>/scripts/migrations/`、core/scripts.md migrations)
 
 ### コードで持つキー
@@ -206,7 +215,7 @@ export default {
 - 保存: `save.ts` が送ったキーだけを検証して jsonb に重ね、同じ 1 本の文で一覧に無いキーを取り除く(残りが 0 なら `{}`)
 - `adminListPerPage` の既定値はキーの定義の 1 か所で 100
 - コードで持つキー: `services/server/codeValues.ts` が読み込み時に 1 回 `utils/codeValues.ts` の `resolveCodeValues` で検証する。`settingService` の読みがその値を重ね、`save.ts` の `assertNotCodeValues` が保存を止め、設定画面の loader が `codeKeys` を渡す
-- メンテナンスの期間の判定は `utils/maintenanceWindow.ts` の `isMaintenanceWindowActive`(読み先が DB でもコードでも同じ)
+- メンテナンスの期間と段の判定は `utils/maintenanceWindow.ts` の `activeMaintenanceLevel`(期間の中なら段、外なら `null`。読み先が DB でもコードでも同じ)。`settingService.getActiveMaintenanceLevel` が読み、`isMaintenanceActive` = それが `null` でない
 
 ### 読みのメモ
 

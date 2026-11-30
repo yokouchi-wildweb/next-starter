@@ -43,7 +43,7 @@ export const extensionPoints = {
     target: "wiring",
   },
   // メンテナンスの判定: 差す側の <ドメイン>/plugs/routeFactoryMaintenance/<名前>.ts の export const plug({ deps: RouteMaintenanceDeps })。
-  // 0〜1 個: 上流は setting が差す。空ならメンテナンスで止めない(lib の既定)。判定は proxy の項目 setting/plugs/proxyHandlers/maintenance と同じ持ち主
+  // 0〜1 個: 上流は setting が差す(今の段 activeLevel とバイパス canBypass)。空ならメンテナンスで止めない(lib の既定)。判定は proxy の項目 setting/plugs/proxyHandlers/maintenance と同じ持ち主
   routeFactoryMaintenance: {
     change: "add",
     plugs: true,

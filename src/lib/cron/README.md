@@ -36,6 +36,7 @@ export const cronTask: CronTaskDefinition = {
 
 - 閉じられる機能のタスクは、機能のフォルダを import すれば門が付く（`pnpm generate extensions` で規則の `cronPaths` に出る）
 - 設定のメンテナンスの期間は飛ばされる（下の Internals「メンテナンス」）。飛ばすと取りこぼすタスクだけ `maintenance: "pass"` を書く（API ルートと同じ語。Tier1 のタスクは書いていない: 掃除・集計・期限切れの処理は次の回で追いつく）
+  - 厳しい段（`strict`、切り替えの凍結）では `"pass"` のタスクも飛ぶ。凍結の間も止められないタスクだけ `maintenance: "always"` を書く（Tier1 には無い）
 - `run` は動的 import（`pnpm generate cron` や `pnpm task --list` が task.ts を読むだけで DB などの依存を読み込まない）
 - ドメイン名からサービスを引く処理に登録表を渡すときは、`run` の中で `src/wiring/domainRegistry.ts` を動的 import して渡す（例: storage-sweep の `lookupService`。wiring を読めるのは task.ts だけ: `pnpm test src/wiring/wiring.test.mjs`）
 
@@ -200,9 +201,10 @@ env ファイルを置かずホストの環境変数で動かすときは、`APP
 ### 公開の口（入口 `.` = `@/lib/cron`・入口 `./node` = `@/lib/cron/node`）
 
 - `types.ts` — タスク定義の型 `CronTaskDefinition`
+- `maintenance.ts` — メンテナンスで飛ばすかの判定 `skipsForMaintenance(declaration, level)`（純関数、段の語 `CronMaintenanceLevel`・宣言の語 `CronMaintenanceDeclaration`）。route と `pnpm task --due` が同じ判定を使う
 - `cronExpression.ts` — cron 式の検証・照合（`isValidCronExpression` / `isAtMostDailySchedule` / `matchesCronExpression`）
 - `auth.ts` — 共通認証（`CRON_SECRET` の Bearer 検証）
-- `createCronRoute.ts` — API ルート生成ファクトリ（`createCronRoute`、task.ts の定義から作る `createCronTaskRoute`）。省略可の依存 `gate`（住所 → 閉か）で機能の門を、`maintenance`（`CronRouteMaintenance` = `{ isActive }`）でメンテナンスの期間を受ける。route.ts は直接読まず、門番を結んだ `@/wiring/cronRoute` を使う
+- `createCronRoute.ts` — API ルート生成ファクトリ（`createCronRoute`、task.ts の定義から作る `createCronTaskRoute`）。省略可の依存 `gate`（住所 → 閉か）で機能の門を、`maintenance`（`CronRouteMaintenance` = `{ activeLevel }`: 今の段 `normal` | `strict`、期間の外は `null`）でメンテナンスを受ける。route.ts は直接読まず、門番を結んだ `@/wiring/cronRoute` を使う
 - `vercelCrons.ts` — `vercel.json` の crons の生成・検査・宣言なしのプランの読み方（純関数。宣言 `vercel.plan` は呼び手が `readVercelPlan` で読んで渡す）
 - `extensionPoints.ts` — 上書きの対象の点 `cronTasks` の宣言（`task.override.ts` が書いてよい鍵 = `schedule`・`disabled`。読み手は `discover.ts`、値の検査 = cron 式・真偽はそちら）
 - `discover.ts` — task を探す処理（`src/app/api/cron/<name>/` の走査・`task.override.ts` の反映・`listCronTaskDirs` / `loadCronTasks` / `scheduledCronTasks`）。入口 `./node`（`node.ts` が出す。`@/lib/cron/node`。node:fs を使う。画面からは読まない）。門番は読まず、閉じているかは呼ぶ側が `closedBy` で渡す。生成器・検査（`scripts/structure/cron`）と `pnpm task` が共有する
@@ -248,7 +250,7 @@ export const cronOverride: CronTaskOverride = {
   機能を閉じたいだけなら要らない（閉じた機能のタスクは自動で外れる）。機能以外の理由で外すときに使う
 - 置いた・変えたら `pnpm generate cron -- --plan <hobby|pro>` で再生成する（忘れると Vercel のビルドで止まる）
 - upstream がそのタスクを消すと `task.override.ts` だけが残り、`pnpm check cron` / `pnpm test scripts/structure/cron/cronWiring.test.mjs` が失敗する → `task.override.ts` も消す
-- メンテナンス中も走らせる宣言（`maintenance`）は `task.override.ts` に書けない（上書きは配備・CLI の時にだけ読まれ、route は `task.ts` だけを読む）。upstream のタスクを期間中も走らせたいときは、そのタスクを `disabled: true` で外し、同じ公開のサービスを呼ぶ自分のタスクのフォルダを足して `maintenance: "pass"` を書く
+- メンテナンス中も走らせる宣言（`maintenance`）は `task.override.ts` に書けない（上書きは配備・CLI の時にだけ読まれ、route は `task.ts` だけを読む）。upstream のタスクを期間中も走らせたいときは、そのタスクを `disabled: true` で外し、同じ公開のサービスを呼ぶ自分のタスクのフォルダを足して `maintenance: "pass"`（厳しい段でも要るなら `"always"`）を書く
 - 名前は `task.ts` の一部の上書き = 他の上書きと同じ `<対象>.override.ts` の形（`scripts/structure/extensions/README.md`「override」）。旧名の `override.ts` が残っていると `pnpm check cron` / `pnpm generate cron` / `pnpm task` が改名を案内して止まる（`git mv <dir>/override.ts <dir>/task.override.ts`、中身はそのまま）
 - 個人情報を含むデータの期限の削除は増設点 expiryRules の項目(`pii: true`)で、タスクの上書きでは外せない。項目の上書き `enabled: false` も生成と検査が止める(札 pii_prune_kept)
 - `pnpm task --list` に上書きの状態（`(task.override.ts)` / `[off: task.override.ts]`）と、機能が閉じたタスクの `[closed: <規則>]` が出る
@@ -286,9 +288,9 @@ Vercel Cron ── 時刻どおりに各 /api/cron/<name> を直接呼ぶ
 - **enabled**: 機能以外の追加の実行条件（例: 失効を有効にした通貨があるか）。同期関数（札 enabled_config_only）。
   false のときルートは本体を呼ばず `{ ok: true, skipped: true, reason: "disabled" }` を返す。vercel.json には載る（値を変えても再生成は要らない）。
   期限の削除は enabled に載せない(増設点 expiryRules の項目)。門は項目を差したドメインから付く: 閉じられる機能の項目（deviceFingerprint・fingerprintChallenge など）はその機能を閉じると `gate.plugs` が外し（その機能の表は作られない）、常に開くドメインの項目（auditLog・userLoginEvent など）は止まらない
-- **メンテナンス**: 認証・門・enabled の後、設定のメンテナンスの期間（`settingService.isMaintenanceActive()`、API・画面と同じ判定。点 `cronMaintenance`（0〜1 個、`./extensionPoints.ts`）の項目で、上流は `domains/core/setting` の `plugs/cronMaintenance/maintenance.ts`。生成物 `src/wiring/cron.ts` を `src/wiring/cronRoute.ts` が結ぶ。空なら飛ばさない）なら、route は本体を呼ばず
+- **メンテナンス**: 認証・門・enabled の後、設定のメンテナンスの期間（今の段 `settingService.getActiveMaintenanceLevel()`、API と同じ判定。点 `cronMaintenance`（0〜1 個、`./extensionPoints.ts`）の項目で、上流は `domains/core/setting` の `plugs/cronMaintenance/maintenance.ts`。生成物 `src/wiring/cron.ts` を `src/wiring/cronRoute.ts` が結ぶ。空なら飛ばさない）なら、route は本体を呼ばず
   `{ ok: true, skipped: true, reason: "maintenance" }` を返す。`pnpm task --due` も同じ項目に聞いて同じに飛ばす（期間は走らせる候補が出た時に 1 回だけ読む）。名前指定の `pnpm task <name>` は運用者の意図なので飛ばさない。
-  `maintenance: "pass"` のタスクは走る。期間は閉・無効のタスクでは読まない。切り替わりは設定の読みのメモ（`readMemoMs`、既定 10 秒）だけ遅れる（`src/domains/core/setting/README.md`「メンテナンスで止まる物と確かめ方」）。
+  走るのは、通常の段なら `maintenance: "pass"` / `"always"` のタスク、厳しい段なら `"always"` のタスクだけ（`skipsForMaintenance`）。段は閉・無効・`"always"` のタスクでは読まない。切り替わりは設定の読みのメモ（`readMemoMs`、既定 10 秒）だけ遅れる（`src/domains/core/setting/README.md`「メンテナンスで止まる物と確かめ方」）。
   期間中に飛んだ回は取り戻さない（次の時刻の回が走る）
 - **最初の文は connection()**: route の作り手（`createCronRoute`）は認証・門・enabled より前に `await connection()`（next/server）を待つ。
   cacheComponents の build は request を読む前に返す 200（closed / disabled）を静的な応答に焼き付けるため（cacheComponents off では何も変えない）。route.ts の側には書かない
@@ -325,7 +327,7 @@ Vercel Cron ── 時刻どおりに各 /api/cron/<name> を直接呼ぶ
 - 機能の門: 閉じた住所のタスクは `closedBy` が付いて生成と検査から外れる、route の作り手は閉なら認証の後・本体の前に skipped
 - task.ts が門番（`@/featureGate`）を読まない（機能の入切は住所で自動。Tier1 は失敗、fork は一覧を出すだけ）
 
-メンテナンスの飛ばし（期間中は skipped、`"pass"` は走る、口が無ければ今の通り、閉・無効では期間を読まない）は `pnpm test src/lib/cron/createCronRoute.test.mts` が見る。
+メンテナンスの飛ばし（期間中は skipped、通常の段は `"pass"` が走る、厳しい段は `"always"` だけ走る、口が無ければ今の通り、閉・無効では期間を読まない）は `pnpm test src/lib/cron/createCronRoute.test.mts` が見る。
 
 閉じられる機能のフォルダを import する task.ts の住所が規則の `pathPatterns` に載っているかは、`FEATURE_GATE_CHECK=all pnpm test src/featureGate scripts/structure/proxies` の常時実行の入口の検査が見る（`src/featureGate/README.md`）。
 

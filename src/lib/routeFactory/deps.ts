@@ -101,14 +101,23 @@ export type RouteServerErrorDeps = {
 };
 
 /**
+ * メンテナンスの段(lib の語)。normal = 通常(書き込みは "pass" の宣言とバイパスできる利用者の外を止める)、
+ * strict = 厳しい(書き込みは "always" の宣言の外を全部止める: "pass" もバイパスできる利用者も 503)
+ */
+export type RouteMaintenanceLevel = "normal" | "strict";
+
+/** ルートの設定 maintenance の宣言: "pass" = 通常の段では通す、"always" = どちらの段でも通す */
+export type RouteMaintenanceDeclaration = "pass" | "always";
+
+/**
  * メンテナンスの口(省略可)。lib は設定も役割も知らない: wiring がメンテナンスの判定とバイパスの判定を結ぶ(src/wiring/apiRoute.ts)。
- * 期間中、書き込みのメソッド(POST・PUT・PATCH・DELETE)は maintenance: "pass" を宣言したルートとバイパスできる利用者の外を 503 で止める。
- * GET・HEAD・OPTIONS では isActive を呼ばない
+ * 期間中、書き込みのメソッド(POST・PUT・PATCH・DELETE)を段に応じて 503 で止める(./maintenance.ts)。
+ * GET・HEAD・OPTIONS と "always" の宣言では activeLevel を呼ばない
  */
 export type RouteMaintenanceDeps<TUser> = {
-  /** 今メンテナンスの期間か(書き込みの要求ごとに 1 回) */
-  isActive: () => Promise<boolean>;
-  /** この利用者(DB 同期、利用できない status は null)はメンテナンス中も通るか */
+  /** 今のメンテナンスの段。期間の外なら null(書き込みの要求ごとに 1 回) */
+  activeLevel: () => Promise<RouteMaintenanceLevel | null>;
+  /** この利用者(DB 同期、利用できない status は null)は通常の段のメンテナンス中も通るか(厳しい段では読まない) */
   canBypass: (user: TUser | null) => boolean;
 };
 

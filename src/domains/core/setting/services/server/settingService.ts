@@ -8,7 +8,7 @@ import { DomainError } from "@/lib/errors";
 
 import { settingConfig } from "../../config";
 import { fields } from "../../definitions";
-import { isMaintenanceWindowActive } from "../../utils/maintenanceWindow";
+import { activeMaintenanceLevel, type MaintenanceLevel } from "../../utils/maintenanceWindow";
 import type { AdminSetupInput } from "../types";
 import { codeValueKeys, codeValues, isCodeKey } from "./codeValues";
 import { settingBase } from "./settingBase";
@@ -72,10 +72,15 @@ async function getAdminListPerPage(): Promise<number> {
   return adminListPerPage;
 }
 
-/** 現在メンテナンス期間内かどうか判定(キー maintenance。コードで持てば DB を読まない) */
-async function isMaintenanceActive(): Promise<boolean> {
+/** 今のメンテナンスの段(normal | strict)。期間の外なら null(キー maintenance。コードで持てば DB を読まない) */
+async function getActiveMaintenanceLevel(): Promise<MaintenanceLevel | null> {
   const { maintenance } = await readSettingKeys(["maintenance"]);
-  return isMaintenanceWindowActive(maintenance, Date.now());
+  return activeMaintenanceLevel(maintenance, Date.now());
+}
+
+/** 現在メンテナンス期間内かどうか(段は問わない。画面の proxy・/api/health が読む: 画面はどちらの段でも同じ扱い) */
+async function isMaintenanceActive(): Promise<boolean> {
+  return (await getActiveMaintenanceLevel()) !== null;
 }
 
 export async function initializeAdminSetup(data: AdminSetupInput): Promise<User> {
@@ -113,6 +118,7 @@ export const settingService = {
   readSettingKeys,
   updateFields,
   getAdminListPerPage,
+  getActiveMaintenanceLevel,
   isMaintenanceActive,
   initializeAdminSetup,
   /** コードで持つキーの名前(config の codeValues) */
