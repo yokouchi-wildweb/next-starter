@@ -8,18 +8,30 @@ auth の README の API を分けた文書(README が 20,000 字を超えるた�
 
 ### 新しい認証手段の公開の口
 
-fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ順: 身元の確認(fork)→ `createFromProvider` → `bindVerifiedIdentity` → `establishSession`(`README.md` Usage「新しい認証手段」)。
+fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ順: 身元の確認(fork)→ `createWithIdentity` → `bindVerifiedIdentity` → `establishSession`(`README.md` Usage「新しい認証手段」)。
 
 | 口 | 置き場（import） | 引数 → 戻り値 | tx | 失敗時 |
 |------|------|------|------|------|
 | `establishSession` | `@/domains/core/auth/services/server/session/establishSession` | `{ cookies, identity: BoundIdentity, ip? }` → `{ sessionUser, requiresReactivation, expiresAt }` | なし（最終ログインの更新 `updateLastAuthenticated` も中でする） | `security_locked` / `pending` / `withdrawn` は 403 で何も書かない(`README.md` Internals「セッションを出す口」) |
-| `userService.createFromProvider` | `@/domains/core/user/services/server/userService` | `{ providerType, providerUid, displayName, ip?, role?, tx? }` → `{ user, isNewUser, isRejoin }` | 呼び手の tx（savepoint）か自分の 1 つ。ログインの記録 signup は tx の後 | 無いロールは 400。同時の作成の unique 違反は引き直して既存を返す。他の DB エラーは投げる（[user README](../user/README.md#外部の認証の身元から作る口createfromprovider)） |
+| `createWithIdentity` | `@/domains/core/auth/services/server/identity` | `{ identity: { issuer, subject } } \| { account: { email, password } }` + `{ displayName, role?, ip?, tx? }` → `{ user, isNewUser, isRejoin }` | 呼び手の tx（savepoint、一番外は `withUserLifecycleTransaction`）か自分の 1 つ。ログインの記録 signup は tx の後 | 無いロールは 400。知らない発行元・Firebase の iss / `"local"` だけからの作成は 500（下の「身元の公開の口」）。`account` の同じメールは 409、ほかの提供元の誤りは 500。同時の作成の unique 違反は引き直して既存を返す |
+| `findByIdentity` | `@/domains/core/auth/services/server/identity` | `{ issuer, subject }`, `{ tx? }` → 利用者（`localPassword` は null）\| null | 渡せば呼び手の tx | 知らない発行元は 500。状態は見ない（退会者を断る呼び手はこれで見る） |
+| `listByIssuer` | `@/domains/core/auth/services/server/identity` | `issuer`, `{ page, limit }` → `{ results, total }`（作成の新しい順、公開の列） | なし | 知らない発行元は 500。全件は取らない |
 | `issueOAuthState` / `verifyOAuthState` | `@/lib/line` | `{ redirectAfter, cookieName? }` → `{ state, nonceCookie }` / `{ state, cookies, cookieName? }` → `{ ok, redirectAfter }` | なし | 照合の失敗は `{ ok: false }`（戻り先を信用せず `/` へ。cookie は呼び手が消す）（[lib/line README](../../../lib/line/README.md#oauth-の-state-と-nonce-cookieissueoauthstate--verifyoauthstate)） |
-| 名前の部品（`sanitizeUserName`・`lockUserName`・`isUserNameTaken`・`findAvailableSuffixedUserName`・`withUserNameGuard`） | `@/domains/core/user/entities/userName`・`@/domains/core/user/services/server/helpers/nameAvailability` | 名前の整形・ロック・使用中の判定・空き名 | `lockUserName` は tx の中で（終わりまで保持） | `withUserNameGuard` は使用中で 409。普通は `createFromProvider` に任せる（[user README](../user/README.md#名前の公開の部品)） |
+| 名前の部品（`sanitizeUserName`・`lockUserName`・`isUserNameTaken`・`findAvailableSuffixedUserName`・`withUserNameGuard`） | `@/domains/core/user/entities/userName`・`@/domains/core/user/services/server/helpers/nameAvailability` | 名前の整形・ロック・使用中の判定・空き名 | `lockUserName` は tx の中で（終わりまで保持） | `withUserNameGuard` は使用中で 409。普通は `createWithIdentity` に任せる（[user README](../user/README.md#名前の公開の部品)） |
 
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
 - `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(口 auth の照合の結果 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
-- `bindVerifiedIdentity(verified, { providerType })` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。居なければ null、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
+- `bindVerifiedIdentity(verified)` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。身元(`verified.issuer` と `accountId`)で `findByIdentity` と同じに引く。居なければ null、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
+
+### 身元の公開の口(createWithIdentity・findByIdentity・listByIssuer)
+
+身元つきの作成・身元で引く・発行元で絞る一覧は auth の公開の口(D15(a))。身元の無い利用者(デモ・シミュレーター・管理画面で作るだけ)は user の公開の create で、ここを通らない(ハッシュの無い local の `"simulator:<uuid>"` の行も身元なし)。
+
+- 発行元(issuer)の字面: 照合したトークンの `iss` そのもの(Firebase = `https://securetoken.google.com/<projectId>`、LINE = `https://access.line.me`)、自前 = `"local"`(`LOCAL_AUTH_ISSUER`)。`firebase:` `line:` のような短い名前は作らない。LINE の範囲を足した字面は loginMethods の LINE の項目(S6)が宣言して狭める
+- 呼び手は providerType を渡さない: 今の users の列(`provider_type`・`provider_uid`)への読み替えは auth の中の 1 か所(`identity/issuerReading.ts`)。Firebase の iss は方法(メール・Google…)をまたいで 1 つなので、引くのは Firebase が持つ provider_type の並びのどれか
+- 今の列のために残る制約(K3 = 身元の表 `auth_identities` への切り替えで外す): `identity` から作れるのは 1 つの provider_type に決まる発行元だけ(LINE)。Firebase の iss だけからは作れない(Firebase の登録は今まで通り `registerFromAuth`)。自前(`"local"`)の身元はハッシュを持つので `account` の枝だけで作る。知らない発行元は 500
+- `account: { email, password }`: 口 auth(`getAuthOperations`)で提供元のアカウントを作り、選んだ実装の provider_type(firebase = `email`、local = `local`)と `email` の行にする。行の作成が失敗したら作ったアカウントを消す(消す失敗は記録だけ)。local の実装のアカウント作成は今は口が断る(`credentialStore` の create、S2 まで)
+- 行を書くのは user の書き手 `userService.createIdentityUser`(auth だけが呼ぶ。既存・本登録待ち・退会者の再登録・名前の規則・節目 `created`(via identity)は [user API](../user/API.md#身元つきの利用者の書き手createidentityuser))
 - `trustSystemIdentity(user, { reason: "demo" })` → `BoundIdentity`: 身元の証しの無い道(運ぶ値は強さ不明)。`isBoundIdentity(x)` = 作り手 2 つの物か
 - `BoundIdentity` = `{ user(秘匿カラム localPassword は null = createCrudService の行と同じ形), carried, trust: "verified" | "system" }`。establishSession はこれしか受けない(形を真似た物は 500)
 - `carried`(`SessionCarried`、照合の資格から作り手が作る: 手段は何を証したかを宣言する)= `{ authTime: 秒 | null, methods: ("pwd" | "link" | "sms" | "oauth" | "token")[], identity: { issuer, subject } | null }`。issuer = 検証したトークンの iss をそのまま(iss の無い手段は項目が宣言した固定の文字列、自前は `"local"`)、身元の証しの無い道は `identity: null`。分からない値は null / 空で書かない(強さ不明)。クレームと読み方は `README.md` Internals「セッションのクレーム」

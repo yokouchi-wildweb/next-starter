@@ -89,7 +89,7 @@ export const UserTable = pgTable("users", {
 | 管理画面からのユーザー作成 | `creation/console/createGeneralUser.ts` / `createAdmin.ts` |
 | 管理画面からの再登録（名前指定あり） | `creation/console/restore.ts`（衝突時 409） |
 | 汎用 restore（`/api/user/[id]/restore`） | `wrappers/restore.ts`（衝突時はブロックせず「名前_2」等へ自動付替。候補名もロックしてから判定） |
-| 外部の認証の身元からの作成・再登録 | `registration/createFromProvider.ts`（衝突時はブロックせず「名前_2」等へ自動付替。候補名もロックしてから判定） |
+| 身元つきの作成・再登録(auth の createWithIdentity から) | `registration/createIdentityUser.ts`（衝突時はブロックせず「名前_2」等へ自動付替。候補名もロックしてから判定） |
 
 ガードを通らず行を作る一括書き込み・複製系（`upsert` / `bulkUpsert` / `replaceByQuery` / `duplicate`）は
 `userService` から公開しない。汎用 `/api/user/**` の該当ルートは 404、CSV インポートも拒否される
@@ -133,7 +133,7 @@ export const UserTable = pgTable("users", {
 user の書き手が節目を走らせる(項目の書き方は `Extension.md`「利用者の節目(拡張点 userLifecycle)」)。
 
 - 一番外の TX は `withUserLifecycleTransaction(tx?, fn)`(`services/server/lifecycle`): AsyncLocalStorage で afterCommit の順番待ちを持ち、commit の後に走らせる(ロールバックなら捨てる)。その中で tx を渡した crud の書き込みのファイルの片付け(storage binding の afterCommit、`provideCrudAfterCommit`)も同じ順番待ちに積む
-- `created`: 作る所(createAdmin・createGeneralUser・createDemoUser・restore・createGuestDemoUser・seedCreate・createFromProvider の新規・setPending の新規)が行・状態の履歴・監査と同じ TX で。`via` = admin / demo / seed / identity / signup
+- `created`: 作る所(createAdmin・createGeneralUser・createDemoUser・restore・createGuestDemoUser・seedCreate・createIdentityUser の新規・setPending の新規)が行・状態の履歴・監査と同じ TX で。`via` = admin / demo / seed / identity / signup
 - `statusChanged`: `recordStatusTransition`(`statusHistory.ts`)が履歴の行と一緒に走らせる(tx 必須)。状態を書く所はどこでもこれを呼ぶので漏れない。ログインのロックだけは、ロックを先に確定させてから履歴と節目を別の TX で(履歴の失敗でロックを戻さない)
 - `attributesChanged`: `update`(名前・メール・電話・ロールのうち値が変わった鍵)・`changeRole`
 - `cleanup`: `withdrawUser`(退会済みにする user の入口。本人の退会 accountLifecycle の withdraw・管理のソフトデリートが呼ぶ)

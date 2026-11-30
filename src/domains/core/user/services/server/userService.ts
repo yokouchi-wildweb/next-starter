@@ -4,7 +4,7 @@ import { userBase } from "./userBase";
 import { checkAdminUserExists } from "./finders/checkAdminUserExists";
 import { findByIdWithSecrets } from "./finders/findByIdWithSecrets";
 import { findByLocalEmail } from "./finders/findByLocalEmail";
-import { findByProvider } from "./finders/findByProvider";
+import { findByProviderUid } from "./finders/findByProviderUid";
 import { findProviderAccount } from "./finders/findProviderAccount";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { localCredentials } from "./localCredentials";
@@ -18,7 +18,7 @@ import {
   createGuestDemoUser,
 } from "./creation";
 import { seedCreate } from "./creation/seedCreate";
-import { registerFromAuth, preRegisterFromAuth, createFromProvider } from "./registration";
+import { registerFromAuth, preRegisterFromAuth, createIdentityUser } from "./registration";
 import { create } from "./wrappers/create";
 import { hardDelete } from "./wrappers/hardDelete";
 import { deleteUser } from "./wrappers/delete";
@@ -71,7 +71,8 @@ export const userService = {
   update,
   updateSelf,
   // finders
-  findByProvider,
+  // 身元で引く(auth の findByIdentity だけが呼ぶ。発行元 → provider_type の並びは auth が渡す)
+  findByProviderUid,
   findByLocalEmail,
   findByIdWithSecrets,
   checkAdminUserExists,
@@ -111,6 +112,6 @@ export const userService = {
   // registration (auth)
   registerFromAuth,
   preRegisterFromAuth,
-  // 新しい認証手段 (外部の身元 → 利用者。auth README「新しい認証手段」)
-  createFromProvider,
+  // 身元つきの利用者を引く・作る書き手(auth の createWithIdentity だけが呼ぶ。ほかは auth の公開の createWithIdentity を使う)
+  createIdentityUser,
 };

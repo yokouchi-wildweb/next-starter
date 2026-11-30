@@ -1,13 +1,13 @@
-// src/domains/core/user/services/server/registration/createFromProvider.test.ts
+// src/domains/core/user/services/server/registration/createIdentityUser.test.ts
 //
-// 外部の認証の身元から利用者を引く・作る口 (createFromProvider) の検査 (DB なし)。
+// 身元つきの利用者を引く・作る user の書き手 (createIdentityUser、auth の createWithIdentity が呼ぶ) の検査 (DB なし)。
 // db・名前の判定・状態の履歴・監査・ログインの記録・base を差し替える。
 // - 新規: 名前の規則 → insert(active・email null・signupIp)→ 状態の履歴 → 監査 user.registered を同じ tx、tx の後に signup
 // - 既存 active はそのまま / pending → user.registered / withdrawn → user.rejoined・signupIp・signup
 // - 名前: 空なら既定名、unique 有効で使用中なら suffix、無効なら判定しない
 // - (provider_type, provider_uid) の unique 違反は引き直して既存として返す。他のエラーはそのまま
 // - tx を渡せばその中 (savepoint) で(一番外は節目の TX withUserLifecycleTransaction)、渡さなければ自分で 1 つ開く
-// 実行: pnpm test src/domains/core/user/services/server/registration/createFromProvider.test.ts
+// 実行: pnpm test src/domains/core/user/services/server/registration/createIdentityUser.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -123,11 +123,11 @@ mock.module("@/domains/core/user/services/server/userBase", {
   },
 });
 
-let m: typeof import("./createFromProvider");
+let m: typeof import("./createIdentityUser");
 /** 表示名の設定(合成済みの userConfig.name を書き換えて一意性の入切を切り替える) */
 let nameConfig: { unique: { enabled: boolean } };
 before(async () => {
-  m = await import("./createFromProvider");
+  m = await import("./createIdentityUser");
   nameConfig = (await import("@/domains/user/config")).userConfig.name;
 });
 
@@ -155,7 +155,7 @@ const input = (extra: Record<string, unknown> = {}) => ({
 const uniqueViolation = () => Object.assign(new Error("duplicate key"), { code: "23505" });
 
 test("新規: active・email null・signupIp で作り、状態の履歴と監査は同じ tx、signup は tx の後", async () => {
-  const result = await m.createFromProvider(input());
+  const result = await m.createIdentityUser(input());
 
   assert.equal(result.isNewUser, true);
   assert.equal(result.isRejoin, false);
@@ -190,9 +190,15 @@ test("新規: active・email null・signupIp で作り、状態の履歴と監�
   assert.equal(state.loginEvents[0].ip, "203.0.113.1");
 });
 
+test("email を渡せば行の email になる(auth の createWithIdentity の提供元のアカウントを作る枝)", async () => {
+  await m.createIdentityUser(input({ providerType: "email", providerUid: "fb-uid", email: "a@example.com" }));
+  assert.equal(state.inserted[0].email, "a@example.com");
+  assert.equal(state.inserted[0].providerType, "email");
+});
+
 test("既存 active: 作らず状態も変えずに返す", async () => {
   state.lookups.push([{ id: "u1", status: "active", name: "既存" }]);
-  const result = await m.createFromProvider(input());
+  const result = await m.createIdentityUser(input());
 
   assert.deepEqual(result, { user: { id: "u1", status: "active", name: "既存" }, isNewUser: false, isRejoin: false });
   assert.equal(state.inserted.length, 0);
@@ -204,7 +210,7 @@ test("既存 active: 作らず状態も変えずに返す", async () => {
 test("既存 security_locked・suspended なども返すだけ (判断は establishSession)", async () => {
   for (const status of ["security_locked", "suspended", "inactive"]) {
     state.lookups.push([{ id: "u1", status }]);
-    const result = await m.createFromProvider(input());
+    const result = await m.createIdentityUser(input());
     assert.equal(result.user.status, status);
   }
   assert.equal(state.updated.length, 0);
@@ -212,7 +218,7 @@ test("既存 security_locked・suspended なども返すだけ (判断は establ
 
 test("pending: active にして user.registered、signup は記録しない", async () => {
   state.lookups.push([{ id: "u2", status: "pending", email: null }]);
-  const result = await m.createFromProvider(input());
+  const result = await m.createIdentityUser(input());
 
   assert.equal(result.isNewUser, false);
   assert.equal(result.isRejoin, false);
@@ -228,7 +234,7 @@ test("pending: active にして user.registered、signup は記録しない", as
 
 test("withdrawn: 再登録の規則で active に、user.rejoined・signupIp・signup", async () => {
   state.lookups.push([{ id: "u3", status: "withdrawn", email: "a@example.com" }]);
-  const result = await m.createFromProvider(input());
+  const result = await m.createIdentityUser(input());
 
   assert.equal(result.isNewUser, false);
   assert.equal(result.isRejoin, true);
@@ -241,15 +247,15 @@ test("withdrawn: 再登録の規則で active に、user.rejoined・signupIp・s
 });
 
 test("名前: 空・使えない文字だけなら既定名", async () => {
-  await m.createFromProvider(input({ displayName: "​\n " }));
-  await m.createFromProvider(input({ displayName: null }));
+  await m.createIdentityUser(input({ displayName: "​\n " }));
+  await m.createIdentityUser(input({ displayName: null }));
   assert.equal(state.inserted[0].name, m.PROVIDER_USER_DEFAULT_NAME);
   assert.equal(state.inserted[1].name, m.PROVIDER_USER_DEFAULT_NAME);
 });
 
 test("名前: unique 無効なら判定もロックもしない (重複のまま)", async () => {
   state.takenNames.add("たろう");
-  await m.createFromProvider(input());
+  await m.createIdentityUser(input());
   assert.equal(state.inserted[0].name, "たろう");
   assert.equal(calls.some((c) => c.startsWith("lock:") || c.startsWith("taken?:")), false);
 });
@@ -257,7 +263,7 @@ test("名前: unique 無効なら判定もロックもしない (重複のまま
 test("名前: unique 有効で使用中 (予約名を含む) なら lock の後に suffix", async () => {
   nameConfig.unique.enabled = true;
   state.takenNames.add("たろう");
-  await m.createFromProvider(input());
+  await m.createIdentityUser(input());
   assert.equal(state.inserted[0].name, "たろう_2");
   assert.deepEqual(
     calls.filter((c) => /^(lock|taken\?|suffix):/.test(c)),
@@ -267,18 +273,18 @@ test("名前: unique 有効で使用中 (予約名を含む) なら lock の後�
 
 test("名前: unique 有効で空いていればそのまま。有効化のときは自分を除いて判定", async () => {
   nameConfig.unique.enabled = true;
-  await m.createFromProvider(input());
+  await m.createIdentityUser(input());
   assert.equal(state.inserted[0].name, "たろう");
 
   state.lookups.push([{ id: "u2", status: "pending", email: null }]);
-  await m.createFromProvider(input());
+  await m.createIdentityUser(input());
   assert.ok(calls.includes("taken?:たろう:u2"));
 });
 
 test("unique 違反 (同時の作成): 引き直して既存として返す", async () => {
   state.insertError = uniqueViolation();
   state.lookups.push([], [{ id: "u9", status: "active" }]);
-  const result = await m.createFromProvider(input());
+  const result = await m.createIdentityUser(input());
 
   assert.deepEqual(result, { user: { id: "u9", status: "active" }, isNewUser: false, isRejoin: false });
   assert.equal(state.loginEvents.length, 0);
@@ -288,17 +294,17 @@ test("unique 違反 (同時の作成): 引き直して既存として返す", as
 test("unique 違反で引き直しても無い・他の DB エラー: そのまま投げる", async () => {
   state.insertError = uniqueViolation();
   state.lookups.push([], []);
-  await assert.rejects(m.createFromProvider(input()), /duplicate key/);
+  await assert.rejects(m.createIdentityUser(input()), /duplicate key/);
 
   state.insertError = Object.assign(new Error("boom"), { code: "57014" });
-  await assert.rejects(m.createFromProvider(input()), /boom/);
+  await assert.rejects(m.createIdentityUser(input()), /boom/);
 });
 
 test("tx を渡せば自分で開かずその中 (savepoint) で行う(呼び手の一番外は節目の TX)", async () => {
   const { withUserLifecycleTransaction } = await import("@/domains/core/user/services/server/lifecycle");
   await withUserLifecycleTransaction(undefined, async (callerTx) => {
     calls.length = 0;
-    await m.createFromProvider(input({ tx: callerTx }));
+    await m.createIdentityUser(input({ tx: callerTx }));
   });
 
   assert.equal(calls.includes("db.transaction"), false);
@@ -309,12 +315,12 @@ test("tx を渡せば自分で開かずその中 (savepoint) で行う(呼び手
 });
 
 test("節目の TX の外の tx を渡すと投げる(節目の afterCommit を黙って失わない)", async () => {
-  await assert.rejects(m.createFromProvider(input({ tx: makeTx("foreign") })), /withUserLifecycleTransaction/);
+  await assert.rejects(m.createIdentityUser(input({ tx: makeTx("foreign") })), /withUserLifecycleTransaction/);
 });
 
 test("role: 省略 = 既定のロール、無いロールは 400 で何も書かない", async () => {
   await assert.rejects(
-    m.createFromProvider(input({ role: "no-such-role" })),
+    m.createIdentityUser(input({ role: "no-such-role" })),
     (error: unknown) => (error as { status?: number }).status === 400,
   );
   assert.equal(calls.length, 0);

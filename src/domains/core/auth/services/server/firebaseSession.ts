@@ -47,7 +47,8 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   }
 
   // プロバイダー識別子と Firebase ID トークンを抽出する。
-  const { providerType, providerUid, idToken, ip } = parsed.data;
+  // providerType は要求の形として受けるが引くのには使わない(身元 = 照合したトークンの iss と uid。./identity/issuerReading.ts)
+  const { providerUid, idToken, ip } = parsed.data;
 
   let verified: VerifiedCredential;
   try {
@@ -69,10 +70,9 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
     throw new DomainError("認証情報が一致しません", { status: 400 });
   }
 
-  // プロバイダー種別と UID をもとに既存ユーザーを検索する。
-  // 確かめた身元を利用者に結ぶ(プロバイダー種別と UID で引き、全セッション失効の境目より前に認証した Firebase のセッションからは
+  // 確かめた身元を利用者に結ぶ(照合したトークンの iss と UID で引き、全セッション失効の境目より前に認証した Firebase のセッションからは
   // 401 = 新しいセッションを出さない。Firebase の取り消しが失敗していても止める。./identity/bindVerifiedIdentity.ts)
-  const identity = await bindVerifiedIdentity(verified, { providerType });
+  const identity = await bindVerifiedIdentity(verified);
 
   // 登録済みユーザーが存在しない場合は 404 を返す。
   if (!identity) {

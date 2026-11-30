@@ -115,7 +115,7 @@ core は画面を同梱しない。ユーザー詳細 (admin) に載せる場合
 |---|---|---|
 | ログイン成功 | `user/services/server/wrappers/updateLastAuthenticated.ts` | `login` |
 | サインアップ / 再入会成功 | `user/services/server/registration/preRegisterFromAuth.ts` | `signup` |
-| 外部の認証の身元からの新規作成・再登録(LINE など) | `user/services/server/registration/createFromProvider.ts` | `signup` |
+| 身元つきの新規作成・再登録(LINE など、auth の createWithIdentity) | `user/services/server/registration/createIdentityUser.ts` | `signup` |
 | 明示ログアウト | `app/api/auth/logout/route.ts` | `logout` |
 | 休止 (pause) | `app/api/account-lifecycle/pause/route.ts` | `logout` |
 | 退会 (withdraw) | `app/api/account-lifecycle/withdraw/route.ts` | `logout` |

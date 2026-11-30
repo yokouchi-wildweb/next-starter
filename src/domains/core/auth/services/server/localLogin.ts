@@ -186,17 +186,14 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
 
   // 今パスワードで確かめた身元を利用者に結ぶ(時刻 = 今、手段 pwd、身元 = 自前の発行者 "local" と provider_uid)。
   // 時刻は今なので失効の境目では拒まれない(ロック・状態・失敗の記録は上の分岐が済ませた)
-  const identity = await bindVerifiedIdentity(
-    {
-      accountId: user.providerUid,
-      email: user.email,
-      phoneNumber: user.phoneNumber,
-      authTime: Math.floor(Date.now() / 1000),
-      issuer: LOCAL_AUTH_ISSUER,
-      method: "pwd",
-    },
-    { providerType: "local" },
-  );
+  const identity = await bindVerifiedIdentity({
+    accountId: user.providerUid,
+    email: user.email,
+    phoneNumber: user.phoneNumber,
+    authTime: Math.floor(Date.now() / 1000),
+    issuer: LOCAL_AUTH_ISSUER,
+    method: "pwd",
+  });
   if (!identity) {
     throw new DomainError("メールアドレスまたはパスワードが正しくありません", { status: 401 });
   }

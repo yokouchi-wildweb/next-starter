@@ -60,7 +60,7 @@ export async function preRegister(input: unknown): Promise<PreRegistrationResult
 
   // 確かめた身元を利用者に結ぶ(居なければ null = 新しく仮登録)。居れば全セッション失効の境目より前の認証を 401 で拒む
   // (セッションは出さないが、ほかの道と同じ比べ。./identity/bindVerifiedIdentity.ts)
-  const existingUser = (await bindVerifiedIdentity(decoded, { providerType }))?.user ?? null;
+  const existingUser = (await bindVerifiedIdentity(decoded))?.user ?? null;
 
   if (existingUser && USER_REGISTERED_STATUSES.includes(existingUser.status)) {
     throw new DomainError("このアカウントはすでに登録済みです", { status: 409 });

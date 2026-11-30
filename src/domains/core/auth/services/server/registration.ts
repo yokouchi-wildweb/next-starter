@@ -33,7 +33,7 @@ import type {
   AcquisitionExtras,
   AcquisitionTouch,
 } from "@/domains/core/userAcquisition/entities/model";
-import { bindVerifiedIdentity, type BoundIdentity } from "./identity";
+import { bindVerifiedIdentity, findByIdentity, type BoundIdentity } from "./identity";
 import { issueBoundSessionToken } from "./session/establishSession";
 
 export type RegistrationInput = z.infer<typeof RegistrationSchema>;
@@ -145,10 +145,10 @@ export async function register(
   // 登録もセッションも進めない(パスワードの書き換えより前。Firebase の取り消しが失敗していても止める。./identity/bindVerifiedIdentity.ts)
   let pendingIdentity: BoundIdentity | null;
   try {
-    pendingIdentity = await bindVerifiedIdentity(decodedToken, { providerType });
+    pendingIdentity = await bindVerifiedIdentity(decodedToken);
   } catch (error) {
     // 監査の対象を今まで通り利用者にするため、この時だけ読み直す
-    throw await fail("session_invalidated", error, await userService.findByProvider(providerType, providerUid));
+    throw await fail("session_invalidated", error, await findByIdentity({ issuer: decodedToken.issuer, subject: providerUid }));
   }
 
   if (!pendingIdentity) {
@@ -256,7 +256,7 @@ export async function register(
 
   // 本登録の後の利用者に結び直して(2 回目、利用者を差し替える道具は無い)トークンを署名する(通常の maxAge)。
   // 運ぶ値 = 照合した ID トークンの時刻・手段・身元
-  const sessionIdentity = await bindVerifiedIdentity(decodedToken, { providerType });
+  const sessionIdentity = await bindVerifiedIdentity(decodedToken);
   if (!sessionIdentity) {
     throw new DomainError("ユーザー情報が見つかりません", { status: 404 });
   }
