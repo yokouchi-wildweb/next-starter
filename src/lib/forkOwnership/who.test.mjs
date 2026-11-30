@@ -309,8 +309,8 @@ describe("型の答え(パスの表、explain.mjs)", () => {
     "scripts/structure/domain/phase.json": real("scripts/structure/domain/phase.json"),
     "src/registry/district-map.jsonl": "{}\n",
     // 1 行スイッチ
-    "src/domains/core/demo/services/server/onDemoUserCreated.default.ts": "export const onDemoUserCreated = 1;\n",
-    "src/domains/core/demo/services/server/onDemoUserCreated.ts": 'export * from "./onDemoUserCreated.default";\n',
+    "src/domains/core/couponIssuerGrant/services/server/programConfig.default.ts": "export const programConfig = 1;\n",
+    "src/domains/core/couponIssuerGrant/services/server/programConfig.ts": 'export * from "./programConfig.default";\n',
     // 画面と枠のスイッチ
     "src/app/(user)/layout.tsx": 'export { UserLayout as default } from "./_layout/UserLayout";\n',
     "src/app/(user)/_layout/UserLayout.tsx": "export function UserLayout() {}\n",
@@ -365,8 +365,8 @@ describe("型の答え(パスの表、explain.mjs)", () => {
   /** @type {[string, string, object][]} */
   const ROWS = [
     // 型 1
-    ["1 行スイッチ(素の名前)", "src/domains/core/demo/services/server/onDemoUserCreated.ts", { type: "1", write: "src/domains/core/demo/services/server/onDemoUserCreated.replace.ts", keys: null, source: "src/domains/core/demo/services/server/onDemoUserCreated.ts" }],
-    ["1 行スイッチ(既定)", "src/domains/core/demo/services/server/onDemoUserCreated.default.ts", { type: "1", write: "src/domains/core/demo/services/server/onDemoUserCreated.replace.ts", keys: null, source: "src/domains/core/demo/services/server/onDemoUserCreated.ts" }],
+    ["1 行スイッチ(素の名前)", "src/domains/core/couponIssuerGrant/services/server/programConfig.ts", { type: "1", write: "src/domains/core/couponIssuerGrant/services/server/programConfig.replace.ts", keys: null, source: "src/domains/core/couponIssuerGrant/services/server/programConfig.ts" }],
+    ["1 行スイッチ(既定)", "src/domains/core/couponIssuerGrant/services/server/programConfig.default.ts", { type: "1", write: "src/domains/core/couponIssuerGrant/services/server/programConfig.replace.ts", keys: null, source: "src/domains/core/couponIssuerGrant/services/server/programConfig.ts" }],
     ["画面の page.tsx", "src/app/(user)/about/page.tsx", { type: "1", write: "src/app/(user)/about/_components/", keys: null, source: "src/app/(user)/about/page.tsx" }],
     ["_screen の部品 → page.tsx", "src/app/(user)/about/_screen/AboutScreen.tsx", { type: "1", write: "src/app/(user)/about/_components/", keys: null, source: "src/app/(user)/about/page.tsx" }],
     ["枠の layout.tsx → 既定の隣の .replace", "src/app/(user)/layout.tsx", { type: "1", write: "src/app/(user)/_layout/UserLayout.replace.tsx", keys: null, source: "src/app/(user)/layout.tsx" }],
@@ -429,7 +429,7 @@ describe("型の答え(パスの表、explain.mjs)", () => {
   });
 
   test("中間 Tier の物でも祖先の既定(*.default.*)と .claude/rules/service/ は own と答えない(CLAUDE.md multi-tier)", () => {
-    assert.equal(explain("src/domains/core/demo/services/server/onDemoUserCreated.default.ts", "middle").type, "1");
+    assert.equal(explain("src/domains/core/couponIssuerGrant/services/server/programConfig.default.ts", "middle").type, "1");
     assert.equal(explain(".claude/rules/service/biz.md", "middle").type, "none");
     assert.equal(explain("src/domains/hand/entities/hand/drizzle.ts", "middle").type, "own", "ほかの中間 Tier の物は今どおり");
   });

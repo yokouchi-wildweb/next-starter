@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
-import { onDemoUserCreated } from "@/domains/core/demo/services/server/onDemoUserCreated";
 import { getCouponIssuerProgram, isCouponIssuerProgramEnabled } from "@/domains/core/couponIssuerGrant/services/server/program";
 import { getPaymentSessionEnricher } from "@/domains/core/purchaseRequest/services/server/payment/getSessionEnricher";
 import { getAllCoinIssuanceLabels, getCoinIssuanceLabel } from "@/domains/core/analytics/services/server/coinIssuance/labels";
@@ -103,7 +102,7 @@ test("上流の項目の組: 宣言と受け口がそろい、機能に閉じる
   const plan = planExtensions(ROOT);
   assert.deepEqual(plan.problems, [], plan.problems.join("\n"));
   const names = (owner: string, point: string) => itemsOf(plan, owner, point).map((i: { name: string }) => i.name);
-  assertUpstreamItems(names("src/domains/core/user", "userCleanupHandlers"), ["messagingEndpoints", "messagingPreferences", "purchaseRequest", "wallet"]);
+  assertUpstreamItems(names("src/domains/core/user", "userLifecycle"), ["messagingEndpoints", "messagingPreferences", "purchaseRequest", "wallet"]);
   assertUpstreamItems(names("src/domains/core/analytics", "analyticsCoinIssuanceSources"), ["purchaseBonusGap", "walletBonusGrant"]);
   assertUpstreamItems(names("src/domains/core/analytics", "analyticsRollupMetrics"), [
     "messagingBounced", "messagingClicked", "messagingComplained", "messagingDelivered", "messagingFailed", "messagingOpened",
@@ -121,7 +120,6 @@ test("1 行スイッチの既定: 何も足さない状態で今までと同じ(
   assert.equal(getPaymentSessionEnricher(), null);
   assert.equal(getCouponIssuerProgram(), null);
   assert.equal(isCouponIssuerProgramEnabled(), false);
-  assert.equal(await onDemoUserCreated("u1"), undefined);
   const plan = planExtensions(ROOT);
   // 上流のスイッチは全部 .default を指す(今と同じ振る舞い)。AdminHeader.default は管理のヘッダーの行の既定の部品
   // (src/app/admin/_layout、指令 17 d2): AdminPage が描く行そのもので、fork の差し替えの口は隣の AdminHeader.replace(1 行スイッチ)。ちょうど 1 つの点の上流の項目(auth の routeFactoryUser・proxyUser・frameSession・pageGuardUser の session.default、rateLimit の ipRate.default)は差す側の plugs/<点>/ の 1 行スイッチ(地区の段 3、D53。ForkProviders は rootProviders に畳んだ)
@@ -149,7 +147,6 @@ test("1 行スイッチの既定: 何も足さない状態で今までと同じ(
     "WelcomeEmail.default",
     "WelcomeInApp.default",
     "ipRate.default",
-    "onDemoUserCreated.default",
     "programConfig.default",
     "session.default",
     "session.default",

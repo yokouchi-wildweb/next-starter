@@ -194,7 +194,7 @@ export const strategy: PurchaseCompletionStrategy = {
 
 - `expirePendingRequests()`: `status='pending' AND expires_at < now` を `expired` に(`processing` は対象外)+ `releaseQuota`
 - 実行: Vercel Cron が 15 分ごとに `GET /api/cron/expire-pending-purchases`(`CRON_SECRET` 認証)を呼ぶ(Vercel Hobby では 1 日 1 回。`vercel.json` の項目は `pnpm generate cron` が作る)。手動は `pnpm task expire-pending-purchases`。準備は [src/lib/cron/README.md](../../../lib/cron/README.md)「スケジュールのセットアップ」
-- `cancelPending`: ユーザー削除の時に pending / processing をまとめて expired(user の点 userCleanupHandlers から呼ばれる)
+- `cancelPending`: ユーザー削除の時に pending / processing をまとめて expired(user の点 userLifecycle の節目 cleanup から呼ばれる。項目 `plugs/userLifecycle/purchaseRequest.ts`、任意なので失敗は記録して退会は続く)
 
 ### 二重購入の防止(多層)
 

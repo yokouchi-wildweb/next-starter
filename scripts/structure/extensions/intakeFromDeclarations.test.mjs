@@ -94,9 +94,9 @@ test("効く種類(最後に当たった行)は生成区画へ移す前と同じ
     "src/domains/core/userProfile/entities/userProfile/drizzle.ts": "generated",
     "src/domains/core/userProfile/services/server/userProfileBase.ts": "generated",
     "src/domains/core/userProfile/services/server/userProfileService.ts": null,
-    "src/domains/core/demo/services/server/onDemoUserCreated.ts": "edit",
-    "src/domains/core/demo/services/server/onDemoUserCreated.replace.ts": "add",
-    "src/domains/core/demo/services/server/onDemoUserCreated.default.ts": null,
+    "src/domains/core/couponIssuerGrant/services/server/programConfig.ts": "edit",
+    "src/domains/core/couponIssuerGrant/services/server/programConfig.replace.ts": "add",
+    "src/domains/core/couponIssuerGrant/services/server/programConfig.default.ts": null,
     // 意図した唯一の変化: 6 本目のスイッチ AdminHeader の素の名前に edit の行が付く(前は受け口の外 = null。指令 30 Q1)
     "src/app/admin/_layout/AdminHeader.tsx": "edit",
     "src/config/app/payment.config.ts": "edit",

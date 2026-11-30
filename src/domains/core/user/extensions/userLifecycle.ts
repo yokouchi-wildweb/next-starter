@@ -3,4 +3,14 @@
 
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 
-export const userLifecycle: { domain: string | null; name: string; requires: readonly string[]; plug: UserLifecycleItem }[] = [];
+import { item as userLifecycle_messaging_messagingEndpoints } from "@/domains/core/messaging/plugs/userLifecycle/messagingEndpoints";
+import { item as userLifecycle_messaging_messagingPreferences } from "@/domains/core/messaging/plugs/userLifecycle/messagingPreferences";
+import { item as userLifecycle_purchaseRequest_purchaseRequest } from "@/domains/core/purchaseRequest/plugs/userLifecycle/purchaseRequest";
+import { item as userLifecycle_wallet_wallet } from "@/domains/core/wallet/plugs/userLifecycle/wallet";
+
+export const userLifecycle: { domain: string | null; name: string; requires: readonly string[]; plug: UserLifecycleItem }[] = [
+  { domain: "messaging", name: "messagingEndpoints", requires: [], plug: userLifecycle_messaging_messagingEndpoints },
+  { domain: "messaging", name: "messagingPreferences", requires: [], plug: userLifecycle_messaging_messagingPreferences },
+  { domain: "purchaseRequest", name: "purchaseRequest", requires: ["wallet", "walletHistory"], plug: userLifecycle_purchaseRequest_purchaseRequest },
+  { domain: "wallet", name: "wallet", requires: [], plug: userLifecycle_wallet_wallet },
+];
