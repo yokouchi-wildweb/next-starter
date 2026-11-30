@@ -3,9 +3,8 @@
 import type { User } from "@/domains/core/user/entities";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
-import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
+import { userService } from "@/domains/core/user/services/server/userService";
 import { DomainError } from "@/lib/errors";
-import { userBase } from "@/domains/core/user/services/server/userBase";
 
 export type ReactivateResult = {
   user: User;
@@ -19,7 +18,7 @@ export type ReactivateResult = {
  * actor は AsyncLocalStorage 経由で routeFactory から自動注入される。
  */
 export async function reactivate(userId: string): Promise<ReactivateResult> {
-  const user = await userBase.get(userId);
+  const user = await userService.get(userId);
 
   if (!user) {
     throw new DomainError("ユーザーが見つかりません", { status: 404 });
@@ -35,19 +34,9 @@ export async function reactivate(userId: string): Promise<ReactivateResult> {
 
   const beforeStatus = user.status;
 
-  // 状態・状態の履歴(節目 statusChanged)・監査を 1 つの節目の TX で
+  // 状態・状態の履歴(節目 statusChanged、user の userService.reactivateUser)・監査を 1 つの節目の TX で
   const updatedUser = await withUserLifecycleTransaction(undefined, async (tx) => {
-    const updated = await userBase.update(userId, {
-      status: "active",
-    } as Partial<User>, tx);
-
-    await recordStatusTransition({
-      userId,
-      fromStatus: beforeStatus,
-      toStatus: "active",
-      trigger: "self_reactivate",
-      tx,
-    });
+    const updated = await userService.reactivateUser({ userId, fromStatus: beforeStatus, tx });
 
     await auditLogger.record({
       targetType: "user",
