@@ -17,31 +17,9 @@ import { err } from "@/lib/errors";
 import type { User } from "@/domains/core/user/entities";
 import { useUpdateUser } from "@/domains/core/user/hooks/useUpdateUser";
 import { useSetAccountPassword } from "@/domains/core/auth/hooks/useSetAccountPassword";
+import { useAdminCredentialSummary } from "@/domains/core/auth/hooks/useAdminCredentialSummary";
 import { formatForDisplay, formatToE164 } from "@/domains/core/user/utils/phoneNumber";
 import { UserInfoHeader } from "./UserInfoHeader";
-
-// --- 表示制御 ---
-
-type FieldVisibility = {
-  email: boolean;
-  password: boolean;
-  phone: boolean;
-};
-
-const PROVIDER_VISIBILITY: Record<string, FieldVisibility> = {
-  email: { email: true, password: true, phone: true },
-  local: { email: true, password: true, phone: true },
-};
-
-const DEFAULT_VISIBILITY: FieldVisibility = {
-  email: true,
-  password: false,
-  phone: true,
-};
-
-function getFieldVisibility(providerType: string): FieldVisibility {
-  return PROVIDER_VISIBILITY[providerType] ?? DEFAULT_VISIBILITY;
-}
 
 // --- 認証方法ラベル ---
 
@@ -265,14 +243,14 @@ type Props = {
 
 export function AuthTabContent({ user, onClose }: Props) {
   const router = useRouter();
-  const visibility = getFieldVisibility(user.providerType);
+  // パスワードの欄は資格の要約で出し分ける(providerType で分けない)。メール・電話は全員に出す
+  const { data: credentials, isLoading: isCredentialsLoading, error: credentialsError } =
+    useAdminCredentialSummary(user.id);
 
   const handleSuccess = () => {
     onClose();
     router.refresh();
   };
-
-  const hasAnyField = visibility.email || visibility.password || visibility.phone;
 
   return (
     <Stack gap="md" padding={{ base: "sm", sm: "md" }}>
@@ -281,17 +259,19 @@ export function AuthTabContent({ user, onClose }: Props) {
         infoLabel="認証方法"
         infoValue={getProviderLabel(user.providerType)}
       />
-      {hasAnyField ? (
-        <Stack gap="lg" className="mt-4">
-          {visibility.email && <EmailSection user={user} onSuccess={handleSuccess} />}
-          {visibility.password && <PasswordSection user={user} onSuccess={handleSuccess} />}
-          {visibility.phone && <PhoneSection user={user} onSuccess={handleSuccess} />}
-        </Stack>
-      ) : (
-        <Para tone="muted" size="sm" className="mt-4">
-          この認証方法では変更可能な認証情報はありません。
-        </Para>
-      )}
+      <Stack gap="lg" className="mt-4">
+        <EmailSection user={user} onSuccess={handleSuccess} />
+        {isCredentialsLoading ? (
+          <Para tone="muted" size="sm">認証情報を読み込み中...</Para>
+        ) : credentialsError ? (
+          <Para tone="destructive" size="sm">
+            {err(credentialsError, "認証情報の取得に失敗しました")}
+          </Para>
+        ) : (
+          credentials?.hasPassword && <PasswordSection user={user} onSuccess={handleSuccess} />
+        )}
+        <PhoneSection user={user} onSuccess={handleSuccess} />
+      </Stack>
     </Stack>
   );
 }
