@@ -7,6 +7,10 @@ import { wireLoginMethods } from "@/lib/authBackend";
 
 import type { LoginMethodItem } from "@/lib/authBackend/points";
 
-export const loginMethods: { domain: string | null; name: string; requires: readonly string[]; plug: LoginMethodItem }[] = [];
+import { method as loginMethods_line_line } from "@/lib/line/plugs/loginMethods/line";
+
+export const loginMethods: { domain: string | null; name: string; requires: readonly string[]; plug: LoginMethodItem }[] = [
+  { domain: null, name: "line", requires: [], plug: loginMethods_line_line },
+];
 
 export const loginMethodRegistry = wireLoginMethods({ loginMethods: gate.plugs(loginMethods) });

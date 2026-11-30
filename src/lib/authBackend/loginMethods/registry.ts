@@ -7,11 +7,11 @@ import type { LoginMethod, LoginMethodItem } from "./types";
 /** 生成の一覧の 1 行(名前 = 項目のファイル名) */
 type LoginMethodEntry = { name: string; plug: LoginMethodItem };
 
-/** 外部ログインの項目の読み手 */
+/** 外部ログインの項目の読み手(isConfigured が false の項目は出さない。呼ぶたびに尋ねる) */
 export type LoginMethodRegistry = {
-  /** 全部(並び = 生成の一覧の順) */
+  /** 設定の揃った全部(並び = 生成の一覧の順) */
   list(): LoginMethod[];
-  /** 名前(項目のファイル名)で引く。無ければ null */
+  /** 名前(項目のファイル名)で引く。無い・設定が揃っていなければ null */
   find(name: string): LoginMethod | null;
 };
 
@@ -24,8 +24,12 @@ export function wireLoginMethods({ loginMethods }: { loginMethods: readonly Logi
     if (other) throw new Error(`loginMethods: 項目 ${other} と ${method.name} が同じ issuer "${method.issuer}" を名乗っている`);
     seen.set(method.issuer, method.name);
   }
+  const isConfigured = (method: LoginMethod) => method.isConfigured?.() ?? true;
   return {
-    list: () => [...methods],
-    find: (name) => methods.find((method) => method.name === name) ?? null,
+    list: () => methods.filter(isConfigured),
+    find: (name) => {
+      const method = methods.find((candidate) => candidate.name === name);
+      return method && isConfigured(method) ? method : null;
+    },
   };
 }

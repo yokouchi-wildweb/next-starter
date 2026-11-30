@@ -21,6 +21,8 @@ export type LoginMethodIdentity = {
   subject: string;
   email: string | null;
   emailVerified: boolean;
+  /** 提供元の表示名(ID トークンの name など)、無ければ null。利用者の名前の元(名前の規則は呼び手が通す) */
+  displayName: string | null;
   /** 提供元でログインした時刻(秒)、分からなければ null */
   authTime: number | null;
 };
@@ -33,6 +35,8 @@ export type LoginMethodItem = {
   label: string;
   /** この方法で新しく作った利用者の表示名の既定(省略 = 呼び手の既定。呼び手の設定の値が先に効く) */
   defaultDisplayName?: string;
+  /** 鍵・秘密の値が揃っているか。false の項目は読み手の list / find に出ない(開始・戻りは 404、画面にボタンが出ない)。省略 = いつも true */
+  isConfigured?: () => boolean;
   /** ログインの開始: 提供元の認可の URL を作る(送り出すのは呼び手) */
   start: {
     /** codeChallenge = PKCE の S256 の code_challenge(呼び手が code_verifier から作る)。認可の URL に code_challenge_method=S256 と載せる */

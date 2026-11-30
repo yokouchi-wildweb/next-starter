@@ -3,7 +3,8 @@
 ## Overview
 
 - 既存アカウントに LINE userId を紐付け、Push通知・Bot応答・LIFF などの LINE 機能をサービスに統合するための基盤ライブラリ
-- LINE を認証プロバイダーとして使うのではなく、Firebase Auth の既存認証はそのまま維持し、LINE userId を `user_line_profiles` に保存する ID 連携方式
+- 連携(下の図): ログイン中の利用者に LINE userId を紐付けて `user_line_profiles` に保存する。ログインそのものは変えない
+- LINE でログインする道は別の物: lib authBackend の増設点 `loginMethods` の項目 `line`(`plugs/loginMethods/line.ts`、Usage「LINE ログイン」)。流れ・利用者・セッションはドメイン認証
 - 使う時・直す時の決まりは札 .claude/rules/items/lib/line.md にある。この README は使い方と仕組み
 
 ```
@@ -33,7 +34,7 @@ GET /api/auth/line/callback?code=xxx&state=yyy
 ### 環境変数
 
 ```env
-# LINE Login チャネル（OAuth + LIFF）
+# LINE Login チャネル（OAuth + LIFF。LINE ログインの項目も同じチャネル: src/config/lib/line.config.ts が読む）
 LINE_LOGIN_CHANNEL_ID=your_channel_id
 LINE_LOGIN_CHANNEL_SECRET=your_channel_secret
 
@@ -44,6 +45,19 @@ LINE_MESSAGING_CHANNEL_SECRET=your_channel_secret
 # LIFF アプリID（LINE内ブラウザ用、任意）
 LIFF_ID=your_liff_id
 ```
+
+### LINE ログイン(loginMethods の項目 line)
+
+LINE のアカウントでサインイン・サインアップする道(連携ではない)。項目は提供元と話して身元を返すだけで、身元の結び付け・利用者の作成・セッションはドメイン認証の流れ(`src/domains/core/auth/README.md` Usage「外部ログイン」)。
+
+- ルート: `GET /api/auth/methods/line/start?redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/methods/line/callback`
+- LINE Developers Console: LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/methods/line/callback` を足す(連携の `/api/auth/line/callback` と並べてよい)。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
+- 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret`(既定は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
+- 開始: 認可の URL に `scope=openid profile email`・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)。値は流れが作る
+- 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `https://access.line.me`・aud = チャネル ID・nonce・exp)
+- 身元: `issuer` = `https://access.line.me`・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。既定の表示名 `LINEユーザー`(`defaultDisplayName`)
+- 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
+- 作り手 `createLineLoginMethod({ channel, endpoints? })`(入口 `.`、窓口を差し替えてテストする)
 
 ### DBマイグレーション
 
@@ -323,7 +337,8 @@ if (!verified.ok) { /* invalid_state で "/" へ。cookie は消す */ }
 
 ## Internals
 
-- **id_token 署名検証**: LINE の Verify API（POST /oauth2/v2.1/verify）でサーバーサイド検証。自前デコードではなく LINE サーバーが署名・aud・iss・exp を検証する
+- **id_token 署名検証(連携)**: LINE の Verify API（POST /oauth2/v2.1/verify）でサーバーサイド検証。自前デコードではなく LINE サーバーが署名・aud・iss・exp を検証する
+- **id_token 署名検証(ログインの項目)**: LINE の公開鍵(JWKS)で手元で検証する(`src/lib/oidcVerify`、鍵の一覧は URI ごとに覚える)。nonce を照らすため(Verify API は nonce を照らさず、認証時刻も返さない)
 - **CSRF 対策**: OAuth フロー開始時に nonce を httpOnly cookie に保存し、callback で state 内の nonce と照合（`issueOAuthState` / `verifyOAuthState`）。不一致時は `invalid_state` エラーでリダイレクト
 - **Webhook 署名検証**: HMAC-SHA256 で x-line-signature ヘッダーを検証
 
@@ -334,4 +349,5 @@ if (!verified.ok) { /* invalid_state で "/" へ。cookie は消す */ }
 
 ## Verification
 
-- `pnpm test src/lib/line`(OAuth・state と nonce・Messaging・Webhook)
+- `pnpm test src/lib/line`(OAuth・state と nonce・Messaging・Webhook・LINE ログインの項目)
+- LINE ログインの項目だけ: `pnpm test src/lib/line/loginMethod/createLineLoginMethod.test.ts`(手元の HTTP サーバーが ES256 の JWKS とトークンの窓口を出す)

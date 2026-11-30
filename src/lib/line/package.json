@@ -2,5 +2,11 @@
   "exports": {
     ".": "./index.ts"
   },
-  "libs": ["appEnv", "url"]
+  "libs": [
+    "appEnv",
+    "authBackend",
+    "defineConfig",
+    "oidcVerify",
+    "url"
+  ]
 }
