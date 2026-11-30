@@ -108,6 +108,8 @@ mock.module("@/domains/userLoginEvent/services/server", {
     },
   },
 });
+// 受け口 userLifecycle の生成された一覧は空にする(上流・fork の項目の書き込みに左右されず、書き手の順だけを見る)
+mock.module("@/domains/core/user/extensions/userLifecycle", { namedExports: { userLifecycle: [] } });
 mock.module("@/domains/core/user/services/server/userBase", {
   namedExports: {
     userBase: {

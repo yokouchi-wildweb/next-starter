@@ -49,7 +49,6 @@ mock.module("@/domains/core/user/services/server/userService", {
     PERMANENT_LOCK_MESSAGE: "permanent",
   },
 });
-mock.module("@/domains/core/user/constants", { namedExports: { getRoleCategory: (role: string) => (role === "admin" ? "admin" : "user") } });
 mock.module("@/lib/passwordHash/server", { namedExports: { verifyPassword: async () => true } });
 mock.module("@/domains/core/auditLog/services/server", { namedExports: { auditLogger: { record: async () => {} } } });
 mock.module("@/domains/core/messaging/services/server", { namedExports: { messagingService: { sendMessage: async () => ({ deliveries: [] }) } } });

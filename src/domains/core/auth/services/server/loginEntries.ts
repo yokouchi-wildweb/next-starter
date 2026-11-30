@@ -8,7 +8,8 @@
 // - 設定の揃わない項目は黙って出さない(秘密が無い = 切) / 項目でも Firebase の名前でもない名前は出さず、1 度だけ警告する(打ち間違い)
 // 文言の「〜でログインする」は画面が組み立てる(label はブランド名だけ)
 
-import { authConfig, FIREBASE_LOGIN_ENTRIES, type FirebaseLoginEntry } from "@/domains/core/auth/config";
+import { authConfig } from "@/domains/core/auth/config";
+import { FIREBASE_LOGIN_ENTRIES, type FirebaseLoginEntry } from "@/domains/core/auth/constants/loginEntries";
 import type { UserProviderType } from "@/domains/core/user/types";
 import type { LoginMethodRegistry } from "@/lib/authBackend/server";
 

@@ -82,11 +82,14 @@ test("検証: 利用者は DB の現在値、運ぶ値はトークンのクレ�
   dbUser = row;
   tokenPayload = { ...claims, auth_time: 1_700_000_000, amr: ["link"], idn: { iss: carried.identity.issuer, sub: "fb-uid" } };
   const outcome = await m.resolveSessionUserOutcome("t");
+  assert.ok(!outcome.unavailable);
   assert.equal(outcome.user?.name, "今の名前");
   assert.deepEqual(outcome.carried, carried);
 
   tokenPayload = { ...claims };
-  assert.deepEqual((await m.resolveSessionUserOutcome("t")).carried, UNKNOWN_CARRIED);
+  const withoutClaims = await m.resolveSessionUserOutcome("t");
+  assert.ok(!withoutClaims.unavailable);
+  assert.deepEqual(withoutClaims.carried, UNKNOWN_CARRIED);
 });
 
 test("出し直し: 運ぶ値をそのまま写し、DB の値で署名する", async () => {

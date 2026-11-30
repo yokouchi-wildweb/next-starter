@@ -18,7 +18,7 @@ import { Stack } from "@/components/Layout/Stack";
 import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
 import { authConfig } from "@/domains/auth/config";
-import type { FirebaseLoginEntry } from "@/domains/core/auth/config";
+import type { FirebaseLoginEntry } from "@/domains/core/auth/constants/loginEntries";
 import { resolveOAuthTransition } from "@/domains/core/auth/hooks/oauth/transition";
 import {
   isPopupBlockedError,

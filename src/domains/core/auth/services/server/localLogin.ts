@@ -53,7 +53,8 @@ export type LocalLoginResult = {
 // 自前のパスワードで入れるロールの区分(authConfig.ownPasswordRoleCategories、既定 admin だけ)であることを確認し、ほかの区分のログインを遮断する。
 // 違反時は recordLoginFailure で監査ログを残してから throw する(理由の語は監査の語彙のため not_admin_role のまま)。
 async function assertOwnPasswordRole(user: User, email: string): Promise<void> {
-  if (!authConfig.ownPasswordRoleCategories.includes(getRoleCategory(user.role))) {
+  const category = getRoleCategory(user.role);
+  if (!category || !authConfig.ownPasswordRoleCategories.includes(category)) {
     await recordLoginFailure({ user, email, reason: "not_admin_role" });
     throw new DomainError("このアカウントではログインできません", { status: 403 });
   }
