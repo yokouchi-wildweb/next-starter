@@ -25,7 +25,7 @@ async function ensureDevAdmin(): Promise<Record<string, unknown>> {
   await requireDatabase("dev-admin");
 
   const { userService } = await import("@/domains/core/user/services/server/userService");
-  const { verifyPassword } = await import("@/domains/core/auth/utils/password");
+  const { verifyPassword } = await import("@/lib/passwordHash/server");
 
   const password = devAdminPassword(process.env.AUTH_JWT_SECRET as string);
 

@@ -1,4 +1,4 @@
-// src/domains/auth/utils/password.ts
+// src/lib/passwordHash/hash.ts
 
 import { randomBytes, scrypt as nodeScrypt, timingSafeEqual } from "crypto";
 import { promisify } from "util";

@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/verifyCurrentUserPassword.ts
 
-import { verifyPassword } from "@/domains/core/auth/utils/password";
+import { verifyPassword } from "@/lib/passwordHash/server";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { DomainError } from "@/lib/errors";
 
