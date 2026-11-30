@@ -5,8 +5,8 @@ import {
   type PhoneVerificationInput,
 } from "@/domains/core/phoneVerification/entities/phoneVerification";
 import { updatePhoneVerified } from "@/domains/core/user/services/server/phoneVerification";
+import { getAuthOperations } from "@/domains/auth/services/server/authPort";
 import { DomainError } from "@/lib/errors";
-import { getServerAuth } from "@/lib/firebase/server";
 
 export type VerifyPhoneOtpParams = {
   userId: string;
@@ -22,7 +22,7 @@ export type VerifyPhoneOtpResult = {
  * 電話番号OTP検証を実行し、ユーザーの電話番号認証を完了する。
  *
  * 1. 入力値のバリデーション
- * 2. Firebase IDトークンの検証（電話番号認証後に発行されたトークン）
+ * 2. 認証の口で ID トークンを照合（電話番号認証後に発行されたトークン。失効・無効化も拒む）
  * 3. トークンの電話番号と入力値の一致確認
  * 4. DBへの電話番号保存
  */
@@ -38,19 +38,18 @@ export async function verifyPhoneOtp({
 
   const { phoneNumber, idToken } = parsedResult.data;
 
-  const auth = getServerAuth();
-
-  let decodedToken;
+  let verified;
   try {
-    // checkRevoked=true: 失効済み（revokeRefreshTokens 後）・無効化されたユーザーのトークンも拒否する。
-    decodedToken = await auth.verifyIdToken(idToken, true);
+    // 照合は失効・無効化されたアカウントのトークンも拒む。
+    // 照合の拒否に限らず(未設定・通信の障害・扱わない実装も)すべて 401 にする: 今の応答を変えない(auth.errorMapping)
+    verified = await getAuthOperations().verifyCredential({ kind: "idToken", token: idToken });
   } catch (error) {
     console.error("Failed to verify ID token in verifyPhoneOtp", error);
     throw new DomainError("認証情報の検証に失敗しました", { status: 401 });
   }
 
-  // Firebase Phone Authで認証後、トークンにphone_numberが含まれる
-  const tokenPhoneNumber = decodedToken.phone_number;
+  // 電話番号の認証の後に発行されたトークンなら、照合結果に電話番号が載る
+  const tokenPhoneNumber = verified.phoneNumber;
 
   if (!tokenPhoneNumber) {
     throw new DomainError("電話番号の認証情報が見つかりません", { status: 400 });
