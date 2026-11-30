@@ -20,6 +20,16 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
 - `establishSession` の部品 2 つ(`services/server/session/sessionToken.ts`): `assertSessionStatus(user)` と `issueSessionToken(user, { maxAge? })`
 
+### 管理者によるパスワード設定
+
+| 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
+|------|------|------|------|
+| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | 空(trim の後)は 400「パスワードを入力してください」・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
+| `POST /api/admin/user/[userId]/password` | route(管理者のみ) | body `{ password }` → `{ ok: true }` | 上と同じ |
+
+- 保存先は `users.provider_type` で振り分ける: `local` = 自前の資格(口 auth の local の操作がハッシュにする)+ ロックアウトの数のリセットを 1 つの TX で | `email` = 選んだ提供元の `updateAccount`。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
+- user の `update` はパスワードを書かない(`newPassword` / `localPassword` は 400)
+
 ### 公開 hook
 
 認証の守り(reCAPTCHA・ID トークン・セッション更新・遷移)と form の処理は `hooks/` 直下の公開 hook が持ち、既定の部品は hook を呼んで描くだけ。契約 = hook の名前・引数・戻り値・form の項目名。

@@ -6,14 +6,11 @@ import type { UpdateUserInput } from "@/domains/core/user/services/types";
 import { userBase, baseOptions } from "../userBase";
 import { DomainError } from "@/lib/errors";
 import { omitUndefined } from "@/lib/crud/server";
-import { getServerAuth } from "@/lib/firebase/server";
 import { hasRoleProfile, type UserRoleType } from "@/domains/core/user/constants";
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import { syncBelongsToManyRelations } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
-import { invalidateSessionsForUser } from "@/domains/core/auth/services/server/sessionInvalidation";
 import { resolveUserNameForGuard, withUserNameGuard } from "../helpers/nameAvailability";
-import { planPasswordChange } from "../helpers/passwordChange";
 import { assertSelfUpdateAllowed, selfUpdateSchema } from "../helpers/selfUpdate";
 import { userFacingValidationMessage } from "../helpers/validationMessage";
 import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
@@ -23,13 +20,9 @@ import { userConfig } from "@/domains/user/config";
 /** 節目 attributesChanged が知らせる属性 */
 const LIFECYCLE_ATTRIBUTES = ["name", "email", "phoneNumber", "role"] as const satisfies readonly UserLifecycleAttribute[];
 
-async function updateFirebasePassword(uid: string, password: string): Promise<void> {
-  const auth = getServerAuth();
-  try {
-    await auth.updateUser(uid, { password });
-  } catch {
-    throw new DomainError("パスワードの更新に失敗しました", { status: 500 });
-  }
+/** 値が来ているか(未指定・null・空文字は来ていない扱い) */
+function hasValue(value: unknown): boolean {
+  return typeof value === "string" ? value.trim().length > 0 : value != null;
 }
 
 type UpdateSchema = typeof UserUpdateByAdminSchema | ReturnType<typeof selfUpdateSchema>;
@@ -59,11 +52,15 @@ async function applyUpdate(
     throw new DomainError("更新データが不正です", { status: 400 });
   }
 
-  const { newPassword, profileData, user_tag_ids, ...restRawData } = rawData;
+  const { profileData, user_tag_ids, ...restRawData } = rawData;
 
   // 状態は状態の履歴と節目 statusChanged を書くサービスだけが書く(スキーマに無いので、黙って捨てずに断る)
   if ("status" in restRawData && restRawData.status !== undefined) {
     throw new DomainError("ステータスはこの更新では変更できません(ステータス変更の操作を使ってください)", { status: 400 });
+  }
+  // パスワードは auth の setAccountPassword(POST /api/admin/user/[userId]/password)だけが書く(黙って捨てずに断る)
+  if (hasValue(rawData.newPassword) || hasValue(rawData.localPassword)) {
+    throw new DomainError("パスワードはこの更新では変更できません(パスワード設定の操作を使ってください)", { status: 400 });
   }
 
   const current = await userBase.get(id);
@@ -73,20 +70,7 @@ async function applyUpdate(
 
   guard?.(current);
 
-  // newPassword (プロバイダー非依存の「パスワード設定」契約) を保存先へ振り分ける。
-  // local → localPassword としてスキーマ入力にマージ (hash 変換はスキーマが担当)
-  // email → Firebase Auth へ同期
-  // パスワード経路の無いプロバイダーに newPassword が来た場合はここで 400 (無言成功禁止)
-  const passwordPlan = planPasswordChange({
-    providerType: current.providerType,
-    newPassword,
-  });
-  const schemaInput =
-    passwordPlan.localPassword !== undefined
-      ? { ...restRawData, localPassword: passwordPlan.localPassword }
-      : restRawData;
-
-  const result = await schema.safeParseAsync(schemaInput);
+  const result = await schema.safeParseAsync(restRawData);
 
   if (!result.success) {
     // 値は出さない(パスワードなどが入り得る)
@@ -102,27 +86,12 @@ async function applyUpdate(
 
   // phoneNumber は管理者更新時のみスキーマに含まれる
   const parsedData = result.data as Record<string, unknown>;
-  const { localPassword, ...rest } = result.data;
+  const rest = result.data;
   const phoneNumber = parsedData.phoneNumber as string | null | undefined;
 
   // メール・電話番号の提供元への同期は auth の userLifecycle の項目(attributesChanged、下の節目の TX の中)が行う。
   // 提供元の誤り(409 / 500)はそこで投げられ、行の更新ごと戻る
-  const shouldSyncFirebasePassword = passwordPlan.firebasePassword !== undefined;
-
-  if (passwordPlan.firebasePassword !== undefined) {
-    await updateFirebasePassword(current.providerUid, passwordPlan.firebasePassword);
-  }
-
   const updatePayload = omitUndefined(rest) as Partial<User>;
-
-  if (current.providerType === "local" && localPassword !== undefined) {
-    updatePayload.localPassword = localPassword;
-    // ローカル認証ユーザーのパスワード変更時はロックアウト関連カウンタを同時リセット。
-    // (管理者によるパスワード再発行で即時再ログイン可能にするため)
-    updatePayload.failedLoginCount = 0;
-    updatePayload.lockedUntil = null;
-    updatePayload.lastFailedLoginAt = null;
-  }
 
   // 電話番号変更時に phoneVerifiedAt も更新
   if (phoneNumber !== undefined && phoneNumber !== current.phoneNumber) {
@@ -149,21 +118,6 @@ async function applyUpdate(
           }
           return updated;
         });
-
-  // パスワード変更が発生した場合は全セッションを失効させる (既存 JWT 無効化 + Firebase revoke)。
-  // local: localPassword (DB側) が更新された場合。
-  // Firebase 系: shouldSyncFirebasePassword が true で Firebase 側パスワードが更新された場合。
-  const passwordChanged =
-    (current.providerType === "local" && localPassword !== undefined) ||
-    shouldSyncFirebasePassword;
-
-  if (passwordChanged) {
-    await invalidateSessionsForUser({
-      userId: id,
-      providerUid: current.providerUid,
-      reason: "password_change",
-    });
-  }
 
   // プロフィールデータの更新
   const effectiveRole = (updatePayload.role ?? current.role) as UserRoleType;
