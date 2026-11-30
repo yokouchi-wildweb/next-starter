@@ -25,7 +25,9 @@ using:
 - menu_own: edit your own mypage item in place, no override | new action kind → /order
 - wallet_gate: a file importing wallet parts checks useGate().enabled("wallet")
 - cleanup_tx: handlers write only via the passed tx | unsure → required | optional writes in tx.transaction
+- lifecycle_items: a userLifecycle item writes derived rows / same-DB data in the tx stage with the passed tx | external effects → enqueueOutbox(tx, …) only | afterCommit = loseable work only (cache tags, marks, metrics) | items stay light (bulk ops call per user), heavy work → outbox
+- lifecycle_tx: a writer that runs userLifecycle inside its own tx opens the outermost tx with withUserLifecycleTransaction (else runUserLifecycle throws) | never run afterCommit work inside the tx
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 editing:
 - no_silent_password: newPassword with no password route → 400, never success
-read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createFromProvider → src/domains/core/user/API.md API | mypage, cleanup → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals
+read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createFromProvider → src/domains/core/user/API.md API | mypage, cleanup, lifecycle → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals

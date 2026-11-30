@@ -29,6 +29,17 @@ export const extensionPoints = {
     type: { from: "@/domains/core/user/types", name: "ReservedUserNameProvider" },
     side: "server",
   },
+  // 利用者の節目(D30・D31): <ドメイン>/plugs/userLifecycle/<名前>.ts の export const item(0 個以上)。
+  // 節目 created・statusChanged・attributesChanged・cleanup・hardDeleting ごとに tx の段と afterCommit の段。
+  // 常に読む(退会・期限の削除など常設の道から走る): 門番を掛けず、項目の enabled で閉じる。走らせ手 services/server/lifecycle/
+  userLifecycle: {
+    change: "add",
+    plugs: true,
+    export: "item",
+    type: { from: "@/domains/core/user/types", name: "UserLifecycleItem" },
+    side: "server",
+    alwaysOn: true,
+  },
   // 退会・ソフトデリートの後片付け: <ドメイン>/plugs/userCleanupHandlers/<名前>.ts の export const handler
   userCleanupHandlers: {
     change: "add",

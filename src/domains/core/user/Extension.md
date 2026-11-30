@@ -74,6 +74,31 @@ export const override: MypageMenuItemOverride = { order: 90, title: "サイン�
 - 上書きの型は `MypageMenuItemOverride`（注釈 `: MypageMenuItemOverride` でも `satisfies` でもよい）。リンクの項目に `pendingTitle` を重ねても無視される
 - 回帰: `pnpm test src/domains/core/user`（`mypageMenu/buildMypageMenu.test.ts`・上流の 4 枚の `mypageMenu/upstreamMenu.test.ts`・上書きの重ね方の型の `mypageMenu/overrideSpread.test.ts`）
 
+### 利用者の節目(拡張点 userLifecycle)
+
+- 項目 = `<ドメイン>/plugs/userLifecycle/<名前>.ts` の `export const item: UserLifecycleItem`(型は `@/domains/core/user/types`)、置いたら `pnpm generate extensions`。0 個以上
+- 節目: `created`(作られた後)・`statusChanged`(状態の遷移の後 = `recordStatusTransition` と同じ単位。`from`・`to`・`trigger`)・`attributesChanged`(名前・メール・電話・ロールの変更の後。`changed`)・`cleanup`(退会・ソフトデリートの後片付け)・`hardDeleting`(物理削除の直前、FK の cascade の前)。どの出来事にも `userId`・`isDemo`・`via`(作った道 signup / demo / seed / admin / identity)
+- 節目ごとに段は 2 つ
+  - `tx(event, tx)`: 同じ TX の中。派生の行・同じ DB の付帯データを渡された tx で書く。外部への副作用(メール・提供元の API)は `enqueueOutbox(tx, …)` に積むだけ(core/outbox)
+  - `afterCommit(event)`: 一番外のコミットの後、tx なし。失ってよい物だけ(キャッシュのタグ・印・計測)。失敗は記録して続ける。ロールバックなら走らない
+- `required`(既定 true): tx の段で投げると TX ごと戻る。`required: false` は項目ごとに savepoint で包み、失敗はその項目の書き込みだけ戻して記録し続ける
+- `enabled?()`: 閉じたドメインの項目は false を返す(受け口は門番を掛けずに読む = `alwaysOn`)
+- 順: tx の段の required → tx の段の任意 → afterCommit。同じ段の中は一覧の並び(`<ドメイン>/<名前>`)。項目どうしの順に頼らない
+- 一括の操作(一括の状態の変更など)も 1 人ずつ節目を呼ぶ: 項目は軽く、重い処理は送り箱へ
+- 呼び手(user の書き手): `runUserLifecycle(milestone, event, tx?)`(`services/server/lifecycle`)。tx を渡すなら一番外の TX を `withUserLifecycleTransaction(tx?, fn)` で開く(afterCommit は一番外のコミットを待つ。範囲の外の tx は投げる)。tx を渡さなければ走らせ手が自分で節目の TX を開く
+
+```typescript
+// src/domains/<domain>/plugs/userLifecycle/<name>.ts
+import type { UserLifecycleItem } from "@/domains/core/user/types";
+
+export const item: UserLifecycleItem = {
+  enabled: () => gate.enabled("<feature>"),
+  cleanup: {
+    tx: async ({ userId }, tx) => { /* userId に紐づく行を tx で後始末 */ },
+  },
+};
+```
+
 ### 退会時のクリーンアップハンドラ(拡張点 userCleanupHandlers)
 
 1. 対象ドメインの `services/server/` に `UserCleanupHandler` 型 `(userId: string, tx: DbTransaction) => Promise<void>` の関数を作る
