@@ -1,0 +1,173 @@
+// src/lib/line/loginMethod/createLineLoginMethod.test.ts
+//
+// LINE ログインの項目の検査(LINE には出ない)。手元の HTTP サーバー(127.0.0.1)が ES256 の公開鍵の一覧(JWKS)とトークンの窓口を出し、
+// 項目の窓口をそこへ向ける(ID トークンの検証は本物の src/lib/oidcVerify を通る)。
+// - 認可の URL: client_id・redirect_uri・state・nonce・scope・PKCE の S256
+// - 確かめる: 交換に code・code_verifier・秘密を送る / 身元(sub・email・name・認証時刻 = auth_time、無ければ iat)
+// - 断る: aud・nonce・iss の違い、交換の 400、id_token の無い応答 = AuthCredentialRejectedError / 交換の 500 はそのまま
+// - 設定: チャネルの ID か秘密が無ければ isConfigured が false
+// 実行: pnpm test src/lib/line/loginMethod/createLineLoginMethod.test.ts
+import { after, before, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from "jose";
+
+import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
+
+import { createLineLoginMethod, LINE_LOGIN_ISSUER, type LineLoginEndpoints } from "./createLineLoginMethod";
+
+const CHANNEL_ID = "1234567890";
+const CHANNEL_SECRET = "secret-1";
+
+let server: Server;
+let endpoints: LineLoginEndpoints;
+let privateKey: KeyLike;
+let jwks: { keys: unknown[] };
+
+/** トークンの窓口の次の応答と、受けた要求の本文 */
+const tokenEndpoint = {
+  status: 200,
+  body: {} as Record<string, unknown>,
+  received: null as URLSearchParams | null,
+};
+
+const now = () => Math.floor(Date.now() / 1000);
+
+async function idToken(overrides: Record<string, unknown> = {}): Promise<string> {
+  const claims: Record<string, unknown> = {
+    iss: LINE_LOGIN_ISSUER,
+    sub: "U1234",
+    aud: CHANNEL_ID,
+    iat: now() - 5,
+    exp: now() + 600,
+    nonce: "nonce-1",
+    name: "はなこ",
+    email: "hanako@example.com",
+    ...overrides,
+  };
+  for (const key of Object.keys(claims)) if (claims[key] === undefined) delete claims[key];
+  return new SignJWT(claims).setProtectedHeader({ alg: "ES256", kid: "k1" }).sign(privateKey);
+}
+
+before(async () => {
+  const pair = await generateKeyPair("ES256");
+  privateKey = pair.privateKey;
+  jwks = { keys: [{ ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "ES256", use: "sig" }] };
+
+  server = createServer((req, res) => {
+    if (req.url === "/certs") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(jwks));
+      return;
+    }
+    if (req.url === "/token" && req.method === "POST") {
+      let raw = "";
+      req.on("data", (chunk) => (raw += chunk));
+      req.on("end", () => {
+        tokenEndpoint.received = new URLSearchParams(raw);
+        res.writeHead(tokenEndpoint.status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(tokenEndpoint.body));
+      });
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  endpoints = { authorize: `${base}/authorize`, token: `${base}/token`, jwks: `${base}/certs` };
+});
+
+after(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+beforeEach(() => {
+  tokenEndpoint.status = 200;
+  tokenEndpoint.body = {};
+  tokenEndpoint.received = null;
+});
+
+const methodOf = (channel: { id?: string; secret?: string } = { id: CHANNEL_ID, secret: CHANNEL_SECRET }) =>
+  createLineLoginMethod({ channel: { channelId: () => channel.id, channelSecret: () => channel.secret }, endpoints });
+
+const verifyInput = { code: "code-1", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/methods/line/callback", codeVerifier: "verifier-1" };
+
+const rejected = (error: unknown) => error instanceof AuthCredentialRejectedError;
+
+test("認可の URL: client_id・redirect_uri・state・nonce・scope・PKCE の S256", async () => {
+  const method = methodOf();
+  assert.equal(method.issuer, "https://access.line.me");
+  assert.equal(method.label, "LINE");
+  assert.equal(method.defaultDisplayName, "LINEユーザー");
+  const url = new URL(await method.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1"));
+  assert.equal(`${url.origin}${url.pathname}`, endpoints.authorize);
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    response_type: "code",
+    client_id: CHANNEL_ID,
+    redirect_uri: verifyInput.redirectUri,
+    state: "state-1",
+    scope: "openid profile email",
+    nonce: "nonce-1",
+    code_challenge: "challenge-1",
+    code_challenge_method: "S256",
+  });
+});
+
+test("確かめる: code・code_verifier・秘密で交換し、ID トークンを JWKS で検証して身元を返す(認証時刻は auth_time)", async () => {
+  tokenEndpoint.body = { access_token: "a", id_token: await idToken({ auth_time: now() - 30 }) };
+  const identity = await methodOf().verify(verifyInput);
+  assert.deepEqual(Object.fromEntries(tokenEndpoint.received ?? []), {
+    grant_type: "authorization_code",
+    code: "code-1",
+    redirect_uri: verifyInput.redirectUri,
+    client_id: CHANNEL_ID,
+    client_secret: CHANNEL_SECRET,
+    code_verifier: "verifier-1",
+  });
+  assert.equal(identity.issuer, LINE_LOGIN_ISSUER);
+  assert.equal(identity.subject, "U1234");
+  assert.equal(identity.email, "hanako@example.com");
+  assert.equal(identity.emailVerified, false);
+  assert.equal(identity.displayName, "はなこ");
+  assert.ok(identity.authTime !== null && identity.authTime <= now() - 29);
+});
+
+test("確かめる: auth_time が無ければ iat、name・email が無ければ null", async () => {
+  const iat = now() - 7;
+  tokenEndpoint.body = { id_token: await idToken({ iat, name: undefined, email: undefined }) };
+  const identity = await methodOf().verify(verifyInput);
+  assert.equal(identity.authTime, iat);
+  assert.equal(identity.displayName, null);
+  assert.equal(identity.email, null);
+});
+
+test("断る: aud・nonce・iss の違いは AuthCredentialRejectedError", async () => {
+  for (const overrides of [{ aud: "other-channel" }, { nonce: "other-nonce" }, { iss: "https://other.example" }]) {
+    tokenEndpoint.body = { id_token: await idToken(overrides) };
+    await assert.rejects(methodOf().verify(verifyInput), rejected, JSON.stringify(overrides));
+  }
+});
+
+test("断る: 交換の 400・id_token の無い応答は AuthCredentialRejectedError、500 はそのまま", async () => {
+  tokenEndpoint.status = 400;
+  tokenEndpoint.body = { error: "invalid_grant" };
+  await assert.rejects(methodOf().verify(verifyInput), rejected);
+
+  tokenEndpoint.status = 200;
+  tokenEndpoint.body = { access_token: "a" };
+  await assert.rejects(methodOf().verify(verifyInput), rejected);
+
+  tokenEndpoint.status = 500;
+  tokenEndpoint.body = {};
+  await assert.rejects(methodOf().verify(verifyInput), (error: unknown) => !rejected(error) && /500/.test(String(error)));
+});
+
+test("設定: チャネルの ID か秘密が無ければ isConfigured が false", () => {
+  assert.equal(methodOf().isConfigured?.(), true);
+  assert.equal(methodOf({ id: CHANNEL_ID }).isConfigured?.(), false);
+  assert.equal(methodOf({ secret: CHANNEL_SECRET }).isConfigured?.(), false);
+  assert.equal(methodOf({ id: "", secret: CHANNEL_SECRET }).isConfigured?.(), false);
+});

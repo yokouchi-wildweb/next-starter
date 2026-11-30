@@ -72,7 +72,7 @@ import { loginMethodRegistry } from "@/wiring/authBackend";
 
 const method = loginMethodRegistry.find("google"); // 名前 = 項目のファイル名。無ければ null(呼び手が 404 などに)
 const url = await method.start.authorizationUrl(state, nonce, redirectUri, codeChallenge); // 送り出すのは呼び手
-const identity = await method.verify({ code, nonce, redirectUri, codeVerifier }); // { issuer, subject, email, emailVerified, authTime }
+const identity = await method.verify({ code, nonce, redirectUri, codeVerifier }); // { issuer, subject, email, emailVerified, displayName, authTime }
 const buttons = loginMethodRegistry.list().map(({ name, label }) => ({ name, label })); // 画面へは loader で名前と表示名だけ
 ```
 
@@ -149,9 +149,11 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - 項目 `LoginMethodItem`(`<lib>/plugs/loginMethods/<名前>.ts` の `export const method`、型は `./points`)
   - `issuer`: 身元の発行者の字面(提供元のトークンの iss そのまま、D4)。項目どうしで重ならない(重なれば結び目が作る時に投げる)
   - `label`: ボタンなどに出す名前
+  - `defaultDisplayName?`: 提供元が表示名を返さない時の利用者の既定の名前(省略 = 呼び手の既定)
+  - `isConfigured?()`: 鍵・秘密の値が揃っているか。false の項目は読み手の `list` / `find` に出ない(開始・戻りは 404、画面にボタンが出ない)。省略 = いつも true
   - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`code_challenge_method=S256` と一緒に載せる
-  - `verify({ code, nonce, redirectUri, codeVerifier })`(`codeVerifier` = start の codeChallenge の元、コードの交換に載せる。PKCE を受けない提供元なら使わない) → `LoginMethodIdentity` = `{ issuer, subject, email, emailVerified, authTime }`(通らなければ `AuthCredentialRejectedError`)
-- 読み手 `LoginMethodRegistry` = `{ list(), find(name) }`、返す項目 `LoginMethod` = 項目 + `name`(ファイル名)
+  - `verify({ code, nonce, redirectUri, codeVerifier })`(`codeVerifier` = start の codeChallenge の元、コードの交換に載せる。PKCE を受けない提供元なら使わない) → `LoginMethodIdentity` = `{ issuer, subject, email, emailVerified, displayName, authTime }`(通らなければ `AuthCredentialRejectedError`)
+- 読み手 `LoginMethodRegistry` = `{ list(), find(name) }`(設定の揃わない項目は出さない)、返す項目 `LoginMethod` = 項目 + `name`(ファイル名)
 - 結び目の作り手 `wireLoginMethods({ loginMethods })`(入口 `.`)。生成物 `src/wiring/authBackend.ts` が門番で絞った一覧を渡し `loginMethodRegistry` を出す
 
 ### 共通
@@ -189,4 +191,5 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 ## Verification
 
 - `pnpm test src/lib/authBackend/contract.test.ts`(サーバーの点の契約を local(記憶の store)と firebase(偽の Admin Auth)に流す)
+- `pnpm test src/lib/authBackend/loginMethods/registry.test.ts`(外部ログインの読み手: 名前・並び・設定の揃わない項目を出さない・issuer の重なり)
 - `pnpm test src/lib/authBackend/clientContract.test.ts`(画面の側の点の契約を local(記憶のアプリのセッション)と firebase(偽の SDK の口)に流す)

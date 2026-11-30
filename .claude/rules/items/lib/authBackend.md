@@ -28,6 +28,7 @@ editing:
 - no_domains: the lib imports no @/domains and no @/config (district-no-domains)
 - unsupported_throws: an operation or credential kind an item does not provide throws AuthOperationUnsupportedError and is left out of its declaration.provides
 - login_methods_in_libs: a loginMethods item lives only in a lib's plugs, holds no DB access and returns the verified identity only | binding, user creation and sessions stay in the auth domain | issuer = the provider token's iss as is, unique across items
+- login_methods_configured: an item whose keys or secrets are missing answers isConfigured() false (the registry hides it: 404, no button) | it never throws at import or list
 - hashing: password hashes only through @/lib/passwordHash
 - client_items_light: a client item never loads a browser SDK at import (the startup status reads it through ./server) | isConfigured without the SDK, the SDK by a lazy import inside the operations
 - client_entry: ./client never reaches node, firebase-admin or a server module

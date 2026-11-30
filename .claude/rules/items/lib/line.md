@@ -1,19 +1,20 @@
 ---
 paths:
   - "src/lib/line/**"
+  - "src/config/lib/line.config.ts"
 ---
 # lib/line
-what: LINE integration for signed-in users: OAuth linking (the LINE userId is stored in user_line_profiles), Messaging API push / reply / multicast / broadcast, webhook parsing and signature check | entry @/lib/line, domain domains/core/userLineProfile
-use: userLineProfile
-change: none → /order <direct parent> | values = env LINE_LOGIN_*, LINE_MESSAGING_*, LIFF_ID
+what: LINE integration: OAuth linking for signed-in users (the LINE userId is stored in user_line_profiles), the LINE sign-in item of loginMethods (plugs/loginMethods/line.ts), Messaging API push / reply / multicast / broadcast, webhook parsing and signature check | entry @/lib/line, domain domains/core/userLineProfile
+use: userLineProfile (linking, webhook) | the sign-in item: always listed while its channel is configured
+change: counterpart = src/config/lib/line.config.ts (login channel) | other values = env LINE_LOGIN_*, LINE_MESSAGING_*, LIFF_ID
 rules:
 using:
-- link_not_login: LINE links an account to a signed-in user; it is never the sign-in provider (Firebase Auth stays)
+- link_vs_login: the /api/auth/line/* routes only link LINE to a signed-in user | signing in with LINE goes only through the loginMethods item line (/api/auth/methods/line/*), never a fork's own sign-in route
 - no_profile_image: never store the LINE profile image (no URL, no file)
-- state_helpers: a fork's own LINE login flow calls issueOAuthState / verifyOAuthState, never copies the nonce / state code | another flow uses another cookieName | the caller deletes the cookie after the check | on failure ignore the redirect target and go to "/"
+- state_helpers: a fork's own LINE OAuth flow (a linking variant; sign-in is the item line) calls issueOAuthState / verifyOAuthState, never copies the nonce / state code | another flow uses another cookieName | the caller deletes the cookie after the check | on failure ignore the redirect target and go to "/"
 - retry_key_stable: a resend reuses lineRetryKey(<a value stable across resends, e.g. the delivery id>) within 24 hours
 - webhook_handler_items: per-event work goes to <domain>/plugs/userLineProfileWebhookHandlers/<name>.ts (pnpm generate extensions) | the webhook route is never edited
 editing:
-- verify_api: id_token is verified by LINE's Verify API, never decoded locally
+- verify_api: the link flow verifies id_token with LINE's Verify API | the sign-in item verifies it over LINE's JWKS with src/lib/oidcVerify (nonce checked) | never decode a token without verifying it
 - signed_webhook: the webhook checks x-line-signature (HMAC-SHA256) before any handler
 read: setup, link button, unlink, push, webhook, flex → Usage | routes, service, library exports, state helpers → API | security, notes → Internals

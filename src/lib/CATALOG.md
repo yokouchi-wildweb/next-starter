@@ -49,7 +49,7 @@
 - src/lib/isClient — クライアントで描画できる状態か(ハイドレーション後に true)を返す useIsClient
 - src/lib/jwt — JWT の署名・検証・Cookie 抽出の薄いラッパ
 - src/lib/libPackage — lib の package.json(入口 exports・読む lib の一覧 libs・棚 peers・sideEffects)の唯一の読み手と形の検査(lint entry/only-entries・単体用 tsconfig・閉じたかの検査が読む)
-- src/lib/line — LINE 連携(Push 通知・Bot 応答・LIFF・Webhook 検証)
+- src/lib/line — LINE 連携(Push 通知・Bot 応答・LIFF・Webhook 検証)と LINE ログインの loginMethods の項目(plugs/loginMethods/line.ts)
 - src/lib/mail — メール送信(Resend / SendGrid)と React Email テンプレート
 - src/lib/mediaInputSuite — メディア入力(メタデータ取得 → プレビュー → Storage アップロード)。閉じた lib: 入口 "." だけ、棚 components を peers に
 - src/lib/mediaProbe — Storage 上のメディアをサーバーで解析しストリーム構成を返す(エンジン差し替え可)。閉じた lib: 入口 "."(結果の型・形の判定)・"./server"(probeMedia・エンジンの登録)
