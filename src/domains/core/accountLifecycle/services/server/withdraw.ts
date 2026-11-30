@@ -5,7 +5,6 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { DomainError } from "@/lib/errors";
-import { userBase } from "@/domains/core/user/services/server/userBase";
 
 export type WithdrawResult = {
   user: User;
@@ -21,7 +20,7 @@ export type WithdrawResult = {
  * actor は AsyncLocalStorage 経由で routeFactory から自動注入される。
  */
 export async function withdraw(userId: string): Promise<WithdrawResult> {
-  const user = await userBase.get(userId);
+  const user = await userService.get(userId);
 
   if (!user) {
     throw new DomainError("ユーザーが見つかりません", { status: 404 });
