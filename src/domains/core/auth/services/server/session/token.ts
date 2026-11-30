@@ -3,7 +3,7 @@
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
 import type { SessionCarried, SessionUser, TokenPayload } from "@/domains/core/auth/entities/session";
-import { SessionUserSchema, TokenPayloadSchema, UNKNOWN_CARRIED, carriedFromPayload } from "@/domains/core/auth/entities/session";
+import { SessionUserSchema, TokenPayloadSchema, carriedFromPayload } from "@/domains/core/auth/entities/session";
 import { issueSessionCookie } from "@/domains/core/auth/services/server/session/issueSessionCookie";
 import { findUserById } from "@/domains/core/user/services/server/finders/findUserById";
 import {
@@ -182,28 +182,29 @@ export async function resolveSessionUserFromTokenOnly(
 }
 
 /**
- * SessionUser から新しいトークンを発行し、レスポンス用の Cookie ストアへ書き込む。
+ * セッションを出し直す(ローリングの再発行・状態の変更の後。D13)。新しいトークンの Cookie をレスポンス用の Cookie ストアへ書く。
  *
- * user は必ず DB の現在値 (resolveSessionUser / DB 行) から組み立てること。
- * 旧トークンのクレームをそのまま渡すと、強制失効 (sessions_invalidated_at) を
- * すり抜けた新トークンを発行してしまう。
- * デモユーザーは短いセッション時間 (demo の設定 session.maxAgeSeconds、sessionToken の demoSessionMaxAgeSeconds) を維持する。
+ * - DB の値: user は必ず DB の現在値(resolveSessionUser / Factory の ctx.user / DB 行)。旧トークンのクレームをそのまま渡すと、
+ *   強制失効 (sessions_invalidated_at) をすり抜けた新トークンを発行してしまう
+ * - 運ぶ値: carried は検証した旧トークンの値をそのまま写す(getSessionCarried)。強さ不明は強さ不明のまま、時刻・手段を作らない
+ * - 変わるのは発行時刻(iat)と期限だけ。デモユーザーは短いセッション時間 (demo の設定 session.maxAgeSeconds) を維持する
  */
-export async function refreshSessionCookie(
+export async function refreshSession(
   cookiesStore: ResponseCookies,
-  user: SessionUser,
+  { user, carried }: { user: SessionUser; carried: SessionCarried },
 ): Promise<{ expiresAt: Date }> {
-  // SessionUser からトークンを署名する(isDemo ならデモの短い時間)。establishSession と同じ部品。
-  // 運ぶ値は今は強さ不明で出し直す(古いトークンの値を写すのは T21 の refreshSession)
-  const { token, expiresAt, maxAge } = await issueSessionToken({
-    id: user.userId,
-    role: user.role,
-    status: user.status,
-    isDemo: user.isDemo,
-    providerType: user.providerType,
-    providerUid: user.providerUid,
-    name: user.name ?? null,
-  }, UNKNOWN_CARRIED);
+  const { token, expiresAt, maxAge } = await issueSessionToken(
+    {
+      id: user.userId,
+      role: user.role,
+      status: user.status,
+      isDemo: user.isDemo,
+      providerType: user.providerType,
+      providerUid: user.providerUid,
+      name: user.name ?? null,
+    },
+    carried,
+  );
 
   issueSessionCookie({
     cookies: cookiesStore,

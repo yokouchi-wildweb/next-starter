@@ -8,7 +8,7 @@
 // - assertSessionStatus: 状態の分岐(上流の既定)。security_locked・pending・withdrawn は 403、inactive は復帰の印
 //   (退会者 withdrawn は 403 = 上流の既定。再登録は仮登録 → 本登録の道。さらに拒否を足すのは fork の呼び手)
 // - issueSessionToken: DB の現在値の利用者から SessionUser を組み立て、トークンを署名する(既定の maxAge は isDemo で
-//   デモの短い時間 / 通常)。上流の 5 か所(firebaseSession・localLogin・demoLogin・registration・refreshSessionCookie)もこれを使う
+//   デモの短い時間 / 通常)。上流の 5 か所(firebaseSession・localLogin・demoLogin・registration・refreshSession)もこれを使う
 // 詳細: src/domains/core/auth/README.md「セッション」
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";

@@ -7,11 +7,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import type { SessionUser } from "@/domains/core/auth/entities/session";
+import { UNKNOWN_CARRIED, type SessionUser } from "@/domains/core/auth/entities/session";
 import { parseSessionCookie } from "@/lib/jwt";
 
 import { clearSessionCookie } from "./clearSessionCookie";
-import { refreshSessionCookie } from "./token";
+import { getSessionCarried } from "./getSessionUser";
+import { refreshSession } from "./token";
 
 function unauthorized(message: string): NextResponse {
   const response = NextResponse.json({ message }, { status: 401 });
@@ -25,6 +26,7 @@ function unauthorized(message: string): NextResponse {
  * @param user ルートの Factory が解いた利用者。JWT 検証 + DB 照合（ユーザー存在・sessions_invalidated_at による
  *   強制失効）を通った DB の現在値。旧トークンのクレームで再署名すると失効済みトークンを新しい有効トークンへ
  *   洗浄できてしまうため、必ずこの解決結果から再発行する。status は問わない（ルートは全 status を通す宣言）
+ *   運ぶ値（認証した時刻・手段・身元）は同じ 1 回の引きで検証した旧トークンの値をそのまま写す（getSessionCarried）
  */
 export async function refreshSessionResponse(user: SessionUser | null): Promise<NextResponse> {
   if (!user) {
@@ -35,7 +37,9 @@ export async function refreshSessionResponse(user: SessionUser | null): Promise<
   // レスポンス本文に新トークンの expiresAt を含めるため、先に Cookie を書いた
   // ヘッダーを作ってから本文付きレスポンスへ引き継ぐ。
   const cookieCarrier = new NextResponse(null);
-  const { expiresAt } = await refreshSessionCookie(cookieCarrier.cookies, user);
+  // user があれば同じ引きの carried もある(無いのは別々に引いた時だけ: 作らずに強さ不明)
+  const carried = (await getSessionCarried()) ?? UNKNOWN_CARRIED;
+  const { expiresAt } = await refreshSession(cookieCarrier.cookies, { user, carried });
 
   return NextResponse.json(
     {
