@@ -267,7 +267,7 @@ completePurchase() で milestone_results を jsonb に保存
 - **エラー分離**: 個別マイルストーンの evaluate/onAchieved でエラーが発生しても、他のマイルストーンの評価は継続する。tx がある場合は PostgreSQL の SAVEPOINT で分離されるため、DB エラーがトランザクション全体を汚染しない
 - **トランザクション**: `completePurchase` から呼ばれる場合は既存の tx が渡される。マイルストーンの記録と購入処理が同一トランザクションで実行される。evaluate にも tx が渡されるため、トランザクション内の最新状態を参照可能。tx を渡さない呼び出しでも記録と `onAchieved` は 1 件ごとの `db.transaction` の中で、`onAchieved` の `params.tx` にそれが渡る(`params.tx` で書いた付与は記録と一緒に確定する)。メールなど DB の外の副作用は戻らない(札 milestone_grant_tx)
 - **パフォーマンス**: 登録マイルストーンが0件の場合、`evaluateMilestones` は即座に空配列を返す（オーバーヘッドなし）
-- **user_id に FK なし**: ユーザー削除後も達成記録は保持される
+- **user_id に FK なし**: 退会・ソフトデリートの後も達成記録は保持される。物理削除では本人の行を消す(user の点 userLifecycle の節目 hardDeleting の項目 `plugs/userLifecycle/milestones.ts`、同じ TX。機能 milestone が閉なら走らない)
 
 ## Verification
 

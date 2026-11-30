@@ -13,6 +13,7 @@
 - エンティティ: `user_daily_activities`（DAU 計測）と `analytics_daily_rollups`（日次事前集計）のみ。下流で必要に応じて追加
 - データ所有: 原則なし（wallet_histories, purchase_requests 等を参照のみ）。例外は上記2テーブル
   - `user_daily_activities`: **本ドメインが所有する一次記録（source of truth）**。イベント発生時の ingest（useDauTracker → POST /api/activity/dau）でのみ生まれ、他テーブルから再計算**できない**
+    - 利用者の物理削除で本人の行も消える: user の点 userLifecycle の節目 hardDeleting の項目 `plugs/userLifecycle/dailyActivities.ts`(同じ TX、`deleteDailyActivitiesOfUser`。users への FK が無く cascade では消えないため)。機能 analytics が閉なら走らない
   - `analytics_daily_rollups`: ソーステーブルから再計算可能な**派生キャッシュ**（真実のソースではない）
 
 ### 組み込みAPI一覧
