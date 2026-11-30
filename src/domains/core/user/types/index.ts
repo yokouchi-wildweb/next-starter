@@ -33,6 +33,17 @@ export type ReservedUserNameProvider = {
   ): Promise<string[]>;
 };
 
+// 利用者の節目の受け口 userLifecycle の型(./lifecycle.ts)
+export type {
+  UserLifecycleAttribute,
+  UserLifecycleEventBase,
+  UserLifecycleEvents,
+  UserLifecycleItem,
+  UserLifecycleMilestone,
+  UserLifecycleStage,
+  UserLifecycleVia,
+} from "./lifecycle";
+
 // プロフィールフィールド関連の型（userProfile からの再エクスポート）
 export {
   CORE_PROFILE_FIELD_TAGS,
