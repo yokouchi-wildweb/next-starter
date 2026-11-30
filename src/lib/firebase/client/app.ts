@@ -12,18 +12,11 @@ import {
 
 import { firebaseConfig } from "../config";
 import { FirebaseNotConfiguredError } from "../errors";
-import { firebaseClientOptions, isClientConfigComplete } from "./options";
+import { isFirebaseClientConfigured } from "./configured";
+import { firebaseClientOptions } from "./options";
 
-/**
- * クライアント側 Firebase が設定済み（API key と projectId が非空）かどうか。
- *
- * `pnpm ops setup env` 直後は NEXT_PUBLIC_FIREBASE_* が全て空で、その状態でも dev サーバーが
- * 起動しトップページが表示できることを手順書で約束している。root layout に常時マウントされる
- * 経路（useFirebaseAuthSync / analytics）はこの判定で Firebase への接触をスキップする。
- *
- * 値は上書き src/config/lib/firebase.config.ts の NEXT_PUBLIC_* から(ビルド時に埋め込まれる)。
- */
-export const isFirebaseClientConfigured = (): boolean => isClientConfigComplete(firebaseConfig);
+// 「設定済み」の判定は純粋な ./configured(入口 "." も同じ物を出す)
+export { isFirebaseClientConfigured };
 
 // Initialize Firebase (client side)
 // initializeApp は設定が空でも throw しない（遅延評価）。
