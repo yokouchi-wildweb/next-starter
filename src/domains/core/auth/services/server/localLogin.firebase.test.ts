@@ -52,7 +52,6 @@ mock.module("@/lib/passwordHash/server", { namedExports: { verifyPassword: async
 mock.module("@/domains/core/auditLog/services/server", { namedExports: { auditLogger: { record: async () => {} } } });
 mock.module("@/domains/core/messaging/services/server", { namedExports: { messagingService: { sendMessage: async () => ({ deliveries: [] }) } } });
 mock.module("./loginAudit", { namedExports: { recordLoginFailure: async () => {} } });
-mock.module("./sessionInvalidation", { namedExports: { invalidateSessionsForUser: async () => {} } });
 mock.module("./session/sessionToken", {
   namedExports: {
     issueSessionToken: async (user: { id: string }) => ({

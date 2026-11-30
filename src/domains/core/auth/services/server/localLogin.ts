@@ -9,7 +9,6 @@ import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messa
 import { messagingService } from "@/domains/core/messaging/services/server";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { recordLoginFailure } from "./loginAudit";
-import { invalidateSessionsForUser } from "./sessionInvalidation";
 import { DomainError } from "@/lib/errors";
 import { getServerAuth, isFirebaseServerConfigured } from "@/lib/firebase/server";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
@@ -130,13 +129,8 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
     await recordLoginFailure({ user, email, reason: "wrong_password" });
     const outcome = await userService.recordFailedLogin(user);
     if (outcome.kind === "permanent_locked") {
-      // 永続ロック発動時は既存全セッションも即時失効させる。
-      // (status=security_locked への遷移と同時に発火、A5 の責務)
-      await invalidateSessionsForUser({
-        userId: user.id,
-        providerUid: user.providerUid,
-        reason: "status_lock",
-      });
+      // 既存全セッションの即時失効は security_locked への遷移の節目 statusChanged で auth の項目
+      // (plugs/userLifecycle/sessionInvalidation.ts)が行う(recordFailedLogin の遷移の TX とコミットの後)。
       // 永続ロック通知メールを fire-and-forget で送信。
       // メール送信失敗で認証フローを止めない (失敗は warn ログのみ)。
       // 宛先は利用者(メールの経路が users.email を引く)。記録が利用者に結び付く
