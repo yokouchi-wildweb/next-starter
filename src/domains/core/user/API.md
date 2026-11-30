@@ -126,7 +126,7 @@ const { user, isNewUser, isRejoin } = await userService.createIdentityUser({
   email,                    // 提供元のアカウントを作った時のメール（外部の身元は省略 = null）
   displayName,              // プロバイダーの表示名（名前の規則を通す）
   ip,                       // signupIp とログインの記録 signup（省略可）
-  role,                     // 省略 = REGISTRATION_DEFAULT_ROLE（assertRoleEnabled）
+  role,                     // 必須（既定のロールは auth の createWithIdentity が決める。assertRoleEnabled）
   tx,                       // 呼び手の tx（省略 = 自分で 1 つ開く）
 });
 ```

@@ -3,6 +3,7 @@
 // 身元の公開の口(auth.identityServices)と発行元の読み替えの検査(DB・提供元なし。user の書き手と口 auth は偽物)。
 // - issuerReading: local / Firebase の iss / LINE の iss / 知らない発行元(500)、作るときの 1 つの provider_type(Firebase・local は断る)
 // - findByIdentity: 並びで引き、秘匿カラムを null にする / listByIssuer: providerType in の絞りとページ
+// - user の受け口 userProviderAccount の auth の項目: 作る(409 の写し)・消す・復元のパスワード(local は何もしない、失敗は 500)
 // - createWithIdentity: identity → 読み替えた provider_type で書き手へ / account → 口でアカウントを作り email の行、
 //   同じメールは 409、行の作成が失敗したら作ったアカウントを消して元の誤りを返す
 // 実行: pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts
@@ -60,6 +61,10 @@ before(async () => {
         },
         deleteAccount: async (accountId: string) => {
           calls.push(`deleteAccount:${accountId}`);
+        },
+        updateAccount: async (accountId: string, input: { password?: string }) => {
+          calls.push(`updateAccount:${accountId}:${input.password}`);
+          if (state.createError) throw state.createError;
         },
       }) as unknown as import("@/lib/authBackend/server").AuthOperations,
   });
@@ -140,4 +145,17 @@ test("createWithIdentity account: 同じメールは 409、ほかの提供元の
   state.insertError = new Error("insert failed");
   await assert.rejects(m.createWithIdentity({ account: { email: "a@example.com", password: "pw" }, displayName: null }), /insert failed/);
   assert.deepEqual(calls, ["createAccount:a@example.com", "createIdentityUser:email:acc-1", "deleteAccount:acc-1"]);
+});
+
+test("userProviderAccount の auth の項目: 作る・消す・復元のパスワード(local は何もしない、失敗は 500)", async () => {
+  const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
+  assert.deepEqual(await item.create({ email: "a@example.com", password: "pw" }), { providerType: "email", providerUid: "acc-1" });
+  await item.remove({ providerType: "email", providerUid: "acc-1" });
+  await item.setPassword({ providerType: "local", providerUid: "l-1", password: "pw" });
+  await item.setPassword({ providerType: "email", providerUid: "acc-1", password: "pw2" });
+  assert.deepEqual(calls, ["createAccount:a@example.com", "deleteAccount:acc-1", "updateAccount:acc-1:pw2"]);
+  state.createError = "exists";
+  await assert.rejects(item.create({ email: "a@example.com", password: "pw" }), isStatus(409));
+  state.createError = new Error("down");
+  await assert.rejects(item.setPassword({ providerType: "email", providerUid: "acc-1", password: "pw" }), isStatus(500));
 });

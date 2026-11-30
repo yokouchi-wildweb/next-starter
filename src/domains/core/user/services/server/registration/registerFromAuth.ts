@@ -1,6 +1,5 @@
 // src/domains/core/user/services/server/registration/registerFromAuth.ts
 
-import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
 import type { User } from "@/domains/core/user/entities";
 import type { UserRoleType } from "@/domains/core/user/constants";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
@@ -12,7 +11,8 @@ export type RegisterFromAuthInput = {
   email: string;
   name?: string | null;
   existingUser: User;
-  role?: string;
+  /** 本登録のロール(既定のロールは呼び手の auth が決める: user は auth を読まない) */
+  role: string;
   ip?: string;
 };
 
@@ -33,7 +33,7 @@ export type RegisterFromAuthResult = {
 export async function registerFromAuth(
   input: RegisterFromAuthInput,
 ): Promise<RegisterFromAuthResult> {
-  const { email, name, existingUser, role = REGISTRATION_DEFAULT_ROLE, ip } = input;
+  const { email, name, existingUser, role, ip } = input;
 
   const now = new Date();
 

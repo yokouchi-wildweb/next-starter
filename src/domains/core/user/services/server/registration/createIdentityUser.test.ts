@@ -149,6 +149,7 @@ const input = (extra: Record<string, unknown> = {}) => ({
   providerUid: "U123",
   displayName: "たろう",
   ip: "203.0.113.1",
+  role: "user",
   ...extra,
 });
 
@@ -318,7 +319,7 @@ test("節目の TX の外の tx を渡すと投げる(節目の afterCommit を�
   await assert.rejects(m.createIdentityUser(input({ tx: makeTx("foreign") })), /withUserLifecycleTransaction/);
 });
 
-test("role: 省略 = 既定のロール、無いロールは 400 で何も書かない", async () => {
+test("role: 呼び手(auth)が渡す、無いロールは 400 で何も書かない", async () => {
   await assert.rejects(
     m.createIdentityUser(input({ role: "no-such-role" })),
     (error: unknown) => (error as { status?: number }).status === 400,

@@ -11,8 +11,6 @@ import {
   type UserRoleType,
 } from "@/domains/core/user/constants";
 import { DomainError } from "@/lib/errors";
-import { hasFirebaseErrorCode } from "@/lib/firebase";
-import { getServerAuth } from "@/lib/firebase/server";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
 import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
@@ -20,13 +18,14 @@ import { recordStatusTransition } from "@/domains/core/user/services/server/stat
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import type { CreateDemoUserInput } from "../../../types";
 import { userBase } from "../../userBase";
+import { providerAccountItem } from "./providerAccount";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
 
 /**
  * デモユーザーを登録する。
  * - adminカテゴリ: ローカル認証（providerType: "local"）
- * - userカテゴリ: Firebase メール認証（providerType: "email"）
+ * - userカテゴリ: 提供元のメールとパスワードのアカウント(受け口 userProviderAccount、上流は auth。Firebase の時 providerType "email")
  */
 export async function createDemoUser(data: CreateDemoUserInput): Promise<User> {
   if (!data.email) {
@@ -97,7 +96,7 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
     throw new DomainError("パスワードは8文字以上で入力してください");
   }
 
-  // ソフトデリート済みユーザーを検索（Firebase Authチェック前に実行）
+  // ソフトデリート済みユーザーを検索（提供元のアカウントを作る前に実行）
   const softDeletedUser = await findSoftDeletedUser({
     providerType: "email",
     email: data.email,
@@ -114,35 +113,31 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
     });
   }
 
-  const auth = getServerAuth();
-
-  const firebaseUser = await (async () => {
-    try {
-      return await auth.createUser({
-        email: data.email,
-        password: data.localPassword,
-        displayName: data.name || undefined,
-      });
-    } catch (error) {
-      if (hasFirebaseErrorCode(error, "auth/email-already-exists")) {
-        throw new DomainError("同じメールアドレスのユーザーが既に存在します", { status: 409 });
-      }
-      throw error;
-    }
-  })();
-
-  const values = await UserCoreSchema.parseAsync({
-    role: data.role,
-    status: "active",
-    providerType: "email",
-    providerUid: firebaseUser.uid,
-    localPassword: null,
+  // 提供元のアカウントは受け口 userProviderAccount の項目(上流は auth)が作る(同じメールは 409・ほか 500)
+  const providerAccount = providerAccountItem();
+  const account = await providerAccount.create({
     email: data.email,
-    name: data.name,
-    isDemo: true,
+    password: data.localPassword,
+    displayName: data.name || undefined,
   });
 
-  return insertDemoUser(values);
+  try {
+    const values = await UserCoreSchema.parseAsync({
+      role: data.role,
+      status: "active",
+      providerType: account.providerType,
+      providerUid: account.providerUid,
+      localPassword: null,
+      email: data.email,
+      name: data.name,
+      isDemo: true,
+    });
+    return await insertDemoUser(values);
+  } catch (error) {
+    // 行が無いアカウントを提供元に残さない(元の誤りを返す)
+    await providerAccount.remove(account);
+    throw error;
+  }
 }
 
 /** 行・状態の履歴(節目 statusChanged)・節目 created を 1 つの節目の TX で */

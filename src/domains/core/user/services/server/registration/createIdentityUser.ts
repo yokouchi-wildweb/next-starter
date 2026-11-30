@@ -3,7 +3,6 @@
 import { and, eq } from "drizzle-orm";
 
 import { userConfig } from "@/domains/user/config";
-import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import type { UserRoleType } from "@/domains/core/user/constants";
 import type { User } from "@/domains/core/user/entities";
@@ -39,8 +38,8 @@ export type CreateIdentityUserInput = {
   displayName: string | null | undefined;
   /** 新規・再登録のときの signupIp とログインの記録 signup に使う */
   ip?: string;
-  /** 省略 = REGISTRATION_DEFAULT_ROLE。有効なロールであること (assertRoleEnabled) */
-  role?: string;
+  /** 有効なロールであること (assertRoleEnabled)。既定のロールは呼び手の auth が決める (createWithIdentity: REGISTRATION_DEFAULT_ROLE。user は auth を読まない) */
+  role: string;
   /** 呼び手の tx。渡せばその中で行い一緒に確定・巻き戻しする。省略 = 自分で 1 つ開く */
   tx?: DbTransaction;
 };
@@ -77,7 +76,7 @@ export type CreateIdentityUserResult = {
 export async function createIdentityUser(
   input: CreateIdentityUserInput,
 ): Promise<CreateIdentityUserResult> {
-  const role = input.role ?? REGISTRATION_DEFAULT_ROLE;
+  const { role } = input;
   assertRoleEnabled(role);
 
   const run = async (tx: DbTransaction) => {

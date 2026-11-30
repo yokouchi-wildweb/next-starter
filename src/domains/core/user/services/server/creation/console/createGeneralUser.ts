@@ -5,8 +5,6 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
-import { hasFirebaseErrorCode } from "@/lib/firebase";
-import { getServerAuth } from "@/lib/firebase/server";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
 import {
   assertUserNameAvailable,
@@ -15,6 +13,7 @@ import {
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userBase } from "../../userBase";
+import { providerAccountItem } from "./providerAccount";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
 import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
@@ -47,11 +46,11 @@ export async function createGeneralUser(data: CreateGeneralUserInput): Promise<U
   const role = data.role ?? "user";
   assertRoleEnabled(role);
 
-  // Firebase Auth ユーザー作成前に表示名の重複を先行チェックする
-  // (作成後に失敗すると孤児の Firebase アカウントが残るため。原子性は insert 時のガードで担保)
+  // 提供元のアカウントを作る前に表示名の重複を先行チェックする
+  // (原子性は insert 時のガードで担保。insert が失敗したら作ったアカウントは消す)
   await assertUserNameAvailable(data.name);
 
-  // ソフトデリート済みユーザーを検索（Firebase Auth チェック前に実行）
+  // ソフトデリート済みユーザーを検索（提供元のアカウントを作る前に実行）
   const softDeletedUser = await findSoftDeletedUser({
     providerType: "email",
     email: data.email,
@@ -66,67 +65,65 @@ export async function createGeneralUser(data: CreateGeneralUserInput): Promise<U
     });
   }
 
-  const auth = getServerAuth();
-
-  const firebaseUser = await (async () => {
-    try {
-      return await auth.createUser({
-        email: data.email,
-        password: data.localPassword,
-        displayName: data.name || undefined,
-      });
-    } catch (error) {
-      if (hasFirebaseErrorCode(error, "auth/email-already-exists")) {
-        throw new DomainError("同じメールアドレスのユーザーが既に存在します", { status: 409 });
-      }
-      throw error;
-    }
-  })();
-
-  const values = await UserCoreSchema.parseAsync({
-    role,
-    status: "active",
-    providerType: "email",
-    providerUid: firebaseUser.uid,
-    localPassword: null,
+  // 提供元のアカウントは受け口 userProviderAccount の項目(上流は auth)が作る(同じメールは 409・ほか 500)
+  const providerAccount = providerAccountItem();
+  const account = await providerAccount.create({
     email: data.email,
-    name: data.name,
+    password: data.localPassword,
+    displayName: data.name || undefined,
   });
 
   // 行・状態の履歴(節目 statusChanged)・節目 created・監査を 1 つの節目の TX で
-  const user = await withUserLifecycleTransaction(undefined, async (tx) => {
-    const [created] = await withUserNameGuard({ name: values.name, tx }, (guardTx) =>
-      (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
-    );
-    userBase.invalidateRequestMemo();
-
-    await recordStatusTransition({
-      userId: created.id,
-      fromStatus: null,
-      toStatus: "active",
-      trigger: "admin_create",
-      tx,
+  const insert = async () => {
+    const values = await UserCoreSchema.parseAsync({
+      role,
+      status: "active",
+      providerType: account.providerType,
+      providerUid: account.providerUid,
+      localPassword: null,
+      email: data.email,
+      name: data.name,
     });
-    await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
+    return withUserLifecycleTransaction(undefined, async (tx) => {
+      const [created] = await withUserNameGuard({ name: values.name, tx }, (guardTx) =>
+        (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
+      );
+      userBase.invalidateRequestMemo();
 
-    await auditLogger.record({
-      targetType: "user",
-      targetId: created.id,
-      subjectUserId: created.id,
-      action: "user.created_by_admin",
-      before: null,
-      after: {
-        role: created.role,
-        status: created.status,
-        email: created.email,
-        name: created.name,
-        providerType: created.providerType,
-      },
-      tx,
+      await recordStatusTransition({
+        userId: created.id,
+        fromStatus: null,
+        toStatus: "active",
+        trigger: "admin_create",
+        tx,
+      });
+      await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
+
+      await auditLogger.record({
+        targetType: "user",
+        targetId: created.id,
+        subjectUserId: created.id,
+        action: "user.created_by_admin",
+        before: null,
+        after: {
+          role: created.role,
+          status: created.status,
+          email: created.email,
+          name: created.name,
+          providerType: created.providerType,
+        },
+        tx,
+      });
+
+      return created;
     });
+  };
 
-    return created;
-  });
-
-  return user;
+  try {
+    return await insert();
+  } catch (error) {
+    // 行が無いアカウントを提供元に残さない(元の誤りを返す)
+    await providerAccount.remove(account);
+    throw error;
+  }
 }
