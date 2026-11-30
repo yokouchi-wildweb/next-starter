@@ -2,10 +2,9 @@
 //
 // Firebase ID トークンの検証が失効を確かめることの検査（Firebase 不要）。
 // 1. src の verifyIdToken 呼び出しはすべて checkRevoked=true を渡す（呼び出しが増えても漏れない。
-//    auth のサービスは口 auth を通すので、呼び出しは lib/authBackend の firebase の操作と verifyPhoneOtp に残る）
+//    auth のサービスも verifyPhoneOtp も口 auth を通すので、呼び出しは lib/authBackend の firebase の操作だけに残る）
 // 2. 失効したトークンは既存の 401 の経路で拒否される
-//    - preRegister: 口 auth(差し替え口の偽物)が AuthCredentialRejectedError を投げる
-//    - verifyPhoneOtp: Admin SDK(偽物)が auth/id-token-revoked を投げる
+//    - preRegister・verifyPhoneOtp: 口 auth(差し替え口の偽物)が AuthCredentialRejectedError を投げる
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -92,10 +91,11 @@ test("preRegister は口 auth で idToken を検証し、失効したトーク�
   assert.deepEqual(calls, []);
 });
 
-test("verifyPhoneOtp は checkRevoked=true で検証し、失効したトークンを 401 で拒否する", async () => {
+test("verifyPhoneOtp は口 auth で idToken を検証し、失効したトークンを 401 で拒否する", async () => {
   revoked = true;
   await assertRejected401(() => verifyPhoneOtp(phoneInput));
-  assert.deepEqual(calls, [["token", true]]);
+  assert.deepEqual(portCalls, [{ kind: "idToken", token: "token" }]);
+  assert.deepEqual(calls, []);
 });
 
 /** src 以下の .ts / .tsx（テストを除く）を集める */
@@ -125,6 +125,6 @@ test("src の Firebase Admin の verifyIdToken 呼び出しはすべて checkRev
       if (!/,\s*true\s*$/.test(match[1])) missing.push(where);
     }
   }
-  assert.ok(found.length >= 2, `呼び出しが見つからない（検査の正規表現が古い可能性）: ${found.join(", ")}`);
+  assert.ok(found.length >= 1, `呼び出しが見つからない（検査の正規表現が古い可能性）: ${found.join(", ")}`);
   assert.deepEqual(missing, []);
 });
