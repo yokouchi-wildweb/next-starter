@@ -7,9 +7,15 @@ import { Section } from "@/components/Layout/Section";
 import { Stack } from "@/components/Layout/Stack";
 import { SecTitle } from "@/components/TextBlocks/SecTitle";
 import { Para } from "@/components/TextBlocks/Para";
-import { EarlyRegistrationSendForm, ThirdPartySignupOptions } from "@/domains/core/auth/components/Signup";
+import { EarlyRegistrationSendForm, LoginEntries } from "@/domains/core/auth/components/Signup";
+import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
 
-export function EntrySignupSection() {
+export type EntrySignupSectionProps = {
+  /** 外部のログインの入口(loader が listLoginEntries で作る) */
+  loginEntries: readonly LoginEntry[];
+};
+
+export function EntrySignupSection({ loginEntries }: EntrySignupSectionProps) {
   // 事前登録完了後のリダイレクト先
   // 必要に応じて専用の完了ページを作成可能
   const emailSentUrl = "/signup/email-sent";
@@ -23,7 +29,7 @@ export function EntrySignupSection() {
 
         <Stack gap="lg">
           <EarlyRegistrationSendForm urlAfterEmailSent={emailSentUrl} />
-          <ThirdPartySignupOptions />
+          <LoginEntries entries={loginEntries} />
 
           <Para size="xs" tone="muted" align="center" className="my-0">
             <Link href="/terms" className="text-primary hover:underline">利用規約</Link>

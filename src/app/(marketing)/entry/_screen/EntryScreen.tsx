@@ -3,7 +3,7 @@
 // 差し替えるときは同じルートの _components/ に自分の Screen を作り page.tsx を向ける
 // (部品の import は ../_screen/CampaignSection 等に直すか、自分の部品に置き換える)。手順: src/lib/screens/README.md
 //
-// loader は access の評価だけ(public)。CampaignSection は fork がキャンペーン情報に置き換える前提のプレースホルダー。
+// loader は外部のログインの入口を返す(public)。CampaignSection は fork がキャンペーン情報に置き換える前提のプレースホルダー。
 
 import { Main } from "@/components/Layout/Main";
 import { PageTitle } from "@/components/TextBlocks/PageTitle";
@@ -16,11 +16,11 @@ import { loadEntryScreen } from "./loader";
 
 export const { Screen: EntryScreen, generateMetadata } = createScreen({
   load: loadEntryScreen,
-  render: () => (
+  render: ({ loginEntries }) => (
     <Main containerType="contentShell" padding={{ base: "sm", sm: "md" }}>
       <PageTitle srOnly>事前登録</PageTitle>
       <CampaignSection />
-      <EntrySignupSection />
+      <EntrySignupSection loginEntries={loginEntries} />
     </Main>
   ),
 });

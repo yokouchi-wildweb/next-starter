@@ -127,6 +127,13 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | `UserLoginEmailForm`(部品、入口 `@/domains/core/auth/components/UserLogin`) | `redirectTo?: string`(ログインの後の移り先、既定 `"/"`) | メールとパスワードの欄・パスワードを忘れた人へのリンク・誤りの文・送信ボタンを描く |
 
 - `UserLoginEmailForm` は入力の状態・送信(二重の送信を止める)・休会中の利用者の `/reactivate` への移動・失敗の文「ログインが失敗しました」を自分で持つ。既定の `UserLogin` もこれを描く
+| 部品 | props | 描く物 |
+| --- | --- | --- |
+| `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム・入口の一覧・新規登録へのリンク |
+| `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`redirectTo?`(小窓でログインした後の戻り先) | 「または」の区切りと入口ごとのボタン(項目 = 開始の route へのリンク、Firebase = `oauthFlow` に従い `/signup/oauth` か小窓)。入口が無ければ何も描かない |
+| `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・linked_account・withdrawn)。無ければ何も描かない |
+
+- `Signup`(セクションコンテナ)も `loginEntries: LoginEntry[]` を必須で受ける(`/signup` の loader が作る。`/entry` の `EntrySignupSection` も同じ)
 - 並べ方を変える Screen は部品を並べ、見た目ごと作り直すなら hook を呼んで自分の form を描く
 
 #### OAuth の登録・ログイン(`/signup/oauth`)

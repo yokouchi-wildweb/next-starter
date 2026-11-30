@@ -15,11 +15,11 @@ import { loadLoginScreen } from "./loader";
 
 export const { Screen: LoginScreen, generateMetadata } = createScreen({
   load: loadLoginScreen,
-  render: ({ redirectTo }) => (
+  render: ({ redirectTo, loginEntries, loginError }) => (
     <UserPage containerType="narrowStack">
       <Flex direction="column" justify="center" align="center" gap="lg">
         <UserPageTitle>ログイン</UserPageTitle>
-        <UserLogin redirectTo={redirectTo} />
+        <UserLogin redirectTo={redirectTo} loginEntries={loginEntries} loginError={loginError} />
       </Flex>
     </UserPage>
   ),
