@@ -1,21 +1,18 @@
 // src/domains/auth/services/server/firebaseSession.ts
 
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { PreRegistrationSchema } from "@/domains/core/auth/entities/schema";
 import type { SessionUser } from "@/domains/core/auth/entities/session";
-import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { userService } from "@/domains/core/user/services/server/userService";
-import { getPublicColumns } from "@/lib/crud/server";
-import { db } from "@/lib/drizzle";
 import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 
 import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
-import { assertAuthenticatedAfterInvalidation } from "./session/invalidationBoundary";
-import { assertSessionStatus, carriedOfVerifiedCredential, issueSessionToken } from "./session/sessionToken";
+import { bindVerifiedIdentity } from "./identity";
+import { issueBoundSessionToken } from "./session/establishSession";
+import { assertSessionStatus } from "./session/sessionToken";
 
 export type FirebaseSessionInput = z.infer<typeof FirebaseSessionSchema>;
 
@@ -73,20 +70,15 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   }
 
   // プロバイダー種別と UID をもとに既存ユーザーを検索する。
-  const [user] = await db
-    .select(getPublicColumns(UserTable))
-    .from(UserTable)
-    .where(and(eq(UserTable.providerType, providerType), eq(UserTable.providerUid, providerUid)))
-    .limit(1);
+  // 確かめた身元を利用者に結ぶ(プロバイダー種別と UID で引き、全セッション失効の境目より前に認証した Firebase のセッションからは
+  // 401 = 新しいセッションを出さない。Firebase の取り消しが失敗していても止める。./identity/bindVerifiedIdentity.ts)
+  const identity = await bindVerifiedIdentity(verified, { providerType });
 
   // 登録済みユーザーが存在しない場合は 404 を返す。
-  if (!user) {
+  if (!identity) {
     throw new DomainError("ユーザー情報が見つかりません", { status: 404 });
   }
-
-  // 全セッション失効の境目より前に認証した Firebase のセッションからは、新しいセッションを出さない
-  // (Firebase の取り消しが失敗していても止める。./session/invalidationBoundary.ts)
-  assertAuthenticatedAfterInvalidation({ auth_time: verified.authTime ?? undefined }, user);
+  const { user } = identity;
 
   // 状態の分岐(security_locked・pending・withdrawn は 403。inactive は復帰フラグを立ててセッション発行、
   // suspended・banned はセッション発行後に /restricted へ誘導)。establishSession と同じ部品
@@ -96,8 +88,8 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   await userService.updateLastAuthenticated(user.id, { ip });
 
   // セッションで扱うユーザー情報を組み立ててトークンを署名する(通常の maxAge)
-  // 運ぶ値 = 照合した ID トークンの時刻・手段(sign_in_provider)・身元(iss と uid)
-  const { sessionUser, token, expiresAt, maxAge } = await issueSessionToken(user, carriedOfVerifiedCredential(verified), {
+  // 運ぶ値 = 照合した ID トークンの時刻・手段(sign_in_provider)・身元(iss と uid)。結んだ身元から(identity が持つ)
+  const { sessionUser, token, expiresAt, maxAge } = await issueBoundSessionToken(identity, {
     maxAge: SESSION_DEFAULT_MAX_AGE_SECONDS,
   });
 

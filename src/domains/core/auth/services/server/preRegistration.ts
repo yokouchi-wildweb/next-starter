@@ -5,12 +5,12 @@ import type { z } from "zod";
 import { USER_REGISTERED_STATUSES } from "@/domains/core/user/constants";
 import { PreRegistrationSchema } from "@/domains/core/auth/entities/schema";
 import type { User } from "@/domains/core/user/entities";
-import { userService } from "@/domains/core/user/services/server/userService";
 import { preRegisterFromAuth } from "@/domains/core/user/services/server/registration";
 import { DomainError } from "@/lib/errors";
 import type { VerifiedCredential } from "@/lib/authBackend/server";
 
 import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
+import { bindVerifiedIdentity } from "./identity";
 
 export type PreRegistrationInput = z.infer<typeof PreRegistrationSchema>;
 
@@ -58,7 +58,9 @@ export async function preRegister(input: unknown): Promise<PreRegistrationResult
     throw new DomainError("メールアドレスが一致しません", { status: 400 });
   }
 
-  const existingUser = await userService.findByProvider(providerType, providerUid);
+  // 確かめた身元を利用者に結ぶ(居なければ null = 新しく仮登録)。居れば全セッション失効の境目より前の認証を 401 で拒む
+  // (セッションは出さないが、ほかの道と同じ比べ。./identity/bindVerifiedIdentity.ts)
+  const existingUser = (await bindVerifiedIdentity(decoded, { providerType }))?.user ?? null;
 
   if (existingUser && USER_REGISTERED_STATUSES.includes(existingUser.status)) {
     throw new DomainError("このアカウントはすでに登録済みです", { status: 409 });

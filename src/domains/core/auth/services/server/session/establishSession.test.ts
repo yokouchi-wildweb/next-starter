@@ -36,10 +36,12 @@ mock.module("@/lib/jwt", {
 
 let m: typeof import("./establishSession");
 let identity: typeof import("../identity");
+let tok: typeof import("./sessionToken");
 let demoMaxAge: number;
 before(async () => {
   m = await import("./establishSession");
   identity = await import("../identity");
+  tok = await import("./sessionToken");
   demoMaxAge = (await import("@/domains/core/demo/config")).demoConfig.session.maxAgeSeconds;
 });
 
@@ -90,7 +92,7 @@ test("状態の分岐: security_locked・pending・withdrawn は 403、inactive 
 });
 
 test("issueSessionToken: クレームは DB の値、maxAge の既定は isDemo で決まり、明示すればその値", async () => {
-  const normal = await m.issueSessionToken(user("active"), carried);
+  const normal = await tok.issueSessionToken(user("active"), carried);
   assert.equal(normal.maxAge, 1000);
   assert.equal(normal.sessionUser.userId, user("active").id);
   assert.deepEqual(signed[0]?.claims, {
@@ -106,23 +108,23 @@ test("issueSessionToken: クレームは DB の値、maxAge の既定は isDemo 
   });
   assert.deepEqual(normal.carried, carried);
   // 強さ不明・身元の無い道(デモ)は新しいクレームを書かない
-  await m.issueSessionToken(user("active", true), unknown);
+  await tok.issueSessionToken(user("active", true), unknown);
   assert.equal("auth_time" in (signed[1]?.claims ?? {}) || "amr" in (signed[1]?.claims ?? {}) || "idn" in (signed[1]?.claims ?? {}), false);
   // デモの短い時間はデモのログインの機能 demoLogin が開のときだけ(上流の既定は閉、D115)。閉なら通常の長さ
   const { overrideSwitches } = await import("@/featureGate/ruleList");
   const restore = overrideSwitches({ demoLogin: true });
   try {
-    assert.equal((await m.issueSessionToken(user("active", true), unknown)).maxAge, demoMaxAge);
+    assert.equal((await tok.issueSessionToken(user("active", true), unknown)).maxAge, demoMaxAge);
   } finally {
     restore();
   }
   const closed = overrideSwitches({ demoLogin: false });
   try {
-    assert.equal((await m.issueSessionToken(user("active", true), unknown)).maxAge, 1000);
+    assert.equal((await tok.issueSessionToken(user("active", true), unknown)).maxAge, 1000);
   } finally {
     closed();
   }
-  assert.equal((await m.issueSessionToken(user("active", true), unknown, { maxAge: 1000 })).maxAge, 1000);
+  assert.equal((await tok.issueSessionToken(user("active", true), unknown, { maxAge: 1000 })).maxAge, 1000);
 });
 
 /** 作り手を通した利用者(デモと同じシステムの信頼の作り手で。照合の資格から結ぶ道は identity の検査) */

@@ -78,7 +78,7 @@ const identity = await bindVerifiedIdentity(verified, { providerType: "email" })
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 }); // 居ない時の扱いは呼び手(404・400・作る)
 ```
 
-- 利用者を引く(今は providerType + 照合した accountId)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は秘匿カラムなし、carried は照合の資格の時刻・手段・身元)
+- 利用者を引く(今は providerType + 照合した accountId)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は秘匿カラム localPassword を null にした行 = createCrudService の戻り値と同じ形、carried は照合の資格の時刻・手段・身元)
 - 状態の分岐はしない(登録の流れは pending の利用者を結ぶ)。セッションの分岐は `establishSession` の `assertSessionStatus`
 - 本登録は結ぶのを 2 回: 本登録の前(pending の利用者・境目の比べ)と `registerFromAuth` の後(セッション用)。利用者を差し替える道具は無い
 - 身元の証しの無い道(デモ)は `trustSystemIdentity(user, { reason: "demo" })`(`trust: "system"`、運ぶ値は強さ不明 = idn なし)。足すときは `SystemTrustReason` に名前と理由を足す
@@ -198,7 +198,7 @@ return response;
 - 順番: ① 状態の分岐 `assertSessionStatus`(`security_locked` / `pending` / `withdrawn` は 403、`inactive` は `requiresReactivation: true`、`suspended` / `banned` はセッションを出して画面が `/restricted` へ)→ ② `userService.updateLastAuthenticated`(最終ログイン・`metadata.loginHistory`・`user_login_events`・ロックアウトの数の解除)→ ③ `issueSessionToken(user, carried, options?)`(`SessionUser` を組み立てて、運ぶ値のクレームと一緒に署名。既定の maxAge は `isDemo` でデモの短い時間 / 通常)→ ④ `issueSessionCookie`
 - 拒否(403)なら何も書かない(最終ログインも Cookie も)。Cookie は分岐を通った後でしか出ないので迂回できない
 - 退会者(`withdrawn`)は 403 = 上流の既定(戻るには仮登録 → 本登録の再登録の道)
-- 上流のログイン 5 か所(`firebaseSession`・`localLogin`・`demoLogin`・`registration`・`refreshSession`)も部品 `assertSessionStatus` / `issueSessionToken` を使う(route が Cookie を書く形のため、route と service の戻り値は変えていない)。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物
+- 上流のログイン(`firebaseSession`・`registration`・`localLogin`)は `bindVerifiedIdentity` で結んだ身元から、デモ(`demoLogin`)は `trustSystemIdentity` から、`issueBoundSessionToken(identity, { maxAge? })`(route が Cookie を書く形のため、route と service の戻り値は変えていない)。仮登録(`preRegister`、メールのリンクの道も)もセッションは出さないが `bindVerifiedIdentity` を通る(居る行の失効の境目より前の認証は 401)。署名の部品 `issueSessionToken` を呼ぶのは `establishSession.ts` と出し直しの `refreshSession` だけ。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物
 - メール / OAuth のログイン(`createFirebaseSession`)も最終ログインの更新は `updateLastAuthenticated`(`user_login_events` に行が残り、成功でパスワードのロックアウトの数が消える)
 
 ### 宣伝の同意

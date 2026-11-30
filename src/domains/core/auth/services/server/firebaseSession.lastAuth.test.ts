@@ -11,12 +11,11 @@ import assert from "node:assert/strict";
 const calls: string[] = [];
 let currentUser: Record<string, unknown> | null = null;
 
-// db.select(...).from(...).where(...).limit(1) → [currentUser]
-const chain = { from: () => chain, where: () => chain, limit: async () => (currentUser ? [currentUser] : []) };
-mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: { select: () => chain } } });
+// 利用者は確かめた身元を結ぶ bindVerifiedIdentity が userService.findByProvider で引く → currentUser
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
+      findByProvider: async () => currentUser,
       updateLastAuthenticated: async (userId: string, options?: { ip?: string }) => {
         calls.push(`lastAuth:${userId}:${options?.ip ?? "-"}`);
       },
