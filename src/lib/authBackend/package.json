@@ -1,0 +1,8 @@
+{
+  "exports": {
+    "./server": "./server.ts",
+    "./node": "./node.ts",
+    "./points": "./points.ts"
+  },
+  "libs": ["backends", "errors", "firebase", "passwordHash"]
+}

@@ -1,0 +1,108 @@
+// src/lib/authBackend/adapter.ts
+// 認証の口(選ぶ点 auth)の実装が持つ形と、操作が受け渡す値の型。
+// 口が扱うのは「自社の資格」(メールとパスワード・メールリンク、D22)だけ。外部の提供元でのログインは loginMethods の物で、ここに無い
+
+import type { BackendAdapter } from "@/lib/backends";
+
+/** 提供元の側のアカウント(提供元の id = accountId。今の users.provider_uid に当たる) */
+export type AuthAccount = {
+  accountId: string;
+  email: string | null;
+  phoneNumber: string | null;
+  disabled: boolean;
+};
+
+export type CreateAccountInput = {
+  email: string;
+  password: string;
+  displayName?: string;
+};
+
+/** 渡した欄だけを変える。phoneNumber: null = 電話番号を外す */
+export type UpdateAccountInput = {
+  email?: string;
+  password?: string;
+  displayName?: string;
+  phoneNumber?: string | null;
+  disabled?: boolean;
+};
+
+/**
+ * 照合する資格
+ * - idToken: 画面の側で提供元にログインして得たトークン(Firebase の ID トークン等)。失効・無効化も拒む
+ * - password: メールとパスワード(サーバーで照合する実装だけ)
+ */
+export type AuthCredential =
+  | { kind: "idToken"; token: string }
+  | { kind: "password"; email: string; password: string };
+
+/** 照合できた資格が示す身元。authTime = 提供元でログインした時刻(秒)、分からなければ null */
+export type VerifiedCredential = {
+  accountId: string;
+  email: string | null;
+  phoneNumber: string | null;
+  authTime: number | null;
+};
+
+/** メールに載せるリンクの種類: signIn = メールリンクでのログイン / passwordReset / changeEmail = 新しいアドレスの確認 */
+export type EmailLinkKind = "signIn" | "passwordReset" | "changeEmail";
+
+export type CreateEmailLinkInput = {
+  kind: EmailLinkKind;
+  email: string;
+  /** changeEmail だけ: 新しいアドレス */
+  newEmail?: string;
+  /** リンクを踏んだ後に戻る URL */
+  continueUrl: string;
+};
+
+/** 口の操作。どの実装を選んでも呼び手は同じ操作を呼ぶ */
+export type AuthOperations = {
+  /** 同じメールのアカウントが在れば AuthAccountExistsError */
+  createAccount(input: CreateAccountInput): Promise<{ accountId: string }>;
+  /** 在らなければ AuthAccountNotFoundError。メール・電話のぶつかりは AuthAccountExistsError */
+  updateAccount(accountId: string, input: UpdateAccountInput): Promise<void>;
+  /** 在らなくても成功する(何度呼んでも同じ) */
+  deleteAccount(accountId: string): Promise<void>;
+  /** 在らなければ null */
+  getAccount(accountId: string): Promise<AuthAccount | null>;
+  /** 在らなければ null */
+  findAccountByEmail(email: string): Promise<AuthAccount | null>;
+  /** 通らなければ AuthCredentialRejectedError、実装が扱わない種類は AuthOperationUnsupportedError */
+  verifyCredential(credential: AuthCredential): Promise<VerifiedCredential>;
+  /** 提供元の側のログインを失効させる(提供元のトークンを持たない実装では何もしない)。在らなくても成功する */
+  revokeSessions(accountId: string): Promise<void>;
+  /** リンクの URL を返す(送るのは呼び手)。扱わない実装は AuthOperationUnsupportedError */
+  createEmailLink(input: CreateEmailLinkInput): Promise<string>;
+};
+
+/** 自前(local)の資格の記録。持ち主は呼び手(ドメインの表) */
+export type LocalCredentialRecord = {
+  accountId: string;
+  email: string;
+  /** @/lib/passwordHash の形(salt:key)。未設定 = null */
+  passwordHash: string | null;
+  displayName: string | null;
+  phoneNumber: string | null;
+  disabled: boolean;
+};
+
+/**
+ * 自前の資格の読み書き。呼び手が自分の TX に束ねて渡す(D2: lib は DB を持たない)。
+ * create は accountId を決めて返す。メールのぶつかりは呼び手の表の決まりで AuthAccountExistsError を投げてよい
+ */
+export type LocalCredentialStore = {
+  findByEmail(email: string): Promise<LocalCredentialRecord | null>;
+  findById(accountId: string): Promise<LocalCredentialRecord | null>;
+  create(record: Omit<LocalCredentialRecord, "accountId">): Promise<{ accountId: string }>;
+  update(accountId: string, patch: Partial<Omit<LocalCredentialRecord, "accountId">>): Promise<void>;
+  delete(accountId: string): Promise<void>;
+};
+
+/**
+ * 認証の口の実装(<lib>/plugs/auth/<名前>.ts の export const adapter)。
+ * bind = 呼び手が自前の資格の読み書きを渡して操作を得る、ただ 1 つの道(D2)。自前の資格を読まない実装は store を使わない
+ */
+export type AuthAdapter = BackendAdapter & {
+  bind(store: LocalCredentialStore): AuthOperations;
+};
