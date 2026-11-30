@@ -5,8 +5,12 @@ import {
   type PhoneVerificationInput,
 } from "@/domains/core/phoneVerification/entities/phoneVerification";
 import { updatePhoneVerified } from "@/domains/core/user/services/server/phoneVerification";
+import { userService } from "@/domains/core/user/services/server/userService";
 import { getAuthOperations } from "@/domains/auth/services/server/authPort";
+import { getSessionCarried } from "@/domains/auth/services/server/session/getSessionUser";
 import { DomainError } from "@/lib/errors";
+
+import { isOwnProviderAccount } from "./ownProviderAccount";
 
 export type VerifyPhoneOtpParams = {
   userId: string;
@@ -23,8 +27,9 @@ export type VerifyPhoneOtpResult = {
  *
  * 1. 入力値のバリデーション
  * 2. 認証の口で ID トークンを照合（電話番号認証後に発行されたトークン。失効・無効化も拒む）
- * 3. トークンの電話番号と入力値の一致確認
- * 4. DBへの電話番号保存
+ * 3. 証明がログイン中の利用者自身のアカウントのものか(違えば 403。判定は ownProviderAccount.ts)
+ * 4. トークンの電話番号と入力値の一致確認
+ * 5. DBへの電話番号保存
  */
 export async function verifyPhoneOtp({
   userId,
@@ -46,6 +51,20 @@ export async function verifyPhoneOtp({
   } catch (error) {
     console.error("Failed to verify ID token in verifyPhoneOtp", error);
     throw new DomainError("認証情報の検証に失敗しました", { status: 401 });
+  }
+
+  // 他人のアカウントで確かめた電話番号を自分の番号にさせない(提供元のアカウントがセッションの利用者のものか)
+  const [carried, user] = await Promise.all([getSessionCarried(), userService.get(userId)]);
+  if (
+    !user ||
+    !isOwnProviderAccount({
+      verified,
+      userId,
+      providerUid: user.providerUid,
+      identity: carried?.identity ?? null,
+    })
+  ) {
+    throw new DomainError("この電話番号の認証はログイン中のアカウントのものではありません", { status: 403 });
   }
 
   // 電話番号の認証の後に発行されたトークンなら、照合結果に電話番号が載る
