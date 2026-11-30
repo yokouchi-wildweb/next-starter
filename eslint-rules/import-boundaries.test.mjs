@@ -590,6 +590,41 @@ import { sql } from "drizzle-orm";`, filename: at("src/domains/sample/scripts/mi
   });
 });
 
+test("rule users-single-writer: user の外で UserTable を insert / update / delete に渡すのを止め、読み・user の中・テスト・移行は通す(user.singleWriter)", () => {
+  const outside = at("src/domains/core/auth/services/server/x.ts");
+  ruleTester.run("users-single-writer", plugin.rules["users-single-writer"], {
+    valid: [
+      { code: `import { UserTable } from "@/domains/core/user/entities/drizzle";
+await db.select().from(UserTable).where(eq(UserTable.id, id));`, filename: outside },
+      { code: `import { UserTable } from "@/domains/core/user/entities/drizzle";
+await db.select().from(Orders).innerJoin(UserTable, eq(UserTable.id, Orders.userId));`, filename: outside },
+      { code: `import { UserTable } from "@/domains/core/user/entities/drizzle";
+export const Orders = pgTable("orders", { userId: uuid("user_id").references(() => UserTable.id) });`, filename: outside },
+      { code: `import { UserTable } from "@/domains/core/user/entities/drizzle";
+await tx.update(UserTable).set({ status: "active" });`, filename: at("src/domains/core/user/services/server/x.ts") },
+      { code: `import { UserTable } from "@/domains/core/user/entities/drizzle";
+await db.insert(UserTable).values(row);`, filename: at("src/domains/core/wallet/services/server/x.db.test.ts") },
+      { code: `import { UserTable } from "@/domains/core/user/entities/drizzle";
+await db.update(UserTable).set({ name: "x" });`, filename: at("src/domains/sample/scripts/migrations/001.ts") },
+      { code: `import { OrderTable } from "@/domains/sample/entities/drizzle";
+const UserTable = OrderTable;
+await db.update(UserTable).set({ a: 1 });`, filename: outside },
+      { code: `import type { UserTable } from "@/domains/core/user/entities/drizzle";
+await cache.delete(key);`, filename: outside },
+    ],
+    invalid: [
+      { code: `import { UserTable } from "@/domains/core/user/entities/drizzle";
+await db.update(UserTable).set({ sessionsInvalidatedAt: now });`, filename: outside, errors: [{ messageId: "write", data: { method: "update" } }] },
+      { code: `import { UserTable as Users } from "@/domains/user/entities/drizzle";
+await tx.insert(Users).values(row);`, filename: outside, errors: [{ messageId: "write", data: { method: "insert" } }] },
+      { code: `import * as userTables from "@/domains/core/user/entities/drizzle";
+await db.delete(userTables.UserTable).where(cond);`, filename: at("scripts/operations/x/a.ts"), errors: [{ messageId: "write", data: { method: "delete" } }] },
+      { code: `import { UserTable } from "../../../user/entities/drizzle";
+await db.update(UserTable).set({ status: "banned" });`, filename: at("src/domains/core/accountLifecycle/services/server/x.ts"), errors: [{ messageId: "write" }] },
+    ],
+  });
+});
+
 test("rule seed-reader: ドメインのシード seed.ts を読むのはシードのランナーだけ(静的・動的とも、D52)", () => {
   ruleTester.run("seed-reader", plugin.rules["seed-reader"], {
     valid: [

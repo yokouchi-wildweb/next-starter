@@ -30,6 +30,7 @@ export const REQUIRED_ESLINT_RULES = [
   { rule: "import-boundaries/scripts-no-static-wiring", files: ["scripts/runner/task/run.ts", "src/domains/sample/scripts/tasks/example.ts", ".notices/20990101-000000-example.tool.mjs"], example: true },
   { rule: "import-boundaries/seed-reader", files: ["src/domains/sample/components/x.tsx", "scripts/runner/seed/run.ts"], example: true },
   { rule: "import-boundaries/tools-no-db-write", files: ["scripts/operations/features/set.ts", "src/domains/sample/scripts/tasks/example.ts", "src/domains/sample/seed.ts"], example: true },
+  { rule: "import-boundaries/users-single-writer", files: ["src/domains/core/auth/services/server/sessionInvalidation.ts", "scripts/workflow/dev-admin/run.ts"] },
   {
     rule: "entry/only-entries",
     files: [
