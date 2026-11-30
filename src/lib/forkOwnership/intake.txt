@@ -181,7 +181,6 @@ edit src/domains/core/auth/plugs/pageGuardUser/session.ts  # 差替点 authPageG
 edit src/domains/core/auth/plugs/proxyUser/session.ts  # 差替点 authProxyUser(src/domains/core/auth/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/auth/plugs/routeFactoryUser/session.ts  # 差替点 authRouteFactoryUser(src/domains/core/auth/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/couponIssuerGrant/services/server/programConfig.ts  # 差替点 programConfig(src/domains/core/couponIssuerGrant/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/demo/services/server/onDemoUserCreated.ts  # 差替点 onDemoUserCreated(src/domains/core/demo/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/alert/AlertEmail.tsx  # 差替点 alertEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/alert/AlertInApp.tsx  # 差替点 alertInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/link/LinkEmail.tsx  # 差替点 linkEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
@@ -205,7 +204,6 @@ add src/domains/core/auth/plugs/pageGuardUser/session.replace.{ts,tsx}  # 差替
 add src/domains/core/auth/plugs/proxyUser/session.replace.{ts,tsx}  # 差替点 authProxyUser の丸ごと置き換え
 add src/domains/core/auth/plugs/routeFactoryUser/session.replace.{ts,tsx}  # 差替点 authRouteFactoryUser の丸ごと置き換え
 add src/domains/core/couponIssuerGrant/services/server/programConfig.replace.{ts,tsx}  # 差替点 programConfig の丸ごと置き換え
-add src/domains/core/demo/services/server/onDemoUserCreated.replace.{ts,tsx}  # 差替点 onDemoUserCreated の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/alert/AlertEmail.replace.{ts,tsx}  # 差替点 alertEmail の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/alert/AlertInApp.replace.{ts,tsx}  # 差替点 alertInApp の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/link/LinkEmail.replace.{ts,tsx}  # 差替点 linkEmail の丸ごと置き換え
