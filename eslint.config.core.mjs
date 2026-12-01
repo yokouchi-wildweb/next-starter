@@ -4,12 +4,12 @@
 
 import { fileURLToPath } from "node:url";
 
-import { includeIgnoreFile } from "@eslint/compat";
 import nextConfig from "eslint-config-next";
 
 import auditPlugin from "./eslint-rules/audit-action-naming.mjs";
 import clientServiceBoundaryPlugin from "./eslint-rules/client-service-boundary.mjs";
 import coreUiGuardsPlugin from "./eslint-rules/core-ui-guards.mjs";
+import { gitIgnoreEntries } from "./eslint-rules/git-ignore.mjs";
 import { CORE_UI_GUARDS_ALLOW } from "./eslint-rules/core-ui-guards.allow.mjs";
 import noServerActionPlugin from "./eslint-rules/no-server-action.mjs";
 import deprecatedImportsPlugin from "./eslint-rules/deprecated-imports.mjs";
@@ -54,8 +54,8 @@ const SHELF_S3_MOVED = "checkpoint shelf-s3 で削除済み";
 
 const config = [
   ...nextConfig,
-  // Git が無視する物は lint もしない。取り出し物・生成物の場所を足すたびに除外を書き足さずに済む
-  includeIgnoreFile(fileURLToPath(new URL(".gitignore", import.meta.url)), ".gitignore"),
+  // Git が無視する物は lint もしない。取り出し物・生成物の場所を足すたびに除外を書き足さずに済む(.gitignore の無い木 = pnpm live の送り先では足さない)
+  ...gitIgnoreEntries(fileURLToPath(new URL(".gitignore", import.meta.url))),
   {
     ignores: [
       "src/_stash/**",
