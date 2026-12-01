@@ -4,7 +4,7 @@
 // 上書き <ロール>.profile.override.ts を entities/<ロール>Profile/entity.override.ts へ移し、
 // 古い生成物 entities/profiles/<ロール>/ を読む import を entities/<ロール>Profile/<種類> へ書き換える。
 // - 宣言: label = ロールの表示名 + 「プロフィール」、singular <ロール>_profile、plural <ロール>_profiles、dbEngine Neon、idType uuid、
-//   useCreatedAt / useUpdatedAt true、profile { role, tags }、fields は今のまま(nullable: true → column { notNull: false }、nullable は外す)、
+//   useCreatedAt / useUpdatedAt true、profile { role, tags }、fields は今のまま(nullable: true → column { notNull: false }、nullable は外す。entity.json の項目に無い鍵 = FIELD_KEYS の外は写さず計画に出す)、
 //   searchFields / relations / audit も今のまま
 // - 照らし: 新しい宣言からドメインの生成器が組む表と、今の表(entities/profiles/<ロール>/drizzle.ts)を getTableConfig の事実で比べる。
 //   今の表で NULL を許す列を宣言が NOT NULL に組む時だけ、その項目に column { notNull: false } を足して組み直す(一度も作り直されて
@@ -27,6 +27,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 import { profileRegistrationOf, profileSingularOf, profileTableOf } from "../src/lib/domain/node.mjs";
+import { FIELD_KEYS } from "../src/lib/domain/definition/declaration.mjs";
 import { diffTableFacts, tableFactsOf } from "../scripts/structure/domain-tables/facts.mjs";
 import { makeTempDir, renderExpected } from "../scripts/structure/domain-tables/tables.mjs";
 import { profileOverrideOf } from "../scripts/structure/domain/domain/declarationOf.mjs";
@@ -66,6 +67,24 @@ function fieldOf(field) {
 }
 
 /**
+ * entity.json の項目が持てない鍵(FIELD_KEYS の外、例 maxLength)を外す。古いプロフィールの生成器も読まなかった鍵で、
+ * 写すと pnpm check domain-tables が止める(受信箱の注文 20261130-105331)。外した鍵は計画に出す
+ * @returns {{ field: object, dropped: string[] }}
+ */
+function knownKeysOf(field) {
+  const dropped = Object.keys(field).filter((key) => !FIELD_KEYS.has(key));
+  return { field: Object.fromEntries(Object.entries(field).filter(([key]) => FIELD_KEYS.has(key))), dropped };
+}
+
+/** 宣言の項目に移す時に外す鍵: 項目ごとに「fields[<n>] <名前>: 外した鍵」の行(無ければ空) */
+export function droppedFieldKeysOf(profile) {
+  return (profile.fields ?? []).flatMap((field, index) => {
+    const { dropped } = knownKeysOf(fieldOf(field));
+    return dropped.length > 0 ? [`fields[${index}] ${field.name}: 消した鍵 ${dropped.join(", ")}(entity.json の項目に無く、どの生成器も読まない)`] : [];
+  });
+}
+
+/**
  * <ロール>.profile.json → 登録の entity.json
  * @param {object} profile
  * @param {{ label?: string }} role
@@ -84,7 +103,7 @@ export function declarationOf(profile, role) {
     ...(profile.searchFields !== undefined ? { searchFields: profile.searchFields } : {}),
     ...(profile.relations !== undefined ? { relations: profile.relations } : {}),
     ...(profile.audit !== undefined ? { audit: profile.audit } : {}),
-    fields: (profile.fields ?? []).map(fieldOf),
+    fields: (profile.fields ?? []).map((field) => knownKeysOf(fieldOf(field)).field),
   };
 }
 
@@ -326,6 +345,7 @@ export async function planProfiles(input) {
     removes.push(file, ...(override ? [overrideFile] : []), ...oldFiles);
     converted.set(role, namesToKind(root, oldDir));
     lines.push(`${file} → ${targetDir}/entity.json(照らしの差 0${matched.fixed.length > 0 ? `、今の表に合わせて NULL を許す列: ${matched.fixed.join(", ")}` : ""})`);
+    lines.push(...droppedFieldKeysOf(profile).map((line) => `${file}: ${line}`));
     if (override) lines.push(`${overrideFile} → ${targetDir}/entity.override.ts`);
     lines.push(`${oldDir}/ の生成物 ${oldFiles.length} 本を消す(pnpm forge が ${targetDir}/ に作り直す)`);
   }

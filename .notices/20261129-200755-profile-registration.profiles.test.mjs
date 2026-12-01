@@ -149,6 +149,18 @@ test("上流から来た登録(contributorProfile)を読む import も書き換�
   );
 });
 
+test("項目の知らない鍵(oripa-do の user の maxLength)は写さず、項目ごとに計画に出し、止めない(受信箱の注文 20261130-105331)", async () => {
+  const profile = { ...userProfile, fields: userProfile.fields.map((field) => (field.name === "last_name" ? { ...field, maxLength: 50 } : field)) };
+  const root = makeTree({ [`${P}/profiles/user.profile.json`]: profile, "src/domains/core/user/coreRoles/user.role.json": userRole, ...oldUserFolder });
+  const running = await runningOf(declarationOf(userProfile, userRole), "userProfile");
+  const plan = await planProfiles({ root, repoRoot, tempDir, loadRunning: async () => running });
+  assert.deepEqual(plan.stops, []);
+  const entity = JSON.parse(plan.writes[`${P}/entities/userProfile/entity.json`]);
+  assert.equal(Object.hasOwn(entity.fields[0], "maxLength"), false);
+  assert.equal(entity.fields[0].placeholder, "山田", "知っている鍵はそのまま");
+  assert.ok(plan.lines.some((line) => line.includes("fields[0] last_name: 消した鍵 maxLength")), plan.lines.join("\n"));
+});
+
 test("止める: 知らない鍵・ロールが無い・書く先がある・印の無いファイル・入口の * as・照らしの差。何も書かない", async () => {
   const cases = [
     [{ [`${P}/profiles/user.profile.json`]: { ...userProfile, hasProfile: true } }, /知らない鍵 hasProfile/],
