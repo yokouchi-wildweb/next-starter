@@ -1,6 +1,6 @@
 // scripts/structure/extensions/upstreamItems.test.mts
 // 拡張点へ移した上流の項目が、何も足さない状態で今までどおり動くことの回帰テスト(DB は使わない)。
-// - 退会の後片付け: 必須 → 任意の順、必須の失敗は投げる、任意の失敗は続行、enabled false は走らない。上流の項目の組
+// - 利用者の節目 userLifecycle: 上流の項目の組(動きの検査は src/domains/core/user/services/server/lifecycle/runLifecycleItems.test.ts)
 // - コイン創出のソース: enabled false は外す。上流の項目の組(一覧の順 = ファイル名の順)
 // - 読み込み: 項目と読み手が互いを読み合っても、どの入口から読んでも壊れない(入口ごとに別プロセス)
 // fork でも走る: 動きの検査は全 Tier、上流の項目の組と既定の値の厳密な比較は Tier1 だけ(fork は項目を足し、config を書き換え、スイッチの向きを変え、機能を閉じる)
@@ -20,7 +20,6 @@ import { formatActionLabel } from "@/domains/core/auditLog/auditLogPresenters";
 import { buildCouponAdminSectionTabs } from "@/domains/core/coupon/lib/adminSectionTabs";
 import { activeCoinIssuanceSources } from "@/domains/core/analytics/services/server/coinIssuance/activeSources";
 import type { CoinIssuanceSource } from "@/domains/core/analytics/services/server/coinIssuance/types";
-import { runCleanupItems } from "@/domains/core/user/services/server/cleanup";
 
 import { userLineProfileWebhookHandlers } from "@/domains/core/userLineProfile/extensions/userLineProfileWebhookHandlers";
 import { dispatchWebhookEvents } from "@/domains/core/userLineProfile/services/server/dispatchWebhookEvents";
@@ -46,52 +45,11 @@ import { listOneShotTasks, loadOneShotTask } from "../../runner/task/discover";
 import { itemsOf, planExtensions } from "./extensions.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
-const tx = {} as never;
 const { isTier1 } = readForkIdentity(ROOT);
 /** 上流の既定の値の検査(fork では飛ばす) */
 const tier1Only = { skip: isTier1 ? false : "上流の既定の値の検査(Tier1 だけ)" };
 /** Tier1 は完全一致、fork は上流の項目を含むこと(共有の部品 lib/forkOwnership upstreamItems) */
 const assertUpstreamItems = (actual: readonly string[], upstream: readonly string[]) => assertUpstreamItemsIn(actual, upstream, { repoRoot: ROOT });
-
-test("後片付け: 必須 → 任意の順、無効は走らない、任意の失敗は続行", async () => {
-  const log: string[] = [];
-  const item = (name: string, required: boolean, enabled?: () => boolean, fail = false) => ({
-    required,
-    enabled,
-    run: async () => {
-      log.push(name);
-      if (fail) throw new Error(name);
-    },
-  });
-  const originalError = console.error;
-  console.error = () => {};
-  try {
-    await runCleanupItems(
-      [item("optA", false, undefined, true), item("reqOff", true, () => false), item("req", true), item("optB", false), item("optOff", false, () => false)],
-      "u1",
-      tx,
-    );
-  } finally {
-    console.error = originalError;
-  }
-  assert.deepEqual(log, ["req", "optA", "optB"]);
-});
-
-test("後片付け: 必須の失敗はそのまま投げ、後の項目は走らない(トランザクションのロールバック)", async () => {
-  const log: string[] = [];
-  await assert.rejects(
-    runCleanupItems(
-      [
-        { required: true, run: async () => { throw new Error("boom"); } },
-        { required: false, run: async () => { log.push("opt"); } },
-      ],
-      "u1",
-      tx,
-    ),
-    /boom/,
-  );
-  assert.deepEqual(log, []);
-});
 
 test("コイン創出: enabled false のソースは外し、省略は常に入る", () => {
   const source = (key: string, enabled?: () => boolean) => ({ key, kind: "issuance", enabled, aggregate: async () => ({}) }) as unknown as CoinIssuanceSource;
@@ -102,7 +60,7 @@ test("上流の項目の組: 宣言と受け口がそろい、機能に閉じる
   const plan = planExtensions(ROOT);
   assert.deepEqual(plan.problems, [], plan.problems.join("\n"));
   const names = (owner: string, point: string) => itemsOf(plan, owner, point).map((i: { name: string }) => i.name);
-  assertUpstreamItems(names("src/domains/core/user", "userLifecycle"), ["messagingEndpoints", "messagingPreferences", "purchaseRequest", "wallet"]);
+  assertUpstreamItems(names("src/domains/core/user", "userLifecycle"), ["dailyActivities", "providerAccount", "sessionInvalidation", "messagingEndpoints", "messagingPreferences", "milestones", "purchaseRequest", "counters", "wallet"]);
   assertUpstreamItems(names("src/domains/core/analytics", "analyticsCoinIssuanceSources"), ["purchaseBonusGap", "walletBonusGrant"]);
   assertUpstreamItems(names("src/domains/core/analytics", "analyticsRollupMetrics"), [
     "messagingBounced", "messagingClicked", "messagingComplained", "messagingDelivered", "messagingFailed", "messagingOpened",

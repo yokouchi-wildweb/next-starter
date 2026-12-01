@@ -60,6 +60,14 @@ mock.module("@/domains/core/user/services/server/userService", {
   },
 });
 
+// 資格の要約(auth)は偽物: 本人が変えられるかを test ごとに差し替える
+let selfPasswordChange = true;
+mock.module("@/domains/core/auth/services/server/credentialSummary", {
+  namedExports: {
+    getCredentialSummary: async () => ({ hasPassword: selfPasswordChange, methods: [], selfPasswordChange }),
+  },
+});
+
 let load: typeof import("./loader").loadMyPageAccountPasswordScreen;
 before(async () => {
   ({ loadMyPageAccountPasswordScreen: load } = await import("./loader"));
@@ -69,28 +77,30 @@ beforeEach(() => {
   recordRedirects.length = 0;
   editable.clear();
   editable.add("password");
+  selfPasswordChange = true;
 });
 const run = () => outcome(() => load({} as never));
 
 test("項目 password が一覧に無い → /mypage/account、レコードは取らない", async () => {
   editable.clear();
-  record = { providerType: "email", email: "a@example.test" };
+  record = { id: "u1", email: "a@example.test" };
   assert.deepEqual(await run(), { redirect: "/mypage/account" });
   assert.deepEqual(recordRedirects, []);
 });
 
-test("email 以外の認証 → /mypage/account", async () => {
-  record = { providerType: "google", email: "a@example.test" };
+test("本人が変えられる資格でない(selfPasswordChange 偽) → /mypage/account", async () => {
+  selfPasswordChange = false;
+  record = { id: "u1", email: "a@example.test" };
   assert.deepEqual(await run(), { redirect: "/mypage/account" });
 });
 
 test("メール無し → /mypage/account", async () => {
-  record = { providerType: "email", email: null };
+  record = { id: "u1", email: null };
   assert.deepEqual(await run(), { redirect: "/mypage/account" });
 });
 
-test("email + メール有り → メールを返す。レコードが無いときの行き先は /login", async () => {
-  record = { providerType: "email", email: "a@example.test" };
+test("変えられる資格 + メール有り → メールを返す。レコードが無いときの行き先は /login", async () => {
+  record = { id: "u1", email: "a@example.test" };
   assert.deepEqual(await run(), { value: { email: "a@example.test" } });
   assert.deepEqual(recordRedirects, ["/login"]);
 });

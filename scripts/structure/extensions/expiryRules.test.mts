@@ -72,11 +72,15 @@ const TODAY: Record<string, { from: string; table: string; where: string; order:
   },
 };
 
-test("一覧: 上流の項目は移した削除 9 つ(Tier1 はちょうど、fork は含む)、字面が使える", async () => {
+/** 移した削除でない上流の項目(消し方を項目が渡す remove の項目。中身の検査は各ドメインのテスト: demo/services/server/guestExpiry.test.ts) */
+const OTHER_UPSTREAM = ["demo/guestDemoUsers"];
+
+test("一覧: 上流の項目は移した削除 9 つ + remove の項目(Tier1 はちょうど、fork は含む)、字面が使える", async () => {
   const expiryRules = await loadItems();
   const names = expiryRules.map((entry) => `${entry.domain}/${entry.name}`);
-  if (isTier1) assert.deepEqual([...names].sort(), Object.keys(TODAY).sort());
-  else for (const name of Object.keys(TODAY)) assert.ok(names.includes(name), `上流の項目 ${name} が一覧に無い`);
+  const upstream = [...Object.keys(TODAY), ...OTHER_UPSTREAM];
+  if (isTier1) assert.deepEqual([...names].sort(), upstream.sort());
+  else for (const name of upstream) assert.ok(names.includes(name), `上流の項目 ${name} が一覧に無い`);
   for (const entry of expiryRules) assert.deepEqual(expiryRuleProblems(entry.plug), [], `${entry.domain}/${entry.name}`);
 });
 

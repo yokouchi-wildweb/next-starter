@@ -84,7 +84,7 @@ test("保存の式: 1 本の文で重ね、一覧のキーだけに絞り、残�
 test("上流のキーの既定: adminListPerPage 100、メンテナンスは無効", tier1Only, () => {
   const values = readSettingValues(null, fields);
   assert.equal(values.adminListPerPage, 100);
-  assert.deepEqual(values.maintenance, { enabled: false, startAt: null, endAt: null });
+  assert.deepEqual(values.maintenance, { enabled: false, startAt: null, endAt: null, level: "normal" });
 });
 
 test("権限: キーの allowRoles → セクションの allowRoles → 管理カテゴリ全員", () => {

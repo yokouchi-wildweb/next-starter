@@ -255,6 +255,7 @@ generated src/domains/*/entities/form.ts  # 生成器 registry の出力
 generated src/domains/*/entities/model.ts  # 生成器 registry の出力
 generated src/domains/*/entities/schema.ts  # 生成器 registry の出力
 generated src/registry/district-map.jsonl  # 生成器 district-map の出力
+generated src/wiring/authBackend.ts  # 生成器 extensions の出力
 generated src/wiring/backends.ts  # 生成器 extensions の出力
 generated src/wiring/cron.ts  # 生成器 extensions の出力
 generated src/wiring/dbAgent.ts  # 生成器 extensions の出力
