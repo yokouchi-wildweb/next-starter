@@ -1,0 +1,97 @@
+{
+  "plural": "message_promotion_consent_events",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "user_id",
+      "column": {
+        "type": "uuid",
+        "notNull": true
+      }
+    },
+    {
+      "name": "action",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "occurred_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    },
+    {
+      "name": "surface",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "source",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "text_version",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "address",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "source_dispatch_id",
+      "column": {
+        "type": "uuid"
+      }
+    },
+    {
+      "name": "retain_until",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "name": "createdAt",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "name": "idx_message_promotion_consent_events_user",
+      "fields": [
+        "user_id",
+        "occurred_at"
+      ]
+    },
+    {
+      "name": "idx_message_promotion_consent_events_retain",
+      "fields": [
+        "retain_until"
+      ],
+      "where": "retain_until IS NOT NULL"
+    }
+  ]
+}

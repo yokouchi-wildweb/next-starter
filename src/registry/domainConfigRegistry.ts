@@ -37,6 +37,9 @@ import messageInboxReadConfig from "@/domains/core/messaging/entities/messageInb
 import messageInboxReadStateConfig from "@/domains/core/messaging/entities/messageInboxReadState/entity.json";
 import messageOverrideConfig from "@/domains/core/messaging/entities/messageOverride/entity.json";
 import messagePreferenceConfig from "@/domains/core/messaging/entities/messagePreference/entity.json";
+import messagePromotionConsentConfig from "@/domains/core/messaging/entities/messagePromotionConsent/entity.json";
+import messagePromotionConsentEventConfig from "@/domains/core/messaging/entities/messagePromotionConsentEvent/entity.json";
+import messagePromotionConsentTextConfig from "@/domains/core/messaging/entities/messagePromotionConsentText/entity.json";
 import messageSubscriberCursorConfig from "@/domains/core/messaging/entities/messageSubscriberCursor/entity.json";
 import messageSubscriberFailureConfig from "@/domains/core/messaging/entities/messageSubscriberFailure/entity.json";
 import messageSuppressionConfig from "@/domains/core/messaging/entities/messageSuppression/entity.json";
@@ -111,6 +114,9 @@ export const domainConfigMap = {
   message_inbox_read_state: { ...messageInboxReadStateConfig, singular: "message_inbox_read_state", label: "messageInboxReadState", fields: [] },
   message_override: { ...messageOverrideConfig, singular: "message_override", label: "messageOverride", fields: [] },
   message_preference: { ...messagePreferenceConfig, singular: "message_preference", label: "messagePreference", fields: [] },
+  message_promotion_consent: { ...messagePromotionConsentConfig, singular: "message_promotion_consent", label: "messagePromotionConsent", fields: [] },
+  message_promotion_consent_event: { ...messagePromotionConsentEventConfig, singular: "message_promotion_consent_event", label: "messagePromotionConsentEvent", fields: [] },
+  message_promotion_consent_text: { ...messagePromotionConsentTextConfig, singular: "message_promotion_consent_text", label: "messagePromotionConsentText", fields: [] },
   message_subscriber_cursor: { ...messageSubscriberCursorConfig, singular: "message_subscriber_cursor", label: "messageSubscriberCursor", fields: [] },
   message_subscriber_failure: { ...messageSubscriberFailureConfig, singular: "message_subscriber_failure", label: "messageSubscriberFailure", fields: [] },
   message_suppression: { ...messageSuppressionConfig, singular: "message_suppression", label: "messageSuppression", fields: [] },
@@ -187,6 +193,9 @@ export const coreRegistrations: readonly string[] = [
   "messageInboxReadState",
   "messageOverride",
   "messagePreference",
+  "messagePromotionConsent",
+  "messagePromotionConsentEvent",
+  "messagePromotionConsentText",
   "messageSubscriberCursor",
   "messageSubscriberFailure",
   "messageSuppression",

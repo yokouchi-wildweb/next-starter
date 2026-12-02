@@ -4,4 +4,6 @@
 
 export * from "./messageDelivery/schema";
 export * from "./messageDispatch/schema";
+export * from "./messagePromotionConsent/schema";
+export * from "./messagePromotionConsentEvent/schema";
 export * from "./messageSuppression/schema";

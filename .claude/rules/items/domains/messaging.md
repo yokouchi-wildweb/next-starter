@@ -6,7 +6,7 @@ paths:
 ---
 # domains/messaging
 what: messages to users (email, inbox, LINE, fork channels): definitions plugs/messages/<name>.ts sent by messagingService (@/domains/messaging/services/server), recorded as dispatches and deliveries
-use: sending is always open | messagingDispatches, messagingBroadcast, messagingTemplates, messagingOverrides, messagingPreferences, messagingInbox, messagingTracking
+use: sending is always open | messagingDispatches, messagingBroadcast, messagingTemplates, messagingOverrides, messagingPreferences, messagingInbox, messagingTracking, messagingPromotionEmail (promotion emails only, default closed)
 change: counterpart = src/config/domains/messaging.config.ts | override = <name>.override.ts | add = plugs items <domain>/plugs/messaging<Point>/ (messagingCategories, messagingChannels, messagingLayouts …; extensionPoints.ts) | replace = plugs/messagingLayouts/<name>/ .replace
 rules:
 using:
