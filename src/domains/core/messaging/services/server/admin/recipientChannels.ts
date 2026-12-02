@@ -15,11 +15,11 @@ import { DomainError } from "@/lib/errors";
 import type { MessageCategory, MessageChannel } from "@/lib/messaging";
 
 import { userRecipientKey } from "../sendMessage/expand";
-import type { StopContext, StopTarget, StopVerdict } from "../sendMessage/stops";
+import type { StopContext, StopReason, StopTarget, StopVerdict } from "../sendMessage/stops";
 import { assertAdminActor, type AdminCheckDeps } from "./assertAdmin";
 
 /** 受け取れない理由(配達の reason と同じ符号) */
-export type RecipientChannelReason = "channel_off" | "no_address" | "preference" | "suppression";
+export type RecipientChannelReason = "channel_off" | "no_address" | StopReason;
 
 export type RecipientChannelState = { available: true } | { available: false; reason: RecipientChannelReason };
 

@@ -277,6 +277,14 @@ export type MessageThrottleStore = {
 /** 送る口が使う部品 */
 export type MessageSendDeps = {
   /**
+   * 宣伝のメール(D229): 種別の性質 consentRequired の連絡を送信チャンネルの性質 promotionConsent の経路で送る時の門と同意。
+   * open = 門 messagingPromotionEmail が開か / grantedUserIds = 渡した利用者のうち同意(granted)の人。停止の確かめ(stops.ts)が読む
+   */
+  promotionEmail: {
+    open: () => boolean;
+    grantedUserIds: (userIds: readonly string[]) => Promise<ReadonlySet<string>>;
+  };
+  /**
    * 連絡のドメインが門で開いているか(鍵 <ドメイン>.<名前>、D77)。閉なら送る口は送信も配達も作らず disabled を返し、
    * cron は置いてある行を送らずに先送りする。省略 = 常に開(テストの部品)
    */

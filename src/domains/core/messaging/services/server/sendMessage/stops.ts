@@ -9,6 +9,10 @@
 //   one_click は範囲(scope)が連絡のカテゴリーか '*' の時だけ従う。hardBounce の種別(functional・security)と required は hard_bounce だけ
 // 種別の値で分けない(lib/messaging の MESSAGE_KIND_TRAITS を引く)
 // - 宛先が複数なら止めた宛先だけを外す。残りが無ければ suppressed + reason suppression。好みで外した行は reason preference
+// - 宣伝のメール(D229): 種別の性質 consentRequired の連絡 × 送信チャンネルの性質 promotionConsent の計画は、好み・宛先の停止より先に
+//   独立に確かめる(required でも越えない、honoursPreferences と混ぜない)。門 messagingPromotionEmail が閉 → reason promotion_closed、
+//   開 → 同意(granted)でない利用者と利用者の無い宛先 → reason promotion_consent。展開・送る直前・見込みが同じ判定を通るので、
+//   閉の間に時刻を迎えた予約のメールの配達は promotion_closed で終わり、開け直しても送らない
 
 import { createHash } from "node:crypto";
 
@@ -31,7 +35,10 @@ export type StopTarget = {
 
 export type StopVerdict =
   | { stopped: false; addresses: string[] }
-  | { stopped: true; reason: "preference" | "suppression" };
+  | { stopped: true; reason: StopReason };
+
+/** 止めた理由(message_deliveries.reason の一部) */
+export type StopReason = "preference" | "suppression" | "promotion_closed" | "promotion_consent";
 
 /** 宛先の正規化(前後の空白を外して小文字)の sha256。addr:<hash> の受信者の鍵と宛先の停止の address_hash に使う */
 export function hashAddress(address: string): string {
@@ -41,6 +48,11 @@ export function hashAddress(address: string): string {
 /** 好みに従う連絡か(= 受信者が止められる連絡。メールは List-Unsubscribe を付ける) */
 export function honoursPreferences(context: StopContext): boolean {
   return Boolean(kindTraits(context.kind)?.userStoppable) && !context.required && Boolean(context.category);
+}
+
+/** 宣伝のメールの確かめを受ける計画か(種別 × 送信チャンネルの性質。鍵の名前は比べない) */
+function promotionConsentApplies(deps: MessageSendDeps, context: StopContext, channel: string): boolean {
+  return Boolean(kindTraits(context.kind)?.consentRequired) && Boolean(deps.channels[channel]?.promotionConsent);
 }
 
 /** その連絡が従う宛先の停止か */
@@ -54,6 +66,34 @@ function suppressionApplies(context: StopContext, row: { reason: string; scope: 
  * 計画ごとの停止の判定(並びは targets と同じ)。
  */
 export async function checkStops(
+  deps: MessageSendDeps,
+  context: StopContext,
+  targets: readonly StopTarget[],
+): Promise<StopVerdict[]> {
+  if (targets.length === 0) return [];
+
+  // 宣伝のメール(独立の確かめ。止めた計画は好み・宛先の停止を読まない)
+  const promotionStops = new Map<StopTarget, StopVerdict>();
+  const promotionTargets = targets.filter((target) => promotionConsentApplies(deps, context, target.channel));
+  if (promotionTargets.length > 0) {
+    if (!deps.promotionEmail.open()) {
+      for (const target of promotionTargets) promotionStops.set(target, { stopped: true, reason: "promotion_closed" });
+    } else {
+      const userIds = [...new Set(promotionTargets.flatMap((target) => (target.userId ? [target.userId] : [])))];
+      const granted = userIds.length > 0 ? await deps.promotionEmail.grantedUserIds(userIds) : new Set<string>();
+      for (const target of promotionTargets) {
+        if (!target.userId || !granted.has(target.userId)) promotionStops.set(target, { stopped: true, reason: "promotion_consent" });
+      }
+    }
+  }
+  const rest = promotionStops.size === 0 ? targets : targets.filter((target) => !promotionStops.has(target));
+  const restVerdicts = await checkOtherStops(deps, context, rest);
+  const byTarget = new Map(rest.map((target, index) => [target, restVerdicts[index]]));
+  return targets.map((target) => promotionStops.get(target) ?? byTarget.get(target)!);
+}
+
+/** 好みと宛先の停止(並びは targets と同じ) */
+async function checkOtherStops(
   deps: MessageSendDeps,
   context: StopContext,
   targets: readonly StopTarget[],

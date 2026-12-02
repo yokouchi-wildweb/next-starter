@@ -56,6 +56,11 @@ export type MessageKindTraits = {
    * 展開して最初の 1 束を口の中で送る
    */
   sendInEntry: boolean;
+  /**
+   * 送信チャンネルの性質 promotionConsent が true の経路(上流は email)を、宣伝のメールの門(messagingPromotionEmail)と
+   * 利用者の同意(message_promotion_consents の granted)で絞るか(promotion だけ、D229)。required でも越えない
+   */
+  consentRequired: boolean;
 };
 
 const BASE: MessageKindTraits = {
@@ -68,6 +73,7 @@ const BASE: MessageKindTraits = {
   throttle: true,
   emailFixed: false,
   sendInEntry: false,
+  consentRequired: false,
 };
 
 /** 種別ごとの性質の表(D80。細部は計画書 04) */
@@ -86,7 +92,7 @@ export const MESSAGE_KIND_TRAITS: Readonly<Record<MessageKind, MessageKindTraits
   announcement: { ...BASE, adminFreeText: ["all", "role", "group", "users"], recordDefault: "full" },
   direct: { ...BASE, adminFreeText: ["users", "bulk", "group"], recordDefault: "full" },
   activity: { ...BASE, userStoppable: true },
-  promotion: { ...BASE, userStoppable: true, adminFreeText: ["all", "role", "group", "users", "bulk"] },
+  promotion: { ...BASE, userStoppable: true, consentRequired: true, adminFreeText: ["all", "role", "group", "users", "bulk"] },
 };
 
 export function isMessageKind(value: unknown): value is MessageKind {

@@ -95,6 +95,11 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
    * 値は項目が自分の設定から読む(例 line = messaging の config。fork は src/config の上書きで開ける)。門の機能ではない
    */
   enabled?: boolean;
+  /**
+   * 宣伝(種別の性質 consentRequired)をこの経路で送るのに、宣伝のメールの門と利用者の同意が要るか(既定 false、D229)。
+   * 上流は email だけ true(特定電子メール法の事前の同意)。fork の経路(SMS など)も同じ扱いにするなら true
+   */
+  promotionConsent?: boolean;
   /** 宛先の解決(既定は端末の帳簿 message_endpoints。email・line は自前の帳簿) */
   resolveAddresses?: (userIds: readonly string[]) => Promise<ChannelAddress[]>;
   /**

@@ -18,6 +18,7 @@ import { buildUnsubscribeUrl, isUnsubscribeConfigured } from "../unsubscribe/tok
 import { messagingConfig } from "../../../config";
 import { categories, channels, enrichers, layoutEmails, layouts, subscribers } from "../lists";
 import { subscribedEventTypes } from "../events/internalEvents";
+import { promotionConsentGrantedUserIds } from "../promotionConsent";
 import { createMessageSender } from "./sender";
 import { drizzleMessageSendStore } from "./store";
 import { drizzleMessageThrottleStore } from "./throttleStore";
@@ -49,6 +50,11 @@ export const sendMessageDeps: MessageSendDeps = {
     return { actorId: ctx?.actorId ?? null, actorType: ctx?.actorType ?? null };
   },
   unsubscribe: { configured: isUnsubscribeConfigured, url: buildUnsubscribeUrl },
+  // 宣伝のメールの門と同意(D229。閉なら止め、開なら同意の人だけ)
+  promotionEmail: {
+    open: () => gate.enabled("messagingPromotionEmail"),
+    grantedUserIds: (userIds) => promotionConsentGrantedUserIds(userIds),
+  },
   // 保存されたテンプレート(DB のテンプレートで送る時の版の固定)
   templates: drizzleMessageTemplateSource,
   // カテゴリー(fork の override を重ねた後): 定義の category を照らし、種別と送信チャンネルを引く

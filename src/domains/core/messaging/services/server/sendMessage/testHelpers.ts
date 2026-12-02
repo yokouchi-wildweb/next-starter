@@ -326,6 +326,8 @@ export function createDeps(overrides: Partial<MessageSendDeps> & { store: Memory
       configured: () => true,
       url: ({ recipientKey, category, channel }) => `https://example.test/u?r=${recipientKey}&c=${category}&ch=${channel}`,
     },
+    // 宣伝のメール: 既定は門 開・同意の人なし(テストの送信チャンネルは promotionConsent を持たないので読まれない)
+    promotionEmail: { open: () => true, grantedUserIds: async () => new Set() },
     slept,
     ...overrides,
   };

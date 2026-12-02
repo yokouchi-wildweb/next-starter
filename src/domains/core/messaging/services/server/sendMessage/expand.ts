@@ -143,7 +143,7 @@ export async function expandExplicit(
   return { planned, users, unknownUserIds, counts, stoppedRecipients };
 }
 
-const STOP_REASONS = new Set(["preference", "suppression"]);
+const STOP_REASONS = new Set(["preference", "suppression", "promotion_closed", "promotion_consent"]);
 
 /** どの送信チャンネルでも停止で外れた受信者の数 */
 function countFullyStopped(planned: readonly PlannedDelivery[]): number {

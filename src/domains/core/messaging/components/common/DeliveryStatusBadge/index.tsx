@@ -28,6 +28,8 @@ export const DELIVERY_REASON_LABELS: Record<string, string> = {
   suppression: "配信停止リスト",
   throttled: "送信頻度の上限",
   channel_off: "送信方法が無効",
+  promotion_closed: "宣伝メールが無効",
+  promotion_consent: "宣伝メールの同意なし",
 };
 
 export type DeliveryStatusBadgeProps = {

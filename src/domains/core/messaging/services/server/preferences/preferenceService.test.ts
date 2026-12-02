@@ -297,6 +297,8 @@ test("マスの止まり方は送る側(checkStops)の判定と同じ(kind の�
     // 送る側の store.findOptOuts と同じ絞り込み(カテゴリー = そのカテゴリーか '*' か入っているグループの行、送信チャンネル = 送る送信チャンネルか '*'、kind = null か連絡の種別)
     const deps = {
       categories,
+      // 宣伝のメールの確かめ(送信チャンネルの性質 promotionConsent)を受ける経路は無い: 好みの判定だけを比べる
+      channels: {},
       store: {
         findOptOuts: async (userIds: readonly string[], category: string, kind: string | null, chs: readonly string[], groupRow?: string | null) =>
           rows

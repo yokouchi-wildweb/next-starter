@@ -24,6 +24,9 @@ export const MESSAGE_DELIVERY_REASONS = [
   "suppression",
   "throttled",
   "channel_off",
+  // 宣伝のメール(D229): 門 messagingPromotionEmail が閉 / 利用者の同意が無い
+  "promotion_closed",
+  "promotion_consent",
 ] as const;
 /** 配達の宛先ごとの状態（message_deliveries.targets の要素。複数の宛先を持つ送信チャンネル） */
 export const MessageDeliveryTargetSchema = z.object({

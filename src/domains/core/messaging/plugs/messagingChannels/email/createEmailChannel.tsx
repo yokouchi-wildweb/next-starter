@@ -159,6 +159,8 @@ export function createEmailChannel(deps: EmailChannelDeps): MessageChannel {
     key: "email",
     label: "メール",
     addressing: "user",
+    // 宣伝のメールは門 messagingPromotionEmail と利用者の同意で絞る(特定電子メール法の事前の同意、D229)
+    promotionConsent: true,
     resolveAddresses: (userIds) => deps.findEmails(userIds),
     webhooks: emailWebhooks(deps),
     // レイアウトの描き方(D124): 汎用 = 欄の型とブロックを宣言の順に描く(全部の型を描ける)/ 要約 = 題・本文・画像・行き先

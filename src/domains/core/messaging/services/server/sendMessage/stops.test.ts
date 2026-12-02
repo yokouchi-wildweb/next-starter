@@ -4,12 +4,14 @@
 // - 宛先の停止: required でない連絡は hard_bounce・complaint・manual にいつも従い、one_click は範囲がカテゴリーか '*' の時だけ。
 //   required は hard_bounce だけ
 // - 宛先が複数なら止めた宛先だけ外し、残りが無ければ suppression
+// - 宣伝のメール(D229): 門が閉 → promotion_closed、開 → 同意の無い人・利用者の無い宛先 → promotion_consent。required でも越えない、
+//   promotion 以外は読まない、メール以外の経路は通る
 // 実行: pnpm test src/domains/core/messaging/services/server/sendMessage/stops.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { checkStops, hashAddress, honoursPreferences, type StopContext } from "./stops";
-import { createDeps, createMemoryStore } from "./testHelpers";
+import { createDeps, createMemoryStore, createTestChannel } from "./testHelpers";
 
 const marketing: StopContext = { kind: "promotion", required: false, category: "news" };
 const transactional: StopContext = { kind: "transactional", required: false, category: "account" };
@@ -99,4 +101,81 @@ test("宛先が複数なら止めた宛先だけ外す", async () => {
   store.suppressions.push({ channel: "email", addressHash: hashAddress("a@x.test"), reason: "hard_bounce", scope: "*" });
   const [verdict] = await checkStops(deps, marketing, [target("u1", ["a@x.test", "b@x.test"])]);
   assert.deepEqual(verdict, { stopped: false, addresses: ["b@x.test"] });
+});
+
+// 宣伝のメール(D229): 種別の性質 consentRequired × 送信チャンネルの性質 promotionConsent だけ、好み・宛先の停止より先に独立に確かめる
+function promotionSetup(open: boolean, granted: string[]) {
+  const store = createMemoryStore();
+  const asked: string[][] = [];
+  const deps = createDeps({
+    store,
+    channels: {
+      email: { ...createTestChannel("email"), promotionConsent: true },
+      inApp: createTestChannel("inApp"),
+    },
+    promotionEmail: {
+      open: () => open,
+      grantedUserIds: async (userIds) => {
+        asked.push([...userIds]);
+        return new Set(userIds.filter((id) => granted.includes(id)));
+      },
+    },
+  });
+  return { store, deps, asked };
+}
+
+test("宣伝のメール: 門が閉ならメールの計画は全部 promotion_closed、お知らせは通る、同意は読まない", async () => {
+  const { deps, asked } = promotionSetup(false, ["u1"]);
+  const verdicts = await checkStops(deps, marketing, [target("u1", ["a@x"]), target("u1", ["in"], "inApp")]);
+  assert.deepEqual(verdicts, [
+    { stopped: true, reason: "promotion_closed" },
+    { stopped: false, addresses: ["in"] },
+  ]);
+  assert.deepEqual(asked, []);
+});
+
+test("宣伝のメール: 門が開なら同意(granted)の人だけ通り、同意は 1 回でまとめて引く", async () => {
+  const { deps, asked } = promotionSetup(true, ["u1"]);
+  const verdicts = await checkStops(deps, marketing, [target("u1", ["a@x"]), target("u2", ["b@x"]), target("u2", ["in"], "inApp")]);
+  assert.deepEqual(verdicts, [
+    { stopped: false, addresses: ["a@x"] },
+    { stopped: true, reason: "promotion_consent" },
+    { stopped: false, addresses: ["in"] },
+  ]);
+  assert.deepEqual(asked, [["u1", "u2"]]);
+});
+
+test("宣伝のメール: required でも越えない(閉・同意なし)", async () => {
+  const requiredPromotion: StopContext = { ...marketing, required: true };
+  assert.deepEqual(await checkStops(promotionSetup(false, ["u1"]).deps, requiredPromotion, [target("u1", ["a@x"])]), [
+    { stopped: true, reason: "promotion_closed" },
+  ]);
+  assert.deepEqual(await checkStops(promotionSetup(true, []).deps, requiredPromotion, [target("u1", ["a@x"])]), [
+    { stopped: true, reason: "promotion_consent" },
+  ]);
+});
+
+test("宣伝のメール: 利用者の無い宛先(addr:)は同意を持てないので止める", async () => {
+  const { deps, asked } = promotionSetup(true, ["u1"]);
+  assert.deepEqual(await checkStops(deps, marketing, [target(null, ["c@x"])]), [{ stopped: true, reason: "promotion_consent" }]);
+  assert.deepEqual(asked, []);
+});
+
+test("宣伝のメール: promotion 以外の種別は門も同意も読まない", async () => {
+  const { deps, asked } = promotionSetup(false, []);
+  assert.deepEqual(await checkStops(deps, transactional, [target("u1", ["a@x"])]), [{ stopped: false, addresses: ["a@x"] }]);
+  assert.deepEqual(await checkStops(deps, { ...marketing, kind: "activity" }, [target("u1", ["a@x"])]), [
+    { stopped: false, addresses: ["a@x"] },
+  ]);
+  assert.deepEqual(asked, []);
+});
+
+test("宣伝のメール: 同意があっても好みと宛先の停止は今どおり当たる", async () => {
+  const { store, deps } = promotionSetup(true, ["u1", "u2"]);
+  store.preferences.push({ userId: "u1", category: "news", channel: "email" });
+  store.suppressions.push({ channel: "email", addressHash: hashAddress("b@x"), reason: "manual", scope: "*" });
+  assert.deepEqual(await checkStops(deps, marketing, [target("u1", ["a@x"]), target("u2", ["b@x"])]), [
+    { stopped: true, reason: "preference" },
+    { stopped: true, reason: "suppression" },
+  ]);
 });
