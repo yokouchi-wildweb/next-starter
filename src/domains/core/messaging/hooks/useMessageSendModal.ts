@@ -46,6 +46,7 @@ import {
   estimateAdminRecipients,
   previewAdminMessage,
   sendAdminTestMessage,
+  type AdminSendEstimateInput,
   type AdminSendInput,
   type AdminSendLayoutOption,
   type AdminSendOptions,
@@ -628,7 +629,7 @@ export function useMessageSendModal({ mode, onSent, open: openProp, onOpenChange
   // ---- 送る口 ----
   const revalidateKeys = [ADMIN_DISPATCHES_KEY];
   // 人数の見込み(公開の hook、定義連絡のモーダルと同じ。bulk は取らない)
-  const recipientEstimate = useRecipientEstimate<{ target: AdminSendInput["target"] }>({
+  const recipientEstimate = useRecipientEstimate<AdminSendEstimateInput>({
     key: ADMIN_SEND_MODAL_ESTIMATE_KEY,
     estimate: estimateAdminRecipients,
   });
@@ -666,10 +667,16 @@ export function useMessageSendModal({ mode, onSent, open: openProp, onOpenChange
       const late = scheduleErrorOf(scheduleMode, scheduledAt, maxDays, Date.now());
       setScheduleError(late);
       if (late) throw new Error(late);
-      await requestEstimate({ target: buildTarget() });
+      // カテゴリーと送る経路も渡す(宣伝のメールの経路は同意した人の数も返る、D229)
+      const { category: sentCategory, channels: sentChannels } = buildContent();
+      await requestEstimate({
+        target: buildTarget(),
+        ...(sentCategory ? { category: sentCategory } : {}),
+        ...(sentChannels && sentChannels.length > 0 ? { channels: sentChannels } : {}),
+      });
     }
     toConfirm();
-  }, [assertText, isBulk, scheduleMode, scheduledAt, maxDays, requestEstimate, buildTarget, toConfirm]);
+  }, [assertText, isBulk, scheduleMode, scheduledAt, maxDays, requestEstimate, buildTarget, buildContent, toConfirm]);
 
   /** 送る(確認の段から)。成功 = 結果の段、鍵を作り直し、onSent */
   const confirmSend = useCallback(async () => {

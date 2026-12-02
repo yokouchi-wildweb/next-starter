@@ -85,7 +85,7 @@ export type AdminBulkSendResult = {
 };
 
 export type AdminBulkSendDeps = AdminContentDeps &
-  Pick<AdminSendDeps, "channels" | "layouts" | "enrichers" | "initialLayout"> & {
+  Pick<AdminSendDeps, "channels" | "promotionEmail" | "layouts" | "enrichers" | "initialLayout"> & {
   /** 記録の宛先を鍵で読む(門番 loadRecordTarget を通す: 無い・閉じたドメイン・enabled() が false = null) */
   recordTarget: (key: string) => Promise<MessageRecordTarget | null>;
   /** 公開中のテンプレート(選択肢。門 messagingTemplates が開の時だけ読む) */
@@ -182,6 +182,7 @@ export async function adminBulkSendOptions(
     | "context"
     | "roleCategoryOf"
     | "channels"
+    | "promotionEmail"
     | "categories"
     | "layouts"
     | "enrichers"
@@ -191,7 +192,10 @@ export async function adminBulkSendOptions(
   >,
 ): Promise<AdminBulkSendOptions> {
   await assertAdminActor(deps);
-  const categories = adminFreeTextCategoryOptions(deps.categories, (option) => option.targets.includes("bulk"), deps.enrichers);
+  const categories = adminFreeTextCategoryOptions(deps.categories, (option) => option.targets.includes("bulk"), deps.enrichers, {
+    channels: deps.channels,
+    open: deps.promotionEmail.open(),
+  });
   const templates = deps.templatesOpen() ? offeredTemplates(deps.layouts, await deps.listPublishedTemplates()) : [];
   return {
     channels: adminChannelOptions(deps.channels),

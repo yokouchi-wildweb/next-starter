@@ -37,7 +37,9 @@ const result = { dispatchId: "d1", status: "processing" as const, deliveries: []
 
 const GROUP = "22222222-2222-4222-8222-222222222222";
 
-function setup(options: { role?: string; actorId?: string | null; groups?: { id: string; label: string; kindLabel: string }[] } = {}) {
+function setup(
+  options: { role?: string; actorId?: string | null; groups?: { id: string; label: string; kindLabel: string }[]; promotionEmailOpen?: boolean } = {},
+) {
   const calls: { fn: string; args: unknown[] }[] = [];
   const audits: AuditRecordInput[] = [];
   const channel = (key: string, extra: Partial<MessageChannel> = {}): MessageChannel => ({
@@ -63,7 +65,13 @@ function setup(options: { role?: string; actorId?: string | null; groups?: { id:
       return { count: 7, fixedAtSend: true };
     },
     recordAudit: async (input) => audits.push(input),
-    channels: { email: channel("email"), inApp: channel("inApp"), line: channel("line", { enabled: false }), push: channel("push") },
+    channels: {
+      email: channel("email", { promotionConsent: true }),
+      inApp: channel("inApp"),
+      line: channel("line", { enabled: false }),
+      push: channel("push"),
+    },
+    promotionEmail: { open: () => options.promotionEmailOpen ?? true },
     categories,
     layouts: TEST_LAYOUTS,
     enrichers: {},
@@ -219,9 +227,14 @@ test("見込みは送る口の数(送る時に数え直す印)、選択肢は有
     count: 7,
     fixedAtSend: true,
   });
-  assert.deepEqual(calls[0].args, [{ userIds: ["u1", "u2"] }]);
+  assert.deepEqual(calls[0].args, [{ userIds: ["u1", "u2"] }, undefined]);
   await adminSendEstimate(deps, { target: { type: "role", roles: ["user"] } });
-  assert.deepEqual(calls[1].args, [{ target: { type: "role", roles: ["user"] } }]);
+  assert.deepEqual(calls[1].args, [{ target: { type: "role", roles: ["user"] } }, undefined]);
+  // カテゴリーを渡すと連絡の性質(種別・経路)も渡す(宣伝のメールの同意した人の数、D229)
+  await adminSendEstimate(deps, { target: { type: "all" }, category: "promotion", channels: ["email"] });
+  assert.deepEqual(calls[2].args, [{ target: { type: "all" } }, { kind: "promotion", channels: ["email"] }]);
+  await adminSendEstimate(deps, { target: { type: "all" }, category: "promotion" });
+  assert.deepEqual(calls[3].args[1], { kind: "promotion", channels: ["email", "inApp"] });
   const options = await adminSendOptions(deps);
   assert.deepEqual(options.channels, [
     { key: "email", label: "EMAIL" },
@@ -301,7 +314,7 @@ test("グループ宛て: announcement・promotion・direct は送る口へ { ty
   assert.equal(calls.length, 3);
 
   await adminSendEstimate(deps, { target: { type: "group", groupId: GROUP } });
-  assert.deepEqual(calls[3], { fn: "estimate", args: [{ target: { type: "group", groupId: GROUP } }] });
+  assert.deepEqual(calls[3], { fn: "estimate", args: [{ target: { type: "group", groupId: GROUP } }, undefined] });
 
   const options = await adminSendOptions(deps);
   assert.deepEqual(options.groups, [{ id: GROUP, label: "常連", kindLabel: "固定(選んだ人)" }]);
@@ -309,4 +322,14 @@ test("グループ宛て: announcement・promotion・direct は送る口へ { ty
   assert.ok(options.categories.find((category) => category.key === "operatorDirect")!.targets.includes("group"));
   // 門 userGroups が閉なら部品が空を返す(結びは index.ts)
   assert.deepEqual((await adminSendOptions(setup().deps)).groups, []);
+});
+
+test("宣伝のメール(D233): 門が閉なら宣伝のカテゴリーの選択肢からメールが消え、他の種別は残る", async () => {
+  const closed = await adminSendOptions(setup({ promotionEmailOpen: false }).deps);
+  const byKey = Object.fromEntries(closed.categories.map((o) => [o.key, [o.channels.join(","), o.defaultChannels.join(",")]]));
+  assert.deepEqual(byKey.promotion, ["inApp", "inApp"]);
+  assert.deepEqual(byKey.promoPush, ["push", "push"]);
+  assert.deepEqual(byKey.announcement, ["email,inApp", "email,inApp"]);
+  const open = await adminSendOptions(setup({ promotionEmailOpen: true }).deps);
+  assert.deepEqual(open.categories.find((o) => o.key === "promotion")?.channels, ["email", "inApp"]);
 });

@@ -12,12 +12,14 @@ import {
   MESSAGE_KIND_TRAITS,
   type MessageAdminTarget,
   type MessageCategory,
+  type MessageChannel,
   type MessageEnricher,
   type MessageKind,
 } from "@/lib/messaging";
 import { DomainError } from "@/lib/errors";
 
 import { messageVarCatalog } from "../sendMessage/enrichers";
+import { offeredChannels } from "../sendMessage/promotionEmail";
 import { isAdminSendableKind, TEMPLATE_MESSAGE_KEY } from "../sendMessage/templateDefinition";
 import type { AdminVarEntry } from "../templates/dto";
 
@@ -43,6 +45,9 @@ export function adminFreeTextCategoryOf(
   return category;
 }
 
+/** 選択肢から宣伝のメールの経路を外す材料(送信チャンネルの受け口と門 messagingPromotionEmail の開閉) */
+export type PromotionEmailOffer = { channels: Readonly<Record<string, MessageChannel>>; open: boolean };
+
 /** 選択肢: 送れる種別のカテゴリー(受け口の順)と、その種別で送れる宛先の種類 */
 export type AdminFreeTextCategoryOption = {
   key: string;
@@ -60,15 +65,19 @@ export function adminFreeTextCategoryOptions(
   categories: Readonly<Record<string, MessageCategory>>,
   filter: (option: AdminFreeTextCategoryOption) => boolean = () => true,
   enrichers: Readonly<Record<string, MessageEnricher>> = {},
+  promotionEmail: PromotionEmailOffer,
 ): AdminFreeTextCategoryOption[] {
+  // 宣伝のメール(D233): 門が閉なら宣伝のメールの経路を選択肢から外し、経路が残らないカテゴリーは出さない
+  const offered = (category: MessageCategory, keys: readonly string[]) =>
+    offeredChannels(promotionEmail.channels, category.kind, keys, promotionEmail.open);
   return Object.values(categories)
-    .filter((category) => isAdminSendableKind(category.kind))
+    .filter((category) => isAdminSendableKind(category.kind) && offered(category, category.channels).length > 0)
     .map((category) => ({
         key: category.key,
         label: categoryAdminLabel(category),
         kind: category.kind,
-        channels: [...category.channels],
-        defaultChannels: [...(category.defaultChannels ?? category.channels)],
+        channels: offered(category, category.channels),
+        defaultChannels: offered(category, category.defaultChannels ?? category.channels),
         targets: [...MESSAGE_KIND_TRAITS[category.kind].adminFreeText],
         catalog: messageVarCatalog({ key: TEMPLATE_MESSAGE_KEY, category: category.key, kind: category.kind }, enrichers).map((entry) => ({
           key: entry.key,

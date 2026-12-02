@@ -34,6 +34,7 @@ import {
   definitionChannels,
   layoutVersionOf,
   type MessageCategory,
+  type MessageChannel,
   type MessageChannelMode,
   type MessageDefinitionAdminTarget,
   type MessageDefinitionAdminText,
@@ -48,7 +49,8 @@ import {
 import { resolveChannels, type AnyResolvedMessageDefinition } from "../sendMessage/definition";
 import { enricherKeysFor } from "../sendMessage/enrichers";
 import { userRecipientKey } from "../sendMessage/expand";
-import type { MessageDefinitionSendOptions, MessagePreview, RecipientEstimate } from "../sendMessage/sender";
+import { assertOfferedChannels, offeredChannels, PROMOTION_EMAIL_CLOSED_MESSAGE } from "../sendMessage/promotionEmail";
+import type { MessageDefinitionSendOptions, MessagePreview, RecipientEstimate, RecipientEstimateMessage } from "../sendMessage/sender";
 import type { MessageDispatchTemplateSource, MessageTargetSpec, SendMessageResult, SendMessageToManyInput } from "../sendMessage/types";
 import { assertAdminActor, type AdminCheckDeps } from "./assertAdmin";
 import { ADMIN_BULK_SEND_MAX_RECIPIENTS } from "./bulkSend";
@@ -83,8 +85,13 @@ const broadcastEntrySchema = z.object({ message: messageKeySchema, target: broad
 /** 入口(記録か、全員・ロール・グループ) */
 export const AdminDefinitionEntrySchema = z.union([recordsEntrySchema, broadcastEntrySchema]);
 
-/** 人数の見込みの入力 = 全員・ロール・グループの入口 { message, target }(記録の入口は選んだ記録の数なので見込みは無い) */
-export const AdminDefinitionEstimateInputSchema = broadcastEntrySchema;
+/**
+ * 人数の見込みの入力 = 全員・ロール・グループの入口 { message, target }(記録の入口は選んだ記録の数なので見込みは無い)。
+ * channels(任意)= 送る経路の絞り(宣伝の定義なら宣伝のメールの経路の同意した人の数も返す、D229)
+ */
+export const AdminDefinitionEstimateInputSchema = broadcastEntrySchema.extend({
+  channels: z.array(z.string().min(1)).min(1).max(20).optional(),
+});
 export type AdminDefinitionEstimateInput = z.input<typeof AdminDefinitionEstimateInputSchema>;
 
 const contentFields = {
@@ -181,10 +188,13 @@ export type AdminDefinitionSendDeps = AdminCheckDeps & {
   messageKeys: () => string[];
   /** 点 messagingCategories(上書きの後。初めの送信チャンネル defaultChannels を引く) */
   categories: Readonly<Record<string, MessageCategory>>;
+  /** 送信チャンネルの受け口と宣伝のメールの門(閉なら宣伝のメールの経路を選択肢から外し、明示の指定は 400、D233) */
+  channels: Readonly<Record<string, MessageChannel>>;
+  promotionEmail: { open: () => boolean };
   /** 門 messagingBroadcast が開か(全員・ロール・グループの入口) */
   broadcastOpen: () => boolean;
   /** 宛先数の見込み(自由連絡の見込みと同じ数え方。送る時に数え直す) */
-  estimateRecipients: (target: { target: MessageTargetSpec }) => Promise<RecipientEstimate>;
+  estimateRecipients: (target: { target: MessageTargetSpec }, message?: RecipientEstimateMessage) => Promise<RecipientEstimate>;
   layouts: Readonly<Record<string, MessageLayout>>;
   enrichers: Readonly<Record<string, MessageEnricher>>;
   sendResolved: (
@@ -243,10 +253,26 @@ async function prepare(deps: AdminDefinitionSendDeps, content: Content): Promise
   const loaded = await loadForEntry(deps, entry);
 
   const { resolved, editedFields } = applyEdits(deps, loaded, content.edits);
-  const channels = resolveChannels(resolved, content.channels);
+  const channels = promotionOfferedChannels(deps, resolved, content.channels);
   const vars = adminVarsOf(resolved, content.vars ?? {});
   const recordVarKeys = item ? Object.keys(resolved.recordVars ?? {}) : [];
   return { entry, item, resolved, editedFields, channels, vars, recordVarKeys };
+}
+
+/**
+ * 送る経路(resolveChannels)から、門 messagingPromotionEmail が閉の間は宣伝のメールの経路を外す。明示で指定したら 400、何も残らなければ 400
+ * @throws DomainError(400)
+ */
+function promotionOfferedChannels(
+  deps: Pick<AdminDefinitionSendDeps, "channels" | "promotionEmail">,
+  resolved: AnyResolvedMessageDefinition,
+  requested: readonly string[] | undefined,
+): string[] {
+  const open = deps.promotionEmail.open();
+  if (requested) assertOfferedChannels(deps.channels, resolved.kind, requested, open);
+  const offered = offeredChannels(deps.channels, resolved.kind, resolveChannels(resolved, requested), open);
+  if (offered.length === 0) throw new DomainError(PROMOTION_EMAIL_CLOSED_MESSAGE, { status: 400 });
+  return offered;
 }
 
 /**
@@ -271,9 +297,13 @@ async function loadForEntry(deps: Pick<AdminDefinitionSendDeps, "loadDefinition"
 export async function adminDefinitionEstimate(deps: AdminDefinitionSendDeps, rawInput: unknown): Promise<RecipientEstimate> {
   await assertAdminActor(deps);
   if (!deps.broadcastOpen()) throw new DomainError("見つかりません", { status: 404 });
-  const entry = parseOr400(AdminDefinitionEstimateInputSchema, rawInput);
-  await loadForEntry(deps, entry);
-  return deps.estimateRecipients({ target: broadcastTargetOf(entry) });
+  const { channels, ...entry } = parseOr400(AdminDefinitionEstimateInputSchema, rawInput);
+  const loaded = await loadForEntry(deps, entry);
+  // 宣伝の定義なら、送る経路(省略 = 定義の既定)のうち宣伝のメールの経路の同意した人の数も返す(D229)
+  return deps.estimateRecipients(
+    { target: broadcastTargetOf(entry) },
+    { kind: loaded.kind, channels: resolveChannels(loaded, channels) },
+  );
 }
 
 /**
@@ -528,6 +558,9 @@ function definitionOption(deps: AdminDefinitionSendDeps, resolved: AnyResolvedMe
   const names = (resolved.varNames ?? {}) as Readonly<Record<string, { alias?: string } | undefined>>;
   const split = definitionChannels(resolved);
   const defaults = new Set(deps.categories[resolved.category]?.defaultChannels ?? resolved.channels);
+  // 宣伝のメール(D233): 門が閉なら宣伝のメールの経路を出さない。送れる経路が残らない定義は出さない
+  const offered = offeredChannels(deps.channels, resolved.kind, resolved.channels, deps.promotionEmail.open());
+  if (offered.filter((channel) => !split.off.includes(channel)).length === 0) return null;
   return {
     key: resolved.key,
     label: resolved.label,
@@ -539,8 +572,8 @@ function definitionOption(deps: AdminDefinitionSendDeps, resolved: AnyResolvedMe
       alias: names[key]?.alias ?? key,
       ...input,
     })),
-    channels: Object.fromEntries(resolved.channels.map((channel) => [channel, channelModeOf(resolved, channel)])),
-    initialChannels: resolved.channels.filter((channel) => split.on.includes(channel) || (split.free.includes(channel) && defaults.has(channel))),
+    channels: Object.fromEntries(offered.map((channel) => [channel, channelModeOf(resolved, channel)])),
+    initialChannels: offered.filter((channel) => split.on.includes(channel) || (split.free.includes(channel) && defaults.has(channel))),
     required: Boolean(resolved.required),
     adminTargets: [...(resolved.adminTargets ?? DEFAULT_DEFINITION_ADMIN_TARGETS)],
     adminText: resolved.adminText ? { ...resolved.adminText } : null,

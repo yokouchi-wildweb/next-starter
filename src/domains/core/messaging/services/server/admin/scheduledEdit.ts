@@ -45,6 +45,7 @@ import type { MessageDispatch, MessageDispatchInsert } from "../../../entities/m
 import { resolveChannels, type AnyResolvedMessageDefinition } from "../sendMessage/definition";
 import type { DispatchResolveError } from "../sendMessage/dispatchResolved";
 import { enricherKeysFor } from "../sendMessage/enrichers";
+import { assertOfferedChannels, offeredChannels, PROMOTION_EMAIL_CLOSED_MESSAGE } from "../sendMessage/promotionEmail";
 import { resolveTemplateDefinition, templateValuesEdited, type FreeSource } from "../sendMessage/templateDefinition";
 import type { MessageTemplateVersionSource } from "../sendMessage/types";
 import { assertAdminActor, type AdminCheckDeps } from "./assertAdmin";
@@ -100,6 +101,8 @@ export type AdminScheduledEditDeps = AdminCheckDeps & {
   layouts: Readonly<Record<string, MessageLayout>>;
   categories: Readonly<Record<string, MessageCategory>>;
   channels: Readonly<Record<string, MessageChannel>>;
+  /** 宣伝のメールの門(閉なら宣伝のメールの経路を直しの選択肢と直した経路から外す、明示の指定は 400、D233) */
+  promotionEmail: { open: () => boolean };
   enrichers: Readonly<Record<string, MessageEnricher>>;
   /** 連絡定義を送れる形にして読む(上書き・テキストの編集の後)。無い鍵・連絡のドメインが閉じている = null */
   loadDefinition: (messageKey: string) => Promise<AnyResolvedMessageDefinition | null>;
@@ -299,7 +302,11 @@ export async function adminEditScheduledDispatch(
     if ("error" in loaded) refuse("definition_missing");
     const current = (loaded.resolved.values ?? {}) as Record<string, unknown>;
     const edits = input.edits ?? {};
-    const requested = input.channels ?? row.channels;
+    // 宣伝のメール(D233): 門が閉の間は宣伝のメールの経路を外す(明示の指定は 400)
+    const open = deps.promotionEmail.open();
+    if (input.channels) assertOfferedChannels(deps.channels, row.kind, input.channels, open);
+    const requested = input.channels ?? offeredChannels(deps.channels, row.kind, row.channels, open);
+    if (requested.length === 0) throw new DomainError(PROMOTION_EMAIL_CLOSED_MESSAGE, { status: 400 });
     const rebuilt = row.message_key
       ? await rebuildDefinitionSend(deps, row, current, edits, requested)
       : await rebuildFreeSend(deps, row, current, edits, requested);
@@ -361,7 +368,12 @@ export async function adminScheduledEditOptions(deps: AdminScheduledEditDeps, di
   const layoutOf = (layout: MessageLayout) => ({ key: layout.key, label: layout.label, version: layoutVersionOf(layout), fields: layout.fields });
   if (row.message_key) {
     const { layout, base, editableFields } = await definitionEditContext(deps, row, values);
-    const categoryChannels = deps.categories[base.category]?.channels ?? base.channels;
+    const categoryChannels = offeredChannels(
+      deps.channels,
+      base.kind,
+      deps.categories[base.category]?.channels ?? base.channels,
+      deps.promotionEmail.open(),
+    );
     return {
       layout: layoutOf(layout),
       editableFields,
@@ -371,7 +383,8 @@ export async function adminScheduledEditOptions(deps: AdminScheduledEditDeps, di
     };
   }
   const { layout } = await freeEditSource(deps, row);
-  const categoryChannels = deps.categories[row.category ?? ""]?.channels ?? [];
+  const category = deps.categories[row.category ?? ""];
+  const categoryChannels = offeredChannels(deps.channels, category?.kind, category?.channels ?? [], deps.promotionEmail.open());
   return {
     layout: layoutOf(layout),
     editableFields: Object.keys(layout.fields),

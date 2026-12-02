@@ -45,6 +45,7 @@ import {
 } from "./templateDefinition";
 import { expandExplicit, recipientKeyOf, type ExpansionCounts, type PlannedDelivery } from "./expand";
 import { omitKeys, recordPolicyOf, type RecordPolicy } from "./record";
+import { promotionConsentChannelsOf } from "./promotionEmail";
 import { honoursPreferences, type StopContext } from "./stops";
 import { applyThrottle, type ThrottleJob } from "./throttle";
 import { MessageIdempotencyConflict } from "./errors";
@@ -156,7 +157,15 @@ export type RecipientEstimate = {
   /** グループ宛てだけ: 人数の上限と、超えているか(超えたグループには送れない) */
   memberLimit?: number;
   overLimit?: boolean;
+  /**
+   * 宣伝のメール(D229): 宣伝のメールの経路(送信チャンネルの性質 promotionConsent)と、その経路で届く人数(同意した人)。
+   * 宣伝でない・その経路を送らない・門 messagingPromotionEmail が閉(経路を選べない)の時は無い
+   */
+  promotionConsent?: { channels: string[]; count: number };
 };
+
+/** 見込みの連絡の性質(宣伝のメールの人数を数えるか決める。無ければ数えない) */
+export type RecipientEstimateMessage = { kind: string | null; channels: readonly string[] };
 
 const GROUPS_CLOSED = "ユーザーグループの機能が閉じています(グループ宛てには送れません)";
 
@@ -690,19 +699,37 @@ export function createMessageSender(deps: MessageSendDeps) {
      */
     async estimateRecipients(
       input: { target: MessageTargetSpec } | { userIds: readonly string[] },
+      message?: RecipientEstimateMessage,
     ): Promise<RecipientEstimate> {
+      // 宣伝のメールの経路(門が閉なら経路を選べないので数えない)
+      const consentChannels =
+        message && deps.promotionEmail.open() ? promotionConsentChannelsOf(deps.channels, message.kind, message.channels) : [];
+      const withConsent = async (estimate: RecipientEstimate, consented: () => Promise<number>): Promise<RecipientEstimate> =>
+        consentChannels.length === 0 ? estimate : { ...estimate, promotionConsent: { channels: consentChannels, count: await consented() } };
+
       if ("userIds" in input) {
         const users = await deps.store.findUsers([...new Set(input.userIds)]);
-        return { count: users.length, fixedAtSend: true };
+        return withConsent({ count: users.length, fixedAtSend: true }, async () =>
+          users.length === 0 ? 0 : (await deps.promotionEmail.grantedUserIds(users.map((user) => user.id))).size,
+        );
       }
       const spec = input.target;
       if (spec.type === "group") {
         if (!deps.groups || !deps.groups.enabled()) throw new DomainError(GROUPS_CLOSED, { status: 404 });
-        const counted = await deps.groups.sendTarget(spec.groupId);
-        return { count: counted.count, fixedAtSend: true, memberLimit: counted.memberLimit, overLimit: counted.overLimit };
+        const groups = deps.groups;
+        const counted = await groups.sendTarget(spec.groupId);
+        return withConsent(
+          { count: counted.count, fixedAtSend: true, memberLimit: counted.memberLimit, overLimit: counted.overLimit },
+          async () => {
+            const member = await groups.memberWhere(spec.groupId, { version: counted.version });
+            return deps.store.countPromotionConsented({ memberWhere: member.where });
+          },
+        );
       }
-      if (spec.type === "all") return { count: await deps.store.countUserIds({}), fixedAtSend: true };
-      return { count: await deps.store.countUserIds({ roles: spec.roles }), fixedAtSend: true };
+      const roles = spec.type === "all" ? undefined : spec.roles;
+      return withConsent({ count: await deps.store.countUserIds(roles ? { roles } : {}), fixedAtSend: true }, () =>
+        deps.store.countPromotionConsented(roles ? { roles } : {}),
+      );
     },
 
     /**

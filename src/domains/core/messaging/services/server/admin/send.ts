@@ -36,7 +36,7 @@ import { DomainError } from "@/lib/errors";
 
 import type { AnyMessageDefinition } from "../sendMessage/definition";
 import { activeChannel } from "../sendMessage/expand";
-import type { MessagePreview, RecipientEstimate } from "../sendMessage/sender";
+import type { MessagePreview, RecipientEstimate, RecipientEstimateMessage } from "../sendMessage/sender";
 import type {
   MessageFreeOrigin,
   MessageTargetSpec,
@@ -116,7 +116,17 @@ export const AdminSendTestInputSchema = z
   .strict()
   .superRefine((value, ctx) => checkAdminContent(value, ctx));
 
-export const AdminSendEstimateInputSchema = z.object({ target: targetSchema }).strict();
+/**
+ * 見込みの入力。category・channels(任意)= 送るカテゴリーと送る経路(省略 = カテゴリーの全部)。宣伝のカテゴリーなら宣伝のメールの経路の
+ * 同意した人の数も返す(D229)
+ */
+export const AdminSendEstimateInputSchema = z
+  .object({
+    target: targetSchema,
+    category: z.string().min(1).optional(),
+    channels: z.array(z.string().min(1)).min(1).max(20).optional(),
+  })
+  .strict();
 
 export type AdminSendInput = z.input<typeof AdminSendInputSchema>;
 export type AdminSendPreviewInput = z.input<typeof AdminSendPreviewInputSchema>;
@@ -176,9 +186,14 @@ export type AdminSendDeps = AdminCheckDeps & {
       | { free: { origin: MessageFreeOrigin; values: Record<string, unknown>; category: string } },
     input: { vars: Record<string, unknown>; channels?: readonly string[]; userId: string | null },
   ) => Promise<MessagePreview>;
-  estimateRecipients: (target: { target: MessageTargetSpec } | { userIds: readonly string[] }) => Promise<RecipientEstimate>;
+  estimateRecipients: (
+    target: { target: MessageTargetSpec } | { userIds: readonly string[] },
+    message?: RecipientEstimateMessage,
+  ) => Promise<RecipientEstimate>;
   recordAudit: (input: AuditRecordInput) => Promise<unknown>;
   channels: Readonly<Record<string, MessageChannel>>;
+  /** 宣伝のメールの門 messagingPromotionEmail(閉なら選択肢から宣伝のメールの経路を外す、D233) */
+  promotionEmail: { open: () => boolean };
   categories: Readonly<Record<string, MessageCategory>>;
   /** レイアウトの受け口(自由連絡で選べるレイアウトと選択肢の欄の宣言) */
   layouts: Readonly<Record<string, MessageLayout>>;
@@ -325,9 +340,11 @@ export async function adminSendPreview(deps: AdminSendDeps, rawInput: unknown): 
 /** 宛先数の見込み(送る時に数え直す) */
 export async function adminSendEstimate(deps: AdminSendDeps, rawInput: unknown): Promise<RecipientEstimate> {
   await assertAdminActor(deps);
-  const { target } = parseOr400(AdminSendEstimateInputSchema, rawInput);
+  const { target, category: categoryKey, channels } = parseOr400(AdminSendEstimateInputSchema, rawInput);
   const resolved = targetOf(target);
-  return deps.estimateRecipients("recipients" in resolved ? { userIds: resolved.recipients.map((r) => r.userId) } : resolved);
+  const category = categoryKey ? deps.categories[categoryKey] : undefined;
+  const message = category ? { kind: category.kind, channels: channels ?? category.channels } : undefined;
+  return deps.estimateRecipients("recipients" in resolved ? { userIds: resolved.recipients.map((r) => r.userId) } : resolved, message);
 }
 
 /**
@@ -418,6 +435,7 @@ export async function adminSendOptions(deps: AdminSendDeps): Promise<AdminSendOp
     deps.categories,
     (option) => option.targets.some((target) => target !== "bulk"),
     deps.enrichers,
+    { channels: deps.channels, open: deps.promotionEmail.open() },
   );
   return {
     channels: adminChannelOptions(deps.channels),

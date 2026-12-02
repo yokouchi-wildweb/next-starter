@@ -109,6 +109,7 @@ function bulkSetup(options: { context?: AuditContext | null; templatesOpen?: boo
       inApp: { key: "inApp", label: "お知らせ" } as unknown as MessageChannel,
       line: { key: "line", label: "LINE", enabled: false } as unknown as MessageChannel,
     },
+    promotionEmail: { open: () => true },
     categories: bulkCategories,
     layouts: TEST_LAYOUTS,
     enrichers: {},

@@ -14,6 +14,7 @@ import { MessageDispatchTable } from "../../../entities/drizzle";
 import { MessageEndpointTable } from "../../../entities/drizzle";
 import { MessageIdempotencyKeyTable } from "../../../entities/drizzle";
 import { MessagePreferenceTable, MessageSuppressionTable } from "../../../entities/drizzle";
+import { MessagePromotionConsentTable } from "../../../entities/drizzle";
 import { MessageDispatchRecipientTable } from "../../../entities/drizzle";
 import { MESSAGE_ALL } from "../../../constants/domain";
 import { MessageIdempotencyConflict } from "./errors";
@@ -165,6 +166,20 @@ export function createDrizzleMessageSendStore(executor: MessageStoreExecutor): M
         conditions.push(inArray(UserTable.role, [...filter.roles] as (typeof UserTable.role.enumValues)[number][]));
       }
       const [row] = await executor.select({ value: count() }).from(UserTable).where(and(...conditions));
+      return Number(row?.value ?? 0);
+    },
+
+    async countPromotionConsented(filter) {
+      const conditions = [availableUserWhere(), eq(MessagePromotionConsentTable.state, "granted")];
+      if (filter.roles) {
+        conditions.push(inArray(UserTable.role, [...filter.roles] as (typeof UserTable.role.enumValues)[number][]));
+      }
+      if (filter.memberWhere) conditions.push(filter.memberWhere);
+      const [row] = await executor
+        .select({ value: count() })
+        .from(UserTable)
+        .innerJoin(MessagePromotionConsentTable, eq(MessagePromotionConsentTable.user_id, UserTable.id))
+        .where(and(...conditions));
       return Number(row?.value ?? 0);
     },
 

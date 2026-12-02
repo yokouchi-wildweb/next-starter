@@ -20,6 +20,7 @@ import { kindTraits, type MessageKind } from "@/lib/messaging";
 
 import { MESSAGE_ALL } from "../../../constants/domain";
 import { groupRowOfCategory } from "../preferences/groupRows";
+import { isPromotionConsentChannel } from "./promotionEmail";
 import type { MessageSendDeps } from "./types";
 
 /** 停止の確かめに要る連絡の性質 */
@@ -50,11 +51,6 @@ export function honoursPreferences(context: StopContext): boolean {
   return Boolean(kindTraits(context.kind)?.userStoppable) && !context.required && Boolean(context.category);
 }
 
-/** 宣伝のメールの確かめを受ける計画か(種別 × 送信チャンネルの性質。鍵の名前は比べない) */
-function promotionConsentApplies(deps: MessageSendDeps, context: StopContext, channel: string): boolean {
-  return Boolean(kindTraits(context.kind)?.consentRequired) && Boolean(deps.channels[channel]?.promotionConsent);
-}
-
 /** その連絡が従う宛先の停止か */
 function suppressionApplies(context: StopContext, row: { reason: string; scope: string }): boolean {
   if (context.required || kindTraits(context.kind)?.addressStop === "hardBounce") return row.reason === "hard_bounce";
@@ -74,7 +70,7 @@ export async function checkStops(
 
   // 宣伝のメール(独立の確かめ。止めた計画は好み・宛先の停止を読まない)
   const promotionStops = new Map<StopTarget, StopVerdict>();
-  const promotionTargets = targets.filter((target) => promotionConsentApplies(deps, context, target.channel));
+  const promotionTargets = targets.filter((target) => isPromotionConsentChannel(deps.channels, context.kind, target.channel));
   if (promotionTargets.length > 0) {
     if (!deps.promotionEmail.open()) {
       for (const target of promotionTargets) promotionStops.set(target, { stopped: true, reason: "promotion_closed" });

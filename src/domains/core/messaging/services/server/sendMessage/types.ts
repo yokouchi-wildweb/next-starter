@@ -199,6 +199,11 @@ export type MessageSendStore = {
   ) => Promise<{ userIds: string[]; nextCursor: string | null }>;
   /** 全員・ロールの利用者の数(listUserIds と同じ条件。管理の送信の見込み) */
   countUserIds: (filter: { roles?: readonly string[] }) => Promise<number>;
+  /**
+   * 宣伝のメールの見込み(D229): 利用できる利用者のうち同意(message_promotion_consents の granted)の人の数。
+   * roles = ロール宛て、memberWhere = グループの一員の述語(users に付ける)。どちらも無い = 全員
+   */
+  countPromotionConsented: (filter: { roles?: readonly string[]; memberWhere?: SQL }) => Promise<number>;
   /** 送信の受信者の一覧(グループ宛て)の利用者 id を keyset で引く(id の昇順、削除した利用者は外す) */
   listRecipientIds: (
     dispatchId: string,

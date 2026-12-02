@@ -110,6 +110,8 @@ function setup(
     recordTarget: async (key) => (key === "shop.orders" ? (options.item === undefined ? item() : options.item) : null),
     messageKeys: () => ["shop.shipped", ...Object.keys(options.others ?? {}), "shop.gone"],
     categories: { shop: { key: "shop", label: "ショップ", kind: "transactional", channels: ["email", "inApp", "line"], defaultChannels: ["email"] } },
+    channels: {},
+    promotionEmail: { open: () => true },
     broadcastOpen: () => options.broadcastOpen ?? true,
     estimateRecipients: async (target) => {
       estimates.push(target);

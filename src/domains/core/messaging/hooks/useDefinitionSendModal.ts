@@ -266,10 +266,13 @@ export function useDefinitionSendModal({ entry, onSent }: UseDefinitionSendModal
     if (late) throw new Error(late);
     if (!isRecords) {
       const built = buildEntry();
-      if ("target" in built) await requestEstimate({ message: built.message, target: built.target });
+      // 送る経路も渡す(宣伝の定義は宣伝のメールの経路の同意した人の数も返る、D229)
+      if ("target" in built) {
+        await requestEstimate({ message: built.message, target: built.target, ...(channelsOn.length > 0 ? { channels: channelsOn } : {}) });
+      }
     }
     toConfirm();
-  }, [assertContent, lateOf, isRecords, buildEntry, requestEstimate, toConfirm]);
+  }, [assertContent, lateOf, isRecords, buildEntry, requestEstimate, toConfirm, channelsOn]);
 
   /** 送る(確認の段から)。成功 = 結果の段、鍵を作り直し、onSent */
   const confirmSend = useCallback(async () => {

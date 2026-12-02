@@ -41,6 +41,7 @@ import { DomainError } from "@/lib/errors";
 import { replaceVariables } from "@/lib/templateVariables";
 
 import { enricherKeysFor, enrichersFor, type AnyMessageDefinition, type AnyResolvedMessageDefinition, registeredChannelKeys } from "./definition";
+import { assertOfferedChannels, offeredChannels, PROMOTION_EMAIL_CLOSED_MESSAGE } from "./promotionEmail";
 import type { MessageTemplateVersionSource } from "./types";
 
 /** 自由連絡で送れる種別(種別の性質 adminFreeText がある物) */
@@ -140,6 +141,8 @@ export function resolveTemplateDefinition(
     enrichers: Readonly<Record<string, MessageEnricher>>;
     categories: Readonly<Record<string, MessageCategory>>;
     layouts: Readonly<Record<string, MessageLayout>>;
+    /** 宣伝のメールの門(閉なら宣伝のメールの経路を外し、明示の指定は 400) */
+    promotionEmail: { open: () => boolean };
   },
   input: { category: string; values: Record<string, unknown>; channels?: readonly string[]; source: FreeSource },
 ): AnyResolvedMessageDefinition {
@@ -163,7 +166,12 @@ export function resolveTemplateDefinition(
       );
     }
   }
-  const used = narrowing ? category.channels.filter((channel) => narrowing.includes(channel)) : [...category.channels];
+  // 宣伝のメール(D233): 門が閉なら宣伝のメールの経路を外す。明示で指定したら断る(送る時の判定でも止まる二重の守り)
+  const open = deps.promotionEmail.open();
+  if (narrowing) assertOfferedChannels(deps.channels, category.kind, narrowing, open);
+  const offered = offeredChannels(deps.channels, category.kind, category.channels, open);
+  if (offered.length === 0) throw new DomainError(PROMOTION_EMAIL_CLOSED_MESSAGE, { status: 400 });
+  const used = narrowing ? offered.filter((channel) => narrowing.includes(channel)) : offered;
   const narrowed = { ...category, channels: used };
   const message = { key: TEMPLATE_MESSAGE_KEY, category: input.category, kind: category.kind };
 

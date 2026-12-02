@@ -7,7 +7,7 @@
 import { Stack } from "@/components/Layout/Stack";
 import { Para } from "@/components/TextBlocks/Para";
 
-import { RecipientEstimateView } from "@/domains/core/messaging/components/common/SendConfirmView";
+import { RecipientEstimateView, type RecipientEstimateShape } from "@/domains/core/messaging/components/common/SendConfirmView";
 
 export type DefinitionSendConfirmProps = {
   /** 送る連絡の表示名 */
@@ -21,7 +21,7 @@ export type DefinitionSendConfirmProps = {
   /** 定義の確認の文(無ければ出さない) */
   confirmText?: string | null;
   /** 人数の見込み(全員・ロール・グループ。undefined = 行を出さない(記録の入口)、null = まだ「-」) */
-  estimate?: { count: number; overLimit?: boolean; memberLimit?: number } | null;
+  estimate?: RecipientEstimateShape | null;
 };
 
 export function DefinitionSendConfirm({ definitionLabel, recipients, channels, scheduledAt, confirmText, estimate }: DefinitionSendConfirmProps) {

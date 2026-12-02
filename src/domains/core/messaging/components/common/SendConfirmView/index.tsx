@@ -17,9 +17,19 @@ import { overLimitText } from "@/domains/core/messaging/hooks/useRecipientEstima
 import { DELIVERY_STATUS_DISPLAY } from "../DeliveryStatusBadge";
 import { DISPATCH_STATUS_DISPLAY } from "../DispatchStatusBadge";
 
+/**
+ * 見込みの形(送る口の RecipientEstimate の表示に要る所)。promotionConsent = 宣伝のメールの経路と、その経路で届く同意した人の数(D229)
+ */
+export type RecipientEstimateShape = {
+  count: number;
+  overLimit?: boolean;
+  memberLimit?: number;
+  promotionConsent?: { channels: string[]; count: number };
+};
+
 export type RecipientEstimateViewProps = {
   /** 見込み(まだ無ければ null =「-」)。overLimit = 人数の上限を超えた(理由を出す。送るは入れ物が止める) */
-  estimate: { count: number; overLimit?: boolean; memberLimit?: number } | null;
+  estimate: RecipientEstimateShape | null;
   /** 行の見出し(既定「宛先」。宛先の文を別の行に出す画面は「人数」など) */
   label?: string;
 };
@@ -31,6 +41,11 @@ export function RecipientEstimateView({ estimate, label = "宛先" }: RecipientE
       <Para size="sm" className="my-0" data-slot="recipient-estimate">
         {label}: {estimate ? `${estimate.count.toLocaleString("ja-JP")} 名(送信時に再集計します)` : "-"}
       </Para>
+      {estimate?.promotionConsent ? (
+        <Para size="sm" tone="muted" className="my-0" data-slot="recipient-estimate-promotion-consent">
+          うち宣伝メールの同意あり: {estimate.promotionConsent.count.toLocaleString("ja-JP")} 名(メールはこの人数だけに届きます)
+        </Para>
+      ) : null}
       {estimate?.overLimit ? (
         <Para size="sm" tone="destructive" className="my-0" data-slot="send-confirm-over-limit">
           {overLimitText(estimate)}
@@ -42,7 +57,7 @@ export function RecipientEstimateView({ estimate, label = "宛先" }: RecipientE
 
 export type SendConfirmViewProps = {
   /** 見込み(bulk は null で、選んだ記録の数を出す)。overLimit = 人数の上限を超えた(理由を出す。送るは入れ物が止める) */
-  estimate: { count: number; overLimit?: boolean; memberLimit?: number } | null;
+  estimate: RecipientEstimateShape | null;
   bulk?: { recordCount: number; recordNoun: string } | null;
   /** 予約の時刻(ISO、今送るなら null) */
   scheduledAt: string | null;

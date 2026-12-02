@@ -118,6 +118,7 @@ function setup(row: MessageDispatch | null, options: { role?: string; definition
     layouts: TEST_LAYOUTS,
     categories: { ...TEST_CATEGORIES, shop: { key: "shop", label: "ショップ", kind: "transactional", channels: ["email", "inApp"] } },
     channels: { test: createTestChannel("test"), inApp: createTestChannel("inApp"), email: createTestChannel("email") },
+    promotionEmail: { open: () => true },
     enrichers: {},
     loadDefinition: async (key) => (key === "shop.shipped" ? (options.definition === undefined ? definition() : options.definition) : null),
     loadTemplateVersion: async () => null,

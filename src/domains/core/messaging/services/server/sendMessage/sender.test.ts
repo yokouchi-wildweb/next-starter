@@ -846,3 +846,43 @@ test("管理の定義の送信: 記録から埋める vars は受信者ごとに
   await sender.sendMessageToMany(shipped, { recipients: [{ userId: "u1" }], vars: { item: "靴", orderNo: "C-3" } });
   assert.equal(store.dispatches.at(-1)!.edited_fields, null);
 });
+
+test("見込み: 宣伝のメールの経路は同意した人で数え(全員・ロール・選んだ人)、門が閉・宣伝でない・経路に無いなら数えない(D229)", async () => {
+  const store = createMemoryStore();
+  store.users.push(
+    { id: "u1", name: "A", email: "a@x", role: "user" },
+    { id: "u2", name: "B", email: "b@x", role: "user" },
+    { id: "u3", name: "C", email: "c@x", role: "admin" },
+  );
+  store.promotionConsented.add("u1");
+  store.promotionConsented.add("u3");
+  let open = true;
+  const deps = createDeps({
+    store,
+    channels: { email: { ...createTestChannel("email"), promotionConsent: true }, inApp: createTestChannel("inApp") },
+    promotionEmail: {
+      open: () => open,
+      grantedUserIds: async (userIds) => new Set(userIds.filter((id) => store.promotionConsented.has(id))),
+    },
+  });
+  const sender = createMessageSender(deps);
+  const promotion = { kind: "promotion", channels: ["email", "inApp"] };
+
+  assert.deepEqual(await sender.estimateRecipients({ target: { type: "all" } }, promotion), {
+    count: 3,
+    fixedAtSend: true,
+    promotionConsent: { channels: ["email"], count: 2 },
+  });
+  assert.deepEqual((await sender.estimateRecipients({ target: { type: "role", roles: ["user"] } }, promotion)).promotionConsent, {
+    channels: ["email"],
+    count: 1,
+  });
+  assert.deepEqual((await sender.estimateRecipients({ userIds: ["u2", "u3"] }, promotion)).promotionConsent, { channels: ["email"], count: 1 });
+  // 宣伝のメールの経路を送らない・宣伝でない・連絡の性質なし → 数えない
+  assert.equal((await sender.estimateRecipients({ target: { type: "all" } }, { kind: "promotion", channels: ["inApp"] })).promotionConsent, undefined);
+  assert.equal((await sender.estimateRecipients({ target: { type: "all" } }, { kind: "announcement", channels: ["email"] })).promotionConsent, undefined);
+  assert.equal((await sender.estimateRecipients({ target: { type: "all" } })).promotionConsent, undefined);
+  // 門が閉 → 経路を選べないので数えない
+  open = false;
+  assert.equal((await sender.estimateRecipients({ target: { type: "all" } }, promotion)).promotionConsent, undefined);
+});
