@@ -18,6 +18,8 @@ export type UnsubscribeProps =
       token: string;
       categoryLabel: string;
       channelLabel: string;
+      /** 宣伝のメールの停止 = 宣伝のメールの同意の取り下げ(文を変える。省略 = false) */
+      promotionEmail?: boolean;
     };
 
 export function Unsubscribe(props: UnsubscribeProps) {
@@ -25,13 +27,14 @@ export function Unsubscribe(props: UnsubscribeProps) {
   return <UnsubscribeValid {...props} />;
 }
 
-function UnsubscribeValid({ token, categoryLabel, channelLabel }: Extract<UnsubscribeProps, { valid: true }>) {
+function UnsubscribeValid({ token, categoryLabel, channelLabel, promotionEmail = false }: Extract<UnsubscribeProps, { valid: true }>) {
   const { submit, status, isSubmitting, error } = useUnsubscribe(token);
-  if (status === "done") return <UnsubscribeResult status="done" categoryLabel={categoryLabel} />;
+  if (status === "done") return <UnsubscribeResult status="done" categoryLabel={categoryLabel} promotionEmail={promotionEmail} />;
   return (
     <UnsubscribeConfirm
       categoryLabel={categoryLabel}
       channelLabel={channelLabel}
+      promotionEmail={promotionEmail}
       onConfirm={() => void submit()}
       pending={isSubmitting}
       errorText={error ? err(error, "配信を停止できませんでした") : null}

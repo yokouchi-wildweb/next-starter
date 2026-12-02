@@ -2,6 +2,7 @@
 // - 正しくないトークン → 「リンクが正しくありません」
 // - 確認(カテゴリー・送信チャンネル)→ 押すと POST(トークン)→ 「配信を停止しました」+ 通知設定への案内
 // - 失敗 → 確認のまま失敗の文、もう一度押せる
+// - 宣伝のメール(promotionEmail)→ 宣伝のメールをすべて止める文と結果の文
 // 実行: pnpm test src/domains/core/messaging/components/Unsubscribe/index.test.tsx
 // (package.json に type: module が無いので tsx は CJS として読む = top-level await 不可 → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -86,5 +87,15 @@ test("失敗 → 確認のまま失敗の文、もう一度押せる", async () 
   await act(async () => button(view.container)!.click());
   assert.equal(posted.length, 2);
   assert.match(text(view.container), /配信を停止しました/);
+  await view.unmount();
+});
+
+test("宣伝のメール → 宣伝のメールをすべて止める文、押すと宣伝のメールが届かない結果", async () => {
+  const view = await mount({ ...valid, promotionEmail: true });
+  assert.match(text(view.container), /宣伝のメール\(キャンペーン情報など\)の受け取りをすべて停止します。ほかのお知らせは変わりません/);
+  assert.doesNotMatch(text(view.container), /「キャンペーン情報」のメールの配信を停止します/);
+  await act(async () => button(view.container)!.click());
+  assert.deepEqual(posted, ["tok"]);
+  assert.match(text(view.container), /宣伝のメールは今後届きません/);
   await view.unmount();
 });

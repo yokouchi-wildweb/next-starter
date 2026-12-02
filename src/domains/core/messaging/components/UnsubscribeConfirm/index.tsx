@@ -13,6 +13,8 @@ export type UnsubscribeConfirmProps = {
   categoryLabel: string;
   /** 止める送信チャンネルの表示名 */
   channelLabel: string;
+  /** 宣伝のメールの停止(宣伝のメールの受け取りをすべて止める文。省略 = false) */
+  promotionEmail?: boolean;
   onConfirm: () => void;
   /** 送っている最中(押せない、ボタンに spinner) */
   pending?: boolean;
@@ -20,12 +22,23 @@ export type UnsubscribeConfirmProps = {
   errorText?: string | null;
 };
 
-export function UnsubscribeConfirm({ categoryLabel, channelLabel, onConfirm, pending = false, errorText = null }: UnsubscribeConfirmProps) {
+export function UnsubscribeConfirm({
+  categoryLabel,
+  channelLabel,
+  promotionEmail = false,
+  onConfirm,
+  pending = false,
+  errorText = null,
+}: UnsubscribeConfirmProps) {
   return (
     <Stack gap="md">
-      <Para>
-        「{categoryLabel}」の{channelLabel}の配信を停止します。
-      </Para>
+      {promotionEmail ? (
+        <Para>宣伝のメール(キャンペーン情報など)の受け取りをすべて停止します。ほかのお知らせは変わりません。</Para>
+      ) : (
+        <Para>
+          「{categoryLabel}」の{channelLabel}の配信を停止します。
+        </Para>
+      )}
       {errorText ? <Para tone="destructive">{errorText}</Para> : null}
       <Flex justify="center">
         <Button type="button" onClick={onConfirm} loading={pending}>

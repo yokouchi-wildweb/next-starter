@@ -2,6 +2,7 @@
 // /api/messaging/unsubscribe の検査(Factory と記録の service は偽物、トークンの検査は本物)。
 // - POST ?token=: 正しければ記録して JSON { ok: true }(メールソフトのワンクリックの本文 List-Unsubscribe=One-Click でも同じ)
 // - 無い・壊れたトークンは 400 JSON。古い引数の名前 ?t= は受けない。HTML は返さない(Accept: text/html でも JSON)
+// - POST の ?via=page = 確認のページからの停止(入口の記録)、無い・ほかの値 = ヘッダの 1 押し
 // - GET ?token=: 止めずに同じトークンのまま確認のページ /unsubscribe?token= へ 303(誤った・無いトークンもページへ。?t= は運ばない)
 // 実行: pnpm test src/app/api/messaging/unsubscribe/route.test.mts
 
@@ -15,13 +16,17 @@ mock.module("@/wiring/apiRoute", { namedExports: { createApiRoute: (_options: un
 
 const tokenModule = await import("@/domains/core/messaging/services/server/unsubscribe/token");
 const recorded: unknown[] = [];
+const vias: unknown[] = [];
 mock.module("@/domains/core/messaging/services/server/unsubscribe", {
   namedExports: {
     UNSUBSCRIBE_TOKEN_PARAM: tokenModule.UNSUBSCRIBE_TOKEN_PARAM,
+    UNSUBSCRIBE_VIA_PARAM: "via",
+    unsubscribeViaOf: (value: string | null) => (value === "page" ? "unsubscribe_page" : "one_click"),
     verifyUnsubscribeToken: tokenModule.verifyUnsubscribeToken,
     unsubscribePageUrlForToken: tokenModule.unsubscribePageUrlForToken,
-    recordUnsubscribe: async (payload: unknown) => {
+    recordUnsubscribe: async (payload: unknown, via: unknown) => {
       recorded.push(payload);
+      vias.push(via);
       return { recorded: true };
     },
   },
@@ -43,6 +48,7 @@ const post = (query: string, init: { body?: string; accept?: string } = {}) =>
 
 beforeEach(() => {
   recorded.length = 0;
+  vias.length = 0;
 });
 
 test("ワンクリックの POST(本文 List-Unsubscribe=One-Click)は記録して JSON", async () => {
@@ -91,4 +97,11 @@ test("GET の誤った・無いトークン・古い引数 t もページへ 303
     assert.equal(location.search, "", query);
   }
   assert.equal(recorded.length, 0);
+});
+
+test("入口: ?via=page は確認のページ、無い・ほかの値はヘッダの 1 押し", async () => {
+  await post(`?token=${encodeURIComponent(token)}&via=page`);
+  await post(`?token=${encodeURIComponent(token)}`, { body: "List-Unsubscribe=One-Click" });
+  await post(`?token=${encodeURIComponent(token)}&via=other`);
+  assert.deepEqual(vias, ["unsubscribe_page", "one_click", "one_click"]);
 });

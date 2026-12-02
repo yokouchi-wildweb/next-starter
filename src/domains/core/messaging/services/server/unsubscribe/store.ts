@@ -9,9 +9,19 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { MessagePreferenceTable, MessageSuppressionTable } from "../../../entities/drizzle";
 import { MESSAGE_ALL } from "../../../constants/domain";
 import { MESSAGE_PREFERENCE_CONFLICT_TARGET } from "../preferences/store";
-import type { OneClickStore } from "./recordOneClick";
+import { categories, channels } from "../lists";
+import { withdrawPromotionConsent } from "../promotionConsent";
+import { isPromotionConsentChannel } from "../sendMessage/promotionEmail";
+import { UNSUBSCRIBE_SURFACE, type OneClickStore } from "./recordOneClick";
 
 export const drizzleOneClickStore: OneClickStore = {
+  isPromotionEmail(category, channel) {
+    return isPromotionConsentChannel(channels, categories[category]?.kind ?? null, channel);
+  },
+  async withdrawPromotion({ userId, source, dispatchId }) {
+    const result = await withdrawPromotionConsent({ userId, surface: UNSUBSCRIBE_SURFACE, source, dispatchId });
+    return result.recorded;
+  },
   async addPreference({ userId, category, channel, source, sourceMessageKey, sourceDispatchId }) {
     const [user] = await db.select({ id: UserTable.id }).from(UserTable).where(eq(UserTable.id, userId)).limit(1);
     if (!user) return false;

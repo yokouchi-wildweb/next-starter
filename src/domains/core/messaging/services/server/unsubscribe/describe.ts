@@ -7,6 +7,7 @@ import type { MessageCategory, MessageChannel } from "@/lib/messaging";
 
 import { categories, channels } from "../lists";
 
+import { isPromotionConsentChannel } from "../sendMessage/promotionEmail";
 import { verifyUnsubscribeToken } from "./token";
 
 export type UnsubscribeTokenDescription =
@@ -17,11 +18,13 @@ export type UnsubscribeTokenDescription =
       categoryLabel: string;
       /** 止める送信チャンネルの表示名(受け口に無い鍵なら鍵のまま) */
       channelLabel: string;
+      /** 宣伝のメール(利用者宛て)の停止 = 宣伝のメールの同意の取り下げ(宣伝のメールが全部止まる、D229) */
+      promotionEmail: boolean;
     };
 
 type Lists = {
-  categories: Readonly<Record<string, Pick<MessageCategory, "label">>>;
-  channels: Readonly<Record<string, Pick<MessageChannel, "label">>>;
+  categories: Readonly<Record<string, Pick<MessageCategory, "label" | "kind">>>;
+  channels: Readonly<Record<string, MessageChannel>>;
 };
 
 /** 純関数(受け口の一覧を渡す)。テストと describeUnsubscribeToken が使う */
@@ -32,6 +35,9 @@ export function describeUnsubscribeTokenWith(lists: Lists, token: string | null 
     valid: true,
     categoryLabel: lists.categories[payload.category]?.label ?? payload.category,
     channelLabel: lists.channels[payload.channel]?.label ?? payload.channel,
+    promotionEmail:
+      payload.recipientKey.startsWith("user:") &&
+      isPromotionConsentChannel(lists.channels, lists.categories[payload.category]?.kind ?? null, payload.channel),
   };
 }
 

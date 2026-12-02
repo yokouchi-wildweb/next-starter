@@ -19,7 +19,7 @@ mock.module("@/domains/core/messaging/services/server/unsubscribe", {
   namedExports: {
     describeUnsubscribeToken: (token: string | null) => {
       asked.push(token);
-      return token === "good" ? { valid: true, categoryLabel: "キャンペーン情報", channelLabel: "メール" } : { valid: false };
+      return token === "good" ? { valid: true, categoryLabel: "キャンペーン情報", channelLabel: "メール", promotionEmail: true } : { valid: false };
     },
   },
 });
@@ -35,7 +35,13 @@ test("access は public", () => {
 });
 
 test("正しいトークン → 表示名つき", async () => {
-  assert.deepEqual(await run({ token: "good" }), { valid: true, token: "good", categoryLabel: "キャンペーン情報", channelLabel: "メール" });
+  assert.deepEqual(await run({ token: "good" }), {
+    valid: true,
+    token: "good",
+    categoryLabel: "キャンペーン情報",
+    channelLabel: "メール",
+    promotionEmail: true,
+  });
 });
 
 test("正しくない・無い・配列・古い引数 t → valid false", async () => {

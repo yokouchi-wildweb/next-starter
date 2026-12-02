@@ -11,9 +11,11 @@ export type UnsubscribeResultProps = {
   status: "done" | "invalid";
   /** 止めたカテゴリーの表示名(done の時) */
   categoryLabel?: string;
+  /** 宣伝のメールの停止(宣伝のメールが全部止まった文。省略 = false) */
+  promotionEmail?: boolean;
 };
 
-export function UnsubscribeResult({ status, categoryLabel }: UnsubscribeResultProps) {
+export function UnsubscribeResult({ status, categoryLabel, promotionEmail = false }: UnsubscribeResultProps) {
   if (status === "invalid") {
     return (
       <Stack gap="xs">
@@ -28,7 +30,11 @@ export function UnsubscribeResult({ status, categoryLabel }: UnsubscribeResultPr
     <Stack gap="xs">
       <Para weight="bold">配信を停止しました</Para>
       <Para size="sm" tone="muted">
-        {categoryLabel ? `「${categoryLabel}」のお知らせは今後届きません。` : "このお知らせは今後届きません。"}
+        {promotionEmail
+          ? "宣伝のメールは今後届きません。ほかのお知らせは変わりません。"
+          : categoryLabel
+            ? `「${categoryLabel}」のお知らせは今後届きません。`
+            : "このお知らせは今後届きません。"}
       </Para>
       <Para size="sm">
         <Link href={MESSAGE_PREFERENCES_PAGE_PATH} className="underline">
