@@ -21,10 +21,12 @@ export type {
 } from "./overrides";
 export { deletePreferencesOfUser, getMessagePreferences, setMessagePreference } from "./preferences";
 export {
+  closePromotionConsentOfUser,
   grantPromotionConsent,
   promotionConsentGrantedUserIds,
   promotionConsentStateOf,
   promotionConsentTextVersion,
+  reopenPromotionConsentOfUser,
   withdrawPromotionConsent,
 } from "./promotionConsent";
 export type {

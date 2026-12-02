@@ -60,6 +60,7 @@ async function setUp(tx: Tx) {
     store,
     storeOn: createDrizzlePromotionConsentStore,
     isOpen: () => true,
+    retainDaysAfterClose: () => 1095,
     now: () => new Date(),
   });
   return { tx, a, b, stamp, service, E };

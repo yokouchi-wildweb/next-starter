@@ -16,6 +16,8 @@ const AT = new Date("2026-12-01T00:00:00Z");
 function fakeStore(initial: Record<string, MessagePromotionConsentState> = {}) {
   const states = new Map(Object.entries(initial));
   const events: PromotionConsentEventAdd[] = [];
+  /** 履歴の残す日(本人の行をまとめて 1 つで持つ偽物) */
+  const retain = new Map<string, Date | null>();
   const texts = new Map<string, string>();
   let transactions = 0;
   const store: PromotionConsentStore = {
@@ -32,12 +34,21 @@ function fakeStore(initial: Record<string, MessagePromotionConsentState> = {}) {
     upsertState: async (userId, state) => {
       states.set(userId, state);
     },
+    deleteState: async (userId) => {
+      states.delete(userId);
+    },
+    markRetain: async (userId, until) => {
+      if (!retain.get(userId)) retain.set(userId, until);
+    },
+    clearRetain: async (userId) => {
+      retain.set(userId, null);
+    },
     transaction: async (work) => {
       transactions++;
       return work(store);
     },
   };
-  return { store, states, events, texts, transactions: () => transactions };
+  return { store, states, events, texts, retain, transactions: () => transactions };
 }
 
 function service(store: PromotionConsentStore, open = true, onTx?: (tx: string) => PromotionConsentStore) {
@@ -45,6 +56,7 @@ function service(store: PromotionConsentStore, open = true, onTx?: (tx: string) 
     store,
     storeOn: onTx ?? (() => store),
     isOpen: () => open,
+    retainDaysAfterClose: () => 1095,
     now: () => AT,
   });
 }
@@ -133,4 +145,29 @@ test("呼び手の取引を渡せばその上の store で書き、状態を引�
   assert.equal(inner.events.length, 1);
   assert.equal(outer.events.length, 0);
   assert.equal(await svc.stateOf(USER), null);
+});
+
+test("closeAccount: 状態の行を消し、履歴に残す日(今 + 保存の日数)。2 回目は日を変えない。門が閉でも同じ", async () => {
+  const fake = fakeStore({ [USER]: "granted" });
+  await service(fake.store, false).closeAccount(USER);
+  assert.equal(fake.states.has(USER), false);
+  assert.deepEqual(fake.retain.get(USER), new Date("2029-11-30T00:00:00Z"));
+  const later = createPromotionConsentService<string>({
+    store: fake.store,
+    storeOn: () => fake.store,
+    isOpen: () => true,
+    retainDaysAfterClose: () => 1095,
+    now: () => new Date("2027-01-01T00:00:00Z"),
+  });
+  await later.closeAccount(USER);
+  assert.deepEqual(fake.retain.get(USER), new Date("2029-11-30T00:00:00Z"), "最初の退会の日から数える");
+});
+
+test("reopenAccount: 残す日を外し、同意は戻さない", async () => {
+  const fake = fakeStore({ [USER]: "granted" });
+  const s = service(fake.store);
+  await s.closeAccount(USER);
+  await s.reopenAccount(USER);
+  assert.equal(fake.retain.get(USER), null);
+  assert.equal(await s.stateOf(USER), null);
 });

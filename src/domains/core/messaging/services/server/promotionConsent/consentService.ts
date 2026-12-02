@@ -18,6 +18,8 @@ export function promotionConsentTextVersion(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export type GrantPromotionConsentInput = {
   userId: string;
   /** 取った画面の鍵(登録の画面・部品を置いた画面) */
@@ -46,6 +48,8 @@ export type PromotionConsentServiceDeps<Tx> = {
   storeOn: (tx: Tx) => PromotionConsentStore;
   /** 門 messagingPromotionEmail が開か */
   isOpen: () => boolean;
+  /** 退会・削除の後に履歴を残す日数(messaging の設定 promotionConsent.retainDaysAfterClose) */
+  retainDaysAfterClose: () => number;
   now: () => Date;
 };
 
@@ -96,9 +100,28 @@ export function createPromotionConsentService<Tx>(deps: PromotionConsentServiceD
     });
   }
 
+  /**
+   * 退会・削除(節目 cleanup・hardDeleting): 状態の行を消し(同意なしに戻る)、履歴に残す日 = 今 + 保存の日数を付ける
+   * (既に付いた行は変えない = 最初の退会の日から数える)。門は見ない(閉でも記録を残し続けない)
+   */
+  async function closeAccount(userId: string, tx?: Tx): Promise<void> {
+    await inTransaction(tx, async (store) => {
+      await store.deleteState(userId);
+      const until = new Date(deps.now().getTime() + deps.retainDaysAfterClose() * DAY_MS);
+      await store.markRetain(userId, until);
+    });
+  }
+
+  /** 再登録(退会 → 有効): 履歴の残す日を外す。同意は戻さない(状態の行なし = 同意なし) */
+  async function reopenAccount(userId: string, tx?: Tx): Promise<void> {
+    await (tx === undefined ? deps.store : deps.storeOn(tx)).clearRetain(userId);
+  }
+
   return {
     grant,
     withdraw,
+    closeAccount,
+    reopenAccount,
     /** 今の状態(granted / withdrawn / null = まだ無い) */
     stateOf: (userId: string, tx?: Tx) => (tx === undefined ? deps.store : deps.storeOn(tx)).findState(userId),
     /** 渡した利用者のうち granted の人(送る時の判定が束で使う) */

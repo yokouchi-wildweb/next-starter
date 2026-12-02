@@ -29,10 +29,16 @@ export interface PromotionConsentStore {
   findAddress(userId: string): Promise<string | null>;
   /** 文言の写し(同じ版は何もしない) */
   insertText(textVersion: string, text: string): Promise<void>;
-  /** 履歴に 1 行足し、その id を返す(足すだけ: 書き換え・削除の口は持たない) */
+  /** 履歴に 1 行足し、その id を返す(中身の書き換え・削除の口は持たない。変えるのは残す日 retain_until だけ) */
   insertEvent(event: PromotionConsentEventAdd): Promise<string>;
   /** 状態を 1 人 1 行で書く(無ければ作り、あれば置き換える) */
   upsertState(userId: string, state: MessagePromotionConsentState, eventId: string, at: Date): Promise<void>;
+  /** 状態の行を消す(退会・削除。無ければ何もしない) */
+  deleteState(userId: string): Promise<void>;
+  /** 本人の履歴のうち残す日の無い行に残す日を付ける(既に付いた行は変えない) */
+  markRetain(userId: string, until: Date): Promise<void>;
+  /** 本人の履歴の残す日を外す(再登録) */
+  clearRetain(userId: string): Promise<void>;
   /** 中の書き込みを 1 つの取引にまとめる(取引の上の store なら savepoint) */
   transaction<T>(work: (store: PromotionConsentStore) => Promise<T>): Promise<T>;
 }

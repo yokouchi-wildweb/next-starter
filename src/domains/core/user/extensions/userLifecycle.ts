@@ -8,6 +8,7 @@ import { item as userLifecycle_auth_providerAccount } from "@/domains/core/auth/
 import { item as userLifecycle_auth_sessionInvalidation } from "@/domains/core/auth/plugs/userLifecycle/sessionInvalidation";
 import { item as userLifecycle_messaging_messagingEndpoints } from "@/domains/core/messaging/plugs/userLifecycle/messagingEndpoints";
 import { item as userLifecycle_messaging_messagingPreferences } from "@/domains/core/messaging/plugs/userLifecycle/messagingPreferences";
+import { item as userLifecycle_messaging_messagingPromotionConsent } from "@/domains/core/messaging/plugs/userLifecycle/messagingPromotionConsent";
 import { item as userLifecycle_milestone_milestones } from "@/domains/core/milestone/plugs/userLifecycle/milestones";
 import { item as userLifecycle_purchaseRequest_purchaseRequest } from "@/domains/core/purchaseRequest/plugs/userLifecycle/purchaseRequest";
 import { item as userLifecycle_userCounter_counters } from "@/domains/core/userCounter/plugs/userLifecycle/counters";
@@ -19,6 +20,7 @@ export const userLifecycle: { domain: string | null; name: string; requires: rea
   { domain: "auth", name: "sessionInvalidation", requires: [], plug: userLifecycle_auth_sessionInvalidation },
   { domain: "messaging", name: "messagingEndpoints", requires: [], plug: userLifecycle_messaging_messagingEndpoints },
   { domain: "messaging", name: "messagingPreferences", requires: [], plug: userLifecycle_messaging_messagingPreferences },
+  { domain: "messaging", name: "messagingPromotionConsent", requires: [], plug: userLifecycle_messaging_messagingPromotionConsent },
   { domain: "milestone", name: "milestones", requires: [], plug: userLifecycle_milestone_milestones },
   { domain: "purchaseRequest", name: "purchaseRequest", requires: ["wallet", "walletHistory"], plug: userLifecycle_purchaseRequest_purchaseRequest },
   { domain: "userCounter", name: "counters", requires: [], plug: userLifecycle_userCounter_counters },

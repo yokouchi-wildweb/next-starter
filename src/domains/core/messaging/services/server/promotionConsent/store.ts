@@ -2,7 +2,7 @@
 //
 // 宣伝のメールの同意の DB の読み書き(drizzle)。渡した db か取引(executor)の上に作る(指令 08 の送る store と同じ形)
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { db, type TransactionClient } from "@/lib/drizzle";
 
@@ -69,6 +69,18 @@ export function createDrizzlePromotionConsentStore(executor: PromotionConsentSto
         .insert(C)
         .values({ user_id: userId, state, changed_at: at, last_event_id: eventId })
         .onConflictDoUpdate({ target: C.user_id, set: { state, changed_at: at, last_event_id: eventId } });
+    },
+
+    async deleteState(userId) {
+      await executor.delete(C).where(eq(C.user_id, userId));
+    },
+
+    async markRetain(userId, until) {
+      await executor.update(E).set({ retain_until: until }).where(and(eq(E.user_id, userId), isNull(E.retain_until)));
+    },
+
+    async clearRetain(userId) {
+      await executor.update(E).set({ retain_until: null }).where(and(eq(E.user_id, userId), isNotNull(E.retain_until)));
     },
 
     async transaction(work) {
