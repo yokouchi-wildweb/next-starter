@@ -23,6 +23,8 @@ export { deletePreferencesOfUser, getMessagePreferences, setMessagePreference } 
 export {
   closePromotionConsentOfUser,
   grantPromotionConsent,
+  grantPromotionConsentFromComponent,
+  promotionConsentViewOf,
   promotionConsentGrantedUserIds,
   promotionConsentStateOf,
   promotionConsentTextVersion,
@@ -32,6 +34,7 @@ export {
 export type {
   GrantPromotionConsentInput,
   PromotionConsentResult,
+  PromotionConsentView,
   WithdrawPromotionConsentInput,
 } from "./promotionConsent";
 export type {

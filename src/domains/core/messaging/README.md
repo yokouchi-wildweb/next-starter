@@ -36,7 +36,7 @@
 - 語: 口 = 呼び出す入口(関数・HTTP の route) / 送信 = 1 回の送信の記録(`message_dispatches` の 1 行)
 - 送る口 `messagingService.sendMessage` / `sendMessageToMany`（`@/domains/messaging/services/server`）が送信・配達の記録・配信停止・本文の残し方を 1 か所で守る。`lib/mail` の `send()` はメールの送信チャンネルの項目が使う
 - このドメインが持つ口: 本人の口（受け取り箱・好み・端末の帳簿）・配信停止の受け口と確認のページ・管理の口（送る・一括送信・送信・テンプレート・テキストの編集）・provider の webhook・cron 3 本。業務の送信 API は持たない: 送り手（各ドメインの service・cron・fork の route）がサーバーから送る口を呼ぶ
-- 機能の門（`src/featureGate/rules/`）: `messagingDispatches`（送信の管理、既定 開）・`messagingBroadcast`（管理の送信、既定 閉）・`messagingTemplates`・`messagingOverrides`（既定 閉）・`messagingPreferences`（好みのページと API、既定 閉）・`messagingInbox`（受け取り箱のページと未読のモーダル、既定 閉）・`messagingTracking`（開封・クリックの記録、既定 閉）。送る口・cron・配信停止の受け口・webhook・本人の受け取り箱 API は門の外で常に開
+- 機能の門（`src/featureGate/rules/`）: `messagingDispatches`（送信の管理、既定 開）・`messagingBroadcast`（管理の送信、既定 閉）・`messagingTemplates`・`messagingOverrides`（既定 閉）・`messagingPreferences`（好みのページと API、既定 閉）・`messagingInbox`（受け取り箱のページと未読のモーダル、既定 閉）・`messagingTracking`（開封・クリックの記録、既定 閉）・`messagingPromotionEmail`（宣伝のメール、既定 閉。下の「宣伝のメールの同意」）。送る口・cron・配信停止の受け口・webhook・本人の受け取り箱 API は門の外で常に開
 
 ## Usage
 
@@ -224,6 +224,12 @@ export const category: MessageCategory = { key: "itemSoldInApp", label: "出品�
 - カテゴリーのグループ(`plugs/messagingCategoryGroups/`)は好みのページの見出しで、止める単位ではない(後から足したカテゴリーが止まるかが決まらないため)
 - 全員・ロール宛てのお知らせは共有の 1 行で配達の行が無く、届かなかった人を数えられない。email を含むカテゴリーなら、届かなかった人は `GET /api/admin/messaging/send-results/[dispatchId]`(送信チャンネルごとの数と `failed` / `bounced` / `suppressed` の人と理由)か、`unknown` も見るなら `GET /api/admin/messaging/dispatches/[id]/deliveries?status=…` の `reason`・`errorCode` で見る
 - 間引き `untilRead` が見るのは受け取り箱の既読だけ(会話の既読とは別)。既読にする口は `POST /api/me/messaging/inbox/[id]/read` か messagingService の既読
+- 宣伝のメールの同意（特定電子メール法の事前の同意と記録、D229〜D233）: 宣伝（種別 promotion）のメールの経路（送信チャンネルの性質 `promotionConsent`、上流はメール）だけを門 `messagingPromotionEmail` と同意で絞る。お知らせなどほかの経路の宣伝は今どおり。好み・配信停止の行とは別物
+  - 表: 状態 `message_promotion_consents`（1 人 1 行 granted / withdrawn、行なし = まだ無い）・履歴 `message_promotion_consent_events`（足すだけ: 日時・画面の鍵 surface・入口 source・文言の版・その時の宛先）・文言の写し `message_promotion_consent_texts`（版 = 描いた文言の sha256）。サーバーは `services/server/promotionConsent/`
+  - 送る時: 門が閉 → 宣伝のメールの配達は `promotion_closed`、同意なし → `promotion_consent` で止まる（required の連絡でも越えない。止めた配達は門を開け直しても送らない）。管理の送る画面は閉の間 宣伝にメールを選べず、人数の見込みに同意した人の数が並ぶ
+  - 取る: 登録の欄（auth の登録の点）と、後から取る公開の部品 `PromotionConsentCheckbox` と hook `usePromotionConsent`（本人の口 `/api/me/messaging/promotion-consent`）。上流の画面・枠・設定の画面には置かない。文言は設定の値 `promotionConsent.label`（既定「キャンペーン情報を受け取る」）
+  - 止める: 宣伝のメールの配信停止（ヘッダの 1 押し・確認のページ）= 同意の取り下げ（取り下げの口はほかに無い）
+  - 退会・削除: 状態の行を消し、履歴に残す日（今 + `promotionConsent.retainDaysAfterClose`、既定 1095 日、fork は縮められる）。過ぎた履歴は期限削除の項目 `plugs/expiryRules/messagePromotionConsentEvents.ts`（pii）が消す。退会から戻ると残す日を外す（同意は戻らない）
 
 ## API
 
@@ -232,7 +238,7 @@ HTTP の口と返す形は口のフォルダの README:
 - 送る口（`sendMessage` / `sendMessageToMany` / `sendFreeMessage`・プレビュー・見込み・間引き・本文の残し方・送信の結果）→ services/server/sendMessage/README.md
 - 管理の口 `/api/admin/messaging/**`（自由連絡を送る・一括送信・定義連絡を管理者が送る `definitions/**`（全員・ロール・グループの人数の見込み `definitions/estimate` も）・送信の結果 `send-results/[dispatchId]`・1 人の受け取れる送信チャンネル `recipients/[userId]/channels`・送信の読む口（一覧の絞り 手動送信 / 自動送信（sentBy）・送り元・送った人・件名の検索と、その選択肢 `dispatches/filters`・既読した利用者 `dispatches/[id]/readers`）・送信の操作・予約の直し（`PATCH dispatches/[id]` と直しの材料 `dispatches/[id]/edit-options`）・続きを送る・利用者ごとの履歴 `users/[userId]/history`）→ services/server/admin/README.md
 - テンプレート `/api/admin/messaging/templates/**`・レイアウトのプレビュー `/api/admin/messaging/layouts/preview` → services/server/templates/README.md / テキストの編集 `/api/admin/messaging/overrides/**` → services/server/overrides/README.md
-- 本人の受け取り箱 `/api/me/messaging/inbox/**` → services/server/inbox/README.md / 好み `/api/me/messaging/preferences` → services/server/preferences/README.md / 端末の帳簿 `/api/me/messaging/endpoints` → services/server/endpoints/README.md
+- 本人の受け取り箱 `/api/me/messaging/inbox/**` → services/server/inbox/README.md / 好み `/api/me/messaging/preferences` → services/server/preferences/README.md / 端末の帳簿 `/api/me/messaging/endpoints` → services/server/endpoints/README.md / 宣伝のメールの同意 `/api/me/messaging/promotion-consent`（GET `{ open, state, text }`・POST `{ surface }` = 同意、閉なら 404。取り下げの口は無い）→ 上の Overview「宣伝のメールの同意」
 - 配信停止 `/api/messaging/unsubscribe` と確認のページ `/unsubscribe` → services/server/unsubscribe/README.md
 - provider の webhook `/api/webhook/messaging/[channel]/[provider]` → services/server/webhooks/README.md
 - 画面（入れ物・部品・hook・ページ）→ components/README.md

@@ -27,7 +27,7 @@
 - 宛先の停止（`message_suppressions`、正規化した宛先 = 前後の空白を外して小文字の sha256）: required でない連絡は `hard_bounce`・`complaint`・`manual` にいつも従い、`one_click` は範囲が連絡のカテゴリーか `"*"` の時だけ。required は `hard_bounce` だけ。宛先が複数なら止めた宛先だけ外す。住所の停止に従う種別は性質 `addressStop`（functional・security は hard bounce だけ）
 - 全員・ロール宛てのお知らせの共有の行は書く時に好みを当てず、受け取り箱が読む時に送信の `category` と見る人の inApp の好みで外す
 - メール: 好みに従う連絡の宛先に `List-Unsubscribe: <停止の URL>`・`List-Unsubscribe-Post: List-Unsubscribe=One-Click`（送信チャンネルの宛先 `ChannelSendTarget` の `category`・`headers`）。本文の最後の停止のリンクは、門 `messagingPreferences` が開なら好みのページ、閉なら確認のページ（../unsubscribe/README.md）。provider の一括停止の機能は使わない
-- 退会: user の後片付けの項目 `cleanupHandlers/messagingPreferences.ts`（required）が本人の行を消す（利用者の削除の FK cascade でも消える）
+- 退会: user の後片付けの項目 `plugs/userLifecycle/messagingPreferences.ts`（節目 cleanup）（required）が本人の行を消す（利用者の削除の FK cascade でも消える）
 
 ## Verification
 

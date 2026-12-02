@@ -108,5 +108,8 @@ export const MESSAGE_ENDPOINTS_REGISTER_KEY = `${MESSAGE_ENDPOINTS_KEY}/register
 export const MESSAGE_ENDPOINTS_REMOVE_KEY = `${MESSAGE_ENDPOINTS_KEY}/remove`;
 export const MESSAGE_PREFERENCES_KEY = "messaging/preferences";
 export const MESSAGE_PREFERENCES_SET_KEY = `${MESSAGE_PREFERENCES_KEY}/set`;
+/** 本人の宣伝のメールの同意(usePromotionConsent) */
+export const MESSAGE_PROMOTION_CONSENT_KEY = "messaging/promotion-consent";
+export const MESSAGE_PROMOTION_CONSENT_GRANT_KEY = `${MESSAGE_PROMOTION_CONSENT_KEY}/grant`;
 /** 配信停止のページ(mutation) */
 export const MESSAGE_UNSUBSCRIBE_KEY = "messaging/unsubscribe";

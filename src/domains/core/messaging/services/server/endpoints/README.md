@@ -19,7 +19,7 @@
 ## Internals
 
 - 最後に使った時刻: 送る口が送れた宛先の `last_used_at` を送信チャンネルごとに 1 回の UPDATE で記録（送れなかった宛先は記録しない。記録の失敗は警告だけ）
-- 退会: user の後片付けの項目 `cleanupHandlers/messagingEndpoints.ts`（required、失敗したら退会ごと戻す）が本人の行を全部消す
+- 退会: user の後片付けの項目 `plugs/userLifecycle/messagingEndpoints.ts`（節目 cleanup）（required、失敗したら退会ごと戻す）が本人の行を全部消す
 
 ## Verification
 

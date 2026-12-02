@@ -48,6 +48,7 @@ core_ui の形: 流れとデータは hook（`hooks/index.ts` から）、部品
 ```
 
   - すべての送信チャンネルで 1 つにするなら `preferences.groups.map((group) => <PreferenceGroupToggle groupLabel={group.label} stopped={group.optedOut} onChange={(stop) => void setGroup(group.key, stop)} />)`（`channelLabel` を渡さない = 入 = 止めている）
+- 宣伝のメールの同意（後から取る道、上流の画面には置かない）: 部品 `PromotionConsentCheckbox`（props だけ: `checked`・`onCheckedChange`・`label`・`name?`・`disabled?`。規約と別の 1 つのチェック、既定オフは呼び手）+ hook `usePromotionConsent({ enabled? })` → `{ open, state, text, isLoading, error, grant(surface), isGranting }`（`open` false なら出さない、`label` は `text` を渡す = 記録する文言と同じ）。写した登録のフォームも同じ部品を使う
 - 配信停止の確認 `/unsubscribe`: 入れ物 `Unsubscribe`（確認 `UnsubscribeConfirm` → `useUnsubscribe(token)` の `submit` → 結果 `UnsubscribeResult`: 止めた + 通知の設定への案内 / リンクが正しくない）
 
 ### 管理の画面（ページは 4 つ、作る・直す・送るはモーダル）

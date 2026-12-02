@@ -240,7 +240,7 @@ return response;
 
 ### 宣伝の同意
 
-- `marketingConsent` = `false`: 宣伝の種別まるごとの停止の行(kind `marketing`、`'*'` `'*'`)を source `signup` で書く(fork が後から足す宣伝のカテゴリーにも効く)
+- `marketingConsent` = `false`: 宣伝の種別まるごとの停止の行(kind `promotion`、`'*'` `'*'`)を source `signup` で書く(fork が後から足す宣伝のカテゴリーにも効く)
 - `true`: 同じ登録の前の失敗した試みが残したその行を消す(有効化の前の利用者にほかの好みの行は無い)| 省略 = 何もしない
 - 書くのは有効化(`registerFromAuth`)の前に仮登録の id で、書けなければ投げる(有効化していないので登録はやり直せる)
 - 中身は `services/server/marketingConsent.ts` → messaging の `setMessagePreference(userId, { kind, optedOut }, { source })`

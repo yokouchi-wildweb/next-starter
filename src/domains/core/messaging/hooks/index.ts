@@ -2,6 +2,8 @@
 
 export { MESSAGE_ENDPOINTS_KEY } from "./messagingKeys";
 export { useMessageEndpoints } from "./useMessageEndpoints";
+export { MESSAGE_PROMOTION_CONSENT_KEY } from "./messagingKeys";
+export { usePromotionConsent } from "./usePromotionConsent";
 export { INBOX_KEY, INBOX_UNREAD_COUNT_KEY } from "./messagingKeys";
 export { useInboxItems, type UseInboxItemsOptions } from "./useInboxItems";
 export { useInboxUnreadCount } from "./useInboxUnreadCount";

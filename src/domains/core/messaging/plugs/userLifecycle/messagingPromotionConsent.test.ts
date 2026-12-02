@@ -1,6 +1,6 @@
 // 利用者の節目の項目 messagingPromotionConsent の検査(messaging の service は偽物)
 // - required。cleanup・hardDeleting は同じ取引で同意を片づける(状態を消し履歴に残す日)
-// - statusChanged は withdrawn → active(再登録・復元)の時だけ残す日を外す。ほかの状態の変化は何もしない
+// - statusChanged は withdrawn → ほかの状態(再登録・管理の復元・管理の状態の変更)の時だけ残す日を外す。ほかの変化は何もしない
 // - 生成の一覧(user の extensions/userLifecycle.ts、cron の expiryRules)に載っている
 // 実行: pnpm test src/domains/core/messaging/plugs/userLifecycle/messagingPromotionConsent.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -41,14 +41,20 @@ test("required で、退会・物理削除の直前は渡された取引で同�
   ]);
 });
 
-test("withdrawn → active だけ残す日を外す", async () => {
-  const changed = (from: string | null, to: string) =>
-    item.statusChanged?.tx?.({ userId: "u1", isDemo: false, from, to, trigger: "signup_activate" }, tx);
-  await changed("withdrawn", "active");
-  await changed("active", "withdrawn");
-  await changed("pending", "active");
-  await changed("active", "suspended");
-  assert.deepEqual(calls, [["reopen", "u1", tx]]);
+test("withdrawn から出る時だけ残す日を外す(再登録・管理の復元・管理の状態の変更)", async () => {
+  const changed = (from: string | null, to: string, trigger: string) =>
+    item.statusChanged?.tx?.({ userId: "u1", isDemo: false, from, to, trigger }, tx);
+  await changed("withdrawn", "active", "signup_activate");
+  await changed("withdrawn", "active", "admin_restore");
+  await changed("withdrawn", "suspended", "admin_change");
+  await changed("active", "withdrawn", "withdraw");
+  await changed("pending", "active", "signup_activate");
+  await changed("active", "suspended", "admin_change");
+  assert.deepEqual(calls, [
+    ["reopen", "u1", tx],
+    ["reopen", "u1", tx],
+    ["reopen", "u1", tx],
+  ]);
 });
 
 test("生成の一覧に載っている(節目と期限削除)", () => {
