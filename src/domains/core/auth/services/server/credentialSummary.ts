@@ -2,7 +2,7 @@
 //
 // 資格の要約(auth.credentialSummary、D14・D15(a)): その利用者がパスワードを持つか・使える方法・本人がマイページで変えられるか。
 // 画面は資格の置き場で分けずにこれを読む(useCredentialSummary / useAdminCredentialSummary、GET /api/me/credentials・
-// GET /api/admin/user/[userId]/credentials)。身元と資格の表から読む(02-6、users の古い列 provider_type・local_password は読まない):
+// GET /api/admin/user/[userId]/credentials)。身元と資格の表から読む(02-6):
 // - 自前の身元にハッシュのある資格 → pwd(本人の変更は無い)
 // - 選んだ実装のメールとパスワードのアカウント(./identity/passwordAccount.ts)→ pwd・link
 // - passwordHolder = パスワードの持ち方(パスワードを持つ人の 1 つの判断 reset/holder.ts holderOfUser と同じ順: 自前の資格が先)。
@@ -11,6 +11,7 @@
 // - ほかの身元の login の許可(外部の提供元・Firebase の外部ログインのアカウント)→ oauth
 // - デモの利用者(身元を持たない、サーバーの発行するトークン)→ token
 // - loginIssuers = login の許可のある身元の発行元(重なりなし・字面の順)。管理画面の認証の方法の表示に使う
+// - 管理者の要約(getAdminCredentialSummary)だけ、自前の資格のロックの状態 lock を足す(管理画面の状態のタブ。ロックは資格の行が持つ、D97)
 // ハッシュは読むだけで返さない
 
 import { userService } from "@/domains/core/user/services/server/userService";
@@ -40,20 +41,20 @@ export type CredentialSummary = {
 export function summarizeCredentials(facts: {
   isDemo: boolean;
   /** 自前の資格にハッシュがある */
-  localPassword: boolean;
+  ownPassword: boolean;
   /** 選んだ実装のメールとパスワードのアカウントがある */
   passwordAccount: boolean;
   /** 自前・メールとパスワードのアカウント以外の身元に login の許可がある */
   otherLogin: boolean;
 }): Omit<CredentialSummary, "loginIssuers"> {
   const methods: AuthMethod[] = [];
-  if (facts.localPassword || facts.passwordAccount) methods.push("pwd");
+  if (facts.ownPassword || facts.passwordAccount) methods.push("pwd");
   if (facts.passwordAccount) methods.push("link");
   if (facts.otherLogin) methods.push("oauth");
   if (facts.isDemo) methods.push("token");
-  const hasPassword = facts.localPassword || facts.passwordAccount;
+  const hasPassword = facts.ownPassword || facts.passwordAccount;
   // 持ち方の順は holderOfUser と同じ(自前の資格があれば提供元は見ない)
-  const passwordHolder: PasswordHolderKind | null = facts.localPassword ? "own" : facts.passwordAccount ? "provider" : null;
+  const passwordHolder: PasswordHolderKind | null = facts.ownPassword ? "own" : facts.passwordAccount ? "provider" : null;
   return { hasPassword, methods, selfPasswordChange: hasPassword, passwordHolder };
 }
 
@@ -72,10 +73,35 @@ export async function getCredentialSummary(userId: string): Promise<CredentialSu
   return {
     ...summarizeCredentials({
       isDemo: user.isDemo === true,
-      localPassword: Boolean(local?.credential?.hash),
+      ownPassword: Boolean(local?.credential?.hash),
       passwordAccount: passwordAccount !== null,
       otherLogin,
     }),
     loginIssuers,
   };
+}
+
+/** 自前の資格のロックの状態(失敗の数・一時のロックの期限・最後の失敗。資格の行の値) */
+export type CredentialLockState = {
+  failedLoginCount: number;
+  lockedUntil: string | null;
+  lastFailedLoginAt: string | null;
+};
+
+/** 管理者が見る資格の要約 = 要約 + 自前の資格のロックの状態(自前の資格の無い利用者は null) */
+export type AdminCredentialSummary = CredentialSummary & { lock: CredentialLockState | null };
+
+/** 管理者が見る利用者の資格の要約。居なければ null */
+export async function getAdminCredentialSummary(userId: string): Promise<AdminCredentialSummary | null> {
+  const [summary, local] = await Promise.all([getCredentialSummary(userId), localCredentialOf(userId)]);
+  if (!summary) return null;
+  const credential = local?.credential ?? null;
+  const lock: CredentialLockState | null = credential
+    ? {
+        failedLoginCount: credential.failed_login_count,
+        lockedUntil: credential.locked_until?.toISOString() ?? null,
+        lastFailedLoginAt: credential.last_failed_login_at?.toISOString() ?? null,
+      }
+    : null;
+  return { ...summary, lock };
 }

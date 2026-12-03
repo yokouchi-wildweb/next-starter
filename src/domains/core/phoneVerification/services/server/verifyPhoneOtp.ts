@@ -55,7 +55,7 @@ export async function verifyPhoneOtp({
   }
 
   // 他人のアカウントで確かめた電話番号を自分の番号にさせない(提供元のアカウントがセッションの利用者のものか)
-  // 証明の発行元でのその利用者の身元は auth の身元の表から(users.provider_uid は読まない、02-6)
+  // 証明の発行元でのその利用者の身元は auth の身元の表から(02-6)
   const [carried, user, accountIdentity] = await Promise.all([
     getSessionCarried(),
     userService.get(userId),

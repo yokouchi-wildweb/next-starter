@@ -31,8 +31,6 @@ const alice = {
   role: "user",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "a",
   name: null,
 } as SessionUser;
 

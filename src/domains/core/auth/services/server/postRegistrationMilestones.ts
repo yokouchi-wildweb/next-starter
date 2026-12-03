@@ -22,7 +22,7 @@ export type UserRegisteredPayload = {
   user: User;
   /** 本登録のロール */
   role: string;
-  /** 本人確認の方法(登録の券から: "email" = 確かめのリンク / 外部の提供元の項目の名前 "line"・"google" …)。古い列 provider_type は読まない */
+  /** 本人確認の方法(登録の券から: "email" = 確かめのリンク / 外部の提供元の項目の名前 "line"・"google" …) */
   method: string;
   /** 登録の入口(券の entry: "signup"・"entry"・"login" …) */
   entry: string;

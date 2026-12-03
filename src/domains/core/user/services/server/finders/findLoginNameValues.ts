@@ -2,7 +2,7 @@
 //
 // ログインの名前になりうる欄(email・phone_number)と role だけを読むファインダー。呼び手の TX を受ける。
 // 読み手は auth の資格の照合(reconcile: 提供元のログインの名前を DB の値に合わせる)。
-// 論理削除済みの行も返す。秘匿カラムと古い列 provider_type・provider_uid は読まない(アカウントは auth の身元の表、D29)
+// 論理削除済みの行も返す(アカウントは auth の身元の表)
 
 import { eq } from "drizzle-orm";
 

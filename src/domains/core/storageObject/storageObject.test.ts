@@ -34,8 +34,6 @@ function user(userId: string, role = "user"): SessionUser {
     role,
     status: "active",
     isDemo: false,
-    providerType: "email",
-    providerUid: `uid-${userId}`,
     name: null,
   } as SessionUser;
 }

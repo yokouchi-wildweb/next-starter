@@ -20,14 +20,11 @@
 
 ### アカウントとプロバイダ
 
-- プロバイダごとに独立したアカウント: 同じメールアドレス・氏名でも、登録経路(プロバイダ)が違えば別の `users` 行
+- 1 メール 1 アカウント(D73): 同じメールアドレスの `users` 行は 1 つだけ(正規化した形の部分一意 `users_email_uq`、退会・論理削除の行も)。別の登録経路は同じ利用者に身元を足す
 - 利用者の識別キーは身元 `(issuer, subject)`(身元の表 `auth_identities`、Internals「身元と用途の表」。ログインの道は 02-5 からここを引く)。メールアドレスは識別キーではない
-- 古い列 `(provider_type, provider_uid)`(`users_provider_type_uid_idx` で UNIQUE)・`local_password`・ロックの列は今の作り手がまだ書くが、auth と電話の確認は読まない(D29。API.md「利用者のアカウントの読み口」)
-- `provider_type` は Firebase Auth の `providerId` をそのまま使う(`google.com` / `yahoo.com` 等。クライアント / サーバー間で追加の対応表が要らない)。値の一覧は `user/constants/provider.ts`(`USER_PROVIDER_TYPES`)
-  - `email`: Firebase Email Link 登録。`provider_uid` = Firebase UID
-  - `local`: 管理画面で作るアカウント(管理者)。Firebase に依存せず、身元 "local" のパスワードの資格(`auth_password_credentials`)で認証
+- 身元の種類(発行元): 選んだ口の実装のアカウント(Firebase = `https://securetoken.google.com/<projectId>`、subject = Firebase UID)・自前 `"local"`(管理画面で作るアカウント。Firebase に依存せず、身元 "local" のパスワードの資格 `auth_password_credentials` で認証。ロックの数も資格の行、D97)
   - 外部の提供元(LINE・Google・X): 提供元の項目(lib authBackend の connectionProviders)の入口 `/api/auth/connections/<提供元>/start` から画面を移して入る(身元は `auth_identities`、Usage「外部の提供元のつながり」)。出すかと順は `authConfig.loginEntries`(Usage「ログインの入口」)
-- 管理者と一般ユーザーは単一の `users` テーブル。区別は `role`(ロールカテゴリ admin / user)で、`provider_type` とは独立
+- 管理者と一般ユーザーは単一の `users` テーブル。区別は `role`(ロールカテゴリ admin / user)で、身元の種類とは独立
 - スキーマの分担: user ドメインがユーザー属性のスキーマを持ち、auth はそれを拡張して認証文脈の検証(パスワード確認・認証情報の整合性など)を加える(`entities/schema.ts`)
 - LINE / X の `/api/auth/line/*`・`/api/auth/x/*` はログイン済みユーザーへの外部アカウント連携(`userLineProfile` / `userXProfile` に紐付け)で、ログイン手段・アカウント作成ではない([lib/line](../../../lib/line/README.md) / [lib/x](../../../lib/x/README.md))
 
@@ -71,7 +68,7 @@ const identity = await bindVerifiedIdentity(verified);
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 }); // 居ない時の扱いは呼び手(404・400・作る)
 ```
 
-- 利用者を引く(身元 = 照合した iss と accountId を `findByIdentity` で)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は秘匿カラム localPassword を null にした行 = createCrudService の戻り値と同じ形、carried は照合の資格の時刻・手段・身元)
+- 利用者を引く(身元 = 照合した iss と accountId を `findByIdentity` で)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は users の行、carried は照合の資格の時刻・手段・身元)
 - 状態の分岐はしない。セッションの分岐は `establishSession` の `assertSessionStatus`
 - 本登録の送信は作った後に 1 回結ぶ(認証時刻 = 登録の券を開いた時刻 = 本人を確かめた時)
 - 身元の証しの無い道(デモ)は `trustSystemIdentity(user, { reason: "demo" })`(`trust: "system"`、運ぶ値は強さ不明 = idn なし)。足すときは `SystemTrustReason` に名前と理由を足す
@@ -130,18 +127,18 @@ connectionProviders の項目で足せない方法(認可コードの流れで�
 
 ```ts
 // ① 身元の確認（fork の物: OAuth のコードの交換・id token の検証など）
-const { providerUid, displayName, issuer, authTime } = await verifyWithProvider(request);
+const { subject, displayName, issuer, authTime } = await verifyWithProvider(request);
 
 // ② 利用者を引く・作る（API.md「身元の公開の口」。issuer = 検証したトークンの iss をそのまま、iss の無い手段は項目が宣言した固定の文字列。
-//    "line:" のような短い名前は作らない。providerType は渡さない）
+//    "line:" のような短い名前は作らない）
 const { user, isNewUser } = await createWithIdentity({
-  identity: { issuer, subject: providerUid },
+  identity: { issuer, subject },
   displayName,
   ip,
 });
 
 // ③ 確かめた身元を利用者に結ぶ（同じ身元で引く）
-const identity = await bindVerifiedIdentity({ accountId: providerUid, email: null, phoneNumber: null, authTime, issuer, method: "oauth" });
+const identity = await bindVerifiedIdentity({ accountId: subject, email: null, phoneNumber: null, authTime, issuer, method: "oauth" });
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 });
 
 // ④ セッションを出す（上の「セッションを出す」）
@@ -151,7 +148,6 @@ return response;
 ```
 
 - 引く・絞る(`findByIdentity`・`listByIssuer`・`bindVerifiedIdentity`)は身元の表 `auth_identities` を読む。作り手は同じ取引で身元の行と用途 login の許可を書く(`createWithIdentity` = 本登録の送信・管理画面の作成の `userProviderAccount` の settle、`identity/linkLoginIdentity.ts`)
-- 古い列を書く作り手のための読み替え(行の provider_type)は `services/server/identity/issuerReading.ts`(02-10 で消える)。外部の身元から作る行は `providerTypeToCreate`(LINE = line・Google = google.com・X = twitter.com・ほか oidc。自前・Firebase の iss は 500 = account の枝)
 - 退会者(`withdrawn`)は 1 か所の判断(設定 `withdrawn`、`signup/withdrawn.ts`)の後、本登録の送信で `createWithIdentity`(`existingUserId`)が同じ users.id を `active` に戻す(監査 `user.rejoined`)
 - 作成の監査は口の `user.registered` / `user.rejoined`
 - 招待コード・流入の記録・プロフィールは ② の後に fork の呼び手が行う

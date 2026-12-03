@@ -184,7 +184,7 @@ await base.systemBulkUpdateByQuery({ status: "active" }, { archived_at: new Date
 // entities/drizzle.ts（テーブル定義の直後）
 import { defineHiddenColumns } from "@/lib/crud/server";
 
-defineHiddenColumns(UserTable, ["localPassword"]);
+defineHiddenColumns(PairedDeviceTable, ["tokenHash"]);
 ```
 
 効果（すべて自動・個別ルート対応不要）:
@@ -204,7 +204,6 @@ defineHiddenColumns(UserTable, ["localPassword"]);
   型と実態が一致する
 - サーバー内部で秘匿値を読む正規経路は、`createCrudService` を経由しない専用
   ファインダー（`services/server/finders/` に直接 drizzle 読み取り）のみ。
-  例: `user/services/server/finders/findByIdWithSecrets.ts`。
   ファインダーの戻り値は HTTP レスポンスに乗せない（core/services.md hiddenColumns）
 - 未宣言のテーブルにはラッパー自体が適用されず、性能影響ゼロ
 - Firestore アダプタは対象外（FROZEN。ドクトリン上 Firestore に秘匿情報は置かない）

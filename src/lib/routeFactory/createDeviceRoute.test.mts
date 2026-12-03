@@ -110,13 +110,13 @@ test("DomainError 以外の例外は内部の文言を返さず、汎用メッ�
   console.error = () => {};
   try {
     const route = createDeviceRoute({ operation: "POST /api/test", operationType: "write" }, async () => {
-      throw new Error('relation "users" does not exist: SELECT local_password FROM users');
+      throw new Error('relation "users" does not exist: SELECT hash FROM auth_password_credentials');
     });
     const res = await call(route);
     assert.equal(res.status, 500);
     const body = await res.json();
     assert.equal(body.message, "サーバーでエラーが発生しました");
-    assert.doesNotMatch(JSON.stringify(body), /local_password|SELECT/);
+    assert.doesNotMatch(JSON.stringify(body), /auth_password_credentials|SELECT/);
   } finally {
     console.error = originalConsoleError;
   }

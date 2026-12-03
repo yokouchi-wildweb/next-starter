@@ -1,7 +1,6 @@
 // src/domains/core/auth/services/server/identity/identityReads.ts
 //
-// 利用者のアカウントを身元の表から読む公開の口(auth.identityReads、02-6、D29)。users の古い列 provider_type・provider_uid・
-// local_password とロックの列は読まない(古い列は作り手がまだ書くが、読み手は無い)。
+// 利用者のアカウントを身元の表から読む公開の口(auth.identityReads、02-6)。パスワードとロックは資格の表(auth_password_credentials)。
 // - identitiesOf(userId): その利用者の身元の全部 / identityFor(userId, issuer): その発行元の身元
 // - localCredentialOf(userId): 自前の身元(発行元 "local")とパスワードの資格(ハッシュ・ロックの状態)
 // - loginIssuersOf(userIds): 利用者ごとのログインの発行元 / countUsersByLoginIssuer(副問い合わせ): 発行元ごとの数(集計)
@@ -68,6 +67,14 @@ export async function loginIssuersOf(userIds: readonly string[], tx?: DbTransact
     .orderBy(asc(AuthIdentityTable.issuer));
   for (const row of rows) result.get(row.userId)?.push(row.issuer);
   return result;
+}
+
+/**
+ * 身元を 1 つも持たない利用者の条件(SQL)。userIdColumn = 呼び手の文の users.id(例 sql`users.id`)。
+ * 他のドメインが users の行を絞るのに使う(例 demo のゲスト = is_demo かつメールなし かつ身元なし、D52)
+ */
+export function withoutIdentitySql(userIdColumn: SQL): SQL {
+  return sql`NOT EXISTS (SELECT 1 FROM ${AuthIdentityTable} WHERE ${AuthIdentityTable.user_id} = ${userIdColumn})`;
 }
 
 /**

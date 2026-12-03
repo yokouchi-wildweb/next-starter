@@ -6,7 +6,7 @@
 // 下準備(env ファイルの読み込み・DB 未設定の止め・監査の system 文脈)はタスクのランナーの部品 scripts/runner/task/prepare.ts を使う。
 // server-only の下駄は pnpm workflow が .ts に付ける。利用者を作る処理は userService、パスワードの再設定は auth の setAccountPassword を動的 import で呼ぶ(DB は直接書かない)。
 // 管理者は身元の表で引く(auth の findLocalUserByEmail = 同じメールの行のうち自前の身元を持つ行、ハッシュとロックは自前の資格 localCredentialOf)。
-// users の古い列 provider_type・local_password・ロックの列は読まない(D29)
+// パスワードとロックは auth の資格の表(auth_password_credentials)
 
 import { guardEntry } from "../../runner/guard";
 import { asSystem, loadEnvFile, requireDatabase } from "../../runner/task/prepare";
@@ -39,7 +39,7 @@ async function ensureDevAdmin(): Promise<Record<string, unknown>> {
     // 論理削除済みの管理者は引けない(listActiveByEmail): createAdmin がソフトデリート済みの自前の行を見つけて再登録する
     const existing = (await findLocalUserByEmail(DEV_ADMIN_EMAIL))?.user ?? null;
     if (!existing) {
-      const created = await userService.createAdmin({ name: DEV_ADMIN_NAME, email: DEV_ADMIN_EMAIL, localPassword: password, role: "admin" });
+      const created = await userService.createAdmin({ name: DEV_ADMIN_NAME, email: DEV_ADMIN_EMAIL, password, role: "admin" });
       return Date.now() - new Date(created.createdAt).getTime() > RESTORED_AGE_MS ? "restored" : "created";
     }
     const notes: string[] = [];
@@ -51,10 +51,9 @@ async function ensureDevAdmin(): Promise<Record<string, unknown>> {
       notes.push("password-reset");
     }
     if (credential && (credential.locked_until || credential.failed_login_count > 0)) {
-      // 一時のロックは自前の資格の行(と古い列、D29)。パスワードを直した時は setAccountPassword が両方を消す
+      // 一時のロックは自前の資格の行。パスワードを直した時は setAccountPassword が消す
       if (!passwordReset) {
         await clearPasswordLockStateOfUser(existing.id);
-        await userService.clearLockState(existing.id);
       }
       notes.push("unlocked");
     }

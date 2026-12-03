@@ -4,7 +4,7 @@
 //
 // 仕様: 範囲 (user)/(protected) の createLoader(access authenticated。未ログインは /login)。
 // 項目 password が user の設定 account.editableItems に無ければ ACCOUNT_PATH(/mypage/account)へ redirect(レコードの取得より前)。
-// 資格の要約(auth の getCredentialSummary)で画面の形を決める(providerType で分けない):
+// 資格の要約(auth の getCredentialSummary)で画面の形を決める(資格の置き場で分けない):
 // - パスワードを持つ(selfPasswordChange)+ メール有り → mode change と持ち方 holder(own = 今のパスワードを送る / provider = 口 authClient でログインし直す)
 // - 持たない + メール有り → mode set(外部ログインだけの人がパスワードを足す)
 // - メール無し → ACCOUNT_PATH(先に『メールを登録』。設定のルートもメールを要る)

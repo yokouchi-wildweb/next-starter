@@ -8,6 +8,7 @@
 // - 1 人の失敗は failed に積んで次の人へ(次の回にもう一度選ばれる)
 
 import { demoConfig } from "@/domains/core/demo/config";
+import { identitiesOf } from "@/domains/core/auth/services/server/identity";
 import { guestLastActiveAt, isGuestDemoUser } from "@/domains/core/demo/utils/guestDemoUser";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { ExpiryRemoveContext, ExpiryRemoveResult } from "@/lib/cron/points";
@@ -39,7 +40,8 @@ export async function removeExpiredGuestDemoUsers(keys: string[], ctx: Pick<Expi
       }
       const lastActive = guestLastActiveAt(user);
       // 選んだ後に変わった(ログインした・ゲストでなくなった): 残す。消せたとも失敗とも数えない
-      if (!isGuestDemoUser(user) || !lastActive || lastActive >= cutoff) continue;
+      if (!lastActive || lastActive >= cutoff) continue;
+      if (!isGuestDemoUser(user, (await identitiesOf(userId)).length)) continue;
       await userService.hardDelete({ userId, reason: GUEST_DEMO_EXPIRED_REASON });
       removed += 1;
     } catch (error) {

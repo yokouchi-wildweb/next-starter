@@ -4,7 +4,7 @@
 
 ユーザー管理の core ドメイン。ユーザーテーブル `users`・ロールの定義・状態とその遷移の記録・表示名の規則・退会と削除の後始末を持つ。
 
-- `provider_type`・`provider_uid` は DB では null 可、型(行の型・`User`)は非 null(`entities/user/drizzle.ts` の `nullableInDbOnly`、D29)。02-6(古い列を書かずに利用者を作る最初の区切り)までに残りの読み手を auth の身元の表へ移す
+- メールは正規化した形で持ち、1 メール 1 アカウント(部分一意 `users_email_uq`、退会・論理削除の行も、D73)。パスワード・ロックの数・ログインの身元は users に無い(auth の身元と資格の表、02-10)
 - 文書の分け方: 一覧と型・口の契約は `API.md`、仕組み(ロールの流れ・利用できる利用者・表示名の一意性・削除・状態の履歴)は `Internals.md`
 
 ### ユーザーステータス
@@ -39,7 +39,7 @@ users の行を書くのは `services/server` だけ(状態の履歴と節目 us
 - 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withUserLifecycleTransaction`。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
 - セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`(banned / security_locked への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
 - 提供元のアカウントの副作用(物理削除の時の削除・ban の時の取り消しと無効化)は user が呼ばない: auth の userLifecycle の項目が節目の TX で送り箱に積む。ログインの名前(メール・電話)は書き手が受け口 userProviderAccount の `setLoginEmail` / `setLoginPhone` を呼ぶ
-- アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userProviderAccount の項目を通す): 自前の身元 `localAccountOf`・選んだ実装のアカウント `providerAccountOf`・ログインの発行元 `loginIssuersOf`。古い列 `provider_type`・`provider_uid`・`local_password` は作り手が書くだけで読まない(D29、ゲストのデモの条件だけ 02-10 まで)
+- アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userProviderAccount の項目を通す): 自前の身元 `localAccountOf`・選んだ実装のアカウント `providerAccountOf`・ログインの発行元 `loginIssuersOf`。ゲストのデモの条件は「is_demo かつメールなし かつ身元なし」(demo の `utils/guestDemoUser.ts`、身元の有無は auth の読み口)
 - ログインできる利用者の作り手(管理者・管理画面の一般利用者・デモの管理者と一般利用者・復元)は行と同じ節目の TX で身元を書く: 自前のパスワード = `linkLocalAccount({ userId, subject, passwordHash }, tx)`(自前の身元・login の許可・パスワードの資格)、提供元のアカウント = `settle`。ゲスト・シードのデモ利用者は身元を持たない(D97)
 - 提供元のアカウントを作る・消す・パスワードを書くのも user は提供元(Firebase など)を直に呼ばない: 管理画面の一般利用者の作成(`createGeneralUser`)・デモの一般利用者の作成(`createDemoUser`)・ソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`、auth の資格の操作を通す)に頼む。同じメールは 409・ほかの提供元の誤りは 500・復元のパスワードの書き込みの失敗は 500(今までと同じ)。行の作成が失敗したら作ったアカウントを消す(`remove`)。項目が無い構成では一般利用者をパスワードで作れない(500)
   - 資格の操作の 3 段: 項目の `create` / `setPassword` / `setLoginEmail` / `setLoginPhone` は取引の外で呼び(意図 → 提供元)、書き手は自分の節目の TX の中で `settle(intent, userId, tx)` を呼んで意図を閉じる。提供元に写すのは資格だけ(表示名は渡さない)。詳細: src/domains/core/auth/API.md「資格の操作」

@@ -110,7 +110,7 @@ export const UserTable = pgTable("users", {
 | 本人退会 | accountLifecycle の `services/server/withdraw.ts`（`active` のみ可） | status を `withdrawn` に変更 + クリーンアップ + 監査ログ `user.withdrew`（1 トランザクション）。行は残る。アバターなどのファイルも残す |
 | ソフトデリート（管理者） | `wrappers/softDelete.ts` / `POST /api/admin/user/[userId]/delete`（汎用 `DELETE /api/user/:id` = `wrappers/delete.ts` も同じ） | `deleted_at` 設定 + status を `withdrawn` に変更 + クリーンアップ + 監査ログ `user.soft_deleted`（1 トランザクション）。ファイルは残す（復元できるように） |
 | 復元 | `wrappers/restore.ts`（汎用 `/api/user/[id]/restore`） | `deleted_at` を戻す（表示名衝突時は自動サフィックス） |
-| 物理削除（管理者） | `wrappers/hardDelete.ts` / `DELETE /api/admin/user/[userId]/hard-delete` | 削除前のユーザー情報全体を `before` に入れた監査ログ `user.hard_deleted` を記録 → DB 行を物理削除（同じ TX の削除の直前の節目 hardDeleting で auth の項目が提供元のアカウントを消す。providerType が local でない行だけ。アバターの実物も消える）→ その人の未使用のアップロードを取り消す |
+| 物理削除（管理者） | `wrappers/hardDelete.ts` / `DELETE /api/admin/user/[userId]/hard-delete` | 削除前のユーザー情報全体を `before` に入れた監査ログ `user.hard_deleted` を記録 → DB 行を物理削除（同じ TX の削除の直前の節目 hardDeleting で auth の項目が提供元のアカウントを消す。選んだ実装のアカウントの身元を持つ行だけ。アバターの実物も消える）→ その人の未使用のアップロードを取り消す |
 
 監査ログは 1 操作 1 行: ソフトデリートの `user.soft_deleted`・物理削除の `user.hard_deleted`(理由つき)は wrapper が書き、土台 `userBase` の監査は `wrapperRecorded: ["deleted", "hard_deleted"]` で同じ操作の `user.deleted` / `user.hard_deleted` を書かない(crud の 1 件の delete / hardDelete だけ。`src/lib/crud/README.md` のオプション)
 

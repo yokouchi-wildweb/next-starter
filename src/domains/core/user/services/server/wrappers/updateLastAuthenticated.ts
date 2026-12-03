@@ -50,10 +50,6 @@ export async function updateLastAuthenticated(
         lastAuthenticatedAt: now,
         updatedAt: now,
         metadata: { ...currentMetadata, loginHistory: newLoginHistory },
-        // ログイン成功時はロックアウト関連カウンタを全クリア (詳細: lockoutPolicy.ts)
-        failedLoginCount: 0,
-        lockedUntil: null,
-        lastFailedLoginAt: null,
       })
       .where(eq(UserTable.id, userId));
   } else {
@@ -62,9 +58,6 @@ export async function updateLastAuthenticated(
       .set({
         lastAuthenticatedAt: now,
         updatedAt: now,
-        failedLoginCount: 0,
-        lockedUntil: null,
-        lastFailedLoginAt: null,
       })
       .where(eq(UserTable.id, userId));
   }

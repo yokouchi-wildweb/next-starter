@@ -18,12 +18,12 @@ test("公開ページだけを見て、語のある chunk を読むページを�
       writeFileSync(join(dist, path), text);
     };
     put("static/chunks/clean.js", "x");
-    put("static/chunks/leak.js", 'text("local_password")');
+    put("static/chunks/leak.js", 'text("auth_password_credentials")');
     const manifest = "page_client-reference-manifest.js";
     put(`server/app/(user)/ok/${manifest}`, `"static/chunks/clean.js"`);
     put(`server/app/(user)/bad/${manifest}`, `"static/chunks/clean.js","static/chunks/leak.js"`);
     put(`server/app/admin/users/${manifest}`, `"static/chunks/leak.js"`);
-    assert.deepEqual(scanClientChunks(dist), { pages: 2, problems: ["(user)/bad: local_password"] });
+    assert.deepEqual(scanClientChunks(dist), { pages: 2, problems: ["(user)/bad: auth_password_credentials"] });
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }

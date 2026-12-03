@@ -71,8 +71,6 @@ async function setUp(tx: Tx) {
     .insert(UserTable)
     .values(
       (["user", "user", "user", "user", "admin"] as const).map((role) => ({
-        providerType: "local" as const,
-        providerUid: `${stamp}-${Math.random()}`,
         role,
         status: "active" as const,
         name: `${stamp}-name`,

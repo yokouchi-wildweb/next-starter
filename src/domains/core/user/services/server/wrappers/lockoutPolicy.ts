@@ -8,7 +8,6 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { db } from "@/lib/drizzle";
-import type { DbTransaction } from "@/lib/crud/server";
 import type { User } from "@/domains/core/user/entities";
 import { userBase } from "../userBase";
 
@@ -16,8 +15,9 @@ import { userBase } from "../userBase";
  * アカウントロックアウトの方針実装。
  *
  * 2 段階防御:
- * - 短期: locked_until フィールドに期限をセット (時間経過で自動解除)
- * - 永続: status を security_locked に遷移 (管理者解除のみ)
+ * - 短期: 自前のパスワードの資格(auth_password_credentials、auth が持つ)のロックの期限 (時間経過で自動解除)
+ * - 永続: users.status を security_locked に遷移 (管理者解除のみ)
+ * 数え(失敗の数・最後の失敗・一時のロックの期限)は資格の行が持ち、auth が読んで渡し・結果を書く(D97)。ここは決まりと状態の遷移だけ
  *
  * 詳細仕様: src/domains/core/user/config.ts の authLockout
  */
@@ -36,7 +36,7 @@ export type LockState =
  * - locked_until が過去 / null → 解除済み (時間経過で実質解除されている)
  */
 export function checkLockState(
-  user: Pick<User, "status" | "lockedUntil">,
+  user: Pick<User, "status"> & { lockedUntil: Date | null },
 ): LockState {
   if (user.status === "security_locked") {
     return { kind: "permanent_locked" };
@@ -53,20 +53,21 @@ export type FailedLoginOutcome =
   | { kind: "short_locked"; failedLoginCount: number; lockedUntil: Date }
   | { kind: "permanent_locked"; failedLoginCount: number };
 
+/** 失敗を数える元(状態は users、数えは資格の行の値) */
+export type FailedLoginInput = Pick<User, "id" | "status"> & { failedLoginCount: number; lastFailedLoginAt: Date | null };
+
 /**
- * ログイン失敗を記録し、必要に応じてロックを発動する。
+ * ログイン失敗を数え、必要に応じてロックを発動する(数えの結果は呼び手 auth が資格の行に書く)。
  *
  * - 直近失敗から countResetWindowSeconds 秒以上経過していれば、累積を 0 にしてから ++
  * - newCount >= permanentLockThreshold → status を security_locked に遷移
- * - newCount >= shortLockThreshold → locked_until を now + shortLockDurationSeconds 秒先にセット
- * - 上記いずれでもなければカウントのみ更新
+ * - newCount >= shortLockThreshold → ロックの期限 now + shortLockDurationSeconds 秒先を返す
+ * - 上記いずれでもなければ数だけ返す
  *
  * 短期ロック中の試行で本関数は呼ばれない想定 (呼び出し側で checkLockState で弾く)。
  * 監査ログ (locked_short / locked_permanent) は best-effort で記録する。
  */
-export async function recordFailedLogin(
-  user: Pick<User, "id" | "failedLoginCount" | "lastFailedLoginAt" | "status">,
-): Promise<FailedLoginOutcome> {
+export async function recordFailedLogin(user: FailedLoginInput): Promise<FailedLoginOutcome> {
   const now = new Date();
   const resetWindowMs = userConfig.authLockout.countResetWindowSeconds * 1000;
 
@@ -80,13 +81,7 @@ export async function recordFailedLogin(
   if (newCount >= userConfig.authLockout.permanentLockThreshold) {
     await db
       .update(UserTable)
-      .set({
-        failedLoginCount: newCount,
-        lastFailedLoginAt: now,
-        lockedUntil: null,
-        status: "security_locked",
-        updatedAt: now,
-      })
+      .set({ status: "security_locked", updatedAt: now })
       .where(eq(UserTable.id, user.id));
     userBase.invalidateRequestMemo();
 
@@ -123,16 +118,6 @@ export async function recordFailedLogin(
     const lockedUntil = new Date(
       now.getTime() + userConfig.authLockout.shortLockDurationSeconds * 1000,
     );
-    await db
-      .update(UserTable)
-      .set({
-        failedLoginCount: newCount,
-        lastFailedLoginAt: now,
-        lockedUntil,
-        updatedAt: now,
-      })
-      .where(eq(UserTable.id, user.id));
-    userBase.invalidateRequestMemo();
 
     await auditLogger.record({
       targetType: "user",
@@ -150,43 +135,7 @@ export async function recordFailedLogin(
     return { kind: "short_locked", failedLoginCount: newCount, lockedUntil };
   }
 
-  await db
-    .update(UserTable)
-    .set({
-      failedLoginCount: newCount,
-      lastFailedLoginAt: now,
-      updatedAt: now,
-    })
-    .where(eq(UserTable.id, user.id));
-  userBase.invalidateRequestMemo();
-
   return { kind: "counted", failedLoginCount: newCount };
-}
-
-/**
- * ロック関連の状態を全クリアする。
- *
- * - failed_login_count = 0
- * - locked_until = null
- * - last_failed_login_at = null
- *
- * パスワードリセット完了や管理者による security_locked 解除など、
- * 単独でクリア処理だけを行いたい場面で使用する。
- * ログイン成功時は updateLastAuthenticated 内で同等のクリアが行われるため不要。
- *
- * status は本関数では変更しない (呼び出し側で扱う)。
- */
-export async function clearLockState(userId: string, tx?: DbTransaction): Promise<void> {
-  await (tx ?? db)
-    .update(UserTable)
-    .set({
-      failedLoginCount: 0,
-      lockedUntil: null,
-      lastFailedLoginAt: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(UserTable.id, userId));
-  userBase.invalidateRequestMemo();
 }
 
 /** 短期ロック中の認証失敗で表示するエラーメッセージ */

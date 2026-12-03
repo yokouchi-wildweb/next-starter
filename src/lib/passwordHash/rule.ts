@@ -2,7 +2,7 @@
 //
 // パスワードの決まり(1 か所): 8 文字以上・128 文字以内・先頭と末尾に空白を置かない(間の空白はそのまま)。
 // 値は削らずに検査だけする = 登録・再設定・管理者の設定・ログインが同じバイト列を見る(前は管理者の設定だけ trim していた)。
-// client からも読める(node の crypto を使わない)。読み手: auth の PasswordSchema・user の localPassword・管理画面の作成フォーム
+// client からも読める(node の crypto を使わない)。読み手: auth の PasswordSchema・user の作り手・管理画面の作成フォーム
 
 import { z } from "zod";
 

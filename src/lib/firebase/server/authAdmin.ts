@@ -8,7 +8,7 @@ import { getServerAuth } from "./app";
 
 /**
  * Firebase Auth ユーザー情報を取得
- * @param uid Firebase Auth の UID（providerUid）
+ * @param uid Firebase Auth の UID（身元の subject）
  * @returns ユーザーレコード、存在しない場合は null
  */
 export async function getAuthUser(uid: string): Promise<UserRecord | null> {
@@ -26,7 +26,7 @@ export async function getAuthUser(uid: string): Promise<UserRecord | null> {
 /**
  * Firebase Auth ユーザーを削除
  * ハードデリート時に使用
- * @param uid Firebase Auth の UID（providerUid）
+ * @param uid Firebase Auth の UID（身元の subject）
  */
 export async function deleteAuthUser(uid: string): Promise<void> {
   const auth = getServerAuth();
@@ -44,7 +44,7 @@ export async function deleteAuthUser(uid: string): Promise<void> {
 /**
  * Firebase Auth ユーザーを無効化
  * security_locked, banned 時に使用
- * @param uid Firebase Auth の UID（providerUid）
+ * @param uid Firebase Auth の UID（身元の subject）
  */
 export async function disableAuthUser(uid: string): Promise<void> {
   const auth = getServerAuth();
@@ -62,7 +62,7 @@ export async function disableAuthUser(uid: string): Promise<void> {
 /**
  * Firebase Auth ユーザーを有効化
  * ロック解除、BAN解除時に使用
- * @param uid Firebase Auth の UID（providerUid）
+ * @param uid Firebase Auth の UID（身元の subject）
  */
 export async function enableAuthUser(uid: string): Promise<void> {
   const auth = getServerAuth();
@@ -80,7 +80,7 @@ export async function enableAuthUser(uid: string): Promise<void> {
 /**
  * Firebase Auth のリフレッシュトークンを無効化（強制ログアウト）
  * security_locked, banned 時に使用
- * @param uid Firebase Auth の UID（providerUid）
+ * @param uid Firebase Auth の UID（身元の subject）
  */
 export async function revokeAuthTokens(uid: string): Promise<void> {
   const auth = getServerAuth();

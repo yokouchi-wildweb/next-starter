@@ -73,8 +73,6 @@ const row = (status: string) => ({
   role: "user",
   status,
   isDemo: false,
-  providerType: "email",
-  providerUid: "provider-uid",
   name: "はなこ",
 });
 const input = { idToken: "id-token", ip: "198.51.100.7" };

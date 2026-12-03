@@ -1,6 +1,6 @@
 // src/domains/core/wallet/services/server/wrappers/reverseHistory.db.test.ts
 // 取引の取り消し(reverseHistory)の実 DB テスト: 逆向きの行・同じ区分と種類・束ごと 1 transaction・止める場合(何も書かない)。
-// 開発 DB に一時のユーザー(provider_uid `test-reverse:<乱数>`)と財布を作り、終了時にユーザー(財布・ロットは cascade)と履歴を消す。
+// 開発 DB に一時のユーザー(表示名なし、id で消す)と財布を作り、終了時にユーザー(財布・ロットは cascade)と履歴を消す。
 // 監査の行(wallet.balance.adjusted)は残る(監査は消さない)。DATABASE_URL が無ければ全件 skip。
 // 実行: pnpm test --db src/domains/core/wallet/services/server/wrappers/reverseHistory.db.test.ts
 
@@ -42,12 +42,11 @@ describe("reverseHistory(実 DB)", { skip }, () => {
     const { db } = await import("@/lib/drizzle");
     const { eq, and } = await import("drizzle-orm");
     const { UserTable } = await import("@/domains/core/user/entities/drizzle");
-    const { USER_PROVIDER_TYPES } = await import("@/domains/core/user/constants");
     const { WalletTable } = await import("@/domains/core/wallet/entities/drizzle");
     const { WalletHistoryTable } = await import("@/domains/core/walletHistory/entities/drizzle");
     const [user] = await db
       .insert(UserTable)
-      .values({ providerType: USER_PROVIDER_TYPES[0], providerUid: `test-reverse:${randomUUID()}`, role: "user", status: "active" })
+      .values({ role: "user", status: "active" })
       .returning({ id: UserTable.id });
     userId = user.id;
     historyOf = async (id) => (await db.select().from(WalletHistoryTable).where(eq(WalletHistoryTable.id, id)))[0];

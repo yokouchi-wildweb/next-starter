@@ -7,7 +7,7 @@ export type CreateUserInput = {
   name: string;
   email: string;
   role: User["role"];
-  localPassword: string;
+  password: string;
   profileData?: Record<string, unknown>;
   user_tag_ids?: string[];
 };
@@ -16,11 +16,11 @@ export type CreateDemoUserInput = {
   name: string;
   email: string;
   role: User["role"];
-  localPassword: string;
+  password: string;
   profileData?: Record<string, unknown>;
 };
 
-export type UpdateUserInput = Partial<Omit<UserOptionalFields, "localPassword">> & {
+export type UpdateUserInput = Partial<UserOptionalFields> & {
   profileData?: Record<string, unknown>;
   user_tag_ids?: string[];
 };

@@ -4,11 +4,10 @@
 // 資格の操作の 3 段(@/domains/core/auth/services/server/credentials、D58 (1)): 項目の操作が ①②、呼び手が本体の取引で settle = ③。
 // 提供元に写すのは資格だけ(表示名は写さない、D58 (3))。文言と状態は今までの user の作成の道と同じ:
 // 作成の同じメール 409・ほか 500、復元のパスワードの書き込みの失敗 500、メール・電話のぶつかり 409・ほか 500
-// 相手のアカウントは身元の表から引く(providerAccountOf: 選んだ実装の発行元の身元、02-6)。受け口の入力の providerType・providerUid
-// (user の型、古い列)は読まない。身元の無い利用者(自前・デモ・外部ログインだけ)は提供元を呼ばない
+// 相手のアカウントは身元の表から引く(providerAccountOf: 選んだ実装の発行元の身元、02-6)。身元の無い利用者(自前・デモ・外部ログインだけ)は提供元を呼ばない
 // settle(③)は同じ取引で、作成の意図が作ったアカウントの身元(auth_identities)と用途 login の許可を書く(在れば何もしない)。
 // 自前の資格の作り手(管理者・自前の一般利用者・デモの一般利用者・復元)は linkLocalAccount で自前の身元・login の許可・パスワードの資格を
-// 行と同じ取引で書く(subject = 行の provider_uid に書く値、ハッシュ = 行の local_password に書く値。古い列も作り手が書く、D29)。
+// 行と同じ取引で書く(subject = 作り手が決める値、ハッシュ = パスワードの資格の値)。
 // ゲスト・シードのデモ利用者は身元を持たない(D97)。読み: localAccountOf・loginIssuersOf(user は auth を読まない)
 
 import { rethrowIfNotConfigured } from "@/domains/core/auth/services/server/authPort";
@@ -48,7 +47,7 @@ export const item: UserProviderAccountItem = {
   create: (input) => createProviderAccount(input),
   remove: (account) => removeProviderAccountQuietly(account),
   async setPassword({ userId, password }) {
-    // 自前の行のハッシュは user が行に書く(提供元の側に別のアカウントは無い)
+    // 自前の行のハッシュは linkLocalAccount が資格の表に書く(提供元の側に別のアカウントは無い)
     const account = await providerAccountOf(userId);
     if (!account) return NO_INTENT;
     try {

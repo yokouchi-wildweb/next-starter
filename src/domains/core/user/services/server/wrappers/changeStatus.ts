@@ -16,7 +16,7 @@ export type ChangeStatusInput = {
 };
 
 /** 遷移の前の状態(確定の後の処理 afterStatusChange に渡す) */
-export type StatusChangeBefore = Pick<User, "id" | "status" | "failedLoginCount">;
+export type StatusChangeBefore = Pick<User, "id" | "status">;
 
 /**
  * ユーザーのステータスを変更し、遷移の履歴と監査ログを記録する。
@@ -41,13 +41,8 @@ export async function changeStatus(input: ChangeStatusInput, tx?: DbTransaction)
     throw new DomainError("現在と同じステータスには変更できません", { status: 400 });
   }
 
-  // security_locked から別ステータスへ遷移するときは「管理者によるロック解除」を意味する。
-  // ロックアウト関連カウンタを同時リセットし、再ログイン可能な状態に戻す。
-  const isAdminUnlock = beforeStatus === "security_locked" && newStatus !== "security_locked";
-
-  const unlockColumns: Partial<User> | undefined = isAdminUnlock
-    ? { failedLoginCount: 0, lockedUntil: null, lastFailedLoginAt: null }
-    : undefined;
+  // security_locked から別ステータスへ遷移するときは「管理者によるロック解除」。資格の行のロックの数は
+  // 節目 statusChanged の auth の項目(sessionInvalidation)が同じ TX で消す
 
   // 節目の TX(tx を渡すなら、その一番外は withUserLifecycleTransaction で開いてあること)
   const updatedUser = await withUserLifecycleTransaction(tx, async (trx) => {
@@ -56,7 +51,6 @@ export async function changeStatus(input: ChangeStatusInput, tx?: DbTransaction)
       fromStatus: beforeStatus,
       toStatus: newStatus,
       trigger: "admin_change_status",
-      columns: unlockColumns,
       tx: trx,
     });
 
@@ -89,11 +83,8 @@ export async function afterStatusChange(before: StatusChangeBefore, newStatus: U
       targetId: before.id,
       subjectUserId: before.id,
       action: "auth.account.unlocked_admin",
-      before: {
-        status: "security_locked",
-        failedLoginCount: before.failedLoginCount,
-      },
-      after: { status: newStatus, failedLoginCount: 0 },
+      before: { status: "security_locked" },
+      after: { status: newStatus },
       reason: reason ?? null,
       bestEffort: true,
     });

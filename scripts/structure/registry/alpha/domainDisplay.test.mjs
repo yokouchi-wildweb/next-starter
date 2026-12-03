@@ -44,15 +44,15 @@ test("全ドメインの写しに内部の項目が無く、ファイルが生�
 test("許可の一覧の項目だけを写す", () => {
   const display = toDomainDisplay({
     singular: "a", plural: "as", label: "A", dbEngine: "Neon", apiAccess: {}, futureSecret: "x",
-    fields: [{ name: "local_password", label: "L", fieldType: "string", formInput: "textInput", storage: { read: "x" }, futureKey: 1, options: [{ value: 1, label: "一" }] }],
+    fields: [{ name: "secret_hash", label: "L", fieldType: "string", formInput: "textInput", storage: { read: "x" }, futureKey: 1, options: [{ value: 1, label: "一" }] }],
     relations: [{ domain: "b", label: "B", fieldName: "b_id", relationType: "belongsTo", onDelete: "RESTRICT", labelField: "title" }],
-    searchFields: ["local_password"], useCreatedAt: true,
+    searchFields: ["secret_hash"], useCreatedAt: true,
   });
   assert.deepEqual(display, {
     singular: "a", plural: "as", label: "A",
-    fields: [{ name: "local_password", label: "L", fieldType: "string", formInput: "textInput", options: [{ value: 1, label: "一" }] }],
+    fields: [{ name: "secret_hash", label: "L", fieldType: "string", formInput: "textInput", options: [{ value: 1, label: "一" }] }],
     relations: [{ domain: "b", label: "B", fieldName: "b_id", relationType: "belongsTo", labelField: "title" }],
-    searchFields: ["local_password"], useCreatedAt: true, useUpdatedAt: false, useSoftDelete: false,
+    searchFields: ["secret_hash"], useCreatedAt: true, useUpdatedAt: false, useSoftDelete: false,
   });
 });
 
@@ -74,13 +74,9 @@ test("実物: 写しの searchFields は getDomainConfig が返していた関�
 });
 
 test("hiddenColumns の列は fields と searchFields に出ない", () => {
-  const display = toDomainDisplay({ singular: "a", plural: "as", label: "A", hiddenColumns: ["localPassword"], fields: [{ name: "local_password", label: "P" }, { name: "email", label: "E" }], searchFields: ["local_password", "email"] });
+  const display = toDomainDisplay({ singular: "a", plural: "as", label: "A", hiddenColumns: ["secretHash"], fields: [{ name: "secret_hash", label: "P" }, { name: "email", label: "E" }], searchFields: ["secret_hash", "email"] });
   assert.deepEqual(display.fields.map((f) => f.name), ["email"]);
   assert.deepEqual(display.searchFields, ["email"]);
-});
-
-test("実物: user の写しに local_password が無い", () => {
-  assert.doesNotMatch(readFileSync("src/domains/core/user/entities/display.ts", "utf8"), /local_password|localPassword/);
 });
 
 test("全ドメイン: entity.json の hiddenColumns と登録のフォルダの defineHiddenColumns の列が一致する", () => {

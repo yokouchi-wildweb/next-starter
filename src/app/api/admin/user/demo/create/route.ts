@@ -17,7 +17,7 @@ const CreateDemoUserPayloadSchema = z.object({
     .email({ message: "メールアドレスの形式が不正です" }),
   role: z.enum(USER_ROLES),
   // パスワードの決まりは lib passwordHash の 1 か所(値は削らない)
-  localPassword: passwordRuleSchema,
+  password: passwordRuleSchema,
   profileData: z.record(z.unknown()).optional(),
 });
 

@@ -27,7 +27,7 @@ before(async () => {
 });
 
 const user = (role: string, extra: Partial<SessionUser> = {}): SessionUser =>
-  ({ userId: `${role}-1`, role, status: "active", isDemo: false, providerType: "email", providerUid: "x", name: role, ...extra }) as SessionUser;
+  ({ userId: `${role}-1`, role, status: "active", isDemo: false, name: role, ...extra }) as SessionUser;
 const ctxOf = (value: SessionUser | null) => {
   const calls = { count: 0 };
   const ctx: ProxyContext = {

@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/identity/listByIssuer.ts
 //
 // 発行元で絞った利用者の一覧(ページつき)= auth の公開の口(D15(a))。全件は取らない(page・limit が要る)。
-// 身元の表 auth_identities にその発行元の行を持つ利用者(02-5、D29: 古い列 provider_type では絞らない)
+// 身元の表 auth_identities にその発行元の行を持つ利用者(02-5)
 
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";

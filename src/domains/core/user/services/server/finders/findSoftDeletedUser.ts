@@ -1,6 +1,6 @@
 // src/domains/core/user/services/server/finders/findSoftDeletedUser.ts
 // ソフトデリート済みの利用者をメールアドレスとアカウントの種類で探す(管理画面の作成の再登録の前)。
-// 種類は身元で決める(受け口 userProviderAccount、上流は auth の身元の表。users の古い列 provider_type は読まない、D29):
+// 種類は身元で決める(受け口 userProviderAccount、上流は auth の身元の表):
 // local = 自前の身元を持つ / provider = 選んだ口の実装のアカウントを持つ
 
 import { and, isNotNull } from "drizzle-orm";

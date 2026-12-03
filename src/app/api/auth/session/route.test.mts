@@ -19,8 +19,6 @@ type FakeDbUser = {
   role: string;
   status: string;
   isDemo: boolean;
-  providerType: string;
-  providerUid: string;
   name: string | null;
   sessionsInvalidatedAt: Date | null;
 };
@@ -60,8 +58,6 @@ const baseUser = (): FakeDbUser => ({
   role: "user",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "uid-1",
   name: "taro",
   sessionsInvalidatedAt: null,
 });
@@ -74,8 +70,6 @@ async function tokenFor(claims: Partial<FakeDbUser>, issuedAt?: Date): Promise<s
       role: user.role,
       status: user.status,
       isDemo: user.isDemo,
-      providerType: user.providerType,
-      providerUid: user.providerUid,
       name: user.name,
     },
     options: issuedAt ? { issuedAt } : undefined,

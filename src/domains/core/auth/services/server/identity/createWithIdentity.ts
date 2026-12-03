@@ -2,8 +2,7 @@
 //
 // 本登録フォームの送信で、身元つきの利用者を作る・戻す auth の口(D41 D77 D15(a))。呼び手 = 登録の送信(../signup/submit.ts)だけ。
 // 身元の渡し方は 2 つ:
-// - identity: { issuer, subject }(確かめた身元: 外部の提供元・パスワードのログインで戻る退会者の自前の身元)。
-//   新しく作る行の古い列 provider_type は ./issuerReading.ts の providerTypeToCreate(D29)
+// - identity: { issuer, subject }(確かめた身元: 外部の提供元・パスワードのログインで戻る退会者の自前の身元)
 // - account: メールで登録するパスワード。資格の操作の 3 段(../credentials、D58 (1)): prepareSignupAccount(取引の外: 意図 → 提供元)→
 //   createWithIdentity(呼び手の取引の中: 行の作成と意図を閉じる)→ 失敗したら discardSignupAccount(作ったアカウントを消す)。
 //   選んだ口の実装に提供元のアカウントを作る(同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500、未設定はそのまま)。
@@ -16,19 +15,18 @@ import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registr
 import type { User } from "@/domains/core/user/entities";
 import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userService } from "@/domains/core/user/services/server/userService";
-import type { UserLifecycleSignup, UserProviderType } from "@/domains/core/user/types";
+import type { UserLifecycleSignup } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";
 
 import { credentialOps, type CredentialIntent } from "../credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import type { IdentityKey } from "./findByIdentity";
 import { providerAccountOf } from "./identityReads";
-import { providerTypeToCreate } from "./issuerReading";
 import { linkAccountIdentity, linkLoginIdentity } from "./linkLoginIdentity";
 
 /** 取引の外で用意したメールの登録のアカウント */
 export type PreparedSignupAccount =
-  | { kind: "created"; intentId: string; providerType: UserProviderType; providerUid: string }
+  | { kind: "created"; intentId: string; accountId: string }
   | { kind: "held"; intent: CredentialIntent; account: IdentityKey };
 
 export type CreateWithIdentityInput = {
@@ -66,14 +64,14 @@ export async function prepareSignupAccount(input: { email: string; password: str
     const intent = await credentialOps.setPassword({ userId: input.existingUserId, account: held, password: input.password });
     return { kind: "held", intent, account: held };
   }
-  const { intentId, providerType, providerUid } = await createProviderAccount({ email: input.email, password: input.password });
-  return { kind: "created", intentId, providerType, providerUid };
+  const { intentId, accountId } = await createProviderAccount({ email: input.email, password: input.password });
+  return { kind: "created", intentId, accountId };
 }
 
 /** 用意したアカウントを片づける(行の作成が失敗した時。作ったアカウントは消す、替えたパスワードは意図の照らし合わせに任せる) */
 export async function discardSignupAccount(prepared: PreparedSignupAccount): Promise<void> {
   if (prepared.kind !== "created") return;
-  await removeProviderAccountQuietly({ providerType: prepared.providerType, providerUid: prepared.providerUid, intentId: prepared.intentId });
+  await removeProviderAccountQuietly({ accountId: prepared.accountId, intentId: prepared.intentId });
 }
 
 /** 身元つきの利用者を作る・戻す(身元・login の許可・メールの登録の意図を閉じるまで同じ TX) */
@@ -89,9 +87,7 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
   return withUserLifecycleTransaction(input.tx, async (tx) => {
     if (input.identity) {
       const identity = input.identity;
-      // 戻りは前の行の古い列を残す(provider_type を読み替えない)
-      const old = common.existingUserId ? {} : { providerType: providerTypeToCreate(identity.issuer), providerUid: identity.subject };
-      const result = await userService.createSignupUser({ ...common, tx, ...old });
+      const result = await userService.createSignupUser({ ...common, tx });
       await linkLoginIdentity({ userId: result.user.id, issuer: identity.issuer, subject: identity.subject }, tx);
       return { ...result, identity };
     }
@@ -102,8 +98,8 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
       await credentialOps.settle(prepared.intent, { userId: result.user.id, tx });
       return { ...result, identity: prepared.account };
     }
-    const result = await userService.createSignupUser({ ...common, tx, providerType: prepared.providerType, providerUid: prepared.providerUid });
-    const linked = await linkAccountIdentity({ userId: result.user.id, subject: prepared.providerUid }, tx);
+    const result = await userService.createSignupUser({ ...common, tx });
+    const linked = await linkAccountIdentity({ userId: result.user.id, subject: prepared.accountId }, tx);
     await credentialOps.settle({ intentId: prepared.intentId }, { userId: result.user.id, tx });
     if (!linked) throw new Error("createWithIdentity: 選んだ口の発行元が無い(アカウントの身元を結べない)");
     return { ...result, identity: { issuer: linked.issuer, subject: linked.subject } };

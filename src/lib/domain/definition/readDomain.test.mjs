@@ -161,7 +161,7 @@ test("手で持つ表の形の鍵は entity.json に書ける", () => {
     indexes: [
       { fields: ["created_at"], desc: ["created_at"] },
       { expressions: ["lower(btrim(name))"], name: "users_name_lower_idx" },
-      { fields: ["provider_type", "provider_uid"], unique: true, where: "deleted_at IS NULL", name: "users_provider_uq" },
+      { fields: ["issuer", "subject"], unique: true, where: "deleted_at IS NULL", name: "users_issuer_subject_uq" },
     ],
     checks: [{ name: "amount_positive", sql: "amount > 0" }],
     enums: [
@@ -184,7 +184,7 @@ test("入れ子の知らない鍵・配列でない項目は problems。今の�
   const source = memorySource({
     "src/domains/core/user/domain.json": domainJson("ユーザー"),
     "src/domains/core/user/entities/user/entity.json": JSON.stringify({
-      compositeUniques: [["provider_type", "provider_uid"]],
+      compositeUniques: [["issuer", "subject"]],
       fields: [{ name: "ip", column: { type: "inet", nullable: true } }],
       relations: [{ domain: "user_tag", cascade: true }],
       indexes: [{ fields: ["status"], order: "desc" }],

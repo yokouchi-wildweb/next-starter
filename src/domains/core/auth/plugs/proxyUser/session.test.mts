@@ -11,7 +11,7 @@ import type { SessionUser } from "@/domains/core/auth/entities/session";
 import { createProxyUser } from "./session.default";
 
 const user = (role: string, extra: Partial<SessionUser> = {}): SessionUser =>
-  ({ userId: `${role}-1`, role, status: "active", isDemo: false, providerType: "email", providerUid: "x", name: role, ...extra }) as SessionUser;
+  ({ userId: `${role}-1`, role, status: "active", isDemo: false, name: role, ...extra }) as SessionUser;
 
 test("createProxyUser: 遅延・メモ化・利用可能な status だけ・Cookie なし / DB 未構成は解決しない", async () => {
   let resolves = 0;

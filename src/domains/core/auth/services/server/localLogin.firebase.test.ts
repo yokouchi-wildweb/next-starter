@@ -30,8 +30,9 @@ const admin = {
   role: "admin",
   status: "active",
   email: "a@example.test",
-  providerUid: "a@example.test",
 };
+/** 自前の身元の subject */
+const LOCAL_SUBJECT = "loc-admin";
 // メールで引く(credentialStore の findLocalUserByEmail が同じメールの行から自前の身元を持つ行を選ぶ)
 mock.module("@/domains/core/user/services/server/finders/listActiveByEmail", {
   namedExports: { listActiveByEmail: async () => [admin] },
@@ -55,7 +56,7 @@ mock.module("./connections/store", {
     LOGIN_USE: "login",
     findIdentity: async () => (true ? { id: "idn-1", user_id: "u1" } : null),
     findGrant: async () => ({ id: "g-1" }),
-    findIdentityOfUser: async () => (true ? { id: "idn-1", subject: admin.providerUid } : null),
+    findIdentityOfUser: async () => (true ? { id: "idn-1", subject: LOCAL_SUBJECT } : null),
     // 自前の資格(ハッシュ・ロックの状態)は資格の行から
     findPasswordCredential: async () => ({ hash: "hash", failed_login_count: 0, locked_until: null, last_failed_login_at: null }),
     writePasswordLockState: async () => {},

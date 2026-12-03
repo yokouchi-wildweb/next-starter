@@ -27,8 +27,6 @@ const alice = {
   role: "admin",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "alice",
   name: null,
 } as SessionUser;
 

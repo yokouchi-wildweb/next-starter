@@ -1,7 +1,6 @@
 // src/domains/core/user/services/server/finders/listActiveByNormalizedEmail.ts
 // 正規化したメールアドレス(auth の normalizeEmail: 前後の空白を除き NFC で小文字、D91 (a))が同じ、論理削除されていない利用者の行を読む(server だけ)。
-// 保存済みの users.email はまだ大文字小文字が混じる(02-10 で小文字にそろえる)ので、DB の側も lower(normalize(btrim(email), NFC)) にして比べる。
-// 索引は無い(02-10 の小文字そろえと部分 unique の後に普通の比べに戻す)。退会済み(withdrawn)の行も返す(論理削除ではない)。
+// 保存する形が正規化した値なので、そのまま比べる(部分一意 users_email_uq の索引が効く)。退会済み(withdrawn)の行も返す(論理削除ではない)。
 // 呼び手 = auth の重複の確かめ(services/server/duplicates)。同じメールの行は普通 1 つなので上限で切る
 
 import { and, asc, isNull } from "drizzle-orm";

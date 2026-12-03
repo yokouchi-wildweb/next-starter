@@ -61,7 +61,7 @@ async function setUp(tx: Tx) {
   const users = async (rows: Partial<typeof UserTable.$inferInsert>[]) => {
     const inserted = await tx
       .insert(UserTable)
-      .values(rows.map((over) => ({ providerType: "local" as const, providerUid: `${stamp}-${Math.random()}`, role: "user" as const, status: "active" as const, ...over })))
+      .values(rows.map((over) => ({ role: "user" as const, status: "active" as const, ...over })))
       .returning({ id: UserTable.id });
     await tx.insert(UserToUserTagTable).values(inserted.map((row) => ({ userId: row.id, userTagId: tag!.id })));
     return inserted.map((row) => row.id);

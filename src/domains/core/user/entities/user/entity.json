@@ -21,77 +21,6 @@
   "useSoftDelete": true,
   "fields": [
     {
-      "name": "provider_type",
-      "label": "認証方法",
-      "fieldType": "enum",
-      "formInput": "none",
-      "required": false,
-      "options": [
-        {
-          "value": "email",
-          "label": "メール"
-        },
-        {
-          "value": "local",
-          "label": "ローカル"
-        },
-        {
-          "value": "google.com",
-          "label": "Google"
-        },
-        {
-          "value": "yahoo.com",
-          "label": "Yahoo"
-        },
-        {
-          "value": "github",
-          "label": "GitHub"
-        },
-        {
-          "value": "apple",
-          "label": "Apple"
-        },
-        {
-          "value": "microsoft",
-          "label": "Microsoft"
-        },
-        {
-          "value": "facebook.com",
-          "label": "Facebook"
-        },
-        {
-          "value": "twitter.com",
-          "label": "Twitter"
-        },
-        {
-          "value": "line",
-          "label": "LINE"
-        },
-        {
-          "value": "oidc",
-          "label": "OIDC"
-        },
-        {
-          "value": "saml",
-          "label": "SAML"
-        },
-        {
-          "value": "custom",
-          "label": "カスタム"
-        }
-      ],
-      "column": {
-        "enum": "user_provider_type"
-      }
-    },
-    {
-      "name": "provider_uid",
-      "label": "プロバイダーUID",
-      "fieldType": "string",
-      "formInput": "none",
-      "required": false
-    },
-    {
       "name": "email",
       "label": "メールアドレス",
       "fieldType": "email",
@@ -124,13 +53,6 @@
       "column": {
         "enum": "user_role"
       }
-    },
-    {
-      "name": "local_password",
-      "label": "ローカルパスワード",
-      "fieldType": "password",
-      "formInput": "passwordInput",
-      "required": false
     },
     {
       "name": "status",
@@ -255,17 +177,14 @@
       "import": "none"
     }
   },
-  "hiddenColumns": [
-    "localPassword"
-  ],
   "indexes": [
     {
-      "name": "users_provider_type_uid_idx",
+      "name": "users_email_uq",
       "fields": [
-        "provider_type",
-        "provider_uid"
+        "email"
       ],
-      "unique": true
+      "unique": true,
+      "where": "email IS NOT NULL"
     },
     {
       "name": "users_role_idx",
@@ -319,24 +238,6 @@
   "reason": "ユーザー所有データ（wallet / walletHistory / purchaseRequest）と同じく、汎用 API は admin 限定（本人用は /api/me/**）。 import は閉じる（entity.json の useImportExport: false。今までの挙動と同じ）。export / 全件削除は管理者",
   "enums": [
     {
-      "name": "user_provider_type",
-      "values": [
-        "email",
-        "local",
-        "google.com",
-        "yahoo.com",
-        "github",
-        "apple",
-        "microsoft",
-        "facebook.com",
-        "twitter.com",
-        "line",
-        "oidc",
-        "saml",
-        "custom"
-      ]
-    },
-    {
       "name": "user_role",
       "valuesFrom": {
         "file": "src/domains/core/user/constants/role.ts",
@@ -380,26 +281,6 @@
       "name": "adminMemo",
       "column": {
         "type": "text"
-      }
-    },
-    {
-      "name": "failedLoginCount",
-      "column": {
-        "type": "integer",
-        "notNull": true,
-        "default": 0
-      }
-    },
-    {
-      "name": "lockedUntil",
-      "column": {
-        "type": "timestamp with time zone"
-      }
-    },
-    {
-      "name": "lastFailedLoginAt",
-      "column": {
-        "type": "timestamp with time zone"
       }
     },
     {

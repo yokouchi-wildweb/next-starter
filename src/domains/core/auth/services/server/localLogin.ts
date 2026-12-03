@@ -157,7 +157,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // IPアドレスはスキーマ外で渡される
   const ip = (input as { ip?: string })?.ip;
 
-  // 自前のアカウント = 同じメールの行のうち自前の身元(発行元 local)を持つ行(users の古い列 provider_type は読まない、D29)
+  // 自前のアカウント = そのメールの行が自前の身元(発行元 local)を持つ時だけ
   const user = (await findLocalUserByEmail(email))?.user ?? null;
 
   // 該当ユーザーが存在しなければ認証失敗とする。
@@ -191,7 +191,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
     // 累積カウント増分と (閾値到達なら) ロック発動を行う。
     // 両者は意味が異なるため両方記録する (個別失敗 vs ロック遷移)。
     await recordLoginFailure({ user, email, reason: "wrong_password" });
-    // 数えの元は資格の行(方針は user の lockoutPolicy: users の列と状態を書く、D29)。結果を資格の行へ写す
+    // 数えの元は資格の行(方針は user の lockoutPolicy: 決まりと永続ロックの状態の遷移、D97)。結果を資格の行へ書く
     const outcome = await userService.recordFailedLogin({
       id: user.id,
       status: user.status,

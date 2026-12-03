@@ -1,6 +1,6 @@
 // src/domains/core/wallet/services/server/wrappers/bulkGrant.db.test.ts
 // 一括付与と補填(bulkGrant)の実 DB テスト: 人ごとの額・1 つの束・種類と区分・飛ばす人・先に止める・全部戻す・inApp の知らせ・束ごとの取り消し。
-// 開発 DB に一時のユーザー(provider_uid `test-bulk-grant:<乱数>`)を作り、終了時にユーザー(財布・ロットは cascade)・履歴・inApp の知らせを消す。
+// 開発 DB に一時のユーザー(表示名 `test-bulk-grant:<乱数>`)を作り、終了時にユーザー(財布・ロットは cascade)・履歴・inApp の知らせを消す。
 // 監査の行は残る。DATABASE_URL が無ければ全件 skip。
 // 実行: pnpm test --db src/domains/core/wallet/services/server/wrappers/bulkGrant.db.test.ts
 
@@ -40,7 +40,6 @@ describe("bulkGrant(実 DB)", { skip }, () => {
     const { db } = await import("@/lib/drizzle");
     const { and, eq, inArray, like } = await import("drizzle-orm");
     const { UserTable } = await import("@/domains/core/user/entities/drizzle");
-    const { USER_PROVIDER_TYPES } = await import("@/domains/core/user/constants");
     const { WalletTable } = await import("@/domains/core/wallet/entities/drizzle");
     const { WalletHistoryTable } = await import("@/domains/core/walletHistory/entities/drizzle");
     const { MessageInboxItemTable } = await import("@/domains/core/messaging/entities/drizzle");
@@ -49,7 +48,7 @@ describe("bulkGrant(実 DB)", { skip }, () => {
     makeUser = async (over = {}) => {
       const [row] = await db
         .insert(UserTable)
-        .values({ providerType: USER_PROVIDER_TYPES[0], providerUid: `${TAG}:${randomUUID()}`, role: "user", status: "active", ...over })
+        .values({ name: `${TAG}:${randomUUID()}`, role: "user", status: "active", ...over })
         .returning({ id: UserTable.id });
       return row.id;
     };
@@ -61,7 +60,7 @@ describe("bulkGrant(実 DB)", { skip }, () => {
     noticesOf = async (userId) =>
       (await db.select({ id: MessageInboxItemTable.id }).from(MessageInboxItemTable).where(eq(MessageInboxItemTable.user_id, userId))).length;
     cleanup = async () => {
-      const ids = (await db.select({ id: UserTable.id }).from(UserTable).where(like(UserTable.providerUid, `${TAG}:%`))).map((r) => r.id);
+      const ids = (await db.select({ id: UserTable.id }).from(UserTable).where(like(UserTable.name, `${TAG}:%`))).map((r) => r.id);
       if (ids.length > 0) {
         // 知らせの送信(配達・受け取り箱の行は送信と一緒に消える)
         const dispatchIds = (

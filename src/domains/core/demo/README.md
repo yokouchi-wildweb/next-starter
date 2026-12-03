@@ -30,8 +30,7 @@
 | `guestExpiry.enabled` / `guestExpiry.days` | `false` / `7` | 増設点 expiryRules の項目 `plugs/expiryRules/guestDemoUsers.ts`(ゲストのデモ利用者を最後の利用から `days` 日で物理削除) |
 
 - ゲストのデモ利用者の期限の削除(`guestExpiry`): 1 本の定期処理 `expiry-prune`(`src/lib/cron`、新しい cron は足さない)が項目 `guestDemoUsers` を走らせる
-  - ゲスト = デモのログインが作る匿名の行。条件は `utils/guestDemoUser.ts` の 1 か所(SQL `GUEST_DEMO_USER_WHERE` と同じ意味の TS `isGuestDemoUser`): `is_demo` かつ `provider_type` custom かつ `provider_uid` が `demo-user-` で始まり `email` が無い。シードのデモの行(email あり)・管理画面で作るデモの行は当たらない。ゲストは身元を持たない(D97)。この条件は users の古い列の上にあり、古い列を消す 02-10 の前にデモの持つ印へ移す
-  - 今の users の列の上の条件。シート 02 で身元の表に移った時、D16 の「`is_demo` かつ身元を持たない」に置き換える
+  - ゲスト = デモのログインが作る匿名の行。条件は `utils/guestDemoUser.ts` の 1 か所(SQL `GUEST_DEMO_USER_WHERE` と同じ意味の TS `isGuestDemoUser`): `is_demo` かつ `email` が無い かつ身元(auth の `auth_identities` の行)を 1 つも持たない(D52)。身元の有無は auth の公開の読み口(SQL `withoutIdentitySql`・消す直前の `identitiesOf`)で見る。シードのデモの行(email あり)・管理画面で作るデモの行(email・自前の身元あり)は当たらない
   - 期限: `COALESCE(last_authenticated_at, created_at)` が `days` 日より前(規則は `created_at` の経過で先に絞り、COALESCE は `where`)
   - 消し方: `remove` = `services/server/guestExpiry.ts` が 1 人ずつ、行を読み直してまだゲストで期限より前かを確かめてから `userService.hardDelete({ userId, reason: "demo_guest_expired" })`(監査 `user.hard_deleted`・節目 `hardDeleting`・ファイルの片付け。users へ直の DELETE はしない)。選んだ後にログインした人は残る、もう無い行は消せたと数える、1 人の失敗は次の回にもう一度
   - 個人情報の削除ではない(`pii: false`)。止めるのは値 `guestExpiry.enabled: false`(既定)か上書き
