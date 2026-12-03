@@ -62,8 +62,9 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 - `emailAccountOf(userId)`(`identity/emailAccount.ts`): `providerAccountOf` のうち、提供元のアカウントに外部の提供元がつながっていない物(メールとパスワード)。提供元を呼ぶ(取引の外で)。要約・パスワードの設定・ログインのメールの写しが読む
 - 自前のログインのロック: 判定の決まり(しきい値・永続のロック = `users.status` security_locked・監査)は user の `lockoutPolicy`。auth は資格の行の数を渡し、結果を資格の行へ写す(成功で消す)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。users のロックの列も書き続ける(D29)
-- 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = user の `findByLocalEmail` の行で、自前の身元が在る時だけ。ハッシュを書く = 資格の行と `users.local_password`(user の `localCredentials`)の両方
-- user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`(受け口の入力の providerType・providerUid は読まない)、settle は作成の意図が作ったアカウントの身元を結ぶ。意図の無い settle(自前の作り手)だけ行の古い列から身元を結ぶ仮の道(T67 で user の作り手が自前の subject とハッシュを受け口で渡すまで)
+- 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行と `users.local_password`(user の `localCredentials`)の両方
+- user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`、settle は作成の意図が作ったアカウントの身元を結ぶ(意図の無い settle は意図を閉じるだけ)。自前の作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`providerAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
+- 集計の口: `loginIssuersOf(userIds)`(利用者ごとのログインの発行元)・`countUsersByLoginIssuer(利用者の id の副問い合わせ)`(発行元ごとの数、身元の無い利用者は issuer null。analytics の登録の内訳が読む)
 
 ### 資格の要約(getCredentialSummary)
 
@@ -71,7 +72,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 | 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
 |------|------|------|------|
-| `getCredentialSummary` | `@/domains/core/auth/services/server/credentialSummary` | `userId` → `{ hasPassword, methods: AuthMethod[], selfPasswordChange }` \| null | 居なければ null |
+| `getCredentialSummary` | `@/domains/core/auth/services/server/credentialSummary` | `userId` → `{ hasPassword, methods: AuthMethod[], selfPasswordChange, loginIssuers: string[] }` \| null(loginIssuers = login の許可のある身元の発行元、管理画面の認証の方法の表示) | 居なければ null |
 | `GET /api/me/credentials` | `createMeRoute`（本人） | → 要約そのもの | 行が無ければ 404 |
 | `GET /api/admin/user/[userId]/credentials` | `createApiRoute`（`roleCategories: ["admin"]`） | → 要約そのもの | 居なければ 404 |
 

@@ -13,7 +13,7 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 - `signupIp`: 登録時 IP（referral / 管理画面が参照）
 - `metadata`: JSONB。`loginHistory`（直近ログイン履歴）等を格納
 
-- 秘匿カラム（localPassword）: `entities/drizzle.ts` の `defineHiddenColumns(UserTable, ["localPassword"])` 宣言により、`userService`（createCrudService）の全戻り値・他ドメインの `withRelations` 展開で 常に null 化 され、API レスポンスに乗ることはない。サーバー内部でハッシュを読む正規経路は `services/server/finders/findByIdWithSecrets.ts`（ID 指定・削除済み含む）・`findByLocalEmail.ts`（ローカルログイン用）と、口 auth の local の store 用の `finders/findLocalCredential.ts`（`userService.localCredentials` の読み: local の行をメール・provider_uid で読む。書きは `localCredentials.ts` が資格の欄だけ。呼び手の TX を受け、ハッシュをスキーマを通さずそのまま書く。読み手は auth の credentialStore だけ）のみ。仕組みの詳細は `src/lib/crud/README.md` の hiddenColumns 節を参照。
+- 秘匿カラム（localPassword、02-10 まで作り手が書く古い列）: `entities/drizzle.ts` の `defineHiddenColumns(UserTable, ["localPassword"])` 宣言により、`userService`（createCrudService）の全戻り値・他ドメインの `withRelations` 展開で 常に null 化 され、API レスポンスに乗ることはない。秘匿カラムつきで読むのは `services/server/finders/findByIdWithSecrets.ts`（ID 指定・削除済み含む）と `finders/listActiveByEmail.ts`（同じメールの論理削除されていない行、auth の自前のログインが自前の身元を持つ行を選ぶ）だけ。ハッシュの正は auth のパスワードの資格の表で、ここの列は読まない。`localCredentials.ts` は口 auth の local の store が呼ぶ書き込みだけ（メール・電話・古い列 local_password を、自前の身元の subject = provider_uid の行へ）。仕組みの詳細は `src/lib/crud/README.md` の hiddenColumns 節を参照。
 
 - 更新の入口: `userService.update(id, data)` = 認可済みの呼び手用（汎用 API は管理者限定、サーバー内の処理。管理者のスキーマで検証し、セッションは読まない）。`userService.updateSelf(actor, data)` = 本人用（`actor` は route の `ctx.user`。本人のスキーマ、非管理者のローカル認証は 400）。
   - どちらも status とパスワードは書かない: data に `status` があると 400（状態は `changeStatus` / `withdrawUser` / `pauseUser` / `reactivateUser`。README「他のドメインから users を書く」）。

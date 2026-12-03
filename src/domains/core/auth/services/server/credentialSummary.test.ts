@@ -45,8 +45,9 @@ test("getCredentialSummary: 居なければ null、ハッシュは返さない�
   state.emailAccount = null;
   state.grants = [{ use: "login", issuer: "local", subject: "s" }];
   const summary = await m.getCredentialSummary("u1");
-  assert.deepEqual(Object.keys(summary ?? {}).sort(), ["hasPassword", "methods", "selfPasswordChange"]);
+  assert.deepEqual(Object.keys(summary ?? {}).sort(), ["hasPassword", "loginIssuers", "methods", "selfPasswordChange"]);
   assert.deepEqual(summary?.methods, ["pwd"]);
+  assert.deepEqual(summary?.loginIssuers, ["local"]);
   state.local = null;
   state.emailAccount = { issuer: "https://securetoken.google.com/p", subject: "f1" };
   state.grants = [
@@ -56,4 +57,6 @@ test("getCredentialSummary: 居なければ null、ハッシュは返さない�
   assert.deepEqual((await m.getCredentialSummary("u1"))?.methods, ["pwd", "link"]);
   state.grants.push({ use: "login", issuer: "https://accounts.google.com", subject: "g1" });
   assert.deepEqual((await m.getCredentialSummary("u1"))?.methods, ["pwd", "link", "oauth"]);
+  // login の許可のある身元の発行元だけ(notify は数えない)、字面の順
+  assert.deepEqual((await m.getCredentialSummary("u1"))?.loginIssuers, ["https://accounts.google.com", "https://securetoken.google.com/p"]);
 });

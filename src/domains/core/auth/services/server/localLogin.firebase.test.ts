@@ -32,10 +32,13 @@ const admin = {
   email: "a@example.test",
   providerUid: "a@example.test",
 };
+// メールで引く(credentialStore の findLocalUserByEmail が同じメールの行から自前の身元を持つ行を選ぶ)
+mock.module("@/domains/core/user/services/server/finders/listActiveByEmail", {
+  namedExports: { listActiveByEmail: async () => [admin] },
+});
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
-      findByLocalEmail: async () => admin,
       // 確かめた身元を結ぶ bindVerifiedIdentity の引き(身元の表の user_id → 行)
       findIdentityUser: async () => admin,
       checkLockState: () => ({ kind: "none" }),

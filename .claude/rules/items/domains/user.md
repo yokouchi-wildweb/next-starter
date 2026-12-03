@@ -13,7 +13,7 @@ using:
 - no_raw_users_write: users and names are written only via userService (identity-bearing users: auth createWithIdentity, which alone calls userService.createIdentityUser) | refuse withdrawn users via auth findByIdentity first, not a createWithIdentity option
 - identityless_create: a user with no login identity (demo, simulator rows like local "simulator:<uuid>" without a password, admin-side records) → userService.createIdentitylessUser (via demo | seed | admin) | never createWithIdentity or a raw insert for them
 - self_update: routes with user input → userService.updateSelf, not update
-- secrets: findByIdWithSecrets / findByLocalEmail output never reaches HTTP
+- secrets: findByIdWithSecrets / listActiveByEmail output never reaches HTTP
 - ip_search: IP lookups → userLoginEvent, not metadata
 - user_name: names from outside → sanitizeUserName, no own forbidden-char list
 - name_write (MANDATORY): every write path to users.name uses the shared schemas (entities/userName.ts) and withUserNameGuard, never name rules inline | uniqueness = an app-layer check, not a DB constraint
@@ -27,10 +27,11 @@ using:
 - wallet_gate: a file importing wallet parts checks useGate().enabled("wallet")
 - lifecycle_items: a userLifecycle item writes derived rows / same-DB data in the tx stage with the passed tx | external effects → enqueueOutbox(tx, …) only | getAuthOperations in a tx stage throws (ProviderCallInLifecycleTxError) | afterCommit = loseable work only (cache tags, marks, metrics) | items stay light (bulk ops call per user), heavy work → outbox
 - lifecycle_tx: a writer that runs userLifecycle inside its own tx opens the outermost tx with withUserLifecycleTransaction (else runUserLifecycle throws) | never run afterCommit work inside the tx
-- provider_account: the revoke on banned / security_locked, the disable on banned (enable on banned → active) and the provider delete on hard delete = auth's userLifecycle items enqueueing auth.* outbox jobs, never a user writer | the item reads the row in the tx via findProviderAccount
+- provider_account: the revoke on banned / security_locked, the disable on banned (enable on banned → active) and the provider delete on hard delete = auth's userLifecycle items enqueueing auth.* outbox jobs, never a user writer | the items read the account from auth's identity tables (providerAccountOf)
   - login-name email / phone: the user writer that changes it calls the userProviderAccount item's setLoginEmail / setLoginPhone before its lifecycle TX and settles the intent inside it
 - status_milestone: recordStatusTransition takes the tx and fires statusChanged itself | withdrawing a user → userService.withdrawUser (status, history, cleanup milestone)
-- provider_columns: users.provider_type / provider_uid are nullable in the DB, non-null in the row type and User (nullableInDbOnly, D29) | before 02-6 (the first segment that creates users without the old columns) move the remaining readers to auth's identity tables
+- provider_columns: users.provider_type / provider_uid / local_password are nullable in the DB, non-null in the row type and User (nullableInDbOnly, D29) | creators still write them, nobody in user reads them (account kind, local account, login methods → the userProviderAccount item) | exception until 02-10: the guest demo condition (demo)
+- identity_create: a creator of a login-capable user writes its identity in the same lifecycle TX through the userProviderAccount item: linkLocalAccount (own password: subject = the provider_uid it writes, hash) or settle (provider account) | guest / seed demo users stay identity-less
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 editing:
 - no_silent_password: newPassword with no password route → 400, never success

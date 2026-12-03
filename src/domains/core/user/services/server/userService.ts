@@ -3,10 +3,9 @@
 import { userBase } from "./userBase";
 import { checkAdminUserExists } from "./finders/checkAdminUserExists";
 import { findByIdWithSecrets } from "./finders/findByIdWithSecrets";
-import { findByLocalEmail } from "./finders/findByLocalEmail";
-import { findByProviderUid } from "./finders/findByProviderUid";
+import { listActiveByEmail } from "./finders/listActiveByEmail";
 import { findIdentityUser } from "./finders/findIdentityUser";
-import { findProviderAccount } from "./finders/findProviderAccount";
+import { findLoginNameValues } from "./finders/findLoginNameValues";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { localCredentials } from "./localCredentials";
 import { withdrawUser } from "./withdrawUser";
@@ -35,7 +34,7 @@ import { searchWithProfile } from "./wrappers/searchWithProfile";
 import { bulkUpdate, bulkUpdateByIds } from "./wrappers/bulkUpdate";
 import { checkLockState, recordFailedLogin, clearLockState } from "./wrappers/lockoutPolicy";
 
-export type { UserProviderAccount } from "./finders/findProviderAccount";
+export type { UserLoginNameValues } from "./finders/findLoginNameValues";
 export { requireUserRecord } from "./resolvers/requireUserRecord";
 export {
   formatShortLockMessage,
@@ -76,12 +75,11 @@ export const userService = {
   // 身元の表(auth_identities)の user_id から行を引く(auth の findByIdentity だけが呼ぶ)
   findIdentityUser,
   // 古い列で引く(auth の資格の意図の照らし合わせ credentials/reconcile だけ。02-10 で列ごと消える)
-  findByProviderUid,
-  findByLocalEmail,
+  listActiveByEmail,
   findByIdWithSecrets,
   checkAdminUserExists,
   // 提供元の欄だけ(auth の userLifecycle の項目が TX の中で読む。論理削除済みも返す)
-  findProviderAccount,
+  findLoginNameValues,
   // 自前の資格の行(auth の credentialStore だけが読む。TX を受け、ハッシュをそのまま書く)
   localCredentials,
   findSignupSummariesByIds,

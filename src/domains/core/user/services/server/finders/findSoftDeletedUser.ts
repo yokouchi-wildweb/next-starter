@@ -1,42 +1,38 @@
 // src/domains/core/user/services/server/finders/findSoftDeletedUser.ts
+// ソフトデリート済みの利用者をメールアドレスとアカウントの種類で探す(管理画面の作成の再登録の前)。
+// 種類は身元で決める(受け口 userProviderAccount、上流は auth の身元の表。users の古い列 provider_type は読まない、D29):
+// local = 自前の身元を持つ / provider = 選んだ口の実装のアカウントを持つ
 
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
+import { getPublicColumns } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
-import type { UserProviderType } from "@/domains/core/user/types";
+
+import { accountKindIs, type UserAccountKind } from "../helpers/accountKind";
 
 export type FindSoftDeletedUserParams = {
-  providerType: UserProviderType;
+  account: UserAccountKind;
   email: string;
 };
 
-/**
- * 指定したプロバイダー種別とメールアドレスでソフトデリート済みユーザーを検索する。
- * ソフトデリート済みユーザーが見つかった場合はそのユーザーを返し、見つからない場合はnullを返す。
- */
-export async function findSoftDeletedUser({
-  providerType,
-  email,
-}: FindSoftDeletedUserParams): Promise<User | null> {
+/** 同じメールのソフトデリート済みの行で、その種類のアカウントを持つ最初の 1 人(無ければ null) */
+export async function findSoftDeletedUser({ account, email }: FindSoftDeletedUserParams): Promise<User | null> {
   const normalizedEmail = email.trim();
+  if (!normalizedEmail) return null;
 
-  if (!normalizedEmail) {
-    return null;
-  }
-
-  const [user] = await db
-    .select()
+  const rows = await db
+    .select(getPublicColumns(UserTable))
     .from(UserTable)
-    .where(
-      and(
-        eq(UserTable.providerType, providerType),
-        eq(UserTable.email, normalizedEmail),
-        isNotNull(UserTable.deletedAt),
-      ),
-    )
-    .limit(1);
-
-  return user ?? null;
+    .where(and(eq(UserTable.email, normalizedEmail), isNotNull(UserTable.deletedAt)))
+    .orderBy(UserTable.deletedAt)
+    .limit(SAME_EMAIL_LIMIT);
+  for (const row of rows) {
+    if (await accountKindIs(row.id, account)) return row as User;
+  }
+  return null;
 }
+
+/** 同じメールの行を見る数の上限(同じメールの行は種類ごとに 1 つずつが普通) */
+const SAME_EMAIL_LIMIT = 20;

@@ -38,16 +38,14 @@ export async function update(id: string, rawData?: UpdateUserInput): Promise<Use
 
 /** 本人の更新。actor は route の ctx.user */
 export async function updateSelf(actor: { userId: string; role: string }, rawData?: UpdateUserInput): Promise<User> {
-  return applyUpdate(actor.userId, rawData, selfUpdateSchema(actor), (current) =>
-    assertSelfUpdateAllowed(actor, current.providerType),
-  );
+  return applyUpdate(actor.userId, rawData, selfUpdateSchema(actor), () => assertSelfUpdateAllowed(actor));
 }
 
 async function applyUpdate(
   id: string,
   rawData: UpdateUserInput | undefined,
   schema: UpdateSchema,
-  guard?: (current: User) => void,
+  guard?: (current: User) => Promise<void>,
 ): Promise<User> {
   if (!rawData || typeof rawData !== "object") {
     throw new DomainError("更新データが不正です", { status: 400 });
@@ -71,7 +69,7 @@ async function applyUpdate(
     throw new DomainError("ユーザーが見つかりません", { status: 404 });
   }
 
-  guard?.(current);
+  await guard?.(current);
 
   const result = await schema.safeParseAsync(restRawData);
 
@@ -148,16 +146,16 @@ async function applyUpdate(
 
 /**
  * 変わったログインの名前(メール・電話)を提供元に書く(①②)。意図を返し、呼び手が本体の TX で settle する(③)。
- * メールは値がある時だけ(項目がメールとパスワードの行に絞る)、電話は null = 外す。提供元の行を持たない行・変わらない値は呼ばない
+ * メールは値がある時だけ(項目がメールとパスワードのアカウントに絞る)、電話は null = 外す。変わらない値は呼ばない。
+ * 提供元のアカウントを持たない利用者は項目が何もしない(身元の表で決める、古い列は読まない)
  */
 async function writeLoginNames(current: User, updatePayload: Partial<User>): Promise<UserProviderAccountIntent[]> {
   const emailChanged = typeof updatePayload.email === "string" && updatePayload.email.length > 0 && updatePayload.email !== current.email;
   const phoneChanged = updatePayload.phoneNumber !== undefined && updatePayload.phoneNumber !== current.phoneNumber;
-  if ((!emailChanged && !phoneChanged) || !current.providerUid) return [];
+  if (!emailChanged && !phoneChanged) return [];
   const item = providerAccountItem();
-  const account = { providerType: current.providerType, providerUid: current.providerUid, userId: current.id };
   const intents: UserProviderAccountIntent[] = [];
-  if (emailChanged) intents.push(await item.setLoginEmail({ ...account, email: updatePayload.email as string }));
-  if (phoneChanged) intents.push(await item.setLoginPhone({ ...account, phoneNumber: updatePayload.phoneNumber ?? null }));
+  if (emailChanged) intents.push(await item.setLoginEmail({ userId: current.id, email: updatePayload.email as string }));
+  if (phoneChanged) intents.push(await item.setLoginPhone({ userId: current.id, phoneNumber: updatePayload.phoneNumber ?? null }));
   return intents;
 }

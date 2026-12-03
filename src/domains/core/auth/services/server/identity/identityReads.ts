@@ -4,18 +4,25 @@
 // local_password とロックの列は読まない(古い列は作り手がまだ書くが、読むのは 02-4 の埋め戻し・確かめだけ)。
 // - identitiesOf(userId): その利用者の身元の全部 / identityFor(userId, issuer): その発行元の身元
 // - localCredentialOf(userId): 自前の身元(発行元 "local")とパスワードの資格(ハッシュ・ロックの状態)
+// - loginIssuersOf(userIds): 利用者ごとのログインの発行元 / countUsersByLoginIssuer(副問い合わせ): 発行元ごとの数(集計)
 // - providerAccountOf(userId): 選んだ口 auth の実装(Firebase など)が持つアカウント = その実装の発行元の身元。
 //   自前(local)の実装・その身元が無い利用者(デモ・外部ログインだけ)は null(今までの NOT_PROVIDER_HELD {local, custom} の置き換え)
 // 読み書きの本体は ../connections/store.ts(身元の表のただ 1 か所)
 
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
+import { db } from "@/lib/drizzle";
+
+import { AuthIdentityTable, AuthUseGrantTable } from "../../../entities/drizzle";
 
 import { selectedAccountIssuer } from "../authPort";
 import {
   findIdentityOfUser,
   findPasswordCredential,
   listIdentitiesOfUser,
+  LOGIN_USE,
   type IdentityRow,
   type PasswordCredentialRow,
 } from "../connections/store";
@@ -47,4 +54,36 @@ export async function providerAccountOf(userId: string, tx?: DbTransaction): Pro
   if (!issuer || issuer === LOCAL_AUTH_ISSUER) return null;
   const identity = await findIdentityOfUser(userId, issuer, tx);
   return identity ? { issuer: identity.issuer, subject: identity.subject } : null;
+}
+
+/** 利用者ごとのログインに使える身元の発行元(用途 login の許可のある身元、発行元の順)。身元の無い利用者は空の並び */
+export async function loginIssuersOf(userIds: readonly string[], tx?: DbTransaction): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>(userIds.map((id) => [id, []]));
+  if (userIds.length === 0) return result;
+  const rows = await (tx ?? db)
+    .selectDistinct({ userId: AuthIdentityTable.user_id, issuer: AuthIdentityTable.issuer })
+    .from(AuthIdentityTable)
+    .innerJoin(AuthUseGrantTable, and(eq(AuthUseGrantTable.identity_id, AuthIdentityTable.id), eq(AuthUseGrantTable.use, LOGIN_USE)))
+    .where(inArray(AuthIdentityTable.user_id, [...userIds]))
+    .orderBy(asc(AuthIdentityTable.issuer));
+  for (const row of rows) result.get(row.userId)?.push(row.issuer);
+  return result;
+}
+
+/**
+ * 利用者の集まり(userIds = 利用者の id を返す副問い合わせ)をログインの発行元ごとに数える(集計の口、SQL の GROUP BY)。
+ * issuer null = ログインの身元を持たない利用者(デモ・身元の無い行)。発行元を 2 つ持つ利用者は両方に数える
+ */
+export async function countUsersByLoginIssuer(userIds: SQL): Promise<Array<{ issuer: string | null; count: number }>> {
+  const rows = await db.execute<{ issuer: string | null; count: number }>(sql`
+    select li.issuer as issuer, count(distinct ids.id)::int as count
+    from (${userIds}) as ids
+    left join (
+      select distinct i.user_id, i.issuer
+      from ${AuthIdentityTable} i
+      join ${AuthUseGrantTable} g on g.identity_id = i.id and g.use = ${LOGIN_USE}
+    ) as li on li.user_id = ids.id
+    group by li.issuer
+  `);
+  return [...rows].map((row) => ({ issuer: row.issuer ?? null, count: Number(row.count) }));
 }

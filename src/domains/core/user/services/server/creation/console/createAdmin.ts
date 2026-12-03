@@ -16,6 +16,7 @@ import { userBase } from "../../userBase";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
 import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { providerAccountItem } from "./providerAccount";
 
 export type CreateAdminInput = {
   name: string;
@@ -46,7 +47,7 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
   assertRoleEnabled(role);
 
   const softDeletedUser = await findSoftDeletedUser({
-    providerType: "local",
+    account: "local",
     email: data.email,
   });
 
@@ -56,11 +57,12 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
       name: data.name,
       localPassword: data.localPassword,
       role,
+      account: "local",
     });
   }
 
   const normalizedEmail = await assertEmailAvailability({
-    providerType: "local",
+    account: "local",
     email: data.email,
     errorMessage: "同じメールアドレスの管理者が既に存在します",
   });
@@ -90,6 +92,11 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
       tx,
     });
     await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
+    // 自前の身元・用途 login の許可・パスワードの資格を同じ取引で(受け口 userProviderAccount、上流は auth。古い列も上で書いた、D29)
+    await providerAccountItem().linkLocalAccount(
+      { userId: created.id, subject: values.providerUid, passwordHash: values.localPassword as string },
+      tx,
+    );
 
     await auditLogger.record({
       targetType: "user",

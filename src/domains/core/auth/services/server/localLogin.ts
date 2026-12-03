@@ -9,6 +9,7 @@ import { userService, formatShortLockMessage, PERMANENT_LOCK_MESSAGE } from "@/d
 import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messages/accountLocked";
 import { messagingService } from "@/domains/core/messaging/services/server";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
+import { findLocalUserByEmail } from "./credentialStore";
 import { recordLoginFailure } from "./loginAudit";
 import { DomainError } from "@/lib/errors";
 import { getServerAuth, isFirebaseServerConfigured } from "@/lib/firebase/server";
@@ -110,8 +111,8 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // IPアドレスはスキーマ外で渡される
   const ip = (input as { ip?: string })?.ip;
 
-  // ローカル認証ユーザーをメールアドレスで検索する。
-  const user = await userService.findByLocalEmail(email);
+  // 自前のアカウント = 同じメールの行のうち自前の身元(発行元 local)を持つ行(users の古い列 provider_type は読まない、D29)
+  const user = (await findLocalUserByEmail(email))?.user ?? null;
 
   // 該当ユーザーが存在しなければ認証失敗とする。
   // 不明 email への試行パターン検知のため targetId=unknown:<hash> で監査ログ記録。

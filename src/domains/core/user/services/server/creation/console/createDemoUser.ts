@@ -24,7 +24,7 @@ import { getPublicColumns, type DbTransaction } from "@/lib/crud/server";
 
 /**
  * デモユーザーを登録する。
- * - adminカテゴリ: ローカル認証（providerType: "local"）
+ * - adminカテゴリ: 自前の資格(自前の身元・login の許可・パスワードの資格を行と同じ取引で。古い列 provider_type "local" も書く、D29)
  * - userカテゴリ: 提供元のメールとパスワードのアカウント(受け口 userProviderAccount、上流は auth。Firebase の時 providerType "email")
  */
 export async function createDemoUser(data: CreateDemoUserInput): Promise<User> {
@@ -56,7 +56,7 @@ async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
 
   // ソフトデリート済みユーザーを検索
   const softDeletedUser = await findSoftDeletedUser({
-    providerType: "local",
+    account: "local",
     email: data.email,
   });
 
@@ -68,11 +68,12 @@ async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
       localPassword: data.localPassword,
       role: data.role,
       isDemo: true,
+      account: "local",
     });
   }
 
   const normalizedEmail = await assertEmailAvailability({
-    providerType: "local",
+    account: "local",
     email: data.email,
     errorMessage: "同じメールアドレスのユーザーが既に存在します",
   });
@@ -88,7 +89,10 @@ async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
     isDemo: true,
   });
 
-  return insertDemoUser(values, async () => {});
+  // 自前の身元・用途 login の許可・パスワードの資格を行と同じ取引で(受け口 userProviderAccount、上流は auth)
+  return insertDemoUser(values, (user, tx) =>
+    providerAccountItem().linkLocalAccount({ userId: user.id, subject: values.providerUid, passwordHash: values.localPassword as string }, tx),
+  );
 }
 
 async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
@@ -98,7 +102,7 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
 
   // ソフトデリート済みユーザーを検索（提供元のアカウントを作る前に実行）
   const softDeletedUser = await findSoftDeletedUser({
-    providerType: "email",
+    account: "provider",
     email: data.email,
   });
 
@@ -110,6 +114,7 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
       localPassword: data.localPassword,
       role: data.role,
       isDemo: true,
+      account: "provider",
     });
   }
 
