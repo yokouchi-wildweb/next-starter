@@ -14,9 +14,11 @@ export type SignupGuidanceProps = {
   means: "password" | "providers" | "none";
   /** 外部の提供元(means providers の時) */
   providers: readonly { name: string; label: string }[];
+  /** ログインの道(省略 = /login。呼び手がログインの後の行き先を載せる時に渡す) */
+  loginHref?: string;
 };
 
-export function SignupGuidance({ means, providers }: SignupGuidanceProps) {
+export function SignupGuidance({ means, providers, loginHref = "/login" }: SignupGuidanceProps) {
   const { texts } = authConfig.signup;
   const message =
     means === "password"
@@ -32,7 +34,7 @@ export function SignupGuidance({ means, providers }: SignupGuidanceProps) {
       </Para>
       <Flex gap="sm" wrap="wrap">
         <Button asChild>
-          <Link href="/login">{texts.registeredLoginLabel}</Link>
+          <Link href={loginHref}>{texts.registeredLoginLabel}</Link>
         </Button>
         {means === "password" && (
           <Button variant="outline" asChild>

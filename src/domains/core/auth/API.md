@@ -171,6 +171,20 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 - `GET /api/me/connections` → 200 `{ connections }` / `DELETE /api/me/connections/[provider]/[use]` → 200 `{ ok: true }`
 - `POST /api/me/connections/claim-ticket`(券は Cookie `reg_ticket`)→ 200 `{ provider }` + Cookie を消す。外部ログインの戻りは already_registered の時に券を開いて Cookie を置いてから `/login?login_error=already_registered` へ送る
 
+#### つないでいるアカウントの画面(`/mypage/connections`・`/mypage/connections/claim`)
+
+門番の規則 `mypageConnections`(親 `pageMypage`)、マイページのメニューの項目 `plugs/userMypageMenu/connections.ts`(user の増設点)。client サービス `services/client/connections.ts`。
+
+| hook | 引数 | 戻り値 |
+| --- | --- | --- |
+| `useMyConnections({ initialConnections? })` | loader の一覧(初回の描画、SWR の fallbackData) | `{ connections, isLoading, error, remove, removing, removeError }` |
+| `useClaimTicket({ next })` | `next`: つないだ後の行き先 | `{ claim, isClaiming, outcome }` |
+
+- `/mypage/connections` の loader: 一覧 `initialConnections`・足せる組 `addable`(使える組のうち本人が持たない提供元 × 用途、login もほかの用途も。href = 開始の route、`redirect_after` = この画面)・`useLabels`(用途の項目の `label`、無ければ名前)・`connectionError`(戻りの `?connection_error=` を検めた物)
+- 部品 `Connections`(props = loader の値): 一覧(提供元の名前・表示名と写した時刻・用途ごとの『外す』、最後のログインの方法の login は外せない)・足す(開始の route へのリンク、画面を移す方式)・アプリ内ブラウザの案内。`remove` の 409 = 最後のログインの方法、404 = もう無い(`removeError`)
+- ログインしてつなぐ(D91 (c)): 外部ログインが本登録済みのメールに当たると `/login?login_error=already_registered`(券の Cookie)。`/login` の loader はログインの後の行き先(フォームと入口)を `/mypage/connections/claim?next=<行き先>` にする(規則 `mypageConnections` が開いている時)。部品 `ConnectionClaim`(props `next`)は『つなぐ』を押した時だけ `POST /api/me/connections/claim-ticket` → 行き先へ読み直し。`outcome` = `invalid`(券が無い)\| `heldByOther` \| `limit` \| `error`
+- `SignupGuidance` の `loginHref?`(既定 `/login`): ログインの後の行き先を載せたい呼び手が渡す
+
 ### 資格の要約(getCredentialSummary)
 
 画面がパスワードの項目や方法の出し分けを providerType で書かずに読む要約(D14・D15(a))。

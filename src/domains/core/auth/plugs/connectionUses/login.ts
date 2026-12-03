@@ -7,6 +7,7 @@ import type { ConnectionUseItem } from "@/domains/core/auth/types";
 
 export const use: ConnectionUseItem = {
   name: "login",
+  label: "ログイン",
   infoAsked: ["name", "email"],
   keyStorage: "none",
   async granted() {},

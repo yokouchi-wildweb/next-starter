@@ -7,6 +7,7 @@ import type { ConnectionUseItem } from "@/domains/core/auth/types";
 
 export const use: ConnectionUseItem = {
   name: "notify",
+  label: "通知",
   infoAsked: ["name"],
   keyStorage: "none",
   perPersonLimit: 1,

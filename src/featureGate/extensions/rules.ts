@@ -28,6 +28,7 @@ import { rule as rules_messagingPromotionEmail } from "@/featureGate/rules/messa
 import { rule as rules_messagingTemplates } from "@/featureGate/rules/messagingTemplates";
 import { rule as rules_messagingTracking } from "@/featureGate/rules/messagingTracking";
 import { rule as rules_milestone } from "@/featureGate/rules/milestone";
+import { rule as rules_mypageConnections } from "@/featureGate/rules/mypageConnections";
 import { rule as rules_mypageInvite } from "@/featureGate/rules/mypageInvite";
 import { rule as rules_mypageOther } from "@/featureGate/rules/mypageOther";
 import { rule as rules_mypagePause } from "@/featureGate/rules/mypagePause";
@@ -56,7 +57,7 @@ import { rule as rules_wallet } from "@/featureGate/rules/wallet";
 import { rule as rules_walletAnalytics } from "@/featureGate/rules/walletAnalytics";
 import { rule as rules_withdraw } from "@/featureGate/rules/withdraw";
 
-export type FeatureName = "adminDemoUsers" | "analytics" | "bankTransferReview" | "chatRoom" | "coupon" | "couponAttributionReward" | "demoDeviceFingerprint" | "demoLogin" | "demoPages" | "demoPayment" | "demoSampleDomain" | "deviceFingerprint" | "deviceFingerprintPageIngest" | "fingerprintChallenge" | "interactionTracking" | "messagingAnalytics" | "messagingBroadcast" | "messagingDispatches" | "messagingInbox" | "messagingOverrides" | "messagingPreferences" | "messagingPromotionEmail" | "messagingTemplates" | "messagingTracking" | "milestone" | "mypageInvite" | "mypageOther" | "mypagePause" | "mypageWithdraw" | "outbox" | "pageEntry" | "pageMypage" | "pagePrivacyPolicy" | "pageServices" | "pageTerms" | "pageTradelaw" | "pairedDevice" | "pause" | "payment" | "paymentAnalytics" | "phoneVerification" | "referral" | "sampleDomain" | "signup" | "userAcquisition" | "userCounter" | "userGroups" | "userLineProfile" | "userXProfile" | "wallet" | "walletAnalytics" | "withdraw";
+export type FeatureName = "adminDemoUsers" | "analytics" | "bankTransferReview" | "chatRoom" | "coupon" | "couponAttributionReward" | "demoDeviceFingerprint" | "demoLogin" | "demoPages" | "demoPayment" | "demoSampleDomain" | "deviceFingerprint" | "deviceFingerprintPageIngest" | "fingerprintChallenge" | "interactionTracking" | "messagingAnalytics" | "messagingBroadcast" | "messagingDispatches" | "messagingInbox" | "messagingOverrides" | "messagingPreferences" | "messagingPromotionEmail" | "messagingTemplates" | "messagingTracking" | "milestone" | "mypageConnections" | "mypageInvite" | "mypageOther" | "mypagePause" | "mypageWithdraw" | "outbox" | "pageEntry" | "pageMypage" | "pagePrivacyPolicy" | "pageServices" | "pageTerms" | "pageTradelaw" | "pairedDevice" | "pause" | "payment" | "paymentAnalytics" | "phoneVerification" | "referral" | "sampleDomain" | "signup" | "userAcquisition" | "userCounter" | "userGroups" | "userLineProfile" | "userXProfile" | "wallet" | "walletAnalytics" | "withdraw";
 
 // name = 規則のファイル名、tables = 規則の features のフォルダから導いた表名(表定義は import しない。proxy が読むのは規則と config だけ)
 export const rules: GeneratedFeatureRule[] = [
@@ -85,6 +86,7 @@ export const rules: GeneratedFeatureRule[] = [
   { ...rules_messagingTemplates, name: "messagingTemplates", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: ["messagingDispatches"], anyOf: [], when: [] },
   { ...rules_messagingTracking, name: "messagingTracking", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
   { ...rules_milestone, name: "milestone", tables: ["milestones"], domainApiPaths: ["/api/milestone"], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
+  { ...rules_mypageConnections, name: "mypageConnections", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: ["pageMypage"], anyOf: [], when: [] },
   { ...rules_mypageInvite, name: "mypageInvite", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: ["pageMypage", "referral"], anyOf: [], when: [] },
   { ...rules_mypageOther, name: "mypageOther", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: ["pageMypage"], anyOf: ["pause", "withdraw"], when: [] },
   { ...rules_mypagePause, name: "mypagePause", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: ["pageMypage", "pause"], anyOf: [], when: [] },
