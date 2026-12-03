@@ -25,9 +25,10 @@ using:
 - no_copy: modal tabs → userAdminManageTabs | mypage cards → userMypageMenu (no gate checks) | avatar → useAvatarChange | user list → useGeneralUserListTable
 - menu_own: edit your own mypage item in place, no override | new action kind → /order
 - wallet_gate: a file importing wallet parts checks useGate().enabled("wallet")
-- lifecycle_items: a userLifecycle item writes derived rows / same-DB data in the tx stage with the passed tx | external effects → enqueueOutbox(tx, …) only (exception: auth's provider items call the provider synchronously in the tx stage until the outbox step) | afterCommit = loseable work only (cache tags, marks, metrics) | items stay light (bulk ops call per user), heavy work → outbox
+- lifecycle_items: a userLifecycle item writes derived rows / same-DB data in the tx stage with the passed tx | external effects → enqueueOutbox(tx, …) only | getAuthOperations in a tx stage throws (ProviderCallInLifecycleTxError) | afterCommit = loseable work only (cache tags, marks, metrics) | items stay light (bulk ops call per user), heavy work → outbox
 - lifecycle_tx: a writer that runs userLifecycle inside its own tx opens the outermost tx with withUserLifecycleTransaction (else runUserLifecycle throws) | never run afterCommit work inside the tx
-- provider_account: email / phone sync to the provider, the revoke on banned / security_locked and the provider delete on hard delete = auth's userLifecycle items, never a user writer | the item reads the row in the tx via findProviderAccount
+- provider_account: the revoke on banned / security_locked, the disable on banned (enable on banned → active) and the provider delete on hard delete = auth's userLifecycle items enqueueing auth.* outbox jobs, never a user writer | the item reads the row in the tx via findProviderAccount
+  - login-name email / phone: the user writer that changes it calls the userProviderAccount item's setLoginEmail / setLoginPhone before its lifecycle TX and settles the intent inside it
 - status_milestone: recordStatusTransition takes the tx and fires statusChanged itself | withdrawing a user → userService.withdrawUser (status, history, cleanup milestone)
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 editing:

@@ -14,7 +14,8 @@ import { resolveUserNameForGuard, withUserNameGuard } from "../helpers/nameAvail
 import { assertSelfUpdateAllowed, selfUpdateSchema } from "../helpers/selfUpdate";
 import { userFacingValidationMessage } from "../helpers/validationMessage";
 import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
-import type { UserLifecycleAttribute } from "@/domains/core/user/types";
+import type { UserLifecycleAttribute, UserProviderAccountIntent } from "@/domains/core/user/types";
+import { providerAccountItem } from "../creation/console/providerAccount";
 import { userConfig } from "@/domains/user/config";
 
 /** 節目 attributesChanged が知らせる属性 */
@@ -91,8 +92,6 @@ async function applyUpdate(
   const rest = result.data;
   const phoneNumber = parsedData.phoneNumber as string | null | undefined;
 
-  // メール・電話番号の提供元への同期は auth の userLifecycle の項目(attributesChanged、下の節目の TX の中)が行う。
-  // 提供元の誤り(409 / 500)はそこで投げられ、行の更新ごと戻る
   const updatePayload = omitUndefined(rest) as Partial<User>;
 
   // 電話番号変更時に phoneVerifiedAt も更新
@@ -107,6 +106,9 @@ async function applyUpdate(
   const changedAttributes = LIFECYCLE_ATTRIBUTES.filter(
     (key) => updatePayload[key] !== undefined && updatePayload[key] !== current[key],
   );
+  // ログインの名前(メール・電話)を提供元に書く: 資格の操作の 3 段(D58 (1))。①② = 受け口 userProviderAccount の項目(取引の外、
+  // ぶつかり 409・ほか 500 はここで投げて行を書かない)→ ③ = 下の節目の TX で settle。提供元がアカウントを持たない行は項目が何もしない
+  const loginNameIntents = await writeLoginNames(current, updatePayload);
   // 行の更新と節目 attributesChanged を 1 つの節目の TX で
   const updatedUser =
     Object.keys(updatePayload).length === 0
@@ -118,6 +120,7 @@ async function applyUpdate(
           if (changedAttributes.length > 0) {
             await runUserLifecycle("attributesChanged", { ...lifecycleBaseOf(updated), changed: changedAttributes }, tx);
           }
+          for (const intent of loginNameIntents) await providerAccountItem().settle(intent, id, tx);
           return updated;
         });
 
@@ -141,4 +144,20 @@ async function applyUpdate(
   }
 
   return updatedUser;
+}
+
+/**
+ * 変わったログインの名前(メール・電話)を提供元に書く(①②)。意図を返し、呼び手が本体の TX で settle する(③)。
+ * メールは値がある時だけ(項目がメールとパスワードの行に絞る)、電話は null = 外す。提供元の行を持たない行・変わらない値は呼ばない
+ */
+async function writeLoginNames(current: User, updatePayload: Partial<User>): Promise<UserProviderAccountIntent[]> {
+  const emailChanged = typeof updatePayload.email === "string" && updatePayload.email.length > 0 && updatePayload.email !== current.email;
+  const phoneChanged = updatePayload.phoneNumber !== undefined && updatePayload.phoneNumber !== current.phoneNumber;
+  if ((!emailChanged && !phoneChanged) || !current.providerUid) return [];
+  const item = providerAccountItem();
+  const account = { providerType: current.providerType, providerUid: current.providerUid, userId: current.id };
+  const intents: UserProviderAccountIntent[] = [];
+  if (emailChanged) intents.push(await item.setLoginEmail({ ...account, email: updatePayload.email as string }));
+  if (phoneChanged) intents.push(await item.setLoginPhone({ ...account, phoneNumber: updatePayload.phoneNumber ?? null }));
+  return intents;
 }

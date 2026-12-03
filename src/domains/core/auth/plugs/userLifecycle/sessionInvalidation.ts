@@ -1,14 +1,26 @@
 // src/domains/core/auth/plugs/userLifecycle/sessionInvalidation.ts
 // 利用者が banned / security_locked になったら、その人の全セッションを失効させる(管理の変更・一括変更・連続失敗の自動ロック)。
-// - tx の段: 境界時刻 sessions_invalidated_at を遷移と同じ TX で書く(遷移が戻れば境界も戻る)
-// - afterCommit: 提供元の側のログインの失効(口 auth の revokeSessions、best effort)と監査 auth.session.invalidated
-// 提供元の UID は providerUid があれば渡す(今までと同じ。在らない UID は口の実装が成功として扱う)
+// tx の段だけ(取引の中で提供元を呼ばない、D58 (4)):
+// - 境界時刻 sessions_invalidated_at を遷移と同じ TX で書く(遷移が戻れば境界も戻る)
+// - 監査 auth.session.invalidated を同じ TX で記録する
+// - 提供元がアカウントを持つ行は送り箱に積む: auth.revokeSessions(提供元の側のログインの失効)、banned は auth.disableAccount(true)。
+//   banned から active に戻した時は auth.disableAccount(false)。security_locked は無効にしない(再設定で解くため)
+// 積んだ行はコミットの後に 1 回押す(保証は定期処理 outbox-dispatch)
 
-import { completeSessionInvalidation, type SessionInvalidationReason } from "@/domains/core/auth/services/server/sessionInvalidation";
+import { randomUUID } from "node:crypto";
+
+import { auditLogger } from "@/domains/core/auditLog/services/server";
+import type { SessionInvalidationReason } from "@/domains/core/auth/services/server/sessionInvalidation";
+import { enqueueOutbox, kickOutbox } from "@/domains/core/outbox/services/server";
 // user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
 import { findProviderAccount } from "@/domains/core/user/services/server/finders/findProviderAccount";
+import { queueAfterCommit } from "@/domains/core/user/services/server/lifecycle/transaction";
 import { invalidateSessionBoundary } from "@/domains/core/user/services/server/sessionBoundary";
 import type { UserLifecycleItem } from "@/domains/core/user/types";
+import type { DbTransaction } from "@/lib/crud/server";
+
+import type { DisableAccountPayload } from "../outboxHandlers/disableAccount";
+import type { RevokeSessionsPayload } from "../outboxHandlers/revokeSessions";
 
 /** 失効させる遷移の先と、監査の理由 */
 const REASON_BY_STATUS: Record<string, SessionInvalidationReason> = {
@@ -16,18 +28,55 @@ const REASON_BY_STATUS: Record<string, SessionInvalidationReason> = {
   security_locked: "status_lock",
 };
 
+/** 提供元がアカウントを持たない providerType(自前の資格・デモ利用者) */
+const NOT_PROVIDER_HELD: ReadonlySet<string> = new Set(["local", "custom"]);
+
+/** 提供元のアカウントの id(持たない行は null) */
+async function providerAccountId(userId: string, tx: DbTransaction): Promise<string | null> {
+  const account = await findProviderAccount(userId, tx);
+  if (!account || NOT_PROVIDER_HELD.has(account.providerType) || !account.providerUid) return null;
+  return account.providerUid;
+}
+
+/** 遷移ごとに 1 行積んで、コミットの後に押す(鍵は遷移ごとに新しい: 同じ人の 2 度目の ban も積む) */
+async function enqueueAndKick(
+  tx: DbTransaction,
+  input: { kind: "auth.revokeSessions"; payload: RevokeSessionsPayload } | { kind: "auth.disableAccount"; payload: DisableAccountPayload },
+  userId: string,
+): Promise<void> {
+  const { id, duplicate } = await enqueueOutbox(tx, { ...input, idempotencyKey: `${userId}:${randomUUID()}` });
+  if (!duplicate) queueAfterCommit({ label: `auth/sessionInvalidation ${input.kind} kick`, run: async () => kickOutbox([id]) });
+}
+
 export const item: UserLifecycleItem = {
   required: true,
   statusChanged: {
     tx: async (event, tx) => {
-      if (!REASON_BY_STATUS[event.to]) return;
-      await invalidateSessionBoundary(event.userId, tx);
-    },
-    afterCommit: async (event) => {
       const reason = REASON_BY_STATUS[event.to];
-      if (!reason) return;
-      const account = await findProviderAccount(event.userId);
-      await completeSessionInvalidation({ userId: event.userId, providerUid: account?.providerUid, reason });
+      const reEnabled = event.from === "banned" && event.to === "active";
+      if (!reason && !reEnabled) return;
+
+      if (reason) {
+        await invalidateSessionBoundary(event.userId, tx);
+        await auditLogger.record({
+          targetType: "user",
+          targetId: event.userId,
+          subjectUserId: event.userId,
+          action: "auth.session.invalidated",
+          metadata: { reason },
+          tx,
+        });
+      }
+
+      const accountId = await providerAccountId(event.userId, tx);
+      if (!accountId) return;
+      if (reason) await enqueueAndKick(tx, { kind: "auth.revokeSessions", payload: { v: 1, accountId } }, event.userId);
+      if (event.to === "banned") {
+        await enqueueAndKick(tx, { kind: "auth.disableAccount", payload: { v: 1, accountId, disabled: true } }, event.userId);
+      }
+      if (reEnabled) {
+        await enqueueAndKick(tx, { kind: "auth.disableAccount", payload: { v: 1, accountId, disabled: false } }, event.userId);
+      }
     },
   },
 };

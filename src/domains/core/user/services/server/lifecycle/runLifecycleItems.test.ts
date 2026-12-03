@@ -135,3 +135,22 @@ test("範囲の外の tx は投げる(黙って失わない)", async () => {
   await assert.rejects(run([item("a")], fakeTx("foreign")), /withUserLifecycleTransaction/);
   assert.deepEqual(log, []);
 });
+
+test("tx の段は印の中(required も任意も、label = <ドメイン>/<項目>.<節目>)、afterCommit は印の外", async () => {
+  const { currentLifecycleTxStage } = await import("./txStage");
+  const seen: string[] = [];
+  const marked = (name: string, required: boolean) => ({
+    domain: "d",
+    name,
+    plug: {
+      required,
+      created: {
+        tx: async () => void seen.push(`tx:${currentLifecycleTxStage()}`),
+        afterCommit: async () => void seen.push(`after:${currentLifecycleTxStage()}`),
+      },
+    } satisfies UserLifecycleItem,
+  });
+  await run([marked("a", true), marked("b", false)] as never);
+  assert.deepEqual(seen, ["tx:d/a.created", "tx:d/b.created", "after:null", "after:null"]);
+  assert.equal(currentLifecycleTxStage(), null);
+});

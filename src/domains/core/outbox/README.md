@@ -4,7 +4,7 @@
 
 - 外部への持続的な副作用(認証の外部提供元の同期・配信の通知など)を、業務の DB の更新と同じ取引で 1 行積み、コミットの後に届ける共通の部品(D23・D52)
 - 表は `outbox_jobs` 1 つ(`entities/drizzle.ts`)。中身は自前の表で、pg-boss は使わない(比べと理由: `docs/journal/2026-11-24--next-starter--outbox-engine-choice.md`)
-- 常設にしない(D22・D53): 機能の規則 `src/featureGate/rules/outbox.ts`(住所なし、既定は閉)が開いている時だけ開く。閉じている間は表を作らず(push の対象の外)、処理の項目の行は保留のまま
+- 常設にしない(D22・D53): 機能の規則 `src/featureGate/rules/outbox.ts`(住所なし、上流の既定は開 = D58 (5)、認証の口の firebase の宣言が `requiresFeatures: ["outbox"]`。自前の local だけの fork は switches で閉じてよい)が開いている時だけ開く。閉じている間は表を作らず(push の対象の外)、処理の項目の行は保留のまま
 - 届け方は少なくとも 1 回・順序なし。処理(`handle`)は冪等に書く
 - 保証は予算つきの定期処理 `outbox-dispatch`(毎分、1 本だけ)。失敗は指数の間隔で再試行し、上限で隔離する(消さない)。隔離は `pnpm task outbox:reprocess` で戻す
 - 決まり(積む場所・payload・冪等・kind・保留・再処理): 札 `.claude/rules/items/domains/outbox.md`
