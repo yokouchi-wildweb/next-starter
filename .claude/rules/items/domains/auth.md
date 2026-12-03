@@ -30,6 +30,7 @@ using:
 - extra_reject: extra refusals → caller, before createWithIdentity (read the state with findByIdentity)
 - after_signup: post-registration work → a user_registered milestone, never edit signup/submit.ts
 - screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup
+  - signup screens = useSignupStart (/signup, /entry) → useSignupLinkContinue (/auth/continue, POST on press only) → useSignupRegistrationForm (/signup/register, ticket values) → useSignupComplete (welcome) | no Firebase email link anywhere (D8 D67)
 - ui_session: UI shows the user from useAuthSession only
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
 - credential_ops: a credential write to the provider (create account, password, login-name email / phone) = credentialOps (services/server/credentials) in 3 stages: intent → provider outside any TX → the caller's main TX settles the intent | never getAuthOperations().createAccount / updateAccount from a writer

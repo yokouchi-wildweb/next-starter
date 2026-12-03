@@ -14,7 +14,6 @@ import {
   RecaptchaVerifier,
   signInWithCustomToken,
   signInWithEmailAndPassword,
-  signInWithEmailLink,
   signOut,
   unlink,
   updatePassword,
@@ -40,7 +39,6 @@ export const firebaseClientSdk: FirebaseClientSdk = {
   confirmPasswordReset: (code, newPassword) => confirmPasswordReset(auth, code, newPassword),
   checkActionCode: (code) => checkActionCode(auth, code),
   applyActionCode: (code) => applyActionCode(auth, code),
-  signInWithEmailLink: (email, url) => signInWithEmailLink(auth, email, url),
   updatePassword: (user, newPassword) => updatePassword(asUser(user), newPassword),
   createVerifier: (container, onExpired) =>
     new RecaptchaVerifier(auth, container, { size: "invisible", ...(onExpired ? { "expired-callback": onExpired } : {}) }),

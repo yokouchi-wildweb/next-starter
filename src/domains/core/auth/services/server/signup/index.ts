@@ -7,4 +7,5 @@ export { AlreadyRegisteredError, TicketInvalidError } from "./errors";
 export { submitSignup, type SignupAcquisitionInput, type SubmitSignupInput, type SubmitSignupResult } from "./submit";
 export type { SignupTarget } from "./target";
 export { readSignupFormView, type SignupFormView } from "./view";
+export { signupConsentSlots, type SignupConsentSlot } from "./consentSlots";
 export { assertWithdrawnMayReturn, WITHDRAWN_REFUSED_CODE, WithdrawnRefusedError } from "./withdrawn";

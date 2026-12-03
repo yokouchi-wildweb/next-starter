@@ -2,6 +2,7 @@
 // コンバージョンの 1 回の守りは本物の useGoogleAdsConversion)。
 // - 守りに渡す条件は /signup/register からだけ・失敗はエラー
 // - 正当な遷移: StrictMode・再描画でもコンバージョン signup は 1 回 / 不正な遷移・確認中: 0 回
+// - 行き先: ?next= のサイト内のパス、外・無しは設定 signup.welcomeDestination
 // 実行: pnpm test src/domains/core/auth/hooks/useSignupComplete.test.tsx
 import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,6 +18,7 @@ g.Node = dom.window.Node;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 
 let guard = { isChecking: false, isValidTransition: true };
+let search = "";
 const guardConfigs: unknown[] = [];
 const sent: string[] = [];
 
@@ -27,6 +29,9 @@ mock.module("@/lib/transitionGuard", {
       return guard;
     },
   },
+});
+mock.module("next/navigation", {
+  namedExports: { useSearchParams: () => new URLSearchParams(search) },
 });
 mock.module("@/lib/googleTag/googleTag", {
   namedExports: {
@@ -48,6 +53,7 @@ before(async () => {
 after(() => dom.window.close());
 beforeEach(() => {
   guard = { isChecking: false, isValidTransition: true };
+  search = "";
   guardConfigs.length = 0;
   sent.length = 0;
 });
@@ -68,7 +74,7 @@ test("守りの条件: /signup/register からだけ、失敗はエラー。結�
   const root = createRoot(document.createElement("div"));
   await act(async () => root.render(view(0)));
   assert.deepEqual(guardConfigs[0], { allowedReferers: ["/signup/register"], onFail: { action: "error" } });
-  assert.deepEqual(latest, { isChecking: true, isValidTransition: false });
+  assert.deepEqual(latest, { isChecking: true, isValidTransition: false, destination: "/" });
   await act(async () => root.unmount());
 });
 
@@ -93,5 +99,19 @@ test("確認中から正当に変わったら 1 回、不正な遷移では 0 �
   await act(async () => root.render(view(2)));
   await act(async () => root.render(view(3)));
   assert.deepEqual(sent, ["AW-TEST/signup"]);
+  await act(async () => root.unmount());
+});
+
+test("行き先: ?next= のサイト内のパス、外のオリジン・無しは設定 signup.welcomeDestination", async () => {
+  const root = createRoot(document.createElement("div"));
+  search = "next=%2Fmypage%3Ftab%3Da";
+  await act(async () => root.render(view(0)));
+  assert.equal(latest?.destination, "/mypage?tab=a");
+  search = "next=https%3A%2F%2Fevil.example%2F";
+  await act(async () => root.render(view(1)));
+  assert.equal(latest?.destination, "/");
+  search = "";
+  await act(async () => root.render(view(2)));
+  assert.equal(latest?.destination, "/");
   await act(async () => root.unmount());
 });

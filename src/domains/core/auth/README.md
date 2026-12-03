@@ -11,9 +11,9 @@
 - 送り箱は上流で既定の開(機能 outbox)。認証の口に firebase を選ぶと宣言の `requiresFeatures: ["outbox"]` で、閉じたままなら生成と検査が止まる。自前の local だけの fork は `src/config/featureGate/switches.config.ts` で閉じてよい
 - 提供元(口 auth、[lib/authBackend](../../../lib/authBackend/README.md))はサーバーのサービスから `services/server/authPort.ts` の `getAuthOperations(tx?)` だけで呼ぶ(選んだ実装に local の store `credentialStore.ts` を束ねた操作)。サービスは Firebase Admin を直に呼ばない。例外はカスタムトークン(`createFirebaseToken`・`localLogin`。chatRoom の Firestore 用、口の外)
 - 画面の側の提供元(口 auth の点 authClient、`@/lib/authBackend/client`)はフックから `services/client/authClientPort.ts` の `getAuthClientOperations()` だけで呼ぶ(選んだ実装に local の時のアプリのセッションの操作 = 自前のログイン `localLogin`・`logout` を束ねた操作。local のログインの応答は `AuthClientSignIn.app` で戻り、`requiresReactivation` をそこから読む)
-  - 載せたフック: `useEmailPasswordLogin`・`useLogout`・`useChangePassword`・`useResetPassword`・`useCheckActionCode`・`useEmailChangeVerification`・`useEmailLinkSignIn`・`useVerificationPhase`
+  - 載せたフック: `useEmailPasswordLogin`・`useLogout`・`useChangePassword`・`useResetPassword`・`useCheckActionCode`・`useEmailChangeVerification`
   - 文言の表は提供元の誤りの名前で引く: 口の誤りは元の誤りを `cause` に持つので `providerErrorCode(error)` で読む。画面に出す HttpError は `toAuthHttpError`(cause のサーバーの文言を優先)
-  - 直に呼ぶまま残す所(口の外): 外部ログインの本登録のフォーム(`useOAuthRegistrationForm`、02-6 の登録の流れで作り直す)、本登録の送信 `hooks/registration/`(メールと外部ログインの登録が共通で、外部ログインの提供元の id を読む。口に提供元の id は足さない)、chatRoom の Firestore 用の Firebase の写し(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)、電話番号の確認(core/phoneVerification、別に載せる)
+  - 直に呼ぶまま残す所(口の外): chatRoom の Firestore 用の Firebase の写し(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)、電話番号の確認(core/phoneVerification、別に載せる)
   - local の store = 自前の身元とパスワードの資格(`credentialStore.ts`、API.md「利用者のアカウントの読み口」)。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)
   - 口の誤りは各サービスが今までの DomainError(同じ文言・状態コード)に写す。未設定(`BackendNotConfiguredError` の子)は写さず素通し(`rethrowIfNotConfigured`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
@@ -169,6 +169,7 @@ return response;
 - パスワード再設定メール: `useForgotPassword` → `services/client/forgotPassword.ts`(`sendPasswordResetEmail`)→ `POST /api/auth/password/forgot`(パスワードを持つ人が居なければ 404 `account_not_found`、D79)。再設定の本体 = `services/server/reset`(API.md 再設定)
 - 管理者による利用者のパスワード設定: `useSetAccountPassword` → `services/client/setAccountPassword.ts` → `POST /api/admin/user/[userId]/password`(サーバーは `services/server/setAccountPassword.ts`: 保存先の振り分けとセッション失効)。user の更新(`update`)はパスワードを受けない
 - 管理者が見る利用者の資格の要約: `useAdminCredentialSummary(userId)` → `services/client/adminCredentialSummary.ts` → `GET /api/admin/user/[userId]/credentials`(管理のユーザー管理モーダルの認証のタブがパスワードの欄を `hasPassword` で出し分ける)
+- 新規登録(`/signup`・`/entry` → メールの `/auth/continue` の『続ける』か外部の提供元 → `/signup/register` → `/signup/complete` のようこそ): Firebase のメールリンクは使わない(D8 D67)。hook・部品・同意の差し込みの欄は `API.md`「新規登録の画面」
 - 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(connectionProviderRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じ。使える組が無ければ何も出ない)。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
 - 管理者ログイン: `AdminLogin` + `useAdminLogin` → `POST /api/auth/local/login`(`ownPasswordRoleCategories` の区分のみ、既定 admin、失敗は `loginAudit` で記録・ロックアウト判定)
 - 登録まわりの失敗の記録: メールリンク・先行登録リンク・本登録・パスワード再設定の失敗は `signupAudit.recordSignupFailure` が理由つきで audit_logs に残す(`auth.signup.failed` / `auth.password_reset.failed`、流れと理由 = `constants/signupFailure.ts`、`loginAudit` と同じ形・個人情報の方針・保持 90 日・bestEffort)。黙った止め(使い捨てメール・Hide My Email)も記録し、利用者への答えは変えない

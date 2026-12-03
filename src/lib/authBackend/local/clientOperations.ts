@@ -27,8 +27,6 @@ export function createLocalAuthClientOperations<R>(app: AuthClientAppSession<R>)
     confirmPasswordReset: async () => unsupported("confirmPasswordReset"),
     checkActionCode: async () => unsupported("checkActionCode"),
     applyActionCode: async () => unsupported("applyActionCode"),
-    isEmailSignInLink: () => unsupported("isEmailSignInLink"),
-    signInWithEmailLink: async () => unsupported("signInWithEmailLink"),
     changePassword: async () => unsupported("changePassword"),
     linkPhoneNumber: async () => unsupported("linkPhoneNumber"),
   };

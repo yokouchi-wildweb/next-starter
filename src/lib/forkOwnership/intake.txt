@@ -32,6 +32,7 @@ append src/utils/CATALOG.md  # 置き場 utilsCatalogSections(src/lib/folderCata
 edit src/app/**/_components/**  # 置き場 forkScreenParts(src/lib/screens/extensionPoints.ts)
 edit src/styles/*.css  # 置き場 rootStyles(src/styles/core/extensionPoints.ts)
 edit src/app/(marketing)/entry/page.tsx  # 画面の 1 行スイッチ
+edit src/app/(user)/(auth)/auth/continue/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/demo-login/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/email/verify/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/forgot-password/page.tsx  # 画面の 1 行スイッチ
@@ -43,10 +44,8 @@ edit src/app/(user)/(auth)/reactivate/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/restricted/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup-closed/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/complete/page.tsx  # 画面の 1 行スイッチ
-edit src/app/(user)/(auth)/signup/email-sent/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/register/page.tsx  # 画面の 1 行スイッチ
-edit src/app/(user)/(auth)/signup/verify/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(legal)/privacy-policy/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(legal)/terms/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(legal)/tradelaw/page.tsx  # 画面の 1 行スイッチ

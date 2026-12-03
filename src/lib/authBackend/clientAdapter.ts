@@ -1,6 +1,6 @@
 // src/lib/authBackend/clientAdapter.ts
 // 認証の口の画面の側(選ぶ点 authClient)の実装が持つ形と、操作が受け渡す値の型。
-// 口が扱うのは「自社の資格」(メールとパスワード・メールリンク・電話番号の確認)と、サーバーが発行したトークンでのログインだけ。
+// 口が扱うのは「自社の資格」(メールとパスワード・電話番号の確認)と、サーバーが発行したトークンでのログインだけ(メールリンクでのログインは無い、D67)。
 // 外部の提供元でのログインの開始(OAuth 等)はここに無い
 
 import type { BackendAdapter } from "@/lib/backends";
@@ -47,12 +47,6 @@ export type ChangePasswordInput = {
   newPassword: string;
 };
 
-export type EmailLinkSignInInput = {
-  email: string;
-  /** 踏んだリンクの URL */
-  url: string;
-};
-
 /**
  * 電話番号を今のアカウントに結ぶ
  * - mode: add = まだ無い電話番号を足す / replace = 今の電話番号を外して付け替える
@@ -96,10 +90,6 @@ export type AuthClientOperations<R = never> = {
   checkActionCode(code: string): Promise<ActionCodeInfo>;
   /** コードを適用する(メールの変更の確定など)。無効・期限切れは AuthCredentialRejectedError */
   applyActionCode(code: string): Promise<void>;
-  /** URL がメールリンクでのログインのリンクか(同期、通信しない) */
-  isEmailSignInLink(url: string): boolean;
-  /** メールリンクでログインする。リンクでない・無効は AuthCredentialRejectedError */
-  signInWithEmailLink(input: EmailLinkSignInInput): Promise<AuthClientSignIn>;
   /** 今のパスワードで確かめ直してから変える。今のパスワードの誤りは AuthCredentialRejectedError */
   changePassword(input: ChangePasswordInput): Promise<void>;
   /** 確認のコードを送る。番号が別のアカウントで使われていれば(送る時か confirm で)AuthAccountExistsError("phoneNumber") */

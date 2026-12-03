@@ -4,7 +4,7 @@
 
 - 認証の口(鍵 `auth`)の持ち主。一般の利用者の「自社の資格」(メールとパスワード・メールリンク)を誰が持つかを選ぶ点を 2 つ持つ
   - `auth`(サーバーの側): アカウントの作成・変更・照合・メールリンクの発行
-  - `authClient`(画面の側): ログイン・ログアウト・ログインの監視・トークン・確認のコード・メールリンクでのログイン・パスワードの変更・電話番号の確認
+  - `authClient`(画面の側): ログイン・ログアウト・ログインの監視・トークン・確認のコード・パスワードの変更・電話番号の確認(メールリンクでのログインは無い、D67)
   - どちらも同じ口の点なので、選択表の `auth` 1 つが両方の点で同じ名前の実装(`local`・`firebase`)を選ぶ
 - 外部の提供元(LINE・X・Google 等)でのログインとつなぐ用途(通知・API)とその開始(OAuth)はこの口の物ではない。同じ lib の増設点 `connectionProviders` の項目だけを通る(D106。`loginMethods` を作り直した物)。Firebase・Supabase の中の外部ログインの機能は使わない
   - `connectionProviders` は選ぶ点とは別: 選択表に依らず、どの実装を選んだリポでも項目を並べる。項目は提供元と話すだけで DB を持たない(身元・用途の許可・鍵の書き込み・利用者の作成・セッションはドメイン認証)。上流の項目は `line`(lib line)・`x`(lib x)・`google`(lib google)
@@ -136,10 +136,9 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `getIdToken({ refresh? })` → トークンか null(`refresh: true` = 読み直して新しく)
   - `verifyPasswordResetCode(code)` → 対象のメール、`confirmPasswordReset(code, newPassword)`
   - `checkActionCode(code)` → `ActionCodeInfo` = `{ operation: "passwordReset" | "changeEmail" | "signIn" | "verifyEmail" | "other", email, previousEmail }`、`applyActionCode(code)`
-  - `isEmailSignInLink(url)`(同期)・`signInWithEmailLink({ email, url })` → `AuthClientSignIn`(語は 2 つで `signInWithEmailLink`)
   - `changePassword({ email, currentPassword, newPassword })`(今のパスワードで確かめ直してから変える)
   - `linkPhoneNumber({ phoneNumber, mode: "add" | "replace", challengeContainer, onChallengeExpired? })` → `PhoneLinkChallenge` = `{ confirm(code) → AuthClientSignIn, clear() }`(人の確認(reCAPTCHA)は `challengeContainer` の要素か id に置く。その有効期限が切れると `onChallengeExpired` を呼ぶ。ログインしていなければ `AuthCredentialRejectedError`、番号のぶつかりは `AuthAccountExistsError("phoneNumber")`)
-  - メールリンク・電話の `AuthClientSignIn` は提供元でのログインなので `app` はいつも null
+  - 電話の `AuthClientSignIn` は提供元でのログインなので `app` はいつも null
   - 不正・期限切れのコード・リンク・トークン・資格は `AuthCredentialRejectedError`
 
 | 実装 | 扱う操作 | トークン | 課金 | env |
@@ -193,7 +192,6 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - 電話番号を外す時は phone のプロバイダーも外す(`phoneNumber: null` と `providersToUnlink` は同時に渡せないので 2 回に分ける)
 - local の照合は在らない・未設定・無効化を同じ拒否にする(どれかを外に漏らさない)
 - 画面の側の firebase の操作は `firebaseClient/operations.ts` の `createFirebaseAuthClientOperations(loadSdk)`。SDK の口 `FirebaseClientSdk`(auth を束ねた薄い関数)の本物は `firebaseClient/sdk.ts` だけがブラウザの SDK(`@/lib/firebase/client`)を読み、項目が遅い import で 1 度だけ読む。設定済みの判定は純粋な `isFirebaseClientConfigured`(`@/lib/firebase`)
-  - `isEmailSignInLink` は同期なので SDK を読まずに URL の字面で見る(`mode=signIn` と `oobCode`、動的リンクの `link`・`deep_link_id` の中も)
   - `observeSession` は SDK を読んでから購読する。読む前にやめれば購読しない
   - `changePassword` は今のパスワードでログインし直してからそのユーザーのパスワードを変える。`linkPhoneNumber` は読み直してトークンを新しくしてから、add = `linkWithPhoneNumber`、replace = `verifyPhoneNumber` → 今の phone を外す(無ければ飛ばす) → `linkWithCredential`
   - 写す誤りの名前: 資格の拒否 = wrong-password・invalid-credential・user-not-found・user-disabled・invalid-custom-token・invalid / expired-action-code・invalid-verification-code ほか、電話番号のぶつかり = credential-already-in-use・provider-already-linked ほか(一覧は operations.ts)。ほかは素通し(電話の文言は呼び手が cause の名前から決める)

@@ -3,3 +3,6 @@
 
 /** 本人の資格の要約(useCredentialSummary) */
 export const CREDENTIAL_SUMMARY_KEY = "auth/credentials/me";
+
+/** 本登録フォームの値(登録の券、useSignupRegistrationForm) */
+export const SIGNUP_TICKET_KEY = "auth/signup/ticket";

@@ -6,4 +6,3 @@ export { FirebaseAnalytics } from "./client/FirebaseAnalytics";
 export { applyEmailChange, getEmailChangeInfo } from "./client/applyEmailChange";
 export type { EmailChangeInfo } from "./client/applyEmailChange";
 export { checkActionCodeValidity } from "./client/checkActionCodeValidity";
-export { signInWithEmailLinkClient } from "./client/signInWithEmailLinkClient";

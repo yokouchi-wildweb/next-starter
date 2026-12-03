@@ -48,7 +48,6 @@ export const extensionPoints = {
         "confirmPasswordReset",
         "checkActionCode",
         "applyActionCode",
-        "signInWithEmailLink",
         "changePassword",
         "linkPhoneNumber",
       ],
