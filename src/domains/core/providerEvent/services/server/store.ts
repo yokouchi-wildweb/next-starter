@@ -3,11 +3,12 @@
 // - drizzleReceiptStore: 記録・処理済みの印(receipts.ts の ReceiptStore)
 // - 処理の待ち行列: claimUnprocessed(処理の取引の中で行を押さえる)・recordFailure(取引の外で失敗を数える)・listUnprocessed(後で流す側)
 
-import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, like, lt, or, sql } from "drizzle-orm";
 
 import { db, type TransactionClient } from "@/lib/drizzle";
 
 import { ProviderEventReceiptTable } from "../../entities/drizzle";
+import type { PendingReceipt } from "../../types";
 import type { ReceiptStore } from "./receipts";
 
 export const drizzleReceiptStore: ReceiptStore<TransactionClient> = {
@@ -34,9 +35,6 @@ export const drizzleReceiptStore: ReceiptStore<TransactionClient> = {
       .where(eq(ProviderEventReceiptTable.id, id));
   },
 };
-
-/** 処理を待つ受け取りの記録(押さえた行・後で流す候補) */
-export type PendingReceipt = { id: string; provider: string; eventId: string; payload: unknown; attemptCount: number; receivedAt: Date };
 
 const pendingColumns = {
   id: ProviderEventReceiptTable.id,
@@ -72,21 +70,25 @@ export async function recordFailure(id: string, error: unknown): Promise<number>
   return row?.attemptCount ?? 0;
 }
 
-/** 後で流す候補: 未処理・失敗が上限の下・receivedBefore より前に受けた行を古い順に(provider は受け口の名前で絞る) */
+/** LIKE の特別な字を逃がす */
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+/** 後で流す候補: 未処理・失敗が上限の下・receivedBefore より前に受けた行を古い順に(provider は頭 prefixes のどれかで始まる物) */
 export async function listUnprocessed(input: {
-  providers: readonly string[];
+  prefixes: readonly string[];
   receivedBefore: Date;
   maxAttempts: number;
   limit: number;
 }): Promise<PendingReceipt[]> {
-  if (input.providers.length === 0) return [];
+  const prefixes = input.prefixes.filter((prefix) => prefix.length > 0);
+  if (prefixes.length === 0) return [];
   return db
     .select(pendingColumns)
     .from(ProviderEventReceiptTable)
     .where(
       and(
         isNull(ProviderEventReceiptTable.processed_at),
-        inArray(ProviderEventReceiptTable.provider, [...input.providers]),
+        or(...prefixes.map((prefix) => like(ProviderEventReceiptTable.provider, `${escapeLike(prefix)}%`))),
         lt(ProviderEventReceiptTable.received_at, input.receivedBefore),
         lt(ProviderEventReceiptTable.attempt_count, input.maxAttempts),
       ),

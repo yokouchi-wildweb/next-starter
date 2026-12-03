@@ -2,7 +2,8 @@
 
 import { and, eq } from "drizzle-orm";
 
-import { db } from "@/lib/drizzle";
+import type { DbTransaction } from "@/lib/crud/server";
+import { db as defaultDb } from "@/lib/drizzle";
 
 import { MessageDeliveryTable, MessageEventTable } from "../../../entities/drizzle";
 import { MessageDispatchTable } from "../../../entities/drizzle";
@@ -24,7 +25,10 @@ const columns = {
   complained_at: MessageDeliveryTable.complained_at,
 };
 
-export const drizzleWebhookStore: WebhookStore = {
+/** 本物の表の store。tx を渡すとその取引の中で読み書きする(受け取りの記録の処理済みの印と同じ取引で当てる) */
+export function createDrizzleWebhookStore(tx?: DbTransaction): WebhookStore {
+  const db = tx ?? defaultDb;
+  return {
   async findDelivery({ provider, providerMessageId, deliveryId }) {
     if (providerMessageId) {
       const [row] = await db
@@ -87,4 +91,5 @@ export const drizzleWebhookStore: WebhookStore = {
         target: [MessageSuppressionTable.channel, MessageSuppressionTable.address_hash, MessageSuppressionTable.scope],
       });
   },
-};
+  };
+}
