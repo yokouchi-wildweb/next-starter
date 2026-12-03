@@ -3,7 +3,6 @@
 import { UserTable, UserToUserTagTable } from "@/domains/core/user/entities/drizzle";
 import { UserTagTable } from "@/domains/core/userTag/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
-import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { storageBindingFor } from "@/domains/core/storageObject/services/server/crudBinding";
 import { createCrudService } from "@/lib/crud/server";
 import type { CrudServiceOptions } from "@/lib/crud/server";
@@ -11,6 +10,8 @@ import { normalizeEntityDeclaration } from "@/lib/domain";
 import type { DomainConfigOptionals } from "@/lib/domain";
 import rawConf from "@/domains/user/entities/user/entity.json";
 import type { z } from "zod";
+
+import { USER_AUDIT } from "./userAudit";
 
 // NOTE: userBase ではスキーマの parse/validation のみに責務を限定すること。
 // ドメイン固有のロジック（外部サービス連携や判定処理など）は
@@ -62,19 +63,8 @@ export const baseOptions = {
       foreignKey: "userId",
     },
   ],
-  // 監査対象は wrapper で明示記録していない情報変更系のみに絞る。
-  // status / role / 削除系は changeStatus / changeRole / softDelete / hardDelete
-  // 等の wrapper が個別 action ("user.status.changed" 等) で記録するため、
-  // ここで重複させない。
-  audit: {
-    enabled: true,
-    targetType: "user",
-    actionPrefix: "user",
-    trackedFields: ["email", "name", "phoneNumber", "adminMemo"],
-    bulkMode: "detail",
-    retentionDays: 730,
-    recorder: auditLogger,
-  },
+  // 監査(1 操作 1 行の決まりと対象の絞り): ./userAudit.ts
+  audit: USER_AUDIT,
   // アバター（ref）をファイル台帳に紐付ける。物理削除で紐付けを外し、commit 後に実物を消す（D41）。
   // 退会（論理削除）では何もしない（復帰できるようにファイルを残す、D45）
   storage: storageBindingFor("user", [{ name: "avatarUrl", purpose: "user.avatar", multi: false }]),

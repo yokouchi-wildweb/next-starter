@@ -75,6 +75,10 @@ createCrudService<TTable, TCreate>(table, {
 
   // 登録どうしの集まり（Drizzle のみ、`collections/README.md`）
   collections?: CrudCollectionConfig[],
+
+  // 監査ログの自動記録（Drizzle のみ、`.claude/rules/core/audit.md`）。wrapperRecorded = 1 件の delete / hardDelete のうち
+  // ドメインの wrapper が理由つきで自分で記録する動詞（"deleted" / "hard_deleted"、crud はその行を書かない。bulk の削除は今どおり記録）
+  audit?: { enabled, targetType, actionPrefix, trackedFields?, bulkMode?, retentionDays?, strict?, wrapperRecorded?, recorder },
 })
 ```
 
