@@ -86,6 +86,22 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 - `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切り、相手を決め直して(本登録済み 409 `already_registered`、リンクは使わない / 退会者を断る 403 `withdrawn_refused`)券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
 - 期限切れの行は expiryRules の項目 `verificationLinksPrune`・`registrationTicketsPrune` が消す
 
+### パスワードの再設定とログインの失敗の理由(auth.reset、02-6)
+
+『パスワードを忘れた』はパスワードを持つ人の機能(D78 D89)。パスワードを持つ人 = 本登録済みの利用者のうち、自前の資格(`localCredentialOf`)か選んだ実装のメールとパスワードのアカウント(`emailAccountOf`、提供元を読む)を持つ人。外部ログインだけの人・未登録は『このメールアドレスのアカウントはありません』(D79 D82)。入口 `@/domains/core/auth/services/server/reset`。
+
+| 口 | 形 | 何をするか |
+| --- | --- | --- |
+| `passwordHolderOf` / `holderOfUser` | `(email \| userId, tx?)` → `{ userId, kind: local \| provider, identity: { issuer, subject } } \| null` | パスワードを持つ人と、パスワードでログインする身元。重複の確かめの手段 `password` も同じ判定 |
+| `requestPasswordReset` | `({ email, destination? })` → `{ expiresAt }` | 持つ人に再設定のリンク(`issueLink` kind reset、行き先をリンクの値に)。居なければ `AccountNotFoundError`(404 `account_not_found`) |
+| `completePasswordReset` | `({ body: { token, password }, cookies, ip? })` → `{ destination, requiresReactivation }` | 形(パスワードは本登録と同じ決まり)→ リンクを使い切る → `setAccountPassword`(資格を設定・ロックの数を戻す・全セッションを失効 = `sessions_invalidated_at`)→ `bindVerifiedIdentity`(認証時刻 = 今)→ `establishSession`(今の端末へ出し直す)→ `auth.passwordChanged`(D80 D91 (d)) |
+| `accountStatusOf` | `(email)` → `account_not_found \| wrong_password` | パスワードのログインを断られた理由(D82) |
+
+- `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
+- `POST /api/auth/password/reset` `{ token, password }`(rateLimit `passwordReset`): 200 `{ destination, requiresReactivation }` + セッションの Cookie / 400 `link_invalid`・入力 / 404 `account_not_found` / 403 セッションを出せない状態。リンクは GET では使わない(着地の画面の『続ける』の後に新しいパスワードと送る)
+- `POST /api/auth/password/account-status` `{ email }`(rateLimit `signupEmail`): 200 `{ code, message }`。選んだ実装のパスワードをクライアントで確かめて断られた後に画面が聞く
+- ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES` / `LOGIN_FAILURE_MESSAGES`: `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す。ロック中の文は user のロックの決まりの文のまま
+
 ### 登録の流れ(auth.signupFlow、02-6)
 
 どの入口も 本人確認 → 登録の券 → 本登録フォーム → 送信で作る(D41 D77)。入口 = 券の `entry`(`signup` | `entry` | `login`)、方法 = `method`(`email` = 確かめのリンク / `password` = 退会者のパスワードのログイン / 提供元の項目の名前)。入口 `@/domains/core/auth/services/server/signup`。

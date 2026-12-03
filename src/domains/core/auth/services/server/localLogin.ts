@@ -10,6 +10,7 @@ import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messa
 import { messagingService } from "@/domains/core/messaging/services/server";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { findLocalUserByEmail } from "./credentialStore";
+import { LOGIN_FAILURE_MESSAGES, type LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
 import { recordLoginFailure } from "./loginAudit";
 import { DomainError } from "@/lib/errors";
 import { getServerAuth, isFirebaseServerConfigured } from "@/lib/firebase/server";
@@ -40,6 +41,11 @@ export class RejoinRequiredError extends DomainError {
     });
     this.name = "RejoinRequiredError";
   }
+}
+
+/** メール + パスワードの失敗を理由で分けた 401(D82: アカウントが無い / パスワードが違う) */
+function loginFailure(code: LoginFailureCode): DomainError {
+  return new DomainError(LOGIN_FAILURE_MESSAGES[code], { status: 401, code });
 }
 
 export type LocalLoginInput = z.infer<typeof LocalLoginSchema> & {
@@ -135,16 +141,16 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // 不明 email への試行パターン検知のため targetId=unknown:<hash> で監査ログ記録。
   if (!user) {
     await recordLoginFailure({ user: null, email, reason: "user_not_found" });
-    throw new DomainError("メールアドレスまたはパスワードが正しくありません", { status: 401 });
+    throw loginFailure("account_not_found");
   }
 
   // 自前の身元(auth_identities の発行元 "local")とパスワードの資格(auth_password_credentials)。users の古い列は読まない(02-6、D29)。
-  // 身元か資格が無い(埋め戻しの前・作り手が書いていない)= 自前のアカウントが無いのと同じ 401
+  // 身元か資格が無い(外部ログインだけの人・埋め戻しの前)= 自前のアカウントが無いのと同じ 401 account_not_found(D78 D82)
   const local = await localCredentialOf(user.id);
   const credential = local?.credential;
   if (!local || !credential) {
     await recordLoginFailure({ user, email, reason: "user_not_found" });
-    throw new DomainError("メールアドレスまたはパスワードが正しくありません", { status: 401 });
+    throw loginFailure("account_not_found");
   }
 
   // 権限・ロック状態・ステータスのチェックを先に行い、以降の処理を早期に中断する。
@@ -201,7 +207,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
     if (outcome.kind === "short_locked") {
       throw new DomainError(formatShortLockMessage(outcome.lockedUntil), { status: 403 });
     }
-    throw new DomainError("メールアドレスまたはパスワードが正しくありません", { status: 401 });
+    throw loginFailure("wrong_password");
   }
 
   // 退会者(D63 (1)): パスワードで本人を確かめた後の 1 か所の判断。断る = 403 withdrawn_refused / 戻す = 登録の券を開いて

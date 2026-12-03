@@ -24,3 +24,20 @@ export const LOGIN_FAILURE_REASONS = [
 ] as const;
 
 export type LoginFailureReason = (typeof LOGIN_FAILURE_REASONS)[number];
+
+/**
+ * メール + パスワードのログインの失敗を利用者へ伝える理由(D82: 分けて出す)。応答の code と画面の文。
+ * - account_not_found: そのメールでパスワードを持つアカウントが無い(未登録・外部ログインだけの人も同じ、D78 D89)
+ * - wrong_password: アカウントはあるがパスワードが違う
+ * 読み手: services/server/localLogin.ts(自前のパスワード)・POST /api/auth/password/account-status(選んだ実装のパスワードを
+ * クライアントで確かめて断られた後に、どちらかを聞く)・パスワードの再設定(POST /api/auth/password/forgot の account_not_found)。
+ * ロック中の文(D87)は user のロックの決まりの文のまま
+ */
+export const LOGIN_FAILURE_CODES = ["account_not_found", "wrong_password"] as const;
+
+export type LoginFailureCode = (typeof LOGIN_FAILURE_CODES)[number];
+
+export const LOGIN_FAILURE_MESSAGES: Record<LoginFailureCode, string> = {
+  account_not_found: "このメールアドレスのアカウントはありません",
+  wrong_password: "パスワードが違います",
+};
