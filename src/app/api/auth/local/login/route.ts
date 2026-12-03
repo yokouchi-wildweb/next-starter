@@ -21,10 +21,11 @@ export const POST = createApiRoute(
   async (req) => {
     const body = await req.json();
     const ip = await getClientIp();
-    const { user, session, requiresReactivation, firebaseCustomToken } = await localLogin({ ...body, ip: ip ?? undefined });
+    const { user, accountId, session, requiresReactivation, firebaseCustomToken } = await localLogin({ ...body, ip: ip ?? undefined });
 
     const response = NextResponse.json({
       user,
+      accountId,
       session: {
         expiresAt: session.expiresAt.toISOString(),
       },

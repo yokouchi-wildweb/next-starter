@@ -27,7 +27,9 @@ import {
   AuthUseGrantTable,
 } from "../../../../entities/drizzle";
 import { getAuthOperations } from "../../authPort";
-import { FIREBASE_ISSUER_PREFIX, GOOGLE_ISSUER, LINE_ISSUER, X_ISSUER } from "../issuerReading";
+import { lineIssuer } from "@/lib/line";
+
+import { FIREBASE_ISSUER_PREFIX, GOOGLE_ISSUER, X_ISSUER } from "../issuerReading";
 import {
   API_USE,
   identityMapKey,
@@ -68,6 +70,8 @@ export type BackfillResult = {
 export type BackfillDeps = {
   /** 選んだ口 auth のアカウントの発行元(Firebase の時だけ使う。決まらなければ null) */
   firebaseIssuer: () => string | null;
+  /** LINE の身元の発行元(LINE の項目と同じ lineIssuer()、提供者の範囲つき。LINE_PROVIDER_ID が無ければ null) */
+  lineIssuer: () => string | null;
   /** 提供元のアカウント(Google の段) */
   getAccount: (accountId: string) => Promise<AuthAccount | null>;
 };
@@ -168,6 +172,7 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
   const userSkips: BackfillResult["userSkips"] = {};
   let googleMissing = 0;
   const firebaseIssuer = deps.firebaseIssuer();
+  const lineIssuerValue = deps.lineIssuer();
   const stop = (stage: BackfillStage): BackfillResult => ({ incomplete: true, stoppedAt: stage, stages, userSkips, googleMissing });
 
   // 1. users → 身元 + login(+ local のハッシュ)
@@ -187,7 +192,7 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
       counts.scanned += rows.length;
       const wanted: Array<IdentityKey & { userId: string; row: UserRow }> = [];
       for (const row of rows) {
-        const identity = identityOfUser(row, firebaseIssuer);
+        const identity = identityOfUser(row, { firebase: firebaseIssuer, line: lineIssuerValue });
         if ("skip" in identity) {
           // 持たない利用者(demo・custom・simulator)も作れない行(no_issuer など)も数えるだけ。作れない行は確認が「行き先の無い行」に出す
           userSkips[identity.skip] = (userSkips[identity.skip] ?? 0) + 1;
@@ -278,7 +283,10 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
       async (rows) => {
         const counts = stages.line;
         counts.scanned += rows.length;
-        const wanted = rows.map((row) => ({ issuer: LINE_ISSUER, subject: row.line_user_id, userId: row.user_id, row }));
+        // LINE の身元の字面は提供者の範囲つき(LINE の項目と同じ lineIssuer)。無いまま流すと身元が写せないので止める
+        if (!lineIssuerValue) throw new Error("LINE の身元の発行元が決まらない: env LINE_PROVIDER_ID(LINE の提供者の ID)を設定してから流す");
+        const issuer = lineIssuerValue;
+        const wanted = rows.map((row) => ({ issuer, subject: row.line_user_id, userId: row.user_id, row }));
         await db.transaction(async (tx) => {
           const ids = await ensureIdentities(tx, wanted);
           counts.identities += ids.size;
@@ -369,6 +377,7 @@ export function runIdentityBackfill(options: { budgetMs?: number } = {}): Promis
   return backfillIdentities(
     {
       firebaseIssuer: selectedFirebaseIssuer,
+      lineIssuer,
       getAccount: (accountId) => getAuthOperations().getAccount(accountId),
     },
     options,

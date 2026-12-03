@@ -4,10 +4,15 @@
 // 資格の操作の 3 段(@/domains/core/auth/services/server/credentials、D58 (1)): 項目の操作が ①②、呼び手が本体の取引で settle = ③。
 // 提供元に写すのは資格だけ(表示名は写さない、D58 (3))。文言と状態は今までの user の作成の道と同じ:
 // 作成の同じメール 409・ほか 500、復元のパスワードの書き込みの失敗 500、メール・電話のぶつかり 409・ほか 500
+// settle(③)は同じ取引で、その利用者の提供元のアカウントの身元(auth_identities)と用途 login の許可を書く(在れば何もしない、02-5)。
+// デモの利用者は身元を持たない(D97、02-4 の埋め戻しと同じ決まり)
 
 import { rethrowIfNotConfigured } from "@/domains/core/auth/services/server/authPort";
 import { credentialOps } from "@/domains/core/auth/services/server/credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "@/domains/core/auth/services/server/identity/createProviderAccount";
+import { linkAccountIdentity } from "@/domains/core/auth/services/server/identity/linkLoginIdentity";
+// user の集約 userService は読まない(この項目は user の作成の道から読まれる: 値の輪になる。末端のファインダーを読む)
+import { findIdentityUser } from "@/domains/core/user/services/server/finders/findIdentityUser";
 import type { UserProviderAccountIntent, UserProviderAccountItem, UserProviderAccountRef } from "@/domains/core/user/types";
 import { AuthAccountExistsError } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
@@ -59,5 +64,10 @@ export const item: UserProviderAccountItem = {
       { conflict: "同じ電話番号のユーザーが既に存在します", failed: "電話番号の更新に失敗しました" },
       () => credentialOps.setLoginPhone({ userId, account, phoneNumber }),
     ),
-  settle: (intent, userId, tx) => credentialOps.settle(intent, { userId, tx }),
+  async settle(intent, userId, tx) {
+    await credentialOps.settle(intent, { userId, tx });
+    const user = await findIdentityUser(userId, tx);
+    if (!user || user.isDemo || !user.providerUid) return;
+    await linkAccountIdentity({ userId, providerType: user.providerType, providerUid: user.providerUid }, tx);
+  },
 };

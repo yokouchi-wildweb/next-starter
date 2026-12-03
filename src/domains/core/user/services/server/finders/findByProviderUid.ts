@@ -1,7 +1,8 @@
 // src/domains/core/user/services/server/finders/findByProviderUid.ts
 //
 // provider_uid と、その身元に当たりうる provider_type の並びで利用者を 1 人引くファインダー(今の列の上の身元の引き方)。
-// 読み手は auth の findByIdentity だけ(発行元 → provider_type の並びの読み替えは auth の identity/issuerReading.ts)。K3 で身元の表へ移る。
+// 読み手は auth の資格の意図の照らし合わせ(credentials/reconcile.ts)だけ。ログインの道は 02-5 で身元の表(auth_identities)へ移った
+// (auth の findByIdentity → ./findIdentityUser.ts)。列と一緒に消える(02-10)。
 // 全部の列を返す(秘匿カラムを含む: auth が null にして持つ。HTTP に出さない)
 
 import { and, eq, inArray } from "drizzle-orm";

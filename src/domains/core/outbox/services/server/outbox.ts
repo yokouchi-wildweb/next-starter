@@ -3,14 +3,16 @@
 // - 積むのは呼び手の取引の中(tx 必須)。kind は処理の項目の一覧(門で絞らない)に在ること、payload は項目の schema と版の欄 v
 // - 押すのはコミットの後に Next の after() で 1 回。投げない・待たない・保証しない(保証は定期処理)
 // - 1 行の処理: 取る → 門で絞った処理の項目を呼ぶ → 届けた / 失敗(指数の間隔で次の時刻、上限で隔離、消さない)
-//   処理が無い(閉じたドメインの kind)行は数えずに戻す、未設定の基底(BackendNotConfiguredError)は数えずに次の時刻だけ延ばす(どちらも保留、D22・D23)
+//   処理が無い(閉じたドメインの kind)行は数えずに戻す、未設定の基底(BackendNotConfiguredError)と入口の道具が無い
+//   (OutboxHandlerDepsMissingError: 押す時は道具を渡さない)は数えずに次の時刻だけ延ばす(どちらも保留、D22・D23)
+// - 入口の道具(handlerDeps): ドメインが読めない物(@/wiring の一覧)を cron の task.ts が渡し、処理の文脈 ctx.deps に載る
 // - 定期処理・監視・再処理は ./dispatch.ts(取った行はここの processClaimedRow を通る)
 // 依存は createOutbox に渡す(単体テストは偽物で回す)。本物の束は ./index.ts
 
 import { isBackendNotConfiguredError } from "@/lib/errors";
 
 import type { OutboxJobRow } from "../../entities/model";
-import type { OutboxBackoff, OutboxHandler, OutboxKind } from "../../points";
+import type { OutboxBackoff, OutboxHandler, OutboxHandlerDeps, OutboxKind } from "../../points";
 import type { OutboxStore } from "./store";
 
 export type OutboxEnqueueInput = {
@@ -52,6 +54,26 @@ export type OutboxDeps<Tx> = {
   log?: (line: string) => void;
 };
 
+/**
+ * 処理に要る道具(入口が渡す OutboxHandlerDeps)が無い。押す(kickOutbox)は道具を渡さないので、道具の要る処理はこれを投げ、
+ * 行は試行を数えずに保留される(未設定の基底と同じ)。定期処理(cron の task.ts が道具を渡す)が届ける
+ */
+export class OutboxHandlerDepsMissingError extends Error {
+  constructor(readonly depName: string) {
+    super(`送り箱の処理に道具 ${depName} が渡っていない(定期処理が渡す)`);
+    this.name = "OutboxHandlerDepsMissingError";
+  }
+}
+
+/** 入口の道具から名前の値を取る。無ければ OutboxHandlerDepsMissingError(行は保留) */
+export function requireOutboxDep<T>(deps: OutboxHandlerDeps, name: string): T {
+  const value = deps[name];
+  if (value === undefined || value === null) throw new OutboxHandlerDepsMissingError(name);
+  return value as T;
+}
+
+const NO_DEPS: OutboxHandlerDeps = Object.freeze({});
+
 const findHandler = (handlers: readonly OutboxHandler[], kind: OutboxKind) => handlers.find((h) => h.kind === kind);
 
 const ERROR_MAX = 500;
@@ -84,7 +106,11 @@ export function createOutbox<Tx>(deps: OutboxDeps<Tx>) {
   }
 
   /** 取った(running の)行を 1 つ処理する。handlers = 門で絞った処理の項目(定期処理は 1 回の実行で 1 度だけ読む) */
-  async function processClaimedRow(row: OutboxJobRow, handlers: readonly OutboxHandler[]): Promise<OutboxProcessResult> {
+  async function processClaimedRow(
+    row: OutboxJobRow,
+    handlers: readonly OutboxHandler[],
+    handlerDeps: OutboxHandlerDeps = NO_DEPS,
+  ): Promise<OutboxProcessResult> {
     const handler = findHandler(handlers, row.kind);
     if (!handler) {
       await deps.store.release(row.id, now());
@@ -94,11 +120,11 @@ export function createOutbox<Tx>(deps: OutboxDeps<Tx>) {
     const nextAt = () => new Date(now().getTime() + outboxBackoffSeconds(attempt, handler.backoff, deps.retry.backoff) * 1000);
     try {
       const payload = handler.schema.parse(row.payload);
-      await handler.handle(payload, { id: row.id, attempt });
+      await handler.handle(payload, { id: row.id, attempt, deps: handlerDeps });
       await deps.store.markDone(row.id, now());
       return "done";
     } catch (error) {
-      if (isBackendNotConfiguredError(error)) {
+      if (isBackendNotConfiguredError(error) || error instanceof OutboxHandlerDepsMissingError) {
         await deps.store.hold(row.id, errorText(error), nextAt(), now());
         return "held";
       }
@@ -111,11 +137,11 @@ export function createOutbox<Tx>(deps: OutboxDeps<Tx>) {
     }
   }
 
-  /** 1 行を処理する唯一の入口(押す・定期処理の両方がここか processClaimedRow を通る) */
-  async function processOutboxRow(id: string): Promise<OutboxProcessResult> {
+  /** 1 行を処理する唯一の入口(押す・定期処理の両方がここか processClaimedRow を通る)。handlerDeps = 入口の道具(押す時は無し) */
+  async function processOutboxRow(id: string, handlerDeps: OutboxHandlerDeps = NO_DEPS): Promise<OutboxProcessResult> {
     const row = await deps.store.claim(id, now());
     if (!row) return "skipped";
-    return processClaimedRow(row, await deps.openHandlers());
+    return processClaimedRow(row, await deps.openHandlers(), handlerDeps);
   }
 
   /** 渡した行だけをコミットの後に 1 回動かす。投げない・待たない・保証しない */

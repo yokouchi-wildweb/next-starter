@@ -39,8 +39,8 @@ mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
       findByLocalEmail: async () => admin,
-      // 確かめた身元を結ぶ bindVerifiedIdentity の引き(local + provider_uid)
-      findByProviderUid: async () => admin,
+      // 確かめた身元を結ぶ bindVerifiedIdentity の引き(身元の表の user_id → 行)
+      findIdentityUser: async () => admin,
       checkLockState: () => ({ kind: "none" }),
       updateLastAuthenticated: async () => {},
       recordFailedLogin: async () => ({ kind: "none" }),
@@ -48,6 +48,20 @@ mock.module("@/domains/core/user/services/server/userService", {
     formatShortLockMessage: () => "locked",
     PERMANENT_LOCK_MESSAGE: "permanent",
   },
+});
+// 身元の表は偽物(身元の行が在れば login の許可も在る)
+mock.module("./connections/store", {
+  namedExports: {
+    LOGIN_USE: "login",
+    findIdentity: async () => (true ? { id: "idn-1", user_id: "u1" } : null),
+    findGrant: async () => ({ id: "g-1" }),
+    findIdentityOfUser: async () => (true ? { id: "idn-1", subject: admin.providerUid } : null),
+    linkIdentity: async () => ({ id: "idn-1" }),
+    ensureLoginGrant: async () => {},
+  },
+});
+mock.module("./identity/linkLoginIdentity", {
+  namedExports: { linkLoginIdentity: async () => ({}), linkLoginIdentityNow: async () => ({}), linkAccountIdentity: async () => null },
 });
 mock.module("@/lib/passwordHash/server", { namedExports: { verifyPassword: async () => true } });
 mock.module("@/domains/core/auditLog/services/server", { namedExports: { auditLogger: { record: async () => {} } } });

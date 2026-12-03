@@ -16,10 +16,11 @@ import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from "jose";
 
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 
-import { createLineConnectionProvider, LINE_LOGIN_ISSUER, type LineLoginEndpoints } from "./createLineConnectionProvider";
+import { createLineConnectionProvider, LINE_TOKEN_ISSUER, lineIssuerOf, type LineLoginEndpoints } from "./createLineConnectionProvider";
 
 const CHANNEL_ID = "1234567890";
 const CHANNEL_SECRET = "secret-1";
+const PROVIDER_ID = "1650000000";
 
 let server: Server;
 let endpoints: LineLoginEndpoints;
@@ -37,7 +38,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 async function idToken(overrides: Record<string, unknown> = {}): Promise<string> {
   const claims: Record<string, unknown> = {
-    iss: LINE_LOGIN_ISSUER,
+    iss: LINE_TOKEN_ISSUER,
     sub: "U1234",
     aud: CHANNEL_ID,
     iat: now() - 5,
@@ -90,16 +91,21 @@ beforeEach(() => {
   tokenEndpoint.received = null;
 });
 
-const methodOf = (channel: { id?: string; secret?: string } = { id: CHANNEL_ID, secret: CHANNEL_SECRET }) =>
-  createLineConnectionProvider({ channel: { channelId: () => channel.id, channelSecret: () => channel.secret }, endpoints });
+const methodOf = (
+  channel: { id?: string; secret?: string; provider?: string } = { id: CHANNEL_ID, secret: CHANNEL_SECRET, provider: PROVIDER_ID },
+) =>
+  createLineConnectionProvider({
+    channel: { channelId: () => channel.id, channelSecret: () => channel.secret, providerId: () => channel.provider },
+    endpoints,
+  });
 
-const verifyInput = { code: "code-1", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/methods/line/callback", codeVerifier: "verifier-1" };
+const verifyInput = { code: "code-1", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/connections/line/callback", codeVerifier: "verifier-1" };
 
 const rejected = (error: unknown) => error instanceof AuthCredentialRejectedError;
 
 test("認可の URL: client_id・redirect_uri・state・nonce・scope・PKCE の S256", async () => {
   const method = methodOf();
-  assert.equal(method.issuer, "https://access.line.me");
+  assert.equal(method.issuer, "https://access.line.me#provider=1650000000");
   assert.equal(method.label, "LINE");
   assert.equal(method.defaultDisplayName, "LINEユーザー");
   const url = new URL(await method.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1"));
@@ -139,7 +145,7 @@ test("確かめる: code・code_verifier・秘密で交換し、ID トークン�
     client_secret: CHANNEL_SECRET,
     code_verifier: "verifier-1",
   });
-  assert.equal(identity.issuer, LINE_LOGIN_ISSUER);
+  assert.equal(identity.issuer, lineIssuerOf(PROVIDER_ID));
   assert.equal(identity.subject, "U1234");
   assert.equal(identity.email, "hanako@example.com");
   assert.equal(identity.emailVerified, false);
@@ -179,8 +185,9 @@ test("断る: 交換の 400・id_token の無い応答は AuthCredentialRejected
   await assert.rejects(methodOf().verify(verifyInput), (error: unknown) => !rejected(error) && /500/.test(String(error)));
 });
 
-test("設定: チャネルの ID か秘密が無ければ isConfigured が false", () => {
+test("設定: チャネルの ID・秘密・提供者の ID のどれかが無ければ isConfigured が false", () => {
   assert.equal(methodOf().isConfigured?.(), true);
+  assert.equal(methodOf({ id: CHANNEL_ID, secret: CHANNEL_SECRET }).isConfigured?.(), false);
   assert.equal(methodOf({ id: CHANNEL_ID }).isConfigured?.(), false);
   assert.equal(methodOf({ secret: CHANNEL_SECRET }).isConfigured?.(), false);
   assert.equal(methodOf({ id: "", secret: CHANNEL_SECRET }).isConfigured?.(), false);

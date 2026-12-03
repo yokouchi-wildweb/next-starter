@@ -11,6 +11,7 @@ import type { VerifiedCredential } from "@/lib/authBackend/server";
 
 import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
 import { bindVerifiedIdentity } from "./identity";
+import { linkLoginIdentityNow } from "./identity/linkLoginIdentity";
 
 export type PreRegistrationInput = z.infer<typeof PreRegistrationSchema>;
 
@@ -74,6 +75,8 @@ export async function preRegister(input: unknown): Promise<PreRegistrationResult
     existingUser,
     ip,
   });
+  // 確かめた身元(照合したトークンの iss と uid)の行と用途 login の許可(02-5: 以後のログインは身元の表で引く。在れば何もしない)
+  await linkLoginIdentityNow({ userId: user.id, issuer: decoded.issuer, subject: decoded.accountId });
 
   return { user };
 }

@@ -9,7 +9,7 @@ use: always
 change: counterpart = src/config/lib/google.config.ts (oauthClientId / oauthClientSecret as env-reading functions)
 rules:
 using:
-- google_via_registry: Google sign-in goes only through the connectionProviders item google (/api/auth/methods/google/*), never Firebase's Google provider or a fork's own route
+- google_via_registry: Google sign-in goes only through the connectionProviders item google (/api/auth/connections/google/*), never Firebase's Google provider or a fork's own route
 - google_issuer: identities carry GOOGLE_ISSUER (https://accounts.google.com) whatever iss form the token used | the 02-4 backfill's Google identities read the same constant
 - google_no_image: the Google profile picture is never fetched or stored
 editing:

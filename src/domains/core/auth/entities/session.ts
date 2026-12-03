@@ -3,7 +3,7 @@
 // セッションの値の 2 つの持ち方(auth.sessionTypes):
 // - SessionDbValues: リクエストごとに DB から読む値(userId・role・status・isDemo・name)。トークンのクレームは信用しない
 // - SessionCarried: トークンが運ぶ値(認証した時刻 authTime・手段 methods・身元 identity)。DB に無い = 発行の時に分かった事実
-// SessionUser = SessionDbValues + providerType / providerUid(K3 まで残す。今の読み手の形を変えない)
+// SessionUser = SessionDbValues(02-5 で古い列 providerType / providerUid を外した。前のトークンのその欄は読む時に落とす)
 
 import { z } from "zod";
 
@@ -32,10 +32,8 @@ export const SessionDbValuesSchema = z.object({
   name: UserCoreSchema.shape.name,
 });
 
-export const SessionUserSchema = SessionDbValuesSchema.extend({
-  providerType: UserCoreSchema.shape.providerType,
-  providerUid: UserCoreSchema.shape.providerUid,
-});
+/** セッションの利用者 = DB の値だけ(古い列 provider_type・provider_uid は運ばない。身元は運ぶ値 identity、02-5) */
+export const SessionUserSchema = SessionDbValuesSchema;
 
 /** 身元の一意の鍵(D4): iss = 発行者(提供元のトークンの iss をそのまま・自前は "local"・iss の無い手段は項目が宣言した固定の文字列)、sub = その発行者の中の id */
 const IdentityClaimSchema = z.object({

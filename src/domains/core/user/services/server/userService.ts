@@ -5,6 +5,7 @@ import { checkAdminUserExists } from "./finders/checkAdminUserExists";
 import { findByIdWithSecrets } from "./finders/findByIdWithSecrets";
 import { findByLocalEmail } from "./finders/findByLocalEmail";
 import { findByProviderUid } from "./finders/findByProviderUid";
+import { findIdentityUser } from "./finders/findIdentityUser";
 import { findProviderAccount } from "./finders/findProviderAccount";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { localCredentials } from "./localCredentials";
@@ -72,7 +73,9 @@ export const userService = {
   update,
   updateSelf,
   // finders
-  // 身元で引く(auth の findByIdentity だけが呼ぶ。発行元 → provider_type の並びは auth が渡す)
+  // 身元の表(auth_identities)の user_id から行を引く(auth の findByIdentity だけが呼ぶ)
+  findIdentityUser,
+  // 古い列で引く(auth の資格の意図の照らし合わせ credentials/reconcile だけ。02-10 で列ごと消える)
   findByProviderUid,
   findByLocalEmail,
   findByIdWithSecrets,

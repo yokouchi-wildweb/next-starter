@@ -7,8 +7,9 @@
 // - account: { email, password }(提供元のアカウントを今作る)。口 auth(getAuthOperations)で作り、選んだ実装の provider_type の行にする。
 //   同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500(未設定はそのまま)。行の作成が失敗したら作ったアカウントを消す。
 //   資格の操作の 3 段(../credentials、D58 (1)): 意図 → 提供元 → 行の作成と同じ取引で意図を閉じる。表示名は提供元に写さない
+// どちらの枝も、行と同じ TX で身元の行(auth_identities)と用途 login の許可を書く(./linkLoginIdentity.ts、02-5)。
+// 古い列 provider_* は user の書き手が今まで通り書く(02-6 まで、D29)。
 // 身元の枝で利用者を新しく作ったら、同じ TX で身元の節目 linked を走らせる(受け口 identityLifecycle、./lifecycle)。
-// account の枝・registerFromAuth・管理画面の作成は今の列では発行元の字面が手元に無いので走らせない(K3 で身元の書き込みが auth に寄る)。
 // 行を書くのは user の書き手(userService.createIdentityUser: 既存・本登録待ち・退会者の再登録・名前の規則・節目 created)。
 // 身元の無い利用者(デモ・シミュレーター・管理画面で作るだけ)はここを通らない(user の公開の create)
 
@@ -22,6 +23,7 @@ import type { IdentityKey } from "./findByIdentity";
 import { credentialOps } from "../credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import { providerTypeToCreate } from "./issuerReading";
+import { linkAccountIdentity, linkLoginIdentity } from "./linkLoginIdentity";
 import { runIdentityLifecycle } from "./lifecycle";
 
 type CreateWithIdentityCommon = {
@@ -59,6 +61,7 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
     // 行の作成と身元の節目 linked を 1 つの TX で(linked の required の項目が投げれば作成ごと戻る)
     return withUserLifecycleTransaction(input.tx, async (tx) => {
       const result = await userService.createIdentityUser({ ...common, tx, providerType, providerUid: identity.subject });
+      await linkLoginIdentity({ userId: result.user.id, issuer: identity.issuer, subject: identity.subject }, tx);
       if (result.isNewUser) {
         await runIdentityLifecycle(
           "linked",
@@ -78,6 +81,7 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
   try {
     return await withUserLifecycleTransaction(input.tx, async (tx) => {
       const result = await userService.createIdentityUser({ ...common, tx, ...account, email: input.account.email });
+      await linkAccountIdentity({ userId: result.user.id, providerType: account.providerType, providerUid: account.providerUid }, tx);
       await credentialOps.settle({ intentId }, { userId: result.user.id, tx });
       return result;
     });

@@ -2,21 +2,28 @@
 //
 // LINE ログイン(v2.1、OpenID Connect の認可コードのフロー)の提供元の項目(増設点 connectionProviders)を作る。差す物は ../plugs/connectionProviders/line.ts。
 // 証し oidc。用途 login(openid profile email)と notify(openid profile + 友だち追加の bot_prompt、既定 aggressive)。鍵は持たない(通知は公式アカウントから送る)。
-// LINE の中のブラウザで使える(inAppBrowserUsable)。発行元 LINE_LOGIN_ISSUER は 02-4 の埋め戻しも読む 1 つの定数
+// LINE の中のブラウザで使える(inAppBrowserUsable)。
+// 発行元 = 提供者の範囲を足した字面 lineIssuerOf(提供者の ID)= "https://access.line.me#provider=<ID>"(D97 D106: LINE の sub は提供者ごとに違う)。
+// ID トークンの iss(LINE_TOKEN_ISSUER)とは別の字面で、02-4 の埋め戻しも同じ関数(../issuer.ts の lineIssuer)を読む
 // - 開始: 認可の URL(scope openid profile email・state・nonce・PKCE の S256 の code_challenge)
 // - 確かめる: 認可コードを code_verifier と秘密つきでトークンに交換し、ID トークンを LINE の公開鍵(JWKS、ES256)で検証する
-//   (src/lib/oidcVerify: iss https://access.line.me・aud = チャネル ID・nonce・exp)。連携の route が使う Verify API は使わない
+//   (src/lib/oidcVerify: iss LINE_TOKEN_ISSUER・aud = チャネル ID・nonce・exp)。連携の route が使う Verify API は使わない
 // - 身元: sub・email(チャネルにメールの権限がある時だけ)・emailVerified(LINE は email_verified を出さないので false)・name・
 //   認証時刻(auth_time、無ければ iat)
 // - 誤り: トークンの交換を断られた・ID トークンが通らない = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
-// - DB を持たない。チャネルの値は lib の設定(../config.ts)の関数を呼んだ時に読む。揃わなければ isConfigured が false(項目は出ない)
+// - DB を持たない。チャネルの値と提供者の ID は lib の設定(../config.ts)の関数を呼んだ時に読む。揃わなければ isConfigured が false(項目は出ない)
 
 import type { ConnectionIdentity, ConnectionProviderItem, ConnectionRequest, ConnectionVerifyInput } from "@/lib/authBackend/points";
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 import { OidcTokenRejectedError, verifyIdToken } from "@/lib/oidcVerify/server";
 
-/** LINE ログインの ID トークンの iss(身元の発行元、D4) */
-export const LINE_LOGIN_ISSUER = "https://access.line.me";
+/** LINE ログインの ID トークンの iss(検証で照らす値。身元の発行元は lineIssuerOf) */
+export const LINE_TOKEN_ISSUER = "https://access.line.me";
+
+/** 身元の発行元の字面: トークンの iss に提供者の範囲を足した物(D97 D106) */
+export function lineIssuerOf(providerId: string): string {
+  return `${LINE_TOKEN_ISSUER}#provider=${providerId}`;
+}
 
 /** 提供元が表示名を返さない時の既定の名前 */
 export const LINE_LOGIN_DEFAULT_DISPLAY_NAME = "LINEユーザー";
@@ -54,6 +61,8 @@ export type LineLoginChannel = {
   channelId: () => string | undefined;
   /** チャネルシークレットを返す(空・undefined = 未設定) */
   channelSecret: () => string | undefined;
+  /** LINE の提供者の ID を返す(空・undefined = 未設定)。身元の発行元の範囲 */
+  providerId: () => string | undefined;
 };
 
 export type CreateLineConnectionProviderOptions = {
@@ -64,17 +73,18 @@ export type CreateLineConnectionProviderOptions = {
   botPrompt?: LineBotPrompt;
 };
 
-type ChannelValues = { channelId: string; channelSecret: string };
+type ChannelValues = { channelId: string; channelSecret: string; issuer: string };
 
 function channelValues(channel: LineLoginChannel): ChannelValues | null {
   const channelId = channel.channelId();
   const channelSecret = channel.channelSecret();
-  return channelId && channelSecret ? { channelId, channelSecret } : null;
+  const providerId = channel.providerId();
+  return channelId && channelSecret && providerId ? { channelId, channelSecret, issuer: lineIssuerOf(providerId) } : null;
 }
 
 function requireChannel(channel: LineLoginChannel): ChannelValues {
   const values = channelValues(channel);
-  if (!values) throw new Error("LINE ログインのチャネル(ID・シークレット)が設定されていません");
+  if (!values) throw new Error("LINE ログインのチャネル(ID・シークレット)か提供者の ID が設定されていません");
   return values;
 }
 
@@ -119,7 +129,10 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
   const buildRequest = (use: string) => lineRequest(use, botPrompt);
 
   return {
-    issuer: LINE_LOGIN_ISSUER,
+    // 提供者の ID から作る(呼んだ時に読む)。未設定の間はトークンの iss のまま(isConfigured が false なので項目は出ない)
+    get issuer() {
+      return channelValues(channel)?.issuer ?? LINE_TOKEN_ISSUER;
+    },
     label: "LINE",
     defaultDisplayName: LINE_LOGIN_DEFAULT_DISPLAY_NAME,
     isConfigured: () => channelValues(channel) !== null,
@@ -152,7 +165,7 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
       let verified;
       try {
         verified = await verifyIdToken(idToken, {
-          issuer: LINE_LOGIN_ISSUER,
+          issuer: LINE_TOKEN_ISSUER,
           audience: values.channelId,
           jwksUri: endpoints.jwks,
           nonce: input.nonce,
@@ -164,7 +177,7 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
       const { claims } = verified;
       const displayName = typeof claims.name === "string" && claims.name ? claims.name : null;
       return {
-        issuer: LINE_LOGIN_ISSUER,
+        issuer: values.issuer,
         subject: verified.sub,
         email: verified.email,
         emailVerified: verified.emailVerified,

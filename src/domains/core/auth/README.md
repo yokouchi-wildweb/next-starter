@@ -12,7 +12,7 @@
 - 画面の側の提供元(口 auth の点 authClient、`@/lib/authBackend/client`)はフックから `services/client/authClientPort.ts` の `getAuthClientOperations()` だけで呼ぶ(選んだ実装に local の時のアプリのセッションの操作 = 自前のログイン `localLogin`・`logout` を束ねた操作。local のログインの応答は `AuthClientSignIn.app` で戻り、`requiresReactivation` をそこから読む)
   - 載せたフック: `useEmailPasswordLogin`・`useLogout`・`useChangePassword`・`useResetPassword`・`useCheckActionCode`・`useEmailChangeVerification`・`useEmailLinkSignIn`・`useVerificationPhase`
   - 文言の表は提供元の誤りの名前で引く: 口の誤りは元の誤りを `cause` に持つので `providerErrorCode(error)` で読む。画面に出す HttpError は `toAuthHttpError`(cause のサーバーの文言を優先)
-  - 直に呼ぶまま残す所(口の外): 外部ログイン(OAuth: `useThirdPartyLogin`・`hooks/oauth/`・`useOAuthRegistrationForm`・`utils/createOAuthProvider`・`utils/extractOAuthCredential`。loginMethods へ移る)、本登録の送信 `hooks/registration/`(メールと外部ログインの登録が共通で、外部ログインの提供元の id を読む。口に提供元の id は足さない)、chatRoom の Firestore 用の Firebase の写し(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)、電話番号の確認(core/phoneVerification、別に載せる)
+  - 直に呼ぶまま残す所(口の外): 外部ログイン(OAuth: `useThirdPartyLogin`・`hooks/oauth/`・`useOAuthRegistrationForm`・`utils/createOAuthProvider`・`utils/extractOAuthCredential`。提供元の項目 connectionProviders へ移る)、本登録の送信 `hooks/registration/`(メールと外部ログインの登録が共通で、外部ログインの提供元の id を読む。口に提供元の id は足さない)、chatRoom の Firestore 用の Firebase の写し(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)、電話番号の確認(core/phoneVerification、別に載せる)
   - local の store = users の `providerType local` の行。読み書きは user の公開の `userService.localCredentials` だけ(呼び手の TX を受け、ハッシュをそのまま書く)。名前・状態は書かない。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)
   - 口の誤りは各サービスが今までの DomainError(同じ文言・状態コード)に写す。未設定(`BackendNotConfiguredError` の子)は写さず素通し(`rethrowIfNotConfigured`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
@@ -20,7 +20,8 @@
 ### アカウントとプロバイダ
 
 - プロバイダごとに独立したアカウント: 同じメールアドレス・氏名でも、登録経路(プロバイダ)が違えば別の `users` 行
-- 利用者の識別キーは `(provider_type, provider_uid)`(`users_provider_type_uid_idx` で UNIQUE)。メールアドレスは識別キーではない
+- 利用者の識別キーは身元 `(issuer, subject)`(身元の表 `auth_identities`、Internals「身元と用途の表」。ログインの道は 02-5 からここを引く)。メールアドレスは識別キーではない
+- 古い列 `(provider_type, provider_uid)`(`users_provider_type_uid_idx` で UNIQUE)は今の作り手がまだ書く(02-6 まで、D29)
 - `provider_type` は Firebase Auth の `providerId` をそのまま使う(`google.com` / `yahoo.com` 等。クライアント / サーバー間で追加の対応表が要らない)。値の一覧は `user/constants/provider.ts`(`USER_PROVIDER_TYPES`)
   - `email`: Firebase Email Link 登録。`provider_uid` = Firebase UID
   - `local`: 管理画面で作るアカウント(管理者)。Firebase に依存せず、アプリでハッシュ化した `local_password` で認証
@@ -70,7 +71,7 @@ const { sessionUser, requiresReactivation, expiresAt } = await establishSession(
 
 ### 確かめた身元を利用者に結ぶ(bindVerifiedIdentity)
 
-`services/server/identity`(入口 `index.ts`)。ログイン・本登録・仮登録・メールのリンク・loginMethods の項目が全部通る 1 つの関数(D13)。
+`services/server/identity`(入口 `index.ts`)。ログイン・本登録・仮登録・メールのリンク・提供元の項目(connectionProviders)が全部通る 1 つの関数(D13)。身元の表で引き、用途 login の許可が無い身元は `LoginGrantMissingError`(403、D54 (5) D100)。
 
 ```ts
 import { bindVerifiedIdentity } from "@/domains/core/auth/services/server/identity";
@@ -86,29 +87,42 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 - 身元の証しの無い道(デモ)は `trustSystemIdentity(user, { reason: "demo" })`(`trust: "system"`、運ぶ値は強さ不明 = idn なし)。足すときは `SystemTrustReason` に名前と理由を足す
 - `BoundIdentity` は型の印とモジュールの中の印(WeakSet)の 2 重で、作り手 2 つの外では作れない(`isBoundIdentity`)
 
-### 外部ログイン(lib authBackend の増設点 loginMethods の項目、auth.loginFlow)
+### 外部の提供元のつながり(lib authBackend の増設点 connectionProviders の項目 × 用途、auth.connectionFlows)
 
-提供元でのログイン(OAuth の認可コード)は項目を足すだけで動く。流れ・ルート・セッションは auth が持ち、項目は提供元と話して身元を返すだけ(項目の作り方は `src/lib/authBackend/README.md` Extension)。
+提供元(LINE・X・Google …)でのログインと、ログイン中の利用者に用途(login・notify・api …)を足すのは同じ流れ。項目は提供元と話して身元を返すだけで、身元・許可・鍵・情報・セッションは auth が持つ(項目の作り方は `src/lib/authBackend/README.md` Extension、用途は Extension「用途」)。
 
-- ルート: `GET /api/auth/methods/[name]/start?redirect_after=<サイト内のパス>` → 提供元の認可の画面 → `GET /api/auth/methods/[name]/callback`(`[name]` = 項目のファイル名、知らない名前は 404)。どちらもメンテナンス中も通す(`maintenance: "pass"`、ログインと同じ)
-- 項目の一覧はルートが `@/wiring/authBackend` の `loginMethodRegistry` を読み、サービス(`services/server/loginMethods`: `startLoginMethod`・`completeLoginMethod`)へ渡す(ドメインは wiring を読まない、D16)
-- 開始と戻りをつなぐ cookie(`loginMethods/flowState.ts`): 方法ごとに 1 つ(`auth_login_method_<名前>`、path は `/api/auth/methods/<名前>`、httpOnly・lax・600 秒)。中身は乱数の state(CSRF)・nonce(ID トークンの nonce)・PKCE の code_verifier(認可の URL には S256 の code_challenge)・戻り先。戻りで照らし、成功・失敗とも消す
-- 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/methods/<名前>/callback`(Host ヘッダからは作らない)
-- 戻りの順: state の照合 → 提供元の誤り(`error`)・コード無し → 項目の `verify` → 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)→ `findByIdentity` → 居ない・`pending`・`withdrawn` なら `createWithIdentity`(新規なら同じ TX で身元の節目 `linked`)→ `bindVerifiedIdentity`(手段 `oauth`)→ `establishSession`
-  - 居ない(新しい身元): 作る前に受け口 `externalIdOwners` に聞く(Extension)。別の利用者が持っていれば設定 `sameEmailPolicy`: `guide`(既定)・`ask` = 作らず `linked_account` で断り、持っている利用者でのログインへ案内 / `separate` = 作る(元の連携はそのまま)。身元で引ける利用者が居れば聞かない
-  - `withdrawn`: 設定 `loginMethodWithdrawn`: `rejoin`(既定)= 上流の再登録の規則 / `refuse` = 作らず `withdrawn` で断る
+- ルート: `GET /api/auth/connections/[provider]/start?use=<用途、省略 login>&redirect_after=<サイト内のパス>` → 提供元の認可の画面 → `GET /api/auth/connections/[provider]/callback`(`[provider]` = 項目のファイル名、知らない提供元・使えない組は 404)。送り出すだけ(小窓は使わない)。どちらもメンテナンス中も通す
+- 提供元の読み手はルートが `@/wiring/authBackend` の `connectionProviderRegistry` を読み、サービス(`services/server/connections`: `startConnection`・`completeConnection`)へ渡す(ドメインは wiring を読まない、D16)
+- 流れの種類: セッションが無い = ログイン(用途は login だけ、ほかは 401)/ ログイン中 = その利用者に用途を足す(login も足せる)。組は設定 `connections` で出していて、提供元・用途の項目が在る物だけ(`connectionCatalogOf`)
+- 開始と戻りをつなぐ cookie(`connections/flow/flowState.ts`): 提供元ごとに 1 つ(`auth_connection_<名前>`、path は `/api/auth/connections/<名前>`、httpOnly・lax・600 秒)。中身は乱数の state・nonce・PKCE の code_verifier と、用途・種類・足す時に始めた利用者・戻り先。戻りで照らし、成功・失敗とも消す
+- 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/connections/<名前>/callback`(Host ヘッダからは作らない)
+- 戻りの順: state の照合 → 提供元の誤り・コード無し → 組が今も使えるか → 足す時は今のセッションが始めた利用者のままか → 項目の `verify`(用途つき)→ 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)
+- ログイン(`connections/login.ts`): 身元の表 `auth_identities` で (issuer, subject) を引く(Internals「身元と用途の表」)
+  - 居ない: 発行元と subject から作れる提供元(今は LINE だけ)なら、受け口 `externalIdOwners` に聞いてから(設定 `sameEmailPolicy`: `guide`・`ask` = 作らず `linked_account` / `separate` = 作る)`createWithIdentity`(同じ取引で身元の行・login の許可・節目 `linked`)。作れない提供元(Google・X)は `not_registered`(新規は 02-6 の登録の流れ)
+  - `withdrawn`: 設定 `loginMethodWithdrawn`: `rejoin`(既定)= 上流の再登録の規則 / `refuse` = `withdrawn` で断る。`pending` も `createWithIdentity`
+  - `bindVerifiedIdentity`(手段 `oauth`): 身元に用途 login の許可が無ければセッションを出さず `no_login_grant`(D54 (5) D100)
+  - 同じ取引で身元の最終使用・許可の最後の認証の時刻・情報の入れ物(届いた項目だけ)、新しく作った利用者なら用途 login の項目の `granted` → `establishSession`
   - 表示名: 設定 `loginMethodDisplayNames[<名前>]` → 項目の `defaultDisplayName` → 作り手の既定「ユーザー」
-- 認証時刻: 項目が返さなければ(LINE の verify は返さない)コードを交換した時刻。提供元が今このブラウザにコードを出した = 利用者が今提供元を通ったので、失効の境目(`sessions_invalidated_at`)より後の認証として扱う(null のままだと境目のある利用者がその方法で二度と入れない)
-- 戻り先: 休会中(`inactive`)は `/reactivate`、他は開始の `redirect_after`(既定 `/`。新規の印は付けない)。失敗は `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`linked_account`・`failed`。中身はサーバーの記録だけ)
-- 今の列で読める発行元は LINE の iss(`https://access.line.me`)だけ。ほかの発行元の項目(Google など)は `findByIdentity` が 500(K3 の身元の表で読める)
+  - 認証時刻: 項目が返さなければコードを交換した時刻(提供元が今このブラウザにコードを出した = 利用者が今提供元を通った)
+- 用途を足す(`connections/addUse.ts`、D49 D112): 足す用途ごとに提供元の認証を 1 回通る(それがつなぐ操作そのもの。本人確認のやり直しの仕組みは無い)。1 つの取引で
+  - 戻った身元は始めた利用者の物か、まだ誰の物でもない物だけ(別の利用者の物 = `held_by_other`)
+  - 用途の `perPersonLimit`: その身元がまだ用途を持たず、利用者が上限まで持っていれば `limit_reached`
+  - 身元の行・許可(提供元が許した範囲・最後の認証の時刻)・鍵(用途の `keyStorage` の枠だけ、暗号にして)・情報の入れ物。新しい許可なら用途の項目の `granted` と監査 `auth.connection.granted`
+  - 用途 login を新しく足したら、取引の後に知らせ `auth.loginAdded`(メールのある利用者だけ)
+- 用途を外す(`connections/removeUse.ts` の `removeConnectionUse`、ルートは 02-7 のつないでいるアカウントの画面と一緒に): ログイン中のセッションだけで足りる。1 つの取引で
+  - 最後のログインの方法(login の許可を持つ身元。自前のパスワードの身元も持つ)は外させない(409)
+  - 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
+  - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
+  - 許可も鍵も残らない身元の行を消す
+- 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`linked_account`・`no_login_grant`・`not_registered`・`failed`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`failed`)。中身はサーバーの記録だけ
 
 ### ログインの入口(loginEntries・listLoginEntries)
 
 ログイン・サインアップの画面に出す外部ログインの入口は設定の並びで決まる(`authConfig.loginEntries`、既定 `[]` = 出さない)。
 
-- 名前 = loginMethods の項目の名前(項目のファイル名、例 `line`)か Firebase の OAuth の入口(`google`・`yahoo`・`facebook`・`twitter`)。同じ名前なら項目が勝つ(Firebase の OAuth の入口が退役しても同じ名前で Google の項目へ移れる)
-- 読み手 `listLoginEntries(registry, { redirectTo? })`(`services/server/loginEntries.ts`、loader が `@/wiring/authBackend` の `loginMethodRegistry` を渡す)→ 並びの順の `LoginEntry[]`
-  - 項目: `{ name, label(項目の label), kind: "method", href: /api/auth/methods/<名前>/start?redirect_after=… }`
+- 名前 = connectionProviders の項目の名前(項目のファイル名、例 `line`)か Firebase の OAuth の入口(`google`・`yahoo`・`facebook`・`twitter`)。同じ名前なら項目が勝つ(Firebase の OAuth の入口が退役しても同じ名前で Google の項目へ移れる)
+- 読み手 `listLoginEntries(registry, { redirectTo? })`(`services/server/loginEntries.ts`、loader が `@/wiring/authBackend` の `connectionProviderRegistry` を渡す)→ 並びの順の `LoginEntry[]`
+  - 項目: `{ name, label(項目の label), kind: "method", href: /api/auth/connections/<名前>/start?use=login&redirect_after=… }`
   - Firebase: `{ name, label(ブランド名 Google・Yahoo! JAPAN・Facebook・X), kind: "firebase", href: /signup/oauth?provider=…&returnTo=…, providerType }`
   - 設定の揃わない項目は黙って出さない(秘密が無い = 切、同じ名前の Firebase の入口にも落とさない)。項目でも Firebase の名前でもない名前は出さず、プロセスで 1 度だけ `console.warn`(打ち間違い)
   - 「〜でログインする」の文は画面が組み立てる(label はブランド名だけ)
@@ -117,7 +131,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 
 ### 新しい認証手段(身元の確認 → createWithIdentity → bindVerifiedIdentity → establishSession)
 
-loginMethods の項目で足せない方法(認可コードの流れでない物)を fork が route ごと足すときの組み方。口の契約は `API.md`。
+connectionProviders の項目で足せない方法(認可コードの流れでない物)を fork が route ごと足すときの組み方。口の契約は `API.md`。
 
 ```ts
 // ① 身元の確認（fork の物: OAuth のコードの交換・id token の検証など）
@@ -141,7 +155,8 @@ await establishSession({ cookies: response.cookies, identity, ip });
 return response;
 ```
 
-- 発行元から今の users の provider_type への読み替えは auth の中(`services/server/identity/issuerReading.ts`、K3 で消える)。読める発行元は `"local"`・Firebase の iss・LINE の iss。ほかの発行元は 500(上流へ足す依頼)
+- 引く・絞る(`findByIdentity`・`listByIssuer`・`bindVerifiedIdentity`)は身元の表 `auth_identities` を読む。作り手は同じ取引で身元の行と用途 login の許可を書く(`createWithIdentity`・仮登録・管理画面の作成の `userProviderAccount` の settle、`identity/linkLoginIdentity.ts`)
+- 古い列を書く作り手のための読み替え(行の provider_type)は `services/server/identity/issuerReading.ts`(02-10 で消える)。発行元と subject だけから作れるのは LINE の身元だけ(ほかは 500、呼び手は `canCreateFromIssuer` で先に分ける)
 - 退会者(`withdrawn`)の既定は上流の再登録の規則(`createWithIdentity` が `active` に戻し、監査 `user.rejoined`)。断る fork は ② の前に `findByIdentity({ issuer, subject })` で状態を見て、自分のエラーを返す
 - 作成の監査は口の `user.registered` / `user.rejoined`
 - 招待コード・流入の記録・プロフィールは ② の後に fork の呼び手が行う
@@ -159,7 +174,7 @@ return response;
 - パスワード再設定メール: `useForgotPassword` → `services/client/forgotPassword.ts`(`sendPasswordResetEmail`)→ `POST /api/auth/forgot-password`
 - 管理者による利用者のパスワード設定: `useSetAccountPassword` → `services/client/setAccountPassword.ts` → `POST /api/admin/user/[userId]/password`(サーバーは `services/server/setAccountPassword.ts`: 保存先の振り分けとセッション失効)。user の更新(`update`)はパスワードを受けない
 - 管理者が見る利用者の資格の要約: `useAdminCredentialSummary(userId)` → `services/client/adminCredentialSummary.ts` → `GET /api/admin/user/[userId]/credentials`(管理のユーザー管理モーダルの認証のタブがパスワードの欄を `hasPassword` で出し分ける)
-- 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(loginMethodRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じ。既定の設定 `loginEntries: []` では何も出ない)。Firebase の入口は `oauthFlow` が redirect なら `/signup/oauth`、popup なら小窓で済ませる。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
+- 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(connectionProviderRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じ。既定の設定 `loginEntries: []` では何も出ない)。Firebase の入口は `oauthFlow` が redirect なら `/signup/oauth`、popup なら小窓で済ませる。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
 - 管理者ログイン: `AdminLogin` + `useAdminLogin` → `POST /api/auth/local/login`(`ownPasswordRoleCategories` の区分のみ、既定 admin、失敗は `loginAudit` で記録・ロックアウト判定)
 - 登録まわりの失敗の記録: メールリンク・先行登録リンク・本登録・パスワード再設定の失敗は `signupAudit.recordSignupFailure` が理由つきで audit_logs に残す(`auth.signup.failed` / `auth.password_reset.failed`、流れと理由 = `constants/signupFailure.ts`、`loginAudit` と同じ形・個人情報の方針・保持 90 日・bestEffort)。黙った止め(使い捨てメール・Hide My Email)も記録し、利用者への答えは変えない
 - 画面を作り替える fork は同じルートの `_components/` の Screen で公開 hook を呼び、返る `form` を `AppForm` + 任意の markup(`FieldRenderer` 等)で描く(hook の契約は `API.md`)
@@ -167,7 +182,7 @@ return response;
 ## API
 
 - 公開の口(新しい認証手段)と公開 hook の契約: `API.md`(この README の API を分けた文書)
-- 外部ログイン: `GET /api/auth/methods/[name]/start`・`GET /api/auth/methods/[name]/callback`(Usage「外部ログイン」)
+- 外部の提供元: `GET /api/auth/connections/[provider]/start`・`GET /api/auth/connections/[provider]/callback`(Usage「外部の提供元のつながり」)
 - `POST /api/auth/send-email-link`・`/pre-register`・`/register`・`/send-early-registration-link`・`/forgot-password`・`/firebase/login`・`/local/login`・`/logout`・`/firebase-token`・`/account-exists`・`/email-exists`・`/verify-password`、`GET /api/auth/session`(確認と再発行)
 
 ### システムの連絡(メール)
@@ -181,11 +196,12 @@ return response;
 | `auth.passwordReset` | `sendPasswordResetLink`（`POST /api/auth/forgot-password`。Firebase に無いアドレスは送らずに返す） | 入力のアドレス | required・リンクは `secretVar` |
 | `auth.emailChange` | `sendEmailChangeLink`（`POST /api/me/email/send-verification`） | 新しいアドレス | required・リンクは `secretVar` |
 | `auth.accountLocked` | `localLogin`（永続ロックの時。送りっぱなし、失敗は warn だけ） | 利用者（`users.email`） | 取引の連絡・`record: "meta"`（IP を残さない） |
+| `auth.loginAdded` | `addConnectionUse`（用途 login を新しく足した時。送りっぱなし、失敗は warn だけ） | 利用者（メールのある人だけ） | セキュリティの知らせ・`record: "meta"` |
 
 - required の 4 本は要求の中で短く送り直し、メールの配達が `sent` でなければ(失敗・不明・宛先の停止)DomainError(500)「…の送信に失敗しました: <理由>」(`sendMailMessage.ts`)
 - 見た目はレイアウト(`src/domains/core/messaging/plugs/messagingLayouts/`、欄は意味で名づけ)
   - リンクの 4 本 = レイアウト `link`(認証のリンク): `heading` → `received` 受付の文 → `buttonGuide` → ボタン(`button`)→ `urlGuide` → ボタンの URL をそのまま出す → `footer`
-  - `accountLocked` = レイアウト `alert`(セキュリティの警告): `heading` → `explanation` → 情報の箱(`details` = 発生時刻・アクセス元 IP。値が空の行は出さない)→ `notYou`・`ifYou`(最初の行を太字)→ `footer`
+  - `accountLocked`・`loginAdded` = レイアウト `alert`(セキュリティの警告): `heading` → `explanation` → 情報の箱(`details` = 発生時刻・アクセス元 IP。値が空の行は出さない)→ `notYou`・`ifYou`(最初の行を太字)→ `footer`
 
 ## Extension
 
@@ -193,20 +209,21 @@ return response;
 - ほかの置き場: サインアップの入切 = 門番の規則 `signup`・mode = `user/config.ts` の `signupMode`・セッション Cookie = `lib/jwt`・メールチェック = `lib/spamGuard`
 - メールの見た目を替える fork はレイアウトの描き方の `.replace`、文言は上書きの `values`
 - 登録の後の処理は milestone の定義(`user_registered`)を置く(Usage「登録フロー」)
-- 外部ログインの方法を足す: lib の `plugs/loginMethods/<名前>.ts`(`src/lib/authBackend/README.md` Extension)。auth の側は何も足さない
+- 外部の提供元を足す: lib の `plugs/connectionProviders/<名前>.ts`(`src/lib/authBackend/README.md` Extension)と設定 `connections` の組。auth の側は何も足さない
 - 外部の id の持ち主(受け口 `externalIdOwners`、0 個以上、`<ドメイン>/plugs/externalIdOwners/<名前>.ts` の `export const owner: ExternalIdOwner`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
   - 項目 = `{ issuer, ownerOf(subject) → users.id | null }`。外部の id(発行元の字面と subject)を連携などで持つ利用者を答える(auth は提供元の名前と持ち主の表を持たない)
   - 走る所: 外部ログインの戻りで、身元で引ける利用者が居ない時だけ、作る前に 1 回(読むだけ、TX の外)。発行元の合う項目に順に聞き、最初の答え。答えがあれば設定 `sameEmailPolicy` が決める
-  - 門番で閉じたドメインの項目は外す(読み手 `services/server/loginMethods/externalIdOwner.ts`)。上流の項目: userLineProfile の `line`(LINE の id を `user_line_profiles` から)
+  - 門番で閉じたドメインの項目は外す(読み手 `services/server/connections/externalIdOwner.ts`)。上流の項目: userLineProfile の `line`(LINE の id を `user_line_profiles` から)
 - 用途(受け口 `connectionUses`、0 個以上、`<ドメイン>/plugs/connectionUses/<名前>.ts` の `export const use: ConnectionUseItem`、型は `@/domains/core/auth/types`、名前 = ファイル名、置いたら `pnpm generate extensions`)
   - 項目 = `{ name, infoAsked, keyStorage(鍵の枠の名前の並び | "none"), perPersonLimit?, requests?, granted(ctx, tx), removed(ctx, reason, tx) }`。用途の概念を持つドメインに置く。上流: `login`(auth)・`notify`(messaging、1 人 1 つ)・`api`(userXProfile、鍵の枠 `oauth2`、1 人 1 つ)
   - 提供元 × 用途の要求(範囲・提供元の値)を作るのは片方だけ: 提供元の項目の `uses` に並ぶ組は提供元の `buildRequest`、並ばない提供元との組は用途の `requests[提供元]`。両方・どちらも無い enabled の組は読み手が投げる
-  - `granted` / `removed` はつなぐ道・外す道の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。上流の 3 つは今は何もしない
+  - `granted` / `removed` はつなぐ道(`addConnectionUse`・新しい利用者のログイン)・外す道(`removeConnectionUse`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。上流の 3 つは今は何もしない
+  - `keyStorage` と `perPersonLimit` は足す道が守る(Usage「外部の提供元のつながり」)
   - 読み手: `connectionCatalogOf(providers)`(`services/server/connections`、提供元は呼び手が `connectionProviderRegistry.list()` を渡す)→ 使える組(提供元が出せる・設定が enabled・用途のドメインが開いている)と要求・求める情報。再認証の欄は持たない
 - 身元の節目(受け口 `identityLifecycle`、0 個以上、`<ドメイン>/plugs/identityLifecycle/<名前>.ts` の `export const item: IdentityLifecycleItem`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
   - 節目: `linked`(身元を利用者に結んだ後)・`unlinked`(外した後)。出来事 = `{ userId, isDemo, issuer, subject }`
   - 段: `tx`(同じ TX の中。外部への副作用は `enqueueOutbox` に積むだけ)・`afterCommit`(一番外のコミットの後、tx なし、失敗は記録して続ける)。`required` 既定 true(投げれば TX ごと戻る)、false は項目ごとの savepoint で失敗はそこだけ戻す。`enabled` で閉じる(門番は掛けない)。形は user の `userLifecycle` と同じで、TX と afterCommit の順番待ちも共有する(`withUserLifecycleTransaction`)
-  - 走る所: `linked` = `createWithIdentity` の `identity` の枝で利用者を新しく作った時(同じ TX。外部ログインの新規もここ)。`account` の枝・`registerFromAuth`・管理画面の作成は今の列では発行元の字面が手元に無いので走らない。`unlinked` は今の列に身元を外す道が無いので走らない(どちらも K3 の身元の表で全部の道から走る)
+  - 走る所: `linked` = `createWithIdentity` の `identity` の枝で利用者を新しく作った時(同じ TX。提供元のログインの新規もここ)。`unlinked` は走らない(この受け口は order 25 で用途の項目の `granted` / `removed` と出来事の受け口に置き換わる)
   - 走らせ手: `runIdentityLifecycle(milestone, event, tx?)`(`services/server/identity`)
 
 ## Internals
@@ -229,7 +246,7 @@ return response;
 
 トークンは 2 つの値を持つ(型は `entities/session.ts`):
 
-- DB の値 `SessionDbValues`(userId・role・status・isDemo・name): リクエストごとに DB から読む。クレームの role 等は信用しない。`SessionUser` はこれに `providerType` / `providerUid` を足した形(クレームも DB の値も K3 まで今のまま)
+- DB の値 `SessionDbValues`(userId・role・status・isDemo・name): リクエストごとに DB から読む。クレームの role 等は信用しない。`SessionUser` はこれと同じ(02-5 で古い列 `providerType` / `providerUid` を外した。前のトークンのその欄は読む時に落とす)
 - 運ぶ値 `SessionCarried`(発行の時に分かった事実。読むのは `getSessionCarried()`、`services/server/session/getSessionUser.ts`):
   - `auth_time` = 認証した時刻(秒)→ `authTime`
   - `amr` = 手段の短い名前の配列 → `methods`。語彙は lib/authBackend の `AUTH_METHODS`: `pwd`(パスワード)・`link`(メールのリンク)・`sms`(電話の確認コード)・`oauth`(外部の提供元)・`token`(発行済みのトークン)
@@ -254,7 +271,7 @@ return response;
 - 1 件の失敗は記録して次へ(その意図は `pending` のまま次の回に拾う)
 - 閉じた意図は作ってから 30 日で増設点 expiryRules の項目 `plugs/expiryRules/authIntentsPrune.ts`(`pii: true`、cron `expiry-prune`)が消す
 
-### 表(02-4 で置いた身元の表。読み手・書き手は 02-5 以降)
+### 身元と用途の表(02-4 で置き、02-5 からログインの道が読み書きする)
 
 列・鍵は各登録の `entities/<登録名>/drizzle.ts` の頭の説明。どれも uuid の主キー(提供元の情報だけ (identity_id, item) の複合)と timestamptz:
 
@@ -272,7 +289,10 @@ return response;
   - 確認(読むだけ): 身元の漏れ・パスワードの資格の漏れ・Google / LINE / X の漏れ・同じ身元を別の利用者が持つ行・正規化したメールのぶつかり(管理者 × 一般の組の数、D95)・切り替えの表のトリガー。1 件でもあれば一覧を出して止める
   - 移行 `auth:identity-backfill`・`auth:identity-check`(notice `20261203-151500-tables-backfill`)。メンテの厳しい段では書けない(`pnpm task` が本体を凍結の範囲で走らせる)
 - 切り替えの命令 `pnpm task auth:switch`(`services/server/identity/switchCommand.ts`、D61 (2)): 厳しい段でも書いてよいただ 1 つのタスク。`allowFrozenWrites("switch-command")` を取引の外で開き、埋め戻し → 確認。02-9 が段を上げる・待つ・バックアップ・段を戻す・成功の記録(D103)を足す
-- 身元の表への読み手の切り替えは 02-9、users の古い列(`provider_type`・`provider_uid`・`local_password`・ロックの列)を消すのは 02-10
+- 動いている間の読み書きはただ 1 か所 `services/server/connections/store.ts`(身元を結ぶ・別の利用者の身元は 409・許可・鍵(暗号)・情報の入れ物(届いた項目だけ、項目ごとの写した時刻)・鍵の取り消しの印)
+- 埋め戻しの LINE の身元の発行元は LINE の項目と同じ `lineIssuer()`(提供者の範囲つき、env `LINE_PROVIDER_ID`。無ければ LINE の段は止まり、users の line の行は作れない行に数える)
+- 動いている DB は、02-5 のコードの前に埋め戻しを流しておく(身元の行の無い利用者はログインで居ない扱い)
+- アプリ全体の読み手の切り替えは 02-9、users の古い列(`provider_type`・`provider_uid`・`local_password`・ロックの列)を消すのは 02-10
 
 ### 宣伝の同意
 
@@ -321,6 +341,8 @@ URL ルール              ロール + ステータス + 行き先(親子 AND)  
 - サーバー(セッション・失効の境目・establishSession・Firebase なしの管理者ログイン): `pnpm test src/domains/core/auth/services/server`(全体は `pnpm test src/domains/core/auth/`)
 - 資格の操作の 3 段と受け口 userProviderAccount の項目: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts` | 照合: `pnpm test src/domains/core/auth/services/server/credentials/reconcile.test.ts`
 - 提供元 × 用途の組(偽物と、上流の提供元・用途・設定の本物の一覧): `pnpm test src/domains/core/auth/services/server/connections/catalog.test.ts`
+- 提供元の流れ(開始・戻り・ログイン・用途を足す・外す・外部の id の持ち主)と鍵の取り消し: `pnpm test src/domains/core/auth/services/server/connections src/domains/core/auth/plugs/outboxHandlers`
+- 身元で結ぶ(身元の表・login の許可・失効の境目): `pnpm test src/domains/core/auth/services/server/identity/bindVerifiedIdentity.test.ts`
 - 公開 hook と送信の流れ: `pnpm test src/domains/core/auth/hooks/`
 - 連絡の件名と見える文面: `pnpm test src/domains/core/auth/messages`
 - 置き場所の検査: `pnpm test eslint-rules/page-authz.test.mjs`

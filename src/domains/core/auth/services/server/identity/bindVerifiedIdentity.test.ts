@@ -1,8 +1,8 @@
 // src/domains/core/auth/services/server/identity/bindVerifiedIdentity.test.ts
 //
 // 確かめた身元 → 利用者(bindVerifiedIdentity・trustSystemIdentity)の検査(DB なし)。
-// - 身元(iss と accountId)で引く: 今の列への読み替えは issuerReading
-// - 居ない → null / 居る → 結んだ利用者(秘匿カラムは null)と照合の資格からの運ぶ値
+// - 身元(iss と accountId)で身元の表 auth_identities を引き、その user_id の行(表の読み書きは偽物)
+// - 居ない → null / 居る → 結んだ利用者(秘匿カラムは null)と照合の資格からの運ぶ値 / login の許可が無い → 403(D54 (5) D100)
 // - 失効の境目: 境目があって認証時刻が前・無い → 401、境目と同じ秒・後・境目なし → 通す
 // - 作り手の物だけが isBoundIdentity。形を真似た物は false。システムの信頼は強さ不明
 // 実行: pnpm test src/domains/core/auth/services/server/identity/bindVerifiedIdentity.test.ts
@@ -14,15 +14,31 @@ import { UNKNOWN_CARRIED } from "@/domains/core/auth/entities/session";
 import { DomainError } from "@/lib/errors";
 
 let row: Record<string, unknown> | null = null;
+let hasLoginGrant = true;
 const lookups: string[] = [];
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
-      findByProviderUid: async (providerTypes: readonly string[], providerUid: string) => {
-        lookups.push(`${providerTypes.includes("email") && providerTypes.includes("google.com") ? "firebase" : providerTypes.join("|")}:${providerUid}`);
+      findIdentityUser: async (userId: string) => {
+        lookups.push(`user:${userId}`);
         return row;
       },
     },
+  },
+});
+mock.module("../connections/store", {
+  namedExports: {
+    LOGIN_USE: "login",
+    findIdentity: async (key: { issuer: string; subject: string }) => {
+      lookups.push(`identity:${key.issuer}:${key.subject}`);
+      return row ? { id: "idn-1", user_id: row.id } : null;
+    },
+    findGrant: async (identityId: string, use: string) => {
+      lookups.push(`grant:${identityId}:${use}`);
+      return hasLoginGrant ? { id: "g-1" } : null;
+    },
+    linkIdentity: async () => ({ id: "idn-1" }),
+    ensureLoginGrant: async () => {},
   },
 });
 
@@ -57,8 +73,15 @@ test("居ない → null(呼び手が 404・400・作るを決める)", async ()
   row = null;
   lookups.length = 0;
   assert.equal(await m.bindVerifiedIdentity(verified(BOUNDARY_S)), null);
-  // Firebase の iss は Firebase が持つ provider_type 全部の並びで引く(./issuerReading.ts)
-  assert.deepEqual(lookups, ["firebase:fb-uid"]);
+  // 身元の表を照合したトークンの iss と uid で引く(古い列は読まない)
+  assert.deepEqual(lookups, ["identity:https://securetoken.google.com/demo-project:fb-uid"]);
+});
+
+test("身元は在るが login の許可が無い → 403(セッションを出さない)", async () => {
+  row = user(null);
+  hasLoginGrant = false;
+  await assert.rejects(m.bindVerifiedIdentity(verified(BOUNDARY_S)), (e: unknown) => e instanceof DomainError && e.status === 403);
+  hasLoginGrant = true;
 });
 
 test("居る → 結んだ利用者(秘匿カラムは null)と運ぶ値", async () => {

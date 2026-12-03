@@ -32,8 +32,8 @@ const base = {
 test("古いトークン(新しいクレームなし)も受け、強さ不明として読む", () => {
   const parsed = TokenPayloadSchema.parse(base);
   assert.deepEqual(carriedFromPayload(parsed), UNKNOWN_CARRIED);
-  assert.equal(parsed.providerType, "email");
-  assert.equal(parsed.providerUid, "fb-uid");
+  // 古い列のクレーム(providerType・providerUid)を持つ前のトークンも読める(欄は落とす)
+  assert.equal("providerType" in parsed, false);
 });
 
 test("書いたクレームを読むと同じ値。身元の無い道は idn を書かない", () => {

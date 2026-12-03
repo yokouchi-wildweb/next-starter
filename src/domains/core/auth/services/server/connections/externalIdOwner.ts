@@ -1,4 +1,4 @@
-// src/domains/core/auth/services/server/loginMethods/externalIdOwner.ts
+// src/domains/core/auth/services/server/connections/externalIdOwner.ts
 // 受け口 externalIdOwners の読み手: 外部の id(issuer と subject)を既に持つ利用者を項目に聞く(門番で閉じたドメインの項目は外す)
 
 import { gate } from "@/featureGate";

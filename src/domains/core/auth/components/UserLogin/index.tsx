@@ -17,7 +17,7 @@ import { Span } from "@/components/TextBlocks/Span";
 import { LoginEntries } from "@/domains/core/auth/components/LoginEntries";
 import { LoginErrorMessage } from "@/domains/core/auth/components/LoginError";
 import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
-import type { LoginMethodErrorCode } from "@/domains/core/auth/services/server/loginMethods/completeLoginMethod";
+import type { LoginErrorCode } from "@/domains/core/auth/services/server/connections/flow/errors";
 
 import { UserLoginEmailForm } from "./UserLoginEmailForm";
 
@@ -28,7 +28,7 @@ export type UserLoginProps = {
   /** 外部のログインの入口(loader が listLoginEntries で作る。無ければ []) */
   loginEntries: readonly LoginEntry[];
   /** 外部ログインの失敗で戻った時のコード(loader が ?login_error= を検めて渡す) */
-  loginError?: LoginMethodErrorCode | null;
+  loginError?: LoginErrorCode | null;
 };
 
 const DEFAULT_REDIRECT_PATH = "/";

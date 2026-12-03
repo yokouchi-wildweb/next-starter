@@ -18,8 +18,6 @@ export type SessionSubject = {
   role: string;
   status: string;
   isDemo: boolean;
-  providerType: string;
-  providerUid: string;
   name: string | null;
 };
 
@@ -82,8 +80,6 @@ export async function issueSessionToken(
     role: user.role,
     status: user.status,
     isDemo: user.isDemo,
-    providerType: user.providerType,
-    providerUid: user.providerUid,
     name: user.name,
   });
   const maxAge =
@@ -95,8 +91,6 @@ export async function issueSessionToken(
       role: sessionUser.role,
       status: sessionUser.status,
       isDemo: sessionUser.isDemo,
-      providerType: sessionUser.providerType,
-      providerUid: sessionUser.providerUid,
       name: sessionUser.name,
       ...carriedToClaims(carried),
     },

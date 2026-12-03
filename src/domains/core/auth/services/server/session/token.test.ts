@@ -67,8 +67,6 @@ const row = {
   role: "user",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "fb-uid",
   name: "今の名前",
   sessionsInvalidatedAt: null,
 };
@@ -93,14 +91,12 @@ test("検証: 利用者は DB の現在値、運ぶ値はトークンのクレ�
 });
 
 test("出し直し: 運ぶ値をそのまま写し、DB の値で署名する", async () => {
-  const user = { userId: USER_ID, role: "user" as const, status: "active" as const, isDemo: false, providerType: "email" as const, providerUid: "fb-uid", name: "今の名前" };
+  const user = { userId: USER_ID, role: "user" as const, status: "active" as const, isDemo: false, name: "今の名前" };
   await m.refreshSession({} as never, { user, carried });
   assert.deepEqual(signed[0]?.claims, {
     role: "user",
     status: "active",
     isDemo: false,
-    providerType: "email",
-    providerUid: "fb-uid",
     name: "今の名前",
     auth_time: 1_700_000_000,
     amr: ["link"],
@@ -110,7 +106,7 @@ test("出し直し: 運ぶ値をそのまま写し、DB の値で署名する", 
 });
 
 test("出し直し: 強さ不明は強さ不明のまま(時刻・手段・身元を作らない)", async () => {
-  const user = { userId: USER_ID, role: "user" as const, status: "inactive" as const, isDemo: false, providerType: "email" as const, providerUid: "fb-uid", name: null };
+  const user = { userId: USER_ID, role: "user" as const, status: "inactive" as const, isDemo: false, name: null };
   await m.refreshSession({} as never, { user, carried: UNKNOWN_CARRIED });
   const written = signed[0]?.claims ?? {};
   assert.equal("auth_time" in written || "amr" in written || "idn" in written, false);

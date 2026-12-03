@@ -66,7 +66,7 @@ test("並びの順に項目と Firebase の入口、href は戻り先を符号�
       href: "/signup/oauth?provider=google.com&returnTo=%2Fmypage%3Ftab%3Da",
       providerType: "google.com",
     },
-    { name: "line", label: "LINE", kind: "method", href: "/api/auth/methods/line/start?redirect_after=%2Fmypage%3Ftab%3Da" },
+    { name: "line", label: "LINE", kind: "method", href: "/api/auth/connections/line/start?use=login&redirect_after=%2Fmypage%3Ftab%3Da" },
     {
       name: "twitter",
       label: "X",
@@ -77,7 +77,7 @@ test("並びの順に項目と Firebase の入口、href は戻り先を符号�
   ]);
   assert.deepEqual(
     listLoginEntries(registry(), { names: ["line", "yahoo"] }).map((e) => e.href),
-    ["/api/auth/methods/line/start", "/signup/oauth?provider=yahoo.com"],
+    ["/api/auth/connections/line/start?use=login", "/signup/oauth?provider=yahoo.com"],
   );
   assert.deepEqual(warnings, []);
 });
@@ -95,7 +95,7 @@ test("同じ名前の項目は Firebase の入口に勝つ(設定が揃わなけ
   const withGoogle = (configured: boolean) =>
     wireConnectionProviders({ connectionProviders: [{ name: "google", plug: item("https://accounts.google.com", "Google ID", () => configured) }] });
   assert.deepEqual(listLoginEntries(withGoogle(true), { names: ["google"] }), [
-    { name: "google", label: "Google ID", kind: "method", href: "/api/auth/methods/google/start" },
+    { name: "google", label: "Google ID", kind: "method", href: "/api/auth/connections/google/start?use=login" },
   ]);
   assert.deepEqual(listLoginEntries(withGoogle(false), { names: ["google"] }), []);
 });

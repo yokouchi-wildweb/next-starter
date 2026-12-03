@@ -10,7 +10,7 @@
 import { runBudgetedBatches } from "@/lib/cron";
 
 import type { OutboxJobRow } from "../../entities/model";
-import type { OutboxHandler, OutboxKind } from "../../points";
+import type { OutboxHandler, OutboxHandlerDeps, OutboxKind } from "../../points";
 import type { OutboxConfig } from "../../config";
 import type { OutboxProcessResult } from "./outbox";
 import type { OutboxReprocessFilter, OutboxStore } from "./store";
@@ -66,7 +66,7 @@ export type OutboxDispatchDeps<Tx> = {
   store: OutboxStore<Tx>;
   allHandlers: () => Promise<readonly OutboxHandler[]>;
   openHandlers: () => Promise<readonly OutboxHandler[]>;
-  processClaimedRow: (row: OutboxJobRow, handlers: readonly OutboxHandler[]) => Promise<OutboxProcessResult>;
+  processClaimedRow: (row: OutboxJobRow, handlers: readonly OutboxHandler[], handlerDeps?: OutboxHandlerDeps) => Promise<OutboxProcessResult>;
   config: Pick<OutboxConfig, "dispatch" | "thresholds">;
   now?: () => Date;
 };
@@ -123,7 +123,7 @@ export function createOutboxDispatch<Tx>(deps: OutboxDispatchDeps<Tx>) {
   }
 
   /** 定期処理 1 回(1 本だけ)。締切の内で時の来た行を届け、最後に監視を比べる */
-  async function runOutboxDispatch(options: { deadline: Date; report?: OutboxReport }): Promise<OutboxDispatchResult> {
+  async function runOutboxDispatch(options: { deadline: Date; report?: OutboxReport; handlerDeps?: OutboxHandlerDeps }): Promise<OutboxDispatchResult> {
     const result: OutboxDispatchResult = { locked: false, done: 0, failed: 0, quarantined: 0, held: 0, truncated: false, alerts: 0 };
     const run = await deps.store.withRunnerLock(OUTBOX_DISPATCH_LOCK_KEY, async () => {
       const handlers = await deps.openHandlers();
@@ -138,7 +138,7 @@ export function createOutboxDispatch<Tx>(deps: OutboxDispatchDeps<Tx>) {
         },
         processChunk: async (rows) => {
           for (const row of rows) {
-            const outcome = await deps.processClaimedRow(row, handlers);
+            const outcome = await deps.processClaimedRow(row, handlers, options.handlerDeps);
             if (outcome === "done" || outcome === "failed" || outcome === "quarantined" || outcome === "held") result[outcome] += 1;
           }
         },
