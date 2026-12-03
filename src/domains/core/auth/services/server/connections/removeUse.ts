@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/connections/removeUse.ts
 //
 // 利用者の身元から用途の許可を 1 つ外す(auth.connectionFlows、D54 (5) D60 D112)。外すのはログイン中のセッションだけで足りる(本人確認のやり直しは無い)。
-// ルートは 02-7 のつないでいるアカウントの画面と一緒に(DELETE /api/me/connections/…)。呼び手は提供元の読み手を渡す(ドメインは wiring を読まない)。
+// ルート DELETE /api/me/connections/[provider]/[use](../account/connections.ts の removeMyConnectionUse が呼ぶ)。呼び手は提供元の読み手を渡す(ドメインは wiring を読まない)。
 // 1 つの取引(送り箱の withOutbox)で:
 //   - 自分の身元の許可だけ(無い・他人の物は 404)
 //   - 最後のログインの方法は外させない: login を外す時、ほかに login の許可を持つ身元が無ければ 409(自前のパスワードの身元も login の許可を持つ)

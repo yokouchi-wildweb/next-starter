@@ -3,7 +3,7 @@
 // connectionProviderRegistry から渡す(ドメインは wiring を読まない)。
 // - 組の一覧: connectionCatalogOf(提供元 × 用途、設定 connections)
 // - 流れ: startConnection / completeConnection(route GET /api/auth/connections/[provider]/start・callback だけが呼ぶ)
-// - 用途を外す: removeConnectionUse(ルートは 02-7 の画面と一緒に)
+// - 用途を外す: removeConnectionUse(ルート DELETE /api/me/connections/[provider]/[use]、本人の口は ../account)
 // - 提供元の出来事: receiveConnectionEvents(route POST /api/webhook/[provider])。後で流すのは providerEvent の cron provider-event-replay
 
 import { gate } from "@/featureGate";

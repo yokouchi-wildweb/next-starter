@@ -4,7 +4,7 @@
 // (DB・提供元なし。身元の表の口 store・身元の口・セッション・送り箱・監査・連絡は偽物)。
 // - ログイン: 居る身元はそのまま(認証の時刻と情報の入れ物、休会中は /reactivate)/ login の許可が無い = no_login_grant /
 //   居ない身元・退会者は作らず登録の券を開いて本登録フォームの道(別の利用者が持つ外部の id は linked_account・メールが無い email_required・
-//   本登録済みのメール already_registered と手段のクエリ・退会者 refuse = withdrawn)
+//   本登録済みのメール already_registered と手段のクエリ(身元は入口 login の券に残す)・退会者 refuse = withdrawn)
 // - 足す: 別の利用者の身元は held_by_other / 上限 limit_reached / 許可・鍵(用途の枠だけ)・情報・granted・監査 / login を足したら知らせ
 // - 外す: 他人の身元は 404 / 最後のログインの方法は 409 / removed・残る許可の情報と鍵の枠だけ残す・鍵の取り消しを積む・空の身元を消す
 // 実行: pnpm test src/domains/core/auth/services/server/connections/connections.test.ts
@@ -282,6 +282,9 @@ test("ログインの断り: 別の利用者の外部の id linked_account・メ
     login.completeConnectionLogin(loginInput({ verified: verified({ email: "a@example.com" }) })),
     (error: unknown) => error instanceof FlowError && error.code === "already_registered" && error.params.means === "providers" && error.params.provider === "line",
   );
+  // 本登録済みでも提供元の身元を券(入口 login)に残す: ログインの後に claim-ticket が結ぶ(D91 (c))
+  assert.ok(calls.some((call) => call.startsWith("ticket:a@example.com:login:S1:")));
+  assert.ok(calls.includes("cookie:tkt"));
   state.targetError = null;
   db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
   state.user = { id: "u1", status: "active" };
