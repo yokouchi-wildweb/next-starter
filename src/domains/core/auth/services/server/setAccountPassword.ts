@@ -55,5 +55,5 @@ export async function setAccountPassword(userId: string, password: string): Prom
       throw new DomainError("このユーザーの認証方式ではパスワードを変更できません", { status: 400 });
   }
 
-  await invalidateSessionsForUser({ userId, providerUid: user.providerUid, reason: "password_change" });
+  await invalidateSessionsForUser({ userId, reason: "password_change" });
 }
