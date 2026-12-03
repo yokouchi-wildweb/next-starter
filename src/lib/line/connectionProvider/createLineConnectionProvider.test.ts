@@ -16,7 +16,7 @@ import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from "jose";
 
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 
-import { createLineConnectionProvider, LINE_TOKEN_ISSUER, lineIssuerOf, type LineLoginEndpoints } from "./createLineConnectionProvider";
+import { createLineConnectionProvider, LINE_FRIEND_RECEIVED_KEY, LINE_TOKEN_ISSUER, lineIssuerOf, type LineLoginEndpoints } from "./createLineConnectionProvider";
 
 const CHANNEL_ID = "1234567890";
 const CHANNEL_SECRET = "secret-1";
@@ -58,6 +58,12 @@ before(async () => {
   jwks = { keys: [{ ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "ES256", use: "sig" }] };
 
   server = createServer((req, res) => {
+    if (req.url === "/friendship") {
+      friendship.auth = req.headers.authorization ?? null;
+      res.writeHead(friendship.status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ friendFlag: friendship.flag }));
+      return;
+    }
     if (req.url === "/certs") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(jwks));
@@ -78,14 +84,20 @@ before(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  endpoints = { authorize: `${base}/authorize`, token: `${base}/token`, jwks: `${base}/certs` };
+  endpoints = { authorize: `${base}/authorize`, token: `${base}/token`, jwks: `${base}/certs`, friendship: `${base}/friendship` };
 });
 
 after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
+/** 友だちの状態の窓口(用途 notify の確かめだけが読む) */
+const friendship = { status: 200, flag: true, auth: null as string | null };
+
 beforeEach(() => {
+  friendship.status = 200;
+  friendship.flag = true;
+  friendship.auth = null;
   tokenEndpoint.status = 200;
   tokenEndpoint.body = {};
   tokenEndpoint.received = null;
@@ -214,4 +226,24 @@ test("webhook: messaging を渡した時だけ。秘密と提供者の ID で受
   messagingSecret = undefined;
   assert.equal(item.webhook?.isConfigured?.(), false);
   assert.equal(item.webhook?.verify(body, signed), false);
+});
+
+test("確かめる(用途 notify): 交換したアクセストークンで友だちの状態を読み received line:friend で届ける。読めなければ届けない。login は読まない", async () => {
+  tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
+  const notify = await methodOf().verify({ ...verifyInput, use: "notify" });
+  assert.equal(notify.received[LINE_FRIEND_RECEIVED_KEY], true);
+  assert.equal(friendship.auth, "Bearer at-1");
+
+  friendship.flag = false;
+  tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
+  assert.equal((await methodOf().verify({ ...verifyInput, use: "notify" })).received[LINE_FRIEND_RECEIVED_KEY], false);
+
+  friendship.status = 500;
+  tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
+  assert.equal(LINE_FRIEND_RECEIVED_KEY in (await methodOf().verify({ ...verifyInput, use: "notify" })).received, false);
+
+  friendship.auth = null;
+  tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
+  assert.equal(LINE_FRIEND_RECEIVED_KEY in (await methodOf().verify(verifyInput)).received, false);
+  assert.equal(friendship.auth, null);
 });

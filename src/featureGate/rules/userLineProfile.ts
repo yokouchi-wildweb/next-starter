@@ -1,14 +1,12 @@
 // src/featureGate/rules/userLineProfile.ts
-// LINE の連携(連携・連携の解除)。連携の表が無いと連携が成り立たないので住所も一緒に閉じる。
-// LINE の webhook(/api/webhook/line)は auth の汎用の受け口 /api/webhook/[provider](常設)で、ここでは閉じない(閉じたドメインの処理の項目は gate.plugs が外す)
-// 汎用 API /api/userLineProfile は domains から導く。入切の既定は開(defaultEnabled: true)。fork が閉じる値は src/config/featureGate/switches.config.ts(D35)
+// LINE のプロフィール(古い表 user_line_profiles の宣言だけ)。02-10 で表とドメインが消えるまで、表の宣言を開けておく規則(住所は無い)。
+// LINE とのつながり(ログイン・通知)は auth のつなぐ道(/api/auth/connections/line/*)、通知の宛先は messaging の用途 notify、
+// webhook は auth の常設の受け口 /api/webhook/[provider]。入切の既定は閉。fork のスイッチの名前はこの規則が消えるまで残る(D35)
 
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
-  pathPatterns: [
-    "/api/auth/line",
-  ],
+  pathPatterns: [],
   domains: [
     "core/userLineProfile",
   ],

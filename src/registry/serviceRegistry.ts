@@ -257,14 +257,6 @@ export const serviceRegistry: DomainRegistry = {
       ...INTERNAL_ONLY,
     },
   },
-  userLineProfile: {
-    service: () => import("@/domains/core/userLineProfile/services/server/userLineProfileService").then((m) => m.userLineProfileService),
-    table: "user_line_profiles",
-    idColumn: "id",
-    access: {
-      ...INTERNAL_ONLY,
-    },
-  },
   userLoginEvent: {
     service: () => import("@/domains/core/userLoginEvent/services/server").then((m) => m.userLoginEventService),
     table: "user_login_events",
@@ -297,14 +289,6 @@ export const serviceRegistry: DomainRegistry = {
         export: ADMIN_RULE,
         import: "none",
       },
-    },
-  },
-  userXProfile: {
-    service: () => import("@/domains/core/userXProfile/services/server/userXProfileService").then((m) => m.userXProfileService),
-    table: "user_x_profiles",
-    idColumn: "id",
-    access: {
-      ...INTERNAL_ONLY,
     },
   },
   wallet: {

@@ -26,6 +26,7 @@ import {
   IdentityHeldByOtherUserError,
   linkIdentity,
   LOGIN_USE,
+  setGrantProviderState,
   touchAuthenticated,
   upsertGrant,
   writeInfos,
@@ -79,7 +80,19 @@ export async function addConnectionUse(input: AddConnectionUseInput): Promise<Ad
     await touchAuthenticated(identity.id, pair.use, tx);
 
     if (created) {
-      await useItem.granted({ userId, provider: provider.name, issuer: key.issuer, subject: key.subject }, tx);
+      await useItem.granted(
+        {
+          userId,
+          provider: provider.name,
+          issuer: key.issuer,
+          subject: key.subject,
+          received: verified.received,
+          setProviderState: async (state) => {
+            await setGrantProviderState(identity.id, pair.use, state, tx);
+          },
+        },
+        tx,
+      );
       await auditLogger.record({
         targetType: "user",
         targetId: userId,

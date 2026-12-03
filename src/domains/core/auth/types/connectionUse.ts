@@ -18,6 +18,14 @@ export type ConnectionUseContext = {
   subject: string;
 };
 
+/** 許可を出した時の文脈: 提供元が届けた情報(received、鍵は提供元の項目が決める)と、その許可の提供元の状態を書く口(D55: 友だちの状態など) */
+export type ConnectionUseGrantedContext = ConnectionUseContext & {
+  /** つなぐ認証で提供元が届けた情報(求める情報に依らず全部。保存するのは auth の情報の入れ物の方) */
+  received: Readonly<Record<string, unknown>>;
+  /** この許可の行の provider_state を書く(同じ取引) */
+  setProviderState(state: Record<string, unknown>): Promise<void>;
+};
+
 /** 用途の許可を外した理由 */
 export type ConnectionUseRemovedReason = "user" | "admin" | "provider" | "withdrawn";
 
@@ -38,8 +46,8 @@ export type ConnectionUseItem = {
    * 上流の用途の項目は書かない(上流の組は提供元の項目が作る)
    */
   requests?: Readonly<Record<string, ConnectionRequest>>;
-  /** 許可を出した時(つなぐ道の本体の取引の中)。外への副作用は enqueueOutbox(tx, …) だけ */
-  granted(ctx: ConnectionUseContext, tx: DbTransaction): Promise<void>;
-  /** 許可を外した時(外す道の本体の取引の中)。外への副作用は enqueueOutbox(tx, …) だけ */
+  /** 許可を出した時(つなぐ道の本体の取引の中)。外への副作用は enqueueOutbox(tx, …) だけ。提供元の状態の種は ctx.setProviderState */
+  granted(ctx: ConnectionUseGrantedContext, tx: DbTransaction): Promise<void>;
+  /** 許可を外した時(外す道の本体の取引の中、許可の行と provider_state は消えた後)。外への副作用は enqueueOutbox(tx, …) だけ */
   removed(ctx: ConnectionUseContext, reason: ConnectionUseRemovedReason, tx: DbTransaction): Promise<void>;
 };

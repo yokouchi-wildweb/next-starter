@@ -43,7 +43,7 @@ function setup(options: { rows?: MessagePreferenceRow[]; email?: boolean; openHr
       resolveAddresses: async (ids) => (options.email === false ? [] : ids.map((userId) => ({ userId, address: "a@x.test" }))),
     }),
     inApp: channel("inApp", { resolveAddresses: async (ids) => ids.map((userId) => ({ userId, address: userId })) }),
-    line: channel("line", { enabled: false, connectHref: "/api/auth/line/login" }),
+    line: channel("line", { enabled: false, connectHref: "/api/auth/connections/line/start?use=notify" }),
     push: channel("push", { connectHref: "/mypage/push?x=1" }),
     sms: channel("sms", { connectHref: "/mypage/sms" }),
   };

@@ -252,7 +252,7 @@ HTTP の口と返す形は口のフォルダの README:
 
 - 送る画面・テンプレートの編集: `initialLayout` `"simple"`（最初に開くレイアウト。管理画面で選べる使えるレイアウトであること = 連絡の一覧の検査）
 - 送る口: `smallSendMaxRecipients` 100（これ以下の選んだ宛先は要求の中で展開）/ `inRequestBatchSize` 50（要求の中で送る最初の束）/ `requiredRetry` { attempts 3, delaysMs [200, 1000] } / `transientRetry` { maxAttempts 5, baseDelaySeconds 60, factor 4 } / `expandChunkSize` 500 / `schedule.maxDaysAhead` 90
-- 送信チャンネル: `channels.line.enabled` false（開ける fork は `channels: { line: { enabled: true } }` と LINE の env・機能 `userLineProfile`）
+- 送信チャンネル: `channels.line.enabled` false（開ける fork は `channels: { line: { enabled: true } }` と LINE の env・LINE の提供元の項目の設定・設定 `connections` の `line.notify`）
 - cron: `sweep` { budgetMs 240000, deliveryChunkSize 100, expandChunksPerRun 20, leaseSeconds 300 } / `retention` { eventsDays 30, deliveriesDays 730, deliveryContentDays 90, dispatchesDays 730, idempotencyKeyDays null, chunkSize 1000, budgetMs 240000 } / `subscribers` { lagSeconds 120, maxAttempts 5, batchSize 100, budgetMs 240000 }
 - 受け取り箱: `inbox.showUnreadModal` true（門 `messagingInbox` が開の間に未読のモーダルを出すか）/ `inbox.unreadModalPaths` `["/"]`（完全一致、末尾 `*` で前方一致） / `inbox.showBell` true（門 `messagingInbox` が開の間に利用者のヘッダーの通知のベルを出すか。未読のモーダルとは別の値）
 - 門の入切は `src/config/featureGate/switches.config.ts`（`pnpm ops features set <name> on|off`）

@@ -1,5 +1,6 @@
 {
   "generate": false,
+  "registered": false,
   "singular": "user_line_profile",
   "plural": "user_line_profiles",
   "label": "LINE連携プロフィール",

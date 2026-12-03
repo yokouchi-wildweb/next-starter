@@ -9,7 +9,8 @@
 // - 確かめる: 認可コードを code_verifier と秘密つきでトークンに交換し、ID トークンを LINE の公開鍵(JWKS、ES256)で検証する
 //   (src/lib/oidcVerify: iss LINE_TOKEN_ISSUER・aud = チャネル ID・nonce・exp)。連携の route が使う Verify API は使わない
 // - 身元: sub・email(チャネルにメールの権限がある時だけ)・emailVerified(LINE は email_verified を出さないので false)・name・
-//   認証時刻(auth_time、無ければ iat)
+//   認証時刻(auth_time、無ければ iat)。用途 notify の時は交換したアクセストークンで友だちの状態を読み、received "line:friend" で届ける
+//   (読めなければ届けない。用途の項目 notify が許可の提供元の状態の種にする)
 // - 誤り: トークンの交換を断られた・ID トークンが通らない = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
 // - webhook(出来事の通知、D54 (6)): Messaging API チャネルの秘密で x-line-signature を確かめ、本文を出来事に解く(../webhook.ts)。
 //   ログインのチャネルとは別の設定: 秘密と提供者の ID が揃えば受ける(通知だけ使う fork も、ログインのチャネル無しで受けられる)
@@ -37,13 +38,19 @@ export type LineLoginEndpoints = {
   authorize: string;
   token: string;
   jwks: string;
+  /** 友だちの状態(用途 notify の確かめで読む。省略 = 読まない) */
+  friendship?: string;
 };
 
 export const LINE_LOGIN_ENDPOINTS: LineLoginEndpoints = {
   authorize: "https://access.line.me/oauth2/v2.1/authorize",
   token: "https://api.line.me/oauth2/v2.1/token",
   jwks: "https://api.line.me/oauth2/v2.1/certs",
+  friendship: "https://api.line.me/friendship/v1/status",
 };
+
+/** 用途 notify の確かめで届ける友だちの状態の鍵(received。用途の項目 notify が許可の提供元の状態の種にする) */
+export const LINE_FRIEND_RECEIVED_KEY = "line:friend";
 
 /** 友だち追加を出す値(bot_prompt)。normal = 同意の画面に並べる / aggressive = 同意の後に別の画面で出す */
 export type LineBotPrompt = "normal" | "aggressive";
@@ -101,13 +108,13 @@ function requireChannel(channel: LineLoginChannel): ChannelValues {
 }
 
 /** トークンの交換の応答のうち読む欄 */
-type LineTokenExchangeResponse = { id_token?: unknown };
+type LineTokenExchangeResponse = { id_token?: unknown; access_token?: unknown };
 
 async function exchangeCode(
   endpoints: LineLoginEndpoints,
   values: ChannelValues,
   input: ConnectionVerifyInput,
-): Promise<string> {
+): Promise<{ idToken: string; accessToken: string | null }> {
   const response = await fetch(endpoints.token, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -130,7 +137,23 @@ async function exchangeCode(
   if (typeof body.id_token !== "string" || !body.id_token) {
     throw new AuthCredentialRejectedError({ cause: new Error("LINE のトークンの応答に id_token が無い(scope に openid が要る)") });
   }
-  return body.id_token;
+  return { idToken: body.id_token, accessToken: typeof body.access_token === "string" && body.access_token ? body.access_token : null };
+}
+
+/**
+ * 公式アカウントの友だちか(GET /friendship/v1/status、交換したアクセストークンで)。読めない(窓口が無い・応答の誤り・届かない)= null(分からない)。
+ * つなぐ流れは止めない: 状態は後で webhook の follow / unfollow が書き直す
+ */
+async function readFriendship(endpoint: string | undefined, accessToken: string | null): Promise<boolean | null> {
+  if (!endpoint || !accessToken) return null;
+  try {
+    const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { friendFlag?: unknown };
+    return typeof body.friendFlag === "boolean" ? body.friendFlag : null;
+  } catch {
+    return null;
+  }
 }
 
 /** LINE の提供元の項目を作る */
@@ -180,7 +203,7 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
     },
     async verify(input): Promise<ConnectionIdentity> {
       const values = requireChannel(channel);
-      const idToken = await exchangeCode(endpoints, values, input);
+      const { idToken, accessToken } = await exchangeCode(endpoints, values, input);
       let verified;
       try {
         verified = await verifyIdToken(idToken, {
@@ -195,6 +218,8 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
       }
       const { claims } = verified;
       const displayName = typeof claims.name === "string" && claims.name ? claims.name : null;
+      // 用途 notify: 友だちの状態を届ける(分からなければ届けない)
+      const friend = input.use === "notify" ? await readFriendship(endpoints.friendship, accessToken) : null;
       return {
         issuer: values.issuer,
         subject: verified.sub,
@@ -203,7 +228,7 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
         displayName,
         authTime: verified.authTime ?? (typeof claims.iat === "number" ? claims.iat : null),
         // 画像(picture)は取らない(no_provider_image)
-        received: displayName ? { name: displayName } : {},
+        received: { ...(displayName ? { name: displayName } : {}), ...(friend !== null ? { [LINE_FRIEND_RECEIVED_KEY]: friend } : {}) },
         grantedScopes: null,
         keys: [],
       };

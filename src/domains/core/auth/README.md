@@ -213,7 +213,7 @@ return response;
 - 用途(受け口 `connectionUses`、0 個以上、`<ドメイン>/plugs/connectionUses/<名前>.ts` の `export const use: ConnectionUseItem`、型は `@/domains/core/auth/types`、名前 = ファイル名、置いたら `pnpm generate extensions`)
   - 項目 = `{ name, label?(画面の用途の名前、省略 = name), infoAsked, keyStorage(鍵の枠の名前の並び | "none"), perPersonLimit?, requests?, granted(ctx, tx), removed(ctx, reason, tx) }`。用途の概念を持つドメインに置く。上流: `login`(auth)・`notify`(messaging、1 人 1 つ)・`api`(userXProfile、鍵の枠 `oauth2`、1 人 1 つ)
   - 提供元 × 用途の要求(範囲・提供元の値)を作るのは片方だけ: 提供元の項目の `uses` に並ぶ組は提供元の `buildRequest`、並ばない提供元との組は用途の `requests[提供元]`。両方・どちらも無い enabled の組は読み手が投げる
-  - `granted` / `removed` はつなぐ道(`addConnectionUse`・本登録の送信で新しく結んだ外部の身元)・外す道(`removeConnectionUse`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。上流の 3 つは今は何もしない
+  - `granted` / `removed` はつなぐ道(`addConnectionUse`・本登録の送信で新しく結んだ外部の身元)・外す道(`removeConnectionUse`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。`granted` の文脈は `received`(届いた情報)と `setProviderState(state)`(その許可の状態を書く)を持つ。上流: `notify` は `line:friend` を友だちの状態の種に、`login`・`api` は何もしない
   - `keyStorage` と `perPersonLimit` は足す道が守る(Usage「外部の提供元のつながり」)
   - 身元を結んだ・外した時の業務の処理はここ(`granted` / `removed`)、提供元の側の出来事は受け口 `connectionEvents`。身元の節目の点は持たない
   - 読み手: `connectionCatalogOf(providers)`(`services/server/connections`、提供元は呼び手が `connectionProviderRegistry.list()` を渡す)→ 使える組(提供元が出せる・設定が enabled・用途のドメインが開いている)と要求・求める情報。再認証の欄は持たない

@@ -32,7 +32,7 @@ const inApp = createInAppChannel({
   bindImages: async (_id, refs) => new Map(refs.map((ref) => [ref, ref])),
   removeDispatch: async () => 0,
 });
-const line = createLineChannel({ enabled: true, findLineUserIds: async () => [], push: async () => ({}) });
+const line = createLineChannel({ enabled: true, findRecipients: async () => [], push: async () => ({}) });
 
 const layout = defineMessageLayout({
   key: "notice",

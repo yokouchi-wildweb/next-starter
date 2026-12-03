@@ -20,7 +20,7 @@ export type MessagingConfig = {
   transientRetry: { maxAttempts: number; baseDelaySeconds: number; factor: number };
   /**
    * 上流の送信チャンネルの項目の入切(送信チャンネルの項目の enabled が読む。門の機能ではない)
-   * - line: LINE push(既定 切。開ける時は LINE の Messaging API の env と userLineProfile の機能も要る)
+   * - line: LINE push(既定 切。開ける時は LINE の Messaging API の env・LINE の提供元の項目の設定・設定 connections の line の notify も要る)
    */
   channels: { line: { enabled: boolean } };
   /** 全員・ロール・グループ宛ての展開の 1 束の人数(cron が使う) */

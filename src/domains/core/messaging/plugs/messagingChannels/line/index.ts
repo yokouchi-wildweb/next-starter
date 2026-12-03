@@ -1,15 +1,11 @@
 // src/domains/core/messaging/plugs/messagingChannels/line/index.ts
 //
 // 上流の送信チャンネル line(LINE push)。既定は切(messaging の config channels.line.enabled、fork は src/config の上書きで開ける)。
-// 宛先は LINE の連携の機能 userLineProfile の表から引く(機能が閉じていれば宛先なし)。中身: ./createLineChannel.ts
+// 宛先は auth の公開の読み口 listNotifyRecipients(通知の許可 = 用途 notify が生きている LINE の身元の subject と友だちの状態、D55)。
+// 提供元は lib line の項目そのもの(lineConnectionProvider)を渡す。中身: ./createLineChannel.ts
 
-import { inArray } from "drizzle-orm";
-
-import { db } from "@/lib/drizzle";
-import { gate } from "@/featureGate";
-import { pushMessage, textMessage } from "@/lib/line";
-
-import { UserLineProfileTable } from "@/domains/core/userLineProfile/entities/drizzle";
+import { listNotifyRecipients } from "@/domains/core/auth/services/server/connections";
+import { lineConnectionProvider, pushMessage, textMessage } from "@/lib/line";
 
 import { messagingConfig } from "@/domains/core/messaging/config";
 import { MESSAGE_PREFERENCES_PAGE_PATH } from "@/domains/core/messaging/constants/preferences";
@@ -17,15 +13,16 @@ import { createLineChannel } from "./createLineChannel";
 
 export const channel = createLineChannel({
   enabled: messagingConfig.channels.line.enabled,
-  // LINE の連携の入口(連携の後は好みのページへ戻る)
-  connectHref: `/api/auth/line/login?redirect_after=${encodeURIComponent(MESSAGE_PREFERENCES_PAGE_PATH)}`,
-  async findLineUserIds(userIds) {
-    if (userIds.length === 0 || !gate.enabled("userLineProfile")) return [];
-    const rows = await db
-      .select({ userId: UserLineProfileTable.userId, address: UserLineProfileTable.lineUserId })
-      .from(UserLineProfileTable)
-      .where(inArray(UserLineProfileTable.userId, [...userIds]));
-    return rows;
+  // LINE の通知の用途でつなぐ入口(auth のつなぐ道。つないだ後は好みのページへ戻る)
+  connectHref: `/api/auth/connections/line/start?use=notify&redirect_after=${encodeURIComponent(MESSAGE_PREFERENCES_PAGE_PATH)}`,
+  async findRecipients(userIds) {
+    if (userIds.length === 0 || !lineConnectionProvider.isConfigured()) return [];
+    const recipients = await listNotifyRecipients(userIds, lineConnectionProvider);
+    return recipients.map((recipient) => ({
+      userId: recipient.userId,
+      address: recipient.subject,
+      friend: typeof recipient.providerState?.friend === "boolean" ? recipient.providerState.friend : null,
+    }));
   },
   push: (to, text, options) => pushMessage(to, [textMessage(text)], { retryKey: options.retryKey }),
 });

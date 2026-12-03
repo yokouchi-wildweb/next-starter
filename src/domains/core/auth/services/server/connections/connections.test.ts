@@ -137,7 +137,11 @@ const useItem = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
   infoAsked: ["name"],
   keyStorage: "none" as const,
-  granted: async (ctx: { userId: string }) => void granted.push(`${name}:${ctx.userId}`),
+  granted: async (ctx: { userId: string; received: Record<string, unknown>; setProviderState(state: Record<string, unknown>): Promise<void> }) => {
+    granted.push(`${name}:${ctx.userId}`);
+    // 届いた情報を種に提供元の状態を書ける(notify の友だちの状態の形)
+    if ("line:friend" in ctx.received) await ctx.setProviderState({ friend: ctx.received["line:friend"] });
+  },
   removed: async (ctx: { userId: string }, reason: string) => void removed.push(`${name}:${ctx.userId}:${reason}`),
   ...extra,
 });
@@ -179,6 +183,10 @@ mock.module("./store", {
     writeInfos: async (identityId: string, received: Record<string, unknown>, items: string[]) =>
       void calls.push(`infos:${identityId}:${items.filter((item) => item in received).join(",")}`),
     touchAuthenticated: async (identityId: string, use: string) => void calls.push(`touch:${identityId}:${use}`),
+    setGrantProviderState: async (identityId: string, use: string, state: Record<string, unknown>) => {
+      calls.push(`state:${identityId}:${use}:${JSON.stringify(state)}`);
+      return true;
+    },
     deleteGrant: async (identityId: string, use: string) => {
       db.grants = db.grants.filter((g) => !(g.identity_id === identityId && g.use === use));
       calls.push(`deleteGrant:${identityId}:${use}`);
@@ -310,6 +318,16 @@ test("足す: 新しい身元に許可・用途の枠の鍵だけ・情報・最
   assert.deepEqual(await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("api"), verified: verified() }), { created: false });
   assert.deepEqual(granted, []);
   assert.ok(!calls.includes("audit:auth.connection.granted"));
+});
+
+test("足す: granted の文脈は届いた情報と、その許可の提供元の状態を書く口を持つ(同じ取引)", async () => {
+  await addUse.addConnectionUse({
+    userId: "u1",
+    provider,
+    pair: pairOf("api"),
+    verified: verified({ received: { name: "たろう", "line:friend": true } }),
+  });
+  assert.ok(calls.includes('state:idn-1:api:{"friend":true}'));
 });
 
 test("足すの断り: 別の利用者の身元 held_by_other、1 人の上限 limit_reached(同じ身元の上書きは通す)", async () => {
