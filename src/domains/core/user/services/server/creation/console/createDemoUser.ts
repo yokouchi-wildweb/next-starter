@@ -20,7 +20,7 @@ import type { CreateDemoUserInput } from "../../../types";
 import { userBase } from "../../userBase";
 import { providerAccountItem } from "./providerAccount";
 import { restoreSoftDeletedUser } from "./restore";
-import { getPublicColumns } from "@/lib/crud/server";
+import { getPublicColumns, type DbTransaction } from "@/lib/crud/server";
 
 /**
  * デモユーザーを登録する。
@@ -88,7 +88,7 @@ async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
     isDemo: true,
   });
 
-  return insertDemoUser(values);
+  return insertDemoUser(values, async () => {});
 }
 
 async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
@@ -114,11 +114,11 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
   }
 
   // 提供元のアカウントは受け口 userProviderAccount の項目(上流は auth)が作る(同じメールは 409・ほか 500)
+  // 資格の操作の 3 段: 作成(①②)→ 行と同じ取引で settle(③)。表示名は提供元に写さない
   const providerAccount = providerAccountItem();
   const account = await providerAccount.create({
     email: data.email,
     password: data.localPassword,
-    displayName: data.name || undefined,
   });
 
   try {
@@ -132,7 +132,7 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
       name: data.name,
       isDemo: true,
     });
-    return await insertDemoUser(values);
+    return await insertDemoUser(values, (user, tx) => providerAccount.settle(account, user.id, tx));
   } catch (error) {
     // 行が無いアカウントを提供元に残さない(元の誤りを返す)
     await providerAccount.remove(account);
@@ -141,7 +141,10 @@ async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
 }
 
 /** 行・状態の履歴(節目 statusChanged)・節目 created を 1 つの節目の TX で */
-function insertDemoUser(values: Awaited<ReturnType<typeof UserCoreSchema.parseAsync>>): Promise<User> {
+function insertDemoUser(
+  values: Awaited<ReturnType<typeof UserCoreSchema.parseAsync>>,
+  settle: (user: User, tx: DbTransaction) => Promise<void>,
+): Promise<User> {
   return withUserLifecycleTransaction(undefined, async (tx) => {
     const [user] = await tx.insert(UserTable).values(values).returning(getPublicColumns(UserTable));
     userBase.invalidateRequestMemo();
@@ -154,6 +157,7 @@ function insertDemoUser(values: Awaited<ReturnType<typeof UserCoreSchema.parseAs
       tx,
     });
     await runUserLifecycle("created", { ...lifecycleBaseOf(user), via: "demo" }, tx);
+    await settle(user as User, tx);
 
     return user as User;
   });

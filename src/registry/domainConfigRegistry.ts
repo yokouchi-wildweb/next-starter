@@ -11,6 +11,7 @@ import analyticsDailyRollupConfig from "@/domains/core/analytics/entities/analyt
 import userDailyActivityConfig from "@/domains/core/analytics/entities/userDailyActivity/entity.json";
 import auditLogConfig from "@/domains/core/auditLog/entities/auditLog/entity.json";
 import auditLogFailedConfig from "@/domains/core/auditLog/entities/auditLogFailed/entity.json";
+import authConfig from "@/domains/core/auth/entities/authIntent/entity.json";
 import bankTransferReviewConfig from "@/domains/core/bankTransferReview/entities/bankTransferReview/entity.json";
 import batchJobConfig from "@/domains/core/batchJob/entities/batchJob/entity.json";
 import batchJobItemConfig from "@/domains/core/batchJob/entities/batchJobItem/entity.json";
@@ -87,6 +88,7 @@ export const domainConfigMap = {
   user_daily_activity: { ...userDailyActivityConfig, singular: "user_daily_activity", label: "userDailyActivity", fields: [] },
   audit_log: { ...auditLogConfig, singular: "audit_log", label: "監査ログ", fields: [] },
   audit_log_failed: { ...auditLogFailedConfig, singular: "audit_log_failed", label: "auditLogFailed", fields: [] },
+  auth: { ...authConfig, singular: "auth_intent", label: "認証", fields: [] },
   bank_transfer_review: { ...bankTransferReviewConfig, singular: "bank_transfer_review", label: "振込の確認", fields: [] },
   batch_job: { ...batchJobConfig, singular: "batch_job", label: "バッチ処理", fields: [] },
   batch_job_item: { ...batchJobItemConfig, singular: "batch_job_item", label: "batchJobItem", fields: [] },
@@ -165,6 +167,7 @@ export const coreRegistrations: readonly string[] = [
   "userDailyActivity",
   "auditLog",
   "auditLogFailed",
+  "auth",
   "bankTransferReview",
   "batchJob",
   "batchJobItem",

@@ -8,6 +8,7 @@ export * from "@/domains/core/analytics/entities/analyticsDailyRollup/drizzle";
 export * from "@/domains/core/analytics/entities/userDailyActivity/drizzle";
 export * from "@/domains/core/auditLog/entities/auditLog/drizzle";
 export * from "@/domains/core/auditLog/entities/auditLogFailed/drizzle";
+export * from "@/domains/core/auth/entities/authIntent/drizzle";
 export * from "@/domains/core/bankTransferReview/entities/bankTransferReview/drizzle";
 export * from "@/domains/core/batchJob/entities/batchJob/drizzle";
 export * from "@/domains/core/batchJob/entities/batchJobItem/drizzle";

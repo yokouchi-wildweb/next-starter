@@ -1,0 +1,148 @@
+// src/domains/core/auth/services/server/credentials/ops.ts
+//
+// 資格の操作(D58 (1)): 提供元(口 auth の外部の実装)へ資格を書くのはここだけ。3 段で行う:
+//   ① 短い取引で意図を積む(intentStore.open。呼び手の取引の外)
+//   ② 取引の外で提供元を呼ぶ。断られたら意図を failed で閉じて投げる
+//   ③ 呼び手が本体の取引で DB を書き、settle(intent, { userId }, tx) で意図を閉じる
+// ②と③の間で落ちた意図は照合(./reconcile.ts、cron auth-intent-reconcile)が閉じる(作ったアカウントは消す)。
+// 操作は繰り返してよい形: 「この値にする」(update)・「無ければ成功」(delete)。
+// 提供元に写すのは資格だけ(D58 (3)): メール・パスワード・ログインの電話。表示名は写さない。
+// 自前(local)の実装は提供元が自分の DB なので意図を積まない(intentId null。呼び手の取引の中で今の通り書く)
+
+import { authBackendStatus, type AuthOperations } from "@/lib/authBackend/server";
+import type { DbTransaction } from "@/lib/crud/server";
+
+import { getAuthOperations } from "../authPort";
+import { describeIntentError, intentStore, type IntentStore } from "./intentStore";
+
+/** 意図の手がかり(local の実装では null = 積んでいない) */
+export type CredentialIntent = { intentId: string | null };
+
+/** 意図の相手のアカウント(今の users の列) */
+export type CredentialAccount = { providerType: string; providerUid: string };
+
+export type CredentialOpsDeps = {
+  store: IntentStore;
+  /** 口 auth の操作(tx は local の store だけが使う) */
+  operations: (tx?: DbTransaction) => AuthOperations;
+  /** 選んだ実装が自前(local)か */
+  isLocal: () => boolean;
+};
+
+export function createCredentialOps(deps: CredentialOpsDeps) {
+  /** ①②: 意図を積んで提供元を呼ぶ。断られたら failed で閉じて元の誤りを投げる */
+  async function run<T>(
+    open: Parameters<IntentStore["open"]>[0],
+    call: (operations: AuthOperations) => Promise<T>,
+  ): Promise<{ result: T; intentId: string }> {
+    const intentId = await deps.store.open(open);
+    try {
+      return { result: await call(deps.operations()), intentId };
+    } catch (error) {
+      await deps.store.close(intentId, "failed", { error: describeIntentError(error) }).catch((closeError: unknown) => {
+        console.error("[auth] failed to close a credential intent as failed", closeError);
+      });
+      throw error;
+    }
+  }
+
+  /** 作ったアカウントを消して意図を compensated で閉じる */
+  async function compensateAccount(account: CredentialAccount & CredentialIntent, tx?: DbTransaction): Promise<void> {
+    try {
+      await deps.operations(tx).deleteAccount(account.providerUid);
+    } catch (error) {
+      console.error("[auth] failed to delete the provider account after a failed insert", error);
+      return;
+    }
+    if (account.intentId) {
+      await deps.store.close(account.intentId, "compensated").catch((error: unknown) => {
+        console.error("[auth] failed to close a credential intent as compensated", error);
+      });
+    }
+  }
+
+  return {
+    /**
+     * 提供元のアカウントを作る(メールとパスワードだけを写す)。作ったら意図にアカウントの id を足す。
+     * local の実装は今の通り口を呼ぶだけ(意図なし)。同じメールは AuthAccountExistsError のまま投げる
+     */
+    async createAccount(
+      input: { email: string; password: string; providerType: string },
+      tx?: DbTransaction,
+    ): Promise<{ accountId: string } & CredentialIntent> {
+      if (deps.isLocal()) {
+        const { accountId } = await deps.operations(tx).createAccount({ email: input.email, password: input.password });
+        return { accountId, intentId: null };
+      }
+      const { result, intentId } = await run(
+        { operation: "create_account", providerType: input.providerType, target: input.email },
+        (operations) => operations.createAccount({ email: input.email, password: input.password }),
+      );
+      try {
+        await deps.store.recordAccount(intentId, result.accountId);
+      } catch (error) {
+        // id を残せない = 行を作る前に止める。作ったアカウントは今消す(消せなければ照合がメールで見つけて消す)
+        await compensateAccount({ providerType: input.providerType, providerUid: result.accountId, intentId });
+        throw error;
+      }
+      return { accountId: result.accountId, intentId };
+    },
+
+    /** 作ったアカウントを消して意図を compensated で閉じる(行の作成が失敗した時。消す失敗は記録だけ: 照合が後で消す) */
+    compensateAccount,
+
+    /** パスワードを決める・変える(「この値にする」)。local は呼ばない(ハッシュは呼び手が自分の取引で書く) */
+    async setPassword(input: { userId: string | null; account: CredentialAccount; password: string }): Promise<CredentialIntent> {
+      const { intentId } = await run(
+        { operation: "set_password", providerType: input.account.providerType, userId: input.userId, accountId: input.account.providerUid },
+        (operations) => operations.updateAccount(input.account.providerUid, { password: input.password }),
+      );
+      return { intentId };
+    },
+
+    /** ログインの名前のメールを変える(「この値にする」) */
+    async setLoginEmail(input: { userId: string; account: CredentialAccount; email: string }): Promise<CredentialIntent> {
+      const { intentId } = await run(
+        {
+          operation: "set_login_email",
+          providerType: input.account.providerType,
+          userId: input.userId,
+          accountId: input.account.providerUid,
+          target: input.email,
+        },
+        (operations) => operations.updateAccount(input.account.providerUid, { email: input.email }),
+      );
+      return { intentId };
+    },
+
+    /** ログインの名前の電話を変える(null = 外す。「この値にする」) */
+    async setLoginPhone(input: { userId: string; account: CredentialAccount; phoneNumber: string | null }): Promise<CredentialIntent> {
+      const { intentId } = await run(
+        {
+          operation: "set_login_phone",
+          providerType: input.account.providerType,
+          userId: input.userId,
+          accountId: input.account.providerUid,
+          target: input.phoneNumber,
+        },
+        (operations) => operations.updateAccount(input.account.providerUid, { phoneNumber: input.phoneNumber }),
+      );
+      return { intentId };
+    },
+
+    /** ③ 本体の取引で意図を閉じる(local の null は何もしない) */
+    async settle(intent: CredentialIntent, options: { userId?: string | null; tx?: DbTransaction } = {}): Promise<void> {
+      if (!intent.intentId) return;
+      await deps.store.close(intent.intentId, "done", { userId: options.userId ?? null, tx: options.tx });
+    },
+  };
+}
+
+export type CredentialOps = ReturnType<typeof createCredentialOps>;
+
+/** 本物の束(意図の表・選んだ口) */
+export const credentialOps: CredentialOps = createCredentialOps({
+  store: intentStore,
+  operations: (tx) => getAuthOperations(tx),
+  isLocal: () => authBackendStatus.selected === "local",
+});

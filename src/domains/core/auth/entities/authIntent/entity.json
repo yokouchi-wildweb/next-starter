@@ -1,0 +1,90 @@
+{
+  "plural": "auth_intents",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "user_id",
+      "column": {
+        "type": "uuid"
+      }
+    },
+    {
+      "name": "operation",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "provider_type",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "account_id",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "target",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "status",
+      "column": {
+        "type": "text",
+        "notNull": true,
+        "default": "pending"
+      }
+    },
+    {
+      "name": "last_error",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "created_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    },
+    {
+      "name": "updated_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    },
+    {
+      "name": "closed_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "name": "auth_intents_status_created_idx",
+      "fields": [
+        "status",
+        "created_at"
+      ]
+    }
+  ]
+}

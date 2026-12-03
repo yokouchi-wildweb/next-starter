@@ -43,15 +43,17 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
     deletedAt: existingUser.deletedAt,
   };
 
-  // メールとパスワードの提供元のアカウントの行は、パスワードと表示名を提供元に書く(受け口 userProviderAccount の項目、上流は auth。失敗は 500)
-  if (existingUser.providerType === "email") {
-    await providerAccountItem().setPassword({
-      providerType: existingUser.providerType,
-      providerUid: existingUser.providerUid,
-      password: localPassword,
-      displayName: name || undefined,
-    });
-  }
+  // メールとパスワードの提供元のアカウントの行は、パスワードを提供元に書く(受け口 userProviderAccount の項目、上流は auth。失敗は 500)。
+  // 資格の操作の 3 段: 書く(①②)→ 復元と同じ取引で settle(③)。表示名は提供元に写さない
+  const providerAccount = existingUser.providerType === "email" ? providerAccountItem() : null;
+  const passwordIntent = providerAccount
+    ? await providerAccount.setPassword({
+        providerType: existingUser.providerType,
+        providerUid: existingUser.providerUid,
+        userId: existingUser.id,
+        password: localPassword,
+      })
+    : null;
 
   const updatePayload: Partial<User> = {
     status: "active",
@@ -83,6 +85,7 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
       tx,
     });
     await runUserLifecycle("created", { ...lifecycleBaseOf(restored), via: isDemo ? "demo" : "admin" }, tx);
+    if (providerAccount && passwordIntent) await providerAccount.settle(passwordIntent, existingUser.id, tx);
 
     await auditLogger.record({
       targetType: "user",

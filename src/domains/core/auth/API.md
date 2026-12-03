@@ -75,8 +75,26 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | 空(trim の後)は 400「パスワードを入力してください」・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
 | `POST /api/admin/user/[userId]/password` | route(管理者のみ) | body `{ password }` → `{ ok: true }` | 上と同じ |
 
-- 保存先は `users.provider_type` で振り分ける: `local` = 自前の資格(口 auth の local の操作がハッシュにする)+ ロックアウトの数のリセットを 1 つの TX で | `email` = 選んだ提供元の `updateAccount`。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
+- 保存先は `users.provider_type` で振り分ける: `local` = 自前の資格(口 auth の local の操作がハッシュにする)+ ロックアウトの数のリセットを 1 つの TX で | `email` = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
 - user の `update` はパスワードを書かない(`newPassword` / `localPassword` は 400)
+
+### 資格の操作(credentialOps)
+
+提供元(口 auth の外部の実装)へ資格を書くのはここだけ(`@/domains/core/auth/services/server/credentials`)。3 段: ① 意図を積む(自分の短い書き込み)→ ② 取引の外で提供元を呼ぶ(断られたら意図を `failed` で閉じて投げる)→ ③ 呼び手が本体の取引で DB を書き `settle` で閉じる。
+
+| 口 | 引数 → 戻り値 | 提供元へ |
+|------|------|------|
+| `createAccount` | `({ email, password, providerType }, tx?)` → `{ accountId, intentId }` | アカウントを作る(同じメールは `AuthAccountExistsError`)。作った id を意図に足す |
+| `compensateAccount` | `({ providerType, providerUid, intentId }, tx?)` → `void` | 作ったアカウントを消し、意図を `compensated` で閉じる(消す失敗は記録だけ) |
+| `setPassword` | `({ userId, account, password })` → `{ intentId }` | パスワードにする |
+| `setLoginEmail` | `({ userId, account, email })` → `{ intentId }` | ログインの名前のメールにする |
+| `setLoginPhone` | `({ userId, account, phoneNumber \| null })` → `{ intentId }` | ログインの電話にする(null = 外す) |
+| `settle` | `({ intentId }, { userId?, tx? })` → `void` | ③ 意図を `done` で閉じる(`intentId` null は何もしない) |
+
+- 提供元に写すのは資格だけ(メール・パスワード・ログインの電話)。表示名は写さない
+- 自前(local)の実装は意図を積まない(`intentId` null。資格は自分の DB に呼び手の取引の中で書く)
+- user の書き手は受け口 `userProviderAccount` の auth の項目ごしに使う(`create` / `remove` / `setPassword` / `setLoginEmail` / `setLoginPhone` / `settle`。user は auth を読まない)
+- 表 `auth_intents`(`entities/authIntent/`): 操作・利用者・提供元の id・目標の値(メール・電話。秘密は書かない)・状態 `pending` | `done` | `failed` | `compensated`
 
 ### 公開 hook
 
