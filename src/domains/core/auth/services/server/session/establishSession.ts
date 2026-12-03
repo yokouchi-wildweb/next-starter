@@ -12,7 +12,7 @@
 // - issueBoundSessionToken: BoundIdentity からトークンを署名する(cookie は書かない。route が自分で cookie を書く上流の道
 //   firebaseSession・registration・localLogin・demoLogin が使う。状態の分岐・最終ログインは呼び手が持つ)。
 //   署名の部品 issueSessionToken を呼ぶのはここと出し直しの refreshSession(./token.ts)だけ
-// 詳細: src/domains/core/auth/README.md「セッション」
+// 詳細: src/domains/core/auth/Internals.md「セッション」
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
