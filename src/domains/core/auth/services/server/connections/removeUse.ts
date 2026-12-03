@@ -2,7 +2,7 @@
 //
 // 利用者の身元から用途の許可を 1 つ外す(auth.connectionFlows、D54 (5) D60 D112)。外すのはログイン中のセッションだけで足りる(本人確認のやり直しは無い)。
 // ルート DELETE /api/me/connections/[provider]/[use](../account/connections.ts の removeMyConnectionUse が呼ぶ)。呼び手は提供元の読み手を渡す(ドメインは wiring を読まない)。
-// 1 つの取引(送り箱の withOutbox)で:
+// 1 つの取引(送り箱の withOutbox)で(取引の中の本体 removeGrantInTx は退会の節目 ./withdraw.ts と共有):
 //   - 自分の身元の許可だけ(無い・他人の物は 404)
 //   - 最後のログインの方法は外させない: login を外す時、ほかに login の許可を持つ身元が無ければ 409(自前のパスワードの身元も login の許可を持つ)
 //   - 許可の行を消し、用途の項目の removed(理由つき。外への副作用は enqueueOutbox だけ)・監査 auth.connection.removed
@@ -14,7 +14,8 @@ import { randomUUID } from "node:crypto";
 
 import { gate } from "@/featureGate";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
-import { withOutbox } from "@/domains/core/outbox/services/server";
+import { type OutboxEnqueueInput, withOutbox } from "@/domains/core/outbox/services/server";
+import type { DbTransaction } from "@/lib/crud/server";
 import type { ConnectionProviderRegistry } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 
@@ -70,36 +71,63 @@ export async function removeConnectionUse(input: RemoveConnectionUseInput): Prom
       if (others.length === 0) throw new DomainError(LAST_LOGIN_MESSAGE, { status: 409 });
     }
 
-    const providerName = input.providers.findByIssuer(identity.issuer)?.name ?? null;
-    await deleteGrant(identityId, use, tx);
-    const item = useItemOf(use);
-    if (item) await item.removed({ userId, provider: providerName ?? identity.issuer, issuer: identity.issuer, subject: identity.subject }, reason, tx);
-
-    // 残る許可の理由で持つ物だけ残す
-    const remaining = await listGrantsOfIdentity(identityId, tx);
-    const keepInfo = new Set<string>();
-    const keepSlots = new Set<string>();
-    for (const grant of remaining) {
-      const remainingItem = useItemOf(grant.use);
-      for (const name of infoOf(providerName, grant.use, remainingItem)) keepInfo.add(name);
-      if (remainingItem && remainingItem.keyStorage !== "none") for (const slot of remainingItem.keyStorage) keepSlots.add(slot);
-    }
-    await deleteInfosExcept(identityId, [...keepInfo], tx);
-    const keyIds = await markKeysUnusableExcept(identityId, [...keepSlots], tx);
-    for (const keyId of keyIds) {
-      const payload: RevokeProviderKeyPayload = { v: 1, keyId };
-      // 鍵の行はつなぎ直しで同じ id のまま使い直されるので、外すたびに新しい鍵
-      await enqueue({ kind: "auth.revokeProviderKey", payload, idempotencyKey: `${keyId}:${randomUUID()}` });
-    }
-    if (keyIds.length === 0) await deleteIdentityIfEmpty(identityId, tx);
-
-    await auditLogger.record({
-      targetType: "user",
-      targetId: userId,
-      subjectUserId: userId,
-      action: "auth.connection.removed",
-      metadata: { issuer: identity.issuer, use, reason },
+    await removeGrantInTx(
+      { userId, identity, use, reason, providerName: input.providers.findByIssuer(identity.issuer)?.name ?? null },
       tx,
-    });
+      enqueue,
+    );
+  });
+}
+
+/** 取引の中で外す 1 つの許可(身元は本人の物と確かめ済み) */
+export type GrantToRemove = {
+  userId: string;
+  identity: { id: string; issuer: string; subject: string };
+  use: string;
+  reason: ConnectionUseRemovedReason;
+  /** 提供元の項目の名前(読み手を持たない呼び手 = 退会の節目は null: 用途の項目へは発行元を渡し、情報の項目は用途の infoAsked) */
+  providerName: string | null;
+};
+
+/**
+ * 呼び手の取引の中で許可を 1 つ外す(外す道と退会の節目が共有する本体): 許可の行を消し、用途の項目の removed・残る許可の理由で持つ情報と鍵の枠だけ残し、
+ * 使えなくした鍵の取り消しを送り箱に積み、鍵が残らなければ空の身元を消し、監査 auth.connection.removed
+ */
+export async function removeGrantInTx(
+  input: GrantToRemove,
+  tx: DbTransaction,
+  enqueue: (input: OutboxEnqueueInput) => Promise<unknown>,
+): Promise<void> {
+  const { userId, identity, use, reason, providerName } = input;
+  const identityId = identity.id;
+  await deleteGrant(identityId, use, tx);
+  const item = useItemOf(use);
+  if (item) await item.removed({ userId, provider: providerName ?? identity.issuer, issuer: identity.issuer, subject: identity.subject }, reason, tx);
+
+  // 残る許可の理由で持つ物だけ残す
+  const remaining = await listGrantsOfIdentity(identityId, tx);
+  const keepInfo = new Set<string>();
+  const keepSlots = new Set<string>();
+  for (const grant of remaining) {
+    const remainingItem = useItemOf(grant.use);
+    for (const name of infoOf(providerName, grant.use, remainingItem)) keepInfo.add(name);
+    if (remainingItem && remainingItem.keyStorage !== "none") for (const slot of remainingItem.keyStorage) keepSlots.add(slot);
+  }
+  await deleteInfosExcept(identityId, [...keepInfo], tx);
+  const keyIds = await markKeysUnusableExcept(identityId, [...keepSlots], tx);
+  for (const keyId of keyIds) {
+    const payload: RevokeProviderKeyPayload = { v: 1, keyId };
+    // 鍵の行はつなぎ直しで同じ id のまま使い直されるので、外すたびに新しい鍵
+    await enqueue({ kind: "auth.revokeProviderKey", payload, idempotencyKey: `${keyId}:${randomUUID()}` });
+  }
+  if (keyIds.length === 0) await deleteIdentityIfEmpty(identityId, tx);
+
+  await auditLogger.record({
+    targetType: "user",
+    targetId: userId,
+    subjectUserId: userId,
+    action: "auth.connection.removed",
+    metadata: { issuer: identity.issuer, use, reason },
+    tx,
   });
 }

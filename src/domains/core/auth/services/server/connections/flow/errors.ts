@@ -11,7 +11,6 @@ export const LOGIN_ERROR_CODES = [
   "rejected",
   "forbidden",
   "withdrawn",
-  "linked_account",
   /** 身元は在るが用途 login の許可が無い(通知だけ・API だけでつないだ外部アカウント、D54 (5)) */
   "no_login_grant",
   /** 新しい身元で提供元がメールを返さなかった(新規登録に進めない、D75) */

@@ -41,16 +41,6 @@ export const extensionPoints = {
     type: { from: "@/app/_layout/points", name: "FrameSessionPlug" },
     side: "client",
   },
-  // 外部の id の持ち主(auth.externalIdOwner): <ドメイン>/plugs/externalIdOwners/<名前>.ts の export const owner(0 個以上)。
-  // 外部ログインの戻りで新しい利用者を作る前に、その外部の id を別の利用者が持つかを聞く(読むだけ)。持っていれば作らず、その利用者でのログインへ案内する(linked_account)。
-  // 使う時に門番で閉じたドメインの項目を外す(閉じた userLineProfile は答えない)。読み手 services/server/connections/externalIdOwner.ts
-  externalIdOwners: {
-    change: "add",
-    plugs: true,
-    export: "owner",
-    type: { from: "@/domains/core/auth/types", name: "ExternalIdOwner" },
-    side: "server",
-  },
   // 用途(auth.connectionUses、D54 (2)(3)): <ドメイン>/plugs/connectionUses/<名前>.ts の export const use(0 個以上、名前 = ファイル名 = 項目の name)。
   // 外部の提供元とのつながりを何に使うか(上流: login = auth、notify = messaging、api = userXProfile)。求める情報・鍵の枠・1 人の上限・
   // 許可を出した / 外した時の処理(本体の取引の中、外への副作用は送り箱だけ)を宣言する。提供元 × 用途の要求は提供元の項目か用途の requests の片方だけ

@@ -152,7 +152,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `proof`: 身元の証し方 `{ kind: "oidc" }`(ID トークンの検証、`@/lib/oidcVerify`)| `{ kind: "oauth2" }`(サーバーでコードの交換 + PKCE + state + 利用者の API で subject)| `null`(証しが無い)
   - `uses`: 出せる用途の名前(`login`・`notify`・`api` …)。証しが null の項目は `login` を並べられない(結び目が作る時に投げる = 起動・テストで止まる)
   - `buildRequest(use)` → `{ scopes, params? }`(用途ごとの範囲と提供元の値。LINE の `bot_prompt` など。uses に無い用途は投げる)
-  - `keySlots`: 鍵の枠(鍵を持たない提供元は `[]`)、`revoke?(key)`: 鍵を提供元の側で取り消す(取り消しの無い提供元は省く)
+  - `keySlots`: 鍵の枠(鍵を持たない提供元は `[]`)、`revoke?(key)`: 鍵を提供元の側で取り消す(取り消しの無い提供元は省く)、`refresh?(key)` → `ConnectionKey`: 期限の切れた鍵をリフレッシュトークンで取り直す(新しいリフレッシュトークンが返らなければ元の物を残す。取り直せない = `AuthCredentialRejectedError`。auth の公開の読み口 `useKey` が呼ぶ。取り直しの無い提供元は省く)
   - `inAppBrowserUsable`: アプリ内ブラウザで使えるか(D64 (2)。Google は false)
   - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge, use?)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`use` 省略 = `login`
   - `webhook?`(出来事の通知を受ける提供元だけ、D54 (6)): `{ isConfigured?(), verify(rawBody, headers) → boolean, decode(rawBody) → ConnectionEvent[] }`

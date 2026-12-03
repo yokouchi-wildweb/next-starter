@@ -2,7 +2,6 @@
 paths:
   - "src/domains/core/auth/**"
   - "src/config/domains/auth.config.ts"
-  - "src/**/plugs/externalIdOwners/**"
   - "src/**/plugs/connectionUses/**"
   - "src/**/plugs/connectionEvents/**"
   - "src/**/plugs/signupConsents/**"
@@ -26,7 +25,6 @@ using:
   - form consents beyond terms = a signupConsents item in the record owner's domain (messaging marketingConsent) | terms consent rows = legal recordTermsConsents in the submit TX
 - provider_types: USER_PROVIDER_TYPES only | missing kind → /order, never extend the enum
 - issuers: callers pass D4 issuer strings (verified iss as is / the item's declared string / "local"), never providerType | the provider_type written by creators lives only in identity/issuerReading.ts (goes with the old columns, 02-10)
-- external_id_owner: who already holds an external id (issuer + subject) = an item <domain>/plugs/externalIdOwners/<name>.ts answering users.id | null | auth never reads another domain's link table itself
 - extra_reject: extra refusals → caller, before createWithIdentity (read the state with findByIdentity)
 - after_signup: post-registration work → a user_registered milestone, never edit signup/submit.ts
 - screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup
@@ -46,6 +44,8 @@ using:
 - email_change: changing or registering users.email = account requestEmailChange (link to the new address) → confirmEmailChange on the 『続ける』 POST (userService.update: provider login name first, then users.email, old-address notice auth.emailChanged) | users.email changes only there, never through a provider's email change
 - own_password: a user sets or changes their own password only through account setOwnPassword / changeOwnPassword (POST /api/me/password/set|change) | change checks the current password on the server (own hash, or a fresh provider idToken), never a client-only provider password change
 - account_connections: the connected-accounts screen reads GET /api/me/connections and removes through DELETE /api/me/connections/[provider]/[use] | names shown only while connectionsDisplay.showNames | a provider identity from the already_registered guidance joins the logged-in user through POST /api/me/connections/claim-ticket
+- connection_reads: other domains read connections only through auth's public reads (services/server/connections: listNotifyRecipients, readInfos, useKey), passing their lib's provider item | never a copy of identities, keys or infos, never decrypting keys themselves | useKey refreshes through the provider item's refresh and writes back
+- connection_withdraw: on withdrawal the auth userLifecycle item connections removes non-login grants (reason withdrawn), revokes their keys via the outbox and deletes identities left empty (D63 (7)); login grants stay for the rejoin
 - registration_ticket: between a verified email / identity and the form submit = registrationTicket (auth_registration_tickets + httpOnly cookie reg_ticket) | no users row before the submit
 - email_normalize: every compare and store of an email = normalizeEmail (@/utils/normalizeEmail: trim + NFC + lower, Gmail dots / + kept) | the same-email check = duplicates findAccountsByEmail (guidance by the hit user's means)
 - connection_uses: what an external connection is used for = a use item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the domain that owns the concept | a provider × use request is built by one side only (provider uses, or the use's requests) | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only

@@ -115,6 +115,11 @@ export type ConnectionProviderItem = {
   keySlots: readonly string[];
   /** 鍵を提供元の側で取り消す(在らなくても成功する形で)。取り消しの無い提供元は省く */
   revoke?(key: ConnectionKey): Promise<void>;
+  /**
+   * 期限の切れた鍵をリフレッシュトークンで取り直す(同じ枠の新しい鍵を返す。提供元が新しいリフレッシュトークンを返さなければ元の物を残す)。
+   * 取り直せない(リフレッシュトークンが無い・失効)= AuthCredentialRejectedError。取り直しの無い提供元は省く(読み手は期限切れの鍵をそのまま返す)
+   */
+  refresh?(key: ConnectionKey): Promise<ConnectionKey>;
   /** アプリ内ブラウザ(LINE・Instagram などの中のブラウザ)で使えるか(D64 (2)) */
   inAppBrowserUsable: boolean;
   /** 開始: 提供元の認可の URL を作る(送り出すのは呼び手) */
