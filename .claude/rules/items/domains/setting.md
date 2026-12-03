@@ -22,7 +22,7 @@ using:
 - read_memo: the settings DB read is memoized per instance for config readMemoMs (0 = off), cleared by a save in that instance; other instances see old values up to that long | never the cacheComponents APIs (use cache, cacheTag) | to keep the DB idle, list the key in codeValues
 - maintenance_window: the maintenance key's window and level are judged only by utils/maintenanceWindow.ts activeMaintenanceLevel (level inside the window, null outside) | servers read settingService.getActiveMaintenanceLevel; isMaintenanceActive = in the window, any level
 - maintenance_level: level normal (default) | strict = the switch freeze: API writes pass only on routes marked maintenance "always" ("pass" routes and bypassRoles get 503), cron runs only "always" tasks, pages are the same in both levels
-  - level is never in the admin form (no ui part): strict blocks the admin's own save | strict is raised and lowered only by the switch command, codeValues or endAt
+  - level is never in the admin form (no ui part): strict blocks the admin's own save | strict is raised and lowered only by the switch command, codeValues or endAt | a switch that failed leaving strict → the manual unlock task setting:maintenance-unlock (lowers only)
 - public_saved_only: public reads give saved values only | computed values → the owner domain's route and hook
 editing:
 - single_writer: save.ts is the only writer | defaults are never stored
