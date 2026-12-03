@@ -24,9 +24,6 @@ export type HideMyEmailAction = "disabled" | "block" | "challenge";
  */
 export type SameEmailPolicy = "separate" | "guide" | "ask";
 
-/** Firebase の OAuth の入口の進め方: redirect = 提供元のページへ移って戻る(/signup/oauth)/ popup = 小窓で済ませる */
-export type OAuthFlow = "redirect" | "popup";
-
 /** 外部ログインで退会済みの利用者が戻った時: rejoin = 再登録する / refuse = 断る(/login?login_error=withdrawn) */
 export type LoginMethodWithdrawn = "rejoin" | "refuse";
 
@@ -35,12 +32,11 @@ export type ConnectionUseSetting = { enabled: boolean; info?: readonly string[] 
 
 export type AuthConfig = {
   /**
-   * ログインの入口の並び(画面に出す順)。名前 = connectionProviders の項目の名前(項目のファイル名)か Firebase の OAuth の入口
-   * (google | yahoo | facebook | twitter)。設定の揃わない項目・知らない名前は出ない(読み手 services/server/loginEntries.ts)
+   * ログインの入口の並び(画面に出す順)。名前 = connectionProviders の項目の名前(項目のファイル名)。
+   * [] = 使えるログインの組(鍵が揃い connections.<提供元>.login が enabled)の全部を connections の順に。
+   * 名前を並べたらその名前だけをその順に(使えない名前は出ない、項目でない名前は警告。読み手 services/server/loginEntries.ts)
    */
   loginEntries: readonly string[];
-  /** Firebase の OAuth の入口の進め方(Firebase の OAuth の入口と一緒にシート 02 で退役する) */
-  oauthFlow: OAuthFlow;
   signup: {
     /** 認証完了後の遷移先パス */
     afterVerificationPath: string;
@@ -107,7 +103,6 @@ export type AuthConfig = {
 
 const defaults: AuthConfig = {
   loginEntries: [],
-  oauthFlow: "redirect",
   signup: {
     afterVerificationPath: "/signup/register",
     showRegistrationSteps: true,

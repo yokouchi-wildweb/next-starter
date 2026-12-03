@@ -12,7 +12,7 @@
 - 画面の側の提供元(口 auth の点 authClient、`@/lib/authBackend/client`)はフックから `services/client/authClientPort.ts` の `getAuthClientOperations()` だけで呼ぶ(選んだ実装に local の時のアプリのセッションの操作 = 自前のログイン `localLogin`・`logout` を束ねた操作。local のログインの応答は `AuthClientSignIn.app` で戻り、`requiresReactivation` をそこから読む)
   - 載せたフック: `useEmailPasswordLogin`・`useLogout`・`useChangePassword`・`useResetPassword`・`useCheckActionCode`・`useEmailChangeVerification`・`useEmailLinkSignIn`・`useVerificationPhase`
   - 文言の表は提供元の誤りの名前で引く: 口の誤りは元の誤りを `cause` に持つので `providerErrorCode(error)` で読む。画面に出す HttpError は `toAuthHttpError`(cause のサーバーの文言を優先)
-  - 直に呼ぶまま残す所(口の外): 外部ログイン(OAuth: `useThirdPartyLogin`・`hooks/oauth/`・`useOAuthRegistrationForm`・`utils/createOAuthProvider`・`utils/extractOAuthCredential`。提供元の項目 connectionProviders へ移る)、本登録の送信 `hooks/registration/`(メールと外部ログインの登録が共通で、外部ログインの提供元の id を読む。口に提供元の id は足さない)、chatRoom の Firestore 用の Firebase の写し(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)、電話番号の確認(core/phoneVerification、別に載せる)
+  - 直に呼ぶまま残す所(口の外): 外部ログインの本登録のフォーム(`useOAuthRegistrationForm`、02-6 の登録の流れで作り直す)、本登録の送信 `hooks/registration/`(メールと外部ログインの登録が共通で、外部ログインの提供元の id を読む。口に提供元の id は足さない)、chatRoom の Firestore 用の Firebase の写し(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)、電話番号の確認(core/phoneVerification、別に載せる)
   - local の store = users の `providerType local` の行。読み書きは user の公開の `userService.localCredentials` だけ(呼び手の TX を受け、ハッシュをそのまま書く)。名前・状態は書かない。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)
   - 口の誤りは各サービスが今までの DomainError(同じ文言・状態コード)に写す。未設定(`BackendNotConfiguredError` の子)は写さず素通し(`rethrowIfNotConfigured`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
@@ -25,7 +25,7 @@
 - `provider_type` は Firebase Auth の `providerId` をそのまま使う(`google.com` / `yahoo.com` 等。クライアント / サーバー間で追加の対応表が要らない)。値の一覧は `user/constants/provider.ts`(`USER_PROVIDER_TYPES`)
   - `email`: Firebase Email Link 登録。`provider_uid` = Firebase UID
   - `local`: 管理画面で作るアカウント(管理者)。Firebase に依存せず、アプリでハッシュ化した `local_password` で認証
-  - サードパーティ(Google / Yahoo! / Facebook / X(twitter.com) 等): Firebase の OAuth(`signInWithRedirect`、`oauthFlow: "popup"` なら `signInWithPopup`)。出すかと順は `authConfig.loginEntries`(Usage「ログインの入口」)。Firebase の OAuth の入口はシート 02 で退役する
+  - 外部の提供元(LINE・Google・X): 提供元の項目(lib authBackend の connectionProviders)の入口 `/api/auth/connections/<提供元>/start` から画面を移して入る(身元は `auth_identities`、Usage「外部の提供元のつながり」)。出すかと順は `authConfig.loginEntries`(Usage「ログインの入口」)
 - 管理者と一般ユーザーは単一の `users` テーブル。区別は `role`(ロールカテゴリ admin / user)で、`provider_type` とは独立
 - スキーマの分担: user ドメインがユーザー属性のスキーマを持ち、auth はそれを拡張して認証文脈の検証(パスワード確認・認証情報の整合性など)を加える(`entities/schema.ts`)
 - LINE / X の `/api/auth/line/*`・`/api/auth/x/*` はログイン済みユーザーへの外部アカウント連携(`userLineProfile` / `userXProfile` に紐付け)で、ログイン手段・アカウント作成ではない([lib/line](../../../lib/line/README.md) / [lib/x](../../../lib/x/README.md))
@@ -37,7 +37,7 @@
 メール / サードパーティとも仮登録 API に統一し、`(provider_type, provider_uid)` で UPSERT して `status=pending` を作ってから本登録で `active` にする。
 
 1. `/signup` — メール入力(またはプロバイダ選択)。メールは `POST /api/auth/send-email-link` で Firebase のサインインリンクを送り、`/signup/email-sent` で送信完了を案内。continueUrl は `/signup/verify`
-2. `/signup/verify`(メール)/ `/signup/oauth`(サードパーティ)— Firebase でサインインし、ID トークンを `POST /api/auth/pre-register` へ
+2. `/signup/verify`(メール)— Firebase でサインインし、ID トークンを `POST /api/auth/pre-register` へ(外部の提供元の新規は提供元の入口の流れ、02-6 で登録の流れにまとめる)
 3. 仮登録(`services/server/preRegistration.ts`)— ID トークンを検証し、本登録済み(`USER_REGISTERED_STATUSES`)なら 409。未登録 / pending / withdrawn(再入会)なら pending で作成・更新(実体は user ドメインの `preRegisterFromAuth`)
 4. `/signup/register` — 本登録フォーム。`POST /api/auth/register`(`services/server/registration.ts`)で `active` 化(user ドメインの `registerFromAuth` → `activate`)し、セッション Cookie を発行
 5. `/signup/complete`
@@ -126,17 +126,15 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 
 ### ログインの入口(loginEntries・listLoginEntries)
 
-ログイン・サインアップの画面に出す外部ログインの入口は設定の並びで決まる(`authConfig.loginEntries`、既定 `[]` = 出さない)。
+ログイン・サインアップの画面に出す外部ログインの入口は、今使えるログインの組(提供元 × 用途 login: 提供元の鍵が揃い、設定 `connections.<提供元>.login` が enabled で、用途 login の項目が開いている)から作る。
 
-- 名前 = connectionProviders の項目の名前(項目のファイル名、例 `line`)か Firebase の OAuth の入口(`google`・`yahoo`・`facebook`・`twitter`)。同じ名前なら項目が勝つ(Firebase の OAuth の入口が退役しても同じ名前で Google の項目へ移れる)
-- 読み手 `listLoginEntries(registry, { redirectTo? })`(`services/server/loginEntries.ts`、loader が `@/wiring/authBackend` の `connectionProviderRegistry` を渡す)→ 並びの順の `LoginEntry[]`
-  - 項目: `{ name, label(項目の label), kind: "method", href: /api/auth/connections/<名前>/start?use=login&redirect_after=… }`
-  - Firebase: `{ name, label(ブランド名 Google・Yahoo! JAPAN・Facebook・X), kind: "firebase", href: /signup/oauth?provider=…&returnTo=…, providerType }`
-  - 設定の揃わない項目は黙って出さない(秘密が無い = 切、同じ名前の Firebase の入口にも落とさない)。項目でも Firebase の名前でもない名前は出さず、プロセスで 1 度だけ `console.warn`(打ち間違い)
+- 並び `authConfig.loginEntries`: `[]`(既定)= 使える組の全部を設定 `connections` の順に / 提供元の項目の名前(項目のファイル名、例 `line`)を並べたら、その名前だけをその順に
+- 読み手 `listLoginEntries(registry, { redirectTo? })`(`services/server/loginEntries.ts`、loader が `@/wiring/authBackend` の `connectionProviderRegistry` を渡す)→ `LoginEntry[]` = `{ name, label(項目の label), href: /api/auth/connections/<名前>/start?use=login&redirect_after=…, inAppBrowserUsable }`
+  - 使える組でない名前(鍵が無い・設定で閉じた)は黙って出さない。項目でない名前は出さず、プロセスで 1 度だけ `console.warn`(打ち間違い)
   - 「〜でログインする」の文は画面が組み立てる(label はブランド名だけ)
-- Firebase の入口の進め方 `authConfig.oauthFlow`: `redirect`(既定。画面は href へ移り、戻りは `/signup/oauth` の `useOAuthSignupFlow`)/ `popup`(画面はボタンで小窓。部品 `LoginEntries` は公開 hook `useLoginEntryActions` を呼び、その中が `useFirebaseOAuthLogin().loginWithPopup(providerType)` と遷移の守りを持つ。API.md「OAuth の登録・ログイン」)。Firebase の OAuth の入口と一緒にシート 02 で退役する
+- 入り方は画面を移す方式だけ(開始の route → 提供元 → callback、D64 (1))
 - アプリ内ブラウザ(D64): 案内の部品 `InAppBrowserGuide`・hook `useInAppBrowser`・帯の項目 `plugs/rootMounts/inAppBrowserBanner`・設定 `inAppBrowser`(帯の入切 既定 false と文言)→ `API.md`「公開 hook」、見分けは lib `inAppBrowser`
-- fork の移行(旧 `thirdPartyProviders`・Extra の `oauthFlow`): `.notices/20261130-133000-fork-entry.login-entries.mjs`(区切り fork-entry の notice が名指す)
+- fork の移行(旧 `thirdPartyProviders` → 後継の提供元の項目の名前): `.notices/20261130-133000-fork-entry.login-entries.mjs`(区切り fork-entry の notice が名指す)
 
 ### 新しい認証手段(身元の確認 → createWithIdentity → bindVerifiedIdentity → establishSession)
 
@@ -183,7 +181,7 @@ return response;
 - パスワード再設定メール: `useForgotPassword` → `services/client/forgotPassword.ts`(`sendPasswordResetEmail`)→ `POST /api/auth/forgot-password`
 - 管理者による利用者のパスワード設定: `useSetAccountPassword` → `services/client/setAccountPassword.ts` → `POST /api/admin/user/[userId]/password`(サーバーは `services/server/setAccountPassword.ts`: 保存先の振り分けとセッション失効)。user の更新(`update`)はパスワードを受けない
 - 管理者が見る利用者の資格の要約: `useAdminCredentialSummary(userId)` → `services/client/adminCredentialSummary.ts` → `GET /api/admin/user/[userId]/credentials`(管理のユーザー管理モーダルの認証のタブがパスワードの欄を `hasPassword` で出し分ける)
-- 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(connectionProviderRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じ。既定の設定 `loginEntries: []` では何も出ない)。Firebase の入口は `oauthFlow` が redirect なら `/signup/oauth`、popup なら小窓で済ませる。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
+- 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(connectionProviderRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じ。使える組が無ければ何も出ない)。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
 - 管理者ログイン: `AdminLogin` + `useAdminLogin` → `POST /api/auth/local/login`(`ownPasswordRoleCategories` の区分のみ、既定 admin、失敗は `loginAudit` で記録・ロックアウト判定)
 - 登録まわりの失敗の記録: メールリンク・先行登録リンク・本登録・パスワード再設定の失敗は `signupAudit.recordSignupFailure` が理由つきで audit_logs に残す(`auth.signup.failed` / `auth.password_reset.failed`、流れと理由 = `constants/signupFailure.ts`、`loginAudit` と同じ形・個人情報の方針・保持 90 日・bestEffort)。黙った止め(使い捨てメール・Hide My Email)も記録し、利用者への答えは変えない
 - 画面を作り替える fork は同じルートの `_components/` の Screen で公開 hook を呼び、返る `form` を `AppForm` + 任意の markup(`FieldRenderer` 等)で描く(hook の契約は `API.md`)
@@ -214,7 +212,7 @@ return response;
 
 ## Extension
 
-- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `loginEntries`(ログインの入口の並び、既定 `[]`。Usage「ログインの入口」)・`oauthFlow`(Firebase の OAuth の入口の進め方 `redirect` | `popup`、既定 `redirect`。シート 02 で退役)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`ownPasswordRoleCategories`(自前のパスワードで入れるロールの区分、既定 `["admin"]` = 管理者だけ)・`sameEmailPolicy`(外部ログインの身元を別の利用者が持っていた時: `separate` | `guide` | `ask`、既定 `guide`。`ask` は今は `guide` と同じで、同じメールの扱いの画面ができた時に同じ値を読む)・`loginMethodWithdrawn`(外部ログインで退会済みの利用者が戻った時: `rejoin` | `refuse`、既定 `rejoin`)・`loginMethodDisplayNames`(外部ログインで作った利用者の表示名、鍵 = 方法の名前、既定 `{}`)・`connections`(外部の提供元 × 用途の入切と求める情報 `{ [提供元]: { [用途]: { enabled, info? } } }`、書いていない組は閉。既定 line の login・notify と google の login と x の api が開、x の login は閉。鍵の揃わない提供元は項目の isConfigured が隠す。鍵・秘密は env)・`rateLimitWarning`(重複登録の警告の文言)
+- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `loginEntries`(ログインの入口の並び = 提供元の項目の名前、既定 `[]` = 使える組の全部。Usage「ログインの入口」)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`ownPasswordRoleCategories`(自前のパスワードで入れるロールの区分、既定 `["admin"]` = 管理者だけ)・`sameEmailPolicy`(外部ログインの身元を別の利用者が持っていた時: `separate` | `guide` | `ask`、既定 `guide`。`ask` は今は `guide` と同じで、同じメールの扱いの画面ができた時に同じ値を読む)・`loginMethodWithdrawn`(外部ログインで退会済みの利用者が戻った時: `rejoin` | `refuse`、既定 `rejoin`)・`loginMethodDisplayNames`(外部ログインで作った利用者の表示名、鍵 = 方法の名前、既定 `{}`)・`connections`(外部の提供元 × 用途の入切と求める情報 `{ [提供元]: { [用途]: { enabled, info? } } }`、書いていない組は閉。既定 line の login・notify と google の login と x の api が開、x の login は閉。鍵の揃わない提供元は項目の isConfigured が隠す。鍵・秘密は env)・`rateLimitWarning`(重複登録の警告の文言)
 - ほかの置き場: サインアップの入切 = 門番の規則 `signup`・mode = `user/config.ts` の `signupMode`・セッション Cookie = `lib/jwt`・メールチェック = `lib/spamGuard`
 - メールの見た目を替える fork はレイアウトの描き方の `.replace`、文言は上書きの `values`
 - 登録の後の処理は milestone の定義(`user_registered`)を置く(Usage「登録フロー」)

@@ -44,7 +44,6 @@ edit src/app/(user)/(auth)/restricted/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup-closed/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/complete/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/email-sent/page.tsx  # 画面の 1 行スイッチ
-edit src/app/(user)/(auth)/signup/oauth/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/register/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/signup/verify/page.tsx  # 画面の 1 行スイッチ

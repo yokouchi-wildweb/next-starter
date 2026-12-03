@@ -4,10 +4,11 @@
 // 使い方(fork のリポのルートで): node .notices/20261130-133000-fork-entry.login-entries.mjs [--apply]
 //   既定は dry-run(書き換えの後の形と止めた理由を出すだけ)。--apply で書く。何度走らせても同じ結果
 // 書き換え:
-// - thirdPartyProviders: { google: true, … } → loginEntries: [true の名前を google, yahoo, facebook, twitter の順で]
-//   (true が 1 つも無ければ鍵ごと消す = 上流の既定 [] と同じ)。loginEntries が既にあれば thirdPartyProviders を消すだけ。
-//   ここで書く Firebase の OAuth の入口の名前は、計画書 02 の区切り connections で提供元の項目に置き換わる
-// - oauthFlow を消す: export type Extra の oauthFlow の行と、値の oauthFlow の鍵(小窓の方式も区切り connections で退役。それまでは既定の redirect)。
+// - thirdPartyProviders: { google: true, … } → loginEntries: [true の名前の後継の提供元の項目の名前を google, x の順で]
+//   (Firebase の OAuth の入口は退役した: google → 項目 google、twitter → 項目 x。yahoo・facebook は後継の項目が無い(D93)ので落とし、
+//   落とした名前を出す)。書く名前が 1 つも無ければ鍵ごと消す(上流の既定 [] = 使えるログインの組の全部)。
+//   loginEntries が既にあれば thirdPartyProviders を消すだけ
+// - oauthFlow を消す: export type Extra の oauthFlow の行と、値の oauthFlow の鍵(小窓の方式は退役、画面を移す方式だけ、D64 (1))。
 //   Extra が空になれば Record<never, never>
 // 止める(ファイルを書き換えずに理由を出す。手で直す): export default がオブジェクトの字面でない / spread があって thirdPartyProviders・oauthFlow を読めない /
 //   thirdPartyProviders の値がオブジェクトの字面でない・中の値が true / false の字面でない / Extra が型の字面でない(交差など)で oauthFlow を含みうる
@@ -22,8 +23,13 @@ import ts from "typescript";
 
 export const TARGET = "src/config/domains/auth.config.ts";
 
-/** thirdPartyProviders の鍵の並び(loginEntries に書く順) */
-const PROVIDER_ORDER = ["google", "yahoo", "facebook", "twitter"];
+/** thirdPartyProviders の鍵 → 後継の提供元の項目の名前(loginEntries に書く順)。null = 後継の項目が無い(落とす、D93) */
+const SUCCESSORS = [
+  ["google", "google"],
+  ["twitter", "x"],
+  ["yahoo", null],
+  ["facebook", null],
+];
 
 const nameOf = (node) => (node && (ts.isIdentifier(node) || ts.isStringLiteral(node)) ? node.text : null);
 
@@ -81,7 +87,7 @@ export function transformSource(text) {
       }
       if (flow) {
         edits.push({ ...removalSpan(text, flow, source), replacement: "" });
-        done.push("oauthFlow を消した(区切り connections で退役。それまでは既定の redirect)");
+        done.push("oauthFlow を消した(小窓の方式は退役、D64 (1))");
       }
       if (third) {
         const hasLoginEntries = Boolean(propNamed("loginEntries"));
@@ -104,14 +110,18 @@ export function transformSource(text) {
           stops.push("thirdPartyProviders の中に true / false の字面でない値か spread がある(手で loginEntries へ移す)");
           continue;
         }
-        const names = PROVIDER_ORDER.filter((key) => enabled.has(key));
+        const names = SUCCESSORS.filter(([key, successor]) => successor && enabled.has(key)).map(([, successor]) => successor);
+        const dropped = SUCCESSORS.filter(([key, successor]) => !successor && enabled.has(key)).map(([key]) => key);
+        if (dropped.length > 0) {
+          done.push(`thirdPartyProviders の ${dropped.join("・")} は後継の提供元の項目が無いので落とした(Firebase の OAuth の入口は退役、D93)`);
+        }
         if (hasLoginEntries || names.length === 0) {
           edits.push({ ...removalSpan(text, third, source), replacement: "" });
-          done.push(hasLoginEntries ? "thirdPartyProviders を消した(loginEntries が既にある)" : "thirdPartyProviders を消した(有効な提供元なし = 既定の [])");
+          done.push(hasLoginEntries ? "thirdPartyProviders を消した(loginEntries が既にある)" : "thirdPartyProviders を消した(書く後継の項目なし = 既定の [])");
         } else {
           const replacement = `loginEntries: [${names.map((n) => JSON.stringify(n)).join(", ")}]`;
           edits.push({ start: third.getStart(source), end: third.getEnd(), replacement });
-          done.push(`thirdPartyProviders → ${replacement}(区切り connections で提供元の項目に置き換わる)`);
+          done.push(`thirdPartyProviders → ${replacement}(後継の提供元の項目。鍵・秘密は env)`);
         }
       }
     }
@@ -120,7 +130,7 @@ export function transformSource(text) {
     if (ts.isTypeAliasDeclaration(statement) && statement.name.text === "Extra") {
       const type = statement.type;
       if (!ts.isTypeLiteralNode(type)) {
-        if (/oauthFlow/.test(type.getText(source))) stops.push("Extra が型の字面でない(交差など)。oauthFlow を手で消す(区切り connections で退役)");
+        if (/oauthFlow/.test(type.getText(source))) stops.push("Extra が型の字面でない(交差など)。oauthFlow を手で消す(退役、D64 (1))");
         continue;
       }
       const member = type.members.find((m) => nameOf(m.name) === "oauthFlow");
@@ -130,7 +140,7 @@ export function transformSource(text) {
       } else {
         edits.push({ ...removalSpan(text, member, source), replacement: "" });
       }
-      done.push("Extra の oauthFlow を消した(区切り connections で退役)");
+      done.push("Extra の oauthFlow を消した(退役、D64 (1))");
     }
   }
 

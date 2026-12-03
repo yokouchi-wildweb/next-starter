@@ -14,7 +14,8 @@ rules:
 using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
   - users.provider_type / provider_uid: still written by today's creators until 02-6 (D29), never read on the login path
-- connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (routes GET /api/auth/connections/[provider]/start, /callback + services/server/connections are auth's) | never a fork route for it
+- connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (routes GET /api/auth/connections/[provider]/start, /callback + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only, D64)
+  - login screen entries = listLoginEntries (the live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in an in-app browser, InAppBrowserGuide over the providers whose inAppBrowserUsable is false (lib inAppBrowser)
   - login needs a login grant on the identity (none → no session, no_login_grant) | an added use = that provider auth itself, no re-auth (D112) | the last login means is never removed | keys are revoked only via the outbox (auth.revokeProviderKey)
 - identity_work: work when an identity gets or loses a use = that use item's granted / removed (connectionUses, same TX) | provider-side events = a connectionEvents item | no identity milestone point
 - new_sign_in: verify identity → createWithIdentity({ identity: { issuer, subject } }) (writes the identity + login grant in its TX) → bindVerifiedIdentity → establishSession (identity entry: services/server/identity), never copy their status / signing / cookie code | audit = their user.registered / user.rejoined
@@ -23,7 +24,7 @@ using:
 - external_id_owner: who already holds an external id (issuer + subject) = an item <domain>/plugs/externalIdOwners/<name>.ts answering users.id | null | auth never reads another domain's link table itself
 - extra_reject: extra refusals → caller, before createWithIdentity (read the state with findByIdentity)
 - after_signup: post-registration work → a user_registered milestone, never edit registration.ts
-- screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup, oauth/transition
+- screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup
 - ui_session: UI shows the user from useAuthSession only
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
 - credential_ops: a credential write to the provider (create account, password, login-name email / phone) = credentialOps (services/server/credentials) in 3 stages: intent → provider outside any TX → the caller's main TX settles the intent | never getAuthOperations().createAccount / updateAccount from a writer

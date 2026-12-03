@@ -1,50 +1,41 @@
 // src/domains/core/auth/components/LoginEntries/index.tsx
 // ログインの入口の一覧の部品(外部のログインの手段)。入口はサーバーの読み手 listLoginEntries が loader で作り、props で受ける。
-// - 入口の項目(kind method): 開始の route(/api/auth/connections/<名前>/start?use=login)へ移るリンク
-// - Firebase の OAuth の入口(kind firebase): 設定 oauthFlow が redirect なら /signup/oauth へ移る(今の流れ)、popup なら小窓で済ませて
-//   本登録へ(遷移ガード経由)/ ログインした = ページの読み直しで戻り先(休会中は復帰画面)。押した時の流れは hook useLoginEntryActions。
-//   Firebase の入口はシート 02 で退役する
-// 入口が無ければ何も描かない(既定の設定 loginEntries [] = 今と同じ見た目)
+// - 入口 = 開始の route(/api/auth/connections/<提供元>/start?use=login)へ移るリンク(画面を移す方式だけ、D64 (1))
+// - アプリ内ブラウザで使えない入口がある時は、上に案内と『外のブラウザで開く』(InAppBrowserGuide、D64 (3))。ボタンは押せるまま
+// 入口が無ければ何も描かない
 
 "use client";
 
-import { FaGoogle, FaYahoo, FaFacebook, FaXTwitter } from "react-icons/fa6";
 import { LogInIcon } from "lucide-react";
+import { FaGoogle, FaLine, FaXTwitter } from "react-icons/fa6";
 
 import { Button } from "@/components/Button/Button";
 import { Block } from "@/components/Layout/Block";
 import { Flex } from "@/components/Layout/Flex";
 import { Stack } from "@/components/Layout/Stack";
-import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
-import type { FirebaseLoginEntry } from "@/domains/core/auth/constants/loginEntries";
-import { useLoginEntryActions } from "@/domains/core/auth/hooks/oauth/useLoginEntryActions";
+import { InAppBrowserGuide } from "@/domains/core/auth/components/InAppBrowserGuide";
 import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
 
 export type LoginEntriesProps = {
   /** 画面に出す入口(loader が listLoginEntries で作る。並びはそのまま) */
   entries: readonly LoginEntry[];
-  /** 登録済みの利用者が小窓でログインした後の戻り先(既定 "/")。リンクの戻り先は entries の href に載っている */
-  redirectTo?: string;
 };
 
 type EntryLook = { icon: React.ComponentType<{ className?: string }>; iconColor: string };
 
-/** Firebase の OAuth の入口のアイコンとブランド色 */
-const FIREBASE_LOOKS: Record<FirebaseLoginEntry, EntryLook> = {
+/** 上流の提供元の項目のアイコンとブランド色(知らない項目は仮のアイコン。項目ごとの見た目は Designer が決める) */
+const PROVIDER_LOOKS: Readonly<Record<string, EntryLook>> = {
   // eslint-disable-next-line style-tokens/no-raw-palette -- 外部サービスのブランド色(テーマに追従させない)
+  line: { icon: FaLine, iconColor: "text-[#06C755]" },
+  // eslint-disable-next-line style-tokens/no-raw-palette -- 外部サービスのブランド色
   google: { icon: FaGoogle, iconColor: "text-[#4285F4]" },
-  // eslint-disable-next-line style-tokens/no-raw-palette -- 外部サービスのブランド色
-  yahoo: { icon: FaYahoo, iconColor: "text-[#FF0033]" },
-  // eslint-disable-next-line style-tokens/no-raw-palette -- 外部サービスのブランド色
-  facebook: { icon: FaFacebook, iconColor: "text-[#1877F2]" },
-  twitter: { icon: FaXTwitter, iconColor: "text-foreground" },
+  x: { icon: FaXTwitter, iconColor: "text-foreground" },
 };
 
-/** 入口の項目(OIDC 等)の仮のアイコン(項目ごとの見た目は Designer が決める) */
-const METHOD_LOOK: EntryLook = { icon: LogInIcon, iconColor: "text-foreground" };
+const FALLBACK_LOOK: EntryLook = { icon: LogInIcon, iconColor: "text-foreground" };
 
-const lookOf = (entry: LoginEntry): EntryLook => (entry.kind === "firebase" ? FIREBASE_LOOKS[entry.name] : METHOD_LOOK);
+const lookOf = (entry: LoginEntry): EntryLook => PROVIDER_LOOKS[entry.name] ?? FALLBACK_LOOK;
 
 function EntryContent({ entry }: { entry: LoginEntry }) {
   const { icon: Icon, iconColor } = lookOf(entry);
@@ -60,10 +51,7 @@ function EntryContent({ entry }: { entry: LoginEntry }) {
 
 const BUTTON_CLASS = "group w-full justify-center border-muted-foreground/50";
 
-export function LoginEntries({ entries, redirectTo }: LoginEntriesProps) {
-  // 押した時の流れ(小窓・遷移の守り)は公開 hook に置く。部品は描くだけ
-  const { openFirebaseEntry, pending, errorMessage } = useLoginEntryActions({ redirectTo });
-
+export function LoginEntries({ entries }: LoginEntriesProps) {
   if (entries.length === 0) {
     return null;
   }
@@ -76,33 +64,16 @@ export function LoginEntries({ entries, redirectTo }: LoginEntriesProps) {
         <Block className="flex-1 border-t border-muted-foreground" />
       </Flex>
       <Stack gap="sm">
-        {entries.map((entry) =>
-          entry.kind === "method" ? (
-            // 開始の route はサーバーが提供元へ移す: 画面の遷移でなく普通のリンクで移る(先読みしない)
-            <Button key={entry.name} variant="outline" className={BUTTON_CLASS} asChild>
-              {/* eslint-disable-next-line raw-elements/no-raw-element -- 開始の route は副作用のある GET(state の cookie を書き提供元へ移す)で、文書の遷移として 1 回だけ走らせる。Navigation/Link(next/link)は prefetch={false} でも hover で先読みし、押すと RSC の取得で移るので合わない */}
-              <a href={entry.href}>
-                <EntryContent entry={entry} />
-              </a>
-            </Button>
-          ) : (
-            <Button
-              key={entry.name}
-              type="button"
-              variant="outline"
-              className={BUTTON_CLASS}
-              disabled={pending}
-              onClick={() => openFirebaseEntry(entry)}
-            >
+        <InAppBrowserGuide providers={entries} />
+        {entries.map((entry) => (
+          // 開始の route はサーバーが提供元へ移す: 画面の遷移でなく普通のリンクで移る(先読みしない)
+          <Button key={entry.name} variant="outline" className={BUTTON_CLASS} asChild>
+            {/* eslint-disable-next-line raw-elements/no-raw-element -- 開始の route は副作用のある GET(state の cookie を書き提供元へ移す)で、文書の遷移として 1 回だけ走らせる。Navigation/Link(next/link)は prefetch={false} でも hover で先読みし、押すと RSC の取得で移るので合わない */}
+            <a href={entry.href}>
               <EntryContent entry={entry} />
-            </Button>
-          ),
-        )}
-        {errorMessage && (
-          <Para tone="destructive" size="sm" align="center" className="my-0">
-            {errorMessage}
-          </Para>
-        )}
+            </a>
+          </Button>
+        ))}
       </Stack>
     </Block>
   );
