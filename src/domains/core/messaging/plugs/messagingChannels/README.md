@@ -31,8 +31,8 @@
 
 ### line（line/）
 
-- 既定は**切**（`config.ts` の `channels.line.enabled`。開ける fork は `src/config/domains/messaging.config.ts` に `channels: { line: { enabled: true } }`、LINE の Messaging API の env と機能 `userLineProfile` も開ける）
-- 宛先 = `user_line_profiles.line_user_id`（機能 `userLineProfile` が閉なら宛先なし）。好みのページの連携の入口 `connectHref`
+- 既定は**切**（`config.ts` の `channels.line.enabled`。開ける fork は `src/config/domains/messaging.config.ts` に `channels: { line: { enabled: true } }`、LINE の Messaging API の env、LINE の提供元の項目の設定(lib line)と設定 `connections` の `line.notify` も要る）
+- 宛先 = 通知の許可(用途 `notify`、`plugs/connectionUses/notify.ts`)が生きている LINE の身元の subject(auth の公開の読み口 `listNotifyRecipients` に lib line の `lineConnectionProvider` を渡す)。友だちでないと分かっている宛先(許可の提供元の状態 `friend: false`)は外し、分からない宛先は送る(届かなければ連絡の停止に記録)。友だちの状態の種は用途の項目の `granted`(つなぐ時に LINE が返した状態)、後の変化は auth の `lineFriendStatus`(webhook)。好みのページのつなぐ入口 `connectHref` = `/api/auth/connections/line/start?use=notify&redirect_after=<好みのページ>`
 - `lib/line` の push（テキスト）に `X-Line-Retry-Key`（`lineRetryKey(冪等の鍵)`、宛先ごとに違い送り直しで同じ。受付済みの 409 = 成功）。`LineApiError` の `retryable` で分ける（429・5xx・応答なし → transient / ほかの 4xx → permanent / それ以外の例外 → unknown）。LINE が鍵を覚えるのは 24 時間で、`transientRetry` はその内に収まる
 
 ## Verification

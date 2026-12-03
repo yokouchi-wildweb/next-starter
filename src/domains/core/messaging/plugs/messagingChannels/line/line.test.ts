@@ -1,6 +1,6 @@
 // LINE の送信チャンネルの項目の検査(push は偽物)
 // - 既定は切(messaging の config の値 = enabled false)
-// - 宛先は LINE の連携の line_user_id、本文はテキスト
+// - 宛先は通知の許可が生きている LINE の身元の subject(友だちでないと分かっている宛先は外し、分からない宛先は送る)、本文はテキスト
 // - lib/line の LineApiError の retryable → transient(429・5xx・応答なし)/ 他 → permanent / LineApiError でない例外 → unknown
 // - push に X-Line-Retry-Key の鍵 = lineRetryKey(冪等の鍵)を渡す(宛先ごとに違い、送り直しで同じ)
 // 実行: pnpm test src/domains/core/messaging/plugs/messagingChannels/line
@@ -15,7 +15,7 @@ import { classifyLineError, createLineChannel } from "./createLineChannel";
 test("既定は切(持ち主の既定値の channels.line.enabled = false)", () => {
   // 上流の既定は持ち主の既定値で見る(fork は messaging.config.ts で LINE を開けてよい)
   assert.equal(messagingConfigDef.defaults.channels.line.enabled, false);
-  const channel = createLineChannel({ enabled: false, findLineUserIds: async () => [], push: async () => ({}) });
+  const channel = createLineChannel({ enabled: false, findRecipients: async () => [], push: async () => ({}) });
   assert.equal(channel.enabled, false);
   assert.equal(channel.key, "line");
 });
@@ -24,7 +24,7 @@ test("宛先へテキストを push し、誤りを分類する", async () => {
   const pushed: [string, string][] = [];
   const channel = createLineChannel({
     enabled: true,
-    findLineUserIds: async (ids) => ids.map((userId) => ({ userId, address: `L-${userId}` })),
+    findRecipients: async (ids) => ids.map((userId) => ({ userId, address: `L-${userId}`, friend: true })),
     push: async (to, text) => {
       if (to === "L-429") throw new LineApiError({ status: 429, body: "rate" });
       if (to === "L-400") throw new LineApiError({ status: 400, body: "bad" });
@@ -47,7 +47,7 @@ test("push に再試行の鍵 = lineRetryKey(冪等の鍵) を渡す(宛先ご�
   const keys: [string, string][] = [];
   const channel = createLineChannel({
     enabled: true,
-    findLineUserIds: async () => [],
+    findRecipients: async () => [],
     push: async (to, _text, options) => {
       keys.push([to, options.retryKey]);
       return {};
@@ -73,4 +73,20 @@ test("push に再試行の鍵 = lineRetryKey(冪等の鍵) を渡す(宛先ご�
 test("分類: 5xx は transient、LineApiError でない例外は unknown", () => {
   assert.deepEqual(classifyLineError(new LineApiError({ status: 503, body: "x" })), { kind: "transient", reason: "http_503" });
   assert.deepEqual(classifyLineError(new Error("LINE Messaging API エラー: 503 x")), { kind: "unknown", reason: "send_threw" });
+});
+
+test("宛先: 友だちでないと分かっている(friend false)宛先は外し、分からない(null)宛先は送る", async () => {
+  const channel = createLineChannel({
+    enabled: true,
+    findRecipients: async () => [
+      { userId: "u1", address: "L-1", friend: true },
+      { userId: "u2", address: "L-2", friend: false },
+      { userId: "u3", address: "L-3", friend: null },
+    ],
+    push: async () => ({}),
+  });
+  assert.deepEqual(await channel.resolveAddresses!(["u1", "u2", "u3"]), [
+    { userId: "u1", address: "L-1" },
+    { userId: "u3", address: "L-3" },
+  ]);
 });

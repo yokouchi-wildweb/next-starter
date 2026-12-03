@@ -2,6 +2,7 @@
   "plural": "user_x_profiles",
   "dbEngine": "Neon",
   "generate": false,
+  "registered": false,
   "useCreatedAt": true,
   "useUpdatedAt": true,
   "idType": "uuid",

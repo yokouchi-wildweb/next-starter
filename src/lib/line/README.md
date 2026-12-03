@@ -3,20 +3,21 @@
 ## Overview
 
 - 既存アカウントに LINE userId を紐付け、Push通知・Bot応答・LIFF などの LINE 機能をサービスに統合するための基盤ライブラリ
-- 連携(下の図): ログイン中の利用者に LINE userId を紐付けて `user_line_profiles` に保存する。ログインそのものは変えない
-- LINE でログインする道・通知の用途でつなぐ道は別の物: lib authBackend の増設点 `connectionProviders` の項目 `line`(`plugs/connectionProviders/line.ts`、Usage「LINE の提供元の項目」)。流れ・利用者・セッションはドメイン認証
+- LINE でログインする道・通知の用途でつなぐ道(連携)はどちらも auth のつながりの流れ 1 本: lib authBackend の増設点 `connectionProviders` の項目 `line`(`plugs/connectionProviders/line.ts`、入口 `lineConnectionProvider`、Usage「LINE の提供元の項目」)× 用途 `login` / `notify`。流れ・身元・許可・セッションはドメイン認証
+- LINE の userId は auth の身元の行(`auth_identities` の issuer + subject)だけが持つ。ほかのドメインは auth の公開の読み口で読む(通知の宛先 = `listNotifyRecipients`)
+- `user_line_profiles` は 02-10 で消えるまで宣言だけ(`src/domains/core/userLineProfile/README.md`)
 - 使う時・直す時の決まりは札 .claude/rules/items/lib/line.md にある。この README は使い方と仕組み
 
 ```
 ユーザー（ログイン済み）
-  ↓ 「LINE連携する」ボタン
-GET /api/auth/line/login?redirect_after=/mypage
+  ↓ 「LINE で通知を受け取る」リンク
+GET /api/auth/connections/line/start?use=notify&redirect_after=/mypage
   ↓ リダイレクト
-LINE 認証画面（プロフィール許可 + 友だち追加）
+LINE 認証画面（プロフィール許可 + 友だち追加の bot_prompt）
   ↓ ユーザーが許可
-GET /api/auth/line/callback?code=xxx&state=yyy
-  ↓ nonce検証(CSRF) → code→token交換 → id_token署名検証(LINE Verify API) → user_line_profiles に保存
-リダイレクト → /mypage?line_linked=true
+GET /api/auth/connections/line/callback?code=xxx&state=yyy
+  ↓ state 照合 → code→token 交換 → ID トークン検証(JWKS) → 友だちの状態を読む → auth が身元・許可 notify を保存
+リダイレクト → /mypage(失敗は ?connection_error=<code>)
 ```
 
 ## Usage
@@ -28,7 +29,7 @@ GET /api/auth/line/callback?code=xxx&state=yyy
    - **LINE Login チャネル** — OAuth + LIFF アプリ登録用
    - **Messaging API チャネル** — Push通知・Webhook・リッチメニュー用
 3. Console 上で2つのチャネルをリンク設定（`bot_prompt` 機能に必要）
-4. LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/line/callback` を登録
+4. LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/connections/line/callback` を登録(ログイン・通知の用途とも。旧の `/api/auth/line/callback` は無いので外してよい)
 5. Messaging API チャネルの「Webhook URL」に `https://<your-domain>/api/webhook/line` を登録(auth の汎用の受け口 `/api/webhook/[provider]` の line。`LINE_MESSAGING_CHANNEL_SECRET` と `LINE_PROVIDER_ID` が揃わないと 404)
 
 ### 環境変数
@@ -51,102 +52,59 @@ LIFF_ID=your_liff_id
 
 ### LINE の提供元の項目(connectionProviders の項目 line)
 
-LINE のアカウントでサインイン・サインアップする道(連携ではない)。項目は提供元と話して身元を返すだけで、身元の結び付け・利用者の作成・セッションはドメイン認証の流れ(`src/domains/core/auth/README.md` Usage「外部ログイン」)。
+LINE のアカウントでサインイン・サインアップする道(用途 login)と、ログイン中の利用者に LINE の通知をつなぐ道(用途 notify)。項目は提供元と話して身元を返すだけで、身元の結び付け・許可・利用者の作成・セッションはドメイン認証の流れ(`src/domains/core/auth/README.md` Usage「外部の提供元のつながり」)。
 
-- ルート: `GET /api/auth/connections/line/start?use=login&redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/connections/line/callback`
-- LINE Developers Console: LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/connections/line/callback` を足す(連携の `/api/auth/line/callback` と並べてよい)。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
+- ルート: `GET /api/auth/connections/line/start?use=<login | notify>&redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/connections/line/callback`
+- LINE Developers Console: LINE Login チャネルの「コールバックURL」は `https://<your-domain>/api/auth/connections/line/callback` だけ。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
 - 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret` / `providerId`(既定は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` / `LINE_PROVIDER_ID` を呼んだ時に読む関数)。どれかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
 - 宣言: 証し `oidc`・用途 `login` と `notify`・鍵の枠なし(通知は公式アカウントから送る)・LINE の中のブラウザで使える(`inAppBrowserUsable` true)
 - 開始: 認可の URL に用途の範囲(login = `openid profile email`、notify = `openid profile` + 友だち追加の `bot_prompt`、既定 `aggressive`、作り手の `botPrompt` で変える)・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)。値は流れが作る
 - 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `LINE_TOKEN_ISSUER` = `https://access.line.me`・aud = チャネル ID・nonce・exp)
 - 身元: `issuer` = `lineIssuer()` = `https://access.line.me#provider=<提供者の ID>`(LINE の `sub` は提供者ごとに違うので範囲を字面に入れる、D97 D106)・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。既定の表示名 `LINEユーザー`(`defaultDisplayName`)。`received` = `{ name }`(画像は取らない)、`keys` = `[]`
+- 友だちの状態(用途 notify の時だけ): 交換したアクセストークンで `GET https://api.line.me/friendship/v1/status` を読み、`received` に `LINE_FRIEND_RECEIVED_KEY`(`"line:friend"`、真偽)を足す。読めなければ足さない。messaging の用途 notify の項目がこれで許可の `provider_state` の `{ friend, changedAt }` を初めに置く
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
 - webhook(出来事の通知、作り手の `messaging` を渡した時だけ。差す物は env `LINE_MESSAGING_CHANNEL_SECRET` を渡す): ログインのチャネルとは別の設定で、Messaging API チャネルの秘密と提供者の ID が揃えば受ける(`webhook.isConfigured`、通知だけ使う fork もログインのチャネル無しで受けられる)
   - `verify`: `x-line-signature` を本文の HMAC-SHA256(base64)と照らす(`verifySignatureWith`)
   - `decode`: 本文の `events` を 1 つずつ出来事に(`decodeWebhookBody`): `kind` = イベントの `type`(follow・unfollow・message・join …)・`eventId` = `webhookEventId`・`occurredAt` = `timestamp`・`subject` = `source.userId`(無ければ null: グループ・トークルームへの参加など)・`issuer` = `lineIssuer()`・`payload` = LINE のイベントそのまま
 - 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の関数 `lineIssuer()`(未設定は null)と純粋な `lineIssuerOf(提供者の ID)` は 02-4 の身元の埋め戻しも読む(項目と同じ字面)。ID トークンの iss は `LINE_TOKEN_ISSUER`
 
-### DBマイグレーション
+### LINE の通知をつなぐ(用途 notify)
 
-表 `user_line_profiles`（`users` と 1:1）。初めて入れるときは `pnpm db:push` で作る。
-
-```
-user_line_profiles
-├── id (uuid, PK)
-├── user_id (uuid, FK → users, unique)  ← 1:1
-├── line_user_id (text, unique)
-├── display_name (text, nullable)
-├── created_at
-└── updated_at
-```
-
-プロフィール画像は持たない(URL も画像も)。
-
-### LINE連携ボタン
-
-最小実装はリンク1つ。`redirect_after` で連携後の戻り先を指定する。
+最小実装はリンク 1 つ。`redirect_after` でつないだ後の戻り先を指定する(ログイン中の利用者だけ。セッションが無いと 401)。
 
 ```tsx
-// マイページ等に設置
-<a href="/api/auth/line/login?redirect_after=/mypage">
-  LINE と連携する
-</a>
+// マイページ等に設置(リンクは棚の Link)
+import { Link } from "@/components/Navigation/Link";
+
+<Link href="/api/auth/connections/line/start?use=notify&redirect_after=/mypage">LINE で通知を受け取る</Link>
 ```
 
-リダイレクト後のクエリパラメータで結果を判定:
+- 成功は `redirect_after` へそのまま戻る。失敗は戻り先に `?connection_error=<code>`(`held_by_other`・`limit_reached` ほか。一覧は auth README Usage「外部の提供元のつながり」)
+- つないだ時の処理(許可の `provider_state` に友だちの状態)は messaging の用途の項目 `src/domains/core/messaging/plugs/connectionUses/notify.ts`
 
-| パラメータ | 値 | 意味 |
-|-----------|-----|------|
-| `line_linked` | `"true"` | 連携成功 |
-| `line_friend` | `"true"` | 友だち追加済み |
-| `line_link_error` | エラーメッセージ | 連携失敗 |
+### LINE の通知を外す
 
-```tsx
-"use client";
-
-import { useSearchParams } from "next/navigation";
-
-function LineStatusMessage() {
-  const searchParams = useSearchParams();
-
-  if (searchParams.get("line_linked") === "true") {
-    return <p>LINE連携が完了しました！通知を受け取れるようになりました。</p>;
-  }
-  if (searchParams.get("line_link_error")) {
-    return <p>LINE連携に失敗しました: {searchParams.get("line_link_error")}</p>;
-  }
-  return null;
-}
-```
-
-### LINE連携解除
-
-ルート `POST /api/auth/line/unlink`（上流同梱、本人のみ・`createApiRoute` access authenticated）と ClientService を使う。
-
-```ts
-// クライアント（UI からは fork のフックで包む。例: useDomainMutation）
-import { unlinkLine } from "@/domains/core/userLineProfile/services/client/userLineProfileClient";
-
-await unlinkLine(); // 連携が無ければ 400（normalizeHttpError 済みのエラー）
-```
-
-サーバー側の処理は `userLineProfileService.unlinkLineAccount(userId)`（ルートは `ctx.user.userId` を渡す）。
+- `DELETE /api/me/connections/line/notify`(本人だけ)。画面はマイページのつないでいるアカウントの画面 `/mypage/connections` が出す
+- 鍵・許可・身元の後片付けは auth の `removeConnectionUse`(auth README Usage「外部の提供元のつながり」用途を外す)
 
 ### Push通知を送る
 
-```ts
-import { pushMessage, textMessage } from "@/lib/line";
-import { userLineProfileService } from "@/domains/core/userLineProfile/services/server/userLineProfileService";
+利用者へのメッセージは messaging の送り口(`sendMessage`、LINE のチャネル)を通すのが決まり(CLAUDE.md PROHIBITED)。下は自前で直に送る時の宛先の引き方。
 
-// LINE連携プロフィールを取得
-const lineProfile = await userLineProfileService.findByUserId(user.id);
-if (lineProfile) {
-  // 単一ユーザーへテキスト送信
-  await pushMessage(lineProfile.lineUserId, [
+```ts
+import { listNotifyRecipients } from "@/domains/core/auth/services/server/connections";
+import { lineConnectionProvider, pushMessage, textMessage } from "@/lib/line";
+
+// 通知の許可(用途 notify)が生きている身元。subject = LINE の userId
+const [recipient] = await listNotifyRecipients([userId], lineConnectionProvider);
+if (recipient) {
+  await pushMessage(recipient.subject, [
     textMessage("当選おめでとうございます！S賞を獲得しました🎉"),
   ]);
 }
 ```
+
+- `listNotifyRecipients(userIds, provider)` → `[{ userId, subject, providerState }]`(許可の無い利用者は入らない)。`providerState.friend === false`(友だちでない・ブロック)の人は送っても届かないので messaging の LINE のチャネルは飛ばす(分からない = 送る)
 
 ### 失敗の型と再試行の鍵（X-Line-Retry-Key）
 
@@ -168,11 +126,12 @@ try {
 ```
 
 ```ts
-import { multicast, textMessage } from "@/lib/line";
+import { listNotifyRecipients } from "@/domains/core/auth/services/server/connections";
+import { lineConnectionProvider, multicast, textMessage } from "@/lib/line";
 
-// 複数ユーザーへ一斉送信（500件超は自動バッチ分割）
-const profiles = await userLineProfileService.list();
-const lineUserIds = profiles.map((p) => p.lineUserId);
+// 複数ユーザーへ一斉送信（500件超は自動バッチ分割）。userIds は呼び手が絞った利用者の束
+const recipients = await listNotifyRecipients(userIds, lineConnectionProvider);
+const lineUserIds = recipients.filter((r) => r.providerState?.friend !== false).map((r) => r.subject);
 await multicast(lineUserIds, [
   textMessage("新しいガチャマシンが公開されました！"),
 ]);
@@ -237,46 +196,43 @@ const flexMsg: LineFlexMessage = {
   },
 };
 
-await pushMessage(lineProfile.lineUserId, [flexMsg]); // lineProfile = userLineProfileService.findByUserId の結果
+await pushMessage(recipient.subject, [flexMsg]); // recipient = listNotifyRecipients の結果の 1 つ
 ```
 
 ## API
 
 ### ルート
 
-#### GET /api/auth/line/login
+LINE の route はこのライブラリに無い。どれも auth の汎用の route の line:
 
-LINE Login OAuth フローを開始する。
+#### GET /api/auth/connections/line/start・GET /api/auth/connections/line/callback
 
-| パラメータ | 必須 | 説明 |
-|-----------|------|------|
-| `redirect_after` | Yes | 連携完了後のリダイレクト先パス |
-| `bot_prompt` | No | 友だち追加モード（`aggressive` / `normal` / `none`、デフォルト: `aggressive`） |
+- つながりの流れ(`use` = `login` | `notify`、`redirect_after` = サイト内のパス)。戻りは LINE から(直接呼び出さない)。詳しくは auth README Usage「外部の提供元のつながり」
+- 友だち追加のモード(`aggressive` / `normal` / `none`)はクエリではなく作り手の `botPrompt`(既定 `aggressive`)
 
-#### GET /api/auth/line/callback
+#### DELETE /api/me/connections/line/notify
 
-LINE からのOAuthコールバック（直接呼び出さない）。
+- 本人の LINE の通知の用途を外す(auth の `removeConnectionUse`)
 
 #### POST /api/webhook/line
 
 LINE Platform からの Webhook 受信(auth の汎用の受け口 `/api/webhook/[provider]` の line)。LINE の項目の webhook が `x-line-signature` の HMAC-SHA256 を確かめ、出来事に解く。受け取りの記録・処理の項目・後で流し直すのは auth。
 
-### userLineProfileService
+### LINE の userId を読む(auth の公開の読み口)
 
-`@/domains/core/userLineProfile/services/server/userLineProfileService` からインポート。
-
-| メソッド | 説明 |
-|---------|------|
-| `linkLineAccount(userId, lineUserId, options?)` | LINE userId を紐付け（渡された displayName を保存、渡さなければ null。重複時は 409） |
-| `unlinkLineAccount(userId)` | LINE 連携を解除（レコード物理削除） |
-| `findByLineUserId(lineUserId)` | LINE userId から連携プロフィール検索 |
-| `findByUserId(userId)` | ユーザーIDから連携プロフィール検索 |
+- 入口 `@/domains/core/auth/services/server/connections`。提供元は項目そのもの(`lineConnectionProvider`)で渡す
+- `listNotifyRecipients(userIds, provider)` → `{ userId, subject, providerState }[]`: 用途 notify の許可が生きている身元。`subject` = LINE の userId、`providerState` = `{ friend, changedAt }`(友だちの状態。無ければ null)
+- `readInfos(userIds, provider)`: 届いた情報(LINE は `name`)
 
 ### ライブラリ公開API
 
 ```ts
 import {
-  // OAuth
+  // 提供元の項目(つながりの流れが使う)
+  lineConnectionProvider,   // 設定済みの connectionProviders の項目 line
+  LINE_FRIEND_RECEIVED_KEY, // "line:friend"(用途 notify の received の友だちの状態)
+
+  // OAuth(旧の連携の route 用の道具。上流の route はもう使わない)
   buildAuthorizationUrl,
   processCallback,      // code の交換 → id_token の検証 → 友だちの状態をまとめて
   exchangeCodeForToken,
@@ -316,8 +272,8 @@ import {
 
 ### OAuth の state と nonce cookie（issueOAuthState / verifyOAuthState）
 
-LINE Login の行き（認可 URL へのリダイレクト）と帰り（callback）の CSRF 対策。上流の `/api/auth/line/login`・`/callback` もこれを使う。
-fork が自分の LINE ログイン（新規登録・ログインの流れ）を足すときも使える。
+LINE Login の行き（認可 URL へのリダイレクト）と帰り（callback）の CSRF 対策。上流の route はもう使わない(ログイン・通知の用途は auth のつながりの流れが自前の state cookie で照らす)。ライブラリの道具として残る。
+fork が自分の LINE OAuth の流れを足すときに使える(ログイン・通知の用途はつながりの流れを使う)。
 
 ```ts
 import { buildAuthorizationUrl, issueOAuthState, verifyOAuthState } from "@/lib/line";
@@ -335,19 +291,19 @@ if (!verified.ok) { /* invalid_state で "/" へ。cookie は消す */ }
 
 - state = base64url の JSON `{ nonce, redirectAfter }`、nonce = ランダム 16 byte の hex
 - cookie: `httpOnly`・`sameSite: lax`・`path: /`・10 分（`LINE_OAUTH_STATE_MAX_AGE_SECONDS`）・`secure` は段階が development 以外のとき（`!isDevelopment()`、`@/lib/appEnv`）
-- `cookieName` の既定は `LINE_OAUTH_NONCE_COOKIE`（上流の連携の流れ）。別の流れ（ログインなど）は別の名前にすれば同時に進んでも互いの nonce を上書きしない
+- `cookieName` の既定は `LINE_OAUTH_NONCE_COOKIE`。別の流れ（ログインなど）は別の名前にすれば同時に進んでも互いの nonce を上書きしない
 - 照合の後（成功・失敗とも）の cookie の削除は呼び手の `response.cookies.delete(cookieName)`
 - 利用者を引く・作る・セッションを出すのは auth README「新しい認証手段」（createWithIdentity → bindVerifiedIdentity → establishSession）
 
 ## Internals
 
-- **id_token 署名検証(連携)**: LINE の Verify API（POST /oauth2/v2.1/verify）でサーバーサイド検証。自前デコードではなく LINE サーバーが署名・aud・iss・exp を検証する
-- **id_token 署名検証(ログインの項目)**: LINE の公開鍵(JWKS)で手元で検証する(`src/lib/oidcVerify`、鍵の一覧は URI ごとに覚える)。nonce を照らすため(Verify API は nonce を照らさず、認証時刻も返さない)
-- **CSRF 対策**: OAuth フロー開始時に nonce を httpOnly cookie に保存し、callback で state 内の nonce と照合（`issueOAuthState` / `verifyOAuthState`）。不一致時は `invalid_state` エラーでリダイレクト
+- **id_token 署名検証(項目 line、ログイン・通知)**: LINE の公開鍵(JWKS)で手元で検証する(`src/lib/oidcVerify`、鍵の一覧は URI ごとに覚える)。nonce を照らすため(Verify API は nonce を照らさず、認証時刻も返さない)
+- **id_token 署名検証(旧の道具 `processCallback`)**: LINE の Verify API（POST /oauth2/v2.1/verify）でサーバーサイド検証。上流の route はもう使わない
+- **CSRF 対策**: つながりの流れは auth の state cookie(提供元ごと)で照らす(auth README Usage「外部の提供元のつながり」)。ライブラリの `issueOAuthState` / `verifyOAuthState` は自前の流れ用
 - **Webhook 署名検証**: LINE の項目の webhook が HMAC-SHA256 で x-line-signature ヘッダーを検証(通らなければ受け口は 401、記録も処理もしない)
 
 - LINE Login チャネルと Messaging API チャネルは**同一プロバイダー配下**でリンクが必要（`bot_prompt` 機能の前提条件）
-- `line_user_id` は Messaging API の Push 送信に必要。友だち追加だけではサービスのアカウントと紐付かない
+- LINE の userId(身元の subject)は Messaging API の Push 送信に必要。友だち追加だけではサービスのアカウントと紐付かない(用途 notify でつなぐ)
 - Push メッセージは月間の無料枠あり（プランにより異なる）。大量送信時は LINE の料金プランを確認
 - LIFF（LINE内ブラウザ）を使う場合は、LINE Login チャネルの LIFF タブでアプリを追加登録する
 

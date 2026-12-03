@@ -273,8 +273,6 @@ test("上流の規則の汎用 API の住所(導出の固定。登録表に出�
     sampleDomain: ["/api/sample", "/api/sampleImage", "/api/sampleCategory", "/api/sampleTag"],
     userCounter: ["/api/userCounter"],
     userGroups: ["/api/userGroup"],
-    userLineProfile: ["/api/userLineProfile"],
-    userXProfile: ["/api/userXProfile"],
     wallet: ["/api/wallet", "/api/walletHistory"],
   });
   // 上流の設定の節は feature を持たない

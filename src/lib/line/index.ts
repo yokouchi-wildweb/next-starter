@@ -9,6 +9,7 @@ export type { LineConfig, LineOverride } from "./config";
 export { lineIssuer } from "./issuer";
 export {
   createLineConnectionProvider,
+  LINE_FRIEND_RECEIVED_KEY,
   LINE_LOGIN_DEFAULT_DISPLAY_NAME,
   LINE_LOGIN_ENDPOINTS,
   LINE_TOKEN_ISSUER,
@@ -19,6 +20,8 @@ export {
   type LineLoginEndpoints,
   type LineMessagingChannel,
 } from "./connectionProvider";
+// 設定の値で作った LINE の提供元の項目(増設点に差す物そのもの)。ドメインは auth の読み口にこれを渡す(listNotifyRecipients など)
+export { provider as lineConnectionProvider } from "./plugs/connectionProviders/line";
 
 // OAuth（LINE Login）
 export {

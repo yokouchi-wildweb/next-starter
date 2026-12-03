@@ -76,7 +76,7 @@ beforeEach(() => {
         ],
       },
       {
-        key: "line", label: "LINE", hasAddress: false, connectHref: "/api/auth/line/login", optedOut: false,
+        key: "line", label: "LINE", hasAddress: false, connectHref: "/api/auth/connections/line/start?use=notify", optedOut: false,
         kinds: [{ kind: "promotion", groups: [{ key: null, label: null, categories: [cat("campaign", "キャンペーン")] }] }],
       },
     ],
@@ -135,7 +135,7 @@ test("送信チャンネルまるごと: 送信チャンネルの枠の切り替
   await act(async () => byLabel(view.container, "メールで受け取る")!.click());
   assert.deepEqual(calls, [["channel", "email", true]]);
   assert.match(text(view.container), /宛先が登録されていません/);
-  assert.equal(view.container.querySelector('a[href="/api/auth/line/login"]')?.textContent, "連携する");
+  assert.equal(view.container.querySelector('a[href="/api/auth/connections/line/start?use=notify"]')?.textContent, "連携する");
   await view.unmount();
 });
 

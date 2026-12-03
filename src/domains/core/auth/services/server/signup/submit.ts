@@ -34,7 +34,7 @@ import type { DbTransaction } from "@/lib/crud/server";
 import { DomainError } from "@/lib/errors";
 
 import { connectionCatalogOf } from "../connections";
-import { findIdentity, LOGIN_USE, touchAuthenticated, writeInfos } from "../connections/store";
+import { findIdentity, LOGIN_USE, setGrantProviderState, touchAuthenticated, writeInfos } from "../connections/store";
 import { bindVerifiedIdentity, createWithIdentity } from "../identity";
 import { discardSignupAccount, prepareSignupAccount, type PreparedSignupAccount } from "../identity/createWithIdentity";
 import { runPostRegistrationMilestones } from "../postRegistrationMilestones";
@@ -185,7 +185,19 @@ async function recordExternalLogin(
   await touchAuthenticated(identity.id, LOGIN_USE, tx);
   if (pair) await writeInfos(identity.id, ticket.identity?.received ?? {}, pair.info, tx);
   if (pair && provider && newlyLinked) {
-    await pair.useItem.granted({ userId, provider: provider.name, issuer: external.issuer, subject: external.subject }, tx);
+    await pair.useItem.granted(
+      {
+        userId,
+        provider: provider.name,
+        issuer: external.issuer,
+        subject: external.subject,
+        received: ticket.identity?.received ?? {},
+        setProviderState: async (state) => {
+          await setGrantProviderState(identity.id, LOGIN_USE, state, tx);
+        },
+      },
+      tx,
+    );
   }
 }
 

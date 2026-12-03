@@ -28,7 +28,6 @@ const COOKIE_WRITERS = {
   "src/domains/core/auth/services/server/session/clearSessionCookie.ts": ALWAYS,
   "src/domains/core/pairedDevice/services/server/session/cookies.ts": ALWAYS, // 端末トークン・ペアリング待ち
   "src/lib/line/oauthState.ts": NOT_DEV, // LINE OAuth の nonce
-  "src/app/api/auth/x/login/route.ts": NOT_DEV, // X OAuth の state / code verifier
   "src/domains/core/userAcquisition/plugs/proxyDecorators/attribution.ts": NOT_DEV, // 流入元
   "src/domains/core/referral/plugs/proxyDecorators/inviteLink.ts": NOT_DEV, // 招待リンク
   "src/lib/toast/redirect/server.ts": NOT_DEV, // 画面の通知の一時の cookie
@@ -119,7 +118,6 @@ test("判定の形: 常に secure(セッションの共通オプション)か !i
 
 test("道具の判定: ISSUERS の判定の場所は一覧にあり、道具の値を渡すだけの場所は通り、ほかにも書く場所は通らない", () => {
   for (const issuer of ISSUERS) assert.ok(COOKIE_WRITERS[issuer.judgedIn] === NOT_DEV || COOKIE_WRITERS[issuer.judgedIn] === ALWAYS, issuer.judgedIn);
-  assert.equal(issuerOf(read("src/app/api/auth/line/login/route.ts"))?.name, "issueOAuthState", "上流の LINE のログインの口");
   const only = `import { issueOAuthState } from "${entryOf(ISSUERS[0])}";\nconst { nonceCookie } = issueOAuthState({});\nresponse.cookies.set(nonceCookie);\n`;
   assert.equal(issuerOf(only)?.name, "issueOAuthState");
   assert.equal(issuerOf(`${only}response.cookies.set("x", "1");\n`), null, "道具の値のほかにも書く");

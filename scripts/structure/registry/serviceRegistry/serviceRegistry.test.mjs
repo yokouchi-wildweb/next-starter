@@ -8,7 +8,7 @@
 // 3. 登録された全エントリは service() でオブジェクトを返し、Drizzle 版は getTableName / getIdColumnName を持つ。
 //    登録の table / idColumn（D57）は実物と一致し、null は表を持たない Firestore 版だけ。静的な形と 1 テーブル 1 登録（D58）は pnpm check registry
 // 4. 管理データ操作（truncateAll / export / import）は operations に明示したときだけ開く（未指定 = none。read/write/既定に落ちない）
-// 5. core 7 キー（auditLog・auditLogFailed・bankTransferReview・pairedDevice・userLineProfile・userLoginEvent・userXProfile）は
+// 5. core 5 キー（auditLog・auditLogFailed・bankTransferReview・pairedDevice・userLoginEvent）は
 //    登録されているが、全件削除の一覧・データ移行・汎用 API（/api/<key>）のどれにも出ない
 // 6. useImportExport: false の core（user・coupon・userTag・referral・referralReward・milestone）は import だけ閉じ、export / truncateAll は管理者
 // 5・6 の core の既定値は宣言からの行(discoverRegistrations の access、上書き前)で確かめる。fork が entity.override.ts で access を変えても、このテストは編集せずに通る
@@ -43,7 +43,7 @@ function serviceFileOf(row) {
   return [`${base}.ts`, `${base}/index.ts`].find((file) => fs.existsSync(path.join(repoRoot, file)));
 }
 
-const INTERNAL_KEYS = ["auditLog", "auditLogFailed", "bankTransferReview", "pairedDevice", "userLineProfile", "userLoginEvent", "userXProfile"];
+const INTERNAL_KEYS = ["auditLog", "auditLogFailed", "bankTransferReview", "pairedDevice", "userLoginEvent"];
 const NO_IMPORT_KEYS = ["user", "coupon", "userTag", "referral", "referralReward", "milestone"];
 
 // ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ test("登録表の行は宣言のとおり: キーの集合・service は entity
   }
 });
 
-test("core 7 キーは登録されているが、汎用 API・全件削除の一覧・データ移行のどれにも出ない（既定値）", async () => {
+test("core 5 キーは登録されているが、汎用 API・全件削除の一覧・データ移行のどれにも出ない（既定値）", async () => {
   const defaults = await loadDefaultEntries();
   for (const key of INTERNAL_KEYS) {
     assert.ok(hasService(serviceRegistry, key), `${key} が登録表に無い`);
