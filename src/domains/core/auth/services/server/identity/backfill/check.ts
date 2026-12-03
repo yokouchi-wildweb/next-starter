@@ -6,6 +6,8 @@
 // - missingGoogle: Firebase の google.com の利用者で Google の身元が無い行(提供元につないだ google.com が無い行を含む)
 // - missingLine / missingX: user_line_profiles / user_x_profiles の行で、その利用者の LINE / X の身元が無い行
 // - heldByOther: 写すはずの (issuer, subject) を別の利用者の身元が持っている行(同じ身元が 2 人にあった。新しい流れで作った行 = reading.ts の new_flow は見ない)
+//   一覧の reason: same_provider_uid_row = 持ち主の users の行が同じ provider_uid(旧 separate の頃に 1 つの外部アカウントへ 2 行)/
+//   identity_of_other_user = それ以外。status / held_by_status で両方の状態を出す(退会済みの重複は user:hard-delete、生きている重複は人が決める: Internals.md)
 // - emailCollisions: normalizeEmail(@/utils/normalizeEmail)が同じ users の組(adminGeneral = 管理者と一般の利用者の組、D95)。
 //   正規化は DB の式でなく同じ関数で数える(./emailCollisions.ts。users を束で読む)
 // - triggers: 切り替えが読む・書く表(users・user_line_profiles・user_x_profiles・身元の 7 表)の利用者のトリガー
@@ -158,17 +160,24 @@ export async function checkIdentities(firebaseIssuer: string | null, lineIssuerV
     : none;
 
   const heldParts: SQL[] = [
-    sql`select 'users' as source, u.id as user_id, ai.user_id as held_by, ai.issuer, ai.subject from users u
+    sql`select 'users' as source, u.id as user_id, u.status::text as status, ai.user_id as held_by, h.status::text as held_by_status,
+          case when h.provider_uid = u.provider_uid then 'same_provider_uid_row' else 'identity_of_other_user' end as reason,
+          ai.issuer, ai.subject from users u
         join auth_identities ai on ai.issuer = ${issuer} and ai.subject = u.provider_uid and ai.user_id <> u.id
+        left join users h on h.id = ai.user_id
         where ${needsIdentity} and not ${newFlowRow(issuer)}`,
   ];
   if (hasLine) {
-    heldParts.push(sql`select 'user_line_profiles', p.user_id, ai.user_id, ai.issuer, ai.subject from user_line_profiles p
-        join auth_identities ai on ai.issuer = ${lineIssuerValue}::text and ai.subject = p.line_user_id and ai.user_id <> p.user_id`);
+    heldParts.push(sql`select 'user_line_profiles', p.user_id, u.status::text, ai.user_id, h.status::text, 'identity_of_other_user', ai.issuer, ai.subject
+        from user_line_profiles p
+        join auth_identities ai on ai.issuer = ${lineIssuerValue}::text and ai.subject = p.line_user_id and ai.user_id <> p.user_id
+        left join users u on u.id = p.user_id left join users h on h.id = ai.user_id`);
   }
   if (hasX) {
-    heldParts.push(sql`select 'user_x_profiles', p.user_id, ai.user_id, ai.issuer, ai.subject from user_x_profiles p
-        join auth_identities ai on ai.issuer = ${X_ISSUER} and ai.subject = p.x_user_id and ai.user_id <> p.user_id`);
+    heldParts.push(sql`select 'user_x_profiles', p.user_id, u.status::text, ai.user_id, h.status::text, 'identity_of_other_user', ai.issuer, ai.subject
+        from user_x_profiles p
+        join auth_identities ai on ai.issuer = ${X_ISSUER} and ai.subject = p.x_user_id and ai.user_id <> p.user_id
+        left join users u on u.id = p.user_id left join users h on h.id = ai.user_id`);
   }
   const heldByOther = await finding(sql.join(heldParts, sql` union all `));
 

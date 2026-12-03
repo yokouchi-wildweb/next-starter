@@ -90,6 +90,8 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 - 守り(成功の記録が無い間の 503、D103)の入った版を全部の配備先に出す。その版は `/api/health` の `guards.authSwitch` に守りの番号(`identity/switchGuard.ts` の `AUTH_SWITCH_GUARD`)を出す
 - `pnpm task auth:identity-check` でぶつかりを見て直す。管理者 × 一般の同じメールの組は管理者の側のメールを替える(D95)
+- 同じ外部アカウントを 2 行が指す組(確認の `heldByOther`、一覧の `reason` が `same_provider_uid_row` = 旧 separate の頃の重複): 退会済みの重複は `pnpm task user:hard-delete`(身元を持たない側を消す。提供元のアカウントは身元を持つ側が使うので消えない)、生きている重複は人が決める
+- `pg_dump` の無い機械では入れる(サーバーと同じ主版。sudo が無ければ公式の apt の pool の `postgresql-client-<版>` と `libpq5` を `dpkg -x` で手元に広げて `PATH` に置く)か、差し替えで Neon のブランチなどにする
 - バックアップの行き先を決める。上流の既定は `pg_dump`(PostgreSQL のクライアント、サーバー以上の版)で切り替えの表だけを写す。仮の行の利用者が他の表に行を持つ時は、DB 全体の写しを別に取るか差し替え(Neon のブランチなど、`src/lib/task/README.md`)を使う
 
 打つ: `pnpm task auth:switch -- --backup-to=<パス> [--app-url=<URL> …] [--budget-minutes=<分>]`(`--app-url` の省略 = `getAppBaseUrl()`、締切の省略 = 360 分)
