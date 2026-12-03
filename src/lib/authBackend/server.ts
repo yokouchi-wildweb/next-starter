@@ -14,6 +14,7 @@ export {
 } from "./errors";
 export type {
   AuthAccount,
+  AuthLinkedProvider,
   AuthAdapter,
   AuthCredential,
   AuthOperations,

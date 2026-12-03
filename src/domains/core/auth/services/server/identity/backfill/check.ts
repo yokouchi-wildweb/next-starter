@@ -1,0 +1,183 @@
+// src/domains/core/auth/services/server/identity/backfill/check.ts
+//
+// 身元の表の確認(読むだけ。02-4 の骨、02-9 の切り替えの命令が埋め戻しの後に流す。D19・D95)。どれか 1 件でもあれば止める:
+// - missingIdentity: 身元を持つはずの users の行(demo・custom・simulator でない)で身元が 1 つも無い行(Firebase の発行元が決まらない時もここ)
+// - missingPassword: local でハッシュを持つ行でパスワードの資格が無い行
+// - missingGoogle: Firebase の google.com の利用者で Google の身元が無い行(提供元につないだ google.com が無い行を含む)
+// - missingLine / missingX: user_line_profiles / user_x_profiles の行で、その利用者の LINE / X の身元が無い行
+// - heldByOther: 写すはずの (issuer, subject) を別の利用者の身元が持っている行(同じ身元が 2 人にあった)
+// - emailCollisions: 正規化したメール lower(normalize(btrim(email), NFC)) が同じ users の組(adminGeneral = 管理者と一般の利用者の組、D95)
+// - triggers: 切り替えが読む・書く表(users・user_line_profiles・user_x_profiles・身元の 7 表)の利用者のトリガー
+// 一覧は各 LIST_LIMIT 件まで(数は全件)
+
+import { sql, type SQL } from "drizzle-orm";
+
+import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
+import { db } from "@/lib/drizzle";
+
+import { GOOGLE_ISSUER, LINE_ISSUER, X_ISSUER } from "../issuerReading";
+import { selectedFirebaseIssuer } from "./backfill";
+import { SIMULATOR_UID_PREFIX } from "./reading";
+
+const LIST_LIMIT = 50;
+
+/** 切り替えが読む・書く表(トリガーを数える) */
+export const SWITCH_TABLES = [
+  "users",
+  "user_line_profiles",
+  "user_x_profiles",
+  "auth_identities",
+  "auth_password_credentials",
+  "auth_use_grants",
+  "auth_provider_keys",
+  "auth_provider_infos",
+  "auth_registration_tickets",
+  "auth_verification_links",
+] as const;
+
+export type CheckFinding = { count: number; list: Array<Record<string, unknown>> };
+
+export type IdentityCheckReport = {
+  ok: boolean;
+  missingIdentity: CheckFinding;
+  missingPassword: CheckFinding;
+  missingGoogle: CheckFinding;
+  missingLine: CheckFinding;
+  missingX: CheckFinding;
+  heldByOther: CheckFinding;
+  emailCollisions: CheckFinding & { adminGeneral: number };
+  triggers: CheckFinding;
+};
+
+/** 数と一覧(上限つき)を 1 つの問いで読む */
+async function finding(rowsQuery: SQL): Promise<CheckFinding> {
+  const rows = (await db.execute(sql`
+    with found as (${rowsQuery})
+    select (select count(*)::int from found) as total, coalesce((select json_agg(f) from (select * from found limit ${LIST_LIMIT}) f), '[]'::json) as list
+  `)) as unknown as Array<{ total: number; list: Array<Record<string, unknown>> }>;
+  return { count: rows[0]?.total ?? 0, list: rows[0]?.list ?? [] };
+}
+
+async function tableExists(name: string): Promise<boolean> {
+  const rows = (await db.execute(sql`select to_regclass(${name}) is not null as present`)) as unknown as Array<{ present: boolean }>;
+  return rows[0]?.present === true;
+}
+
+/** users の行が写るはずの身元の発行元(SQL の式。Firebase の発行元が決まらなければ Firebase の種類は null) */
+function expectedIssuer(firebaseIssuer: string | null): SQL {
+  return sql`case u.provider_type::text
+    when 'local' then ${LOCAL_AUTH_ISSUER}
+    when 'line' then ${LINE_ISSUER}
+    else ${firebaseIssuer}::text end`;
+}
+
+/** 身元を持つはずの users の行(埋め戻しの reading.ts の identityOfUser と同じ決まり) */
+const needsIdentity = sql`not u.is_demo and u.provider_type::text <> 'custom' and u.provider_uid is not null
+  and u.provider_uid not like ${`${SIMULATOR_UID_PREFIX}%`}`;
+
+/** 確認を流す(依存を渡す形。本物は runIdentityCheck) */
+export async function checkIdentities(firebaseIssuer: string | null): Promise<IdentityCheckReport> {
+  const issuer = expectedIssuer(firebaseIssuer);
+  const hasLine = await tableExists("user_line_profiles");
+  const hasX = await tableExists("user_x_profiles");
+  const none: CheckFinding = { count: 0, list: [] };
+
+  const missingIdentity = await finding(sql`
+    select u.id as user_id, u.provider_type::text as provider_type from users u
+    where ${needsIdentity} and not exists (select 1 from auth_identities ai where ai.user_id = u.id)
+    order by u.id`);
+  const missingPassword = await finding(sql`
+    select u.id as user_id from users u
+    where ${needsIdentity} and u.provider_type::text = 'local' and u.local_password is not null
+      and not exists (
+        select 1 from auth_password_credentials pc join auth_identities ai on ai.id = pc.identity_id
+        where ai.user_id = u.id and ai.issuer = ${LOCAL_AUTH_ISSUER})
+    order by u.id`);
+  const missingGoogle = firebaseIssuer
+    ? await finding(sql`
+        select u.id as user_id from users u
+        where ${needsIdentity} and u.provider_type::text = 'google.com'
+          and not exists (select 1 from auth_identities ai where ai.user_id = u.id and ai.issuer = ${GOOGLE_ISSUER})
+        order by u.id`)
+    : none;
+  const missingLine = hasLine
+    ? await finding(sql`
+        select p.user_id, p.line_user_id from user_line_profiles p
+        where not exists (select 1 from auth_identities ai where ai.user_id = p.user_id and ai.issuer = ${LINE_ISSUER} and ai.subject = p.line_user_id)
+        order by p.id`)
+    : none;
+  const missingX = hasX
+    ? await finding(sql`
+        select p.user_id, p.x_user_id from user_x_profiles p
+        where not exists (select 1 from auth_identities ai where ai.user_id = p.user_id and ai.issuer = ${X_ISSUER} and ai.subject = p.x_user_id)
+        order by p.id`)
+    : none;
+
+  const heldParts: SQL[] = [
+    sql`select 'users' as source, u.id as user_id, ai.user_id as held_by, ai.issuer, ai.subject from users u
+        join auth_identities ai on ai.issuer = ${issuer} and ai.subject = u.provider_uid and ai.user_id <> u.id
+        where ${needsIdentity}`,
+  ];
+  if (hasLine) {
+    heldParts.push(sql`select 'user_line_profiles', p.user_id, ai.user_id, ai.issuer, ai.subject from user_line_profiles p
+        join auth_identities ai on ai.issuer = ${LINE_ISSUER} and ai.subject = p.line_user_id and ai.user_id <> p.user_id`);
+  }
+  if (hasX) {
+    heldParts.push(sql`select 'user_x_profiles', p.user_id, ai.user_id, ai.issuer, ai.subject from user_x_profiles p
+        join auth_identities ai on ai.issuer = ${X_ISSUER} and ai.subject = p.x_user_id and ai.user_id <> p.user_id`);
+  }
+  const heldByOther = await finding(sql.join(heldParts, sql` union all `));
+
+  const collisionRows = sql`
+    select lower(normalize(btrim(u.email), NFC)) as email, array_agg(u.id order by u.id) as user_ids, array_agg(u.role::text order by u.id) as roles,
+           bool_or(u.role::text = 'admin') and bool_or(u.role::text <> 'admin') as admin_general
+    from users u
+    where u.email is not null and btrim(u.email) <> ''
+    group by 1
+    having count(*) > 1`;
+  const collisions = await finding(collisionRows);
+  const adminGeneralRows = (await db.execute(sql`
+    select count(*)::int as n from (${collisionRows}) c where c.admin_general
+  `)) as unknown as Array<{ n: number }>;
+  const emailCollisions = { ...collisions, adminGeneral: adminGeneralRows[0]?.n ?? 0 };
+
+  const triggers = await finding(sql`
+    select event_object_table as table_name, trigger_name, event_manipulation as event
+    from information_schema.triggers
+    where trigger_schema = current_schema()
+      and event_object_table in (${sql.join(SWITCH_TABLES.map((name) => sql`${name}`), sql`, `)})
+    order by 1, 2`);
+
+  const counts = [missingIdentity, missingPassword, missingGoogle, missingLine, missingX, heldByOther, emailCollisions, triggers];
+  return {
+    ok: counts.every((f) => f.count === 0),
+    missingIdentity,
+    missingPassword,
+    missingGoogle,
+    missingLine,
+    missingX,
+    heldByOther,
+    emailCollisions,
+    triggers,
+  };
+}
+
+/** 確認の結果の数だけ(task の結果・誤りの文に載せる) */
+export function checkCounts(report: IdentityCheckReport): Record<string, number> {
+  return {
+    missingIdentity: report.missingIdentity.count,
+    missingPassword: report.missingPassword.count,
+    missingGoogle: report.missingGoogle.count,
+    missingLine: report.missingLine.count,
+    missingX: report.missingX.count,
+    heldByOther: report.heldByOther.count,
+    emailCollisions: report.emailCollisions.count,
+    adminGeneralPairs: report.emailCollisions.adminGeneral,
+    triggers: report.triggers.count,
+  };
+}
+
+/** 本物で確認する(移行 auth:identity-check と切り替えの命令 auth:switch が呼ぶ) */
+export function runIdentityCheck(): Promise<IdentityCheckReport> {
+  return checkIdentities(selectedFirebaseIssuer());
+}

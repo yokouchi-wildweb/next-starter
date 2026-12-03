@@ -16,9 +16,13 @@ import { DomainError } from "@/lib/errors";
 export const FIREBASE_ISSUER_PREFIX = "https://securetoken.google.com/";
 /** LINE ログインの ID トークンの iss */
 export const LINE_ISSUER = "https://access.line.me";
+/** Google の ID トークンの iss(身元の表の埋め戻しが Firebase の providerData の rawId で作る Google の身元、D102) */
+export const GOOGLE_ISSUER = "https://accounts.google.com";
+/** X の身元の発行元(X は ID トークンを持たないので、X の項目が宣言する変わらない字面。02-5 の X の項目も同じ値を読む) */
+export const X_ISSUER = "https://x.com";
 
 /** Firebase Auth が持つ身元の provider_type(uid は Firebase の uid) */
-const FIREBASE_PROVIDER_TYPES = [
+export const FIREBASE_PROVIDER_TYPES = [
   "email",
   "google.com",
   "yahoo.com",

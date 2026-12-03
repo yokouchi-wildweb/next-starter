@@ -260,7 +260,14 @@ return response;
 - `auth_provider_infos`(authProviderInfo): 身元 × 項目の名前の値(jsonb)。メール・画像は入れない
 - `auth_registration_tickets`(authRegistrationTicket): 登録の券(値はハッシュだけ、users への FK なし)。期限切れは expiryRules の項目 `registrationTicketsPrune`(`pii: true`)が消す
 - `auth_verification_links`(authVerificationLink): 確かめのリンク(signup | reset | email_change、値はハッシュだけ、1 回だけ)。期限切れは使った行も expiryRules の項目 `verificationLinksPrune`(`pii: true`)が消す
-- 身元の表への移し(backfill)と読み手の切り替えは 02-9、users の古い列(`provider_type`・`provider_uid`・`local_password`・ロックの列)を消すのは 02-10
+- 埋め戻しと確認(`services/server/identity/backfill/`、02-4 の骨):
+  - 埋め戻し: users → 身元 + 用途 login(local のハッシュとロックの 3 列 → パスワードの資格、scrypt)。Firebase の google.com の利用者は口 auth の `getAccount` の `linkedProviders`(providerData の rawId)で Google の身元(`https://accounts.google.com`)+ login も(D102。Firebase の身元とその login も残す)。`user_line_profiles` → LINE の身元 + notify + 情報 name、`user_x_profiles` → X の身元(`https://x.com`)+ api(scope)+ 鍵の枠 oauth2(暗号のまま)+ 情報 name・preferred_username
+  - 身元を作らない行: デモ(`is_demo`・custom)・シミュレーター(provider_uid `simulator:…`)
+  - 何度流しても同じ(一意の鍵で ON CONFLICT DO NOTHING)。締切つきの束で、止まれば incomplete(同じ命令で続きから)。表の無い閉じたドメインの段は飛ばす
+  - 確認(読むだけ): 身元の漏れ・パスワードの資格の漏れ・Google / LINE / X の漏れ・同じ身元を別の利用者が持つ行・正規化したメールのぶつかり(管理者 × 一般の組の数、D95)・切り替えの表のトリガー。1 件でもあれば一覧を出して止める
+  - 移行 `auth:identity-backfill`・`auth:identity-check`(notice `20261203-151500-tables-backfill`)。メンテの厳しい段では書けない(`pnpm task` が本体を凍結の範囲で走らせる)
+- 切り替えの命令 `pnpm task auth:switch`(`services/server/identity/switchCommand.ts`、D61 (2)): 厳しい段でも書いてよいただ 1 つのタスク。`allowFrozenWrites("switch-command")` を取引の外で開き、埋め戻し → 確認。02-9 が段を上げる・待つ・バックアップ・段を戻す・成功の記録(D103)を足す
+- 身元の表への読み手の切り替えは 02-9、users の古い列(`provider_type`・`provider_uid`・`local_password`・ロックの列)を消すのは 02-10
 
 ### 宣伝の同意
 

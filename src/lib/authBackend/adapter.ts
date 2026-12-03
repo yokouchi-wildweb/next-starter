@@ -5,11 +5,16 @@
 import type { BackendAdapter } from "@/lib/backends";
 
 /** 提供元の側のアカウント(提供元の id = accountId。今の users.provider_uid に当たる) */
+/** 提供元のアカウントにつないだ外部の提供元の 1 つ(Firebase の providerData。providerId = google.com 等、uid = その提供元の id(Google の sub)) */
+export type AuthLinkedProvider = { providerId: string; uid: string };
+
 export type AuthAccount = {
   accountId: string;
   email: string | null;
   phoneNumber: string | null;
   disabled: boolean;
+  /** つないだ外部の提供元(自前の実装は [])。身元の表の埋め戻しが Google の身元を作るのに読む(D102) */
+  linkedProviders: AuthLinkedProvider[];
 };
 
 export type CreateAccountInput = {
@@ -86,6 +91,11 @@ export type AuthOperations = {
   findAccountByEmail(email: string): Promise<AuthAccount | null>;
   /** 通らなければ AuthCredentialRejectedError、実装が扱わない種類は AuthOperationUnsupportedError */
   verifyCredential(credential: AuthCredential): Promise<VerifiedCredential>;
+  /**
+   * この実装のアカウントの身元の発行元(セッションのクレーム idn.iss と同じ字面)。Firebase = https://securetoken.google.com/<projectId>、自前 = "local"。
+   * 未設定は投げる(Firebase の projectId が無い時も)
+   */
+  accountIssuer(): string;
   /** 提供元の側のログインを失効させる(提供元のトークンを持たない実装では何もしない)。在らなくても成功する */
   revokeSessions(accountId: string): Promise<void>;
   /** リンクの URL を返す(送るのは呼び手)。扱わない実装は AuthOperationUnsupportedError */

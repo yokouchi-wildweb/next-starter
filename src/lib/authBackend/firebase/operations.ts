@@ -16,12 +16,19 @@ import {
 
 const IMPLEMENTATION = "firebase";
 
+/** Firebase Auth の ID トークンの iss の頭(後ろは projectId) */
+const FIREBASE_ISSUER_PREFIX = "https://securetoken.google.com/";
+
 function toAccount(user: UserRecord): AuthAccount {
   return {
     accountId: user.uid,
     email: user.email ?? null,
     phoneNumber: user.phoneNumber ?? null,
     disabled: user.disabled,
+    // 電話(phone)・メール(password)は外部の提供元でないので除く
+    linkedProviders: user.providerData
+      .filter((p) => p.providerId !== "password" && p.providerId !== "phone" && p.uid)
+      .map((p) => ({ providerId: p.providerId, uid: p.uid })),
   };
 }
 
@@ -146,6 +153,12 @@ export function createFirebaseAuthOperations(getAuth: () => Auth): AuthOperation
         issuer: decoded.iss,
         method: methodOfSignInProvider(decoded.firebase?.sign_in_provider),
       };
+    },
+
+    accountIssuer() {
+      const projectId = getAuth().app.options.projectId;
+      if (!projectId) throw new Error("[authBackend] Firebase の projectId が無いので発行元を決められない");
+      return `${FIREBASE_ISSUER_PREFIX}${projectId}`;
     },
 
     async revokeSessions(accountId) {

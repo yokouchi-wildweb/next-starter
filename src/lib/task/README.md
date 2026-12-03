@@ -81,6 +81,15 @@ export const task: OneShotTask = {
 - 試し走りの宣言: `--dry-run` を自分で読んで書かない作業だけが `dryRun: true` を持つ。持たない作業(定期タスクも)に `--dry-run` を付けると、ランナーが DB に触る前に止める(exit 2、記録も書かない。ランナーは本体を呼ぶので、宣言の無い作業は本当に書いてしまう)| git に入れない移行は必ず持つ(本実行は dry-run の後)
 - 立ち上げの例外: `task_runs` を作る最初の `pnpm db:push` と DB の無い初期化は記録なし(`pnpm task` を通らない)
 
+### 書き込みの凍結(メンテナンスの段、D61 (2))
+
+`pnpm task` はどの本体(ドメインのタスク・移行・名指しの定期タスク・`--due` の定期タスク)も書き込みの凍結の範囲 `runWithWriteFreeze({ strict })`(`@/lib/drizzle`)で走らせる。段はランナー(`scripts/runner/task/run.ts` の `runInFreeze`)が 1 回読んで渡す(点 cronMaintenance の項目、上流は setting。この lib は段を読まない)。
+
+- 通常の段・期間の外: 今どおり書ける
+- 厳しい段: 本体の db の書き込みは SQL を送る前に `WriteFrozenError`(`write_frozen`)で止まる。通るのは定期タスクの `maintenance: "always"`(「いつも通す」経路、cron の口と同じ `allowFrozenWrites("always-route")`)と、切り替えの命令 `auth:switch`(本体が自分で `allowFrozenWrites("switch-command")` を開く)だけ。ほかのタスクは許しを開かない
+- 実行の記録(`task_runs`)は範囲の外で書く(厳しい段でも記録は残る)
+- `--due` は今までどおり、厳しい段では `"always"` でない定期タスクを飛ばす
+
 ## Related
 
 - 実行の記録の表: `src/domains/core/taskRun/README.md`

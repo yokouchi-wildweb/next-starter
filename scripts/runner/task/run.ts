@@ -17,6 +17,8 @@
 // 定期タスクは src/app/api/cron/<name>/task.ts を走査して読み込む（ここには書かない。API ルートと同じ定義を使う）。
 // 機能が閉じた定期タスク（住所 /api/cron/<name> を規則が閉じている。scripts/structure/cron/discover.ts の closedBy）は、--due でも名前指定でも飛ばす。
 // メンテナンスの期間(点 cronMaintenance の項目、上流は setting。route の src/wiring/cronRoute.ts と同じ読み方)は、--due は route と同じ skipsForMaintenance で飛ばす(通常の段は task.ts で maintenance: "pass" | "always"、厳しい段は "always" だけ走る)。名前指定は運用者の意図なので走らせる。
+// どの本体も書き込みの凍結の範囲で走る(runInFreeze、D61 (2)): 厳しい段では本体の書き込みが write_frozen で止まり、通るのは "always" の定期タスクと
+// 自分で許しを開く切り替えの命令(auth:switch)だけ。task_runs の記録は範囲の外で書く。
 // ワンショット・任意タスクはドメインの src/domains/<ドメイン>/scripts/tasks/<名前>.ts、1 回きりの移行は scripts/migrations/<名前>.ts を走査する
 // （名前 = <ドメイン>:<名前>、src/lib/task/README.md）。
 //
@@ -31,7 +33,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { type CronMaintenanceLevel, matchesCronExpression, skipsForMaintenance } from "@/lib/cron";
+import { type CronMaintenanceDeclaration, type CronMaintenanceLevel, matchesCronExpression, skipsForMaintenance } from "@/lib/cron";
 import { type LoadedCronTask, loadCronTasks } from "../../structure/cron/discover";
 import { assertNoCronOverlap, listOneShotTasks, loadOneShotTask, type OneShotTaskFile } from "./discover";
 import { type ExecuteOutcome, dryRunRefusal, executeTask, isDryRun } from "./execute";
@@ -86,6 +88,30 @@ function printList(cronTasks: LoadedCronTask[], oneShotTasks: OneShotTaskFile[])
   }
 }
 
+// 今のメンテナンスの段(期間の外は null)。route(src/wiring/cronRoute.ts)と同じく点 cronMaintenance の項目(0〜1 個、閉じたドメインの項目は gate.plugs が外す)に聞き、
+// 項目が無ければ期間なし。1 回の pnpm task で 1 回だけ読む(src/wiring と門番は道具から import() で読む: lint scripts-no-static-wiring)
+let maintenanceLevel: Promise<CronMaintenanceLevel | null> | undefined;
+function activeMaintenanceLevel(): Promise<CronMaintenanceLevel | null> {
+  maintenanceLevel ??= (async () => {
+    const [{ cronMaintenance }, { gate }] = await Promise.all([import("@/wiring/cron"), import("@/featureGate/node")]);
+    const plug = gate.plugs(cronMaintenance)[0]?.plug;
+    return plug ? await plug.deps.activeLevel() : null;
+  })();
+  return maintenanceLevel;
+}
+
+/**
+ * タスクの本体を書き込みの凍結の範囲で走らせる(D61 (2))。段は呼び手が 1 回読んで渡す。
+ * 厳しい段: 本体の db の書き込みは WriteFrozenError(write_frozen)。凍結を抜けるのは、定期タスクの maintenance: "always"(「いつも通す」経路、cron の口と同じ)と、
+ * 本体が自分で開く許し(切り替えの命令 auth:switch の allowFrozenWrites("switch-command"))だけ。
+ * 実行の記録(task_runs)の書き込みはこの範囲の外(executeTask が本体の前後で書く)
+ */
+async function runInFreeze(level: CronMaintenanceLevel | null, declaration: CronMaintenanceDeclaration | undefined, task: TaskFn): Promise<Record<string, unknown>> {
+  const { allowFrozenWrites, runWithWriteFreeze } = await import("@/lib/drizzle");
+  const strict = level === "strict";
+  return runWithWriteFreeze({ strict }, () => (strict && declaration === "always" ? allowFrozenWrites("always-route", task) : task()));
+}
+
 async function runTask(name: string, task: TaskFn): Promise<boolean> {
   const startedAt = Date.now();
   try {
@@ -106,17 +132,6 @@ async function runTask(name: string, task: TaskFn): Promise<boolean> {
 async function runDue(cronTasks: LoadedCronTask[]) {
   const now = new Date();
   let failed = 0;
-  // 今のメンテナンスの段(期間の外は null)。route(src/wiring/cronRoute.ts)と同じく点 cronMaintenance の項目(0〜1 個、閉じたドメインの項目は gate.plugs が外す)に聞き、
-  // 項目が無ければ期間なし。"always" でない走らせる候補が出た時に 1 回だけ読む(src/wiring と門番は道具から import() で読む: lint scripts-no-static-wiring)
-  let maintenanceLevel: CronMaintenanceLevel | null | undefined;
-  const activeMaintenanceLevel = async () => {
-    if (maintenanceLevel === undefined) {
-      const [{ cronMaintenance }, { gate }] = await Promise.all([import("@/wiring/cron"), import("@/featureGate/node")]);
-      const plug = gate.plugs(cronMaintenance)[0]?.plug;
-      maintenanceLevel = plug ? await plug.deps.activeLevel() : null;
-    }
-    return maintenanceLevel;
-  };
   for (const task of cronTasks) {
     if (task.disabled || !matchesCronExpression(task.schedule, now)) continue;
     if (task.closedBy !== null) {
@@ -132,7 +147,8 @@ async function runDue(cronTasks: LoadedCronTask[]) {
       log("info", { task: task.name, ok: true, skipped: true, reason: "maintenance" });
       continue;
     }
-    if (!(await runTask(task.name, task.run))) failed += 1;
+    const level = await activeMaintenanceLevel();
+    if (!(await runTask(task.name, () => runInFreeze(level, task.maintenance, task.run)))) failed += 1;
   }
   process.exit(failed > 0 ? 1 : 0);
 }
@@ -145,6 +161,7 @@ async function runNamed(repoRoot: string, name: string, named: NamedTask, args: 
     return 0;
   }
   let run: TaskFn;
+  let maintenance: CronMaintenanceDeclaration | undefined;
   let stopKeys: () => string[] | Promise<string[]>;
   let file: string;
   let kind: "task" | "migration" | "cron";
@@ -153,6 +170,7 @@ async function runNamed(repoRoot: string, name: string, named: NamedTask, args: 
   if (named.kind === "cron") {
     const cron = named.task;
     run = cron.run;
+    maintenance = cron.maintenance;
     stopKeys = () => [];
     file = `src/app/api/cron/${cron.name}/task.ts`;
     kind = "cron";
@@ -179,6 +197,9 @@ async function runNamed(repoRoot: string, name: string, named: NamedTask, args: 
     return 2;
   }
   await requireDatabase("pnpm task");
+  // 段を 1 回読み、本体だけを凍結の範囲で走らせる(厳しい段で書くのは切り替えの命令と "always" の定期タスクだけ)
+  const level = await activeMaintenanceLevel();
+  const body = run;
   const meta = { ...collectRunMeta(repoRoot, file), ...(local ? { fileHash: local.fileHash } : {}) };
   const startedAt = Date.now();
   const outcome = await executeTask({
@@ -187,7 +208,7 @@ async function runNamed(repoRoot: string, name: string, named: NamedTask, args: 
     args,
     meta,
     stopKeys,
-    run,
+    run: () => runInFreeze(level, maintenance, body),
     asSystem: (requestId, fn) => asSystem(fn, requestId),
     store: await dbTaskRunStore(),
     local,
