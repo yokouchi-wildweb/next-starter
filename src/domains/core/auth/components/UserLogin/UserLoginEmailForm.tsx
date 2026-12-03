@@ -2,6 +2,7 @@
 
 // メールアドレスとパスワードのログインのフォーム(部品)。入力の状態・送信・休会中の復帰画面への移動を自分で持つ。
 // 公開 hook useEmailPasswordLogin を呼ぶ。入口 @/domains/core/auth/components/UserLogin から使う(UserLogin もこれを並べる)
+// 失敗は hook の failure を出す(D82 D87: アカウントが無い / パスワードが違う / ロック中は残りの分と抜け道 = 再設定・ほかの方法)。文言は authConfig.login.texts
 
 "use client";
 
@@ -17,23 +18,30 @@ import { Block } from "@/components/Layout/Block";
 import { Stack } from "@/components/Layout/Stack";
 import { Para } from "@/components/TextBlocks/Para";
 
+import { authConfig } from "@/domains/core/auth/config";
 import { useEmailPasswordLogin } from "@/domains/core/auth/hooks/useEmailPasswordLogin";
 import { reloadTo } from "@/lib/url";
 import { log } from "@/utils/log";
 
 export type UserLoginEmailFormProps = {
-  /** ログインの後の移り先(休会中の利用者は /reactivate) */
+  /** ログインの後の移り先(休会中の利用者は /reactivate)。再設定のリンクにも運ぶ */
   redirectTo?: string;
+  /** ほかのログインの方法(外部の入口)が同じ画面にあるか。ロック中にその案内を出す(既定 false) */
+  hasOtherMeans?: boolean;
 };
+
+/** 再設定の画面への道(行き先を運ぶ。既定の行き先なら付けない) */
+function forgotHref(redirectTo: string): string {
+  return redirectTo === DEFAULT_REDIRECT_PATH ? "/forgot-password" : `/forgot-password?${new URLSearchParams({ returnTo: redirectTo }).toString()}`;
+}
 
 const DEFAULT_REDIRECT_PATH = "/";
 
-export function UserLoginEmailForm({ redirectTo = DEFAULT_REDIRECT_PATH }: UserLoginEmailFormProps) {
-  const { signIn, isLoading } = useEmailPasswordLogin();
+export function UserLoginEmailForm({ redirectTo = DEFAULT_REDIRECT_PATH, hasOtherMeans = false }: UserLoginEmailFormProps) {
+  const { signIn, isLoading, failure } = useEmailPasswordLogin();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const genericLoginErrorMessage = "ログインが失敗しました";
+  const { texts } = authConfig.login;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,7 +52,6 @@ export function UserLoginEmailForm({ redirectTo = DEFAULT_REDIRECT_PATH }: UserL
       return;
     }
 
-    setErrorMessage(null);
     // メールアドレスでのログイン処理開始を記録
     log(3, "[UserLoginEmailForm] handleSubmit: start", {
       email,
@@ -71,11 +78,11 @@ export function UserLoginEmailForm({ redirectTo = DEFAULT_REDIRECT_PATH }: UserL
       });
     } catch (unknownError) {
       // メールアドレスでのログイン失敗内容を記録
+      // 画面の文は hook の failure(理由ごとの文と抜け道)
       log(3, "[UserLoginEmailForm] handleSubmit: error", {
         email,
         error: unknownError,
       });
-      setErrorMessage(genericLoginErrorMessage);
     }
   };
 
@@ -110,15 +117,27 @@ export function UserLoginEmailForm({ redirectTo = DEFAULT_REDIRECT_PATH }: UserL
           placeholder="ご登録のパスワード"
         />
         <Block className="text-right">
-          <Link href="/forgot-password" className="text-sm text-primary hover:underline">
+          <Link href={forgotHref(redirectTo)} className="text-sm text-primary hover:underline">
             パスワードをお忘れですか？ ▶
           </Link>
         </Block>
       </Stack>
-      {errorMessage && (
-        <Para tone="destructive" size="sm">
-          {errorMessage}
-        </Para>
+      {failure && (
+        <Stack gap="xs" role="alert" data-slot="login-failure" data-kind={failure.kind}>
+          <Para tone="destructive" size="sm" className="my-0">
+            {failure.message}
+          </Para>
+          {failure.showReset && (
+            <Link href={forgotHref(redirectTo)} className="text-sm text-primary hover:underline">
+              {texts.forgotLabel}
+            </Link>
+          )}
+          {failure.showOtherMeans && hasOtherMeans && (
+            <Para size="sm" tone="muted" className="my-0">
+              {texts.otherMeansHint}
+            </Para>
+          )}
+        </Stack>
       )}
       <Button type="submit" disabled={isLoading} className="w-full">
         {isLoading ? "ログイン処理中..." : "メールアドレスでログイン"}

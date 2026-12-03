@@ -5,6 +5,7 @@
 // reCAPTCHA の閾値 = lib/routeFactory の設定(src/lib/routeFactory/config.ts、上書き src/config/lib/routeFactory.config.ts)
 
 import override, { type Extra } from "@/config/domains/auth.config";
+import type { LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
 import type { RoleCategory } from "@/domains/core/user/constants";
 import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfig";
 
@@ -137,6 +138,48 @@ export type AuthConfig = {
     title: string;
     bodyLines: readonly string[];
   };
+  /**
+   * メール + パスワードのログインの文言(D82 D87、fork の値)。応答の code(constants/loginFailure.ts)ごとの文
+   * - failures: account_not_found / wrong_password(自前のログインの 401・account-status・再設定の 404 もこの文を返す)
+   * - locked: 一時のロック中({minutes} = 残りの分、切り上げ)/ lockedNoTime: 残りの分が分からないロック(選んだ実装の提供元のロック)/
+   *   lockedPermanent: 永続のロック(security_locked、再設定では戻らない)。ロック中は wrong_password を出さない
+   * - failed: 理由の分からない失敗 / forgotLabel: 再設定への道 / otherMeansHint: ほかの方法(外部のログインの入口)への案内
+   */
+  login: {
+    texts: {
+      failures: Record<LoginFailureCode, string>;
+      locked: string;
+      lockedNoTime: string;
+      lockedPermanent: string;
+      failed: string;
+      forgotLabel: string;
+      otherMeansHint: string;
+    };
+  };
+  /**
+   * パスワードの再設定の画面の文言(D79 D80、fork の値)。{email} = 送った宛先 / {seconds} = 送り直しまでの秒
+   * - forgot*: 再設定のリンクを送る画面 / sent*: 送った後 / resendTooSoon: 送り直しが早い / emailLimited: 宛先ごとの回数の上限 /
+   *   notFoundSignupLabel: アカウントが無い時の新規登録への道
+   * - reset*: リンクの着地(新しいパスワード、送ると今の端末でログインして行き先へ)/ linkInvalid: 使えないリンク / retryLabel: 送り直しへ
+   */
+  passwordReset: {
+    texts: {
+      forgotTitle: string;
+      forgotBody: string;
+      forgotSubmitLabel: string;
+      sentTitle: string;
+      sentBody: string;
+      resendTooSoon: string;
+      emailLimited: string;
+      notFoundSignupLabel: string;
+      backToLoginLabel: string;
+      resetTitle: string;
+      resetBody: string;
+      resetSubmitLabel: string;
+      linkInvalid: string;
+      retryLabel: string;
+    };
+  };
 };
 
 const defaults: AuthConfig = {
@@ -207,6 +250,38 @@ const defaults: AuthConfig = {
   rateLimitWarning: {
     title: "重複したユーザー登録が確認されました。",
     bodyLines: ["同一人物による複数アカウントの作成は", "重大な利用規約違反となります。"],
+  },
+  login: {
+    texts: {
+      failures: {
+        account_not_found: "このメールアドレスのアカウントはありません",
+        wrong_password: "パスワードが違います",
+      },
+      locked: "ログインの試行回数が多すぎます。{minutes}分後にもう一度お試しください。パスワードの再設定もできます。",
+      lockedNoTime: "ログインの試行回数が多すぎます。しばらくしてからもう一度お試しください。パスワードの再設定もできます。",
+      lockedPermanent: "セキュリティ上の理由でアカウントがロックされています。サポートまでご連絡ください。",
+      failed: "ログインに失敗しました。しばらくしてからもう一度お試しください。",
+      forgotLabel: "パスワードを再設定する",
+      otherMeansHint: "下のほかの方法でもログインできます。",
+    },
+  },
+  passwordReset: {
+    texts: {
+      forgotTitle: "パスワードをお忘れですか？",
+      forgotBody: "ご登録のメールアドレスを入力してください。パスワードを再設定するリンクをお送りします。",
+      forgotSubmitLabel: "再設定のリンクを送る",
+      sentTitle: "メールを送りました",
+      sentBody: "{email} にパスワードの再設定のリンクを送りました。メールのリンクを開いて、新しいパスワードを設定してください。届かない時は迷惑メールのフォルダもご確認ください。",
+      resendTooSoon: "少し時間をおいてから({seconds}秒後)もう一度お試しください。",
+      emailLimited: "このメールアドレスへの送信の回数が上限に達しました。しばらくしてからお試しください。",
+      notFoundSignupLabel: "新規登録へ",
+      backToLoginLabel: "ログイン画面に戻る",
+      resetTitle: "新しいパスワードを設定",
+      resetBody: "新しいパスワードを入れて『続ける』を押すと、パスワードを変えてログインします。",
+      resetSubmitLabel: "続ける",
+      linkInvalid: "このリンクは使えません(期限切れか、使用済みです)。もう一度再設定のリンクを送ってください。",
+      retryLabel: "再設定のリンクを送り直す",
+    },
   },
 };
 

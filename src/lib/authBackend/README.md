@@ -134,7 +134,6 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `signOut()`(ログインしていなくても成功)
   - `observeSession(listener)` → 聞くのをやめる関数(listener は今の状態ですぐ 1 回)
   - `getIdToken({ refresh? })` → トークンか null(`refresh: true` = 読み直して新しく)
-  - `verifyPasswordResetCode(code)` → 対象のメール、`confirmPasswordReset(code, newPassword)`
   - `checkActionCode(code)` → `ActionCodeInfo` = `{ operation: "passwordReset" | "changeEmail" | "signIn" | "verifyEmail" | "other", email, previousEmail }`、`applyActionCode(code)`
   - `changePassword({ email, currentPassword, newPassword })`(今のパスワードで確かめ直してから変える)
   - `linkPhoneNumber({ phoneNumber, mode: "add" | "replace", challengeContainer, onChallengeExpired? })` → `PhoneLinkChallenge` = `{ confirm(code) → AuthClientSignIn, clear() }`(人の確認(reCAPTCHA)は `challengeContainer` の要素か id に置く。その有効期限が切れると `onChallengeExpired` を呼ぶ。ログインしていなければ `AuthCredentialRejectedError`、番号のぶつかりは `AuthAccountExistsError("phoneNumber")`)

@@ -44,8 +44,6 @@ export const extensionPoints = {
         "signOut",
         "observeSession",
         "getIdToken",
-        "verifyPasswordResetCode",
-        "confirmPasswordReset",
         "checkActionCode",
         "applyActionCode",
         "changePassword",

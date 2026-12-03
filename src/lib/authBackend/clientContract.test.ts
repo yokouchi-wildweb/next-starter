@@ -53,12 +53,6 @@ function createFakeFirebaseClientSdk(accounts: readonly { accountId: string; ema
       listener(current);
       return () => listeners.delete(listener);
     },
-    async verifyPasswordResetCode() {
-      throw firebaseError("auth/invalid-action-code");
-    },
-    async confirmPasswordReset() {
-      throw firebaseError("auth/invalid-action-code");
-    },
     async checkActionCode() {
       throw firebaseError("auth/expired-action-code");
     },

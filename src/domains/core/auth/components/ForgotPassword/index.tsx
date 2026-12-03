@@ -1,60 +1,63 @@
 // src/domains/core/auth/components/ForgotPassword/index.tsx
+// 『パスワードを忘れた』の画面のセクションコンテナ(auth.reset、D79)。処理は公開 hook useForgotPassword、ここは描くだけ。
+// 結果は同じ画面に: sent = 宛先を入れた案内 / notFound = 『このメールアドレスのアカウントはありません』と新規登録への道(その場で、D79)。
+// 文言は authConfig.passwordReset.texts(アカウントが無い文は authConfig.login.texts.failures)
 
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Link } from "@/components/Navigation/Link";
-import { Mail, ArrowLeft, CheckCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle, Mail } from "lucide-react";
 
 import { Button } from "@/components/Button/Button";
-import { Label } from "@/components/Input/Label";
-import { Input } from "@/components/Input/Input";
 import { Block } from "@/components/Layout/Block";
 import { Flex } from "@/components/Layout/Flex";
 import { Section } from "@/components/Layout/Section";
 import { Stack } from "@/components/Layout/Stack";
+import { Link } from "@/components/Navigation/Link";
 import { Para } from "@/components/TextBlocks/Para";
 import { SecTitle } from "@/components/TextBlocks/SecTitle";
-
+import { Span } from "@/components/TextBlocks/Span";
+import { authConfig } from "@/domains/core/auth/config";
 import { useForgotPassword } from "@/domains/core/auth/hooks/useForgotPassword";
+import { AppForm, ControlledField, ControlledTextInput } from "@/lib/formSuite";
 
-export function ForgotPassword() {
-  const { sendResetEmail, isLoading, error, isSuccess } = useForgotPassword();
-  const [email, setEmail] = useState("");
+export type ForgotPasswordProps = {
+  /** 再設定の後に戻すサイト内のパス(loader が returnTo を検めて渡す。省略 = 再設定の既定) */
+  destination?: string | null;
+};
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+function BackToLogin() {
+  return (
+    <Block className="text-center">
+      <Link href="/login" className="text-sm text-primary hover:underline">
+        <ArrowLeft className="mr-1 inline h-4 w-4" />
+        {authConfig.passwordReset.texts.backToLoginLabel}
+      </Link>
+    </Block>
+  );
+}
 
-    if (isLoading || !email.trim()) return;
+export function ForgotPassword({ destination }: ForgotPasswordProps) {
+  const { form, onSubmit, isSubmitting, result, rootErrorMessage } = useForgotPassword({ destination });
+  const { texts } = authConfig.passwordReset;
 
-    await sendResetEmail(email.trim());
-  };
-
-  if (isSuccess) {
+  if (result?.kind === "sent") {
     return (
       <Section id="forgot-password" className="w-full">
-        <Stack gap="lg" className="text-center">
+        <Stack gap="lg" className="text-center" data-slot="forgot-sent">
           <Flex justify="center">
             <Flex align="center" justify="center" className="h-16 w-16 rounded-full bg-success/15">
               <CheckCircle className="h-8 w-8 text-success-text" />
             </Flex>
           </Flex>
           <Stack gap="xs">
-            <SecTitle size="xl" weight="semiBold" align="inherit">メールを送信しました</SecTitle>
-            <Para align="center" size="sm" className="text-muted-foreground">
-              {email} 宛にパスワードリセット用のメールを送信しました。
-              メール内のリンクをクリックして、新しいパスワードを設定してください。
-            </Para>
-            <Para align="center" size="sm" className="text-muted-foreground">
-              メールが届かない場合は、迷惑メールフォルダをご確認ください。
+            <SecTitle size="xl" weight="semiBold" align="inherit">
+              {texts.sentTitle}
+            </SecTitle>
+            <Para align="center" size="sm" tone="muted" className="break-all">
+              {texts.sentBody.replace("{email}", result.email)}
             </Para>
           </Stack>
-          <Button variant="outline" asChild className="w-full">
-            <Link href="/login">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              ログイン画面に戻る
-            </Link>
-          </Button>
+          <BackToLogin />
         </Stack>
       </Section>
     );
@@ -64,48 +67,51 @@ export function ForgotPassword() {
     <Section id="forgot-password" className="w-full">
       <Stack gap="lg">
         <Stack gap="xs">
-          <SecTitle size="xl" weight="semiBold" align="inherit">パスワードをお忘れですか？</SecTitle>
-          <Para size="sm" className="text-muted-foreground">
-            ご登録のメールアドレスを入力してください。
-            パスワードリセット用のリンクをお送りします。
+          <SecTitle size="xl" weight="semiBold" align="inherit">
+            {texts.forgotTitle}
+          </SecTitle>
+          <Para size="sm" tone="muted">
+            {texts.forgotBody}
           </Para>
         </Stack>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-          <Stack gap="xs">
-            <Label htmlFor="forgot-password-email" className="block text-foreground">
-              メールアドレス
-            </Label>
-            <Input
-              id="forgot-password-email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              leftIcon={<Mail className="size-4" />}
-              placeholder="例）mail@example.com"
-              disabled={isLoading}
-            />
-          </Stack>
-
-          {error && (
-            <Para tone="destructive" size="sm">
-              {error}
-            </Para>
+        <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-6" noValidate>
+          <ControlledField
+            control={form.control}
+            name="email"
+            label={<Span size="sm" weight="medium">メールアドレス</Span>}
+            renderInput={(field) => (
+              <ControlledTextInput
+                field={field}
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="例）mail@example.com"
+                leftIcon={<Mail className="size-4" />}
+              />
+            )}
+          />
+          {result?.kind === "notFound" && (
+            <Stack gap="xs" role="alert" data-slot="forgot-not-found">
+              <Para tone="destructive" size="sm" className="my-0">
+                {authConfig.login.texts.failures.account_not_found}
+              </Para>
+              <Link href="/signup" className="text-sm text-primary hover:underline">
+                {texts.notFoundSignupLabel}
+              </Link>
+            </Stack>
           )}
-
-          <Button type="submit" disabled={isLoading || !email.trim()} className="w-full">
-            {isLoading ? "送信中..." : "リセットメールを送信"}
+          {rootErrorMessage ? (
+            <Para tone="destructive" size="sm">
+              {rootErrorMessage}
+            </Para>
+          ) : null}
+          <Button type="submit" loading={isSubmitting} className="w-full">
+            {texts.forgotSubmitLabel}
           </Button>
-        </form>
+        </AppForm>
 
-        <Block className="text-center">
-          <Link href="/login" className="text-sm text-primary hover:underline">
-            <ArrowLeft className="mr-1 inline h-4 w-4" />
-            ログイン画面に戻る
-          </Link>
-        </Block>
+        <BackToLogin />
       </Stack>
     </Section>
   );

@@ -100,7 +100,8 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 - `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
 - `POST /api/auth/password/reset` `{ token, password }`(rateLimit `passwordReset`): 200 `{ destination, requiresReactivation }` + セッションの Cookie / 400 `link_invalid`・入力 / 404 `account_not_found` / 403 セッションを出せない状態。リンクは GET では使わない(着地の画面の『続ける』の後に新しいパスワードと送る)
 - `POST /api/auth/password/account-status` `{ email }`(rateLimit `signupEmail`): 200 `{ code, message }`。選んだ実装のパスワードをクライアントで確かめて断られた後に画面が聞く
-- ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES` / `LOGIN_FAILURE_MESSAGES`: `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す。ロック中の文は user のロックの決まりの文のまま
+- ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す
+- ロック中(D87): 自前のログインは 403 `{ code: "account_locked", details: { permanent, minutesLeft, lockedUntil } }`(`LOGIN_LOCKED_CODE`・`LoginLockedDetails`。message は user のロックの決まりの文のまま = 管理者のログインが出す)。利用者の画面は `authConfig.login.texts` の `locked`(`{minutes}`)/ `lockedPermanent` を出し、ロック中に wrong_password は出さない
 
 ### 登録の流れ(auth.signupFlow、02-6)
 
@@ -196,16 +197,30 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 | 名前 | 引数 | 戻り値 |
 | --- | --- | --- |
-| `useEmailPasswordLogin()`(hook) | なし | `{ signIn, isLoading }`。`signIn({ email, password })` → `{ session, requiresReactivation }`(session = 認証の口のログインしたアカウント `AuthClientSession`、失敗は投げる) |
-| `UserLoginEmailForm`(部品、入口 `@/domains/core/auth/components/UserLogin`) | `redirectTo?: string`(ログインの後の移り先、既定 `"/"`) | メールとパスワードの欄・パスワードを忘れた人へのリンク・誤りの文・送信ボタンを描く |
+| `useEmailPasswordLogin()`(hook) | なし | `{ signIn, isLoading, failure, clearFailure }`。`signIn({ email, password })` → `{ session, requiresReactivation }`(session = 認証の口のログインしたアカウント `AuthClientSession`、失敗は投げる) |
+| `UserLoginEmailForm`(部品、入口 `@/domains/core/auth/components/UserLogin`) | `redirectTo?: string`(ログインの後の移り先、既定 `"/"`)・`hasOtherMeans?: boolean`(ほかの方法が同じ画面にあるか、既定 false) | メールとパスワードの欄・パスワードを忘れた人へのリンク(`returnTo` を運ぶ)・失敗の文と抜け道・送信ボタンを描く |
 
-- `UserLoginEmailForm` は入力の状態・送信(二重の送信を止める)・休会中の利用者の `/reactivate` への移動・失敗の文「ログインが失敗しました」を自分で持つ。既定の `UserLogin` もこれを描く
+- `failure` = `LoginFailure` `{ kind, message, showReset, showOtherMeans }`(失敗の時に hook が作る、D82 D87): kind = `account_not_found` \| `wrong_password` \| `locked` \| `failed`。自前のログインは応答の code から、選んだ実装(Firebase など)が資格を断った時は `POST /api/auth/password/account-status` で聞く。提供元のロック(`auth/too-many-requests`)は分の無い `lockedNoTime`。一時のロックは再設定とほかの方法の案内、永続のロックはサポートへ(再設定では戻らない)
+- `UserLoginEmailForm` は入力の状態・送信(二重の送信を止める)・休会中の利用者の `/reactivate` への移動を自分で持ち、文は hook の `failure`。既定の `UserLogin` は `hasOtherMeans` = 入口があるか で描く
 | 部品 | props | 描く物 |
 | --- | --- | --- |
 | `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム・入口の一覧・新規登録へのリンク |
 | `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]` | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `/api/auth/connections/<提供元>/start?use=login` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
 | `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『外のブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
 | `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・linked_account・withdrawn)。無ければ何も描かない |
+
+#### パスワードの再設定(`/forgot-password`・`/password/reset`)
+
+送る → メールのリンク(`/auth/continue?k=reset` が `/password/reset?t=<値>` へ移す)→ 新しいパスワードで『続ける』(リンクを使い切るのはこの POST だけ、D65)→ 今の端末でログインしてリンクが運んだ行き先へ(D80)。文言は `authConfig.passwordReset.texts`。client サービス `services/client/passwordReset.ts`
+
+| hook | 引数 | 戻り値 |
+| --- | --- | --- |
+| `useForgotPassword({ destination? })` | `destination?`: 再設定の後に戻すサイト内のパス(loader が `returnTo` を検めて渡す) | `{ form, onSubmit, isSubmitting, result, reset, rootErrorMessage }` |
+| `useResetPassword({ token })` | `token`: リンクの値(無ければ null = 使えないリンク) | `{ form, onSubmit, isSubmitting, linkInvalid, rootErrorMessage }` |
+
+- `useForgotPassword`: form の項目 `email` → `POST /api/auth/password/forgot`。`result` = `{ kind: "sent", email }` \| `{ kind: "notFound", email }`(アカウントが無い、その場で文と新規登録への道、D79)。送り直しが早い(`resendTooSoon`、`{seconds}`)・宛先ごとの上限(`emailLimited`)は `rootErrorMessage`
+- `useResetPassword`: form の項目 `password`・`passwordConfirmation`(パスワードの決まりは本登録と同じ)→ `POST /api/auth/password/reset` → `refreshSession` → 行き先へページの読み直し(休会中は `/reactivate`、行き先が無ければ `/`。完了の画面は無い)。`link_invalid`・`account_not_found` は `linkInvalid`
+- 部品: `ForgotPassword`(props `destination?`)・`ResetPassword`(props `token`)。どちらも hook を呼んで描くだけ
 
 - `Signup`(セクションコンテナ)も `loginEntries: LoginEntry[]` を必須で受ける(`/signup` の loader が作る。`/entry` の `EntrySignupSection` も同じ)。`destination?` = 登録の後の行き先(loader が `returnTo` を検めて渡す)
 - 並べ方を変える Screen は部品を並べ、見た目ごと作り直すなら hook を呼んで自分の form を描く

@@ -1,135 +1,69 @@
 // src/domains/core/auth/hooks/useResetPassword.ts
+//
+// 再設定のリンクの着地(/password/reset?t=<値>)の公開 hook(auth.reset、D80 D65)。useForm(新しいパスワードと確認)と送信を持つ。
+// リンクを使い切るのは送信の POST(POST /api/auth/password/reset)だけ(GET では使わない)。成功でサーバーが今の端末にセッションを出し直すので、
+// refreshSession の後にリンクが運んだ行き先へ読み直す(休会中は /reactivate、行き先が無ければ "/")。完了の画面は挟まない。
+// 使えないリンク(値が無い・400 link_invalid・404 account_not_found)は linkInvalid。既定の部品 ResetPassword はこれを呼んで描くだけ
 
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useCallback, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
-import { getAuthClientOperations, providerErrorCode } from "@/domains/core/auth/services/client/authClientPort";
+import { useAuthSession } from "@/domains/core/auth/hooks/useAuthSession";
+import { completePasswordReset } from "@/domains/core/auth/services/client/passwordReset";
+import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
+import { err } from "@/lib/errors";
+import { reloadTo } from "@/lib/url";
 
-type ResetPasswordPhase =
-  | "initial"
-  | "validating"
-  | "ready"
-  | "submitting"
-  | "completed"
-  | "error";
+import { ResetDefaultValues, ResetFormSchema, type ResetFormValues } from "./passwordReset/formEntities";
 
-type UseResetPasswordParams = {
-  oobCode: string | null;
+export type UseResetPasswordParams = {
+  /** リンクの値(loader が ?t= から取り出す。無ければ null = 使えないリンク) */
+  token: string | null;
 };
 
-const INVALID_LINK_MESSAGE = "無効なリンクです。";
+const RESET_FAILED_MESSAGE = "パスワードの再設定に失敗しました";
+const REACTIVATE_PATH = "/reactivate";
+const DEFAULT_DESTINATION = "/";
+const INVALID_LINK_CODES = new Set(["link_invalid", "account_not_found"]);
 
-type UseResetPasswordReturn = {
-  phase: ResetPasswordPhase;
-  email: string | null;
-  error: string | null;
-  resetPassword: (newPassword: string) => Promise<boolean>;
-};
+export function useResetPassword({ token }: UseResetPasswordParams) {
+  const { refreshSession } = useAuthSession();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rejected, setRejected] = useState(false);
+  const form = useForm<ResetFormValues>({ resolver: zodResolver(ResetFormSchema), defaultValues: ResetDefaultValues });
 
-/**
- * パスワードをリセットするフック
- */
-export function useResetPassword({ oobCode }: UseResetPasswordParams): UseResetPasswordReturn {
-  const [phase, setPhase] = useState<ResetPasswordPhase>("initial");
-  const [email, setEmail] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const lockRef = useRef(false);
-
-  // oobCodeの検証(oobCode が無いときは検証せず、下の戻り値で「無効なリンク」にする)
-  useEffect(() => {
-    if (!oobCode) return;
-
-    let isActive = true;
-
-    async function validateCode() {
-      setPhase("validating");
-      setError(null);
-
+  const onSubmit = useCallback(
+    async ({ password }: ResetFormValues) => {
+      if (!token || isSubmitting) return;
+      form.clearErrors("root");
+      setIsSubmitting(true);
       try {
-        // oobCodeを検証してメールアドレスを取得
-        const userEmail = await getAuthClientOperations().verifyPasswordResetCode(oobCode!);
-        if (!isActive) return;
-
-        setEmail(userEmail);
-        setPhase("ready");
-      } catch (err) {
-        if (!isActive) return;
-
-        console.error("パスワードリセットコードの検証に失敗しました", err);
-        setError(getResetPasswordErrorMessage(err));
-        setPhase("error");
-      }
-    }
-
-    void validateCode();
-
-    return () => {
-      isActive = false;
-    };
-  }, [oobCode]);
-
-  const resetPassword = useCallback(
-    async (newPassword: string): Promise<boolean> => {
-      if (!oobCode) {
-        setError(INVALID_LINK_MESSAGE);
-        return false;
-      }
-      if (lockRef.current) return false;
-      lockRef.current = true;
-
-      setPhase("submitting");
-      setError(null);
-
-      try {
-        await getAuthClientOperations().confirmPasswordReset(oobCode, newPassword);
-        setPhase("completed");
-        return true;
-      } catch (err) {
-        console.error("パスワードリセットに失敗しました", err);
-        setError(getResetPasswordErrorMessage(err));
-        setPhase("ready");
-        return false;
-      } finally {
-        lockRef.current = false;
+        const result = await completePasswordReset({ token, password });
+        await refreshSession();
+        // 利用者が替わる: ページの読み直し(D139)
+        reloadTo(result.requiresReactivation ? REACTIVATE_PATH : (result.destination ?? DEFAULT_DESTINATION));
+      } catch (error) {
+        const { code } = signupErrorOf(error);
+        if (code && INVALID_LINK_CODES.has(code)) {
+          setRejected(true);
+        } else {
+          form.setError("root", { type: "server", message: err(error, RESET_FAILED_MESSAGE) });
+        }
+        setIsSubmitting(false);
       }
     },
-    [oobCode]
+    [token, isSubmitting, form, refreshSession],
   );
 
-  // oobCode が無いリンクは描画の中で「無効なリンク」にする(effect で state に入れると 1 描画だけ初期の表示が出る)
-  if (!oobCode) {
-    return { phase: "error", email: null, error: INVALID_LINK_MESSAGE, resetPassword };
-  }
-
   return {
-    phase,
-    email,
-    error,
-    resetPassword,
-  };
-}
-
-/**
- * 認証の口の誤り(提供元の誤りの名前は providerErrorCode で読む)を日本語メッセージに変換
- */
-function getResetPasswordErrorMessage(err: unknown): string {
-  const code = providerErrorCode(err);
-  if (code === "auth/expired-action-code") {
-    return "リンクの有効期限が切れています。再度パスワードリセットをお試しください。";
-  }
-  if (code === "auth/invalid-action-code") {
-    return "無効なリンクです。既に使用されているか、リンクが正しくありません。";
-  }
-  if (code === "auth/weak-password") {
-    return "パスワードが弱すぎます。6文字以上で設定してください。";
-  }
-  if (code === "auth/network-request-failed") {
-    return "ネットワークエラーが発生しました。接続を確認してください。";
-  }
-  if (err instanceof Error) {
-    return err.message;
-  }
-
-  return "パスワードのリセットに失敗しました。";
+    form,
+    onSubmit,
+    isSubmitting,
+    /** 使えないリンク(値が無い・使用済み・期限切れ・送った後にパスワードを持たなくなった) */
+    linkInvalid: token === null || rejected,
+    rootErrorMessage: form.formState.errors.root?.message ?? null,
+  } as const;
 }
