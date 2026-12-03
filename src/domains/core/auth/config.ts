@@ -83,6 +83,21 @@ export type AuthConfig = {
    * 書いていない組は閉。鍵・秘密は env(提供元の項目の lib の設定)で、ここには書かない。読み手 services/server/connections/catalog.ts
    */
   connections: Readonly<Record<string, Readonly<Record<string, ConnectionUseSetting>>>>;
+  /**
+   * アプリ内ブラウザ(LINE・Instagram などの埋め込みの webview)の案内(D64 (3)-(5))。見分けは lib inAppBrowser
+   * - banner: ページ全体の案内の帯(根の常駐の項目 plugs/rootMounts/inAppBrowserBanner)を出すか
+   * - texts.guide: 今のブラウザで使えない方法の上の案内(部品 InAppBrowserGuide)。{providers} = 使えない方法の名前(「、」区切り)
+   * - texts.banner: 帯の文 / texts.reopenLabel: 『外のブラウザで開く』の文言 / texts.iosSteps: 移る手段の無い時(iPhone ほか)の手順の文
+   */
+  inAppBrowser: {
+    banner: boolean;
+    texts: {
+      guide: string;
+      banner: string;
+      reopenLabel: string;
+      iosSteps: string;
+    };
+  };
   /** 重複登録の警告モーダルの文言(本文は行ごと) */
   rateLimitWarning: {
     title: string;
@@ -112,6 +127,15 @@ const defaults: AuthConfig = {
     line: { login: { enabled: true }, notify: { enabled: true } },
     x: { login: { enabled: false }, api: { enabled: true } },
     google: { login: { enabled: true } },
+  },
+  inAppBrowser: {
+    banner: false,
+    texts: {
+      guide: "アプリの中のブラウザでは{providers}でログインできません。外のブラウザで開いてください。",
+      banner: "アプリの中のブラウザで開いています。外のブラウザで開くと、すべての機能を使えます。",
+      reopenLabel: "外のブラウザで開く",
+      iosSteps: "画面のメニュー(「…」や共有のボタン)から「Safari で開く」/「ブラウザで開く」を選ぶか、このページの URL を写して Safari に貼り付けてください。",
+    },
   },
   rateLimitWarning: {
     title: "重複したユーザー登録が確認されました。",
