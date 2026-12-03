@@ -1,53 +1,59 @@
 // src/domains/core/auth/services/server/credentialSummary.test.ts
 //
-// 資格の要約(getCredentialSummary)の検査(DB なし。userService は偽物)。
-// - provider_type ごとの読み替え: email / local(ハッシュあり・なし)/ custom / 外部の提供元
-// - 居ない → null、ハッシュは返さない
+// 資格の要約(getCredentialSummary)の検査(DB・提供元なし。userService・身元の読み・メールのアカウント・許可の一覧は偽物)。
+// - 事実からの要約: 自前のハッシュ / メールとパスワードのアカウント / 外部の login / デモ、重ねた時の並び
+// - 居ない → null、ハッシュは返さない、メールのアカウントの login の許可は oauth に数えない
 // 実行: pnpm test src/domains/core/auth/services/server/credentialSummary.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
-let row: Record<string, unknown> | null = null;
+const state = {
+  user: null as Record<string, unknown> | null,
+  local: null as unknown,
+  emailAccount: null as { issuer: string; subject: string } | null,
+  grants: [] as Array<{ use: string; issuer: string; subject: string }>,
+};
 mock.module("@/domains/core/user/services/server/userService", {
-  namedExports: { userService: { findByIdWithSecrets: async () => row } },
+  namedExports: { userService: { get: async () => state.user } },
 });
+mock.module("./identity/identityReads", { namedExports: { localCredentialOf: async () => state.local } });
+mock.module("./identity/emailAccount", { namedExports: { emailAccountOf: async () => state.emailAccount } });
+mock.module("./connections/store", { namedExports: { LOGIN_USE: "login", listGrantsOfUser: async () => state.grants } });
 
 let m: typeof import("./credentialSummary");
 before(async () => {
   m = await import("./credentialSummary");
 });
 
-test("provider_type ごとの読み替え", () => {
-  assert.deepEqual(m.summarizeCredentials({ providerType: "email", localPassword: null }), {
-    hasPassword: true,
-    methods: ["pwd", "link"],
-    selfPasswordChange: true,
-  });
-  assert.deepEqual(m.summarizeCredentials({ providerType: "local", localPassword: "salt:hash" }), {
-    hasPassword: true,
-    methods: ["pwd"],
-    selfPasswordChange: false,
-  });
-  assert.deepEqual(m.summarizeCredentials({ providerType: "local", localPassword: null }), {
-    hasPassword: false,
-    methods: [],
-    selfPasswordChange: false,
-  });
-  assert.deepEqual(m.summarizeCredentials({ providerType: "custom", localPassword: null }).methods, ["token"]);
-  for (const providerType of ["google.com", "line", "oidc", "saml"]) {
-    assert.deepEqual(m.summarizeCredentials({ providerType, localPassword: null }), {
-      hasPassword: false,
-      methods: ["oauth"],
-      selfPasswordChange: false,
-    });
-  }
+const facts = { isDemo: false, localPassword: false, emailAccount: false, otherLogin: false };
+
+test("事実からの要約", () => {
+  assert.deepEqual(m.summarizeCredentials({ ...facts, emailAccount: true }), { hasPassword: true, methods: ["pwd", "link"], selfPasswordChange: true });
+  assert.deepEqual(m.summarizeCredentials({ ...facts, localPassword: true }), { hasPassword: true, methods: ["pwd"], selfPasswordChange: false });
+  assert.deepEqual(m.summarizeCredentials(facts), { hasPassword: false, methods: [], selfPasswordChange: false });
+  assert.deepEqual(m.summarizeCredentials({ ...facts, isDemo: true }).methods, ["token"]);
+  assert.deepEqual(m.summarizeCredentials({ ...facts, otherLogin: true }), { hasPassword: false, methods: ["oauth"], selfPasswordChange: false });
+  assert.deepEqual(m.summarizeCredentials({ ...facts, localPassword: true, otherLogin: true }).methods, ["pwd", "oauth"]);
 });
 
-test("getCredentialSummary: 居なければ null、ハッシュは返さない", async () => {
-  row = null;
+test("getCredentialSummary: 居なければ null、ハッシュは返さない、メールのアカウントの login は oauth に数えない", async () => {
+  state.user = null;
   assert.equal(await m.getCredentialSummary("u1"), null);
-  row = { id: "u1", providerType: "local", localPassword: "salt:hash" };
+  state.user = { id: "u1", isDemo: false };
+  state.local = { identity: { id: "i1" }, credential: { hash: "salt:hash" } };
+  state.emailAccount = null;
+  state.grants = [{ use: "login", issuer: "local", subject: "s" }];
   const summary = await m.getCredentialSummary("u1");
   assert.deepEqual(Object.keys(summary ?? {}).sort(), ["hasPassword", "methods", "selfPasswordChange"]);
+  assert.deepEqual(summary?.methods, ["pwd"]);
+  state.local = null;
+  state.emailAccount = { issuer: "https://securetoken.google.com/p", subject: "f1" };
+  state.grants = [
+    { use: "login", issuer: "https://securetoken.google.com/p", subject: "f1" },
+    { use: "notify", issuer: "https://access.line.me#provider=1", subject: "U1" },
+  ];
+  assert.deepEqual((await m.getCredentialSummary("u1"))?.methods, ["pwd", "link"]);
+  state.grants.push({ use: "login", issuer: "https://accounts.google.com", subject: "g1" });
+  assert.deepEqual((await m.getCredentialSummary("u1"))?.methods, ["pwd", "link", "oauth"]);
 });

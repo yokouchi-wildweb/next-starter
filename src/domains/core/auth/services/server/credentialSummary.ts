@@ -1,43 +1,63 @@
 // src/domains/core/auth/services/server/credentialSummary.ts
 //
 // 資格の要約(auth.credentialSummary、D14・D15(a)): その利用者がパスワードを持つか・使える方法・本人がマイページで変えられるか。
-// 画面は providerType で分けずにこれを読む(useCredentialSummary / useAdminCredentialSummary、GET /api/me/credentials・
-// GET /api/admin/user/[userId]/credentials)。
-// 今の users の列(provider_type・local_password)からの読み替えはここだけ(K3 = 身元と資格の表への切り替えで中身が替わる)。
+// 画面は資格の置き場で分けずにこれを読む(useCredentialSummary / useAdminCredentialSummary、GET /api/me/credentials・
+// GET /api/admin/user/[userId]/credentials)。身元と資格の表から読む(02-6、users の古い列 provider_type・local_password は読まない):
+// - 自前の身元にハッシュのある資格 → pwd(本人の変更は無い)
+// - 選んだ実装のメールとパスワードのアカウント(./identity/emailAccount.ts)→ pwd・link、本人が変えられる
+// - ほかの身元の login の許可(外部の提供元・Firebase の外部ログインのアカウント)→ oauth
+// - デモの利用者(身元を持たない、サーバーの発行するトークン)→ token
 // ハッシュは読むだけで返さない
 
 import { userService } from "@/domains/core/user/services/server/userService";
-import type { AuthMethod } from "@/lib/authBackend/server";
+import { LOCAL_AUTH_ISSUER, type AuthMethod } from "@/lib/authBackend/server";
+
+import { LOGIN_USE, listGrantsOfUser } from "./connections/store";
+import { emailAccountOf } from "./identity/emailAccount";
+import { localCredentialOf } from "./identity/identityReads";
 
 export type CredentialSummary = {
   /** パスワードの資格を持つか(提供元のメールとパスワード、またはハッシュのある自前の資格) */
   hasPassword: boolean;
-  /** 使える方法(短い名前、セッションのクレーム amr と同じ語) */
+  /** 使える方法(短い名前、セッションのクレーム amr と同じ語。重なりなし) */
   methods: AuthMethod[];
   /** 本人がマイページの手順でパスワードを変えられるか(今は提供元のメールとパスワードのアカウントだけ) */
   selfPasswordChange: boolean;
 };
 
-/** 行の列から要約を読む(今の列の読み替え。K3 で替わる) */
-export function summarizeCredentials(row: { providerType: string; localPassword: string | null | undefined }): CredentialSummary {
-  switch (row.providerType) {
-    case "email":
-      return { hasPassword: true, methods: ["pwd", "link"], selfPasswordChange: true };
-    case "local": {
-      // ハッシュの無い local の行(シミュレーター "simulator:<uuid>" など)は身元も資格も無い
-      const hashed = Boolean(row.localPassword);
-      return { hasPassword: hashed, methods: hashed ? ["pwd"] : [], selfPasswordChange: false };
-    }
-    case "custom":
-      return { hasPassword: false, methods: ["token"], selfPasswordChange: false };
-    default:
-      // google.com・yahoo.com・github・apple・microsoft・facebook.com・twitter.com・line・oidc・saml = 外部の提供元のログイン
-      return { hasPassword: false, methods: ["oauth"], selfPasswordChange: false };
-  }
+/** 読んだ事実から要約を作る */
+export function summarizeCredentials(facts: {
+  isDemo: boolean;
+  /** 自前の資格にハッシュがある */
+  localPassword: boolean;
+  /** 選んだ実装のメールとパスワードのアカウントがある */
+  emailAccount: boolean;
+  /** 自前・メールとパスワードのアカウント以外の身元に login の許可がある */
+  otherLogin: boolean;
+}): CredentialSummary {
+  const methods: AuthMethod[] = [];
+  if (facts.localPassword || facts.emailAccount) methods.push("pwd");
+  if (facts.emailAccount) methods.push("link");
+  if (facts.otherLogin) methods.push("oauth");
+  if (facts.isDemo) methods.push("token");
+  return { hasPassword: facts.localPassword || facts.emailAccount, methods, selfPasswordChange: facts.emailAccount };
 }
 
 /** 利用者の資格の要約。居なければ null */
 export async function getCredentialSummary(userId: string): Promise<CredentialSummary | null> {
-  const row = await userService.findByIdWithSecrets(userId);
-  return row ? summarizeCredentials(row) : null;
+  const user = await userService.get(userId);
+  if (!user) return null;
+  const [local, emailAccount, grants] = await Promise.all([localCredentialOf(userId), emailAccountOf(userId), listGrantsOfUser(userId)]);
+  const otherLogin = grants.some(
+    (grant) =>
+      grant.use === LOGIN_USE &&
+      grant.issuer !== LOCAL_AUTH_ISSUER &&
+      !(emailAccount && grant.issuer === emailAccount.issuer && grant.subject === emailAccount.subject),
+  );
+  return summarizeCredentials({
+    isDemo: user.isDemo === true,
+    localPassword: Boolean(local?.credential?.hash),
+    emailAccount: emailAccount !== null,
+    otherLogin,
+  });
 }

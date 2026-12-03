@@ -7,3 +7,12 @@ export { findByIdentity, type IdentityKey } from "./findByIdentity";
 export { listByIssuer, type ListByIssuerOptions, type ListByIssuerResult } from "./listByIssuer";
 export { trustSystemIdentity, type SystemTrustReason } from "./trustSystemIdentity";
 export { isBoundIdentity, type BoundIdentity, type BoundUser } from "./boundIdentity";
+// 利用者のアカウントを身元の表から読む(auth.identityReads、02-6): 古い列 provider_* と local_password は読まない
+export {
+  identitiesOf,
+  identityFor,
+  localCredentialOf,
+  providerAccountOf,
+  type CredentialAccount,
+  type LocalCredential,
+} from "./identityReads";

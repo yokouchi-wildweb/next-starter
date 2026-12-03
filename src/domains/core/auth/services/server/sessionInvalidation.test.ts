@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/sessionInvalidation.test.ts
 //
 // 全セッションの失効(invalidateSessionsForUser)の検査(DB・提供元なし。送り箱・境界・監査・行の読みは偽物):
-// 境界時刻・監査・auth.revokeSessions を同じ取引で積む / 提供元がアカウントを持たない行(local・custom)は積まない /
+// 境界時刻・監査・auth.revokeSessions を同じ取引で積む / 選んだ実装のアカウント(身元の表)を持たない利用者は積まない /
 // 取引の中で投げれば押さない / 提供元を直に呼ばない
 // 実行: pnpm test src/domains/core/auth/services/server/sessionInvalidation.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 
 const calls: string[] = [];
 const TX = { tag: "tx" };
-let account: { providerType: string; providerUid: string } | null = null;
+let account: { issuer: string; subject: string } | null = null;
 let auditFails = false;
 
 const txTag = (tx: unknown) => (tx === TX ? "tx" : "-");
@@ -41,9 +41,10 @@ mock.module("@/domains/core/user/services/server/sessionBoundary", {
     },
   },
 });
-mock.module("@/domains/core/user/services/server/finders/findProviderAccount", {
+// 選んだ実装のアカウントは身元の表から(providerAccountOf の偽物)
+mock.module("./identity/identityReads", {
   namedExports: {
-    findProviderAccount: async (userId: string, tx?: unknown) => {
+    providerAccountOf: async (userId: string, tx?: unknown) => {
       calls.push(`read:${userId}:${txTag(tx)}`);
       return account;
     },
@@ -80,7 +81,7 @@ beforeEach(() => {
 });
 
 test("提供元のアカウントを持つ行: 境界・監査・auth.revokeSessions を同じ取引で積み、コミットの後に押す", async () => {
-  account = { providerType: "email", providerUid: "fb-1" };
+  account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
   await invalidateSessionsForUser({ userId: "u1", reason: "password_change" });
   assert.deepEqual(calls, [
     "boundary:u1:tx",
@@ -91,17 +92,14 @@ test("提供元のアカウントを持つ行: 境界・監査・auth.revokeSess
   ]);
 });
 
-test("local・custom の行は積まない(境界と監査は書く)", async () => {
-  for (const providerType of ["local", "custom"]) {
-    calls.length = 0;
-    account = { providerType, providerUid: "local-uid" };
-    await invalidateSessionsForUser({ userId: "u1", reason: "password_change" });
-    assert.deepEqual(calls, ["boundary:u1:tx", "audit:auth.session.invalidated:password_change:tx:false", "read:u1:tx", "kick:"]);
-  }
+test("選んだ実装のアカウントを持たない利用者(自前・デモ・外部ログインだけ)は積まない(境界と監査は書く)", async () => {
+  account = null;
+  await invalidateSessionsForUser({ userId: "u1", reason: "password_change" });
+  assert.deepEqual(calls, ["boundary:u1:tx", "audit:auth.session.invalidated:password_change:tx:false", "read:u1:tx", "kick:"]);
 });
 
 test("取引の中で投げれば押さない(投げたまま)", async () => {
-  account = { providerType: "email", providerUid: "fb-1" };
+  account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
   auditFails = true;
   await assert.rejects(invalidateSessionsForUser({ userId: "u1", reason: "password_change" }), /audit down/);
   assert.deepEqual(calls, ["boundary:u1:tx"]);

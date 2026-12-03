@@ -5,14 +5,15 @@
 // 資格の操作の 3 段(../credentials、D58 (1)): ここは ①② まで。③ は呼び手が本体の取引で credentialOps.settle(intent, { userId, tx })。
 // 提供元に写すのはメールとパスワードだけ(表示名は写さない、D58 (3))。
 // 同じメールは 409(管理画面の作成と同じ文言)、ほかの提供元の誤りはそのまま(500)、未設定は素通し。
-// 行の provider_type は選んだ実装から(./issuerReading.ts の accountProviderType。K3 で身元の表へ)
+// 返す provider_type・provider_uid は user の作り手が古い列に書く値(D29、選んだ実装から ./issuerReading.ts の accountProviderType)。
+// 身元(選んだ実装の発行元 × アカウントの id)は settle と同じ取引で呼び手(createWithIdentity・userProviderAccount の項目)が書く
 
 import type { UserProviderAccountHandle } from "@/domains/core/user/types";
 import { AuthAccountExistsError } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { DomainError } from "@/lib/errors";
 
-import { rethrowIfNotConfigured } from "../authPort";
+import { getAuthOperations, rethrowIfNotConfigured } from "../authPort";
 import { credentialOps } from "../credentials";
 import { accountProviderType } from "./issuerReading";
 
@@ -26,10 +27,7 @@ export async function createProviderAccount(
 ): Promise<UserProviderAccountHandle> {
   const providerType = accountProviderType();
   try {
-    const { accountId, intentId } = await credentialOps.createAccount(
-      { email: input.email, password: input.password, providerType },
-      tx,
-    );
+    const { accountId, intentId } = await credentialOps.createAccount({ email: input.email, password: input.password }, tx);
     return { providerType, providerUid: accountId, intentId };
   } catch (error) {
     rethrowIfNotConfigured(error);
@@ -42,5 +40,5 @@ export async function createProviderAccount(
 
 /** 作ったアカウントを消して意図を閉じる(行の作成が失敗した時の後始末。消す失敗は記録だけ: 呼び手は元の誤りを返す) */
 export async function removeProviderAccountQuietly(account: UserProviderAccountHandle, tx?: DbTransaction): Promise<void> {
-  await credentialOps.compensateAccount(account, tx);
+  await credentialOps.compensateAccount({ issuer: getAuthOperations().accountIssuer(), subject: account.providerUid, intentId: account.intentId }, tx);
 }

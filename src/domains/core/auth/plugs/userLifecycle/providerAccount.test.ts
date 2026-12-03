@@ -2,7 +2,8 @@
 //
 // userLifecycle の auth の項目 providerAccount と sessionInvalidation の検査(DB・提供元なし。user の欄の読み手・送り箱・監査は偽物)。
 // - tx の段は送り箱に積むだけ(提供元の口を呼ばない、D58 (4))。コミットの後の押しを順番待ちに積む
-// - 提供元がアカウントを持たない行(local・custom = デモ利用者)・行が無い・providerUid が無い: 積まない
+// - 選んだ実装のアカウントは身元の表から(providerAccountOf の偽物)。持たない利用者(自前・デモ・外部ログインだけ): 積まない
+// - security_locked から戻すと自前の資格のロックの状態を同じ tx で消す
 // - providerAccount: hardDeleting で auth.deleteAccount(行が消える前に読んだ id)。メール・電話の写しは持たない
 // - sessionInvalidation: banned / security_locked で境界・監査(同じ tx)・auth.revokeSessions、banned は auth.disableAccount(true)、
 //   banned → active は auth.disableAccount(false)、ほかの遷移は何もしない
@@ -14,10 +15,13 @@ import assert from "node:assert/strict";
 import type { DbTransaction } from "@/lib/crud/server";
 
 const calls: string[] = [];
-let account: Record<string, unknown> | null = null;
+let account: { issuer: string; subject: string } | null = null;
 
-mock.module("@/domains/core/user/services/server/finders/findProviderAccount", {
-  namedExports: { findProviderAccount: async () => account },
+mock.module("../../services/server/identity/identityReads", {
+  namedExports: { providerAccountOf: async () => account },
+});
+mock.module("../../services/server/connections/store", {
+  namedExports: { clearPasswordLockStateOfUser: async (userId: string, tx: unknown) => void calls.push(`clearCredentialLock:${userId}:${tx ? "tx" : "-"}`) },
 });
 mock.module("@/domains/core/outbox/services/server", {
   namedExports: {
@@ -56,28 +60,21 @@ const tx = {} as DbTransaction;
 const base = { userId: "u1", isDemo: false };
 const status = (from: string | null, to: string) => ({ ...base, from, to, trigger: "admin" });
 
-test("providerAccount: local・custom・行なし・providerUid なしは積まない、メール・電話の写しの段を持たない", async () => {
-  for (const row of [
-    { providerType: "local", providerUid: "local-1" },
-    { providerType: "custom", providerUid: "demo-user-1" },
-    null,
-    { providerType: "google.com", providerUid: null },
-  ]) {
-    account = row;
-    await providerAccount.hardDeleting?.tx?.(base, tx);
-  }
+test("providerAccount: 選んだ実装のアカウントが無い利用者は積まない、メール・電話の写しの段を持たない", async () => {
+  account = null;
+  await providerAccount.hardDeleting?.tx?.(base, tx);
   assert.deepEqual(calls, []);
   assert.equal(providerAccount.attributesChanged, undefined);
 });
 
 test("providerAccount: hardDeleting は auth.deleteAccount を積み、コミットの後の押しを順番待ちに積む", async () => {
-  account = { providerType: "email", providerUid: "fb-1" };
+  account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
   await providerAccount.hardDeleting?.tx?.(base, tx);
   assert.deepEqual(calls, ['enqueue:auth.deleteAccount:{"accountId":"fb-1"}', "afterCommit:auth/providerAccount.hardDeleting kick"]);
 });
 
 test("sessionInvalidation: banned は境界・監査(tx)・revokeSessions・disableAccount(true)、afterCommit の段は無い", async () => {
-  account = { providerType: "email", providerUid: "fb-1" };
+  account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
   await sessionInvalidation.statusChanged?.tx?.(status("active", "banned"), tx);
   assert.deepEqual(calls.filter((c) => !c.startsWith("afterCommit")), [
     "boundary:u1:tx",
@@ -90,7 +87,7 @@ test("sessionInvalidation: banned は境界・監査(tx)・revokeSessions・disa
 });
 
 test("sessionInvalidation: security_locked は無効にしない、banned → active は disableAccount(false) だけ、ほかは何もしない", async () => {
-  account = { providerType: "email", providerUid: "fb-1" };
+  account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
   await sessionInvalidation.statusChanged?.tx?.(status("active", "security_locked"), tx);
   assert.ok(!calls.some((c) => c.includes("disableAccount")));
   assert.ok(calls.includes('enqueue:auth.revokeSessions:{"accountId":"fb-1"}'));
@@ -99,12 +96,14 @@ test("sessionInvalidation: security_locked は無効にしない、banned → ac
   assert.deepEqual(calls.filter((c) => !c.startsWith("afterCommit")), ['enqueue:auth.disableAccount:{"accountId":"fb-1","disabled":false}']);
   calls.length = 0;
   await sessionInvalidation.statusChanged?.tx?.(status("security_locked", "active"), tx);
+  assert.deepEqual(calls, ["clearCredentialLock:u1:tx"], "管理者のロックの解除は資格のロックの状態を消すだけ");
+  calls.length = 0;
   await sessionInvalidation.statusChanged?.tx?.(status("active", "withdrawn"), tx);
   assert.deepEqual(calls, []);
 });
 
-test("sessionInvalidation: 提供元のアカウントを持たない行は境界と監査だけ(積まない)", async () => {
-  account = { providerType: "local", providerUid: "local-1" };
+test("sessionInvalidation: 選んだ実装のアカウントを持たない利用者は境界と監査だけ(積まない)", async () => {
+  account = null;
   await sessionInvalidation.statusChanged?.tx?.(status("active", "banned"), tx);
   assert.deepEqual(calls, ["boundary:u1:tx", "audit:auth.session.invalidated:status_ban:tx"]);
 });

@@ -39,7 +39,7 @@
   - 口の操作は auth の `getAuthOperations`(`@/domains/auth/services/server/authPort`)から得る。Firebase Admin は直接読まない(口は `src/lib/authBackend`)
   - 照合の失敗はどれも 401(提供元の未設定・通信の障害も今は 401 に含めている)
   - 照合の後、証明がログイン中の利用者自身のアカウントのものかを確かめ、違えば 403(`ownProviderAccount.ts` の `isOwnProviderAccount`。注文 10 のただ 1 つの振る舞いの変化: 前は他人のアカウントで確かめた番号も通った)
-    - 通すのは (a) uid = `users.id`(アプリのカスタムトークンのアカウント)・(b) セッションが運ぶ身元(発行者・subject)と同じ・(c) 身元を運ばない古いトークンなら uid = `users.provider_uid` のどれか
+    - 通すのは (a) uid = `users.id`(アプリのカスタムトークンのアカウント)・(b) セッションが運ぶ身元(発行者・subject)と同じ・(c) 身元を運ばない古いトークンなら、証明の発行元でのその利用者の身元(auth の `identityFor`、身元の表)と同じ、のどれか
     - (a) を通す訳: 根の `useFirebaseAuthSync` が Firebase のセッションの無い利用者(LINE などの外部ログイン・自前のパスワード・Firebase のセッションが切れた後)を `createFirebaseToken`(uid = `users.id`)でサインインさせるので、その人の証明の uid は `users.id` になる
     - 身元はサービスの中で auth の `getSessionCarried` から読む(ルートはセッションの API を読まない)
 - 書き込みは user が持つ: `verifyPhoneOtp` が user の `updatePhoneVerified`(`@/domains/core/user/services/server/phoneVerification`、重複の確認と base.update で監査を通す)を呼ぶ。番号の形式(`E164_PHONE_REGEX`・`formatToE164`・`formatForDisplay`)も user の `utils/phoneNumber`(札 pv_write_via_user / pv_phone_format)

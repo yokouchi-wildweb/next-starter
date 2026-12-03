@@ -49,6 +49,22 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 運ぶ値を読む: `getSessionCarried()`(`services/server/session/getSessionUser.ts`)= 検証したトークンの値、セッション無しは null、古いトークンは強さ不明
 - 状態を変えた後の出し直し: `refreshSessionForUser(cookies, user)`(`services/server/session/refreshSessionForUser.ts`)= 変えた後の DB の行を渡すだけ。セッションの利用者の組み立て(DB の値だけ)と運ぶ値の写し(`getSessionCarried` ?? 強さ不明)は auth が持つ。復帰の route(`POST /api/account-lifecycle/reactivate`)が呼ぶ
 
+### 利用者のアカウントの読み口(auth.identityReads、02-6)
+
+auth と電話の確認は利用者のアカウントを身元の表から読む(users の古い列 `provider_type`・`provider_uid`・`local_password`・ロックの列は読まない、D29)。入口 `@/domains/core/auth/services/server/identity`:
+
+| 口 | 引数 → 戻り値 | 中身 |
+|------|------|------|
+| `identitiesOf` | `(userId, tx?)` → 身元の行の並び | その利用者の身元の全部 |
+| `identityFor` | `(userId, issuer, tx?)` → 身元の行 \| null | その発行元の身元(電話の確認は証明の発行元で引く) |
+| `localCredentialOf` | `(userId, tx?)` → `{ identity, credential }` \| null | 自前の身元(発行元 `"local"`)とパスワードの資格(ハッシュ・失敗の数・一時のロック、無ければ null) |
+| `providerAccountOf` | `(userId, tx?)` → `{ issuer, subject }` \| null | 選んだ実装(Firebase など)のアカウント = その発行元の身元。自前の実装・身元の無い利用者(デモ・外部ログインだけ)は null。提供元を呼ばない(節目の tx の段でも読める) |
+
+- `emailAccountOf(userId)`(`identity/emailAccount.ts`): `providerAccountOf` のうち、提供元のアカウントに外部の提供元がつながっていない物(メールとパスワード)。提供元を呼ぶ(取引の外で)。要約・パスワードの設定・ログインのメールの写しが読む
+- 自前のログインのロック: 判定の決まり(しきい値・永続のロック = `users.status` security_locked・監査)は user の `lockoutPolicy`。auth は資格の行の数を渡し、結果を資格の行へ写す(成功で消す)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。users のロックの列も書き続ける(D29)
+- 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = user の `findByLocalEmail` の行で、自前の身元が在る時だけ。ハッシュを書く = 資格の行と `users.local_password`(user の `localCredentials`)の両方
+- user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`(受け口の入力の providerType・providerUid は読まない)、settle は作成の意図が作ったアカウントの身元を結ぶ。意図の無い settle(自前の作り手)だけ行の古い列から身元を結ぶ仮の道(T67 で user の作り手が自前の subject とハッシュを受け口で渡すまで)
+
 ### 資格の要約(getCredentialSummary)
 
 画面がパスワードの項目や方法の出し分けを providerType で書かずに読む要約(D14・D15(a))。
@@ -60,7 +76,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | `GET /api/admin/user/[userId]/credentials` | `createApiRoute`（`roleCategories: ["admin"]`） | → 要約そのもの | 居なければ 404 |
 
 - `hasPassword`: パスワードの資格を持つか(管理の認証のタブのパスワードの欄)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(マイページのパスワードの項目・変更の画面の入口)。`methods`: 使える方法(セッションのクレーム amr と同じ語)
-- 今の列からの読み替え(`summarizeCredentials`、K3 で身元と資格の表に替わる): `email` → `{ true, [pwd, link], true }`、`local` でハッシュあり → `{ true, [pwd], false }`・ハッシュなし(シミュレーターなど)→ `{ false, [], false }`、`custom` → `{ false, [token], false }`、ほかの提供元(google.com・line・oidc・saml …)→ `{ false, [oauth], false }`
+- 身元と資格の表から(`summarizeCredentials`、02-6): 自前の資格にハッシュ → `pwd` | 選んだ実装のメールとパスワードのアカウント(`emailAccountOf`)→ `pwd`・`link`、本人が変えられる | ほかの身元の login の許可 → `oauth` | デモ → `token`。重ねて並べる(`hasPassword` = 前の 2 つのどれか)
 - ハッシュは読むだけで返さない。client の読み手: 本人 = `useCredentialSummary()` → `{ summary, isLoading, error }`(`@/domains/core/auth/hooks/useCredentialSummary`、client の口 `fetchCredentialSummary`、SWR のキー `hooks/keys.ts`)、管理 = `useAdminCredentialSummary`
 - サーバーで描く画面は loader で `getCredentialSummary` を読んで渡す: `/mypage/account` の loader → `AccountDetails` の `credentialSummary`(パスワードの項目 = `selfPasswordChange`)、`/mypage/account/password` の loader(`selfPasswordChange` が偽かメール無しは `/mypage/account` へ)
 
@@ -71,7 +87,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | 空(trim の後)は 400「パスワードを入力してください」・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
 | `POST /api/admin/user/[userId]/password` | route(管理者のみ) | body `{ password }` → `{ ok: true }` | 上と同じ |
 
-- 保存先は `users.provider_type` で振り分ける: `local` = 自前の資格(口 auth の local の操作がハッシュにする)+ ロックアウトの数のリセットを 1 つの TX で | `email` = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
+- 保存先は身元の表で振り分ける: 自前の身元 = 自前の資格(口 auth の local の操作がハッシュにし、資格の行と users.local_password に書く)+ ロックアウトの数のリセット(users と資格)を 1 つの TX で | メールとパスワードのアカウント = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)| ほか 400。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
 - user の `update` はパスワードを書かない(`newPassword` / `localPassword` は 400)
 
 ### 資格の操作(credentialOps)
@@ -80,13 +96,15 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 | 口 | 引数 → 戻り値 | 提供元へ |
 |------|------|------|
-| `createAccount` | `({ email, password, providerType }, tx?)` → `{ accountId, intentId }` | アカウントを作る(同じメールは `AuthAccountExistsError`)。作った id を意図に足す |
-| `compensateAccount` | `({ providerType, providerUid, intentId }, tx?)` → `void` | 作ったアカウントを消し、意図を `compensated` で閉じる(消す失敗は記録だけ) |
+| `createAccount` | `({ email, password }, tx?)` → `{ accountId, intentId }` | 選んだ実装のアカウントを作る(同じメールは `AuthAccountExistsError`)。作った id を意図に足す |
+| `compensateAccount` | `({ issuer, subject, intentId }, tx?)` → `void` | 作ったアカウントを消し、意図を `compensated` で閉じる(消す失敗は記録だけ) |
+| `createdAccountOf` | `({ intentId }, tx?)` → `string \| null` | (提供元を呼ばない)作成の意図が作ったアカウントの id。③ の取引で身元を書く呼び手が読む |
 | `setPassword` | `({ userId, account, password })` → `{ intentId }` | パスワードにする |
 | `setLoginEmail` | `({ userId, account, email })` → `{ intentId }` | ログインの名前のメールにする |
 | `setLoginPhone` | `({ userId, account, phoneNumber \| null })` → `{ intentId }` | ログインの電話にする(null = 外す) |
 | `settle` | `({ intentId }, { userId?, tx? })` → `void` | ③ 意図を `done` で閉じる(`intentId` null は何もしない) |
 
+- `account` = `CredentialAccount` = 身元 `{ issuer, subject }`(subject = 提供元のアカウントの id)。意図の列 `provider_type` は発行元からの読み替え(02-10 まで残す列、照合は読まない)。照合の create_account は、その id の身元(選んだ実装の発行元)が在れば done
 - 提供元に写すのは資格だけ(メール・パスワード・ログインの電話)。表示名は写さない
 - 自前(local)の実装は意図を積まない(`intentId` null。資格は自分の DB に呼び手の取引の中で書く)
 - user の書き手は受け口 `userProviderAccount` の auth の項目ごしに使う(`create` / `remove` / `setPassword` / `setLoginEmail` / `setLoginPhone` / `settle`。user は auth を読まない)

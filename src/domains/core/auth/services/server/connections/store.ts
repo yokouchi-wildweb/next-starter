@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/connections/store.ts
 //
-// 身元と用途の表(02-4: auth_identities・auth_use_grants・auth_provider_keys・auth_provider_infos)を動いている間に読み書きする、ただ 1 か所。
+// 身元と用途の表(02-4: auth_identities・auth_use_grants・auth_provider_keys・auth_provider_infos・auth_password_credentials)を動いている間に読み書きする、ただ 1 か所。
 // 読み手 = 身元で引く口(../identity)・自前のログイン・提供元の流れ(./flow)・用途を外す(./removeUse.ts)・鍵の取り消しの送り箱の処理。
 // - 身元: 1 つの外部アカウント(issuer, subject)は 1 人だけ(D97)。別の利用者が持つ身元を結ぼうとしたら 409
 // - 用途の許可: 身元 × 用途で 1 行。login の許可がある身元だけがセッションを出せる(D54 (5) D100)
@@ -11,12 +11,19 @@
 import { and, asc, count, eq, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 
 import type { ConnectionKey } from "@/lib/authBackend/points";
+import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
 
-import { AuthIdentityTable, AuthProviderInfoTable, AuthProviderKeyTable, AuthUseGrantTable } from "../../../entities/drizzle";
+import {
+  AuthIdentityTable,
+  AuthPasswordCredentialTable,
+  AuthProviderInfoTable,
+  AuthProviderKeyTable,
+  AuthUseGrantTable,
+} from "../../../entities/drizzle";
 
 type Executor = DbTransaction | typeof db;
 const executor = (tx?: DbTransaction): Executor => tx ?? db;
@@ -25,6 +32,9 @@ const executor = (tx?: DbTransaction): Executor => tx ?? db;
 export type IdentityRow = typeof AuthIdentityTable.$inferSelect;
 /** 用途の許可の行 */
 export type UseGrantRow = typeof AuthUseGrantTable.$inferSelect;
+
+/** パスワードの資格の行 */
+export type PasswordCredentialRow = typeof AuthPasswordCredentialTable.$inferSelect;
 
 /** 身元の鍵 */
 export type IdentityKey = { issuer: string; subject: string };
@@ -320,4 +330,46 @@ export async function loginIdentityIdsOfUser(userId: string, tx?: DbTransaction)
     .innerJoin(AuthUseGrantTable, and(eq(AuthUseGrantTable.identity_id, AuthIdentityTable.id), eq(AuthUseGrantTable.use, LOGIN_USE)))
     .where(eq(AuthIdentityTable.user_id, userId));
   return rows.map((row) => row.id);
+}
+
+/** 身元のパスワードの資格(無ければ null) */
+export async function findPasswordCredential(identityId: string, tx?: DbTransaction): Promise<PasswordCredentialRow | null> {
+  const [row] = await executor(tx)
+    .select()
+    .from(AuthPasswordCredentialTable)
+    .where(eq(AuthPasswordCredentialTable.identity_id, identityId))
+    .limit(1);
+  return row ?? null;
+}
+
+/** パスワードのハッシュを書く(在れば上書き、方式は今の scrypt)。ロックの列は変えない */
+export async function upsertPasswordCredential(identityId: string, hash: string, tx?: DbTransaction): Promise<void> {
+  const now = new Date();
+  await executor(tx)
+    .insert(AuthPasswordCredentialTable)
+    .values({ identity_id: identityId, hash, hash_method: "scrypt", updated_at: now })
+    .onConflictDoUpdate({ target: AuthPasswordCredentialTable.identity_id, set: { hash, hash_method: "scrypt", updated_at: now } });
+}
+
+/** ロックの状態(失敗の数・一時のロックの期限・最後の失敗の時刻) */
+export type PasswordLockState = { failedLoginCount: number; lockedUntil: Date | null; lastFailedLoginAt: Date | null };
+
+/** ロックの状態を書く(資格の行が無ければ何もしない) */
+export async function writePasswordLockState(identityId: string, state: PasswordLockState, tx?: DbTransaction): Promise<void> {
+  await executor(tx)
+    .update(AuthPasswordCredentialTable)
+    .set({
+      failed_login_count: state.failedLoginCount,
+      locked_until: state.lockedUntil,
+      last_failed_login_at: state.lastFailedLoginAt,
+      updated_at: new Date(),
+    })
+    .where(eq(AuthPasswordCredentialTable.identity_id, identityId));
+}
+
+/** 利用者の自前の資格のロックの状態を消す(失敗 0・期限なし。資格が無ければ何もしない) */
+export async function clearPasswordLockStateOfUser(userId: string, tx?: DbTransaction): Promise<void> {
+  const local = await findIdentityOfUser(userId, LOCAL_AUTH_ISSUER, tx);
+  if (!local) return;
+  await writePasswordLockState(local.id, { failedLoginCount: 0, lockedUntil: null, lastFailedLoginAt: null }, tx);
 }

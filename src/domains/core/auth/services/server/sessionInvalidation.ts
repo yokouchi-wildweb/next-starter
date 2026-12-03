@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { withOutbox } from "@/domains/core/outbox/services/server";
 // user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
-import { findProviderAccount } from "@/domains/core/user/services/server/finders/findProviderAccount";
+import { providerAccountOf } from "./identity/identityReads";
 import { invalidateSessionBoundary } from "@/domains/core/user/services/server/sessionBoundary";
 
 import type { RevokeSessionsPayload } from "../../plugs/outboxHandlers/revokeSessions";
@@ -41,9 +41,6 @@ export type InvalidateSessionsForUserInput = {
   reason: SessionInvalidationReason;
 };
 
-/** 提供元がアカウントを持たない providerType(自前の資格・デモ利用者)。userLifecycle の項目と同じ決まり */
-const NOT_PROVIDER_HELD: ReadonlySet<string> = new Set(["local", "custom"]);
-
 /** 対象ユーザーの全セッションを失効させる(境界時刻・監査・提供元の失効を積む、を 1 つの取引で) */
 export async function invalidateSessionsForUser({ userId, reason }: InvalidateSessionsForUserInput): Promise<void> {
   await withOutbox(async ({ tx, enqueue }) => {
@@ -60,10 +57,10 @@ export async function invalidateSessionsForUser({ userId, reason }: InvalidateSe
       tx,
     });
 
-    // 3. 提供元の側のログインの失効を積む(アカウントを持つ行だけ。鍵は失効ごとに新しい)
-    const account = await findProviderAccount(userId, tx);
-    if (!account || NOT_PROVIDER_HELD.has(account.providerType) || !account.providerUid) return;
-    const payload: RevokeSessionsPayload = { v: 1, accountId: account.providerUid };
+    // 3. 提供元の側のログインの失効を積む(選んだ実装がアカウントを持つ利用者だけ = 身元の表の providerAccountOf。鍵は失効ごとに新しい)
+    const account = await providerAccountOf(userId, tx);
+    if (!account) return;
+    const payload: RevokeSessionsPayload = { v: 1, accountId: account.subject };
     await enqueue({ kind: "auth.revokeSessions", payload, idempotencyKey: `${userId}:${randomUUID()}` });
   });
 }
