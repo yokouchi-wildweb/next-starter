@@ -15,14 +15,11 @@ export type {
   VerifiedCredential,
 } from "./adapter";
 export type {
-  ActionCodeInfo,
-  ActionCodeOperation,
   AuthClientAdapter,
   AuthClientAppSession,
   AuthClientOperations,
   AuthClientSession,
   AuthClientSignIn,
-  ChangePasswordInput,
   PasswordSignInInput,
   PhoneLinkChallenge,
   PhoneLinkInput,

@@ -1,156 +1,98 @@
 // src/domains/core/user/components/EditEmail.tsx
+// マイページのメールアドレスの変更・登録のセクションコンテナ(auth.account、D81 D91 (f))。処理は auth の公開 hook useEmailChange、ここは描くだけ。
+// 新しいアドレスへ確かめのリンクを送り、リンクの『続ける』で切り替わる(今のアドレスはそれまで変わらない)。
+// メールの無い人は『メールを登録』(同じ道)。送った後は宛先を入れた案内を同じ画面に出す
 
 "use client";
 
-import { useCallback, useState } from "react";
-import { useRouter } from "@/lib/unsavedGuard";
 import { MailIcon } from "lucide-react";
 
 import { Button } from "@/components/Button/Button";
-import { Input } from "@/components/Input/Input";
-import { Label } from "@/components/Input/Label";
-import { Section } from "@/components/Layout/Section";
-import { Flex } from "@/components/Layout/Flex";
 import { Block } from "@/components/Layout/Block";
+import { Flex } from "@/components/Layout/Flex";
+import { Section } from "@/components/Layout/Section";
 import { Stack } from "@/components/Layout/Stack";
+import { Link } from "@/components/Navigation/Link";
 import { Para } from "@/components/TextBlocks/Para";
+import { Span } from "@/components/TextBlocks/Span";
 import { useEmailChange } from "@/domains/core/auth/hooks/useEmailChange";
+import { AppForm, ControlledField, ControlledTextInput } from "@/lib/formSuite";
 
 import { AccountPageHeader } from "@/domains/core/user/components/common/AccountPageHeader";
 
-type EditEmailProps = {
+export type EditEmailProps = {
+  /** 今のメールアドレス(無ければ null = 『メールを登録』) */
   currentEmail: string | null;
 };
 
+const ACCOUNT_PATH = "/mypage/account";
+
 export function EditEmail({ currentEmail }: EditEmailProps) {
-  const router = useRouter();
-  const { sendVerification, isLoading, error, isSuccess } = useEmailChange();
-  const [editEmail, setEditEmail] = useState("");
-  const [isChanging, setIsChanging] = useState(false);
-
-  const handleSend = useCallback(async () => {
-    const trimmedEmail = editEmail.trim();
-    if (!trimmedEmail) return;
-
-    await sendVerification({ newEmail: trimmedEmail });
-  }, [editEmail, sendVerification]);
-
-  const goBack = useCallback(() => {
-    router.push("/mypage/account");
-  }, [router]);
+  const { form, onSubmit, isSubmitting, sentTo, reset, rootErrorMessage } = useEmailChange();
+  const registering = currentEmail === null;
+  const title = registering ? "メールアドレスを登録" : "メールアドレスを変更";
 
   return (
     <Section>
       <Stack gap="md">
-        <AccountPageHeader
-          title="メールアドレスを編集"
-          backHref="/mypage/account"
-          backDisabled={isLoading}
-        />
+        <AccountPageHeader title={title} backHref={ACCOUNT_PATH} backDisabled={isSubmitting} />
         <Block className="rounded-xl border border-border bg-card p-5 shadow-sm">
-          {isSuccess ? (
-            <Stack gap="md" className="text-center">
+          {sentTo ? (
+            <Stack gap="md" className="text-center" data-slot="email-change-sent">
               <Flex justify="center">
                 <Flex align="center" justify="center" className="h-12 w-12 rounded-full bg-success/15">
                   <MailIcon className="h-6 w-6 text-success-text" />
                 </Flex>
               </Flex>
               <Stack gap="xs">
-                <Para size="inherit" weight="medium" align="inherit" className="my-0">確認メールを送信しました</Para>
-                <Para size="sm" tone="muted" weight="inherit" align="inherit" className="my-0">
-                  {editEmail} 宛に確認メールを送信しました。
-                  メール内のリンクをクリックして変更を完了してください。
+                <Para weight="medium" align="center" className="my-0">
+                  確認のメールを送りました
                 </Para>
-              </Stack>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={goBack}
-                className="w-full"
-              >
-                戻る
-              </Button>
-            </Stack>
-          ) : !isChanging ? (
-            <Stack gap="md" className="text-center">
-              <Flex justify="center">
-                <Flex align="center" justify="center" className="h-12 w-12 rounded-full bg-primary/10">
-                  <MailIcon className="h-6 w-6 text-primary" />
-                </Flex>
-              </Flex>
-              <Stack gap="xs">
-                <Para size="inherit" weight="medium" align="inherit" className="my-0">現在のメールアドレス</Para>
-                <Para size="sm" tone="muted" weight="inherit" align="inherit" className="my-0">
-                  {currentEmail ?? "未設定"}
+                <Para size="sm" tone="muted" align="center" className="my-0 break-all">
+                  {sentTo} に確認のリンクを送りました。メールのリンクを開いて『続ける』を押すと切り替わります。
                 </Para>
               </Stack>
               <Stack gap="xs">
-                <Button
-                  type="button"
-                  onClick={() => setIsChanging(true)}
-                  className="w-full"
-                >
-                  メールアドレスを変更する
+                <Button type="button" variant="outline" onClick={reset} className="w-full">
+                  別のメールアドレスにする
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={goBack}
-                  className="w-full"
-                >
-                  戻る
+                <Button variant="ghost" asChild className="w-full">
+                  <Link href={ACCOUNT_PATH}>戻る</Link>
                 </Button>
               </Stack>
             </Stack>
           ) : (
-            <Stack gap="md">
-              <Block>
-                <Label className="mb-2 block text-muted-foreground">
-                  現在のメールアドレス
-                </Label>
-                <Para size="sm" weight="inherit" align="inherit" className="my-0">{currentEmail ?? "未設定"}</Para>
-              </Block>
-              <Block>
-                <Label htmlFor="new-email" className="mb-2 block">
-                  新しいメールアドレス
-                </Label>
-                <Input
-                  type="email"
-                  id="new-email"
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  placeholder="新しいメールアドレスを入力"
-                  disabled={isLoading}
-                />
-              </Block>
-              {error && (
-                <Para size="sm" tone="destructive" weight="inherit" align="inherit" className="my-0">{error}</Para>
+            <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-4" noValidate>
+              {!registering && (
+                <Block>
+                  <Para size="sm" tone="muted" className="my-0">
+                    今のメールアドレス
+                  </Para>
+                  <Para size="sm" className="my-0 break-all">
+                    {currentEmail}
+                  </Para>
+                </Block>
               )}
-              <Para size="xs" tone="muted" weight="inherit" align="inherit" className="my-0">
-                新しいメールアドレス宛に確認メールが送信されます。
-                メール内のリンクをクリックすると変更が完了します。
+              <ControlledField
+                control={form.control}
+                name="email"
+                label={<Span size="sm" weight="medium">{registering ? "メールアドレス" : "新しいメールアドレス"}</Span>}
+                renderInput={(field) => (
+                  <ControlledTextInput field={field} type="email" required autoComplete="email" placeholder="example@example.com" />
+                )}
+              />
+              <Para size="xs" tone="muted" className="my-0">
+                入力したアドレスに確認のメールを送ります。メールのリンクを開いて『続ける』を押すと{registering ? "登録" : "変更"}が終わります。
               </Para>
-              <Stack gap="xs">
-                <Button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={!editEmail.trim()}
-                  loading={isLoading}
-                  loadingLabel="送信中..."
-                  className="w-full"
-                >
-                  確認メールを送信
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsChanging(false)}
-                  className="w-full"
-                >
-                  キャンセル
-                </Button>
-              </Stack>
-            </Stack>
+              {rootErrorMessage ? (
+                <Para tone="destructive" size="sm" className="my-0">
+                  {rootErrorMessage}
+                </Para>
+              ) : null}
+              <Button type="submit" loading={isSubmitting} className="w-full">
+                確認のメールを送る
+              </Button>
+            </AppForm>
           )}
         </Block>
       </Stack>

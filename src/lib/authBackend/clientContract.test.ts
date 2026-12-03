@@ -53,15 +53,6 @@ function createFakeFirebaseClientSdk(accounts: readonly { accountId: string; ema
       listener(current);
       return () => listeners.delete(listener);
     },
-    async checkActionCode() {
-      throw firebaseError("auth/expired-action-code");
-    },
-    async applyActionCode() {
-      throw firebaseError("auth/invalid-action-code");
-    },
-    async updatePassword(user, newPassword) {
-      if (user.email) passwords.set(user.email, newPassword);
-    },
     createVerifier: () => ({ clear: () => {} }),
     async linkWithPhoneNumber() {
       return {

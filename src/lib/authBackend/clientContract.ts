@@ -112,22 +112,10 @@ export const authClientContract = defineBackendContract<AuthClientAdapter>("auth
     },
   },
   {
-    name: "不正なコード・トークンは AuthCredentialRejectedError(扱わない実装は AuthOperationUnsupportedError)",
+    name: "不正なトークンは AuthCredentialRejectedError(扱わない実装は AuthOperationUnsupportedError)",
     async run(adapter) {
       const auth = ops(adapter);
       await rejectsOrUnsupported(() => auth.signInWithToken("not-a-token"), "signInWithToken");
-      await rejectsOrUnsupported(() => auth.checkActionCode("bad-code"), "checkActionCode");
-      await rejectsOrUnsupported(() => auth.applyActionCode("bad-code"), "applyActionCode");
-    },
-  },
-  {
-    name: "パスワードの変更: 今のパスワードの誤りは AuthCredentialRejectedError",
-    async run(adapter) {
-      const auth = ops(adapter);
-      await rejectsOrUnsupported(
-        () => auth.changePassword({ email, currentPassword: "wrong-pass", newPassword: "new-pass-123" }),
-        "changePassword",
-      );
     },
   },
   {

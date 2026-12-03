@@ -152,7 +152,6 @@ test("01〜03 で hook 化した部品は許可一覧に無い", () => {
 
 test("l2 指令 22 で hook 化した既定 Screen の部品は許可一覧に無い", () => {
   for (const rel of [
-    "src/app/(user)/(auth)/email/verify/_screen/EmailChangeVerification.tsx",
     "src/app/(user)/(auth)/logout/_screen/LogoutSection.tsx",
     "src/app/(user)/(auth)/signup/complete/_screen/SignupCompleteSection.tsx",
     "src/app/(user)/maintenance/_screen/MaintenanceAutoRedirect.tsx",

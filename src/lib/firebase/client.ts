@@ -3,4 +3,3 @@
 export { app, auth, fstore, isFirebaseClientConfigured } from "./client/app";
 export { getFirebaseAnalytics, trackEvent, trackPageView } from "./client/analytics";
 export { FirebaseAnalytics } from "./client/FirebaseAnalytics";
-export { checkActionCodeValidity } from "./client/checkActionCodeValidity";

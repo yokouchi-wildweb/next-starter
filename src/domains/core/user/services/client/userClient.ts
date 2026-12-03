@@ -71,24 +71,6 @@ async function updateMyProfile(data: UpdateMyProfileInput): Promise<User> {
   return response.data;
 }
 
-export type SendEmailChangeVerificationInput = {
-  newEmail: string;
-};
-
-async function sendEmailChangeVerification(data: SendEmailChangeVerificationInput): Promise<void> {
-  await axios.post("/api/me/email/send-verification", data);
-}
-
-export type ConfirmEmailChangeResponse = {
-  success: boolean;
-  email: string;
-};
-
-async function confirmEmailChange(): Promise<ConfirmEmailChangeResponse> {
-  const response = await axios.post<ConfirmEmailChangeResponse>("/api/me/email/confirm", {});
-  return response.data;
-}
-
 export type SearchWithProfileClientParams = SearchParams & WithOptions & {
   /** プロフィールフィールドの構造化フィルタ（WhereExpr DSL） */
   profileWhere?: WhereExpr;
@@ -133,7 +115,5 @@ export const userClient = {
   softDelete,
   hardDelete,
   updateMyProfile,
-  sendEmailChangeVerification,
-  confirmEmailChange,
   searchWithProfile,
 };

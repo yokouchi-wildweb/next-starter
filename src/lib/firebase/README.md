@@ -166,7 +166,6 @@ useEffect(() => {
 
 ### クライアント側ヘルパー(`@/lib/firebase/client`。Firebase Auth の確認コード)
 
-- `checkActionCodeValidity(oobCode)`(`client/checkActionCodeValidity.ts`): リンクの `oobCode` が有効か。期限切れ・無効なら `false`
 
 ### 誤り(`@/lib/firebase`。`errors.ts`)
 
