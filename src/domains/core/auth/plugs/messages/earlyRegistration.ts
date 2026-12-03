@@ -1,6 +1,7 @@
 // src/domains/core/auth/plugs/messages/earlyRegistration.ts
 //
-// 事前登録のメールアドレスの確認(Firebase のサインインのリンク)。送り手: services/server/sendEarlyRegistrationLink.ts
+// 事前登録のメールアドレスの確認(自前の確かめのリンク、『続ける』で確かめる D65)。送り手: services/server/verificationLinks(kind signup・入口 entry)。
+// 古い送り手 services/server/sendEarlyRegistrationLink.ts(Firebase のリンク)は T69 で退く
 // 止められない連絡(required)。リンクは秘密。レイアウト: link(認証のリンク、messaging/plugs/messagingLayouts/link)
 
 import { z } from "zod";

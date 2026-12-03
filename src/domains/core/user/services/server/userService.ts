@@ -4,6 +4,7 @@ import { userBase } from "./userBase";
 import { checkAdminUserExists } from "./finders/checkAdminUserExists";
 import { findByIdWithSecrets } from "./finders/findByIdWithSecrets";
 import { listActiveByEmail } from "./finders/listActiveByEmail";
+import { listActiveByNormalizedEmail } from "./finders/listActiveByNormalizedEmail";
 import { findIdentityUser } from "./finders/findIdentityUser";
 import { findLoginNameValues } from "./finders/findLoginNameValues";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
@@ -76,6 +77,8 @@ export const userService = {
   findIdentityUser,
   // 古い列で引く(auth の資格の意図の照らし合わせ credentials/reconcile だけ。02-10 で列ごと消える)
   listActiveByEmail,
+  // 正規化したメールで引く(auth の重複の確かめ。退会済みも返す)
+  listActiveByNormalizedEmail,
   findByIdWithSecrets,
   checkAdminUserExists,
   // 提供元の欄だけ(auth の userLifecycle の項目が TX の中で読む。論理削除済みも返す)

@@ -1,0 +1,82 @@
+// src/domains/core/auth/services/server/duplicates/findAccountsByEmail.ts
+//
+// 同じメールの利用者が居るかと、居ればその人のログインの手段(D86 D91 (c)、auth.signupFlow の重複の確かめ)。
+// 確かめる所: 確かめのリンクを送る時(POST /api/auth/links/signup)・外部の提供元からの戻り(T69)・最後は DB の unique(02-10)。
+// - メールは正規化して比べる(normalizeEmail、保存済みの側は user の listActiveByNormalizedEmail が同じ形にする)
+// - 当たり = 本登録済みの状態(USER_REGISTERED_STATUSES)の利用者。退会済みだけの時は withdrawn: true(当たりにしない、
+//   戻すか断るかは身元を確かめた後の 1 つの判断、T69)。登録の途中(pending)の古い行は数えない
+// - 手段: 自前のパスワードの資格がある → password(ログイン・再設定へ)。無ければ外部の身元の提供元(providers: 名前と表示名)
+//   の並び(『このメールアドレスは LINE で登録されています』)。提供元の項目は呼び手が渡す(ドメインは wiring を読まない)、
+//   項目の無い発行元は発行元の字面を名前と表示名にする
+// 依存は createFindAccountsByEmail に渡す(本物の束は ./index.ts)
+
+import type { DbTransaction } from "@/lib/crud/server";
+import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
+
+import { normalizeEmail } from "../email";
+
+/** 当たった利用者のログインの手段 */
+export type AccountMeans = "password" | "providers" | "none";
+
+export type DuplicateProvider = { name: string; label: string };
+
+export type DuplicateCheckResult = {
+  /** 本登録済みの利用者が居る(当たり) */
+  registered: boolean;
+  /** 当たった人のログインの手段。none = 当たり無し、または手段を持たない利用者(デモなど、案内は登録済みだけ) */
+  means: AccountMeans;
+  /** means providers の時の提供元(ほかは空) */
+  providers: DuplicateProvider[];
+  /** 本登録済みは居ないが、退会済みの利用者が居る */
+  withdrawn: boolean;
+  /** 当たった利用者(本登録済み、無ければ退会済み)の id。画面には出さない */
+  userId: string | null;
+};
+
+/** 読む利用者の最小の形 */
+export type DuplicateUserRow = { id: string; status: string; createdAt?: Date | null };
+
+export type FindAccountsDeps = {
+  listUsers: (normalizedEmail: string, tx?: DbTransaction) => Promise<DuplicateUserRow[]>;
+  isRegistered: (status: string) => boolean;
+  /** 自前のパスワードの資格があるか */
+  hasPassword: (userId: string, tx?: DbTransaction) => Promise<boolean>;
+  /** 利用者の身元の発行元 */
+  issuersOf: (userId: string, tx?: DbTransaction) => Promise<string[]>;
+};
+
+export type FindAccountsOptions = {
+  /** 提供元の項目(issuer → 名前・表示名)。呼び手が connectionProviderRegistry.list() などから渡す */
+  providers: readonly { name: string; issuer: string; label: string }[];
+  tx?: DbTransaction;
+};
+
+const NONE: DuplicateCheckResult = { registered: false, means: "none", providers: [], withdrawn: false, userId: null };
+
+export function createFindAccountsByEmail(deps: FindAccountsDeps) {
+  return async function findAccountsByEmail(email: string, options: FindAccountsOptions): Promise<DuplicateCheckResult> {
+    const normalized = normalizeEmail(email);
+    if (!normalized) return NONE;
+    const rows = await deps.listUsers(normalized, options.tx);
+    const hit = rows.find((row) => deps.isRegistered(row.status));
+    if (!hit) {
+      const withdrawn = rows.find((row) => row.status === "withdrawn");
+      return withdrawn ? { ...NONE, withdrawn: true, userId: withdrawn.id } : NONE;
+    }
+    if (await deps.hasPassword(hit.id, options.tx)) {
+      return { registered: true, means: "password", providers: [], withdrawn: false, userId: hit.id };
+    }
+    const byIssuer = new Map(options.providers.map((item) => [item.issuer, item]));
+    const seen = new Set<string>();
+    const providers: DuplicateProvider[] = [];
+    for (const issuer of await deps.issuersOf(hit.id, options.tx)) {
+      if (issuer === LOCAL_AUTH_ISSUER) continue;
+      const item = byIssuer.get(issuer);
+      const entry = item ? { name: item.name, label: item.label } : { name: issuer, label: issuer };
+      if (seen.has(entry.name)) continue;
+      seen.add(entry.name);
+      providers.push(entry);
+    }
+    return { registered: true, means: providers.length > 0 ? "providers" : "none", providers, withdrawn: false, userId: hit.id };
+  };
+}

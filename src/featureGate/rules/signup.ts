@@ -10,6 +10,8 @@ export const rule: FeatureGateRule = {
     "/api/auth/pre-register",
     "/api/auth/send-email-link",
     "/api/auth/send-early-registration-link",
+    "/api/auth/links/signup",
+    "/api/auth/links/continue",
   ],
   defaultEnabled: true,
   redirectTo: "/signup-closed",

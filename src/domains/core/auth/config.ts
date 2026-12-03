@@ -94,6 +94,20 @@ export type AuthConfig = {
       iosSteps: string;
     };
   };
+  /**
+   * 確かめのリンク(auth.verificationLinks、D8 D83): 新規登録・パスワードの再設定(メールの変更は 02-7)。読み手 services/server/verificationLinks
+   * - ttlMinutes: リンクの寿命(分) / resendGapSeconds: 同じ宛先 × 種類の送り直しをあける秒
+   * - perEmail: 宛先のメールごとの送る回数の制限(windowSeconds 秒に limit 回、種類ごと)。IP ごとの制限はルートの rateLimit(signupEmail・passwordReset)
+   */
+  links: {
+    ttlMinutes: number;
+    resendGapSeconds: number;
+    perEmail: { windowSeconds: number; limit: number };
+  };
+  /** 登録の券(auth.registrationTicket、D77 D91 (b) D83): ttlMinutes = 券と Cookie の寿命(分)。読み手 services/server/registrationTicket */
+  registrationTicket: {
+    ttlMinutes: number;
+  };
   /** 重複登録の警告モーダルの文言(本文は行ごと) */
   rateLimitWarning: {
     title: string;
@@ -131,6 +145,14 @@ const defaults: AuthConfig = {
       reopenLabel: "外のブラウザで開く",
       iosSteps: "画面のメニュー(「…」や共有のボタン)から「Safari で開く」/「ブラウザで開く」を選ぶか、このページの URL を写して Safari に貼り付けてください。",
     },
+  },
+  links: {
+    ttlMinutes: 60,
+    resendGapSeconds: 60,
+    perEmail: { windowSeconds: 3600, limit: 5 },
+  },
+  registrationTicket: {
+    ttlMinutes: 60,
   },
   rateLimitWarning: {
     title: "重複したユーザー登録が確認されました。",

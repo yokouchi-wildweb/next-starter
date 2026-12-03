@@ -1,6 +1,7 @@
 // src/domains/core/auth/plugs/messages/verification.ts
 //
-// 会員登録のメールアドレスの確認(Firebase のサインインのリンク)。送り手: services/server/sendSignInLink.ts
+// 会員登録のメールアドレスの確認(自前の確かめのリンク、開いた画面の『続ける』で確かめる D65)。送り手: services/server/verificationLinks(kind signup)。
+// 古い送り手 services/server/sendSignInLink.ts(Firebase のリンク)は T69 で退く
 // 止められない連絡(required): 認証の流れがこのメールに依る。リンクは秘密(本文を記録に残さない)。
 // レイアウト: link(認証のリンク、messaging/plugs/messagingLayouts/link。ボタンの URL を URL の案内の下にも出す)
 
@@ -17,7 +18,7 @@ export const message = defineMessage({
   vars: z.object({
     /** 宛先のメールアドレス(本文に出す) */
     email: z.string(),
-    /** サインインのリンク(oobCode 入り) */
+    /** 確かめのリンク(/auth/continue?t=<値>) */
     verificationUrl: secretVar(z.string().url()),
   }),
   // vars の日本語の別名と説明(D133。{{別名}} でも {{鍵}} と同じ値で埋まる)
