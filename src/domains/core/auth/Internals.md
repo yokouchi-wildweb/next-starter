@@ -64,7 +64,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
   - 埋め戻し: users → 身元 + 用途 login(local のハッシュとロックの 3 列 → パスワードの資格、scrypt)。Firebase の google.com の利用者は口 auth の `getAccount` の `linkedProviders`(providerData の rawId)で Google の身元(`https://accounts.google.com`)+ login も(D102。Firebase の身元とその login も残す)。`user_line_profiles` → LINE の身元 + notify + 情報 name、`user_x_profiles` → X の身元(`https://x.com`)+ api(scope)+ 鍵の枠 oauth2(暗号のまま)+ 情報 name・preferred_username
   - 身元を作らない行: デモ(`is_demo`・custom)・シミュレーター(provider_uid `simulator:…`)・新しい流れ(本登録フォーム)で作った行(`new_flow`: 古い列は google.com・twitter.com・oidc でも身元は提供元本来の (issuer, provider_uid) で先に在る = その利用者の subject = provider_uid の身元に写すはずの発行元が無い行。Firebase の iss の身元を付けない)
   - 何度流しても同じ: 身元・login / notify の許可は在れば何もしない。パスワードの資格(ハッシュ・ロックの 3 列)・X の鍵(暗号のまま、値が変わった時だけ使えない印を外す)と api の scope・情報の値は古い表の値に書き直す(数は `refreshed`)。締切つきの束で、止まれば incomplete(同じ命令で続きから)。表の無い閉じたドメインの段は飛ばす
-  - 確認(読むだけ): 身元の漏れ・パスワードの資格の漏れ・Google / LINE / X の漏れ・同じ身元を別の利用者が持つ行(新しい流れの行は見ない)・正規化したメールのぶつかり(`normalizeEmail` そのもので数える: users を束で読み `backfill/emailCollisions.ts`。大文字小文字だけの違いも 1 組、管理者 × 一般の組の数、D91 (a) D95)・切り替えの表のトリガー。1 件でもあれば一覧を出して止める
+  - 確認(読むだけ): 身元の漏れ・パスワードの資格の漏れ・写した身元の login の許可の漏れ・Google / LINE / X の漏れ・同じ身元を別の利用者が持つ行(新しい流れの行は見ない)・正規化したメールのぶつかり(`normalizeEmail` そのもので数える: users を束で読み `backfill/emailCollisions.ts`。大文字小文字だけの違いも 1 組、管理者 × 一般の組の数、D91 (a) D95)・切り替えの表のトリガー。1 件でもあれば一覧を出して止める
   - 移行 `auth:identity-backfill`・`auth:identity-check`(notice `20261203-151500-tables-backfill`)。メンテの厳しい段では書けない(`pnpm task` が本体を凍結の範囲で走らせる)
 - 切り替えの命令 `pnpm task auth:switch`: 下の「切り替えの命令」
 - 動いている間の読み書きはただ 1 か所 `services/server/connections/store.ts`(身元を結ぶ・別の利用者の身元は 409・許可・鍵(暗号)・情報の入れ物(届いた項目だけ、項目ごとの写した時刻)・鍵の取り消しの印)

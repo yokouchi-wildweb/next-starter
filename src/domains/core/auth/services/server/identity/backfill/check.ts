@@ -3,6 +3,7 @@
 // 身元の表の確認(読むだけ。02-4 の骨、02-9 の切り替えの命令が埋め戻しの後に流す。D19・D95)。どれか 1 件でもあれば止める:
 // - missingIdentity: 身元を持つはずの users の行(demo・custom・simulator でない)で身元が 1 つも無い行(Firebase の発行元が決まらない時もここ)
 // - missingPassword: local でハッシュを持つ行でパスワードの資格が無い行
+// - missingLoginGrant: その利用者の写した身元(写すはずの発行元・subject = provider_uid)は在るが用途 login の許可が無い行(ログインできない)
 // - missingGoogle: Firebase の google.com の利用者で Google の身元が無い行(提供元につないだ google.com が無い行を含む)
 // - missingLine / missingX: user_line_profiles / user_x_profiles の行で、その利用者の LINE / X の身元が無い行
 // - heldByOther: 写すはずの (issuer, subject) を別の利用者の身元が持っている行(同じ身元が 2 人にあった。新しい流れで作った行 = reading.ts の new_flow は見ない)
@@ -23,7 +24,7 @@ import { lineIssuer } from "@/lib/line";
 import { GOOGLE_ISSUER, X_ISSUER } from "../issuerReading";
 import { selectedFirebaseIssuer } from "./backfill";
 import { createEmailCollisionCounter } from "./emailCollisions";
-import { SIMULATOR_UID_PREFIX } from "./reading";
+import { LOGIN_USE, SIMULATOR_UID_PREFIX } from "./reading";
 import { tableExists } from "./tables";
 
 const LIST_LIMIT = 50;
@@ -50,6 +51,7 @@ export type IdentityCheckReport = {
   ok: boolean;
   missingIdentity: CheckFinding;
   missingPassword: CheckFinding;
+  missingLoginGrant: CheckFinding;
   missingGoogle: CheckFinding;
   missingLine: CheckFinding;
   missingX: CheckFinding;
@@ -139,6 +141,12 @@ export async function checkIdentities(firebaseIssuer: string | null, lineIssuerV
         select 1 from auth_password_credentials pc join auth_identities ai on ai.id = pc.identity_id
         where ai.user_id = u.id and ai.issuer = ${LOCAL_AUTH_ISSUER})
     order by u.id`);
+  const missingLoginGrant = await finding(sql`
+    select u.id as user_id, ai.issuer, ai.subject from users u
+    join auth_identities ai on ai.user_id = u.id and ai.issuer = ${issuer} and ai.subject = u.provider_uid
+    where ${needsIdentity}
+      and not exists (select 1 from auth_use_grants g where g.identity_id = ai.id and g.use = ${LOGIN_USE})
+    order by u.id`);
   const missingGoogle = firebaseIssuer
     ? await finding(sql`
         select u.id as user_id from users u
@@ -190,11 +198,12 @@ export async function checkIdentities(firebaseIssuer: string | null, lineIssuerV
       and event_object_table in (${sql.join(SWITCH_TABLES.map((name) => sql`${name}`), sql`, `)})
     order by 1, 2`);
 
-  const counts = [missingIdentity, missingPassword, missingGoogle, missingLine, missingX, heldByOther, emailCollisions, triggers];
+  const counts = [missingIdentity, missingPassword, missingLoginGrant, missingGoogle, missingLine, missingX, heldByOther, emailCollisions, triggers];
   return {
     ok: counts.every((f) => f.count === 0),
     missingIdentity,
     missingPassword,
+    missingLoginGrant,
     missingGoogle,
     missingLine,
     missingX,
@@ -209,6 +218,7 @@ export function checkCounts(report: IdentityCheckReport): Record<string, number>
   return {
     missingIdentity: report.missingIdentity.count,
     missingPassword: report.missingPassword.count,
+    missingLoginGrant: report.missingLoginGrant.count,
     missingGoogle: report.missingGoogle.count,
     missingLine: report.missingLine.count,
     missingX: report.missingX.count,
