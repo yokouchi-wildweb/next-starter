@@ -15,7 +15,7 @@ const { drizzle } = await import("drizzle-orm/postgres-js");
 const { setAppEnv } = await import("@/lib/appEnv");
 const { provideCacheRules } = await import("@/lib/cacheTags/server");
 const { guardWrites, runExecuteWrite, WriteMarkCache } = await import("./writeGuard.ts");
-const { allowFrozenWrites, isWriteFrozen, runLossyWrite, runWithWriteFreeze, WriteFrozenError } = await import("./writeFreeze.ts");
+const { allowFrozenWrites, isFreezeStrict, isWriteFrozen, runLossyWrite, runWithWriteFreeze, WriteFrozenError } = await import("./writeFreeze.ts");
 
 const Posts = pgTable("posts", { id: integer("id").primaryKey(), title: text("title") });
 
@@ -147,4 +147,11 @@ test("runLossyWrite: 凍結中は呼ばずに undefined と記録 1 行、ほか
   assert.equal(calls, 1);
   assert.deepEqual(JSON.parse(warns.at(-1)!), { event: "lossy write skipped", lib: "drizzle", label: "device.lastSeen" });
   assert.equal(await runWithWriteFreeze({ strict: true }, () => allowFrozenWrites("maintenance-lift", () => runLossyWrite("x", write))), 2);
+});
+
+test("isFreezeStrict: 厳しい段の範囲の中は許す書き手の中でも true、範囲の外と strict false は false", () => {
+  assert.equal(isFreezeStrict(), false);
+  assert.equal(runWithWriteFreeze({ strict: false }, () => isFreezeStrict()), false);
+  assert.equal(runWithWriteFreeze({ strict: true }, () => isFreezeStrict()), true);
+  assert.equal(runWithWriteFreeze({ strict: true }, () => allowFrozenWrites("always-route", () => isFreezeStrict())), true);
 });

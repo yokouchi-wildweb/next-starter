@@ -55,6 +55,13 @@ export function isWriteFrozen(): boolean {
 }
 
 /**
+ * いま厳しい段の範囲の中か(許す書き手の範囲の中でも true)。読むだけ: 「いつも通す」経路が、厳しい段では記録だけして処理を後に回す時に見る
+ */
+export function isFreezeStrict(): boolean {
+  return !!freezeStore.getStore()?.strict;
+}
+
+/**
  * 失ってよい書き込み(D61 (3))。凍結中は fn を呼ばずに undefined を返し、記録 1 行 {"event":"lossy write skipped","lib":"drizzle","label"}。
  * ほかは fn の答えをそのまま返す。飛ばした時の意味(回数制限なら数えない等)は呼び手が決める
  */

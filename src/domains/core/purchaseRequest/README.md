@@ -32,7 +32,7 @@ pending ──(セッション作成)──→ processing ──(決済確定)�
 
 ```
 [Webhook]   POST /api/webhook/payment?provider=<name>
-            署名検証 → handleWebhook → verifyWebhook
+            署名検証 → 受け取りの記録(providerEvent、本文の sha256。処理済みの重複は 200 で終わる)→ handleWebhook → verifyWebhook → 処理済みの印
               status "pending" → 何もせず 200
               success → completePurchase / それ以外 → failPurchase
 [戻り]      successUrl / cancelUrl（既定: /api/wallet/purchase/callback）

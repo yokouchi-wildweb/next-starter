@@ -124,6 +124,10 @@ export type LineWebhookEventBase = {
   };
   replyToken?: string;
   mode: "active" | "standby";
+  /** イベントの一意の id(ULID)。再送でも同じ */
+  webhookEventId: string;
+  /** isRedelivery = 再送されたイベント(LINE の Webhook の再送が有効な時だけ true になりうる) */
+  deliveryContext: { isRedelivery: boolean };
 };
 
 /** フォローイベント */

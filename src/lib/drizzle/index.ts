@@ -16,6 +16,7 @@ export type { DrizzleOverride } from "./config";
 export { isWriteAnswer, UnmarkedWriteError, type WriteMark } from "./writeGuard";
 export {
   allowFrozenWrites,
+  isFreezeStrict,
   isWriteFrozen,
   runLossyWrite,
   runWithWriteFreeze,
