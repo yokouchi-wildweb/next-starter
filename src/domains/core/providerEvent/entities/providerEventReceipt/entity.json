@@ -1,0 +1,63 @@
+{
+  "plural": "provider_event_receipts",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "provider",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "event_id",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "received_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    },
+    {
+      "name": "payload",
+      "column": {
+        "type": "jsonb",
+        "notNull": true
+      }
+    },
+    {
+      "name": "processed_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "name": "provider_event_receipts_provider_event_unique",
+      "fields": [
+        "provider",
+        "event_id"
+      ],
+      "unique": true
+    },
+    {
+      "name": "provider_event_receipts_processed_received_idx",
+      "fields": [
+        "processed_at",
+        "received_at"
+      ]
+    }
+  ]
+}

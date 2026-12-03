@@ -28,6 +28,7 @@
 - `allowFrozenWrites(writer, fn)`: 凍結中も書いてよい書き手の範囲で `fn` を流す(記録 1 行 `{"event":"frozen write allowed","lib":"drizzle","writer"}`)。`writer` = `"always-route"`(「いつも通す」経路)・`"switch-command"`(切り替えの命令)・`"maintenance-lift"`(メンテを解く書き込み)・`"manual-unlock"`(命令が落ちた時に人が解く命令)の 4 つだけ(`FrozenWriteAllowance`)
   - 取引の外側で包む: 凍結中に開いた取引は読み取り専用のままで、取引の中で包んでも書けない
 - `isWriteFrozen()`: いま凍結中か(厳しい段の範囲の中で、許す書き手の範囲の外)
+- `isFreezeStrict()`: いま厳しい段の範囲の中か(許す書き手の範囲の中でも true)。読むだけ。「いつも通す」webhook が厳しい段では受け取りの記録だけして処理を後に回す時に見る(providerEvent)
 - `runLossyWrite(label, fn)`: 失ってよい書き込み(既読・端末の最終の利用・閲覧の記録・回数制限の記録)。凍結中は `fn` を呼ばずに `undefined` を返して記録 1 行 `{"event":"lossy write skipped","lib":"drizzle","label"}`、ほかは `fn` の答え。飛ばした時の意味は呼び手が決める
 - `WriteFrozenError`: 凍結中に断った誤り(`code` `"write_frozen"`、`operation` = `insert`・`update`・`delete`・`refreshMaterializedView`・`executeWrite`・`execute`、`FrozenWriteOperation`)。routeFactory が 503 に写す
 - 接続は 1 プロセスに 1 つ(`globalThis` に持ち、開発の HMR で作り直さない)
