@@ -10,6 +10,7 @@
 
 import { useCallback, useState } from "react";
 
+import { authConfig } from "@/domains/core/auth/config";
 import { claimTicket } from "@/domains/core/auth/services/client/connections";
 import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
 import { err } from "@/lib/errors";
@@ -39,7 +40,7 @@ export function useClaimTicket({ next }: { next: string }) {
       if (code === "ticket_invalid") setOutcome({ kind: "invalid" });
       else if (code === "held_by_other") setOutcome({ kind: "heldByOther" });
       else if (code === "limit_reached") setOutcome({ kind: "limit" });
-      else setOutcome({ kind: "error", message: err(error, "アカウントをつなげませんでした") });
+      else setOutcome({ kind: "error", message: err(error, authConfig.connectionsDisplay.texts.claimFailed) });
       setIsClaiming(false);
     }
   }, [isClaiming, next]);

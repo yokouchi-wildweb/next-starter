@@ -13,6 +13,7 @@ import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { authConfig } from "@/domains/core/auth/config";
 import { useAuthSession } from "@/domains/core/auth/hooks/useAuthSession";
 import { changeOwnPassword } from "@/domains/core/auth/services/client/account";
 import { getAuthClientOperations } from "@/domains/core/auth/services/client/authClientPort";
@@ -30,8 +31,6 @@ export type UseChangeOwnPasswordParams = {
   email: string;
 };
 
-const WRONG_PASSWORD_MESSAGE = "今のパスワードが違います。";
-const CHANGE_FAILED_MESSAGE = "パスワードの変更に失敗しました";
 
 /** provider: 今のパスワードで提供元にログインし直したトークン(断られたら null) */
 async function reauthenticatedToken(email: string, password: string): Promise<string | null> {
@@ -51,7 +50,7 @@ export function useChangeOwnPassword({ holder, email }: UseChangeOwnPasswordPara
   const form = useForm<ChangePasswordFormValues>({ resolver: zodResolver(ChangePasswordFormSchema), defaultValues: ChangePasswordDefaultValues });
 
   const wrongPassword = useCallback(
-    () => form.setError("currentPassword", { type: "server", message: WRONG_PASSWORD_MESSAGE }),
+    () => form.setError("currentPassword", { type: "server", message: authConfig.account.texts.passwordWrongCurrent }),
     [form],
   );
 
@@ -76,7 +75,7 @@ export function useChangeOwnPassword({ holder, email }: UseChangeOwnPasswordPara
       } catch (error) {
         const { code } = signupErrorOf(error);
         if (code === "wrong_password") wrongPassword();
-        else form.setError("root", { type: "server", message: err(error, CHANGE_FAILED_MESSAGE) });
+        else form.setError("root", { type: "server", message: err(error, authConfig.account.texts.passwordChangeFailed) });
       } finally {
         setIsSubmitting(false);
       }

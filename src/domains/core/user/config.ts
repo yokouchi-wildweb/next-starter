@@ -119,6 +119,18 @@ export type UserConfig = {
      * 配列は丸ごと置き換え。password はメール登録の利用者だけ。phone は SMS 認証の機能 phoneVerification が開なら SMS の手順、閉なら SMS なしの入力
      */
     editableItems: readonly AccountEditableItem[];
+    /**
+     * アカウント基本情報の画面(部品 AccountDetails)の文言(fork の値)。メールとパスワードの項目の文は auth の account.texts(画面が渡す)
+     */
+    texts: {
+      title: string;
+      profileLabel: string;
+      nameUnset: string;
+      phoneLabel: string;
+      phoneUnverifiedSuffix: string;
+      phoneUnverified: string;
+      phoneUnset: string;
+    };
   };
   /**
    * ロールの一覧(user/extensions/roles.ts)の並び = DB の enum user_role の値の並び。生成器(pnpm generate role・pnpm forge)だけが
@@ -163,6 +175,15 @@ const defaults: UserConfig = {
   },
   account: {
     editableItems: ["email", "password", "profile"],
+    texts: {
+      title: "アカウント基本情報",
+      profileLabel: "プロフィール",
+      nameUnset: "未設定",
+      phoneLabel: "電話番号",
+      phoneUnverifiedSuffix: "(未認証)",
+      phoneUnverified: "未認証",
+      phoneUnset: "未登録",
+    },
   },
   roleOrder: [],
 };
