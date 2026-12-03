@@ -3,7 +3,6 @@ paths:
   - "src/domains/core/auth/**"
   - "src/config/domains/auth.config.ts"
   - "src/**/plugs/externalIdOwners/**"
-  - "src/**/plugs/identityLifecycle/**"
   - "src/**/plugs/connectionUses/**"
   - "src/**/plugs/connectionEvents/**"
 ---
@@ -17,7 +16,7 @@ using:
   - users.provider_type / provider_uid: still written by today's creators until 02-6 (D29), never read on the login path
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (routes GET /api/auth/connections/[provider]/start, /callback + services/server/connections are auth's) | never a fork route for it
   - login needs a login grant on the identity (none → no session, no_login_grant) | an added use = that provider auth itself, no re-auth (D112) | the last login means is never removed | keys are revoked only via the outbox (auth.revokeProviderKey)
-- identity_lifecycle: work on an identity being linked = an item <domain>/plugs/identityLifecycle/<name>.ts (tx stage same TX, afterCommit) | linked fires in createWithIdentity's identity branch only (retired in order 25 for the use items' granted / removed)
+- identity_work: work when an identity gets or loses a use = that use item's granted / removed (connectionUses, same TX) | provider-side events = a connectionEvents item | no identity milestone point
 - new_sign_in: verify identity → createWithIdentity({ identity: { issuer, subject } }) (writes the identity + login grant in its TX) → bindVerifiedIdentity → establishSession (identity entry: services/server/identity), never copy their status / signing / cookie code | audit = their user.registered / user.rejoined
 - provider_types: USER_PROVIDER_TYPES only | missing kind → /order, never extend the enum
 - issuers: callers pass D4 issuer strings (verified iss as is / the item's declared string / "local"), never providerType | the provider_type written by creators lives only in identity/issuerReading.ts (goes with the old columns, 02-10)

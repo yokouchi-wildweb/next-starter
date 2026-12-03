@@ -4,7 +4,7 @@
 // - issuerReading: 作るときの provider_type は LINE の身元(提供者の範囲つき)だけ(Firebase・X・local は断る)
 // - findByIdentity: 身元の表で引き、秘匿カラムを null にする / listByIssuer: 身元の表の user_id の絞りとページ
 // - user の受け口 userProviderAccount の auth の項目: 作る(409 の写し)・消す・復元のパスワード(local は何もしない、失敗は 500)
-// - createWithIdentity: identity → 読み替えた provider_type で書き手へ、同じ TX で身元の行と login の許可、新規なら身元の節目 linked /
+// - createWithIdentity: identity → 読み替えた provider_type で書き手へ、同じ TX で身元の行と login の許可 /
 //   account → 口でアカウントを作り email の行と身元(選んだ口の発行元)、
 //   同じメールは 409、行の作成が失敗したら作ったアカウントを消して元の誤りを返す
 // 実行: pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts
@@ -90,29 +90,11 @@ mock.module("@/domains/core/auth/services/server/credentials/intentStore", {
   },
 });
 
-// 節目の TX は偽物(呼び手の tx をそのまま渡す)。身元の節目の一覧は linked を記録する項目 1 つ
+// 節目の TX は偽物(呼び手の tx をそのまま渡す)
 mock.module("@/domains/core/user/services/server/lifecycle", {
   namedExports: {
     withUserLifecycleTransaction: async (tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(tx ?? { label: "lifecycle-tx" }),
     queueAfterCommit: () => {},
-  },
-});
-mock.module("@/domains/core/auth/extensions/identityLifecycle", {
-  namedExports: {
-    identityLifecycle: [
-      {
-        domain: "test",
-        name: "recorder",
-        requires: [],
-        plug: {
-          linked: {
-            tx: async (event: { userId: string; issuer: string; subject: string }, tx: { label?: string }) => {
-              calls.push(`linked:${event.userId}:${event.issuer}:${event.subject}:${tx.label ?? "-"}`);
-            },
-          },
-        },
-      },
-    ],
   },
 });
 
@@ -189,21 +171,20 @@ test("listByIssuer: 身元の表の user_id で絞り(古い列で絞らない)�
   assert.ok(state.lastSearch?.extraWhere);
 });
 
-test("createWithIdentity identity: LINE の身元で user の書き手へ、同じ TX で身元の行と login の許可、新規は linked", async () => {
+test("createWithIdentity identity: LINE の身元で user の書き手へ、同じ TX で身元の行と login の許可", async () => {
   const result = await m.createWithIdentity({ identity: { issuer: LINE, subject: "U1" }, displayName: "たろう", ip: "203.0.113.1" });
   assert.equal(result.isNewUser, true);
   assert.deepEqual(calls, [
     "createIdentityUser:line:U1",
     `link:new:${LINE}:U1:lifecycle-tx`,
     "grant:login:idn-1",
-    `linked:new:${LINE}:U1:lifecycle-tx`,
   ]);
   assert.deepEqual(state.lastCreate?.tx, { label: "lifecycle-tx" });
   assert.equal(state.lastCreate?.displayName, "たろう");
   assert.equal(state.lastCreate?.ip, "203.0.113.1");
   await assert.rejects(m.createWithIdentity({ identity: { issuer: FIREBASE, subject: "x" }, displayName: null }), isStatus(500));
 
-  // 既存(新規でない)は linked を走らせない(身元の行と許可は在れば何もしない)
+  // 既存(新規でない)も同じ(身元の行と許可は在れば何もしない)
   calls.length = 0;
   state.isNewUser = false;
   await m.createWithIdentity({ identity: { issuer: LINE, subject: "U1" }, displayName: null });

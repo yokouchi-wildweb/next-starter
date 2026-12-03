@@ -13,7 +13,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | 口 | 置き場（import） | 引数 → 戻り値 | tx | 失敗時 |
 |------|------|------|------|------|
 | `establishSession` | `@/domains/core/auth/services/server/session/establishSession` | `{ cookies, identity: BoundIdentity, ip? }` → `{ sessionUser, requiresReactivation, expiresAt }` | なし（最終ログインの更新 `updateLastAuthenticated` も中でする） | `security_locked` / `pending` / `withdrawn` は 403 で何も書かない(`README.md` Internals「セッションを出す口」) |
-| `createWithIdentity` | `@/domains/core/auth/services/server/identity` | `{ identity: { issuer, subject } } \| { account: { email, password } }` + `{ displayName, role?, ip?, tx? }` → `{ user, isNewUser, isRejoin }` | 呼び手の tx（savepoint、一番外は `withUserLifecycleTransaction`）か自分の 1 つ。`identity` で新規なら同じ TX で身元の節目 `linked`。ログインの記録 signup は一番外のコミットの後 | 無いロールは 400。知らない発行元・Firebase の iss / `"local"` だけからの作成は 500（下の「身元の公開の口」）。`account` の同じメールは 409、ほかの提供元の誤りは 500。同時の作成の unique 違反は引き直して既存を返す |
+| `createWithIdentity` | `@/domains/core/auth/services/server/identity` | `{ identity: { issuer, subject } } \| { account: { email, password } }` + `{ displayName, role?, ip?, tx? }` → `{ user, isNewUser, isRejoin }` | 呼び手の tx（savepoint、一番外は `withUserLifecycleTransaction`）か自分の 1 つ。`identity` は同じ TX で身元の行と login の許可。ログインの記録 signup は一番外のコミットの後 | 無いロールは 400。知らない発行元・Firebase の iss / `"local"` だけからの作成は 500（下の「身元の公開の口」）。`account` の同じメールは 409、ほかの提供元の誤りは 500。同時の作成の unique 違反は引き直して既存を返す |
 | `findByIdentity` | `@/domains/core/auth/services/server/identity` | `{ issuer, subject }`, `{ tx? }` → 利用者（`localPassword` は null）\| null | 渡せば呼び手の tx | 知らない発行元は 500。状態は見ない（退会者を断る呼び手はこれで見る） |
 | `listByIssuer` | `@/domains/core/auth/services/server/identity` | `issuer`, `{ page, limit }` → `{ results, total }`（作成の新しい順、公開の列） | なし | 知らない発行元は 500。全件は取らない |
 | `issueOAuthState` / `verifyOAuthState` | `@/lib/line` | `{ redirectAfter, cookieName? }` → `{ state, nonceCookie }` / `{ state, cookies, cookieName? }` → `{ ok, redirectAfter }` | なし | 照合の失敗は `{ ok: false }`（戻り先を信用せず `/` へ。cookie は呼び手が消す）（[lib/line README](../../../lib/line/README.md#oauth-の-state-と-nonce-cookieissueoauthstate--verifyoauthstate)） |
@@ -32,12 +32,6 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | `startConnection` | `{ registry, providerName, use, redirectAfter, sessionUserId, cookies }` → `{ authorizationUrl }`(流れの cookie を `cookies` に置く) | 知らない提供元・使えない組は 404、セッションの無い login 以外は 401 |
 | `completeConnection` | `{ registry, providerName, query, requestCookies, responseCookies, sessionUserId, ip? }` → `{ redirectTo, error }`(ログインならセッションの cookie を書く、足すなら許可を書く) | 知らない提供元は 404。ほかは投げずに `redirectTo` にコード(`LOGIN_ERROR_CODES` / `CONNECTION_ERROR_CODES`) |
 | `removeConnectionUse` | `{ userId, identityId, use, reason, providers }` → なし | 無い・他人の許可は 404、最後のログインの方法は 409 |
-
-### 身元の節目(受け口 identityLifecycle)
-
-- 項目の型 `IdentityLifecycleItem`・出来事 `IdentityLifecycleEvents`(`@/domains/core/auth/types`)。節目 `linked` / `unlinked`、出来事 `{ userId, isDemo, issuer, subject }`
-- 走らせ手 `runIdentityLifecycle(milestone, event, tx?)`(`@/domains/core/auth/services/server/identity`): tx を渡す = その中(一番外は `withUserLifecycleTransaction`)、渡さない = 自分で開く。順は required(一覧の順)→ 任意(savepoint)→ afterCommit(一番外のコミットの後)
-- 走る所と書き方: `README.md` Extension
 
 ### 身元の公開の口(createWithIdentity・findByIdentity・listByIssuer)
 

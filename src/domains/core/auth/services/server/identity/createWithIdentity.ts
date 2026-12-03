@@ -9,7 +9,7 @@
 //   資格の操作の 3 段(../credentials、D58 (1)): 意図 → 提供元 → 行の作成と同じ取引で意図を閉じる。表示名は提供元に写さない
 // どちらの枝も、行と同じ TX で身元の行(auth_identities)と用途 login の許可を書く(./linkLoginIdentity.ts、02-5)。
 // 古い列 provider_* は user の書き手が今まで通り書く(02-6 まで、D29)。
-// 身元の枝で利用者を新しく作ったら、同じ TX で身元の節目 linked を走らせる(受け口 identityLifecycle、./lifecycle)。
+// 身元を結んだ時の業務の処理は用途の項目(増設点 connectionUses)の granted(新しい利用者のログインは connections/login.ts が走らせる)。
 // 行を書くのは user の書き手(userService.createIdentityUser: 既存・本登録待ち・退会者の再登録・名前の規則・節目 created)。
 // 身元の無い利用者(デモ・シミュレーター・管理画面で作るだけ)はここを通らない(user の公開の create)
 
@@ -24,7 +24,6 @@ import { credentialOps } from "../credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import { providerTypeToCreate } from "./issuerReading";
 import { linkAccountIdentity, linkLoginIdentity } from "./linkLoginIdentity";
-import { runIdentityLifecycle } from "./lifecycle";
 
 type CreateWithIdentityCommon = {
   /** 提供元の表示名。名前の規則(sanitizeUserName・既定名・重複の扱い)を通して users.name になる */
@@ -58,17 +57,10 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
   if (input.identity) {
     const identity = input.identity;
     const providerType = providerTypeToCreate(identity.issuer);
-    // 行の作成と身元の節目 linked を 1 つの TX で(linked の required の項目が投げれば作成ごと戻る)
+    // 行の作成(利用者の節目 created)と身元の行・login の許可を 1 つの TX で
     return withUserLifecycleTransaction(input.tx, async (tx) => {
       const result = await userService.createIdentityUser({ ...common, tx, providerType, providerUid: identity.subject });
       await linkLoginIdentity({ userId: result.user.id, issuer: identity.issuer, subject: identity.subject }, tx);
-      if (result.isNewUser) {
-        await runIdentityLifecycle(
-          "linked",
-          { userId: result.user.id, isDemo: result.user.isDemo === true, issuer: identity.issuer, subject: identity.subject },
-          tx,
-        );
-      }
       return result;
     });
   }

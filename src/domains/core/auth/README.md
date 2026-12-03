@@ -98,7 +98,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 - 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/connections/<名前>/callback`(Host ヘッダからは作らない)
 - 戻りの順: state の照合 → 提供元の誤り・コード無し → 組が今も使えるか → 足す時は今のセッションが始めた利用者のままか → 項目の `verify`(用途つき)→ 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)
 - ログイン(`connections/login.ts`): 身元の表 `auth_identities` で (issuer, subject) を引く(Internals「身元と用途の表」)
-  - 居ない: 発行元と subject から作れる提供元(今は LINE だけ)なら、受け口 `externalIdOwners` に聞いてから(設定 `sameEmailPolicy`: `guide`・`ask` = 作らず `linked_account` / `separate` = 作る)`createWithIdentity`(同じ取引で身元の行・login の許可・節目 `linked`)。作れない提供元(Google・X)は `not_registered`(新規は 02-6 の登録の流れ)
+  - 居ない: 発行元と subject から作れる提供元(今は LINE だけ)なら、受け口 `externalIdOwners` に聞いてから(設定 `sameEmailPolicy`: `guide`・`ask` = 作らず `linked_account` / `separate` = 作る)`createWithIdentity`(同じ取引で身元の行・login の許可)。作れない提供元(Google・X)は `not_registered`(新規は 02-6 の登録の流れ)
   - `withdrawn`: 設定 `loginMethodWithdrawn`: `rejoin`(既定)= 上流の再登録の規則 / `refuse` = `withdrawn` で断る。`pending` も `createWithIdentity`
   - `bindVerifiedIdentity`(手段 `oauth`): 身元に用途 login の許可が無ければセッションを出さず `no_login_grant`(D54 (5) D100)
   - 同じ取引で身元の最終使用・許可の最後の認証の時刻・情報の入れ物(届いた項目だけ)、新しく作った利用者なら用途 login の項目の `granted` → `establishSession`
@@ -227,16 +227,12 @@ return response;
   - 提供元 × 用途の要求(範囲・提供元の値)を作るのは片方だけ: 提供元の項目の `uses` に並ぶ組は提供元の `buildRequest`、並ばない提供元との組は用途の `requests[提供元]`。両方・どちらも無い enabled の組は読み手が投げる
   - `granted` / `removed` はつなぐ道(`addConnectionUse`・新しい利用者のログイン)・外す道(`removeConnectionUse`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。上流の 3 つは今は何もしない
   - `keyStorage` と `perPersonLimit` は足す道が守る(Usage「外部の提供元のつながり」)
+  - 身元を結んだ・外した時の業務の処理はここ(`granted` / `removed`)、提供元の側の出来事は受け口 `connectionEvents`。身元の節目の点は持たない
   - 読み手: `connectionCatalogOf(providers)`(`services/server/connections`、提供元は呼び手が `connectionProviderRegistry.list()` を渡す)→ 使える組(提供元が出せる・設定が enabled・用途のドメインが開いている)と要求・求める情報。再認証の欄は持たない
 - 提供元の出来事(受け口 `connectionEvents`、0 個以上、`<ドメイン>/plugs/connectionEvents/<名前>.ts` の `export const item: ConnectionEventHandler`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
   - 項目 = `{ provider, kinds, handle(ctx, tx) }`。`ctx` = `{ provider, event(ConnectionEvent: issuer・subject・eventId・kind・occurredAt・payload = 提供元の形のまま), identity({ id, userId, issuer, subject } | null), userId, receiptId }`。出来事の概念を持つドメインに置く
   - 走る所: 受け口・後で流す側の取引の中(Usage「提供元の出来事」)。外への副作用は `enqueueOutbox(tx, …)` だけ(取引が戻ると流し直されるため直に送らない)。門番で閉じたドメインの項目は外す
   - 上流の項目: `lineFriendStatus`(LINE の follow・unfollow → 通知の許可 `notify` の `provider_state` = `{ friend, changedAt }`。許可が無ければ何もしない)
-- 身元の節目(受け口 `identityLifecycle`、0 個以上、`<ドメイン>/plugs/identityLifecycle/<名前>.ts` の `export const item: IdentityLifecycleItem`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
-  - 節目: `linked`(身元を利用者に結んだ後)・`unlinked`(外した後)。出来事 = `{ userId, isDemo, issuer, subject }`
-  - 段: `tx`(同じ TX の中。外部への副作用は `enqueueOutbox` に積むだけ)・`afterCommit`(一番外のコミットの後、tx なし、失敗は記録して続ける)。`required` 既定 true(投げれば TX ごと戻る)、false は項目ごとの savepoint で失敗はそこだけ戻す。`enabled` で閉じる(門番は掛けない)。形は user の `userLifecycle` と同じで、TX と afterCommit の順番待ちも共有する(`withUserLifecycleTransaction`)
-  - 走る所: `linked` = `createWithIdentity` の `identity` の枝で利用者を新しく作った時(同じ TX。提供元のログインの新規もここ)。`unlinked` は走らない(この受け口は order 25 で用途の項目の `granted` / `removed` と出来事の受け口に置き換わる)
-  - 走らせ手: `runIdentityLifecycle(milestone, event, tx?)`(`services/server/identity`)
 
 ## Internals
 
