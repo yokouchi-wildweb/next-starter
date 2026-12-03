@@ -8,3 +8,4 @@ export type {
   IdentityLifecycleStage,
 } from "./identityLifecycle";
 export type { ExternalIdOwner } from "./externalIdOwner";
+export type { ConnectionUseContext, ConnectionUseItem, ConnectionUseRemovedReason } from "./connectionUse";

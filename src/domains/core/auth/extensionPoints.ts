@@ -62,6 +62,18 @@ export const extensionPoints = {
     type: { from: "@/domains/core/auth/types", name: "ExternalIdOwner" },
     side: "server",
   },
+  // 用途(auth.connectionUses、D54 (2)(3)): <ドメイン>/plugs/connectionUses/<名前>.ts の export const use(0 個以上、名前 = ファイル名 = 項目の name)。
+  // 外部の提供元とのつながりを何に使うか(上流: login = auth、notify = messaging、api = userXProfile)。求める情報・鍵の枠・1 人の上限・
+  // 許可を出した / 外した時の処理(本体の取引の中、外への副作用は送り箱だけ)を宣言する。提供元 × 用途の要求は提供元の項目か用途の requests の片方だけ
+  // (読み手 services/server/connections/catalog.ts が投げる)。使う時に門番で閉じたドメインの項目を外す
+  connectionUses: {
+    change: "add",
+    plugs: true,
+    export: "use",
+    type: { from: "@/domains/core/auth/types", name: "ConnectionUseItem" },
+    side: "server",
+    key: "name",
+  },
 };
 
 // 常設(どの機能の規則にも載らず常に開く、明示の宣言 D22・D53)。規則の domains に載せると地区の地図の生成で止まる
