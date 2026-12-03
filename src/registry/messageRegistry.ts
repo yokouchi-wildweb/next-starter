@@ -20,6 +20,10 @@ export const messageRegistry: MessageRegistry = {
     key: "auth.emailChange",
     definition: () => import("@/domains/core/auth/plugs/messages/emailChange"),
   },
+  "auth.loginAdded": {
+    key: "auth.loginAdded",
+    definition: () => import("@/domains/core/auth/plugs/messages/loginAdded"),
+  },
   "auth.passwordReset": {
     key: "auth.passwordReset",
     definition: () => import("@/domains/core/auth/plugs/messages/passwordReset"),

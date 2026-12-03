@@ -29,6 +29,7 @@ export type {
   PhoneLinkInput,
 } from "./clientAdapter";
 export type {
+  ConnectionEvent,
   ConnectionIdentity,
   ConnectionKey,
   ConnectionProof,
@@ -36,5 +37,6 @@ export type {
   ConnectionProviderItem,
   ConnectionRequest,
   ConnectionVerifyInput,
+  ConnectionWebhook,
 } from "./connectionProviders/types";
 export type { ConnectionProviderRegistry } from "./connectionProviders/registry";

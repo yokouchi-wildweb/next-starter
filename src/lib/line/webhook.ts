@@ -1,25 +1,22 @@
 // src/lib/line/webhook.ts
+// LINE の webhook の署名の照合と、本文を提供元の出来事(connectionProviders の webhook の形)に解く部分。
+// 受け口は汎用の /api/webhook/[provider](ドメイン認証)。LINE の項目(./connectionProvider)の webhook がここを使う
 
 import { createHmac, timingSafeEqual } from "crypto";
 
+import type { ConnectionEvent } from "@/lib/authBackend/points";
+
 import { getLineMessagingConfig } from "./env";
-import type { LineWebhookBody, LineWebhookEvent } from "./types";
+import type { LineWebhookBody } from "./types";
 
 /**
- * LINE Webhook の署名を検証する（タイミングセーフ比較）。
+ * 秘密を渡して LINE Webhook の署名を検証する（タイミングセーフ比較）。
  * リクエストボディの HMAC-SHA256 ダイジェスト（base64）と x-line-signature ヘッダーを比較する。
  * base64 の文字列どうしを比べる（デコードし直すと不正な文字が黙って捨てられ、別の文字列が一致しうるため）。
  * 長さが違う・空の署名は例外を出さずに false。
- *
- * @param body - リクエストボディ（生の文字列）
- * @param signature - x-line-signature ヘッダーの値
- * @returns 署名が有効なら true
  */
-export function verifySignature(body: string, signature: string): boolean {
-  const { channelSecret } = getLineMessagingConfig();
-  const digest = createHmac("SHA256", channelSecret)
-    .update(body)
-    .digest("base64");
+export function verifySignatureWith(channelSecret: string, body: string, signature: string): boolean {
+  const digest = createHmac("SHA256", channelSecret).update(body).digest("base64");
   const expected = Buffer.from(digest);
   const actual = Buffer.from(signature);
   if (expected.length !== actual.length) {
@@ -28,37 +25,30 @@ export function verifySignature(body: string, signature: string): boolean {
   return timingSafeEqual(expected, actual);
 }
 
-/**
- * リクエストから署名検証とボディのパースを行うヘルパー。
- * APIルートハンドラ内で使用する。
- *
- * @param request - Webhook リクエスト
- * @returns パース済みの Webhook ボディ
- * @throws 署名が無効な場合
- */
-export async function parseWebhookRequest(
-  request: Request,
-): Promise<LineWebhookBody> {
-  const signature = request.headers.get("x-line-signature");
-  if (!signature) {
-    throw new Error("x-line-signature ヘッダーがありません");
-  }
-
-  const body = await request.text();
-
-  if (!verifySignature(body, signature)) {
-    throw new Error("Webhook の署名検証に失敗しました");
-  }
-
-  return JSON.parse(body) as LineWebhookBody;
+/** Messaging API チャネルの秘密(env)で署名を検証する(未設定なら投げる) */
+export function verifySignature(body: string, signature: string): boolean {
+  return verifySignatureWith(getLineMessagingConfig().channelSecret, body, signature);
 }
 
 /**
- * イベント配列から指定タイプのイベントだけをフィルタするヘルパー。
+ * 署名の通った LINE の本文を出来事の並びに解く。
+ * kind = イベントの type、eventId = webhookEventId、occurredAt = timestamp、subject = source.userId(無ければ null: グループ・トークルームの参加など)、
+ * payload = LINE のイベントそのまま。issuer は呼び手(LINE の項目)が渡す
  */
-export function filterEvents<T extends LineWebhookEvent>(
-  events: LineWebhookEvent[],
-  type: T["type"],
-): T[] {
-  return events.filter((e) => e.type === type) as T[];
+export function decodeWebhookBody(rawBody: string, issuer: string): ConnectionEvent[] {
+  const body = JSON.parse(rawBody) as LineWebhookBody;
+  if (!body || !Array.isArray(body.events)) throw new Error("LINE の webhook の本文に events が無い");
+  return body.events.map((event) => {
+    if (typeof event.webhookEventId !== "string" || !event.webhookEventId) {
+      throw new Error("LINE の webhook のイベントに webhookEventId が無い");
+    }
+    return {
+      issuer,
+      subject: event.source?.userId ?? null,
+      eventId: event.webhookEventId,
+      kind: event.type,
+      occurredAt: new Date(event.timestamp),
+      payload: event,
+    };
+  });
 }

@@ -11,11 +11,15 @@
 // - 身元: sub・email(チャネルにメールの権限がある時だけ)・emailVerified(LINE は email_verified を出さないので false)・name・
 //   認証時刻(auth_time、無ければ iat)
 // - 誤り: トークンの交換を断られた・ID トークンが通らない = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
+// - webhook(出来事の通知、D54 (6)): Messaging API チャネルの秘密で x-line-signature を確かめ、本文を出来事に解く(../webhook.ts)。
+//   ログインのチャネルとは別の設定: 秘密と提供者の ID が揃えば受ける(通知だけ使う fork も、ログインのチャネル無しで受けられる)
 // - DB を持たない。チャネルの値と提供者の ID は lib の設定(../config.ts)の関数を呼んだ時に読む。揃わなければ isConfigured が false(項目は出ない)
 
 import type { ConnectionIdentity, ConnectionProviderItem, ConnectionRequest, ConnectionVerifyInput } from "@/lib/authBackend/points";
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 import { OidcTokenRejectedError, verifyIdToken } from "@/lib/oidcVerify/server";
+
+import { decodeWebhookBody, verifySignatureWith } from "../webhook";
 
 /** LINE ログインの ID トークンの iss(検証で照らす値。身元の発行元は lineIssuerOf) */
 export const LINE_TOKEN_ISSUER = "https://access.line.me";
@@ -65,8 +69,16 @@ export type LineLoginChannel = {
   providerId: () => string | undefined;
 };
 
+/** webhook を受ける Messaging API チャネル */
+export type LineMessagingChannel = {
+  /** Messaging API チャネルの秘密を返す(空・undefined = 未設定: webhook を受けない) */
+  channelSecret: () => string | undefined;
+};
+
 export type CreateLineConnectionProviderOptions = {
   channel: LineLoginChannel;
+  /** webhook を受けるチャネル(省略 = webhook を受けない)。身元の発行元の範囲は channel.providerId を読む */
+  messaging?: LineMessagingChannel;
   /** 省略 = LINE の本物の窓口 */
   endpoints?: LineLoginEndpoints;
   /** 用途 notify の友だち追加の出し方(省略 = aggressive) */
@@ -127,6 +139,13 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
   const { channel } = options;
   const botPrompt = options.botPrompt ?? "aggressive";
   const buildRequest = (use: string) => lineRequest(use, botPrompt);
+  const { messaging } = options;
+  // webhook の値: 秘密と提供者の ID(出来事の issuer)。ログインのチャネルの ID・秘密は要らない
+  const webhookValues = () => {
+    const channelSecret = messaging?.channelSecret();
+    const providerId = channel.providerId();
+    return channelSecret && providerId ? { channelSecret, issuer: lineIssuerOf(providerId) } : null;
+  };
 
   return {
     // 提供者の ID から作る(呼んだ時に読む)。未設定の間はトークンの iss のまま(isConfigured が false なので項目は出ない)
@@ -189,5 +208,23 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
         keys: [],
       };
     },
+    ...(messaging
+      ? {
+          webhook: {
+            isConfigured: () => webhookValues() !== null,
+            verify(rawBody: string, headers: Headers) {
+              const values = webhookValues();
+              const signature = headers.get("x-line-signature");
+              if (!values || !signature) return false;
+              return verifySignatureWith(values.channelSecret, rawBody, signature);
+            },
+            decode(rawBody: string) {
+              const values = webhookValues();
+              if (!values) throw new Error("LINE の webhook の秘密か提供者の ID が設定されていません");
+              return decodeWebhookBody(rawBody, values.issuer);
+            },
+          },
+        }
+      : {}),
   };
 }

@@ -5,6 +5,7 @@ paths:
   - "src/**/plugs/externalIdOwners/**"
   - "src/**/plugs/identityLifecycle/**"
   - "src/**/plugs/connectionUses/**"
+  - "src/**/plugs/connectionEvents/**"
 ---
 # domains/auth
 what: sign-in, registration (pre → full), JWT session, user deps of the page / API guards (@/domains/auth/<path>, no barrel) | users, status, roles = user
@@ -32,6 +33,8 @@ using:
   - runtime reads / writes of identities, grants, keys and infos only through services/server/connections/store.ts | tokens and link values stored as hashes, provider tokens only through @/lib/crypto
   - a running DB runs the 02-4 backfill before the 02-5 code (no identity row = not found at login)
 - connection_uses: what an external connection is used for = a use item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the domain that owns the concept | a provider × use request is built by one side only (provider uses, or the use's requests) | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only
+- connection_events: a provider webhook = the provider item's webhook part + auth's receiver /api/webhook/[provider] (always open; never a fork webhook route for a connection provider) | per-event work = an item <domain>/plugs/connectionEvents/<name>.ts {provider, kinds, handle(ctx, tx)} in the domain that owns the concept
+  - one event = one TX (withOutbox): external effects via enqueueOutbox only | a throw rolls back and the replay cron retries up to RECEIPT_MAX_ATTEMPTS | handlers also run with identity null (no subject, unknown account)
 - no_provider_image: an external login (LINE, X and the rest) never fetches or stores the provider's profile image, URL included
 editing:
 - db_authority: JWT = identity only, status / role / name from the DB | re-issue signs DB values, never old claims

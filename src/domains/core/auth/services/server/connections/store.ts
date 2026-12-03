@@ -171,6 +171,19 @@ export async function touchAuthenticated(identityId: string, use: string, tx?: D
     .where(and(eq(AuthUseGrantTable.identity_id, identityId), eq(AuthUseGrantTable.use, use)));
 }
 
+/**
+ * 用途の許可の提供元の状態(provider_state)を書く(友だちの状態など、提供元 × 用途ごとの状態 D55)。
+ * 許可の行が無ければ書かない(許可を作らない)。書いたら true
+ */
+export async function setGrantProviderState(identityId: string, use: string, state: Record<string, unknown>, tx: DbTransaction): Promise<boolean> {
+  const updated = await tx
+    .update(AuthUseGrantTable)
+    .set({ provider_state: state })
+    .where(and(eq(AuthUseGrantTable.identity_id, identityId), eq(AuthUseGrantTable.use, use)))
+    .returning({ id: AuthUseGrantTable.id });
+  return updated.length > 0;
+}
+
 /** 用途の許可を消す(消したら true) */
 export async function deleteGrant(identityId: string, use: string, tx: DbTransaction): Promise<boolean> {
   const deleted = await tx

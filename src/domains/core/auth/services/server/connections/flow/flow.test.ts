@@ -114,6 +114,8 @@ const registry: ConnectionProviderRegistry = {
   find: (name) => (name === provider.name ? provider : null),
   findByIssuer: (issuer) => (issuer === provider.issuer ? provider : null),
   isKnown: (name) => name === provider.name,
+  findWebhook: () => null,
+  listWebhooks: () => [],
 };
 
 /** 開始して、戻りに使う cookie の読み手と state を返す */
