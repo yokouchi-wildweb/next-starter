@@ -1,0 +1,76 @@
+{
+  "plural": "auth_identities",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "user_id",
+      "column": {
+        "type": "uuid",
+        "notNull": true
+      }
+    },
+    {
+      "name": "issuer",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "subject",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "created_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    },
+    {
+      "name": "last_used_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    }
+  ],
+  "foreignKeys": [
+    {
+      "columns": [
+        "user_id"
+      ],
+      "references": {
+        "table": "users",
+        "columns": [
+          "id"
+        ]
+      },
+      "onDelete": "CASCADE"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "auth_identities_issuer_subject_idx",
+      "fields": [
+        "issuer",
+        "subject"
+      ],
+      "unique": true
+    },
+    {
+      "name": "auth_identities_user_id_idx",
+      "fields": [
+        "user_id"
+      ]
+    }
+  ]
+}

@@ -3,18 +3,28 @@
 import type { UserMetadata } from "./model";
 import { USER_PROVIDER_TYPES, USER_ROLES, USER_STATUSES } from "@/domains/core/user/constants";
 import { defineHiddenColumns } from "@/lib/crud/server";
-import { sql } from "drizzle-orm";
+import { sql, type ColumnBuilderBase, type NotNull } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const UserRoleEnum = pgEnum("user_role", [...USER_ROLES]);
 export const UserProviderTypeEnum = pgEnum("user_provider_type", [...USER_PROVIDER_TYPES]);
 export const UserStatusEnum = pgEnum("user_status", [...USER_STATUSES]);
+/**
+ * DB では NOT NULL を外し(drizzle-kit は実行時の設定を読む = DROP NOT NULL)、行の型は非 null のまま保つ(D29)。
+ * users.provider_type / provider_uid だけに使う: 身元は auth_identities へ移り、2 列は 02-10 で消える。
+ * 今の書き手は今まで通り必ず書く。02-6(古い列を書かずに利用者を作る最初の区切り)までに残りの読み手を身元の表へ移す
+ */
+function nullableInDbOnly<T extends ColumnBuilderBase>(column: T): NotNull<T> {
+  return column as NotNull<T>;
+}
+
 export const UserTable = pgTable(
   "users",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    providerType: UserProviderTypeEnum("provider_type").notNull(),
-    providerUid: text("provider_uid").notNull(),
+    // DB では null 可・型は非 null(D19・D29。上の nullableInDbOnly)
+    providerType: nullableInDbOnly(UserProviderTypeEnum("provider_type")),
+    providerUid: nullableInDbOnly(text("provider_uid")),
     email: text("email"),
     name: text("name"),
     role: UserRoleEnum("role").notNull(),

@@ -25,6 +25,7 @@ using:
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
 - credential_ops: a credential write to the provider (create account, password, login-name email / phone) = credentialOps (services/server/credentials) in 3 stages: intent → provider outside any TX → the caller's main TX settles the intent | never getAuthOperations().createAccount / updateAccount from a writer
   - user writers use the userProviderAccount item (create / setPassword / setLoginEmail / setLoginPhone, then settle in their own lifecycle TX) | only credentials go to the provider (no display name) | stale intents → cron auth-intent-reconcile
+- identity_tables: auth_identities, auth_password_credentials, auth_use_grants, auth_provider_keys, auth_provider_infos, auth_registration_tickets, auth_verification_links (02-4, no reader / writer before 02-5) | tokens and link values stored as hashes, provider tokens only through @/lib/crypto | expired tickets / links → expiryRules items
 - no_provider_image: an external login (LINE, X and the rest) never fetches or stores the provider's profile image, URL included
 editing:
 - db_authority: JWT = identity only, status / role / name from the DB | re-issue signs DB values, never old claims

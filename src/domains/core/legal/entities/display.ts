@@ -1,12 +1,12 @@
-// 生成物・編集不可: pnpm generate registry が src/domains/core/auth/entities/authIntent/entity.json から生成する
+// 生成物・編集不可: pnpm generate registry が src/domains/core/legal/entities/termsConsent/entity.json から生成する
 // client に出す表示用の写し(秘密・内部の項目は持たない)。詳細: src/lib/domain/README.md
 
 import type { DomainDisplay } from "@/lib/domain";
 
 export const domainDisplay: DomainDisplay = {
-  "singular": "auth_intent",
-  "plural": "auth_intents",
-  "label": "認証",
+  "singular": "terms_consent",
+  "plural": "legal_terms_consents",
+  "label": "法務の文書",
   "fields": [],
   "relations": [],
   "searchFields": [],

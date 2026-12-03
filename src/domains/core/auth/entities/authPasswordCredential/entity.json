@@ -1,0 +1,75 @@
+{
+  "plural": "auth_password_credentials",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "identity_id",
+      "column": {
+        "type": "uuid",
+        "notNull": true,
+        "unique": true
+      }
+    },
+    {
+      "name": "hash",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "hash_method",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "failed_login_count",
+      "column": {
+        "type": "integer",
+        "notNull": true,
+        "default": 0
+      }
+    },
+    {
+      "name": "locked_until",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "name": "last_failed_login_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "name": "updated_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    }
+  ],
+  "foreignKeys": [
+    {
+      "columns": [
+        "identity_id"
+      ],
+      "references": {
+        "table": "auth_identities",
+        "columns": [
+          "id"
+        ]
+      },
+      "onDelete": "CASCADE"
+    }
+  ]
+}

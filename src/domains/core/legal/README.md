@@ -2,7 +2,7 @@
 
 ## Overview
 
-- 表を持たない core ドメイン。文書の例文・文書ごとの印(sample / own)・差し込み済みの文書を返す公開の入口(`documents.ts`)・本番の検査を持つ。作りは事業の素性 `src/lib/business` の結び(`@/business`)と同じ
+- 法務の文書の core ドメイン。文書の例文・文書ごとの印(sample / own)・差し込み済みの文書を返す公開の入口(`documents.ts`)・本番の検査と、規約の同意の記録の表 `legal_terms_consents` を持つ。文書の作りは事業の素性 `src/lib/business` の結び(`@/business`)と同じ
 - 使う時・直す時の決まりは札 .claude/rules/items/domains/legal.md にある。この README は使い方と仕組み
 
 ## Usage
@@ -36,6 +36,14 @@
 - `enactedAtFormat`: 制定日・最終改定日の行の文言(`LegalEnactedAtFormat`、空 = `lib/structuredDocument` の Renderer の既定)
 
 ## Internals
+
+### 規約の同意の記録(legal_terms_consents、登録 termsConsent)
+
+- 1 行 = 利用者がある文書(`document`)のある版(`version`)に同意した 1 回(`agreed_at`)。足すだけで書き換えない。利用者の物理削除で一緒に消える(FK cascade)
+- `version` は文書の `lastUpdatedAt` の文字列をそのまま(無ければ `enactedAt`)。日付の型にしない
+- 02-4 で表を置いただけ。書くのは 02-6(登録のフォームを出した時・退会からの再入会で取り直す)
+- legal は常設なので表はいつも作られる
+
 
 - 本番の検査 `pnpm check legal`(`pnpm build` の最初に回る `pnpm check --phase=build` に入る): sample の文書が 1 つでもあるまま本番でビルドすると失敗する。Tier1 は警告だけ。判定は事業の素性と同じ部品(`@/lib/business` の `sampleReleaseLevel`)
 

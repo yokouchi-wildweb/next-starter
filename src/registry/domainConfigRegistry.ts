@@ -11,7 +11,14 @@ import analyticsDailyRollupConfig from "@/domains/core/analytics/entities/analyt
 import userDailyActivityConfig from "@/domains/core/analytics/entities/userDailyActivity/entity.json";
 import auditLogConfig from "@/domains/core/auditLog/entities/auditLog/entity.json";
 import auditLogFailedConfig from "@/domains/core/auditLog/entities/auditLogFailed/entity.json";
-import authConfig from "@/domains/core/auth/entities/authIntent/entity.json";
+import authIdentityConfig from "@/domains/core/auth/entities/authIdentity/entity.json";
+import authIntentConfig from "@/domains/core/auth/entities/authIntent/entity.json";
+import authPasswordCredentialConfig from "@/domains/core/auth/entities/authPasswordCredential/entity.json";
+import authProviderInfoConfig from "@/domains/core/auth/entities/authProviderInfo/entity.json";
+import authProviderKeyConfig from "@/domains/core/auth/entities/authProviderKey/entity.json";
+import authRegistrationTicketConfig from "@/domains/core/auth/entities/authRegistrationTicket/entity.json";
+import authUseGrantConfig from "@/domains/core/auth/entities/authUseGrant/entity.json";
+import authVerificationLinkConfig from "@/domains/core/auth/entities/authVerificationLink/entity.json";
 import bankTransferReviewConfig from "@/domains/core/bankTransferReview/entities/bankTransferReview/entity.json";
 import batchJobConfig from "@/domains/core/batchJob/entities/batchJob/entity.json";
 import batchJobItemConfig from "@/domains/core/batchJob/entities/batchJobItem/entity.json";
@@ -27,6 +34,7 @@ import fingerprintChallengeAccessEventConfig from "@/domains/core/fingerprintCha
 import interactionCounterConfig from "@/domains/core/interactionTracking/entities/interactionCounter/entity.json";
 import interactionDailyCounterConfig from "@/domains/core/interactionTracking/entities/interactionDailyCounter/entity.json";
 import interactionEventConfig from "@/domains/core/interactionTracking/entities/interactionEvent/entity.json";
+import legalConfig from "@/domains/core/legal/entities/termsConsent/entity.json";
 import messageDeliveryConfig from "@/domains/core/messaging/entities/messageDelivery/entity.json";
 import messageDispatchConfig from "@/domains/core/messaging/entities/messageDispatch/entity.json";
 import messageDispatchRecipientConfig from "@/domains/core/messaging/entities/messageDispatchRecipient/entity.json";
@@ -89,7 +97,14 @@ export const domainConfigMap = {
   user_daily_activity: { ...userDailyActivityConfig, singular: "user_daily_activity", label: "userDailyActivity", fields: [] },
   audit_log: { ...auditLogConfig, singular: "audit_log", label: "監査ログ", fields: [] },
   audit_log_failed: { ...auditLogFailedConfig, singular: "audit_log_failed", label: "auditLogFailed", fields: [] },
-  auth: { ...authConfig, singular: "auth_intent", label: "認証", fields: [] },
+  auth_identity: { ...authIdentityConfig, singular: "auth_identity", label: "authIdentity", fields: [] },
+  auth_intent: { ...authIntentConfig, singular: "auth_intent", label: "authIntent", fields: [] },
+  auth_password_credential: { ...authPasswordCredentialConfig, singular: "auth_password_credential", label: "authPasswordCredential", fields: [] },
+  auth_provider_info: { ...authProviderInfoConfig, singular: "auth_provider_info", label: "authProviderInfo", fields: [] },
+  auth_provider_key: { ...authProviderKeyConfig, singular: "auth_provider_key", label: "authProviderKey", fields: [] },
+  auth_registration_ticket: { ...authRegistrationTicketConfig, singular: "auth_registration_ticket", label: "authRegistrationTicket", fields: [] },
+  auth_use_grant: { ...authUseGrantConfig, singular: "auth_use_grant", label: "authUseGrant", fields: [] },
+  auth_verification_link: { ...authVerificationLinkConfig, singular: "auth_verification_link", label: "authVerificationLink", fields: [] },
   bank_transfer_review: { ...bankTransferReviewConfig, singular: "bank_transfer_review", label: "振込の確認", fields: [] },
   batch_job: { ...batchJobConfig, singular: "batch_job", label: "バッチ処理", fields: [] },
   batch_job_item: { ...batchJobItemConfig, singular: "batch_job_item", label: "batchJobItem", fields: [] },
@@ -105,6 +120,7 @@ export const domainConfigMap = {
   interaction_counter: { ...interactionCounterConfig, singular: "interaction_counter", label: "interactionCounter", fields: [] },
   interaction_daily_counter: { ...interactionDailyCounterConfig, singular: "interaction_daily_counter", label: "interactionDailyCounter", fields: [] },
   interaction_event: { ...interactionEventConfig, singular: "interaction_event", label: "interactionEvent", fields: [] },
+  legal: { ...legalConfig, singular: "terms_consent", label: "法務の文書", fields: [] },
   message_delivery: { ...messageDeliveryConfig, singular: "message_delivery", label: "messageDelivery", fields: [] },
   message_dispatch: { ...messageDispatchConfig, singular: "message_dispatch", label: "messageDispatch", fields: [] },
   message_dispatch_recipient: { ...messageDispatchRecipientConfig, singular: "message_dispatch_recipient", label: "messageDispatchRecipient", fields: [] },
@@ -169,7 +185,14 @@ export const coreRegistrations: readonly string[] = [
   "userDailyActivity",
   "auditLog",
   "auditLogFailed",
-  "auth",
+  "authIdentity",
+  "authIntent",
+  "authPasswordCredential",
+  "authProviderInfo",
+  "authProviderKey",
+  "authRegistrationTicket",
+  "authUseGrant",
+  "authVerificationLink",
   "bankTransferReview",
   "batchJob",
   "batchJobItem",
@@ -185,6 +208,7 @@ export const coreRegistrations: readonly string[] = [
   "interactionCounter",
   "interactionDailyCounter",
   "interactionEvent",
+  "legal",
   "messageDelivery",
   "messageDispatch",
   "messageDispatchRecipient",
