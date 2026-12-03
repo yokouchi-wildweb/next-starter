@@ -4,8 +4,8 @@
 // - 受け口: 知らない・webhook の無い提供元は 404、署名違いは 401、解けない本文は 400 / 出来事ごとに記録して処理、処理済みの重複は渡さない、
 //   厳しい段は記録だけ
 // - 処理: 提供元 × 種類の合う項目だけを並びの順に、身元(issuer, subject)つき / 主の無い・知らない出来事も身元 null で呼ぶ /
-//   項目が投げたら印を付けず失敗を数え、上限で隔離 / 押さえられない行は skipped
-// - 後で流す: webhook を受ける項目の行だけを拾い、1 回の中で失敗した行は拾い直さない
+//   項目が投げたら印を付けず失敗を数える(押さえ・印・上限は providerEvent の processReceipt)
+// - 後で流す: providerEvent の項目(plugs/providerEventProcessors/connectionEvents.ts、頭 "connection:")が同じ処理を走らせる
 // - lineFriendStatus: 通知の許可の provider_state を follow / unfollow で、許可が無い・身元が無い・古い出来事は書かない
 // 実行: pnpm test src/domains/core/auth/services/server/connections/events/events.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -30,9 +30,14 @@ const state = {
 
 const TX = { tx: true };
 
+// providerEvent の偽物: 記録・押さえ・印・失敗の数え(processReceipt の形は providerEvent の receipts.test.mts が守る)
+const claim = (id: string) => {
+  const row = state.rows.find((candidate) => candidate.id === id);
+  if (!row || row.processed || state.locked.has(id)) return null;
+  return { id: row.id, provider: row.provider, eventId: row.eventId, payload: row.payload, attemptCount: row.attempts, receivedAt: row.receivedAt };
+};
 mock.module("@/domains/core/providerEvent/services/server", {
   namedExports: {
-    RECEIPT_MAX_ATTEMPTS: 3,
     providerEventService: {
       recordReceipt: async (input: { provider: string; eventId: string; payload: unknown }) => {
         const found = state.rows.find((row) => row.provider === input.provider && row.eventId === input.eventId);
@@ -41,33 +46,22 @@ mock.module("@/domains/core/providerEvent/services/server", {
         state.rows.push(row);
         return { id: row.id, duplicate: false, processed: false };
       },
-      claimUnprocessed: async (id: string) => {
-        const row = state.rows.find((candidate) => candidate.id === id);
-        if (!row || row.processed || state.locked.has(id)) return null;
-        return { id: row.id, provider: row.provider, eventId: row.eventId, payload: row.payload, attemptCount: row.attempts, receivedAt: row.receivedAt };
-      },
-      markProcessed: async (id: string, tx: unknown) => {
-        assert.equal(tx, TX, "処理済みの印は処理と同じ取引");
+      processReceipt: async (id: string, process: (receipt: unknown, tx: unknown) => Promise<void>) => {
+        const receipt = claim(id);
+        if (!receipt) return { status: "skipped" };
+        try {
+          await process(receipt, TX);
+        } catch (error) {
+          const row = state.rows.find((candidate) => candidate.id === id);
+          if (row) row.attempts += 1;
+          return { status: "failed", error, attempts: row?.attempts ?? 0, quarantined: false };
+        }
         const row = state.rows.find((candidate) => candidate.id === id);
         if (row) row.processed = true;
+        return { status: "processed" };
       },
-      recordFailure: async (id: string) => {
-        const row = state.rows.find((candidate) => candidate.id === id);
-        if (!row) return 0;
-        row.attempts += 1;
-        return row.attempts;
-      },
-      listUnprocessed: async (input: { providers: readonly string[]; maxAttempts: number; limit: number }) =>
-        state.rows
-          .filter((row) => !row.processed && input.providers.includes(row.provider) && row.attempts < input.maxAttempts)
-          .slice(0, input.limit)
-          .map((row) => ({ id: row.id, provider: row.provider, eventId: row.eventId, payload: row.payload, attemptCount: row.attempts, receivedAt: row.receivedAt })),
     },
   },
-});
-// 送り箱の取引: 投げたら印も含めて巻き戻す(偽物は印の前に投げるので戻す物は無い)
-mock.module("@/domains/core/outbox/services/server", {
-  namedExports: { withOutbox: async (fn: (ctx: { tx: unknown }) => Promise<unknown>) => fn({ tx: TX }) },
 });
 mock.module("@/featureGate", {
   namedExports: { gate: { plugs: (list: unknown[]) => list } },
@@ -98,11 +92,21 @@ mock.module("../store", {
 });
 
 let receive: typeof import("./receive");
-let replay: typeof import("./replay");
+let processor: import("@/domains/core/providerEvent/types").ProviderEventProcessor;
 let lineFriendStatus: ConnectionEventHandler;
+/** 後で流す側の代わり: 未処理の "connection:" の行を auth の項目で(providerEvent の replay の形は receipts.test.mts が守る) */
+const replayAll = async () => {
+  for (const row of state.rows.filter((candidate) => !candidate.processed && candidate.provider.startsWith(processor.prefix))) {
+    const receipt = claim(row.id);
+    if (receipt) {
+      await processor.process(receipt, TX as never);
+      row.processed = true;
+    }
+  }
+};
 before(async () => {
   receive = await import("./receive");
-  replay = await import("./replay");
+  processor = (await import("../../../../plugs/providerEventProcessors/connectionEvents")).processor;
   lineFriendStatus = (await import("../../../../plugs/connectionEvents/lineFriendStatus")).item;
 });
 
@@ -191,28 +195,21 @@ test("受け口: 厳しい段は記録だけ(処理しない)、後で流す側�
   assert.deepEqual(state.calls, []);
   assert.equal(state.rows[0]?.processed, false);
   state.strict = false;
-  const result = await replay.runConnectionEventReplay({ registry, budgetMs: 10_000 });
-  assert.deepEqual(result.outcomes, { processed: 1, skipped: 0, failed: 0 });
+  assert.equal(processor.prefix, "connection:");
+  await replayAll();
   assert.deepEqual(state.calls, ["a:E1:u1"]);
   assert.equal(state.rows[0]?.processed, true);
 });
 
-test("処理の失敗: 印を付けず数える。後で流す側は 1 回の中で拾い直さず、上限の行は拾わない(隔離)。押さえられない行は skipped", async () => {
+test("処理の失敗: 印を付けず数える(応答は変えない)。記録の provider は connection:<項目の名前>", async () => {
   setHandlers([handler("bad", ["follow"], { fail: true })]);
   bodyEvents = [event("E1", "follow")];
   assert.deepEqual((await post()).events, [{ eventId: "E1", outcome: "failed" }]);
-  assert.deepEqual([state.rows[0]?.processed, state.rows[0]?.attempts], [false, 1]);
-  assert.deepEqual((await replay.runConnectionEventReplay({ registry, budgetMs: 10_000 })).outcomes, { processed: 0, skipped: 0, failed: 1 });
-  await replay.runConnectionEventReplay({ registry, budgetMs: 10_000 });
-  assert.equal(state.rows[0]?.attempts, 3);
-  assert.deepEqual((await replay.runConnectionEventReplay({ registry, budgetMs: 10_000 })).outcomes, { processed: 0, skipped: 0, failed: 0 });
+  assert.deepEqual([state.rows[0]?.provider, state.rows[0]?.processed, state.rows[0]?.attempts], ["connection:idp", false, 1]);
   setHandlers([handler("a", ["follow"])]);
-  bodyEvents = [event("E2", "follow")];
-  state.strict = true;
-  await post();
-  state.strict = false;
-  state.locked.add("r2");
-  assert.deepEqual((await replay.runConnectionEventReplay({ registry, budgetMs: 10_000 })).outcomes, { processed: 0, skipped: 1, failed: 0 });
+  await replayAll();
+  assert.deepEqual(state.calls, ["bad:E1:u1", "a:E1:u1"]);
+  assert.equal(state.rows[0]?.processed, true);
 });
 
 test("lineFriendStatus: follow / unfollow で通知の許可の provider_state、許可・身元が無い・古い出来事は書かない", async () => {

@@ -5,6 +5,7 @@
 // - bounced_hard・complained は宛先の停止(scope '*')、bounced_soft は停止しない
 // - 計測の機能が閉なら opened / clicked は記録も反映もしない
 // - 受け口: 知らない送信チャンネル・provider 404、鍵なし 503、署名の誤り 401、当てる誤りは投げる(route が 500)
+// - 受け口: 正規化した事件を記録し、処理済みの重複・押さえられた行は当てず、厳しい段は記録だけ / 記録の形の往復
 // 実行: pnpm test src/domains/core/messaging/services/server/webhooks
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -171,38 +172,63 @@ test("計測の機能が閉なら開封・クリックは記録も反映もし�
   assert.equal(open.d("d1").status, "sent");
 });
 
-/** 受け取りの記録を素通しする偽物(記録の形は providerEvent の試し) */
-const passReceive: HandleWebhookDeps["receive"] = async (_input, process) => ({ status: "processed", receiptId: "r", result: await process() });
+/** 受け取りの記録と 1 行の処理の偽物(押さえ・印・数えの形は providerEvent の試し) */
+function fakeReceipts(options: { processed?: string[]; locked?: string[] } = {}) {
+  const recorded: Array<{ provider: string; eventId: string; payload: unknown }> = [];
+  const deps: Pick<HandleWebhookDeps, "recordReceipt" | "processReceipt"> = {
+    recordReceipt: async (input) => {
+      recorded.push(input);
+      return { id: input.eventId, duplicate: false, processed: options.processed?.includes(input.eventId) ?? false };
+    },
+    processReceipt: async (id, process) => {
+      if (options.locked?.includes(id)) return { status: "skipped" };
+      const input = recorded.find((row) => row.eventId === id);
+      try {
+        await process({ id, provider: input?.provider ?? "", eventId: id, payload: input?.payload, attemptCount: 0, receivedAt: new Date(0) }, {} as never);
+      } catch (error) {
+        return { status: "failed", error, attempts: 1, quarantined: false };
+      }
+      return { status: "processed" };
+    },
+  };
+  return { recorded, deps };
+}
+
+const emptyApply = async () => ({ stored: 0, duplicates: 0, skippedTracking: 0, unmatched: 0 });
 
 test("受け口: 知らない送信チャンネル・provider 404、鍵なし 503、署名の誤り 401、当てる誤りは投げる", async () => {
-  const channel = (verify: () => unknown): MessageChannel => ({
+  const channel = (verify: () => unknown, events: ChannelWebhookEvent[] = []): MessageChannel => ({
     key: "email",
     label: "メール",
     addressing: "user",
     send: async () => [],
-    webhooks: { resend: { verify, normalize: () => [] } },
+    webhooks: { resend: { verify, normalize: () => events } },
   });
-  const run = (channels: Record<string, MessageChannel>, apply = async () => ({ stored: 0, duplicates: 0, skippedTracking: 0, unmatched: 0 })) =>
+  const run = (channels: Record<string, MessageChannel>, apply: HandleWebhookDeps["apply"] = emptyApply, provider = "resend") =>
     handleChannelWebhookWith(
-      { channels, apply, receive: passReceive },
-      { channel: "email", provider: "resend", rawBody: "{}", headers: new Headers() },
+      { channels, apply, ...fakeReceipts().deps, isStrict: () => false },
+      { channel: "email", provider, rawBody: "{}", headers: new Headers() },
     );
   assert.equal((await run({})).status, 404);
-  assert.equal(
-    (await handleChannelWebhookWith(
-      { channels: { email: channel(() => ({})) }, apply: async () => ({ stored: 0, duplicates: 0, skippedTracking: 0, unmatched: 0 }), receive: passReceive },
-      { channel: "email", provider: "sendgrid", rawBody: "{}", headers: new Headers() },
-    )).status,
-    404,
-  );
+  assert.equal((await run({ email: channel(() => ({})) }, emptyApply, "sendgrid")).status, 404);
   assert.equal((await run({ email: channel(() => { throw new WebhookNotConfiguredError("resend"); }) })).status, 503);
   assert.equal((await run({ email: channel(() => { throw new Error("bad signature"); }) })).status, 401);
   assert.equal((await run({ email: channel(() => ({})) })).status, 200);
-  await assert.rejects(run({ email: channel(() => ({})) }, async () => { throw new Error("db down"); }), /db down/);
+  const one = { provider: "resend", providerMessageId: null, providerEventId: "e1", type: "delivered", address: null, occurredAt: new Date(0), raw: {} };
+  await assert.rejects(run({ email: channel(() => ({}), [one]) }, async () => { throw new Error("db down"); }), /db down/);
 });
 
-test("受け口: 事件ごとに受け取りの記録を通し、処理済みの重複は当てず、厳しい段の記録だけは deferred に数える", async () => {
-  const event = (id: string) => ({ provider: "resend", providerMessageId: null, providerEventId: id, type: "delivered", address: null, occurredAt: new Date(0), raw: { id } });
+test("受け口: 事件ごとに正規化した事件を記録し、処理済みの重複・押さえられた行は当てず、厳しい段は記録だけで deferred", async () => {
+  const event = (id: string): ChannelWebhookEvent => ({
+    provider: "resend",
+    providerMessageId: "pm",
+    deliveryId: null,
+    providerEventId: id,
+    type: "delivered",
+    address: null,
+    occurredAt: new Date(1000),
+    raw: { id },
+  });
   const channel: MessageChannel = {
     key: "email",
     label: "メール",
@@ -210,26 +236,30 @@ test("受け口: 事件ごとに受け取りの記録を通し、処理済みの
     send: async () => [],
     webhooks: { resend: { verify: () => ({}), normalize: () => [event("e1"), event("e2"), event("e3")] } },
   };
-  const seen: string[] = [];
-  const applied: string[] = [];
-  const receive: HandleWebhookDeps["receive"] = async (input, process) => {
-    seen.push(`${input.provider}|${input.eventId}`);
-    if (input.eventId === "e2") return { status: "skipped", receiptId: "r2" };
-    if (input.eventId === "e3") return { status: "deferred", receiptId: "r3" };
-    return { status: "processed", receiptId: "r1", result: await process() };
+  const applied: ChannelWebhookEvent[] = [];
+  const apply: HandleWebhookDeps["apply"] = async (_channel, events) => {
+    applied.push(...events);
+    return { stored: events.length, duplicates: 0, skippedTracking: 0, unmatched: 0 };
   };
-  const result = await handleChannelWebhookWith(
-    {
-      channels: { email: channel },
-      apply: async (_channel, events) => {
-        applied.push(...events.map((e) => e.providerEventId));
-        return { stored: events.length, duplicates: 0, skippedTracking: 0, unmatched: 0 };
-      },
-      receive,
-    },
-    { channel: "email", provider: "resend", rawBody: "{}", headers: new Headers() },
-  );
-  assert.deepEqual(seen, ["messaging:email:resend|e1", "messaging:email:resend|e2", "messaging:email:resend|e3"]);
-  assert.deepEqual(applied, ["e1"]);
-  assert.deepEqual(result, { status: 200, body: { ok: true, deferred: 1, stored: 1, duplicates: 1, skippedTracking: 0, unmatched: 0 } });
+  const receipts = fakeReceipts({ processed: ["e2"], locked: ["e3"] });
+  const params = { channel: "email", provider: "resend", rawBody: "{}", headers: new Headers() };
+  const result = await handleChannelWebhookWith({ channels: { email: channel }, apply, ...receipts.deps, isStrict: () => false }, params);
+  assert.deepEqual(receipts.recorded.map((row) => `${row.provider}|${row.eventId}`), ["messaging:email:resend|e1", "messaging:email:resend|e2", "messaging:email:resend|e3"]);
+  assert.equal((receipts.recorded[0]?.payload as { occurredAt: string }).occurredAt, new Date(1000).toISOString(), "記録は正規化した事件");
+  assert.deepEqual(applied, [event("e1")], "記録から戻した事件を当てる");
+  assert.deepEqual(result, { status: 200, body: { ok: true, deferred: 0, stored: 1, duplicates: 2, skippedTracking: 0, unmatched: 0 } });
+  applied.length = 0;
+  const strict = fakeReceipts();
+  const deferred = await handleChannelWebhookWith({ channels: { email: channel }, apply, ...strict.deps, isStrict: () => true }, params);
+  assert.equal(deferred.status === 200 && deferred.body.deferred, 3);
+  assert.deepEqual(applied, []);
+});
+
+test("記録の形: provider から送信チャンネル、payload から事件を戻す(形の違う payload は投げる)", async () => {
+  const { channelOfReceiptProvider, fromStoredWebhookEvent, toStoredWebhookEvent } = await import("./storedEvent");
+  assert.equal(channelOfReceiptProvider("messaging:email:resend"), "email");
+  assert.throws(() => channelOfReceiptProvider("connection:line"));
+  const event: ChannelWebhookEvent = { provider: "resend", providerMessageId: null, deliveryId: "d1", providerEventId: "e", type: "bounced_hard", address: "a@example.com", occurredAt: new Date(5), raw: { x: 1 } };
+  assert.deepEqual(fromStoredWebhookEvent(JSON.parse(JSON.stringify(toStoredWebhookEvent(event)))), event);
+  assert.throws(() => fromStoredWebhookEvent({ type: "delivered" }), /形でない/);
 });

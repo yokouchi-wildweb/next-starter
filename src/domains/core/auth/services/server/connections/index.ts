@@ -4,7 +4,7 @@
 // - 組の一覧: connectionCatalogOf(提供元 × 用途、設定 connections)
 // - 流れ: startConnection / completeConnection(route GET /api/auth/connections/[provider]/start・callback だけが呼ぶ)
 // - 用途を外す: removeConnectionUse(ルートは 02-7 の画面と一緒に)
-// - 提供元の出来事: receiveConnectionEvents(route POST /api/webhook/[provider])・runConnectionEventReplay(cron connection-events-replay)
+// - 提供元の出来事: receiveConnectionEvents(route POST /api/webhook/[provider])。後で流すのは providerEvent の cron provider-event-replay
 
 import { gate } from "@/featureGate";
 import type { ConnectionProvider } from "@/lib/authBackend/points";
@@ -35,9 +35,4 @@ export {
 } from "./flow/errors";
 export { CONNECTION_FLOW_MAX_AGE_SECONDS } from "./flow/flowState";
 export { removeConnectionUse, LAST_LOGIN_MESSAGE, type RemoveConnectionUseInput } from "./removeUse";
-export {
-  receiveConnectionEvents,
-  runConnectionEventReplay,
-  type ConnectionEventReplayResult,
-  type ReceiveConnectionEventsResult,
-} from "./events";
+export { receiveConnectionEvents, type ReceiveConnectionEventsResult } from "./events";

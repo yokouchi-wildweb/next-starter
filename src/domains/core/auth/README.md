@@ -120,9 +120,9 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 
 - 受け口: `POST /api/webhook/[provider]`(`[provider]` = 提供元の項目の名前、LINE は `/api/webhook/line`)。ルートは `connectionProviderRegistry` を渡し `receiveConnectionEvents`(`services/server/connections/events`)を呼ぶ。メンテナンスはどの段でも受ける(`"always"`)
 - 順: 項目の webhook を引く(`findWebhook`、無い・設定が揃わない = 404)→ 署名(通らない = 401)→ 出来事に解く(解けない = 400)→ 出来事ごとに受け取りの記録(providerEvent、provider = 項目の名前、payload = 解いた出来事。処理済みの重複は渡さない)→ 厳しい段は記録だけ / ほかは 1 つずつ処理
-- 処理(`dispatch.ts`): 記録 1 行 = 1 つの取引(送り箱の `withOutbox`)。行を押さえ(`claimUnprocessed`、受け口と後で流す側が 2 度処理しない)→ 主の身元を `auth_identities` の (issuer, subject) で引く → 提供元 × 種類の合う項目を並びの順に(身元が無くても呼ぶ)→ 処理済みの印
+- 処理(`dispatch.ts`、providerEvent の `processReceipt` の中): 記録 1 行 = 1 つの取引。行を押さえ(受け口と後で流す側が 2 度処理しない)→ 主の身元を `auth_identities` の (issuer, subject) で引く → 提供元 × 種類の合う項目を並びの順に(身元が無くても呼ぶ)→ 処理済みの印
 - 失敗: 項目が投げたら取引ごと戻り、取引の外で回数と誤りを数える。応答は 200 のまま。上限(`RECEIPT_MAX_ATTEMPTS`)に達した行は隔離(後で流さない、記録 1 行)
-- 後で流す: cron `connection-events-replay`(5 分ごと、メンテナンス `"pass"`)の `runConnectionEventReplay`: webhook を受ける項目の未処理の行を、受けて 1 分より前の物から古い順に、予算の内で
+- 記録の provider = `connection:<提供元の項目>`。後で流す: providerEvent の cron `provider-event-replay` が auth の項目 `plugs/providerEventProcessors/connectionEvents.ts`(頭 `connection:`)で同じ処理を呼ぶ
 
 ### ログインの入口(loginEntries・listLoginEntries)
 

@@ -7,7 +7,9 @@ provider（Resend・SendGrid など）の事件を配達の行と記録に当て
 ## API
 
 - 生の本文で送信チャンネルの項目の `webhooks[provider].verify` → `normalize`（`ChannelWebhookEvent`）→ `applyEvents.ts` が当てる
-- 当てる前に事件ごとに受け取りの記録(`providerEventService.receive`、provider `messaging:<送信チャンネル>:<提供元>`、出来事の id = `providerEventId`)を通す: 処理済みの重複は当てず `duplicates` に数え、厳しい段は記録だけで `deferred` に数える(後で流すのは汎用の受け口)。メンテナンスの宣言は `"always"`
+- 当てる前に事件ごとに受け取りの記録(providerEvent、provider `messaging:<送信チャンネル>:<提供元>`、出来事の id = `providerEventId`、payload = 正規化した事件 `storedEvent.ts`)を書く: 処理済みの重複は当てず `duplicates` に数え、厳しい段は記録だけで `deferred` に数える。メンテナンスの宣言は `"always"`
+- 当てるのは providerEvent の `processReceipt`(1 行 = 1 つの取引: 押さえ → 当てる(store は同じ tx)→ 処理済みの印)。後で流す側が押さえている行は当てず `duplicates` に数える
+- 後で流す: providerEvent の cron `provider-event-replay` が、このドメインの項目 `plugs/providerEventProcessors/channelWebhook.ts`(頭 `messaging:`)で `processChannelWebhookReceipt` を呼ぶ(記録の事件を同じ当て方で。失敗の上限で隔離)
 - 知らない送信チャンネル・provider は 404、鍵（env）が無ければ 503、署名の誤りは 401、当てる処理の誤りは 500（provider が送り直す）
 - メールの項目: Resend（`RESEND_WEBHOOK_SECRET`）と SendGrid（`SENDGRID_WEBHOOK_PUBLIC_KEY`）を lib/mail/webhooks の検証と正規化で並べる。送る時に配達の id を provider のタグ（`delivery_id`。Resend tags・SendGrid custom_args）で渡し、事件の `deliveryId` で読み戻す
 - 事件の種類（メール）: `sent` / `delivered` / `deferred` / `bounced_hard` / `bounced_soft` / `complained` / `opened` / `clicked` / `dropped` / `unsubscribed` / `other`

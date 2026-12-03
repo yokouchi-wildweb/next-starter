@@ -1,5 +1,5 @@
-// src/app/api/cron/connection-events-replay/route.ts
-// 提供元の出来事の後で流し直しの cron タスク
+// src/app/api/cron/provider-event-replay/route.ts
+// 提供元の出来事の受け取りの記録を後で流し直す cron タスク
 // 頻度・呼ぶ関数は同じフォルダの task.ts（vercel.json は pnpm generate cron が生成する）
 //
 // 認証: Authorization: Bearer ${CRON_SECRET}

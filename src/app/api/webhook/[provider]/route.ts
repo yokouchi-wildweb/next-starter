@@ -11,7 +11,7 @@ type Params = { provider: string };
 /**
  * 提供元の出来事の汎用の受け口(D54 (6) D61 (4)): connectionProviders の項目 [provider] の webhook で署名を確かめ、出来事に解き、
  * 出来事ごとに受け取りの記録(providerEvent)を書いてから、増設点 connectionEvents の項目へ渡す(本体は auth の receiveConnectionEvents)。
- * 処理済みの重複は渡さない。メンテナンスはどの段でも受け("always")、厳しい段は記録だけ(cron connection-events-replay が後で流す)。
+ * 処理済みの重複は渡さない。メンテナンスはどの段でも受け("always")、厳しい段は記録だけ(cron provider-event-replay が後で流す)。
  * LINE の受け口 /api/webhook/line はこの [provider] = line(LINE Developers の Webhook URL はそのまま)。
  * 同じ階層の静的な受け口(/api/webhook/messaging/…・/api/webhook/payment)はそちらが先に当たる。
  * 知らない・webhook の設定が揃わない提供元 = 404、署名が通らない = 401、本文が解けない = 400。
