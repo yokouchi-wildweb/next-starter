@@ -8,6 +8,7 @@ import { updatePhoneVerified } from "@/domains/core/user/services/server/phoneVe
 import { userService } from "@/domains/core/user/services/server/userService";
 import { getAuthOperations } from "@/domains/auth/services/server/authPort";
 import { getSessionCarried } from "@/domains/auth/services/server/session/getSessionUser";
+import { identityFor } from "@/domains/auth/services/server/identity";
 import { DomainError } from "@/lib/errors";
 
 import { isOwnProviderAccount } from "./ownProviderAccount";
@@ -54,13 +55,18 @@ export async function verifyPhoneOtp({
   }
 
   // 他人のアカウントで確かめた電話番号を自分の番号にさせない(提供元のアカウントがセッションの利用者のものか)
-  const [carried, user] = await Promise.all([getSessionCarried(), userService.get(userId)]);
+  // 証明の発行元でのその利用者の身元は auth の身元の表から(users.provider_uid は読まない、02-6)
+  const [carried, user, accountIdentity] = await Promise.all([
+    getSessionCarried(),
+    userService.get(userId),
+    identityFor(userId, verified.issuer),
+  ]);
   if (
     !user ||
     !isOwnProviderAccount({
       verified,
       userId,
-      providerUid: user.providerUid,
+      accountIdentity: accountIdentity ? { issuer: accountIdentity.issuer, subject: accountIdentity.subject } : null,
       identity: carried?.identity ?? null,
     })
   ) {

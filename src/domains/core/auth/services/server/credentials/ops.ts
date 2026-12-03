@@ -18,8 +18,8 @@ import { describeIntentError, intentStore, type IntentStore } from "./intentStor
 /** 意図の手がかり(local の実装では null = 積んでいない) */
 export type CredentialIntent = { intentId: string | null };
 
-/** 意図の相手のアカウント(今の users の列) */
-export type CredentialAccount = { providerType: string; providerUid: string };
+/** 意図の相手のアカウント = 身元(D4: 発行元の字面と subject = 提供元のアカウントの id、02-6) */
+export type CredentialAccount = { issuer: string; subject: string };
 
 export type CredentialOpsDeps = {
   store: IntentStore;
@@ -27,6 +27,8 @@ export type CredentialOpsDeps = {
   operations: (tx?: DbTransaction) => AuthOperations;
   /** 選んだ実装が自前(local)か */
   isLocal: () => boolean;
+  /** 選んだ実装のアカウントの発行元(作ったアカウントの身元) */
+  accountIssuer: () => string;
 };
 
 export function createCredentialOps(deps: CredentialOpsDeps) {
@@ -49,7 +51,7 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
   /** 作ったアカウントを消して意図を compensated で閉じる */
   async function compensateAccount(account: CredentialAccount & CredentialIntent, tx?: DbTransaction): Promise<void> {
     try {
-      await deps.operations(tx).deleteAccount(account.providerUid);
+      await deps.operations(tx).deleteAccount(account.subject);
     } catch (error) {
       console.error("[auth] failed to delete the provider account after a failed insert", error);
       return;
@@ -67,7 +69,7 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
      * local の実装は今の通り口を呼ぶだけ(意図なし)。同じメールは AuthAccountExistsError のまま投げる
      */
     async createAccount(
-      input: { email: string; password: string; providerType: string },
+      input: { email: string; password: string },
       tx?: DbTransaction,
     ): Promise<{ accountId: string } & CredentialIntent> {
       if (deps.isLocal()) {
@@ -75,14 +77,14 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
         return { accountId, intentId: null };
       }
       const { result, intentId } = await run(
-        { operation: "create_account", providerType: input.providerType, target: input.email },
+        { operation: "create_account", target: input.email },
         (operations) => operations.createAccount({ email: input.email, password: input.password }),
       );
       try {
         await deps.store.recordAccount(intentId, result.accountId);
       } catch (error) {
         // id を残せない = 行を作る前に止める。作ったアカウントは今消す(消せなければ照合がメールで見つけて消す)
-        await compensateAccount({ providerType: input.providerType, providerUid: result.accountId, intentId });
+        await compensateAccount({ issuer: deps.accountIssuer(), subject: result.accountId, intentId });
         throw error;
       }
       return { accountId: result.accountId, intentId };
@@ -94,8 +96,8 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
     /** パスワードを決める・変える(「この値にする」)。local は呼ばない(ハッシュは呼び手が自分の取引で書く) */
     async setPassword(input: { userId: string | null; account: CredentialAccount; password: string }): Promise<CredentialIntent> {
       const { intentId } = await run(
-        { operation: "set_password", providerType: input.account.providerType, userId: input.userId, accountId: input.account.providerUid },
-        (operations) => operations.updateAccount(input.account.providerUid, { password: input.password }),
+        { operation: "set_password", issuer: input.account.issuer, userId: input.userId, accountId: input.account.subject },
+        (operations) => operations.updateAccount(input.account.subject, { password: input.password }),
       );
       return { intentId };
     },
@@ -105,12 +107,12 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
       const { intentId } = await run(
         {
           operation: "set_login_email",
-          providerType: input.account.providerType,
+          issuer: input.account.issuer,
           userId: input.userId,
-          accountId: input.account.providerUid,
+          accountId: input.account.subject,
           target: input.email,
         },
-        (operations) => operations.updateAccount(input.account.providerUid, { email: input.email }),
+        (operations) => operations.updateAccount(input.account.subject, { email: input.email }),
       );
       return { intentId };
     },
@@ -120,14 +122,19 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
       const { intentId } = await run(
         {
           operation: "set_login_phone",
-          providerType: input.account.providerType,
+          issuer: input.account.issuer,
           userId: input.userId,
-          accountId: input.account.providerUid,
+          accountId: input.account.subject,
           target: input.phoneNumber,
         },
-        (operations) => operations.updateAccount(input.account.providerUid, { phoneNumber: input.phoneNumber }),
+        (operations) => operations.updateAccount(input.account.subject, { phoneNumber: input.phoneNumber }),
       );
       return { intentId };
+    },
+
+    /** 作成の意図が作ったアカウントの id(③ の取引で身元を書く呼び手が読む。作成でない・意図なしは null) */
+    createdAccountOf(intent: CredentialIntent, tx?: DbTransaction): Promise<string | null> {
+      return intent.intentId ? deps.store.createdAccountOf(intent.intentId, tx) : Promise.resolve(null);
     },
 
     /** ③ 本体の取引で意図を閉じる(local の null は何もしない) */
@@ -145,4 +152,5 @@ export const credentialOps: CredentialOps = createCredentialOps({
   store: intentStore,
   operations: (tx) => getAuthOperations(tx),
   isLocal: () => authBackendStatus.selected === "local",
+  accountIssuer: () => getAuthOperations().accountIssuer(),
 });

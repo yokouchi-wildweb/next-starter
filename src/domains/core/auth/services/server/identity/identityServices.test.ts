@@ -22,6 +22,10 @@ const state = {
   lastSearch: null as Record<string, unknown> | null,
   lastCreate: null as Record<string, unknown> | null,
   isNewUser: true,
+  /** 選んだ実装(Firebase)の身元の subject(providerAccountOf の元。null = 身元なし) */
+  accountSubject: "acc-1" as string | null,
+  /** 提供元のアカウントにつながる外部の提供元(空 = メールとパスワードのアカウント) */
+  linkedProviders: [] as Array<{ providerId: string; uid: string }>,
 };
 
 const LINE = "https://access.line.me#provider=P1";
@@ -42,6 +46,8 @@ mock.module("../connections/store", {
     },
     ensureLoginGrant: async (identityId: string) => void calls.push(`grant:login:${identityId}`),
     userIdsWithIssuerSql: (issuer: string) => ({ issuer }),
+    findIdentityOfUser: async (_userId: string, issuer: string) =>
+      issuer === FIREBASE && state.accountSubject ? { id: "idn-acc", issuer, subject: state.accountSubject } : null,
   },
 });
 mock.module("@/domains/core/user/services/server/finders/findIdentityUser", {
@@ -73,6 +79,8 @@ mock.module("@/domains/core/user/services/server/userService", {
 
 // 資格の操作の意図の表は偽物(積む・id を足す・閉じるを calls に残す)
 let intentSeq = 0;
+/** 作成の意図が作ったアカウント(createdAccountOf の元) */
+const createdAccounts = new Map<string, string>();
 mock.module("@/domains/core/auth/services/server/credentials/intentStore", {
   namedExports: {
     describeIntentError: (error: unknown) => String(error),
@@ -82,7 +90,11 @@ mock.module("@/domains/core/auth/services/server/credentials/intentStore", {
         calls.push(`intent:open:${input.operation}`);
         return `i${intentSeq}`;
       },
-      recordAccount: async (id: string, accountId: string) => void calls.push(`intent:account:${id}:${accountId}`),
+      recordAccount: async (id: string, accountId: string) => {
+        createdAccounts.set(id, accountId);
+        calls.push(`intent:account:${id}:${accountId}`);
+      },
+      createdAccountOf: async (id: string) => createdAccounts.get(id) ?? null,
       close: async (id: string, status: string, options: { userId?: string | null; tx?: { label?: string } } = {}) =>
         void calls.push(`intent:${status}:${id}${options.userId ? `:${options.userId}` : ""}${options.tx ? `:${options.tx.label ?? "tx"}` : ""}`),
       listStale: async () => [],
@@ -119,6 +131,7 @@ before(async () => {
           calls.push(`deleteAccount:${accountId}`);
         },
         accountIssuer: () => FIREBASE,
+        getAccount: async (accountId: string) => ({ accountId, email: null, phoneNumber: null, disabled: false, linkedProviders: state.linkedProviders }),
         updateAccount: async (accountId: string, input: { password?: string }) => {
           calls.push(`updateAccount:${accountId}:${input.password}`);
           if (state.createError) throw state.createError;
@@ -140,7 +153,10 @@ beforeEach(() => {
   state.lastSearch = null;
   state.lastCreate = null;
   state.isNewUser = true;
+  state.accountSubject = "acc-1";
+  state.linkedProviders = [];
   intentSeq = 0;
+  createdAccounts.clear();
   mock.method(console, "error", () => {});
 });
 
@@ -225,13 +241,17 @@ test("createWithIdentity account: 同じメールは 409、ほかの提供元の
   ]);
 });
 
-test("userProviderAccount の auth の項目: 作る・消す・復元のパスワード・settle(local は何もしない、失敗は 500)", async () => {
+test("userProviderAccount の auth の項目: 作る・消す・復元のパスワード・settle(身元の無い利用者は何もしない、失敗は 500)", async () => {
   const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
   const account = await item.create({ email: "a@example.com", password: "pw" });
   assert.deepEqual(account, { providerType: "email", providerUid: "acc-1", intentId: "i1" });
   await item.remove(account);
-  assert.deepEqual(await item.setPassword({ providerType: "local", providerUid: "l-1", userId: "u1", password: "pw" }), { intentId: null });
-  const intent = await item.setPassword({ providerType: "email", providerUid: "acc-1", userId: "u1", password: "pw2" });
+  // 相手のアカウントは身元の表から(受け口の入力の providerType・providerUid は読まない)
+  state.accountSubject = null;
+  assert.deepEqual(await item.setPassword({ providerType: "email", providerUid: "ignored", userId: "u1", password: "pw" }), { intentId: null });
+  state.accountSubject = "acc-1";
+  const intent = await item.setPassword({ providerType: "local", providerUid: "ignored", userId: "u1", password: "pw2" });
+  // 作成でない意図・意図なしの settle は仮の道(行の古い列から身元、T67 まで)
   await item.settle(intent, "u1", { label: "main-tx" } as never);
   await item.settle({ intentId: null }, "u1", { label: "main-tx" } as never);
   assert.deepEqual(calls, [
@@ -249,6 +269,10 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
     `link:u1:${FIREBASE}:acc-1:main-tx`,
     "grant:login:idn-1",
   ]);
+  // 作成の意図の settle は意図が作ったアカウントの身元を結ぶ
+  calls.length = 0;
+  await item.settle({ intentId: "i1" }, "u2", { label: "main-tx" } as never);
+  assert.deepEqual(calls, ["intent:done:i1:u2:main-tx", `link:u2:${FIREBASE}:acc-1:main-tx`, "grant:login:idn-1"]);
   // デモの利用者は身元を持たない
   calls.length = 0;
   await item.settle({ intentId: null }, "u-demo", { label: "main-tx" } as never);
@@ -262,10 +286,14 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
   assert.deepEqual(calls, ["intent:open:create_account", "createAccount:a@example.com", "intent:failed:i3", "intent:open:set_password", "updateAccount:acc-1:pw", "intent:failed:i4"]);
 });
 
-test("userProviderAccount の auth の項目: ログインの名前(メールはメールとパスワードの行だけ、提供元が持たない行は何もしない)", async () => {
+test("userProviderAccount の auth の項目: ログインの名前(メールはメールとパスワードのアカウントだけ、身元の無い利用者は何もしない)", async () => {
   const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
-  assert.deepEqual(await item.setLoginEmail({ providerType: "google.com", providerUid: "g-1", userId: "u1", email: "b@example.com" }), { intentId: null });
-  assert.deepEqual(await item.setLoginPhone({ providerType: "local", providerUid: "l-1", userId: "u1", phoneNumber: null }), { intentId: null });
-  assert.deepEqual(await item.setLoginEmail({ providerType: "email", providerUid: "acc-1", userId: "u1", email: "b@example.com" }), { intentId: "i1" });
+  state.linkedProviders = [{ providerId: "google.com", uid: "g-1" }];
+  assert.deepEqual(await item.setLoginEmail({ providerType: "email", providerUid: "x", userId: "u1", email: "b@example.com" }), { intentId: null });
+  state.accountSubject = null;
+  assert.deepEqual(await item.setLoginPhone({ providerType: "email", providerUid: "x", userId: "u1", phoneNumber: null }), { intentId: null });
+  state.accountSubject = "acc-1";
+  state.linkedProviders = [];
+  assert.deepEqual(await item.setLoginEmail({ providerType: "google.com", providerUid: "x", userId: "u1", email: "b@example.com" }), { intentId: "i1" });
   assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:undefined"]);
 });

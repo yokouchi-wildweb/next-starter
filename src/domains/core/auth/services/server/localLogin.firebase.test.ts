@@ -30,9 +30,6 @@ const admin = {
   role: "admin",
   status: "active",
   email: "a@example.test",
-  localPassword: "hash",
-  lockedUntil: null,
-  failedLoginCount: 0,
   providerUid: "a@example.test",
 };
 mock.module("@/domains/core/user/services/server/userService", {
@@ -56,6 +53,9 @@ mock.module("./connections/store", {
     findIdentity: async () => (true ? { id: "idn-1", user_id: "u1" } : null),
     findGrant: async () => ({ id: "g-1" }),
     findIdentityOfUser: async () => (true ? { id: "idn-1", subject: admin.providerUid } : null),
+    // 自前の資格(ハッシュ・ロックの状態)は資格の行から
+    findPasswordCredential: async () => ({ hash: "hash", failed_login_count: 0, locked_until: null, last_failed_login_at: null }),
+    writePasswordLockState: async () => {},
     linkIdentity: async () => ({ id: "idn-1" }),
     ensureLoginGrant: async () => {},
   },

@@ -2,19 +2,18 @@
 //
 // 資格の操作の照合(D58 (1)): ②と③の間で止まった意図(STALE_INTENT_MINUTES より古い pending)を、提供元と DB を見比べて閉じる。
 // 呼ぶのは cron auth-intent-reconcile(src/app/api/cron/auth-intent-reconcile/、締切つきの束 runBudgetedBatches)。DB が正:
-// - create_account: その account_id を持つ users の行が在る → done | 無い → 提供元のアカウントを消して compensated
+// - create_account: その account_id の身元(選んだ実装の発行元、auth_identities)が在る → done | 無い → 提供元のアカウントを消して compensated
 //   (account_id が無い = id を足す前に止まった → 目標のメールで提供元を引き、行の無いアカウントを消す)
 // - set_login_email / set_login_phone: 提供元をその利用者の DB の値にする(「この値にする」)→ done
 // - set_password: DB に見比べる値が無い(提供元のパスワードは提供元だけが持つ)→ failed(stale)
 // 1 件の失敗は記録して次へ(意図は pending のまま、次の回にまた拾う)
 
-import { findByProviderUid } from "@/domains/core/user/services/server/finders/findByProviderUid";
 import { findProviderAccount } from "@/domains/core/user/services/server/finders/findProviderAccount";
-import type { UserProviderType } from "@/domains/core/user/types";
 import type { AuthOperations } from "@/lib/authBackend/server";
 import { createDeadline, runBudgetedBatches } from "@/lib/cron";
 
 import { getAuthOperations } from "../authPort";
+import { findIdentity } from "../connections/store";
 import type { AuthIntentRow } from "../../../entities/authIntent/model";
 import { describeIntentError, intentStore, type IntentStore } from "./intentStore";
 
@@ -28,8 +27,8 @@ const PAGE_SIZE = 50;
 export type ReconcileDeps = {
   store: IntentStore;
   operations: () => AuthOperations;
-  /** account_id を持つ行が在るか(provider_type は意図の物) */
-  hasUserRow: (providerType: string, accountId: string) => Promise<boolean>;
+  /** 作ったアカウント(account_id)の身元が在るか(作り手は行と同じ取引で身元を書く) */
+  hasIdentity: (accountId: string) => Promise<boolean>;
   /** 利用者の今のログインの名前(メール・電話)。行が無ければ null */
   loginValues: (userId: string) => Promise<{ email: string | null; phoneNumber: string | null } | null>;
   now?: () => Date;
@@ -46,7 +45,7 @@ async function reconcileOne(intent: AuthIntentRow, deps: ReconcileDeps): Promise
       if (!accountId && intent.target) {
         accountId = (await operations.findAccountByEmail(intent.target))?.accountId ?? null;
       }
-      if (accountId && (await deps.hasUserRow(intent.provider_type, accountId))) {
+      if (accountId && (await deps.hasIdentity(accountId))) {
         await deps.store.close(intent.id, "done");
         return true;
       }
@@ -111,8 +110,8 @@ export function runIntentReconcile(): Promise<ReconcileResult> {
   return reconcileStaleIntents({
     store: intentStore,
     operations: () => getAuthOperations(),
-    hasUserRow: async (providerType, accountId) =>
-      (await findByProviderUid([providerType as UserProviderType], accountId)) !== null,
+    hasIdentity: async (accountId) => (await findIdentity({ issuer: getAuthOperations().accountIssuer(), subject: accountId })) !== null,
+    // ログインの名前(メール・電話)だけを読む(古い列は読まない)
     loginValues: async (userId) => {
       const account = await findProviderAccount(userId);
       return account ? { email: account.email ?? null, phoneNumber: account.phoneNumber ?? null } : null;

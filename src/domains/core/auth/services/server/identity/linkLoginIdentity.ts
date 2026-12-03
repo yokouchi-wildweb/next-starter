@@ -4,14 +4,15 @@
 // 使い手 = createWithIdentity(提供元の身元・提供元のアカウント)・登録の流れ(仮登録・本登録)・user の受け口 userProviderAccount の
 // auth の項目(管理画面の作成の settle)。古い列 provider_* は今の作り手がそのまま書く(02-6 まで、D29)。
 // - 在れば何もしない(同じ利用者の身元)。別の利用者が持つ身元は 409(connections/store.ts の linkIdentity)
-// - 提供元のアカウント(provider_type と provider_uid)からの身元: local = 発行元 "local"、Firebase が持つ種類 = 選んだ口の発行元
-//   (accountIssuer、Firebase の iss)。ほかの種類は身元を作らない(デモ・シミュレーターは身元を持たない利用者)
+// - 作った提供元のアカウントの身元: 選んだ口の発行元(accountIssuer、Firebase の iss)× アカウントの id(linkAccountIdentity)
+// - accountIssuerOf(provider_type): 古い列の種類 → 発行元。読み手は userProviderAccount の項目の意図の無い settle の仮の道だけ
+//   (自前の作り手の身元と資格は T67 で user の作り手が受け口から渡す。それまでの 1 か所)
 
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 
-import { getAuthOperations } from "../authPort";
+import { getAuthOperations, selectedAccountIssuer } from "../authPort";
 import { ensureLoginGrant, linkIdentity, type IdentityRow } from "../connections/store";
 import { FIREBASE_PROVIDER_TYPES } from "./issuerReading";
 
@@ -39,12 +40,9 @@ export function accountIssuerOf(providerType: string): string | null {
   return null;
 }
 
-/** 提供元のアカウント(今の列の provider_type・provider_uid の組)の身元を結び、login の許可を足す。身元を作らない種類は null */
-export async function linkAccountIdentity(
-  account: { userId: string; providerType: string; providerUid: string },
-  tx: DbTransaction,
-): Promise<IdentityRow | null> {
-  const issuer = accountIssuerOf(account.providerType);
+/** 選んだ口が作ったアカウント(id = subject)の身元を結び、login の許可を足す。口の発行元が未設定なら null */
+export async function linkAccountIdentity(account: { userId: string; subject: string }, tx: DbTransaction): Promise<IdentityRow | null> {
+  const issuer = selectedAccountIssuer();
   if (!issuer) return null;
-  return linkLoginIdentity({ userId: account.userId, issuer, subject: account.providerUid }, tx);
+  return linkLoginIdentity({ userId: account.userId, issuer, subject: account.subject }, tx);
 }

@@ -52,7 +52,7 @@ function setup(rows: AuthIntentRow[], opts: { userRows?: string[]; values?: Reco
   const deps = {
     store,
     operations: () => operations as never,
-    hasUserRow: async (_type: string, accountId: string) => (opts.userRows ?? []).includes(accountId),
+    hasIdentity: async (accountId: string) => (opts.userRows ?? []).includes(accountId),
     loginValues: async (userId: string) => opts.values?.[userId] ?? null,
     now: () => NOW,
   };

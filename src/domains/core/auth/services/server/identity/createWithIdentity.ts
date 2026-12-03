@@ -73,7 +73,7 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
   try {
     return await withUserLifecycleTransaction(input.tx, async (tx) => {
       const result = await userService.createIdentityUser({ ...common, tx, ...account, email: input.account.email });
-      await linkAccountIdentity({ userId: result.user.id, providerType: account.providerType, providerUid: account.providerUid }, tx);
+      await linkAccountIdentity({ userId: result.user.id, subject: account.providerUid }, tx);
       await credentialOps.settle({ intentId }, { userId: result.user.id, tx });
       return result;
     });

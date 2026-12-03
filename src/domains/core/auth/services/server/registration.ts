@@ -170,7 +170,8 @@ export async function register(
       // 資格の操作の 3 段(./credentials): 意図 → 提供元 → 閉じる(提供元のパスワードは DB に見比べる値が無いので、すぐ短い書き込みで閉じる)
       const intent = await credentialOps.setPassword({
         userId: existingUser.id,
-        account: { providerType, providerUid },
+        // 相手のアカウント = 照合したトークンの身元(発行元 × 要求の providerUid = 照合済みの accountId)
+        account: { issuer: decodedToken.issuer, subject: providerUid },
         password,
       });
       await credentialOps.settle(intent, { userId: existingUser.id });
