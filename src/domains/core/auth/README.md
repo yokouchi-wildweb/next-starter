@@ -165,7 +165,7 @@ return response;
 - ログアウト: `useLogout` → `services/client/logout.ts` → `POST /api/auth/logout`(Cookie 削除)
 - 利用者が替わる所(ログアウト・ログインの成功・登録の完了・外部ログインの登録済みのログイン・デモのログイン)の移りはページの読み直し(`reloadTo`、`@/lib/url`。D139): SWR・隠れた画面・全体の store・上書きを 1 回で捨て、前の人の値を残さない。client の遷移(router)では残る。`useLogout` の `skipRedirect` を使う呼び手は自分で読み直す
   - 移る前のトーストは読み直しで消える: ログインの後の知らせは session を作る要求に名前(`announce`、`constants/loginAnnouncement.ts`)を送り、route が `src/lib/toast` の redirect の cookie を積んで読み直しの後に出す(上流: 外部ログインの登録済みの `alreadyRegistered`)
-- パスワード再設定メール: `useForgotPassword` → `services/client/forgotPassword.ts`(`sendPasswordResetEmail`)→ `POST /api/auth/forgot-password`
+- パスワード再設定メール: `useForgotPassword` → `services/client/forgotPassword.ts`(`sendPasswordResetEmail`)→ `POST /api/auth/password/forgot`(パスワードを持つ人が居なければ 404 `account_not_found`、D79)。再設定の本体 = `services/server/reset`(API.md 再設定)
 - 管理者による利用者のパスワード設定: `useSetAccountPassword` → `services/client/setAccountPassword.ts` → `POST /api/admin/user/[userId]/password`(サーバーは `services/server/setAccountPassword.ts`: 保存先の振り分けとセッション失効)。user の更新(`update`)はパスワードを受けない
 - 管理者が見る利用者の資格の要約: `useAdminCredentialSummary(userId)` → `services/client/adminCredentialSummary.ts` → `GET /api/admin/user/[userId]/credentials`(管理のユーザー管理モーダルの認証のタブがパスワードの欄を `hasPassword` で出し分ける)
 - 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(connectionProviderRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じ。使える組が無ければ何も出ない)。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
@@ -178,7 +178,7 @@ return response;
 - 公開の口(新しい認証手段)と公開 hook の契約: `API.md`(この README の API を分けた文書)
 - 外部の提供元: `GET /api/auth/connections/[provider]/start`・`GET /api/auth/connections/[provider]/callback`(Usage「外部の提供元のつながり」)
 - 登録: `POST /api/auth/links/signup`・`/links/continue`・`/signup/submit`、`GET /api/auth/signup/ticket`(API.md「登録の流れ」)
-- `POST /api/auth/forgot-password`・`/firebase/login`・`/local/login`・`/logout`・`/firebase-token`・`/verify-password`、`GET /api/auth/session`(確認と再発行)
+- `POST /api/auth/password/forgot`・`/password/reset`・`/password/account-status`・`/firebase/login`・`/local/login`・`/logout`・`/firebase-token`・`/verify-password`、`GET /api/auth/session`(確認と再発行)
 
 ### システムの連絡(メール)
 
@@ -188,7 +188,8 @@ return response;
 | --- | --- | --- | --- |
 | `auth.verification` | `issueLink`(kind signup、`POST /api/auth/links/signup`) | 入力のアドレス | required・リンクは `secretVar` |
 | `auth.earlyRegistration` | `issueLink`(kind signup・入口 entry、同じ道) | 入力のアドレス | required・リンクは `secretVar` |
-| `auth.passwordReset` | `sendPasswordResetLink`（`POST /api/auth/forgot-password`。Firebase に無いアドレスは送らずに返す） | 入力のアドレス | required・リンクは `secretVar` |
+| `auth.passwordReset` | `issueLink`(kind reset、`POST /api/auth/password/forgot`。パスワードを持つ人だけ) | 入力のアドレス | required・リンクは `secretVar` |
+| `auth.passwordChanged` | `completePasswordReset`(再設定の後。送りっぱなし、失敗は warn だけ) | 利用者(`users.email`) | required・セキュリティの知らせ・`record: "meta"` |
 | `auth.emailChange` | `sendEmailChangeLink`（`POST /api/me/email/send-verification`） | 新しいアドレス | required・リンクは `secretVar` |
 | `auth.accountLocked` | `localLogin`（永続ロックの時。送りっぱなし、失敗は warn だけ） | 利用者（`users.email`） | 取引の連絡・`record: "meta"`（IP を残さない） |
 | `auth.loginAdded` | `addConnectionUse`（用途 login を新しく足した時。送りっぱなし、失敗は warn だけ） | 利用者（メールのある人だけ） | セキュリティの知らせ・`record: "meta"` |

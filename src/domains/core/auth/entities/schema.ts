@@ -75,3 +75,12 @@ export const SignupSubmitSchema = z.object({
 });
 
 export type SignupSubmitInput = z.infer<typeof SignupSubmitSchema>;
+
+/**
+ * パスワードの再設定(POST /api/auth/password/reset、auth.reset)。token = 再設定のリンクの値(『続ける』の後の画面が送る)、
+ * password = 新しいパスワード(本登録と同じ決まり)
+ */
+export const PasswordResetSchema = z.object({
+  token: z.string().min(1, { message: "リンクが不正です" }).max(512, { message: "リンクが不正です" }),
+  password: PasswordSchema,
+});

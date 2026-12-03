@@ -1,7 +1,6 @@
 // src/domains/core/auth/plugs/messages/passwordReset.ts
 //
-// パスワードの再設定のリンク。送り手: services/server/verificationLinks(kind reset、呼び手は T70 の再設定)。
-// 古い送り手 services/server/sendPasswordResetLink.ts(Firebase のリンク)は T70 で退く
+// パスワードの再設定のリンク。送り手: services/server/verificationLinks(kind reset、呼び手は services/server/reset の requestPasswordReset)。
 // 止められない連絡(required)。リンクは秘密。レイアウト: link(認証のリンク、messaging/plugs/messagingLayouts/link)
 
 import { z } from "zod";
@@ -15,7 +14,7 @@ export const message = defineMessage({
   required: true,
   record: "meta",
   vars: z.object({
-    /** 再設定のリンク(/auth/continue?t=<値>&k=reset、古い送り手は oobCode 入り) */
+    /** 再設定のリンク(/auth/continue?t=<値>&k=reset) */
     resetUrl: secretVar(z.string().url()),
   }),
   // vars の日本語の別名と説明(D133。{{別名}} でも {{鍵}} と同じ値で埋まる)

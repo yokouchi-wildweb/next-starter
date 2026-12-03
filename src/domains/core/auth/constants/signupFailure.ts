@@ -7,7 +7,7 @@
  * - email_link: 確かめのリンクの送信(POST /api/auth/links/signup。入口 /entry の事前登録も同じ道)
  * - early_registration_link: 先行登録リンクの送信(02-6 で道は退役。前の記録の値として残す)
  * - register: 本登録フォームの送信(POST /api/auth/signup/submit)
- * - password_reset: パスワード再設定のリンク(POST /api/auth/forgot-password。action は auth.password_reset.failed)
+ * - password_reset: パスワード再設定(POST /api/auth/password/forgot・/password/reset。action は auth.password_reset.failed)
  *
  * 理由(reason):
  * - invalid_email: メールアドレスが無い・文字列でない
@@ -21,8 +21,8 @@
  * - session_invalidated: 全セッション失効の境目より前の認証
  * - already_registered: すでに本登録済み(409)
  * - password_missing / password_set_failed: パスワードが無い / 提供元のアカウント・パスワードの用意に失敗
- * - user_not_found: パスワード再設定で該当のユーザーが無い(黙った止め)
- * - link_generation_failed / mail_send_failed: パスワード再設定のリンクの生成 / メールの送信に失敗
+ * - user_not_found: パスワード再設定でパスワードを持つ利用者が無い(404 account_not_found、D79)
+ * - link_generation_failed / mail_send_failed: 02-6 までの Firebase の再設定のリンクの生成 / メールの送信の失敗(前の記録の値として残す)
  * - rate_limited_ip / rate_limited_subnet: ルートの回数制限(IP / /24)で断った(429。区切りごとに最初の 1 回だけ記録)
  * - recaptcha_failed / recaptcha_challenge: reCAPTCHA で断った(403)/ v2 の追加の認証を求めた(428)。版・誤り・点数は metadata
  *

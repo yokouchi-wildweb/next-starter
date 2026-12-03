@@ -6,7 +6,7 @@
 // - 当たり = 本登録済みの状態(USER_REGISTERED_STATUSES)の利用者。退会済みだけの時は withdrawn: true(当たりにしない、
 //   戻すか断るかは身元を確かめた後の 1 つの判断 ../signup/withdrawn.ts)。登録の途中(pending)の古い行は当たりにせず、returning で返す
 //   (登録の送信が同じ users.id に戻す。02-9 で消える)
-// - 手段: 自前のパスワードの資格がある → password(ログイン・再設定へ)。無ければ外部の身元の提供元(providers: 名前と表示名)
+// - 手段: パスワードを持つ(自前の資格 または 選んだ実装のメールとパスワードのアカウント)→ password(ログイン・再設定へ)。無ければ外部の身元の提供元(providers: 名前と表示名)
 //   の並び(『このメールアドレスは LINE で登録されています』)。提供元の項目は呼び手が渡す(ドメインは wiring を読まない)、
 //   項目の無い発行元は発行元の字面を名前と表示名にする
 // 依存は createFindAccountsByEmail に渡す(本物の束は ./index.ts)
@@ -42,7 +42,7 @@ export type DuplicateUserRow = { id: string; status: string; createdAt?: Date | 
 export type FindAccountsDeps = {
   listUsers: (normalizedEmail: string, tx?: DbTransaction) => Promise<DuplicateUserRow[]>;
   isRegistered: (status: string) => boolean;
-  /** 自前のパスワードの資格があるか */
+  /** パスワードを持つか(自前の資格 または 選んだ実装のメールのアカウント) */
   hasPassword: (userId: string, tx?: DbTransaction) => Promise<boolean>;
   /** 利用者の身元の発行元 */
   issuersOf: (userId: string, tx?: DbTransaction) => Promise<string[]>;

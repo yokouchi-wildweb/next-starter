@@ -1,5 +1,5 @@
 // パスワード再設定メールの送信クライアントの検査(axios の adapter を偽物に)。
-// - /api/auth/forgot-password に { email } を POST する
+// - /api/auth/password/forgot に { email }(行き先があれば destination も)を POST する
 // - 失敗はサーバーの message を持つ HttpError、message が無ければ axios のエラーの文(normalizeHttpError のとおり)
 // 実行: pnpm test src/domains/core/auth/services/client/forgotPassword.test.ts
 import { beforeEach, test } from "node:test";
@@ -27,9 +27,13 @@ beforeEach(() => {
   failWith = null;
 });
 
-test("送信: /api/auth/forgot-password に email を POST する", async () => {
+test("送信: /api/auth/password/forgot に email を POST する", async () => {
   await sendPasswordResetEmail("a@example.com");
-  assert.deepEqual(calls, [{ url: "/api/auth/forgot-password", data: { email: "a@example.com" } }]);
+  await sendPasswordResetEmail("b@example.com", "/mypage");
+  assert.deepEqual(calls, [
+    { url: "/api/auth/password/forgot", data: { email: "a@example.com" } },
+    { url: "/api/auth/password/forgot", data: { email: "b@example.com", destination: "/mypage" } },
+  ]);
 });
 
 test("失敗: サーバーの message を持つ HttpError、無ければ axios のエラーの文", async () => {

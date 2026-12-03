@@ -88,7 +88,7 @@ test("送り直し: 60 秒の内は 429(あと何秒)、過ぎれば送り前の
 
 test("使う: 1 回だけ。種類違い・期限切れ・空は同じ誤り", async () => {
   const { links, advance } = setup();
-  await links.issueLink({ kind: "reset", email: "b@example.com", userId: "u1", context: {} });
+  await links.issueLink({ kind: "reset", email: "b@example.com", userId: "u1", context: { destination: null } });
   await assert.rejects(() => links.consumeLink("tok1", "signup"), (e: unknown) => e instanceof DomainError && e.code === INVALID_LINK_CODE);
   const first = await links.consumeLink("tok1", "reset");
   assert.equal(first.userId, "u1");
@@ -96,7 +96,7 @@ test("使う: 1 回だけ。種類違い・期限切れ・空は同じ誤り", a
   await assert.rejects(() => links.consumeLink("", "reset"), (e: unknown) => e instanceof DomainError && e.code === INVALID_LINK_CODE);
 
   advance(61);
-  await links.issueLink({ kind: "reset", email: "b@example.com", context: {} });
+  await links.issueLink({ kind: "reset", email: "b@example.com", context: { destination: null } });
   advance(3601);
   await assert.rejects(() => links.consumeLink("tok2", "reset"), (e: unknown) => e instanceof DomainError && e.code === INVALID_LINK_CODE);
 });

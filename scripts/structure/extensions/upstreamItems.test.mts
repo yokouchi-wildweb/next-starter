@@ -181,6 +181,7 @@ test("システムの連絡: 上流の auth・user の連絡は生成の一覧�
     "auth.earlyRegistration",
     "auth.emailChange",
     "auth.loginAdded",
+    "auth.passwordChanged",
     "auth.passwordReset",
     "auth.verification",
     "user.earlyRegistrationComplete",

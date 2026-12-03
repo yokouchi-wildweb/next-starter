@@ -21,7 +21,8 @@ export type SignupLinkContext = {
 /** 種類ごとに運ぶ値 */
 export type VerificationLinkContextOf = {
   signup: SignupLinkContext;
-  reset: Record<string, never>;
+  /** 再設定の後に戻す行き先(同じオリジンの相対パス、無ければ null、D80) */
+  reset: { destination: string | null };
   email_change: Record<string, unknown>;
 };
 
