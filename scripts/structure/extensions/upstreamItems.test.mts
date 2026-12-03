@@ -180,6 +180,7 @@ test("システムの連絡: 上流の auth・user の連絡は生成の一覧�
     "auth.accountLocked",
     "auth.earlyRegistration",
     "auth.emailChange",
+    "auth.emailChanged",
     "auth.loginAdded",
     "auth.passwordChanged",
     "auth.passwordReset",

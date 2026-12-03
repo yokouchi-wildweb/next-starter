@@ -74,7 +74,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | 口(`@/domains/core/auth/services/server/…`。正規化だけ `@/utils`) | 引数 → 戻り値 | 中身 |
 |------|------|------|
 | `@/utils/normalizeEmail` の `normalizeEmail` | `(s)` → 文字列 | 前後の空白を除き NFC で小文字(Gmail の点・+ は残す、D91 (a))。比べる・書くメールはいつもこの値 |
-| `verificationLinks` の `issueLink` | `({ kind: signup \| reset, email, userId?, context })` → `{ expiresAt }` | 値はハッシュだけを `auth_verification_links` に書き、メール(新規 = `auth.verification`、入口 entry = `auth.earlyRegistration`、再設定 = `auth.passwordReset`)で `/auth/continue?t=<値>&k=<種類>` を送る。同じ種類 × 宛先の前のリンクは使えなくなる |
+| `verificationLinks` の `issueLink` | `({ kind: signup \| reset \| email_change, email, userId?, context })` → `{ expiresAt }` | 値はハッシュだけを `auth_verification_links` に書き、メール(新規 = `auth.verification`、入口 entry = `auth.earlyRegistration`、再設定 = `auth.passwordReset`、メールの変更・登録 = `auth.emailChange`)で `/auth/continue?t=<値>&k=<種類>` を送る。同じ種類 × 宛先の前のリンクは使えなくなる |
 | `verificationLinks` の `consumeLink` | `(token, kind, tx?)` → `{ kind, email, userId, context }` | 『続ける』の POST だけが呼ぶ(GET では使わない、D65)。1 回だけ。無い・使用済み・期限切れ・種類違いは同じ 400 `link_invalid` |
 | `registrationTicket` の `openTicket` / `readTicket` / `closeTicket` | `(content, tx?)` → `{ token, ticket }` / `(token, tx?)` → 券 \| null / `(id, tx)` | 券の値はハッシュだけを `auth_registration_tickets` に。中身 = 確かめたメール・入口・外部の身元と受け取った情報・行き先(同じオリジンの相対パスだけ)・印(招待・流入)。フォームの取引の中で閉じる |
 | `registrationTicket` の `openTicketFromSignupLink` | `(token)` → `{ token, ticket }` | 新規登録のリンクを使い切り、同じ取引で券を開く |
@@ -122,6 +122,20 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
   - 200 `{ user, destination, requiresReactivation, inviteCode, rejoin }` + セッションの Cookie、券・流入・招待の Cookie を消す / 400(入力・パスワード無し・券)/ 409(`already_registered`・名前の重複)/ 403 `withdrawn_refused`
 - 外部の提供元の戻りの失敗: `/login?login_error=email_required`(提供元がメールを返さない D75)・`already_registered&means=<password|providers|none>&provider=<名前>`(D86 D91 (c))・`withdrawn`・`linked_account`。始めた画面の行き先は `returnTo`
 - 失敗の記録は signupAudit(flow `register`、券が無い = 理由 `not_pre_registered`)
+
+### メールアドレスの変更・登録(auth.account、02-7)
+
+メールの変更は新しいアドレスへの確かめのリンク(kind email_change)の『続ける』で切り替える(D81 D65)。メールの無い利用者の『メールを登録』も同じ道(D91 (f))。Firebase のメールの変更(oobCode)は使わない。入口 `@/domains/core/auth/services/server/account`。
+
+| 口 | 形 | 何をするか |
+| --- | --- | --- |
+| `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(削除されていない行、退会者も、D91 (h))が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
+| `confirmEmailChange` | `({ token, ip? })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が資格の操作の 3 段(意図 → 提供元のログインの名前 = パスワードを持つ人だけ → 本体の TX で `users.email` と意図を閉じる、D58 (1) D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
+
+- `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
+- `POST /api/auth/links/email-change` `{ token }`(公開・門番なし、rateLimit `signupEmail`): 着地の画面 `/auth/continue?k=email_change` の『続ける』だけが送る。セッションは要らない(リンクが本人を運ぶ)、出し直さない → 200 `{ next, email }` / 400 `link_invalid` / 409 `email_taken`
+- やめた道: `POST /api/me/email/send-verification`・`POST /api/me/email/confirm`・`sendEmailChangeLink`・Firebase の同期 `confirmEmailChange`・`@/lib/firebase/client` の `applyEmailChange` / `getEmailChangeInfo`
+- ぶつかりの最後の守りは 02-10 の `users.email` の一意(それまで同時に使い切ると重なりうる)
 
 ### 資格の要約(getCredentialSummary)
 

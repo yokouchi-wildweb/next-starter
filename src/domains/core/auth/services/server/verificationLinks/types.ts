@@ -1,5 +1,5 @@
 // src/domains/core/auth/services/server/verificationLinks/types.ts
-// 確かめのリンクの型(auth.verificationLinks)。種類 = 表 auth_verification_links の kind(email_change は 02-7 が同じ口に足す)
+// 確かめのリンクの型(auth.verificationLinks)。種類 = 表 auth_verification_links の kind(signup・reset・email_change)
 
 import type { AuthVerificationLinkKind } from "../../../entities/drizzle";
 
@@ -23,7 +23,8 @@ export type VerificationLinkContextOf = {
   signup: SignupLinkContext;
   /** 再設定の後に戻す行き先(同じオリジンの相対パス、無ければ null、D80) */
   reset: { destination: string | null };
-  email_change: Record<string, unknown>;
+  /** メールの変更・登録(本人は表の user_id、宛先 = 新しいアドレス)。使い切った後の行き先(同じオリジンの相対パス、無ければ null) */
+  email_change: { destination: string | null };
 };
 
 export type IssueLinkInput<K extends VerificationLinkKind = VerificationLinkKind> = {
