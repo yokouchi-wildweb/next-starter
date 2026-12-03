@@ -159,7 +159,7 @@ useEffect(() => {
 
 ファイルの保存・読み取り・削除は `src/lib/storage`（[Storage の使い方](../storage/README.md)）。`getServerStorage()` を使うのはその GCS 実装（`src/lib/storage/server/gcs.ts`）と `scripts/operations/storage/` だけ。Firebase Storage のクライアント SDK の経路はありません（リポ直下の `storage.rules` は全拒否）。
 
-`@/lib/firebase/server`（`server/authAdmin.ts`。Firebase Auth ユーザー操作。`uid` は users の providerUid）
+`@/lib/firebase/server`（`server/authAdmin.ts`。Firebase Auth ユーザー操作。`uid` は Firebase のアカウントの id = その身元の subject）
 
 - `getAuthUser(uid)` — 存在しなければ null
 - `deleteAuthUser(uid)` / `disableAuthUser(uid)` / `enableAuthUser(uid)` / `revokeAuthTokens(uid)` — 対象ユーザーが既に存在しない場合は警告ログのみで正常終了

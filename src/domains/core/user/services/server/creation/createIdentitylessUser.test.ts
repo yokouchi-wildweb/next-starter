@@ -4,7 +4,7 @@
 // 節目の TX・名前の規則・状態の履歴・節目・監査・役割の判定・base を差し替える。
 // - 1 つの節目の TX で: 名前の規則の中で insert(active・email null・パスワードなし)→ 状態の履歴(via ごとのきっかけ)→ 節目 created(via)→ 監査 user.created
 // - 呼び手の tx を渡せばその中で(節目の TX をもう開かない)
-// - 断る: 空の providerUid・使えない役割・同じ id の行(unique 違反 → 409)
+// - 断る: 使えない役割(書かない)。行を指すのは返す行の id だけ(呼び手の決めた id の列は無い)
 // 実行: pnpm test src/domains/core/user/services/server/creation/createIdentitylessUser.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -101,7 +101,7 @@ beforeEach(() => {
   state.disabledRoles = new Set();
 });
 
-const input = { name: "シミュレーター 1", providerType: "local" as const, providerUid: "simulator:abc", via: "admin" as const };
+const input = { name: "シミュレーター 1", via: "admin" as const };
 
 test("1 つの節目の TX で 名前の規則 → insert → 状態の履歴 → 節目 created(via)→ 監査 user.created", async () => {
   const user = await createIdentitylessUser(input);
@@ -110,9 +110,6 @@ test("1 つの節目の TX で 名前の規則 → insert → 状態の履歴 �
   const row = state.inserted[0];
   assert.equal(row.status, "active");
   assert.equal(row.email, null);
-  assert.equal(row.localPassword, null);
-  assert.equal(row.providerType, "local");
-  assert.equal(row.providerUid, "simulator:abc");
   assert.equal(row.isDemo, false);
   assert.equal(row.role, "user");
   assert.equal(state.transitions[0].trigger, "admin_create");
@@ -125,7 +122,7 @@ test("1 つの節目の TX で 名前の規則 → insert → 状態の履歴 �
 test("via ごとの状態の履歴のきっかけ: demo・seed = demo_create、admin = admin_create", async () => {
   for (const [via, trigger] of [["demo", "demo_create"], ["seed", "demo_create"], ["admin", "admin_create"]] as const) {
     state.transitions = [];
-    await createIdentitylessUser({ ...input, providerType: "custom", via, isDemo: via !== "admin" });
+    await createIdentitylessUser({ ...input, via, isDemo: via !== "admin" });
     assert.equal(state.transitions[0].trigger, trigger, via);
   }
 });
@@ -137,12 +134,8 @@ test("呼び手の tx を渡せばその中で書く(節目の TX を自分で�
   assert.equal(state.milestones[0].tx, outer);
 });
 
-test("断る: 空の providerUid・使えない役割は書かない、同じ id の行は 409", async () => {
-  await assert.rejects(createIdentitylessUser({ ...input, providerUid: "  " }), DomainError);
+test("断る: 使えない役割は書かない", async () => {
   state.disabledRoles.add("editor");
   await assert.rejects(createIdentitylessUser({ ...input, role: "editor" }), DomainError);
   assert.equal(calls.includes("insert:own"), false);
-  state.insertError = Object.assign(new Error("duplicate key"), { code: "23505" });
-  await assert.rejects(createIdentitylessUser(input), (error: unknown) => error instanceof DomainError && error.status === 409);
-  assert.equal(calls.includes("audit"), false);
 });

@@ -5,17 +5,16 @@
 
 import { and, asc, eq, gt, lt, or } from "drizzle-orm";
 
-import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
+import { authBackendStatus, LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 
 import { AuthIntentTable, type AuthIntentOperation, type AuthIntentStatus } from "../../../entities/authIntent/drizzle";
 import type { AuthIntentRow } from "../../../entities/authIntent/model";
-import { accountProviderType } from "../identity/issuerReading";
 
 export type OpenIntentInput = {
   operation: AuthIntentOperation;
-  /** 相手のアカウントの発行元(省略 = 選んだ実装のアカウントを今作る)。列 provider_type はここからの読み替え(02-10 まで残す列) */
+  /** 相手のアカウントの発行元(省略 = 選んだ実装のアカウントを今作る)。意図の列 provider_type はここからの読み替え */
   issuer?: string;
   userId?: string | null;
   accountId?: string | null;
@@ -23,9 +22,10 @@ export type OpenIntentInput = {
   target?: string | null;
 };
 
-/** 意図の列 provider_type(古い列の語、照合は読まない): 自前の発行元 = local、ほか = 選んだ実装のアカウントの種類 */
+/** 意図の列 provider_type(意図の表の自分の列、照合は読まない): 自前の発行元 = local、ほか = 選んだ実装のアカウントの種類(firebase = email) */
 function intentProviderType(issuer: string | undefined): string {
-  return issuer === LOCAL_AUTH_ISSUER ? "local" : accountProviderType();
+  if (issuer === LOCAL_AUTH_ISSUER) return "local";
+  return authBackendStatus.selected === "firebase" ? "email" : authBackendStatus.selected;
 }
 
 /** 閉じ方 */

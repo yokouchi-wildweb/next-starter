@@ -10,6 +10,7 @@ import { hasRoleProfile, type UserRoleType } from "@/domains/core/user/constants
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import { syncBelongsToManyRelations } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
+import { assertEmailFree } from "../helpers/emailMatch";
 import { resolveUserNameForGuard, withUserNameGuard } from "../helpers/nameAvailability";
 import { assertSelfUpdateAllowed, selfUpdateSchema } from "../helpers/selfUpdate";
 import { userFacingValidationMessage } from "../helpers/validationMessage";
@@ -61,7 +62,7 @@ async function applyUpdate(
   // パスワードは auth の setAccountPassword(POST /api/admin/user/[userId]/password)だけが書く(黙って捨てずに断る)
   // 型(UpdateUserInput)には無いキー: 外から来た値として読む
   const untrusted = rawData as Record<string, unknown>;
-  if (hasValue(untrusted.newPassword) || hasValue(untrusted.localPassword)) {
+  if (hasValue(untrusted.newPassword) || hasValue(untrusted.password)) {
     throw new DomainError("パスワードはこの更新では変更できません(パスワード設定の操作を使ってください)", { status: 400 });
   }
 
@@ -92,8 +93,11 @@ async function applyUpdate(
   const phoneNumber = parsedData.phoneNumber as string | null | undefined;
 
   const updatePayload = omitUndefined(rest) as Partial<User>;
-  // メールは正規化した値で比べて書く(D91 (a))
-  if (typeof updatePayload.email === "string") updatePayload.email = normalizeEmail(updatePayload.email);
+  // メールは正規化した値で比べて書く(D91 (a))。1 メール 1 アカウント(D73): 提供元に書く前にほかの行(論理削除も)とのぶつかりを 409
+  if (typeof updatePayload.email === "string") {
+    updatePayload.email = normalizeEmail(updatePayload.email);
+    if (updatePayload.email !== current.email) await assertEmailFree(updatePayload.email, { exceptUserId: id });
+  }
 
   // 電話番号変更時に phoneVerifiedAt も更新
   if (phoneNumber !== undefined && phoneNumber !== current.phoneNumber) {

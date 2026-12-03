@@ -21,8 +21,6 @@ const base = {
   role: "user",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "fb-uid",
   name: "はなこ",
   expiresAt: "2030-01-01T00:00:00.000Z",
   iat: 1_700_000_000,
@@ -30,15 +28,15 @@ const base = {
 
 const claims = { auth_time: 1_700_000_100, amr: ["pwd"], idn: { iss: "local", sub: "loc-1" } };
 
-test("運ぶ値のクレームの無いトークンは受けない(デモだけ idn なしで通る)・旧 2 クレームは落とす", () => {
+test("運ぶ値のクレームの無いトークンは受けない(デモだけ idn なしで通る)・知らないクレームは落とす", () => {
   assert.equal(TokenPayloadSchema.safeParse(base).success, false, "新しいクレームの無い古いトークン");
   assert.equal(TokenPayloadSchema.safeParse({ ...base, amr: ["pwd"], idn: claims.idn }).success, false, "auth_time が無い");
   assert.equal(TokenPayloadSchema.safeParse({ ...base, auth_time: 1, idn: claims.idn }).success, false, "amr が無い");
   assert.equal(TokenPayloadSchema.safeParse({ ...base, auth_time: 1, amr: ["pwd"] }).success, false, "デモでないのに idn が無い");
   assert.equal(TokenPayloadSchema.safeParse({ ...base, isDemo: true, auth_time: 1, amr: ["token"] }).success, true, "デモは idn なし");
-  const parsed = TokenPayloadSchema.parse({ ...base, ...claims });
-  assert.equal("providerType" in parsed, false);
-  assert.equal("providerUid" in parsed, false);
+  // 知らないクレーム(旧版のトークンの古いクレームなど)は落とす
+  const parsed = TokenPayloadSchema.parse({ ...base, ...claims, legacyClaim: "x" });
+  assert.equal("legacyClaim" in parsed, false);
 });
 
 test("書いたクレームを読むと同じ値。身元の無い道は idn を書かない", () => {

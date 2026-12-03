@@ -18,6 +18,8 @@ import { err } from "@/lib/errors";
 import type { User } from "@/domains/core/user/entities";
 import type { UserStatus } from "@/domains/core/user/types";
 import { USER_STATUS_OPTIONS, formatUserStatusLabel } from "@/domains/core/user/constants/status";
+import { useAdminCredentialSummary } from "@/domains/core/auth/hooks/useAdminCredentialSummary";
+import type { CredentialLockState } from "@/domains/core/auth/services/client/adminCredentialSummary";
 import { useChangeUserStatus } from "@/domains/core/user/hooks/useChangeUserStatus";
 import { UserInfoHeader } from "./UserInfoHeader";
 
@@ -36,6 +38,8 @@ export function StatusTabContent({ user, onClose }: Props) {
   const router = useRouter();
   const { showToast } = useToast();
   const { trigger: triggerStatusChange, isMutating } = useChangeUserStatus();
+  // ロックの数は自前のパスワードの資格の行が持つ(auth の管理者の資格の要約、D97)
+  const { data: credentialSummary } = useAdminCredentialSummary(user.id);
 
   const handleReset = () => {
     setSelectedStatus("");
@@ -104,12 +108,12 @@ export function StatusTabContent({ user, onClose }: Props) {
   // security_locked は連続ログイン失敗で自動遷移するシステム専用ステータス。
   // 管理者の手動操作からは選択不可とし、誤操作を防ぐ。
   // (security_locked からの解除はユーザーを active 等の別ステータスに変更すれば、
-  //  changeStatus wrapper が failed_login_count / locked_until も同時にリセットする)
+  //  auth の節目の項目が資格の行のロックの数も同時に消す)
   const statusOptions = USER_STATUS_OPTIONS.filter(
     (opt) => opt.value !== user.status && opt.value !== "security_locked",
   );
 
-  const lockoutSummary = buildLockoutSummary(user);
+  const lockoutSummary = buildLockoutSummary(user, credentialSummary?.lock ?? null);
 
   return (
     <>
@@ -185,28 +189,29 @@ export function StatusTabContent({ user, onClose }: Props) {
 }
 
 /**
- * 表示用にロック状態の要約を組み立てる。
+ * 表示用にロック状態の要約を組み立てる(状態は users.status、数は自前の資格の行)。
  * - 永続ロック中 / 短期ロック中 / カウントのみ進行中 / なし(null) の 4 状態
  */
-function buildLockoutSummary(user: User): string | null {
+function buildLockoutSummary(user: User, lock: CredentialLockState | null): string | null {
   const now = Date.now();
-  const isShortLocked = user.lockedUntil && user.lockedUntil.getTime() > now;
+  const lockedUntil = lock?.lockedUntil ? new Date(lock.lockedUntil) : null;
+  const failed = lock?.failedLoginCount ?? 0;
 
   if (user.status === "security_locked") {
-    return `永続ロック中 (連続失敗 ${user.failedLoginCount} 回)`;
+    return `永続ロック中 (連続失敗 ${failed} 回)`;
   }
-  if (isShortLocked && user.lockedUntil) {
-    const until = user.lockedUntil.toLocaleString("ja-JP", {
+  if (lockedUntil && lockedUntil.getTime() > now) {
+    const until = lockedUntil.toLocaleString("ja-JP", {
       hour: "2-digit",
       minute: "2-digit",
     });
-    return `一時ロック中 (${until} まで, 失敗 ${user.failedLoginCount} 回)`;
+    return `一時ロック中 (${until} まで, 失敗 ${failed} 回)`;
   }
-  if (user.failedLoginCount > 0) {
-    const last = user.lastFailedLoginAt
-      ? `, 直近: ${user.lastFailedLoginAt.toLocaleString("ja-JP")}`
+  if (failed > 0) {
+    const last = lock?.lastFailedLoginAt
+      ? `, 直近: ${new Date(lock.lastFailedLoginAt).toLocaleString("ja-JP")}`
       : "";
-    return `ロックなし (失敗 ${user.failedLoginCount} 回${last})`;
+    return `ロックなし (失敗 ${failed} 回${last})`;
   }
   return null;
 }

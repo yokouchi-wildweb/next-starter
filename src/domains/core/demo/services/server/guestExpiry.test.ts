@@ -10,6 +10,7 @@
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
+import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 import { DomainError } from "@/lib/errors";
@@ -17,7 +18,15 @@ import { DomainError } from "@/lib/errors";
 const calls: string[] = [];
 const rows = new Map<string, Record<string, unknown>>();
 const failures = new Map<string, unknown>();
+/** 身元を持つ利用者の id(偽物の auth の読み口) */
+const withIdentity = new Set<string>();
 
+mock.module("@/domains/core/auth/services/server/identity", {
+  namedExports: {
+    identitiesOf: async (userId: string) => (withIdentity.has(userId) ? [{ id: `idn-${userId}` }] : []),
+    withoutIdentitySql: (userId: unknown) => sql`NOT EXISTS (SELECT 1 FROM auth_identities WHERE user_id = ${userId})`,
+  },
+});
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
@@ -42,14 +51,13 @@ beforeEach(() => {
   calls.length = 0;
   rows.clear();
   failures.clear();
+  withIdentity.clear();
 });
 
 const now = new Date("2026-12-01T00:00:00Z");
 const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 const guest = (overrides: Record<string, unknown> = {}) => ({
   isDemo: true,
-  providerType: "custom",
-  providerUid: "demo-user-abc",
   email: null,
   lastAuthenticatedAt: null,
   createdAt: daysAgo(30),
@@ -66,9 +74,10 @@ test("期限を過ぎたゲストを hardDelete、もう無い行は消せたと
 
 test("選んだ後にログインした・ゲストでない行は残す(消せたとも失敗とも数えない)", async () => {
   rows.set("fresh", guest({ lastAuthenticatedAt: daysAgo(1) }));
-  rows.set("seed", guest({ providerUid: "demo-user-u001", email: "demo@example.com" }));
+  rows.set("seed", guest({ email: "demo@example.com" }));
   rows.set("notDemo", guest({ isDemo: false }));
-  rows.set("local", guest({ providerType: "local" }));
+  rows.set("local", guest());
+  withIdentity.add("local");
   const result = await guestExpiry.removeExpiredGuestDemoUsers(["fresh", "seed", "notDemo", "local"], { now });
   assert.deepEqual(calls, []);
   assert.deepEqual(result, { removed: 0, failed: [] });
@@ -98,15 +107,15 @@ test("項目: users / id / age(created_at)、enabled は設定の値、条件に
   assert.equal(rule.remove, guestExpiry.removeExpiredGuestDemoUsers);
   assert.deepEqual(expiryRuleProblems(rule), []);
   const query = new PgDialect().sqlToQuery(expiryCondition(rule, now));
-  assert.match(query.sql, /is_demo = true AND provider_type = \$\d+ AND provider_uid LIKE \$\d+ AND email IS NULL/);
+  assert.match(query.sql, /is_demo = true AND email IS NULL AND NOT EXISTS \(SELECT 1 FROM auth_identities WHERE user_id = users\.id\)/);
   assert.match(query.sql, /COALESCE\(last_authenticated_at, created_at\) < now\(\) - make_interval\(days => \$\d+\)/);
-  assert.ok(query.params.includes("custom") && query.params.includes("demo-user-%"));
 });
 
-test("条件の TS: ゲストの形だけ。最後の利用は最終ログイン、無ければ作成", () => {
-  assert.equal(condition.isGuestDemoUser(guest()), true);
-  assert.equal(condition.isGuestDemoUser(guest({ email: "x@example.com" })), false);
-  assert.equal(condition.isGuestDemoUser(guest({ providerUid: "other" })), false);
+test("条件の TS: デモ・メールなし・身元なしだけ。最後の利用は最終ログイン、無ければ作成", () => {
+  assert.equal(condition.isGuestDemoUser(guest(), 0), true);
+  assert.equal(condition.isGuestDemoUser(guest({ email: "x@example.com" }), 0), false);
+  assert.equal(condition.isGuestDemoUser(guest(), 1), false);
+  assert.equal(condition.isGuestDemoUser(guest({ isDemo: false }), 0), false);
   assert.deepEqual(condition.guestLastActiveAt(guest({ lastAuthenticatedAt: daysAgo(2) })), daysAgo(2));
   assert.deepEqual(condition.guestLastActiveAt(guest()), daysAgo(30));
 });

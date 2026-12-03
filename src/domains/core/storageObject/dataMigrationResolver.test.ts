@@ -19,8 +19,6 @@ const admin = {
   role: "admin",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "uid-admin",
   name: null,
 } as SessionUser;
 const OTHER_USER = "11111111-1111-4111-8111-111111111111";

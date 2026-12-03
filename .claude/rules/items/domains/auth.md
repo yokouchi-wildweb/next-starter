@@ -13,8 +13,8 @@ change: counterpart = src/config/domains/auth.config.ts | screens: _components/ 
 rules:
 using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
-  - users.provider_type / provider_uid / local_password / lock columns: still written by today's creators (D29), never read by auth or phoneVerification
-- identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a providerType switch or NOT_PROVIDER_HELD set
+  - one email = one account across every users row (users_email_uq, D73) | users holds no identity, password or lock column
+- identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind or a NOT_PROVIDER_HELD set
   - lock state of own passwords lives in auth_password_credentials (policy = user lockoutPolicy, fed the credential's counters, outcome mirrored back; admin unlock clears it via the sessionInvalidation item)
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (routes GET /api/auth/connections/[provider]/start, /callback + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only, D64)
   - login screen entries = listLoginEntries (the live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in an in-app browser, InAppBrowserGuide over the providers whose inAppBrowserUsable is false (lib inAppBrowser)
@@ -23,13 +23,12 @@ using:
 - new_sign_in: a new user = the one signup flow: identity proof → registration ticket → the form submit (services/server/signup submitSignup, the only caller of createWithIdentity) → bindVerifiedIdentity → establishSession | no user at a provider return or a login, never copy status / signing / cookie code
   - withdrawn users: one judgement assertWithdrawnMayReturn (config withdrawn rejoin | refuse) at every entry | rejoin = same users.id through the form, audit user.rejoined
   - form consents beyond terms = a signupConsents item in the record owner's domain (messaging marketingConsent) | terms consent rows = legal recordTermsConsents in the submit TX
-- provider_types: USER_PROVIDER_TYPES only | missing kind → /order, never extend the enum
-- issuers: callers pass D4 issuer strings (verified iss as is / the item's declared string / "local"), never providerType | the provider_type written by creators lives only in identity/issuerReading.ts (goes with the old columns, 02-10)
+- issuers: callers pass D4 issuer strings (verified iss as is / the item's declared string / "local"), never a short kind name
 - extra_reject: extra refusals → caller, before createWithIdentity (read the state with findByIdentity)
 - after_signup: post-registration work → a user_registered milestone, never edit signup/submit.ts
 - screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup
   - signup screens = useSignupStart (/signup, /entry) → useSignupLinkContinue (/auth/continue, POST on press only) → useSignupRegistrationForm (/signup/register, ticket values) → useSignupComplete (welcome) | no Firebase email link anywhere (D8 D67)
-  - account screens = useEmailChange → useEmailChangeLinkContinue (/auth/continue k=email_change) | useSetOwnPassword / useChangeOwnPassword (holder from the credential summary passwordHolder, never a providerType switch)
+  - account screens = useEmailChange → useEmailChangeLinkContinue (/auth/continue k=email_change) | useSetOwnPassword / useChangeOwnPassword (holder from the credential summary passwordHolder)
   - screen wording = config texts: authConfig.signup / login / passwordReset / account / connectionsDisplay texts (account details title, profile and phone rows = userConfig.account.texts) | no string literal in these parts
   - connections screen = useMyConnections (/mypage/connections, add = start-route links, remove = DELETE) | log-in-and-link = /login already_registered → login → /mypage/connections/claim (useClaimTicket, POST on press only) | use names = the use item's label
   - reset screens = useForgotPassword (/forgot-password) → useResetPassword (/password/reset?t=, the POST consumes the link, then the destination) | login failures = useEmailPasswordLogin failure (locked = minutes + reset, never wrong_password) | wording = authConfig.login / passwordReset texts

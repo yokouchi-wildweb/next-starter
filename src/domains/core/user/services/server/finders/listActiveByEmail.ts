@@ -1,7 +1,7 @@
 // src/domains/core/user/services/server/finders/listActiveByEmail.ts
 // メールアドレスが同じ、論理削除されていない利用者の行を全部読む(秘匿カラムつき、server だけ)。
 // どれが自前のアカウント(自前の身元を持つ)かは auth が身元の表で選ぶ(credentialStore の自前のログイン・メールで引く口)。
-// users の古い列 provider_type は読まない(D29)。同じメールの行は種類ごとに 1 つずつが普通なので上限で切る
+// 1 メール 1 アカウント(D73)なので行は高々 1 つ(上限は念のため)
 
 import { and, asc, isNull } from "drizzle-orm";
 

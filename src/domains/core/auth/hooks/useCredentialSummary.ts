@@ -1,6 +1,6 @@
 // src/domains/core/auth/hooks/useCredentialSummary.ts
 // 本人の資格の要約(パスワードを持つか・使える方法・マイページでパスワードを変えられるか)を読む公開 hook。
-// 画面は providerType で分けずにこれを読む。サーバーで描く画面は loader で getCredentialSummary を読んで渡す(例 /mypage/account)
+// 画面は資格の置き場で分けずにこれを読む。サーバーで描く画面は loader で getCredentialSummary を読んで渡す(例 /mypage/account)
 
 "use client";
 

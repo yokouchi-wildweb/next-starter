@@ -119,7 +119,7 @@ test("設定の節: 失敗は error の toast を出して投げ直し、遷移�
 
 test("初期セットアップ: 成功で toast と既定の行き先 /admin/login", async () => {
   const view = await mount(() => useAdminSetup());
-  const values = { name: "管理者", email: "a@example.test", localPassword: "password1" };
+  const values = { name: "管理者", email: "a@example.test", password: "password1" };
   await act(async () => {
     await view.ref.current?.submit(values);
   });
@@ -133,7 +133,7 @@ test("初期セットアップ: 失敗は error の toast を出して投げ直�
   fail = true;
   const view = await mount(() => useAdminSetup({ redirectTo: "/admin" }));
   await act(async () => {
-    await assert.rejects(() => view.ref.current!.submit({ name: "a", email: "a@example.test", localPassword: "p" }));
+    await assert.rejects(() => view.ref.current!.submit({ name: "a", email: "a@example.test", password: "p" }));
   });
   assert.equal(toasts.at(-1)?.variant, "error");
   assert.deepEqual(pushes, []);
@@ -142,7 +142,7 @@ test("初期セットアップ: 失敗は error の toast を出して投げ直�
   fail = false;
   const ok = await mount(() => useAdminSetup({ redirectTo: "/admin" }));
   await act(async () => {
-    await ok.ref.current?.submit({ name: "a", email: "a@example.test", localPassword: "p" });
+    await ok.ref.current?.submit({ name: "a", email: "a@example.test", password: "p" });
   });
   assert.deepEqual(pushes, ["/admin"]);
   await ok.unmount();

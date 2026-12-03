@@ -23,7 +23,7 @@ import { createStorageObjectService, type StorageObjectService } from "./service
 const TX = undefined as unknown as DbTransaction;
 
 function user(userId: string): SessionUser {
-  return { userId, role: "user", status: "active", isDemo: false, providerType: "email", providerUid: userId, name: null } as SessionUser;
+  return { userId, role: "user", status: "active", isDemo: false, name: null } as SessionUser;
 }
 
 const alice = user("11111111-1111-4111-8111-111111111111");

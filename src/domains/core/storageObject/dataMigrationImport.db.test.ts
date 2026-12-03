@@ -39,7 +39,7 @@ const FIELDS = [
   { name: "gallery", purpose: "testDm.gallery", multi: true },
 ];
 
-const ADMIN = { userId: randomUUID(), role: "admin", status: "active", isDemo: false, providerType: "email", providerUid: "adm", name: null };
+const ADMIN = { userId: randomUUID(), role: "admin", status: "active", isDemo: false, name: null };
 
 const legacyUrl = (path: string) =>
   `https://firebasestorage.googleapis.com/v0/b/${LEGACY_BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=t`;

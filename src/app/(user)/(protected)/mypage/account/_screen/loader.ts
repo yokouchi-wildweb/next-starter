@@ -5,7 +5,7 @@
 // 仕様: 範囲 (user)/(protected) の createLoader(access authenticated。未ログインは範囲の行き先 /login)。
 // 本人のユーザーレコードと資格の要約を返す(レコードが無ければ /login)。
 // セクションコンテナ(AccountDetails)の契約が user: User なので DTO も User のまま渡す(秘匿列はサービス側で null 化済み)。
-// 資格の要約(auth の getCredentialSummary)はパスワードの項目の出し分けに使う(providerType で分けない)。
+// 資格の要約(auth の getCredentialSummary)はパスワードの項目の出し分けに使う(資格の置き場で分けない)。
 
 import "server-only";
 

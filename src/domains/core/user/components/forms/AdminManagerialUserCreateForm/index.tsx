@@ -100,7 +100,7 @@ export default function ManagerialUserCreateForm({
       />
       <ControlledField
         control={control}
-        name="localPassword"
+        name="password"
         label="パスワード"
         renderInput={(field) => <ControlledPasswordInput field={field} autoComplete="new-password" />}
       />

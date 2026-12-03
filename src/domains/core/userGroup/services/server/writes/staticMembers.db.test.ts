@@ -49,7 +49,7 @@ describe("静的グループへ書く口(実 DB、戻す)", { skip }, () => {
         const user = async (over: Partial<typeof UserTable.$inferInsert> = {}) => {
           const [row] = await tx
             .insert(UserTable)
-            .values({ providerType: "local", providerUid: `${stamp}-${Math.random()}`, role: "user", status: "active", ...over })
+            .values({ role: "user", status: "active", ...over })
             .returning({ id: UserTable.id });
           return row!.id;
         };

@@ -19,8 +19,7 @@ const sessionUser = SessionUserSchema.parse({
   userId: "user_123",
   role: "admin",
   status: "active",
-  providerType: "local",
-  providerUid: "user_123",
+  isDemo: false,
   name: "管理者ユーザー",
 });
 
@@ -29,8 +28,7 @@ const { token, expiresAt } = await signUserToken({
   claims: {
     role: sessionUser.role,
     status: sessionUser.status,
-    providerType: sessionUser.providerType,
-    providerUid: sessionUser.providerUid,
+    isDemo: sessionUser.isDemo,
     name: sessionUser.name,
   },
 });
@@ -59,8 +57,7 @@ const result = await verifyUserToken(token, {
       userId: parsed.data.sub,
       role: parsed.data.role,
       status: parsed.data.status,
-      providerType: parsed.data.providerType,
-      providerUid: parsed.data.providerUid,
+      isDemo: parsed.data.isDemo ?? false,
       name: parsed.data.name ?? null,
     });
   },

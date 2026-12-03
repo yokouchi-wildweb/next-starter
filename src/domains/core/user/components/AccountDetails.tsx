@@ -1,6 +1,6 @@
 // src/domains/core/user/components/AccountDetails.tsx
 // セクションコンテナ(アカウント基本情報)。下流が複製したら部品の import は入口へ向ける(CLAUDE.md core_ui)
-// メールの項目: あれば変更、無ければ『メールを登録』(同じ画面)。パスワードの項目は資格の要約で分ける(providerType で分けない):
+// メールの項目: あれば変更、無ければ『メールを登録』(同じ画面)。パスワードの項目は資格の要約で分ける(資格の置き場で分けない):
 // 持つ(selfPasswordChange)= 変更 / 持たずメールがある = 設定 / 持たずメールも無い = 先にメールを登録(メールの画面へ)
 // 文言: タイトル・プロフィール・電話 = userConfig.account.texts / メールとパスワードの項目 = props credentialTexts(画面が auth の account.texts から渡す)
 

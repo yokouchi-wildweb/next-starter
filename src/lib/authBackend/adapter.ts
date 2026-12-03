@@ -4,7 +4,7 @@
 
 import type { BackendAdapter } from "@/lib/backends";
 
-/** 提供元の側のアカウント(提供元の id = accountId。今の users.provider_uid に当たる) */
+/** 提供元の側のアカウント(提供元の id = accountId = その身元の subject) */
 export type AuthAccount = {
   accountId: string;
   email: string | null;

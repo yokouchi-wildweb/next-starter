@@ -79,12 +79,10 @@ const user = (status: string, sessionsInvalidatedAt: Date | null) => ({
   role: "user",
   status,
   isDemo: false,
-  providerType: "google.com",
-  providerUid: "provider-uid",
   name: "はなこ",
   sessionsInvalidatedAt,
 });
-const loginInput = { providerType: "google.com", providerUid: "provider-uid", idToken: "id-token" };
+const loginInput = { idToken: "id-token" };
 
 const rejects401 = (promise: Promise<unknown>) =>
   assert.rejects(promise, (error: { status?: number }) => error.status === 401);

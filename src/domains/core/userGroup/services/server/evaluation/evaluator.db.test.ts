@@ -68,7 +68,7 @@ async function setUp(tx: Tx) {
   ];
   const inserted = await tx
     .insert(UserTable)
-    .values(rows.map((over) => ({ providerType: "local" as const, providerUid: `${stamp}-${Math.random()}`, role: "user" as const, status: "active" as const, ...over })))
+    .values(rows.map((over) => ({ role: "user" as const, status: "active" as const, ...over })))
     .returning({ id: UserTable.id });
   await tx.insert(UserToUserTagTable).values(inserted.map((row) => ({ userId: row.id, userTagId: tag!.id })));
   const [fresh, old, never, admin] = inserted.map((row) => row.id) as [string, string, string, string, string];

@@ -16,7 +16,7 @@ import { assertSessionStatus } from "./session/sessionToken";
 
 export type FirebaseSessionInput = z.infer<typeof FirebaseSessionSchema>;
 
-// 受け付ける項目: ID トークン(と route が足す ip)だけ。古い providerType・providerUid は受けない(D105)
+// 受け付ける項目: ID トークン(と route が足す ip)だけ(身元の申告は受けない、D105)
 const FirebaseSessionSchema = FirebaseSessionRequestSchema.extend({
   ip: z.string().optional(),
 });

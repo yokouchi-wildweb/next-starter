@@ -53,10 +53,7 @@ const user = (sessionsInvalidatedAt: Date | null) => ({
   role: "user",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "fb-uid",
   name: "はなこ",
-  localPassword: "secret-hash",
   sessionsInvalidatedAt,
 });
 const verified = (authTime: number | null) => ({
@@ -88,7 +85,6 @@ test("居る → 結んだ利用者(秘匿カラムは null)と運ぶ値", async
   const bound = await m.bindVerifiedIdentity(verified(BOUNDARY_S));
   assert.ok(bound && m.isBoundIdentity(bound));
   assert.equal(bound.trust, "verified");
-  assert.equal(bound.user.localPassword, null);
   assert.deepEqual(bound.carried, {
     authTime: BOUNDARY_S,
     methods: ["link"],
@@ -112,7 +108,7 @@ test("失効の境目: 前・時刻なしは 401、同じ秒・後・境目な�
 });
 
 test("作り手の物だけ: 形を真似た物は false、システムの信頼は今・token・身元なし", () => {
-  const { localPassword: _x, ...plain } = user(null);
+  const plain = user(null);
   const trusted = m.trustSystemIdentity(plain as never, { reason: "demo" });
   assert.ok(m.isBoundIdentity(trusted));
   assert.equal(trusted.trust, "system");

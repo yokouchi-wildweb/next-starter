@@ -10,7 +10,7 @@ change: counterpart = src/config/domains/demo.config.ts (guestExpiry turns the g
 rules:
 using:
 - mode_needs_pages: `mode.enabled: true` needs the feature demoPages open (declared in featureRequirements; pnpm check proxies stops the build otherwise)
-- guest_condition_one_place: "guest demo user" = utils/guestDemoUser.ts only (SQL GUEST_DEMO_USER_WHERE + TS isGuestDemoUser, same meaning) | today's columns (custom + demo-user- + email null) until sheet 02 replaces it with is_demo AND no identity
+- guest_condition_one_place: "guest demo user" = utils/guestDemoUser.ts only (SQL GUEST_DEMO_USER_WHERE + TS isGuestDemoUser, same meaning) = is_demo AND email null AND no auth identity (D52; identity through auth's withoutIdentitySql / identitiesOf)
 - guest_expiry_via_user: the guest cleanup is the expiryRules item guestDemoUsers, deleting through userService.hardDelete one user at a time | never a raw DELETE on users, never a new cron
 - array_override_replaces: a config values file's `mode.allowedPaths` / `mode.allowedPrefixes` replaces the whole array
 editing:

@@ -37,8 +37,8 @@ const FIELDS = [
   { name: "gallery", purpose: "testItem.gallery", multi: true },
 ];
 
-const ALICE = { userId: randomUUID(), role: "user", status: "active", isDemo: false, providerType: "email", providerUid: "a", name: null };
-const BOB = { userId: randomUUID(), role: "user", status: "active", isDemo: false, providerType: "email", providerUid: "b", name: null };
+const ALICE = { userId: randomUUID(), role: "user", status: "active", isDemo: false, name: null };
+const BOB = { userId: randomUUID(), role: "user", status: "active", isDemo: false, name: null };
 
 describe("storage オプション（実 DB の TX）", { skip }, () => {
   // 遅延 import（DATABASE_URL を読んでから @/lib/drizzle を初期化する）

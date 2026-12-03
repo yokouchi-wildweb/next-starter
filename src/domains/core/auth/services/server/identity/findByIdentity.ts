@@ -16,7 +16,7 @@ export type IdentityKey = {
   subject: string;
 };
 
-/** 身元の利用者(秘匿カラムは null)と身元の行の id。居なければ null */
+/** 身元の利用者と身元の行の id。居なければ null */
 export async function findIdentityWithUser(
   identity: IdentityKey,
   options: { tx?: DbTransaction } = {},
@@ -24,10 +24,10 @@ export async function findIdentityWithUser(
   const row = await findIdentity(identity, options.tx);
   if (!row) return null;
   const found = await userService.findIdentityUser(row.user_id, options.tx);
-  return found ? { user: { ...found, localPassword: null }, identityId: row.id } : null;
+  return found ? { user: found, identityId: row.id } : null;
 }
 
-/** 身元の利用者(秘匿カラムは null)。居なければ null */
+/** 身元の利用者。居なければ null */
 export async function findByIdentity(identity: IdentityKey, options: { tx?: DbTransaction } = {}): Promise<BoundUser | null> {
   return (await findIdentityWithUser(identity, options))?.user ?? null;
 }

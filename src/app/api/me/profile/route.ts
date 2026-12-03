@@ -27,13 +27,9 @@ export const PATCH = createMeRoute(
     const updatedUser = await userService.updateSelf(user, updateData);
     // 管理者専用 / セキュリティ内部フィールドは /me 経路から除外する。
     // - adminMemo: 本人が自分宛ての管理者メモを取得できないように
-    // - failedLoginCount / lockedUntil / lastFailedLoginAt: ロック状態
     // - sessionsInvalidatedAt: セッション失効境界 (内部判定用)
     const {
       adminMemo: _adminMemo,
-      failedLoginCount: _failedLoginCount,
-      lockedUntil: _lockedUntil,
-      lastFailedLoginAt: _lastFailedLoginAt,
       sessionsInvalidatedAt: _sessionsInvalidatedAt,
       ...selfVisibleUser
     } = updatedUser;

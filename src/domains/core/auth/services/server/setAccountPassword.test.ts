@@ -22,9 +22,6 @@ mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
       get: async () => currentUser,
-      clearLockState: async (userId: string, tx?: unknown) => {
-        calls.push(`clearLock:${userId}:${tx === TX ? "tx" : "-"}`);
-      },
     },
   },
 });
@@ -123,7 +120,7 @@ const user = (local: string | null, email: string | null) => {
 test("自前の身元: ハッシュを書き、ロックアウトの数(users と資格)を同じ TX で戻し、失効する", async () => {
   currentUser = user("local-uid", null);
   await setAccountPassword("u1", "pw-12345");
-  assert.deepEqual(calls, ["store.update:local-uid:hashed:tx", "clearLock:u1:tx", "clearCredentialLock:u1:tx", "invalidate:u1:password_change"]);
+  assert.deepEqual(calls, ["store.update:local-uid:hashed:tx", "clearCredentialLock:u1:tx", "invalidate:u1:password_change"]);
 });
 
 test("メールとパスワードのアカウント: 意図 → 口 auth の updateAccount(値は削らない、間の空白もそのまま)→ 意図を閉じる、失敗は意図を failed で閉じ 500 で失効しない", async () => {

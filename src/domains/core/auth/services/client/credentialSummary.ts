@@ -1,5 +1,5 @@
 // src/domains/core/auth/services/client/credentialSummary.ts
-// 本人の資格の要約(GET /api/me/credentials)。画面は providerType で分けずにこれを読む(読み手 useCredentialSummary)
+// 本人の資格の要約(GET /api/me/credentials)。画面は資格の置き場で分けずにこれを読む(読み手 useCredentialSummary)
 
 "use client";
 

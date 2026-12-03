@@ -1,7 +1,5 @@
 // src/domains/core/user/services/server/creation/createGuestDemoUser.ts
 
-import { v4 as uuidv4 } from "uuid";
-
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
@@ -10,25 +8,17 @@ import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from 
 import { userBase } from "../userBase";
 import { getPublicColumns } from "@/lib/crud/server";
 
-const DEMO_USER_PROVIDER_TYPE = "custom";
-
 /**
- * ゲストデモユーザーを作成する。
- * - providerType: "custom"
+ * ゲストデモユーザーを作成する(ゲスト = isDemo かつメールなし・身元なし、demo の utils/guestDemoUser.ts)。
  * - email: null（匿名）
  * - isDemo: true
  */
 export async function createGuestDemoUser(): Promise<User> {
-  const providerUid = `demo-user-${uuidv4()}`;
-
   const values = await UserCoreSchema.parseAsync({
     role: "user",
     status: "active",
-    providerType: DEMO_USER_PROVIDER_TYPE,
-    providerUid,
     isDemo: true,
     email: null,
-    localPassword: null,
     name: "デモユーザー",
   });
 

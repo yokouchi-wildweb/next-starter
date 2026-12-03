@@ -13,7 +13,9 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 - `signupIp`: 登録時 IP（referral / 管理画面が参照）
 - `metadata`: JSONB。`loginHistory`（直近ログイン履歴）等を格納
 
-- 秘匿カラム（localPassword、02-10 まで作り手が書く古い列）: `entities/drizzle.ts` の `defineHiddenColumns(UserTable, ["localPassword"])` 宣言により、`userService`（createCrudService）の全戻り値・他ドメインの `withRelations` 展開で 常に null 化 され、API レスポンスに乗ることはない。秘匿カラムつきで読むのは `services/server/finders/findByIdWithSecrets.ts`（ID 指定・削除済み含む）と `finders/listActiveByEmail.ts`（同じメールの論理削除されていない行、auth の自前のログインが自前の身元を持つ行を選ぶ）・`finders/listActiveByNormalizedEmail.ts`（正規化したメール = `lower(normalize(btrim(email), NFC))` で比べた同じ行、退会済みも返す。auth の重複の確かめが読む。02-10 の小文字そろえまで索引は無い）だけ。ハッシュの正は auth のパスワードの資格の表で、ここの列は読まない。`localCredentials.ts` は口 auth の local の store が呼ぶ書き込みだけ（メール・電話・古い列 local_password を、自前の身元の subject = provider_uid の行へ）。仕組みの詳細は `src/lib/crud/README.md` の hiddenColumns 節を参照。
+- 秘匿カラムは無い: パスワードのハッシュとロックの数は auth のパスワードの資格の表（`auth_password_credentials`、D97）。メールで引くのは `finders/listActiveByEmail.ts`（論理削除されていない行、auth の自前のログインが自前の身元を持つ行を選ぶ）・`finders/listActiveByNormalizedEmail.ts`（退会済みも返す。auth の重複の確かめが読む）。`localCredentials.ts` は口 auth の local の store が呼ぶ書き込みだけ（メール・電話を、自前の身元の利用者の id の行へ）。
+
+- メール（D73 D91 (a)）: 保存する形は `normalizeEmail`（前後の空白・NFC・小文字。スキーマの `email` が書く前にそろえる）。1 メール 1 アカウント = 部分一意 `users_email_uq`（メールの在る行の全部、退会・論理削除の行も。アドレスを空けるのは物理削除だけ）。書く前の確かめと書いた時のぶつかりは `helpers/emailMatch.ts`（`assertEmailFree`・`withEmailUnique`）で同じ 409「同じメールアドレスのユーザーが既に存在します」
 
 - 更新の入口: `userService.update(id, data)` = 認可済みの呼び手用（汎用 API は管理者限定、サーバー内の処理。管理者のスキーマで検証し、セッションは読まない）。`userService.updateSelf(actor, data)` = 本人用（`actor` は route の `ctx.user`。本人のスキーマ、非管理者のローカル認証は 400）。
   - どちらも status とパスワードは書かない: data に `status` があると 400（状態は `changeStatus` / `withdrawUser` / `pauseUser` / `reactivateUser`。README「他のドメインから users を書く」）。
@@ -24,7 +26,7 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 
 - 検証の失敗: スキーマが書いた文はそのまま返し、Zod の既定の文（"Invalid url" など）は `src/domains/core/user/config.ts の updateValidation` の固定文に置き換える。失敗した項目の path と code だけを server にログ（値は出さない）。
 
-- パスワード: `update` / `updateSelf` は書かない（`newPassword` / `localPassword` が来ると 400）。管理者による設定は auth の `setAccountPassword`（`POST /api/admin/user/[userId]/password`、[auth API.md](../auth/API.md)）が保存先（local = 自前の資格・email = 提供元）へ振り分け、ロックアウトの数のリセットと全セッション失効までする
+- パスワード: `update` / `updateSelf` は書かない（`newPassword` / `password` が来ると 400）。管理者による設定は auth の `setAccountPassword`（`POST /api/admin/user/[userId]/password`、[auth API.md](../auth/API.md)）が保存先（local = 自前の資格・email = 提供元）へ振り分け、ロックアウトの数のリセットと全セッション失効までする
 
 - IP データの所在に注意: ログイン / サインアップの IP は `signupIp` 列・`metadata.loginHistory` (JSONB)・専用テーブル `user_login_events` の 3 か所に併存する
   - IP の検索の口は [`userLoginEvent` ドメイン](../userLoginEvent/README.md) の `countDistinctUsersByIp` / `findUsersBySameIp` / `findUsersBySubnet`、端末受け渡しの検出は `findSessionHandoffsByUser` / `findSessionHandoffsByIp`。明示ログアウト (logout / pause / withdraw) も同テーブルに `logout` 行として入る。併存の理由と移行方針は同 README を参照。
@@ -35,8 +37,6 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 ```
 admin, user, editor, debugger, contributor, ...（並びは extensions/roles.ts）
 ```
-
-**user_provider_type:** 値は `constants/provider.ts` の `USER_PROVIDER_TYPES`
 
 **user_status:**
 ```
@@ -121,7 +121,6 @@ const { user, isNewUser, isRejoin } = await userService.createSignupUser({
   email,                    // 確かめたメール(@/utils/normalizeEmail で正規化済み)
   name,                     // フォームの表示名(名前の規則 withUserNameGuard、使用中は 409)
   role,                     // 必須（既定のロールは auth が決める。assertRoleEnabled）
-  providerType, providerUid,// 新しく作る行の古い列(D29)。戻りでは渡さない
   existingUserId,           // 戻す利用者(退会者・古い仮の行)。省略 = 新規
   signup: { entry, method },// 登録の券の入口と本人確認の方法(節目 created)
   ip,                       // signupIp とログインの記録 signup（省略可）
@@ -136,14 +135,14 @@ const { user, isNewUser, isRejoin } = await userService.createSignupUser({
 | 戻り(古い仮の行 `pending`、02-9 で消える) | 同じく `active` に → 監査 `user.registered` | `isNewUser: false` |
 | 戻せない状態 | 409 | - |
 
-- 戻りの行は TX の中で `FOR UPDATE` で押さえて読む(同じ人の 2 つの送信は 1 つだけ通る)。古い列は前の値を残す
+- 戻りの行は TX の中で `FOR UPDATE` で押さえて読む(同じ人の 2 つの送信は 1 つだけ通る)。メールのぶつかりは 409(`withEmailUnique`)
 - どちらも一番外のコミットの後にログインの記録 `signup`(queueAfterCommit)
 - 入れない物: 招待コード・流入の記録・プロフィール・登録完了のメール(auth の送信がコミットの後に。メールは `userService.sendRegistrationCompleteMail`)
 - 退会者を断るのは auth(`withdrawn` の 1 か所の判断)。戻らない物の一覧は受け口 userLifecycle の項目の `lostOnRejoin`(Extension.md)
 
 ### 身元を持たない利用者の作り手(createIdentitylessUser)
 
-ログインの身元を持たない利用者を作る user の公開の作り手（D15(a)）。デモ・シミュレーター（自前の行でパスワードなし、例 `"simulator:<uuid>"`）・管理の側だけの記録など。
+ログインの身元を持たない利用者を作る user の公開の作り手（D15(a)）。デモ・シミュレーター（パスワードなし）・管理の側だけの記録など。行を指すのは返す行の `id` だけ（呼び手が自分の id と結ぶなら、呼び手のドメインの表に持つ）。
 身元つき（ログインできる利用者）は auth の `createWithIdentity`。ここは auth も提供元も呼ばない。
 
 ```ts
@@ -152,8 +151,6 @@ import { userService } from "@/domains/core/user/services/server/userService";
 const user = await userService.createIdentitylessUser({
   name,                          // 名前の規則(withUserNameGuard)を通す
   role,                          // 省略 = "user"(assertRoleEnabled)
-  providerType: "local",         // "local"(自前の行、パスワードなし) | "custom"(アプリが決めた id の行)
-  providerUid: `simulator:${id}`,// providerType の中で一意(同じ行があれば 409)
   isDemo,                        // 省略 = false
   via: "admin",                  // "demo" | "seed" | "admin"(節目 created の via。管理画面から作るシミュレーターの行は "admin")
   tx,                            // 呼び手の節目の TX(省略 = 自分で 1 つ開く)

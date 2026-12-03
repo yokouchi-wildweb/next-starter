@@ -66,7 +66,7 @@ export async function attachPassword(input: { userId: string; email: string; pas
   const created = await createProviderAccount({ email, password });
   try {
     await db.transaction(async (tx) => {
-      const linked = await linkAccountIdentity({ userId, subject: created.providerUid }, tx as DbTransaction);
+      const linked = await linkAccountIdentity({ userId, subject: created.accountId }, tx as DbTransaction);
       if (!linked) throw new Error("attachPassword: 選んだ口の発行元が無い(アカウントの身元を結べない)");
       await credentialOps.settle({ intentId: created.intentId }, { userId, tx: tx as DbTransaction });
     });

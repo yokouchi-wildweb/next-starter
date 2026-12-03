@@ -11,8 +11,6 @@ const GLOBAL_DENYLIST = new Set<string>([
   "password",
   "passwordhash",
   "passwordHash",
-  "localpassword",
-  "localPassword",
   "token",
   "accesstoken",
   "accessToken",

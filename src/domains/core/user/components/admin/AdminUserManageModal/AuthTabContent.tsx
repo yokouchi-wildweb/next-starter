@@ -23,7 +23,7 @@ import { UserInfoHeader } from "./UserInfoHeader";
 import { passwordRuleSchema } from "@/lib/passwordHash/rule";
 
 // --- 認証方法ラベル ---
-// ログインに使える身元の発行元(資格の要約の loginIssuers、auth の身元の表)を名前にする。users の古い列 provider_type は読まない
+// ログインに使える身元の発行元(資格の要約の loginIssuers、auth の身元の表)を名前にする
 
 const ISSUER_LABELS: ReadonlyArray<{ match: (issuer: string) => boolean; label: string }> = [
   { match: (issuer) => issuer === "local", label: "ローカル認証" },
@@ -244,7 +244,7 @@ type Props = {
 
 export function AuthTabContent({ user, onClose }: Props) {
   const router = useRouter();
-  // パスワードの欄は資格の要約で出し分ける(providerType で分けない)。メール・電話は全員に出す
+  // パスワードの欄は資格の要約で出し分ける。メール・電話は全員に出す
   const { data: credentials, isLoading: isCredentialsLoading, error: credentialsError } =
     useAdminCredentialSummary(user.id);
 

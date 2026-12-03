@@ -5,16 +5,16 @@
 import axios from "axios";
 
 import { normalizeHttpError } from "@/lib/errors";
-import type { CredentialSummary } from "../server/credentialSummary";
+import type { AdminCredentialSummary, CredentialLockState } from "../server/credentialSummary";
 
-export type { CredentialSummary };
+export type { AdminCredentialSummary, CredentialLockState };
 
 /**
- * 管理者が見る利用者の資格の要約(GET /api/admin/user/[userId]/credentials。読み替えはサーバーの getCredentialSummary)
+ * 管理者が見る利用者の資格の要約とロックの状態(GET /api/admin/user/[userId]/credentials。読み替えはサーバーの getAdminCredentialSummary)
  */
-export async function fetchAdminCredentialSummary(userId: string): Promise<CredentialSummary> {
+export async function fetchAdminCredentialSummary(userId: string): Promise<AdminCredentialSummary> {
   try {
-    const response = await axios.get<CredentialSummary>(
+    const response = await axios.get<AdminCredentialSummary>(
       `/api/admin/user/${encodeURIComponent(userId)}/credentials`,
     );
     return response.data;

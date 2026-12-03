@@ -8,7 +8,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** 公開ページの chunk に出てはいけない語(全ドメインの設定の目印と、秘匿の列名) */
-export const FORBIDDEN_WORDS = ["domainConfigRegistry", "apiAccess", "generateFiles", "local_password"];
+export const FORBIDDEN_WORDS = ["domainConfigRegistry", "apiAccess", "generateFiles", "auth_password_credentials"];
 
 const PRIVATE_ROUTES = /^(admin|debug)(\/|$)/;
 

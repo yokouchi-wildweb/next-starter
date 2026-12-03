@@ -1,6 +1,6 @@
 // src/domains/core/user/services/server/wrappers/bulkChangeStatus.db.test.ts
 // ステータスの一括変更(bulkChangeStatus)と changeStatus の tx の実 DB テスト。
-// 開発 DB に一時のユーザー(provider_uid `test-bulk-status:<乱数>`)を作り、終了時に消す(遷移の履歴も)。監査の行は残る。
+// 開発 DB に一時のユーザー(表示名 `test-bulk-status:<乱数>`)を作り、終了時に消す(遷移の履歴も)。監査の行は残る。
 // DATABASE_URL が無ければ全件 skip。
 // 実行: pnpm test --db src/domains/core/user/services/server/wrappers/bulkChangeStatus.db.test.ts
 
@@ -40,14 +40,13 @@ describe("bulkChangeStatus(実 DB)", { skip }, () => {
     const { db } = await import("@/lib/drizzle");
     const { eq, like, inArray } = await import("drizzle-orm");
     const { UserTable, UserStatusHistoryTable } = await import("@/domains/core/user/entities/drizzle");
-    const { USER_PROVIDER_TYPES } = await import("@/domains/core/user/constants");
     // 外の transaction は節目の TX(changeStatus に tx を渡す呼び手の決まり、user の withUserLifecycleTransaction)
     const { withUserLifecycleTransaction } = await import("@/domains/core/user/services/server/lifecycle");
     withTx = (fn) => withUserLifecycleTransaction(undefined, (tx) => fn(tx as never));
     makeUser = async (over = {}) => {
       const [row] = await db
         .insert(UserTable)
-        .values({ providerType: USER_PROVIDER_TYPES[0], providerUid: `${TAG}:${randomUUID()}`, role: "user", status: "active", ...over })
+        .values({ name: `${TAG}:${randomUUID()}`, role: "user", status: "active", ...over })
         .returning({ id: UserTable.id });
       return row.id;
     };
@@ -55,7 +54,7 @@ describe("bulkChangeStatus(実 DB)", { skip }, () => {
     historiesOf = async (id) =>
       db.select({ fromStatus: UserStatusHistoryTable.fromStatus, toStatus: UserStatusHistoryTable.toStatus, trigger: UserStatusHistoryTable.trigger }).from(UserStatusHistoryTable).where(eq(UserStatusHistoryTable.userId, id));
     cleanup = async () => {
-      const ids = (await db.select({ id: UserTable.id }).from(UserTable).where(like(UserTable.providerUid, `${TAG}:%`))).map((r) => r.id);
+      const ids = (await db.select({ id: UserTable.id }).from(UserTable).where(like(UserTable.name, `${TAG}:%`))).map((r) => r.id);
       if (ids.length > 0) {
         await db.delete(UserStatusHistoryTable).where(inArray(UserStatusHistoryTable.userId, ids));
         await db.delete(UserTable).where(inArray(UserTable.id, ids));

@@ -54,8 +54,6 @@ const claims = {
   role: "user",
   status: "active",
   isDemo: false,
-  providerType: "email",
-  providerUid: "fb-uid",
   name: "古い名前",
   expiresAt: "2030-01-01T00:00:00.000Z",
   iat: 1_700_000_000,

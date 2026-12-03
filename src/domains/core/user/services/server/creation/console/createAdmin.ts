@@ -7,7 +7,10 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
+import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { createHash } from "@/utils/hash";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
+import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
@@ -21,7 +24,7 @@ import { providerAccountItem } from "./providerAccount";
 export type CreateAdminInput = {
   name: string;
   email: string;
-  localPassword: string;
+  password: string;
   role?: string;
   [key: string]: unknown;
 };
@@ -31,8 +34,12 @@ function validateInput(input: CreateAdminInput): void {
     throw new DomainError("メールアドレスを入力してください");
   }
 
-  if (!input.localPassword) {
+  if (!input.password) {
     throw new DomainError("パスワードを入力してください");
+  }
+  const rule = passwordRuleSchema.safeParse(input.password);
+  if (!rule.success) {
+    throw new DomainError(rule.error.errors[0]?.message ?? "パスワードの形式が正しくありません");
   }
 }
 
@@ -55,14 +62,13 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
     return restoreSoftDeletedUser({
       existingUser: softDeletedUser,
       name: data.name,
-      localPassword: data.localPassword,
+      password: data.password,
       role,
       account: "local",
     });
   }
 
   const normalizedEmail = await assertEmailAvailability({
-    account: "local",
     email: data.email,
     errorMessage: "同じメールアドレスの管理者が既に存在します",
   });
@@ -70,17 +76,21 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
   const values = await UserCoreSchema.parseAsync({
     role,
     status: "active",
-    providerType: "local",
-    providerUid: randomUUID(),
-    localPassword: data.localPassword,
     email: normalizedEmail,
     name: data.name,
   });
+  // 自前の身元の subject(行の id とは別の値)とパスワードの資格のハッシュ
+  const subject = randomUUID();
+  const passwordHash = await createHash(data.password);
 
   // 行・状態の履歴(節目 statusChanged)・節目 created・監査を 1 つの節目の TX で
   const user = await withUserLifecycleTransaction(undefined, async (tx) => {
-    const [created] = await withUserNameGuard({ name: values.name, tx }, (guardTx) =>
-      (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
+    const [created] = await withEmailUnique(
+      () =>
+        withUserNameGuard({ name: values.name, tx }, (guardTx) =>
+          (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
+        ),
+      "同じメールアドレスの管理者が既に存在します",
     );
     userBase.invalidateRequestMemo();
 
@@ -92,11 +102,8 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
       tx,
     });
     await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
-    // 自前の身元・用途 login の許可・パスワードの資格を同じ取引で(受け口 userProviderAccount、上流は auth。古い列も上で書いた、D29)
-    await providerAccountItem().linkLocalAccount(
-      { userId: created.id, subject: values.providerUid, passwordHash: values.localPassword as string },
-      tx,
-    );
+    // 自前の身元・用途 login の許可・パスワードの資格を同じ取引で(受け口 userProviderAccount、上流は auth)
+    await providerAccountItem().linkLocalAccount({ userId: created.id, subject, passwordHash }, tx);
 
     await auditLogger.record({
       targetType: "user",
@@ -109,7 +116,6 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
         status: created.status,
         email: created.email,
         name: created.name,
-        providerType: created.providerType,
       },
       tx,
     });

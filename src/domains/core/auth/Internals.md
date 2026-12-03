@@ -24,7 +24,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 トークンは 2 つの値を持つ(型は `entities/session.ts`):
 
-- DB の値 `SessionDbValues`(userId・role・status・isDemo・name): リクエストごとに DB から読む。クレームの role 等は信用しない。`SessionUser` はこれと同じ(古い列の `providerType` / `providerUid` はクレームにも型にも無い、D105)
+- DB の値 `SessionDbValues`(userId・role・status・isDemo・name): リクエストごとに DB から読む。クレームの role 等は信用しない。`SessionUser` はこれと同じ(身元はクレーム idn と運ぶ値、D105)
 - 運ぶ値 `SessionCarried`(発行の時に分かった事実、切り替えの版から必須 D105。読むのは `getSessionCarried()`、`services/server/session/getSessionUser.ts`):
   - `auth_time` = 認証した時刻(秒)→ `authTime`
   - `amr` = 手段の短い名前の配列 → `methods`。語彙は lib/authBackend の `AUTH_METHODS`: `pwd`(パスワード)・`link`(メールのリンク)・`sms`(電話の確認コード)・`oauth`(外部の提供元)・`token`(発行済みのトークン)
@@ -62,7 +62,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - `auth_verification_links`(authVerificationLink): 確かめのリンク(signup | reset | email_change、値はハッシュだけ、1 回だけ)。期限切れは使った行も expiryRules の項目 `verificationLinksPrune`(`pii: true`)が消す
 - 動いている間の読み書きはただ 1 か所 `services/server/connections/store.ts`(身元を結ぶ・別の利用者の身元は 409・許可・鍵(暗号)・情報の入れ物(届いた項目だけ、項目ごとの写した時刻)・鍵の取り消しの印)
 - 切り替え(users・LINE / X の連携の表 → 身元の表。命令 `auth:switch`・埋め戻し・確認・待ちの守り D103)は 02-9 の版で各プロジェクトが 1 回流し、02-10 で道具ごと消した。手順と終わり方は notice `20261204-030000-cutover`
-- アプリ全体の読み手の切り替えは 02-9、users の古い列(`provider_type`・`provider_uid`・`local_password`・ロックの列)を消すのは 02-10
+- アプリ全体の読み手の切り替えは 02-9、users の古い列(身元・パスワード・ロックの列)を消し、メールを 1 メール 1 アカウントの部分一意にしたのは 02-10
 
 ### 宣伝の同意
 

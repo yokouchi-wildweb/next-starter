@@ -5,12 +5,9 @@
 
 import type { DbTransaction } from "@/lib/crud/server";
 
-import type { UserProviderType } from "./index";
-
-/** 作った提供元のアカウント = 行の provider_type・provider_uid(今の users の列。K3 で身元の表へ) */
+/** 作った提供元のアカウント(accountId = 選んだ口の実装のアカウントの id = その身元の subject) */
 export type UserProviderAccountRef = {
-  providerType: UserProviderType;
-  providerUid: string;
+  accountId: string;
 };
 
 /**
@@ -48,7 +45,7 @@ export type UserProviderAccountItem = {
   settle(intent: UserProviderAccountIntent, userId: string, tx: DbTransaction): Promise<void>;
   /**
    * 自前の資格の利用者(管理者・自前のパスワードの一般利用者・デモの一般利用者)の身元を、行と同じ取引で書く:
-   * 自前の身元(発行元 local、subject = 行の provider_uid に書く値)・用途 login の許可・パスワードの資格(passwordHash = ハッシュ)。在れば揃える
+   * 自前の身元(発行元 local、subject = 作り手が決める値)・用途 login の許可・パスワードの資格(passwordHash = ハッシュ)。在れば揃える
    */
   linkLocalAccount(input: { userId: string; subject: string; passwordHash: string }, tx: DbTransaction): Promise<void>;
   /** 選んだ口 auth の実装(Firebase など)が持つアカウント(subject)。無い・自前の実装なら null */

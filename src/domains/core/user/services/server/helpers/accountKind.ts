@@ -1,5 +1,5 @@
 // src/domains/core/user/services/server/helpers/accountKind.ts
-// 利用者のアカウントの種類を身元で判定する(受け口 userProviderAccount の項目、上流は auth の身元の表)。users の古い列 provider_type は読まない(D29)。
+// 利用者のアカウントの種類を身元で判定する(受け口 userProviderAccount の項目、上流は auth の身元の表)。
 // - local = 自前の身元(発行元 local)を持つ: 自前のパスワードで入る利用者(管理者など)
 // - provider = 選んだ口 auth の実装(Firebase など)のアカウントを持つ
 

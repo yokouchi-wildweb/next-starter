@@ -94,7 +94,7 @@ export default function DemoUserCreateForm({ redirectPath = "/admin/users/demo" 
       />
       <ControlledField
         control={control}
-        name="localPassword"
+        name="password"
         label="パスワード"
         renderInput={(field) => <ControlledPasswordInput field={field} autoComplete="new-password" />}
       />

@@ -33,7 +33,7 @@ before(async () => {
   ({ handler } = await import("./maintenance"));
 });
 
-const user = (role: string): SessionUser => ({ userId: `${role}-1`, role, status: "active", isDemo: false, providerType: "email", providerUid: "x", name: role }) as SessionUser;
+const user = (role: string): SessionUser => ({ userId: `${role}-1`, role, status: "active", isDemo: false, name: role }) as SessionUser;
 const ctxOf = (value: SessionUser | null) => {
   const calls = { count: 0 };
   const ctx: ProxyContext = {

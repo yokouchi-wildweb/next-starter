@@ -68,13 +68,16 @@ test("身元と資格を記録に写す(accountId = 身元の subject、ハッ�
   assert.equal(await store.findByEmail("admin@example.com"), null, "自前の身元の無い利用者は null");
 });
 
-test("update はハッシュを資格の行と users の古い列へそのまま渡し、displayName・disabled は書かない", async () => {
+test("update はハッシュを資格の行へそのまま、メール・電話は身元の利用者の行へ渡し、displayName・disabled は書かない", async () => {
   const store = createCredentialStore(tx);
   await store.update("uid-1", { passwordHash: "cc:dd", email: "new@example.com", displayName: "x", disabled: true, phoneNumber: null });
   assert.deepEqual(calls, [
     ["credential.upsert", "idn-1", "cc:dd", tx],
-    ["users.update", "uid-1", { email: "new@example.com", localPasswordHash: "cc:dd", phoneNumber: null }, tx],
+    ["users.update", "u1", { email: "new@example.com", phoneNumber: null }, tx],
   ]);
+  calls.length = 0;
+  await store.update("other", { email: "x@example.com" });
+  assert.deepEqual(calls, [], "自前の身元の無い accountId は何も書かない");
 });
 
 test("create / delete は口から扱わない", async () => {

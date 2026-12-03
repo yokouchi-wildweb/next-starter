@@ -97,7 +97,7 @@ evaluate: async ({ userId, payload }, tx) => {
 - **payload**（`UserRegisteredPayload`）:
   - `user`: 本登録後の利用者（User 型）
   - `role`: 本登録のロール
-  - `method`: 本人確認の方法（登録の券から: `"email"` = 確かめのリンク / 外部の提供元の項目の名前 `"line"`・`"google"` …。古い列 provider_type は読まない）
+  - `method`: 本人確認の方法（登録の券から: `"email"` = 確かめのリンク / 外部の提供元の項目の名前 `"line"`・`"google"` …）
   - `entry`: 登録の入口（券の entry: `"signup"`・`"entry"`・`"login"` …）
   - `inviteCode`: 招待コードの適用結果（`{ applied: true }` / `{ applied: false, reason }` / `null` = 指定なし）
 

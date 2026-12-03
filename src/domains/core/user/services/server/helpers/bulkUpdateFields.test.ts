@@ -23,7 +23,7 @@ describe("parseBulkUpdateFields", () => {
     assert.deepEqual(parseBulkUpdateFields({ adminMemo: "" }), { adminMemo: null });
   });
 
-  for (const field of ["name", "status", "role", "email", "phoneNumber", "localPassword", "newPassword", "isDemo", "avatarUrl", "deletedAt"]) {
+  for (const field of ["name", "status", "role", "email", "phoneNumber", "password", "newPassword", "isDemo", "avatarUrl", "deletedAt"]) {
     test(`${field} は黙って捨てず 400 にする`, () => {
       assert.throws(() => parseBulkUpdateFields({ adminMemo: "memo", [field]: "x" }), (e) => status(e) === 400);
     });

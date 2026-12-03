@@ -22,10 +22,11 @@ test("parseHiddenColumnDeclarations: defineHiddenColumns の宣言を読み取�
   });
 });
 
-test("collectHiddenColumns: domains の地区の entities/<登録名>/drizzle.ts から宣言を集める（users.localPassword・devicePairing を含む）", () => {
+test("collectHiddenColumns: domains の地区の entities/<登録名>/drizzle.ts から宣言を集める（pairedDevice・devicePairing を含む。users は秘匿カラムを持たない）", () => {
   const collected = collectHiddenColumns(path.join(import.meta.dirname, ".."));
-  assert.ok(collected.UserTable?.includes("localPassword"));
+  assert.ok(collected.PairedDeviceTable?.includes("tokenHash"));
   assert.ok(collected.DevicePairingTable?.includes("codeHash"));
+  assert.equal(collected.UserTable, undefined);
 });
 
 const ruleTester = new RuleTester({

@@ -41,7 +41,7 @@ export const task: OneShotTask = {
     const skipped: { userId: string; why: string }[] = [];
     const living: string[] = [];
     for (const userId of userIds) {
-      const user = await userService.findByIdWithSecrets(userId);
+      const user = await userService.getWithDeleted(userId);
       if (!user) skipped.push({ userId, why: "見つからない(消えている)" });
       else if (user.status !== "withdrawn") living.push(`${userId} (${user.status})`);
       else targets.push(userId);

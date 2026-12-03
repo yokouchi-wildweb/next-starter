@@ -2,7 +2,6 @@
 
 import { userBase } from "./userBase";
 import { checkAdminUserExists } from "./finders/checkAdminUserExists";
-import { findByIdWithSecrets } from "./finders/findByIdWithSecrets";
 import { listActiveByEmail } from "./finders/listActiveByEmail";
 import { listActiveByNormalizedEmail } from "./finders/listActiveByNormalizedEmail";
 import { findIdentityUser } from "./finders/findIdentityUser";
@@ -33,7 +32,7 @@ import { changeRole } from "./wrappers/changeRole";
 import { softDelete } from "./wrappers/softDelete";
 import { searchWithProfile } from "./wrappers/searchWithProfile";
 import { bulkUpdate, bulkUpdateByIds } from "./wrappers/bulkUpdate";
-import { checkLockState, recordFailedLogin, clearLockState } from "./wrappers/lockoutPolicy";
+import { checkLockState, recordFailedLogin } from "./wrappers/lockoutPolicy";
 
 export type { UserLoginNameValues } from "./finders/findLoginNameValues";
 export { requireUserRecord } from "./resolvers/requireUserRecord";
@@ -75,15 +74,14 @@ export const userService = {
   // finders
   // 身元の表(auth_identities)の user_id から行を引く(auth の findByIdentity だけが呼ぶ)
   findIdentityUser,
-  // 古い列で引く(auth の資格の意図の照らし合わせ credentials/reconcile だけ。02-10 で列ごと消える)
+  // メールで引く(auth の自前のアカウント・資格の意図の照らし合わせ)
   listActiveByEmail,
   // 正規化したメールで引く(auth の重複の確かめ。退会済みも返す)
   listActiveByNormalizedEmail,
-  findByIdWithSecrets,
   checkAdminUserExists,
   // 提供元の欄だけ(auth の userLifecycle の項目が TX の中で読む。論理削除済みも返す)
   findLoginNameValues,
-  // 自前の資格の行(auth の credentialStore だけが読む。TX を受け、ハッシュをそのまま書く)
+  // 自前の資格の利用者の行のメール・電話(auth の credentialStore だけが書く。TX を受ける)
   localCredentials,
   findSignupSummariesByIds,
   // wrappers
@@ -99,7 +97,6 @@ export const userService = {
   // lockout policy
   checkLockState,
   recordFailedLogin,
-  clearLockState,
   // creation (console)
   createAdmin,
   createGeneralUser,

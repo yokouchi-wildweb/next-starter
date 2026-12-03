@@ -39,7 +39,6 @@ describe("全員・ロール宛ての利用者の引き(実 DB、戻す)", { ski
           const before = { all: await store.countUserIds({}), admins: await store.countUserIds({ roles: ["admin"] }) };
 
           // 自分の利用者: id の頭をそろえて一覧の最後に並べる(引きを自分の行だけで確かめる)
-          const stamp = `msg-store-${Date.now()}`;
           const prefix = `ffffffff-ffff-4fff-bfff-${randomUUID().replace(/-/g, "").slice(0, 8)}`;
           const idOf = (n: number) => `${prefix}${String(n).padStart(4, "0")}`;
           const rows: Partial<typeof UserTable.$inferInsert>[] = [
@@ -53,8 +52,6 @@ describe("全員・ロール宛ての利用者の引き(実 DB、戻す)", { ski
           await tx.insert(UserTable).values(
             rows.map((over, n) => ({
               id: idOf(n + 1),
-              providerType: "local" as const,
-              providerUid: `${stamp}-${n}`,
               role: "user" as const,
               status: "active" as const,
               ...over,

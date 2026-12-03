@@ -8,7 +8,7 @@ import { localCredentialOf } from "./identity/identityReads";
 
 /**
  * 現在ログイン中のユーザーのパスワードを検証する
- * 自前の資格(身元 "local" の auth_password_credentials のハッシュ)を持つユーザーのみ対応(02-6: users.local_password は読まない)
+ * 自前の資格(身元 "local" の auth_password_credentials のハッシュ)を持つユーザーのみ対応
  *
  * @param userId - 検証対象のユーザーID
  * @param password - 検証するパスワード（平文）
@@ -20,7 +20,7 @@ export async function verifyCurrentUserPassword(
   password: string,
 ): Promise<boolean> {
   // ユーザーを取得（論理削除されたユーザーも含む）
-  const user = await userService.findByIdWithSecrets(userId);
+  const user = await userService.getWithDeleted(userId);
 
   if (!user) {
     throw new DomainError(`ユーザーが見つかりません (ID: ${userId})`, { status: 404 });

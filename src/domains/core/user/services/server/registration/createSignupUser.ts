@@ -6,7 +6,7 @@
 // - 戻り(existingUserId、退会者 withdrawn・古い仮の行 pending): 同じ users.id を active に戻す(名前・メール・ロールはフォームの値)→
 //   状態の履歴(節目 statusChanged)→ 監査 withdrawn は user.rejoined / pending は user.registered(D63 (3)、Q9)
 // - メールは呼び手が正規化した値(auth の normalizeEmail)
-// - 古い列 provider_type・provider_uid は今まで通り書く(D29、02-10 まで)。戻りは前の行の値を残す(読むのは 02-4 の埋め戻しだけ)
+// - メールは 1 メール 1 アカウント(D73): ぶつかった書き込みは 409(helpers/emailMatch.ts の withEmailUnique)
 // - 新規・戻りのとき、一番外のコミットの後にログインの記録 signup(best-effort)
 // 身元・login の許可・パスワードの資格は呼び手(auth)が同じ TX で書く。未認証の経路なので監査の actor は本人
 
@@ -17,6 +17,7 @@ import type { UserRoleType } from "@/domains/core/user/constants";
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserActivationSchema, UserCoreSchema } from "@/domains/core/user/entities/schema";
+import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
 import {
   lifecycleBaseOf,
@@ -26,7 +27,7 @@ import {
 } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userBase } from "@/domains/core/user/services/server/userBase";
-import type { UserLifecycleSignup, UserProviderType } from "@/domains/core/user/types";
+import type { UserLifecycleSignup } from "@/domains/core/user/types";
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import { recordLoginEvent } from "@/domains/userLoginEvent/services/server";
 import type { DbTransaction } from "@/lib/crud/server";
@@ -43,9 +44,6 @@ export type CreateSignupUserInput = {
   name: string;
   /** 有効なロール(既定は呼び手の auth が決める) */
   role: string;
-  /** 新しく作る行の古い列に書く値(D29): 外部の身元は提供元の種類と subject、メールの登録は選んだ実装の種類とアカウントの id。戻りでは読まない */
-  providerType?: UserProviderType;
-  providerUid?: string;
   /** 戻す利用者(退会者・古い仮の行)。省略 = 新しく作る */
   existingUserId?: string | null;
   /** 登録の券の入口と方法(節目 created に渡す) */
@@ -80,24 +78,22 @@ export async function createSignupUser(input: CreateSignupUserInput): Promise<Cr
 }
 
 async function insertUser(tx: DbTransaction, input: CreateSignupUserInput): Promise<CreateSignupUserResult> {
-  if (!input.providerType || !input.providerUid) throw new Error("createSignupUser: 新しく作る行の provider_type・provider_uid が無い(D29)");
   const now = new Date();
   const values = await UserCoreSchema.parseAsync({
     role: input.role,
     status: "active",
-    providerType: input.providerType,
-    providerUid: input.providerUid,
     isDemo: false,
     email: input.email,
-    localPassword: null,
     name: input.name,
     lastAuthenticatedAt: now,
     signupIp: input.ip ?? null,
   });
-  const user = await withUserNameGuard({ name: values.name, tx }, async (guardTx) => {
-    const [inserted] = (await (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable))) as User[];
-    return inserted;
-  });
+  const user = await withEmailUnique(() =>
+    withUserNameGuard({ name: values.name, tx }, async (guardTx) => {
+      const [inserted] = (await (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable))) as User[];
+      return inserted;
+    }),
+  );
   if (!user) throw new Error("createSignupUser: 行を書けなかった");
 
   await recordStatusTransition({ userId: user.id, fromStatus: null, toStatus: "active", trigger: "signup_activate", tx });

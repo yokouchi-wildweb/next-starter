@@ -12,7 +12,7 @@ import type { User } from "@/domains/core/user/entities";
 
 declare const boundIdentityBrand: unique symbol;
 
-/** 結び付けた利用者(DB の行。秘匿カラム localPassword は null = createCrudService が返す行と同じ形、ハッシュは持たない) */
+/** 結び付けた利用者(DB の行。パスワードのハッシュは users に無い: 資格の表) */
 export type BoundUser = User;
 
 /** 確かめた身元に結び付けた利用者と、セッションが運ぶ値 */

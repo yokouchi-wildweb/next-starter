@@ -76,8 +76,6 @@ async function setUp(tx: Tx) {
   await tx.insert(UserTable).values(
     rows.map((over, i) => ({
       id: idOf(i + 1),
-      providerType: "local" as const,
-      providerUid: `${stamp}-${i + 1}`,
       role: "user" as const,
       status: "active" as const,
       name: `${stamp}-${i + 1}`,
