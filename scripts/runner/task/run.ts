@@ -29,6 +29,9 @@
 // package.json の task スクリプトは scripts/runner/preload/serverOnly.mjs を preload する
 // （タスクが `import "server-only"` を持つ server コードに届くため。テストと同じ理由）。
 
+// env ファイルを最初に読む(./env.ts: 後ろの import が @/lib/drizzle を読む前に DATABASE_URL を入れる)
+import "./env";
+
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -38,13 +41,10 @@ import { type LoadedCronTask, loadCronTasks } from "../../structure/cron/discove
 import { assertNoCronOverlap, listOneShotTasks, loadOneShotTask, type OneShotTaskFile } from "./discover";
 import { type ExecuteOutcome, dryRunRefusal, executeTask, isDryRun } from "./execute";
 import { invocationOf } from "./invocation";
-import { asSystem, loadEnvFile, requireDatabase } from "./prepare";
+import { asSystem, requireDatabase } from "./prepare";
 import { collectRunMeta } from "./record";
 import { writeJournalDraft } from "./journal";
 import { dbTaskRunStore, localMigrationKey, migrationKey, resolveByHand } from "./store";
-
-// env ファイルを読む（prepare.ts）。タスク本体は動的 import なので、ここで読めば間に合う。
-loadEnvFile("pnpm task");
 
 type TaskFn = () => Promise<Record<string, unknown>>;
 
