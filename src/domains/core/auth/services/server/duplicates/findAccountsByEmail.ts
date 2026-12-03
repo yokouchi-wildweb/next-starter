@@ -2,10 +2,11 @@
 //
 // 同じメールの利用者が居るかと、居ればその人のログインの手段(D86 D91 (c)、auth.signupFlow の重複の確かめ)。
 // 確かめる所: 確かめのリンクを送る時(POST /api/auth/links/signup)・外部の提供元からの戻り(T69)・最後は DB の unique(02-10)。
-// - メールは正規化して比べる(normalizeEmail、保存済みの側は user の listActiveByNormalizedEmail が同じ形にする)
+// - メールは正規化して比べる(normalizeEmail。users.email はこの形で保存する = 部分一意 users_email_uq なので、
+//   user の listActiveByNormalizedEmail は正規化した入力を保存した値とそのまま比べる)
 // - 当たり = 本登録済みの状態(USER_REGISTERED_STATUSES)の利用者。退会済みだけの時は withdrawn: true(当たりにしない、
 //   戻すか断るかは身元を確かめた後の 1 つの判断 ../signup/withdrawn.ts)。登録の途中(pending)の古い行は当たりにせず、returning で返す
-//   (登録の送信が同じ users.id に戻す。02-9 で消える)
+//   (登録の送信が同じ users.id に戻す。仮の行は 02-9 の切り替えで消え、今は作られない = 古い行が残っている時だけ返る)
 // - 手段: パスワードを持つ(自前の資格 または 選んだ実装のメールとパスワードのアカウント)→ password(ログイン・再設定へ)。無ければ外部の身元の提供元(providers: 名前と表示名)
 //   の並び(『このメールアドレスは LINE で登録されています』)。提供元の項目は呼び手が渡す(ドメインは wiring を読まない)、
 //   項目の無い発行元は発行元の字面を名前と表示名にする
