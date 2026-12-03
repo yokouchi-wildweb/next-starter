@@ -33,7 +33,6 @@ import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { DomainError } from "@/lib/errors";
 
-import { signupConsents } from "../../../extensions/signupConsents";
 import { connectionCatalogOf } from "../connections";
 import { findIdentity, LOGIN_USE, touchAuthenticated, writeInfos } from "../connections/store";
 import { bindVerifiedIdentity, createWithIdentity } from "../identity";
@@ -45,6 +44,7 @@ import { recordSignupFailure } from "../signupAudit";
 import { methodOfTicket, sessionMethodOf } from "./entries";
 import { AlreadyRegisteredError, TicketInvalidError } from "./errors";
 import { resolveSignupTarget } from "./bound";
+import { activeSignupConsents } from "./consentSlots";
 
 /** 流入経路(API ルートが cookie から復元して渡す。クライアントの申告値ではない) */
 export type SignupAcquisitionInput = { touches: AcquisitionTouch[]; extras?: AcquisitionExtras | null };
@@ -189,7 +189,7 @@ async function recordExternalLogin(
   }
 }
 
-/** 同意の差し込み: フォームが値を送った項目だけを並びの順に(門番で閉じたドメインの項目は外す) */
+/** 同意の差し込み: 今記録する項目(欄と同じ並び ./consentSlots.ts)のうち、フォームが値を送った項目だけを並びの順に。欄の出ない項目への値は知らない鍵と同じく読まない */
 async function runSignupConsents(
   userId: string,
   consents: Record<string, unknown> | undefined,
@@ -197,9 +197,9 @@ async function runSignupConsents(
   tx: DbTransaction,
 ): Promise<void> {
   if (!consents) return;
-  for (const { plug } of gate.plugs(signupConsents)) {
-    if (!Object.prototype.hasOwnProperty.call(consents, plug.name)) continue;
-    await plug.handle({ userId, value: consents[plug.name], rejoin }, tx);
+  for (const item of activeSignupConsents()) {
+    if (!Object.prototype.hasOwnProperty.call(consents, item.name)) continue;
+    await item.handle({ userId, value: consents[item.name], rejoin }, tx);
   }
 }
 
