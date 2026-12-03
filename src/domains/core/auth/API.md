@@ -136,7 +136,8 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 - `POST /api/auth/links/email-change` `{ token }`(公開・門番なし、rateLimit `signupEmail`): 着地の画面 `/auth/continue?k=email_change` の『続ける』だけが送る。セッションは要らない(リンクが本人を運ぶ)、出し直さない → 200 `{ next, email }` / 400 `link_invalid` / 409 `email_taken`
 #### マイページの画面(`/mypage/account/email`・`/mypage/account/password`・`/auth/continue?k=email_change`)
 
-client サービス `services/client/account.ts`。部品 `EditEmail`(props `currentEmail`)・`EditPassword`(props `{ mode: "set" }` \| `{ mode: "change", holder, email }`、どちらも user の components)・`EmailChangeContinue`(props `token`、auth)は hook を呼んで描くだけ。
+client サービス `services/client/account.ts`。部品 `EditEmail`(props `currentEmail`)・`EditPassword`(props `{ mode: "set" }` \| `{ mode: "change", holder, email }`)・`EmailChangeContinue`(props `token`)は auth の components で、hook を呼んで描くだけ(見出しと戻る = user の `AccountPageHeader` は画面が置く)。
+文言は設定 `authConfig.account.texts`(メールとパスワードの項目 `details*` は画面が `AccountDetails` の props `credentialTexts` に渡す。タイトル・プロフィール・電話の項目は `userConfig.account.texts`)。誤りの code の文も同じ設定(入力の検証の文は form の schema)。
 
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |
@@ -173,7 +174,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 #### つないでいるアカウントの画面(`/mypage/connections`・`/mypage/connections/claim`)
 
-門番の規則 `mypageConnections`(親 `pageMypage`)、マイページのメニューの項目 `plugs/userMypageMenu/connections.ts`(user の増設点)。client サービス `services/client/connections.ts`。
+門番の規則 `mypageConnections`(親 `pageMypage`)、マイページのメニューの項目 `plugs/userMypageMenu/connections.ts`(user の増設点)。client サービス `services/client/connections.ts`。文言は設定 `authConfig.connectionsDisplay.texts`(`{time}`・`{provider}`・`{use}`、`errors` = `?connection_error=` のコードごと、`claim*` = ログインしてつなぐ)。
 
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |

@@ -10,6 +10,7 @@
 import { useCallback, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 
+import { authConfig } from "@/domains/core/auth/config";
 import { fetchMyConnections, removeMyConnectionUse, type AccountConnection } from "@/domains/core/auth/services/client/connections";
 import { err, isHttpError } from "@/lib/errors";
 
@@ -23,8 +24,6 @@ export type UseMyConnectionsParams = {
 /** 外す途中の組 */
 export type RemovingPair = { provider: string; use: string };
 
-const LAST_LOGIN_MESSAGE = "最後のログインの方法なので外せません。ほかのログインの方法を足してから外してください。";
-const NOT_FOUND_MESSAGE = "このつながりはもうありません。";
 
 export function useMyConnections({ initialConnections }: UseMyConnectionsParams = {}) {
   const { cache } = useSWRConfig();
@@ -45,7 +44,8 @@ export function useMyConnections({ initialConnections }: UseMyConnectionsParams 
         await removeMyConnectionUse(provider, use);
       } catch (failure) {
         const status = isHttpError(failure) ? failure.status : null;
-        setRemoveError(status === 409 ? LAST_LOGIN_MESSAGE : status === 404 ? NOT_FOUND_MESSAGE : err(failure, "つながりを外せませんでした"));
+        const { texts } = authConfig.connectionsDisplay;
+        setRemoveError(status === 409 ? texts.removeLastLogin : status === 404 ? texts.removeNotFound : err(failure, texts.removeFailed));
       } finally {
         await mutate();
         setRemoving(null);

@@ -10,6 +10,7 @@ import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { authConfig } from "@/domains/core/auth/config";
 import { requestEmailChange } from "@/domains/core/auth/services/client/account";
 import { retryAfterSecondsOf } from "@/domains/core/auth/services/client/passwordReset";
 import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
@@ -22,14 +23,15 @@ export type UseEmailChangeParams = {
   destination?: string | null;
 };
 
-const SEND_FAILED_MESSAGE = "確認のメールの送信に失敗しました";
-
-/** 誤りの code ごとの文(送り直しの秒は {seconds}) */
-const ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  email_unchanged: "今と同じメールアドレスです。",
-  email_taken: "このメールアドレスはほかのアカウントで使われています。",
-  link_resend_too_soon: "少し時間をおいてから({seconds}秒後)もう一度お試しください。",
-  link_email_limited: "このメールアドレスへの送信の回数が上限に達しました。しばらくしてからお試しください。",
+/** 誤りの code ごとの文(設定 authConfig.account.texts、送り直しの秒は {seconds}) */
+const errorMessages = (): Readonly<Record<string, string>> => {
+  const { texts } = authConfig.account;
+  return {
+    email_unchanged: texts.emailUnchanged,
+    email_taken: texts.emailTaken,
+    link_resend_too_soon: texts.emailResendTooSoon,
+    link_email_limited: texts.emailLimited,
+  };
 };
 
 export function useEmailChange({ destination }: UseEmailChangeParams = {}) {
@@ -48,10 +50,10 @@ export function useEmailChange({ destination }: UseEmailChangeParams = {}) {
         setSentTo(trimmed);
       } catch (error) {
         const { code } = signupErrorOf(error);
-        const template = code ? ERROR_MESSAGES[code] : undefined;
+        const template = code ? errorMessages()[code] : undefined;
         const message = template
           ? template.replace("{seconds}", String(retryAfterSecondsOf(error) ?? 60))
-          : err(error, SEND_FAILED_MESSAGE);
+          : err(error, authConfig.account.texts.emailSendFailed);
         form.setError("root", { type: "server", message });
       } finally {
         setIsSubmitting(false);

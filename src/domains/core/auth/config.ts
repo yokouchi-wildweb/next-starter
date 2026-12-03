@@ -6,6 +6,7 @@
 
 import override, { type Extra } from "@/config/domains/auth.config";
 import type { LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
+import type { ConnectionErrorCode } from "@/domains/core/auth/services/server/connections/flow/errors";
 import type { RoleCategory } from "@/domains/core/user/constants";
 import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfig";
 
@@ -107,8 +108,34 @@ export type AuthConfig = {
   /**
    * つないでいるアカウントの一覧の見せ方(D59)。showNames = 提供元の側でのその人の名前(LINE の表示名など、写した時刻つき)を出すか。
    * false = 提供元と結んだ日だけ。読み手 services/server/account/connections.ts
+   * texts = つないでいるアカウントの画面(部品 Connections)と『ログインしてつなぐ』(部品 ConnectionClaim)の文言(fork の値)。
+   *   {time} = 日時 / {provider} = 提供元の名前 / {use} = 用途の名前。errors = 足すのに失敗して戻った時(?connection_error=)のコードごとの文
    */
-  connectionsDisplay: { showNames: boolean };
+  connectionsDisplay: {
+    showNames: boolean;
+    texts: {
+      listTitle: string;
+      empty: string;
+      receivedAt: string;
+      grantedSince: string;
+      lastLogin: string;
+      removeLabel: string;
+      removeLastLogin: string;
+      removeNotFound: string;
+      removeFailed: string;
+      addTitle: string;
+      addLabel: string;
+      errors: Record<ConnectionErrorCode, string>;
+      claimTitle: string;
+      claimBody: string;
+      claimLabel: string;
+      claimSkipLabel: string;
+      claimInvalid: string;
+      claimHeldByOther: string;
+      claimLimit: string;
+      claimFailed: string;
+    };
+  };
   /**
    * アプリ内ブラウザ(LINE・Instagram などの埋め込みの webview)の案内(D64 (3)-(5))。見分けは lib inAppBrowser
    * - banner: ページ全体の案内の帯(根の常駐の項目 plugs/rootMounts/inAppBrowserBanner)を出すか
@@ -159,6 +186,70 @@ export type AuthConfig = {
       failed: string;
       forgotLabel: string;
       otherMeansHint: string;
+    };
+  };
+  /**
+   * マイページのアカウントの画面の文言(02-7、fork の値)。{email} = 宛先・新しいアドレス / {seconds} = 送り直しまでの秒
+   * - details*: アカウント基本情報のメールとパスワードの項目(画面が部品 AccountDetails に値で渡す。タイトル・プロフィール・電話は user の account.texts)
+   * - email*: メールの変更・登録(部品 EditEmail と hook useEmailChange の誤りの文)/ continue*: リンクの着地(部品 EmailChangeContinue)
+   * - password*: パスワードの設定・変更(部品 EditPassword と hook useSetOwnPassword / useChangeOwnPassword の誤りの文)
+   */
+  account: {
+    texts: {
+      detailsEmailLabel: string;
+      detailsEmailUnset: string;
+      detailsPasswordLabel: string;
+      detailsPasswordChange: string;
+      detailsPasswordSet: string;
+      detailsPasswordNeedsEmail: string;
+      backLabel: string;
+      emailChangeTitle: string;
+      emailRegisterTitle: string;
+      emailCurrentLabel: string;
+      emailNewLabel: string;
+      emailRegisterLabel: string;
+      emailPlaceholder: string;
+      emailChangeHint: string;
+      emailRegisterHint: string;
+      emailSubmitLabel: string;
+      emailSentTitle: string;
+      emailSentBody: string;
+      emailRetryLabel: string;
+      emailUnchanged: string;
+      emailTaken: string;
+      emailResendTooSoon: string;
+      emailLimited: string;
+      emailSendFailed: string;
+      continueTitle: string;
+      continueBody: string;
+      continueLabel: string;
+      continueDoneTitle: string;
+      continueDoneBody: string;
+      continueDoneLabel: string;
+      continueLinkInvalid: string;
+      continueTaken: string;
+      continueRetryLabel: string;
+      continueFailed: string;
+      passwordSetTitle: string;
+      passwordChangeTitle: string;
+      passwordLabel: string;
+      passwordConfirmLabel: string;
+      passwordCurrentLabel: string;
+      passwordNewLabel: string;
+      passwordNewConfirmLabel: string;
+      passwordPlaceholder: string;
+      passwordConfirmPlaceholder: string;
+      passwordSetSubmitLabel: string;
+      passwordChangeSubmitLabel: string;
+      passwordSetDone: string;
+      passwordChangeDone: string;
+      passwordBackLabel: string;
+      passwordExists: string;
+      passwordEmailRequired: string;
+      passwordAccountTaken: string;
+      passwordWrongCurrent: string;
+      passwordSetFailed: string;
+      passwordChangeFailed: string;
     };
   };
   /**
@@ -235,7 +326,40 @@ const defaults: AuthConfig = {
     x: { login: { enabled: false }, api: { enabled: true } },
     google: { login: { enabled: true } },
   },
-  connectionsDisplay: { showNames: true },
+  connectionsDisplay: {
+    showNames: true,
+    texts: {
+      listTitle: "つないでいるアカウント",
+      empty: "つないでいる外部のアカウントはありません。",
+      receivedAt: "名前を受け取った日時: {time}",
+      grantedSince: "{time} から",
+      lastLogin: "最後のログインの方法",
+      removeLabel: "外す",
+      removeLastLogin: "最後のログインの方法なので外せません。ほかのログインの方法を足してから外してください。",
+      removeNotFound: "このつながりはもうありません。",
+      removeFailed: "つながりを外せませんでした",
+      addTitle: "アカウントをつなぐ",
+      addLabel: "{provider}を{use}につなぐ",
+      errors: {
+        invalid_state: "つなぐ手続きの有効期限が切れたか、正しくありません。もう一度お試しください。",
+        provider_error: "つなぐ先のサービスで問題が起きました。しばらくしてからお試しください。",
+        rejected: "つなぐ先のサービスで確認できませんでした。もう一度お試しください。",
+        forbidden: "このアカウントではつなげません。",
+        held_by_other: "その外部のアカウントは、ほかの利用者につながっています。",
+        limit_reached: "この使い方でつなげる数の上限に達しています。",
+        not_available: "今はこの組み合わせではつなげません。",
+        failed: "つなげませんでした。しばらくしてからお試しください。",
+      },
+      claimTitle: "外部のアカウントをつなぐ",
+      claimBody: "さきほどログインに使った外部のアカウントを、このアカウントにつなぎます。次からはそのアカウントでもログインできます。",
+      claimLabel: "つなぐ",
+      claimSkipLabel: "つながずに進む",
+      claimInvalid: "つなぐ手続きの有効期限が切れたか、もう済んでいます。もう一度、外部のアカウントでログインからやり直してください。",
+      claimHeldByOther: "その外部のアカウントは、ほかの利用者につながっています。",
+      claimLimit: "この使い方でつなげる数の上限に達しています。",
+      claimFailed: "アカウントをつなげませんでした",
+    },
+  },
   inAppBrowser: {
     banner: false,
     texts: {
@@ -269,6 +393,64 @@ const defaults: AuthConfig = {
       failed: "ログインに失敗しました。しばらくしてからもう一度お試しください。",
       forgotLabel: "パスワードを再設定する",
       otherMeansHint: "下のほかの方法でもログインできます。",
+    },
+  },
+  account: {
+    texts: {
+      detailsEmailLabel: "メールアドレス",
+      detailsEmailUnset: "未設定(メールを登録)",
+      detailsPasswordLabel: "パスワード",
+      detailsPasswordChange: "パスワードを変更",
+      detailsPasswordSet: "パスワードを設定",
+      detailsPasswordNeedsEmail: "メールを登録すると設定できます",
+      backLabel: "戻る",
+      emailChangeTitle: "メールアドレスを変更",
+      emailRegisterTitle: "メールアドレスを登録",
+      emailCurrentLabel: "今のメールアドレス",
+      emailNewLabel: "新しいメールアドレス",
+      emailRegisterLabel: "メールアドレス",
+      emailPlaceholder: "example@example.com",
+      emailChangeHint: "入力したアドレスに確認のメールを送ります。メールのリンクを開いて『続ける』を押すと変更が終わります。",
+      emailRegisterHint: "入力したアドレスに確認のメールを送ります。メールのリンクを開いて『続ける』を押すと登録が終わります。",
+      emailSubmitLabel: "確認のメールを送る",
+      emailSentTitle: "確認のメールを送りました",
+      emailSentBody: "{email} に確認のリンクを送りました。メールのリンクを開いて『続ける』を押すと切り替わります。",
+      emailRetryLabel: "別のメールアドレスにする",
+      emailUnchanged: "今と同じメールアドレスです。",
+      emailTaken: "このメールアドレスはほかのアカウントで使われています。",
+      emailResendTooSoon: "少し時間をおいてから({seconds}秒後)もう一度お試しください。",
+      emailLimited: "このメールアドレスへの送信の回数が上限に達しました。しばらくしてからお試しください。",
+      emailSendFailed: "確認のメールの送信に失敗しました",
+      continueTitle: "メールアドレスを切り替えます",
+      continueBody: "下のボタンを押すと、このメールアドレスに切り替わります。",
+      continueLabel: "続ける",
+      continueDoneTitle: "メールアドレスを変更しました",
+      continueDoneBody: "新しいメールアドレス: {email}",
+      continueDoneLabel: "アカウントへ",
+      continueLinkInvalid: "このリンクは使えません(期限切れか、使用済みです)。もう一度メールアドレスの変更からやり直してください。",
+      continueTaken: "このメールアドレスはほかのアカウントで使われています。別のメールアドレスでやり直してください。",
+      continueRetryLabel: "メールアドレスの変更へ",
+      continueFailed: "メールアドレスを変更できませんでした",
+      passwordSetTitle: "パスワードを設定",
+      passwordChangeTitle: "パスワードを変更",
+      passwordLabel: "パスワード",
+      passwordConfirmLabel: "パスワード(確認)",
+      passwordCurrentLabel: "今のパスワード",
+      passwordNewLabel: "新しいパスワード",
+      passwordNewConfirmLabel: "新しいパスワード(確認)",
+      passwordPlaceholder: "8文字以上",
+      passwordConfirmPlaceholder: "同じパスワードを入力",
+      passwordSetSubmitLabel: "パスワードを設定",
+      passwordChangeSubmitLabel: "パスワードを変更",
+      passwordSetDone: "パスワードを設定しました。次からメールアドレスとパスワードでもログインできます。",
+      passwordChangeDone: "パスワードを変更しました。ほかの端末ではログインし直してください。",
+      passwordBackLabel: "アカウントへ戻る",
+      passwordExists: "パスワードはもう設定されています。",
+      passwordEmailRequired: "先にメールアドレスを登録してください。",
+      passwordAccountTaken: "このメールアドレスのアカウントはほかの方が使っています。",
+      passwordWrongCurrent: "今のパスワードが違います。",
+      passwordSetFailed: "パスワードの設定に失敗しました",
+      passwordChangeFailed: "パスワードの変更に失敗しました",
     },
   },
   passwordReset: {

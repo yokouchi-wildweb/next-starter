@@ -10,16 +10,17 @@ import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { authConfig } from "@/domains/core/auth/config";
 import { setOwnPassword } from "@/domains/core/auth/services/client/account";
 import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
 import { err } from "@/lib/errors";
 
 import { SetPasswordDefaultValues, SetPasswordFormSchema, type SetPasswordFormValues } from "./account/formEntities";
 
-const ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  password_exists: "パスワードはもう設定されています。",
-  email_required: "先にメールアドレスを登録してください。",
-  account_taken: "このメールアドレスのアカウントはほかの方が使っています。",
+/** 誤りの code ごとの文(設定 authConfig.account.texts) */
+const errorMessages = (): Readonly<Record<string, string>> => {
+  const { texts } = authConfig.account;
+  return { password_exists: texts.passwordExists, email_required: texts.passwordEmailRequired, account_taken: texts.passwordAccountTaken };
 };
 
 export function useSetOwnPassword() {
@@ -37,7 +38,7 @@ export function useSetOwnPassword() {
         setDone(true);
       } catch (error) {
         const { code } = signupErrorOf(error);
-        form.setError("root", { type: "server", message: (code && ERROR_MESSAGES[code]) || err(error, "パスワードの設定に失敗しました") });
+        form.setError("root", { type: "server", message: (code && errorMessages()[code]) || err(error, authConfig.account.texts.passwordSetFailed) });
       } finally {
         setIsSubmitting(false);
       }

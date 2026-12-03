@@ -4,6 +4,7 @@
 //   (removable false = 最後のログインの方法の login は外せない。サーバーも 409 で断る)
 // - 足す: loader が作る、まだ持たない使える組(提供元 × 用途)の開始の route へのリンク(画面を移す方式だけ、D64 (1))。戻ると ?connection_error= の知らせ
 // - アプリ内ブラウザで使えない提供元がある時は InAppBrowserGuide(D64 (3))
+// 文言は設定 authConfig.connectionsDisplay.texts
 
 "use client";
 
@@ -16,6 +17,7 @@ import { Para } from "@/components/TextBlocks/Para";
 import { SecTitle } from "@/components/TextBlocks/SecTitle";
 import { Span } from "@/components/TextBlocks/Span";
 import { InAppBrowserGuide } from "@/domains/core/auth/components/InAppBrowserGuide";
+import { authConfig } from "@/domains/core/auth/config";
 import { useMyConnections } from "@/domains/core/auth/hooks/useMyConnections";
 import type { AccountConnection } from "@/domains/core/auth/services/client/connections";
 import type { ConnectionErrorCode } from "@/domains/core/auth/services/server/connections";
@@ -42,39 +44,29 @@ export type ConnectionsProps = {
   connectionError?: ConnectionErrorCode | null;
 };
 
-const CONNECTION_ERROR_MESSAGES: Record<ConnectionErrorCode, string> = {
-  invalid_state: "つなぐ手続きの有効期限が切れたか、正しくありません。もう一度お試しください。",
-  provider_error: "つなぐ先のサービスで問題が起きました。しばらくしてからお試しください。",
-  rejected: "つなぐ先のサービスで確認できませんでした。もう一度お試しください。",
-  forbidden: "このアカウントではつなげません。",
-  held_by_other: "その外部のアカウントは、ほかの利用者につながっています。",
-  limit_reached: "この使い方でつなげる数の上限に達しています。",
-  not_available: "今はこの組み合わせではつなげません。",
-  failed: "つなげませんでした。しばらくしてからお試しください。",
-};
-
 const formatTime = (iso: string) => new Date(iso).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" });
 
 export function Connections({ initialConnections, addable, useLabels, connectionError }: ConnectionsProps) {
   const { connections, remove, removing, removeError } = useMyConnections({ initialConnections });
   const labelOf = (use: string) => useLabels[use] ?? use;
+  const { texts } = authConfig.connectionsDisplay;
 
   return (
     <Section>
       <Stack gap="lg">
         {connectionError && (
           <Para tone="destructive" size="sm" className="my-0" role="alert">
-            {CONNECTION_ERROR_MESSAGES[connectionError]}
+            {texts.errors[connectionError]}
           </Para>
         )}
 
         <Stack gap="sm">
           <SecTitle as="h2" size="lg">
-            つないでいるアカウント
+            {texts.listTitle}
           </SecTitle>
           {connections.length === 0 ? (
             <Para size="sm" tone="muted" className="my-0">
-              つないでいる外部のアカウントはありません。
+              {texts.empty}
             </Para>
           ) : (
             connections.map((connection) => (
@@ -90,7 +82,7 @@ export function Connections({ initialConnections, addable, useLabels, connection
                   </Flex>
                   {connection.copiedAt && (
                     <Para size="xs" tone="muted" className="my-0">
-                      名前を受け取った日時: {formatTime(connection.copiedAt)}
+                      {texts.receivedAt.replace("{time}", formatTime(connection.copiedAt))}
                     </Para>
                   )}
                   {connection.uses.map((use) => {
@@ -101,12 +93,12 @@ export function Connections({ initialConnections, addable, useLabels, connection
                         <Span size="sm">
                           {labelOf(use.name)}
                           <Span size="xs" tone="muted" className="ml-2">
-                            {formatTime(use.grantedAt)} から
+                            {texts.grantedSince.replace("{time}", formatTime(use.grantedAt))}
                           </Span>
                         </Span>
                         {isLastLogin ? (
                           <Span size="xs" tone="muted">
-                            最後のログインの方法
+                            {texts.lastLogin}
                           </Span>
                         ) : (
                           <Button
@@ -117,7 +109,7 @@ export function Connections({ initialConnections, addable, useLabels, connection
                             disabled={removing !== null && !isRemoving}
                             onClick={() => void remove(connection.provider, use.name)}
                           >
-                            外す
+                            {texts.removeLabel}
                           </Button>
                         )}
                       </Flex>
@@ -137,7 +129,7 @@ export function Connections({ initialConnections, addable, useLabels, connection
         {addable.length > 0 && (
           <Stack gap="sm">
             <SecTitle as="h2" size="lg">
-              アカウントをつなぐ
+              {texts.addTitle}
             </SecTitle>
             <InAppBrowserGuide
               providers={addable.map((pair) => ({ name: pair.provider, label: pair.providerLabel, inAppBrowserUsable: pair.inAppBrowserUsable }))}
@@ -146,7 +138,7 @@ export function Connections({ initialConnections, addable, useLabels, connection
               <Button key={`${pair.provider}:${pair.use}`} variant="outline" className="w-full justify-center" asChild>
                 {/* eslint-disable-next-line raw-elements/no-raw-element -- 開始の route は副作用のある GET(流れの cookie を書き提供元へ移す)。文書の遷移として 1 回だけ走らせる(LoginEntries と同じ理由: next/link は先読みする) */}
                 <a href={pair.href}>
-                  {pair.providerLabel}を{pair.useLabel}につなぐ
+                  {texts.addLabel.replace("{provider}", pair.providerLabel).replace("{use}", pair.useLabel)}
                 </a>
               </Button>
             ))}

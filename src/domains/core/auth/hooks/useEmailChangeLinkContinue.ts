@@ -9,6 +9,7 @@
 
 import { useCallback, useState } from "react";
 
+import { authConfig } from "@/domains/core/auth/config";
 import { continueEmailChangeLink } from "@/domains/core/auth/services/client/account";
 import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
 import { err } from "@/lib/errors";
@@ -34,7 +35,7 @@ export function useEmailChangeLinkContinue(token: string | null) {
       const { code } = signupErrorOf(error);
       if (code === "link_invalid") setOutcome({ kind: "invalid" });
       else if (code === "email_taken") setOutcome({ kind: "taken" });
-      else setOutcome({ kind: "error", message: err(error, "メールアドレスを変更できませんでした") });
+      else setOutcome({ kind: "error", message: err(error, authConfig.account.texts.continueFailed) });
     } finally {
       setIsContinuing(false);
     }
