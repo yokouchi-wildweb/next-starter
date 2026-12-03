@@ -4,10 +4,10 @@
 // 証し oidc。用途 login(openid profile email)と notify(openid profile + 友だち追加の bot_prompt、既定 aggressive)。鍵は持たない(通知は公式アカウントから送る)。
 // LINE の中のブラウザで使える(inAppBrowserUsable)。
 // 発行元 = 提供者の範囲を足した字面 lineIssuerOf(提供者の ID)= "https://access.line.me#provider=<ID>"(D97 D106: LINE の sub は提供者ごとに違う)。
-// ID トークンの iss(LINE_TOKEN_ISSUER)とは別の字面で、02-4 の埋め戻しも同じ関数(../issuer.ts の lineIssuer)を読む
+// ID トークンの iss(LINE_TOKEN_ISSUER)とは別の字面(設定から読む関数は ../issuer.ts の lineIssuer)
 // - 開始: 認可の URL(scope openid profile email・state・nonce・PKCE の S256 の code_challenge)
 // - 確かめる: 認可コードを code_verifier と秘密つきでトークンに交換し、ID トークンを LINE の公開鍵(JWKS、ES256)で検証する
-//   (src/lib/oidcVerify: iss LINE_TOKEN_ISSUER・aud = チャネル ID・nonce・exp)。連携の route が使う Verify API は使わない
+//   (src/lib/oidcVerify: iss LINE_TOKEN_ISSUER・aud = チャネル ID・nonce・exp)。Verify API は使わない
 // - 身元: sub・email(チャネルにメールの権限がある時だけ)・emailVerified(LINE は email_verified を出さないので false)・name・
 //   認証時刻(auth_time、無ければ iat)。用途 notify の時は交換したアクセストークンで友だちの状態を読み、received "line:friend" で届ける
 //   (読めなければ届けない。用途の項目 notify が許可の提供元の状態の種にする)

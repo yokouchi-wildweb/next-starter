@@ -6,7 +6,6 @@
 - 入口 `userXProfileService`(`@/domains/core/userXProfile/services/server/userXProfileService`)。読むのは auth の公開の口(`useKey`・`readInfos`・`identityFor`・`findByIdentity`)と lib x の `xConnectionProvider`・クライアントだけ
 - 用途の項目 `plugs/connectionUses/api.ts`: 頼む情報 `name`・`preferred_username`、鍵の枠 `oauth2`、1 人 1 つ。`granted` / `removed` は何もしない(鍵の書き込み・取り消しと監査は auth)
 - 機能のルール `userXProfile`(`src/featureGate/rules/userXProfile.ts`): 住所は持たず、ドメイン(= 用途の項目 + サービス)を開ける。既定は閉。fork が開ける値は `src/config/featureGate/switches.config.ts`
-- `user_x_profiles`(`entities/**`)は 02-10 で消えるまで宣言だけ(`registered: false`: サービス・汎用 API なし)。読み書きする物は無い
 
 ## Usage
 
@@ -42,7 +41,7 @@ await postTweet(client, "当選おめでとうございます！");
 
 - 本体は `services/server/xAccount.ts` の `createXAccountService(deps)`(依存 = 鍵・身元・持ち主・情報・クライアントの作り手を渡す)。本物の束は `userXProfileService.ts`(auth の公開の口と lib x)
 - `getValidClient`: `useKey`(利用者 × `xConnectionProvider` × 用途 api)→ 身元の subject → 情報 → `createXOAuth2UserClient(accessToken)`
-- 鍵の取り直し: auth の `useKey` が期限(60 秒の余裕)を見て X の項目の refresh で取り直し、行を押さえた取引で暗号にして書き戻す。lib x の `getOrRefreshXClient` は使わない
+- 鍵の取り直し: auth の `useKey` が期限(60 秒の余裕)を見て X の項目の refresh で取り直し、行を押さえた取引で暗号にして書き戻す
 
 ## Verification
 

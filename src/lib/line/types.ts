@@ -1,35 +1,6 @@
 // src/lib/line/types.ts
 
 // ────────────────────────────────────────
-// LINE Login OAuth
-// ────────────────────────────────────────
-
-/** LINE Login のトークンレスポンス */
-export type LineTokenResponse = {
-  access_token: string;
-  expires_in: number;
-  id_token: string;
-  refresh_token: string;
-  scope: string;
-  token_type: "Bearer";
-};
-
-/** id_token をデコードした結果（必要なクレームのみ） */
-export type LineIdTokenPayload = {
-  /** LINE userId */
-  sub: string;
-  /** 表示名 */
-  name?: string;
-  /** メールアドレス（scope に email が含まれる場合） */
-  email?: string;
-};
-
-/** 友だちステータスレスポンス */
-export type LineFriendshipStatusResponse = {
-  friendFlag: boolean;
-};
-
-// ────────────────────────────────────────
 // Messaging API
 // ────────────────────────────────────────
 
@@ -158,16 +129,4 @@ export type LineWebhookEvent = LineFollowEvent | LineUnfollowEvent | LineMessage
 export type LineWebhookBody = {
   destination: string;
   events: LineWebhookEvent[];
-};
-
-// ────────────────────────────────────────
-// LINE連携コールバック結果
-// ────────────────────────────────────────
-
-/** LINE連携コールバックの処理結果 */
-export type LineLinkResult = {
-  lineUserId: string;
-  displayName?: string;
-  friendshipStatusChanged: boolean;
-  isFriend: boolean;
 };

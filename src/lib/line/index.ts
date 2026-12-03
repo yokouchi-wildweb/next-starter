@@ -5,7 +5,7 @@ export { getLineLoginConfig, getLineMessagingConfig, getLineMessagingChannelSecr
 export type { LineConfig, LineOverride } from "./config";
 
 // LINE の提供元の項目(増設点 connectionProviders の作り手。差す物は plugs/connectionProviders/line.ts)
-// 身元の発行元(提供者の範囲つき、D97 D106): LINE の項目と 02-4 の埋め戻しが読む
+// 身元の発行元(提供者の範囲つき、D97 D106): LINE の項目が読む
 export { lineIssuer } from "./issuer";
 export {
   createLineConnectionProvider,
@@ -22,30 +22,6 @@ export {
 } from "./connectionProvider";
 // 設定の値で作った LINE の提供元の項目(増設点に差す物そのもの)。ドメインは auth の読み口にこれを渡す(listNotifyRecipients など)
 export { provider as lineConnectionProvider } from "./plugs/connectionProviders/line";
-
-// OAuth（LINE Login）
-export {
-  buildAuthorizationUrl,
-  exchangeCodeForToken,
-  verifyIdToken,
-  getFriendshipStatus,
-  processCallback,
-} from "./oauth";
-
-// OAuth の state と nonce cookie（CSRF 対策。新しい LINE ログインの route も使う）
-export {
-  issueOAuthState,
-  verifyOAuthState,
-  LINE_OAUTH_STATE_MAX_AGE_SECONDS,
-} from "./oauthState";
-export type {
-  IssueOAuthStateInput,
-  IssueOAuthStateResult,
-  LineOAuthNonceCookie,
-  OAuthStateCookieReader,
-  VerifyOAuthStateInput,
-  VerifyOAuthStateResult,
-} from "./oauthState";
 
 // Messaging API
 export {
@@ -65,13 +41,10 @@ export { lineRetryKey } from "./retryKey";
 export { verifySignature, verifySignatureWith, decodeWebhookBody } from "./webhook";
 
 // 定数
-export { LINE_OAUTH_NONCE_COOKIE, LINE_MULTICAST_MAX_RECIPIENTS } from "./constants";
+export { LINE_MULTICAST_MAX_RECIPIENTS } from "./constants";
 
 // 型
 export type {
-  LineTokenResponse,
-  LineIdTokenPayload,
-  LineFriendshipStatusResponse,
   LineMessage,
   LineTextMessage,
   LineImageMessage,
@@ -89,5 +62,4 @@ export type {
   LineUnfollowEvent,
   LineMessageEvent,
   LineWebhookBody,
-  LineLinkResult,
 } from "./types";

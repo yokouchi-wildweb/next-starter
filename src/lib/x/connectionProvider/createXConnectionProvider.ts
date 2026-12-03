@@ -2,7 +2,7 @@
 //
 // X の提供元の項目(増設点 connectionProviders、D106)を作る。差す物は ../plugs/connectionProviders/x.ts。
 // 証し oauth2: X は ID トークンを持たないので、サーバーでコードを交換し(PKCE の S256 + 呼び手の state)、利用者の API(GET /2/users/me)の id を subject にする。
-// - 発行元 X_ISSUER("https://x.com")= 項目が宣言する変わらない字面(02-4 の埋め戻しも同じ定数を読む)
+// - 発行元 X_ISSUER("https://x.com")= 項目が宣言する変わらない字面(X の API の用途 userXProfile も同じ定数で身元を引く)
 // - 用途 login(users.read tweet.read)と api(tweet.read tweet.write users.read offline.access)。鍵の枠 oauth2(api のトークン。暗号にして書くのは呼び手)
 // - 認証時刻は分からない(authTime null = 強さ不明)、メールは返さない(null)
 // - 取り消し revoke = POST /2/oauth2/revoke(在らないトークンも成功)。アプリ内ブラウザで使える
@@ -13,7 +13,7 @@
 import type { ConnectionIdentity, ConnectionKey, ConnectionProviderItem, ConnectionRequest, ConnectionVerifyInput } from "@/lib/authBackend/points";
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 
-/** X の身元の発行元(X の項目が宣言する変わらない字面。D4・02-4 の埋め戻し) */
+/** X の身元の発行元(X の項目が宣言する変わらない字面。D4) */
 export const X_ISSUER = "https://x.com";
 
 /** X の鍵の枠(OAuth 2.0 のトークン) */

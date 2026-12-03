@@ -26,7 +26,7 @@
   - 外部の提供元(LINE・Google・X): 提供元の項目(lib authBackend の connectionProviders)の入口 `/api/auth/connections/<提供元>/start` から画面を移して入る(身元は `auth_identities`、Usage「外部の提供元のつながり」)。出すかと順は `authConfig.loginEntries`(Usage「ログインの入口」)
 - 管理者と一般ユーザーは単一の `users` テーブル。区別は `role`(ロールカテゴリ admin / user)で、身元の種類とは独立
 - スキーマの分担: user ドメインがユーザー属性のスキーマを持ち、auth はそれを拡張して認証文脈の検証(パスワード確認・認証情報の整合性など)を加える(`entities/schema.ts`)
-- LINE / X の `/api/auth/line/*`・`/api/auth/x/*` はログイン済みユーザーへの外部アカウント連携(`userLineProfile` / `userXProfile` に紐付け)で、ログイン手段・アカウント作成ではない([lib/line](../../../lib/line/README.md) / [lib/x](../../../lib/x/README.md))
+- LINE / X をつなぐ道は、ほかの提供元と同じつながりの流れ(`/api/auth/connections/[provider]/start`・`/callback`、用途ごと: LINE は login・notify、X は login・api)だけ。X の API の用途の置き場は `userXProfile`(表なし)([lib/line](../../../lib/line/README.md) / [lib/x](../../../lib/x/README.md))
 
 ## Usage
 

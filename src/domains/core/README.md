@@ -19,7 +19,7 @@ README があるものはリンク先が一次資料。README が無いものは
 | [userProfile](userProfile/README.md) | ロール別プロフィール |
 | userTag | ユーザーへのタグ付け（管理用） |
 | [userGroup](userGroup/README.md) | ユーザーグループ（条件で引く動的・定期計算・静的の 3 種、条件の部品の点 userGroupCriteria、門 userGroups で既定 閉）。連絡の宛先・限定ページ・参加資格などが使う |
-| userLineProfile / userXProfile | LINE / X アカウント連携のプロフィール（ログイン手段ではなく紐付け。auth README 参照） |
+| [userXProfile](userXProfile/README.md) | X の API の用途 `api`（本人の代わりに X の API を呼ぶ。表なし、X の id と鍵は auth のつながり。門 userXProfile で既定 閉） |
 | [pairedDevice](pairedDevice/README.md) | 共有端末（店舗タブレット・キオスク）をユーザーとは別の認証主体として登録し、端末トークンで動かす（createDeviceRoute / deviceGuard） |
 | [userLoginEvent](userLoginEvent/README.md) | ログイン・サインアップ・ログアウトの記録（IP 軸の突き合わせ） |
 | [accountLifecycle](accountLifecycle/README.md) | 休会・退会・休会からの復帰（本人の手続き）。表なし、状態は user の列。機能 pause・withdraw が住所を閉じ、復帰は常に開 |

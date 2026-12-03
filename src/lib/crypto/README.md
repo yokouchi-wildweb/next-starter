@@ -82,6 +82,6 @@ v1:iv:authTag:ciphertext
 
 ## Related
 
-- `src/domains/core/userXProfile/` — X OAuth トークンの暗号化保存
+- `src/domains/core/auth/` — 提供元の鍵(auth_provider_keys)の暗号化保存
 - `src/domains/core/pairedDevice/` — 端末トークン・ペアリングコード(secretToken.ts)
 - `src/utils/hash.ts` — パスワードの不可逆ハッシュ(scrypt)

@@ -5,7 +5,6 @@
 - 既存アカウントに LINE userId を紐付け、Push通知・Bot応答・LIFF などの LINE 機能をサービスに統合するための基盤ライブラリ
 - LINE でログインする道・通知の用途でつなぐ道(連携)はどちらも auth のつながりの流れ 1 本: lib authBackend の増設点 `connectionProviders` の項目 `line`(`plugs/connectionProviders/line.ts`、入口 `lineConnectionProvider`、Usage「LINE の提供元の項目」)× 用途 `login` / `notify`。流れ・身元・許可・セッションはドメイン認証
 - LINE の userId は auth の身元の行(`auth_identities` の issuer + subject)だけが持つ。ほかのドメインは auth の公開の読み口で読む(通知の宛先 = `listNotifyRecipients`)
-- `user_line_profiles` は 02-10 で消えるまで宣言だけ(`src/domains/core/userLineProfile/README.md`)
 - 使う時・直す時の決まりは札 .claude/rules/items/lib/line.md にある。この README は使い方と仕組み
 
 ```
@@ -66,7 +65,7 @@ LINE のアカウントでサインイン・サインアップする道(用途 l
 - webhook(出来事の通知、作り手の `messaging` を渡した時だけ。差す物は env `LINE_MESSAGING_CHANNEL_SECRET` を渡す): ログインのチャネルとは別の設定で、Messaging API チャネルの秘密と提供者の ID が揃えば受ける(`webhook.isConfigured`、通知だけ使う fork もログインのチャネル無しで受けられる)
   - `verify`: `x-line-signature` を本文の HMAC-SHA256(base64)と照らす(`verifySignatureWith`)
   - `decode`: 本文の `events` を 1 つずつ出来事に(`decodeWebhookBody`): `kind` = イベントの `type`(follow・unfollow・message・join …)・`eventId` = `webhookEventId`・`occurredAt` = `timestamp`・`subject` = `source.userId`(無ければ null: グループ・トークルームへの参加など)・`issuer` = `lineIssuer()`・`payload` = LINE のイベントそのまま
-- 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の関数 `lineIssuer()`(未設定は null)と純粋な `lineIssuerOf(提供者の ID)` は 02-4 の身元の埋め戻しも読む(項目と同じ字面)。ID トークンの iss は `LINE_TOKEN_ISSUER`
+- 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の関数 `lineIssuer()`(未設定は null)と純粋な `lineIssuerOf(提供者の ID)`(項目の身元の字面)。ID トークンの iss は `LINE_TOKEN_ISSUER`
 
 ### LINE の通知をつなぐ(用途 notify)
 
@@ -232,15 +231,6 @@ import {
   lineConnectionProvider,   // 設定済みの connectionProviders の項目 line
   LINE_FRIEND_RECEIVED_KEY, // "line:friend"(用途 notify の received の友だちの状態)
 
-  // OAuth(旧の連携の route 用の道具。上流の route はもう使わない)
-  buildAuthorizationUrl,
-  processCallback,      // code の交換 → id_token の検証 → 友だちの状態をまとめて
-  exchangeCodeForToken,
-  verifyIdToken,
-  getFriendshipStatus,
-  issueOAuthState,   // state と nonce cookie を作る（CSRF 対策）
-  verifyOAuthState,  // callback で state と cookie の nonce を照合する
-
   // Messaging（戻り値で送信結果を取得可能）
   pushMessage,
   replyMessage,
@@ -262,44 +252,16 @@ import {
   getLiffId,     // string | undefined（LIFF未使用時は undefined）
 
   // 定数
-  LINE_OAUTH_NONCE_COOKIE,
-  LINE_OAUTH_STATE_MAX_AGE_SECONDS,
   LINE_MULTICAST_MAX_RECIPIENTS, // multicast の 1 回の上限（500）
 } from "@/lib/line";
 ```
 
-- 型: メッセージ(`LineMessage`・`LineTextMessage`・`LineFlexMessage` ほか)・Webhook の事象(`LineWebhookEvent` ほか)・応答・state の入出力(`IssueOAuthStateInput` ほか)・`PushMessageOptions`
-
-### OAuth の state と nonce cookie（issueOAuthState / verifyOAuthState）
-
-LINE Login の行き（認可 URL へのリダイレクト）と帰り（callback）の CSRF 対策。上流の route はもう使わない(ログイン・通知の用途は auth のつながりの流れが自前の state cookie で照らす)。ライブラリの道具として残る。
-fork が自分の LINE OAuth の流れを足すときに使える(ログイン・通知の用途はつながりの流れを使う)。
-
-```ts
-import { buildAuthorizationUrl, issueOAuthState, verifyOAuthState } from "@/lib/line";
-
-// 行き: state を認可 URL に、nonce を httpOnly cookie に
-const { state, nonceCookie } = issueOAuthState({ redirectAfter, cookieName: "__line_signin_nonce" });
-const response = NextResponse.redirect(buildAuthorizationUrl(callbackUrl, state));
-response.cookies.set(nonceCookie);
-
-// 帰り: 照合。失敗なら戻り先を信用せず "/" へ
-const verified = verifyOAuthState({ state: req.nextUrl.searchParams.get("state"), cookies: req.cookies, cookieName: "__line_signin_nonce" });
-if (!verified.ok) { /* invalid_state で "/" へ。cookie は消す */ }
-// verified.redirectAfter = 同一オリジンのパスに sanitize 済み
-```
-
-- state = base64url の JSON `{ nonce, redirectAfter }`、nonce = ランダム 16 byte の hex
-- cookie: `httpOnly`・`sameSite: lax`・`path: /`・10 分（`LINE_OAUTH_STATE_MAX_AGE_SECONDS`）・`secure` は段階が development 以外のとき（`!isDevelopment()`、`@/lib/appEnv`）
-- `cookieName` の既定は `LINE_OAUTH_NONCE_COOKIE`。別の流れ（ログインなど）は別の名前にすれば同時に進んでも互いの nonce を上書きしない
-- 照合の後（成功・失敗とも）の cookie の削除は呼び手の `response.cookies.delete(cookieName)`
-- 利用者を引く・作る・セッションを出すのは auth README「新しい認証手段」（createWithIdentity → bindVerifiedIdentity → establishSession）
+- 型: メッセージ(`LineMessage`・`LineTextMessage`・`LineFlexMessage` ほか)・Webhook の事象(`LineWebhookEvent` ほか)・応答・`PushMessageOptions`
 
 ## Internals
 
 - **id_token 署名検証(項目 line、ログイン・通知)**: LINE の公開鍵(JWKS)で手元で検証する(`src/lib/oidcVerify`、鍵の一覧は URI ごとに覚える)。nonce を照らすため(Verify API は nonce を照らさず、認証時刻も返さない)
-- **id_token 署名検証(旧の道具 `processCallback`)**: LINE の Verify API（POST /oauth2/v2.1/verify）でサーバーサイド検証。上流の route はもう使わない
-- **CSRF 対策**: つながりの流れは auth の state cookie(提供元ごと)で照らす(auth README Usage「外部の提供元のつながり」)。ライブラリの `issueOAuthState` / `verifyOAuthState` は自前の流れ用
+- **CSRF 対策**: つながりの流れは auth の state cookie(提供元ごと)で照らす(auth README Usage「外部の提供元のつながり」)
 - **Webhook 署名検証**: LINE の項目の webhook が HMAC-SHA256 で x-line-signature ヘッダーを検証(通らなければ受け口は 401、記録も処理もしない)
 
 - LINE Login チャネルと Messaging API チャネルは**同一プロバイダー配下**でリンクが必要（`bot_prompt` 機能の前提条件）
@@ -309,5 +271,5 @@ if (!verified.ok) { /* invalid_state で "/" へ。cookie は消す */ }
 
 ## Verification
 
-- `pnpm test src/lib/line`(OAuth・state と nonce・Messaging・Webhook・LINE ログインの項目)
+- `pnpm test src/lib/line`(Messaging・Webhook・LINE ログインの項目)
 - LINE の提供元の項目だけ: `pnpm test src/lib/line/connectionProvider/createLineConnectionProvider.test.ts`(手元の HTTP サーバーが ES256 の JWKS とトークンの窓口を出す)

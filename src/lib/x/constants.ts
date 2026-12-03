@@ -1,11 +1,5 @@
 // src/lib/x/constants.ts
 
-/** OAuth 2.0 state を保存する cookie 名 */
-export const X_OAUTH_STATE_COOKIE = "__x_oauth_state";
-
-/** OAuth 2.0 code verifier を保存する cookie 名 */
-export const X_OAUTH_CODE_VERIFIER_COOKIE = "__x_oauth_code_verifier";
-
 /** Free Tier の月間投稿上限 */
 export const X_FREE_TIER_MONTHLY_POST_LIMIT = 500;
 

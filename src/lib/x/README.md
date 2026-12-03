@@ -33,7 +33,7 @@
 ### セットアップ: 環境変数
 
 ```env
-# OAuth 2.0 PKCE（ユーザー認証フロー）
+# OAuth 2.0（X の提供元の項目 x: ログイン・用途 api）
 # Developer Portal → App → Keys and tokens → OAuth 2.0 Client ID and Client Secret
 X_OAUTH2_CLIENT_ID=
 X_OAUTH2_CLIENT_SECRET=
@@ -57,7 +57,6 @@ ENCRYPTION_KEY=
 ### セットアップ: テーブル
 
 - つなぐのに表は要らない(身元・鍵・情報は auth の表 `auth_identities`・`auth_provider_keys`・`auth_provider_infos`)
-- `user_x_profiles` は 02-10 で消えるまで宣言だけ(読み書きする物は無い)。API「user_x_profiles」
 
 ### ツイートを投稿する
 
@@ -130,57 +129,12 @@ const client = createXUserClient();
 await deleteTweet(client, "1234567890");
 ```
 
-### OAuth 2.0 PKCE（ユーザー認証フロー）
-
-ユーザーに X アカウントでの認証を求め、そのユーザーとして操作する場合に使用。自前の流れを組む時の道具(上流の route は使わない。ログイン・用途 api は auth のつながりの流れ: 下の「X の提供元の項目」)。
-
-```ts
-// --- 認可URL生成（ログインボタン押下時） ---
-import { buildXAuthorizationUrl, X_SCOPES } from "@/lib/x";
-
-const { url, codeVerifier, state } = buildXAuthorizationUrl(
-  "https://example.com/<自前の戻りの route>",
-  [X_SCOPES.TWEET_READ, X_SCOPES.TWEET_WRITE, X_SCOPES.USERS_READ, X_SCOPES.OFFLINE_ACCESS],
-);
-
-// state と codeVerifier を Cookie/セッションに保存してからリダイレクト
-```
-
-```ts
-// --- コールバック処理 ---
-import { exchangeXCodeForToken } from "@/lib/x";
-
-const { client, accessToken, refreshToken, expiresIn } = await exchangeXCodeForToken(
-  code,           // クエリパラメータから取得
-  codeVerifier,   // Cookie/セッションから復元
-  "https://example.com/<自前の戻りの route>",
-);
-
-// client はそのユーザーとして認証済み
-// accessToken, refreshToken を DB に保存
-```
-
-```ts
-// --- トークンのリフレッシュ ---
-import { refreshXToken } from "@/lib/x";
-
-const { client, accessToken, refreshToken: newRefreshToken } = await refreshXToken(savedRefreshToken);
-// 新しいトークンで DB を更新
-```
-
-```ts
-// --- トークンの失効（ログアウト時など） ---
-import { revokeXToken } from "@/lib/x";
-
-await revokeXToken(savedAccessToken);
-```
-
 ### X の提供元の項目(connectionProviders の項目 x)
 
 lib authBackend の増設点 `connectionProviders` の X の項目 `x`(`plugs/connectionProviders/x.ts`、D106)。X のアカウントでログインする道と、API の用途でつなぐ道。項目は提供元と話して身元・鍵を返すだけで DB を持たない(身元・許可・暗号にした鍵の書き込みはドメイン認証)。
 
 - 宣言: 証し `oauth2`(X は ID トークンを持たない: サーバーでコードを交換し、`GET /2/users/me` の `id` を subject に)・用途 `login`(`users.read tweet.read`)と `api`(`tweet.read tweet.write users.read offline.access`)・鍵の枠 `oauth2`(api の用途だけ鍵を返す)・取り消し `revoke`(`POST /2/oauth2/revoke`、アクセスとリフレッシュを順に)・アプリ内ブラウザで使える
-- 発行元 `X_ISSUER` = `https://x.com`(項目が宣言する変わらない字面。ドメイン認証の発行元の読み替え・02-4 の埋め戻しも同じ定数を読む)
+- 発行元 `X_ISSUER` = `https://x.com`(項目が宣言する変わらない字面。userXProfile も同じ定数で身元を引く)
 - 身元: `email` は null・`authTime` は null(強さが分からない)・`received` = `{ name, preferred_username }`(画像は取らない)・`grantedScopes` = 応答の `scope`
 - 開始: 認可の URL(`https://x.com/i/oauth2/authorize`)に呼び手の `state` と PKCE(`code_challenge`、S256)。nonce は使わない
 - 誤り: 交換・利用者の API の 4xx・`access_token` や `id` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、5xx・届かない = そのまま投げる
@@ -221,39 +175,13 @@ await postTweet(client, "当選おめでとうございます！🎉");
 
 ### OAuth 2.0 保存済みトークンからクライアント生成
 
-DBに保存したアクセストークンから「そのユーザーとして」操作するクライアントをワンライナーで生成。
+アクセストークンから「そのユーザーとして」操作するクライアントを作る(userXProfile の `getValidClient` もこれを使う。利用者の鍵は auth が持つので、自前で持つ時だけ直接使う)。
 
 ```ts
 import { createXOAuth2UserClient, postTweet } from "@/lib/x";
 
-// DBから取得したトークンでクライアント生成
-const client = createXOAuth2UserClient(user.xAccessToken);
+const client = createXOAuth2UserClient(accessToken);
 await postTweet(client, "ユーザーとして投稿！");
-```
-
-### トークン自動リフレッシュ
-
-- userXProfile の道(`getValidClient`)はこれを使わない: auth の `useKey` が期限(60 秒の余裕)を見て X の項目の refresh で取り直し、暗号にして書き戻す
-- `getOrRefreshXClient` は自分でトークンを持つ呼び手のための道具: アクセストークンの有効期限(通常 2 時間)を確かめ、期限切れ前なら自動リフレッシュしてクライアントを返す。トークン更新時はコールバックで保存し直す
-
-```ts
-import { getOrRefreshXClient, postTweet } from "@/lib/x";
-
-const { client, refreshed, tokens } = await getOrRefreshXClient({
-  tokens: {
-    accessToken,
-    refreshToken,
-    expiresAt,  // Unix timestamp(ミリ秒)
-  },
-  // トークンが更新された場合に保存し直す(呼び手の保存先へ)
-  onTokenRefreshed: async (newTokens) => {
-    await saveMyTokens(newTokens);
-  },
-  // 期限の何秒前にリフレッシュするか(既定: 300 秒 = 5 分)
-  refreshMarginSeconds: 300,
-});
-
-await postTweet(client, "当選おめでとうございます！");
 ```
 
 ### エラーハンドリング
@@ -429,13 +357,6 @@ import {
   getReadWriteClient,      // readWrite 権限クライアント取得
   getReadOnlyClient,       // readOnly 権限クライアント取得
 
-  // OAuth 2.0 PKCE
-  buildXAuthorizationUrl,  // 認可URL生成
-  exchangeXCodeForToken,   // コード→トークン交換
-  refreshXToken,           // トークンリフレッシュ
-  revokeXToken,            // トークン失効
-  getOrRefreshXClient,     // 期限チェック + 自動リフレッシュ
-
   // ツイート操作
   postTweet,               // ツイート投稿
   postTweetWithMedia,      // メディア付き投稿
@@ -508,31 +429,13 @@ X の route はこのライブラリに無い。どれも auth の汎用の rout
 | GET | `/api/auth/connections/x/callback` | X からの戻り（直接呼び出さない） |
 | DELETE | `/api/me/connections/x/api` | 本人の用途 api を外す(鍵は送り箱で取り消し) |
 
-### user_x_profiles
-
-- 02-10 で消えるまで宣言だけ(`registered: false`: サービス・汎用 API なし)。読み書きする物は無い。旧の列の形:
-
-```
-user_x_profiles
-├── id (uuid, PK)
-├── user_id (uuid, FK → users, unique)     ← 1:1
-├── x_user_id (text, unique)               ← X のユーザーID
-├── username (text, nullable)              ← @スクリーンネーム
-├── display_name (text, nullable)
-├── access_token_encrypted (text)          ← AES-256-GCM 暗号化
-├── refresh_token_encrypted (text)         ← AES-256-GCM 暗号化
-├── token_expires_at (timestamp)           ← 期限管理
-├── scopes (text[], nullable)              ← 認可スコープ
-├── created_at / updated_at
-```
-
 ## Internals
 
 ### セキュリティ
 
 - **トークン暗号化**: 用途 api の鍵は auth が暗号にして `auth_provider_keys` に保存する(`src/lib/crypto/` の AES-256-GCM、`v1:iv:tag:ciphertext`)
 - **Webhook 署名検証**: HMAC-SHA256 + タイミングセーフ比較（`timingSafeEqual`）で検証
-- **OAuth 2.0 PKCE**: code_verifier による認可コード横取り攻撃の防止
+- **OAuth 2.0 PKCE**: X の項目が S256 の code_challenge で認可コードの横取りを防ぐ
 - **CSRF 対策**: つながりの流れの state(auth の提供元ごとの cookie で照らす)
 - **連携解除時の revoke**: 外す道・退会で、auth が鍵に使えない印を付け、送り箱 `auth.revokeProviderKey` で X の項目の `revoke`(`POST /2/oauth2/revoke`)を呼んでから消す
 
