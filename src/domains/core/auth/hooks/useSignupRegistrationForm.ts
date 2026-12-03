@@ -4,7 +4,7 @@
 // - 登録の券の値を読む(GET /api/auth/signup/ticket、読む間は isLoadingView): メールは表示だけ・名前の初期値・パスワードの要否・
 //   退会者の戻り(lostOnRejoin)・同意を取る文書の版
 // - form: name・password(+ 確認、double の時)・agreeToTerms・consents.<差し込みの名前>(既定 false)・role・profileData・inviteCode
-// - 送信: reCAPTCHA v3(REGISTER)/ v2 の再送 → POST /api/auth/signup/submit → refreshSession → ようこそ(/signup/complete?next=<行き先>)へ読み直し
+// - 送信: reCAPTCHA v3(REGISTER)/ v2 の再送 → POST /api/auth/signup/submit → refreshSession → ようこそ(/signup/complete?next=<行き先>、入口 entry は &entry=entry、signupWelcomeHref)へ読み直し
 //   (利用者が替わる)。429 は警告モーダル(silent は form の誤り)
 // - 券が使えない・本登録済み・退会者を断る は outcome で同じ画面に出す
 // 既定の部品 Registration はこれを呼んで描くだけ。fork は同じ hook で自分の markup を描ける。契約 → src/domains/core/auth/API.md「公開 hook」
@@ -16,10 +16,10 @@ import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import useSWR from "swr";
 
-import { authConfig } from "@/domains/auth/config";
 import { useAuthSession } from "@/domains/core/auth/hooks/useAuthSession";
 import { useInviteCodePrefill } from "@/domains/core/auth/hooks/useInviteCodePrefill";
 import { useInviteCodeValidation } from "@/domains/core/auth/hooks/useInviteCodeValidation";
+import { signupWelcomeHref } from "@/domains/core/auth/hooks/useSignupComplete";
 import {
   fetchSignupTicket,
   guidanceOf,
@@ -55,7 +55,6 @@ export type SignupRegistrationOutcome =
   | ({ kind: "registered" } & SignupGuidance)
   | { kind: "refused"; message: string; contactPath: string | null };
 
-const WELCOME_PATH = "/signup/complete";
 const REGISTRATION_FAILED_MESSAGE = "本登録の処理に失敗しました";
 
 /** 券・相手の判断の誤りを outcome に(それ以外は null = form の誤りで見せる) */
@@ -68,8 +67,6 @@ function outcomeOf(error: unknown): SignupRegistrationOutcome | null {
   }
   return null;
 }
-
-const welcomeHref = (destination: string) => `${WELCOME_PATH}?${new URLSearchParams({ next: destination }).toString()}`;
 
 export function useSignupRegistrationForm({ consentSlots }: UseSignupRegistrationFormParams) {
   const { data: view, error: viewError, isLoading: isLoadingView } = useSWR<SignupTicketView>(SIGNUP_TICKET_KEY, fetchSignupTicket, {
@@ -138,12 +135,12 @@ export function useSignupRegistrationForm({ consentSlots }: UseSignupRegistratio
     async (payload: SignupSubmitPayload, tokens: { recaptchaToken?: string; recaptchaV2Token?: string }) => {
       const result = await submitSignup(payload, tokens);
       await refreshSession();
-      const href = welcomeHref(result.destination || authConfig.signup.welcomeDestination);
+      const href = signupWelcomeHref({ destination: result.destination, entry: view?.entry ?? "signup" });
       // ようこそは遷移の守り(useSignupComplete)が遷移トークンを求める。読み直しでも sessionStorage は残るので、移る前に置く
       saveToken(issueToken(href));
       reloadTo(href);
     },
-    [refreshSession],
+    [refreshSession, view?.entry],
   );
 
   const fail = useCallback(
