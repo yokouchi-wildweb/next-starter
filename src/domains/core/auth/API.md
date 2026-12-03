@@ -66,6 +66,25 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 - user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`、settle は作成の意図が作ったアカウントの身元を結ぶ(意図の無い settle は意図を閉じるだけ)。自前の作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`providerAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
 - 集計の口: `loginIssuersOf(userIds)`(利用者ごとのログインの発行元)・`countUsersByLoginIssuer(利用者の id の副問い合わせ)`(発行元ごとの数、身元の無い利用者は issuer null。analytics の登録の内訳が読む)
 
+### 確かめのリンク・登録の券・メールの正規化・重複の確かめ(02-6)
+
+新規登録と再設定のメールのリンクは auth の自前の値(Firebase のリンクは使わない、D8)。番号の確認・メールでのログインは無い(D66 D67)。
+
+| 口(`@/domains/core/auth/services/server/…`) | 引数 → 戻り値 | 中身 |
+|------|------|------|
+| `email` の `normalizeEmail` | `(s)` → 文字列 | 前後の空白を除き NFC で小文字(Gmail の点・+ は残す、D91 (a))。比べる・書くメールはいつもこの値 |
+| `verificationLinks` の `issueLink` | `({ kind: signup \| reset, email, userId?, context })` → `{ expiresAt }` | 値はハッシュだけを `auth_verification_links` に書き、メール(新規 = `auth.verification`、入口 entry = `auth.earlyRegistration`、再設定 = `auth.passwordReset`)で `/auth/continue?t=<値>&k=<種類>` を送る。同じ種類 × 宛先の前のリンクは使えなくなる |
+| `verificationLinks` の `consumeLink` | `(token, kind, tx?)` → `{ kind, email, userId, context }` | 『続ける』の POST だけが呼ぶ(GET では使わない、D65)。1 回だけ。無い・使用済み・期限切れ・種類違いは同じ 400 `link_invalid` |
+| `registrationTicket` の `openTicket` / `readTicket` / `closeTicket` | `(content, tx?)` → `{ token, ticket }` / `(token, tx?)` → 券 \| null / `(id, tx)` | 券の値はハッシュだけを `auth_registration_tickets` に。中身 = 確かめたメール・入口・外部の身元と受け取った情報・行き先(同じオリジンの相対パスだけ)・印(招待・流入)。フォームの取引の中で閉じる |
+| `registrationTicket` の `openTicketFromSignupLink` | `(token)` → `{ token, ticket }` | 新規登録のリンクを使い切り、同じ取引で券を開く |
+| `registrationTicket` の Cookie の口 | `setTicketCookie` / `ticketTokenOf` / `clearTicketCookie` | Cookie `reg_ticket`: httpOnly・本番 secure・sameSite lax・path /・券の期限まで |
+| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, userId }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。退会済みだけは `withdrawn: true`(当たりにしない)。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
+
+- 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しは 60 秒あける(429 `link_resend_too_soon`・`retryAfterSeconds`)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
+- `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
+- `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切って券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
+- 期限切れの行は expiryRules の項目 `verificationLinksPrune`・`registrationTicketsPrune` が消す
+
 ### 資格の要約(getCredentialSummary)
 
 画面がパスワードの項目や方法の出し分けを providerType で書かずに読む要約(D14・D15(a))。
