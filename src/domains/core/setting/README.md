@@ -82,7 +82,7 @@ await saveSettingAsActor(user, { adminListPerPage: 50 }); // 主体のロール�
 キー `maintenance` の部分 `level`: `normal`(既定、今までのメンテナンス) | `strict`(厳しい: 切り替えの凍結。書き込みを通すのは `maintenance: "always"` の決済の完了・支払いの webhook だけ)。
 
 - `level` は設定画面に出さない(`ui.parts` に無い)。厳しい段では管理者の保存(`PUT /api/setting/admin`)も 503 になり、画面からは戻せないため
-- 立てて戻すのは: 切り替えの命令(計画書 02)・`codeValues`(`maintenance: { enabled: true, level: "strict", … }`)・終了日時 `endAt`(過ぎれば期間の外 = 止めない)だけ
+- 立てて戻すのは: 切り替えの命令 `auth:switch`(`settingService.raiseStrictMaintenance()` = 期間なしの strict を書いて前の値と読みのメモの期限を返す → 終わりに `restoreMaintenance(前の値)` で書き戻す。戻しはメンテを解く書き込み `allowFrozenWrites("maintenance-lift")`)・`codeValues`(`maintenance: { enabled: true, level: "strict", … }`)・終了日時 `endAt`(過ぎれば期間の外 = 止めない)だけ
 - 画面でメンテナンスの欄を保存すると `level` はキーの既定値 `normal` になる(部分を持つキーは全体を検証して保存する。厳しい段の間は保存自体が 503)
 
 期間に入れてから、書き込みが本当に止まったかを確かめる:

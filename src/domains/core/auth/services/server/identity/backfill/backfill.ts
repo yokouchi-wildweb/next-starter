@@ -6,8 +6,12 @@
 //      Firebase の身元(iss securetoken, uid)も 1. で作り、その login も残す(02-9 まで今のログイン)
 //   3. user_line_profiles → LINE の身元 + 用途 notify + 情報 name
 //   4. user_x_profiles → X の身元 + 用途 api(scope = scopes)+ 鍵の枠 oauth2(暗号のまま写す)+ 情報 name・preferred_username
-// 何度流しても同じ: どの挿入も表の一意の鍵で ON CONFLICT DO NOTHING。締切つきの束(runBudgetedBatches)で、締切で止まったら
-// incomplete を返す(呼び手の移行・切り替えの命令は taskIncomplete → 同じ命令で続きから。2. は Google の身元が在る行を飛ばす)。
+// 何度流しても同じ: 身元・用途 login / notify の許可は表の一意の鍵で ON CONFLICT DO NOTHING。古い表が持つ値(パスワードのハッシュとロックの 3 列・
+// X の鍵と scope・情報の値)は打ち直しで古い表の値に書き直す(DO UPDATE。鍵の値が変わった時だけ使えない印を外す)。打ち直してよいのは
+// 切り替えの成功まで(成功の後は古い表が元でない: auth:switch の止める鍵 auth-switch が二度目を断る)。
+// 新しい流れ(本登録フォーム)で作った行は飛ばす(./reading.ts の new_flow: Firebase の iss の身元を付けない)。
+// 締切つきの束(runBudgetedBatches)で、締切で止まったら incomplete を返す(呼び手の移行・切り替えの命令は taskIncomplete → 同じ命令で続きから。
+// 2. は Google の身元が在る行を飛ばす)。
 // 提供元(口 auth)を呼ぶ 2. は取引の外。書くのは束ごとの短い取引。
 // 他のドメインの表(users・user_line_profiles・user_x_profiles)は 1 回きりの写しのために SQL で読むだけ(02-10 で古い列と表は消える)。
 // 閉じたドメインの表が無い時はその段を飛ばす
@@ -44,6 +48,7 @@ import {
   type IdentitySkip,
   type UserSourceRow,
 } from "./reading";
+import { tableExists } from "./tables";
 
 /** 1 回の実行の締切の既定(pnpm task の 1 回。Google の段は提供元を 1 人 1 回呼ぶ) */
 const DEFAULT_BUDGET_MS = 10 * 60_000;
@@ -52,8 +57,11 @@ const PAGE_SIZE = 200;
 
 export type BackfillStage = "users" | "google" | "line" | "x";
 
-/** 段ごとの数: scanned = 読んだ行、identities = その利用者の物として在る身元(前の回に作った物も)、ほか = この回に足した行 */
-export type BackfillCounts = { scanned: number; identities: number; grants: number; passwords: number; keys: number; infos: number };
+/**
+ * 段ごとの数: scanned = 読んだ行、identities = その利用者の物として在る身元(前の回に作った物も)、grants・passwords・keys・infos = この回に足した行、
+ * refreshed = この回に古い表の値で書き直した行(パスワード・鍵・情報・X の許可の scope)
+ */
+export type BackfillCounts = { scanned: number; identities: number; grants: number; passwords: number; keys: number; infos: number; refreshed: number };
 
 export type BackfillResult = {
   /** 締切で止まった(続きは同じ命令) */
@@ -95,12 +103,24 @@ type XRow = {
   scopes: string[] | null;
 };
 
-const emptyCounts = (): BackfillCounts & { skipped: boolean } => ({ scanned: 0, identities: 0, grants: 0, passwords: 0, keys: 0, infos: 0, skipped: false });
+const emptyCounts = (): BackfillCounts & { skipped: boolean } => ({
+  scanned: 0,
+  identities: 0,
+  grants: 0,
+  passwords: 0,
+  keys: 0,
+  infos: 0,
+  refreshed: 0,
+  skipped: false,
+});
 
-/** 表が在るか(閉じたドメインの表は作られていない) */
-async function tableExists(name: string): Promise<boolean> {
-  const rows = (await db.execute(sql`select to_regclass(${name}) is not null as present`)) as unknown as Array<{ present: boolean }>;
-  return rows[0]?.present === true;
+/** 挿入か書き直しか(Postgres: 挿入した行は xmax = 0) */
+const insertedFlag = sql<boolean>`(xmax = 0)`;
+
+/** 足した数と書き直した数 */
+function split(rows: Array<{ inserted: boolean }>): { added: number; refreshed: number } {
+  const added = rows.filter((row) => row.inserted).length;
+  return { added, refreshed: rows.length - added };
 }
 
 /** 身元を足し(在れば何もしない)、その利用者の物になっている身元の id を返す(別の利用者が持つ鍵は返さない = 確認が数える) */
@@ -126,25 +146,81 @@ async function ensureIdentities(tx: DbTransaction, wanted: Array<IdentityKey & {
 }
 
 /** 用途の許可を足す(在れば何もしない)。足した数を返す */
-async function insertGrants(tx: DbTransaction, grants: Array<{ identityId: string; use: string; scope?: string[] | null }>): Promise<number> {
+async function insertGrants(tx: DbTransaction, grants: Array<{ identityId: string; use: string }>): Promise<number> {
   if (grants.length === 0) return 0;
   const rows = await tx
     .insert(AuthUseGrantTable)
-    .values(grants.map((g) => ({ identity_id: g.identityId, use: g.use, scope: g.scope ?? null })))
+    .values(grants.map((g) => ({ identity_id: g.identityId, use: g.use })))
     .onConflictDoNothing()
     .returning({ id: AuthUseGrantTable.id });
   return rows.length;
 }
 
-/** 情報を足す(在れば何もしない。写した時の値のまま)。足した数を返す */
-async function insertInfos(tx: DbTransaction, infos: Array<{ identityId: string; item: string; value: unknown }>): Promise<number> {
-  if (infos.length === 0) return 0;
+/** scope を古い表が持つ許可(X の api)を足すか scope を書き直す */
+async function upsertScopedGrants(tx: DbTransaction, grants: Array<{ identityId: string; use: string; scope: string[] | null }>): Promise<{ added: number; refreshed: number }> {
+  if (grants.length === 0) return { added: 0, refreshed: 0 };
+  const rows = await tx
+    .insert(AuthUseGrantTable)
+    .values(grants.map((g) => ({ identity_id: g.identityId, use: g.use, scope: g.scope })))
+    .onConflictDoUpdate({ target: [AuthUseGrantTable.identity_id, AuthUseGrantTable.use], set: { scope: sql`excluded.scope` } })
+    .returning({ inserted: insertedFlag });
+  return split(rows);
+}
+
+/** 情報を足すか古い表の値で書き直す(写した時刻も) */
+async function upsertInfos(tx: DbTransaction, infos: Array<{ identityId: string; item: string; value: unknown }>): Promise<{ added: number; refreshed: number }> {
+  if (infos.length === 0) return { added: 0, refreshed: 0 };
   const rows = await tx
     .insert(AuthProviderInfoTable)
     .values(infos.map((i) => ({ identity_id: i.identityId, item: i.item, value: i.value })))
-    .onConflictDoNothing()
-    .returning({ item: AuthProviderInfoTable.item });
-  return rows.length;
+    .onConflictDoUpdate({
+      target: [AuthProviderInfoTable.identity_id, AuthProviderInfoTable.item],
+      set: { value: sql`excluded.value`, copied_at: sql`now()` },
+    })
+    .returning({ inserted: insertedFlag });
+  return split(rows);
+}
+
+/** パスワードの資格を足すか古い列(ハッシュ・ロックの 3 列)で書き直す */
+async function upsertPasswords(tx: DbTransaction, passwords: Array<typeof AuthPasswordCredentialTable.$inferInsert>): Promise<{ added: number; refreshed: number }> {
+  if (passwords.length === 0) return { added: 0, refreshed: 0 };
+  const rows = await tx
+    .insert(AuthPasswordCredentialTable)
+    .values(passwords)
+    .onConflictDoUpdate({
+      target: AuthPasswordCredentialTable.identity_id,
+      set: {
+        hash: sql`excluded.hash`,
+        hash_method: sql`excluded.hash_method`,
+        failed_login_count: sql`excluded.failed_login_count`,
+        locked_until: sql`excluded.locked_until`,
+        last_failed_login_at: sql`excluded.last_failed_login_at`,
+        updated_at: sql`now()`,
+      },
+    })
+    .returning({ inserted: insertedFlag });
+  return split(rows);
+}
+
+/** 鍵を足すか古い表の値(暗号のまま)で書き直す。値が変わった時だけ使えない印を外す */
+async function upsertKeys(tx: DbTransaction, keys: Array<typeof AuthProviderKeyTable.$inferInsert>): Promise<{ added: number; refreshed: number }> {
+  if (keys.length === 0) return { added: 0, refreshed: 0 };
+  const rows = await tx
+    .insert(AuthProviderKeyTable)
+    .values(keys)
+    .onConflictDoUpdate({
+      target: [AuthProviderKeyTable.identity_id, AuthProviderKeyTable.slot],
+      set: {
+        access_token_encrypted: sql`excluded.access_token_encrypted`,
+        refresh_token_encrypted: sql`excluded.refresh_token_encrypted`,
+        expires_at: sql`excluded.expires_at`,
+        unusable_at: sql`case when ${AuthProviderKeyTable.access_token_encrypted} = excluded.access_token_encrypted
+          and ${AuthProviderKeyTable.refresh_token_encrypted} is not distinct from excluded.refresh_token_encrypted
+          then ${AuthProviderKeyTable.unusable_at} else null end`,
+      },
+    })
+    .returning({ inserted: insertedFlag });
+  return split(rows);
 }
 
 /** 1 段を締切つきの束で流す(id の順、続きは id より後) */
@@ -180,11 +256,12 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
     deadline,
     async (afterId) =>
       (await db.execute(sql`
-        select id, provider_type::text as provider_type, provider_uid, is_demo, local_password,
-               failed_login_count, locked_until, last_failed_login_at
-        from users
-        where ${afterId ? sql`id > ${afterId}` : sql`true`}
-        order by id
+        select u.id, u.provider_type::text as provider_type, u.provider_uid, u.is_demo, u.local_password,
+               u.failed_login_count, u.locked_until, u.last_failed_login_at,
+               coalesce((select array_agg(ai.issuer) from auth_identities ai where ai.user_id = u.id and ai.subject = u.provider_uid), '{}') as bound_issuers
+        from users u
+        where ${afterId ? sql`u.id > ${afterId}` : sql`true`}
+        order by u.id
         limit ${PAGE_SIZE}
       `)) as unknown as UserRow[],
     async (rows) => {
@@ -221,10 +298,9 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
           }
         }
         counts.grants += await insertGrants(tx, grants);
-        if (passwords.length > 0) {
-          const inserted = await tx.insert(AuthPasswordCredentialTable).values(passwords).onConflictDoNothing().returning({ id: AuthPasswordCredentialTable.id });
-          counts.passwords += inserted.length;
-        }
+        const written = await upsertPasswords(tx, passwords);
+        counts.passwords += written.added;
+        counts.refreshed += written.refreshed;
       });
     },
   );
@@ -299,7 +375,9 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
             if (w.row.display_name) infos.push({ identityId, item: INFO_NAME, value: w.row.display_name });
           }
           counts.grants += await insertGrants(tx, grants);
-          counts.infos += await insertInfos(tx, infos);
+          const written = await upsertInfos(tx, infos);
+          counts.infos += written.added;
+          counts.refreshed += written.refreshed;
         });
       },
     );
@@ -327,7 +405,7 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
         await db.transaction(async (tx) => {
           const ids = await ensureIdentities(tx, wanted);
           counts.identities += ids.size;
-          const grants: Array<{ identityId: string; use: string; scope?: string[] | null }> = [];
+          const grants: Array<{ identityId: string; use: string; scope: string[] | null }> = [];
           const keys: Array<typeof AuthProviderKeyTable.$inferInsert> = [];
           const infos: Array<{ identityId: string; item: string; value: unknown }> = [];
           for (const w of wanted) {
@@ -345,12 +423,13 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
             if (w.row.display_name) infos.push({ identityId, item: INFO_NAME, value: w.row.display_name });
             if (w.row.username) infos.push({ identityId, item: INFO_PREFERRED_USERNAME, value: w.row.username });
           }
-          counts.grants += await insertGrants(tx, grants);
-          if (keys.length > 0) {
-            const inserted = await tx.insert(AuthProviderKeyTable).values(keys).onConflictDoNothing().returning({ id: AuthProviderKeyTable.id });
-            counts.keys += inserted.length;
-          }
-          counts.infos += await insertInfos(tx, infos);
+          const scoped = await upsertScopedGrants(tx, grants);
+          const keyWrites = await upsertKeys(tx, keys);
+          const infoWrites = await upsertInfos(tx, infos);
+          counts.grants += scoped.added;
+          counts.keys += keyWrites.added;
+          counts.infos += infoWrites.added;
+          counts.refreshed += scoped.refreshed + keyWrites.refreshed + infoWrites.refreshed;
         });
       },
     );

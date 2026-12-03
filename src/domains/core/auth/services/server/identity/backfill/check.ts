@@ -5,8 +5,9 @@
 // - missingPassword: local でハッシュを持つ行でパスワードの資格が無い行
 // - missingGoogle: Firebase の google.com の利用者で Google の身元が無い行(提供元につないだ google.com が無い行を含む)
 // - missingLine / missingX: user_line_profiles / user_x_profiles の行で、その利用者の LINE / X の身元が無い行
-// - heldByOther: 写すはずの (issuer, subject) を別の利用者の身元が持っている行(同じ身元が 2 人にあった)
-// - emailCollisions: 正規化したメール lower(normalize(btrim(email), NFC)) が同じ users の組(adminGeneral = 管理者と一般の利用者の組、D95)
+// - heldByOther: 写すはずの (issuer, subject) を別の利用者の身元が持っている行(同じ身元が 2 人にあった。新しい流れで作った行 = reading.ts の new_flow は見ない)
+// - emailCollisions: normalizeEmail(@/utils/normalizeEmail)が同じ users の組(adminGeneral = 管理者と一般の利用者の組、D95)。
+//   正規化は DB の式でなく同じ関数で数える(./emailCollisions.ts。users を束で読む)
 // - triggers: 切り替えが読む・書く表(users・user_line_profiles・user_x_profiles・身元の 7 表)の利用者のトリガー
 // 一覧は各 LIST_LIMIT 件まで(数は全件)
 
@@ -19,9 +20,13 @@ import { lineIssuer } from "@/lib/line";
 
 import { GOOGLE_ISSUER, X_ISSUER } from "../issuerReading";
 import { selectedFirebaseIssuer } from "./backfill";
+import { createEmailCollisionCounter } from "./emailCollisions";
 import { SIMULATOR_UID_PREFIX } from "./reading";
+import { tableExists } from "./tables";
 
 const LIST_LIMIT = 50;
+/** メールの重なりを数える時に一度に読む users の数 */
+const EMAIL_PAGE_SIZE = 5000;
 
 /** 切り替えが読む・書く表(トリガーを数える) */
 export const SWITCH_TABLES = [
@@ -60,11 +65,6 @@ async function finding(rowsQuery: SQL): Promise<CheckFinding> {
   return { count: rows[0]?.total ?? 0, list: rows[0]?.list ?? [] };
 }
 
-async function tableExists(name: string): Promise<boolean> {
-  const rows = (await db.execute(sql`select to_regclass(${name}) is not null as present`)) as unknown as Array<{ present: boolean }>;
-  return rows[0]?.present === true;
-}
-
 /** users の行が写るはずの身元の発行元(SQL の式。Firebase・LINE の発行元が決まらなければその種類は null) */
 function expectedIssuer(firebaseIssuer: string | null, lineIssuerValue: string | null): SQL {
   return sql`case u.provider_type::text
@@ -76,6 +76,37 @@ function expectedIssuer(firebaseIssuer: string | null, lineIssuerValue: string |
 /** 身元を持つはずの users の行(埋め戻しの reading.ts の identityOfUser と同じ決まり) */
 const needsIdentity = sql`not u.is_demo and u.provider_type::text <> 'custom' and u.provider_uid is not null
   and u.provider_uid not like ${`${SIMULATOR_UID_PREFIX}%`}`;
+
+/**
+ * 新しい流れ(本登録フォーム)で作った行: その利用者の subject = provider_uid の身元が在り、写すはずの発行元の物が無い(reading.ts の new_flow と同じ)
+ */
+function newFlowRow(issuer: SQL): SQL {
+  return sql`(exists (select 1 from auth_identities b where b.user_id = u.id and b.subject = u.provider_uid)
+    and not exists (select 1 from auth_identities b where b.user_id = u.id and b.subject = u.provider_uid and b.issuer = ${issuer}))`;
+}
+
+/** 正規化したメールの重なり(users を id の順に束で読んで normalizeEmail で数える) */
+async function emailCollisionFinding(): Promise<CheckFinding & { adminGeneral: number }> {
+  const counter = createEmailCollisionCounter();
+  let afterId: string | null = null;
+  for (;;) {
+    const rows = (await db.execute(sql`
+      select id, email, role::text as role from users
+      where email is not null and ${afterId ? sql`id > ${afterId}` : sql`true`}
+      order by id
+      limit ${EMAIL_PAGE_SIZE}
+    `)) as unknown as Array<{ id: string; email: string | null; role: string }>;
+    for (const row of rows) counter.add(row);
+    if (rows.length < EMAIL_PAGE_SIZE) break;
+    afterId = rows[rows.length - 1].id;
+  }
+  const groups = counter.groups();
+  return {
+    count: groups.length,
+    list: groups.slice(0, LIST_LIMIT).map((g) => ({ email: g.email, user_ids: g.userIds, roles: g.roles, admin_general: g.adminGeneral })),
+    adminGeneral: groups.filter((g) => g.adminGeneral).length,
+  };
+}
 
 /** 確認を流す(依存を渡す形。本物は runIdentityCheck)。lineIssuerValue = LINE の身元の発行元(LINE の項目と同じ lineIssuer()) */
 export async function checkIdentities(firebaseIssuer: string | null, lineIssuerValue: string | null): Promise<IdentityCheckReport> {
@@ -118,7 +149,7 @@ export async function checkIdentities(firebaseIssuer: string | null, lineIssuerV
   const heldParts: SQL[] = [
     sql`select 'users' as source, u.id as user_id, ai.user_id as held_by, ai.issuer, ai.subject from users u
         join auth_identities ai on ai.issuer = ${issuer} and ai.subject = u.provider_uid and ai.user_id <> u.id
-        where ${needsIdentity}`,
+        where ${needsIdentity} and not ${newFlowRow(issuer)}`,
   ];
   if (hasLine) {
     heldParts.push(sql`select 'user_line_profiles', p.user_id, ai.user_id, ai.issuer, ai.subject from user_line_profiles p
@@ -130,18 +161,7 @@ export async function checkIdentities(firebaseIssuer: string | null, lineIssuerV
   }
   const heldByOther = await finding(sql.join(heldParts, sql` union all `));
 
-  const collisionRows = sql`
-    select lower(normalize(btrim(u.email), NFC)) as email, array_agg(u.id order by u.id) as user_ids, array_agg(u.role::text order by u.id) as roles,
-           bool_or(u.role::text = 'admin') and bool_or(u.role::text <> 'admin') as admin_general
-    from users u
-    where u.email is not null and btrim(u.email) <> ''
-    group by 1
-    having count(*) > 1`;
-  const collisions = await finding(collisionRows);
-  const adminGeneralRows = (await db.execute(sql`
-    select count(*)::int as n from (${collisionRows}) c where c.admin_general
-  `)) as unknown as Array<{ n: number }>;
-  const emailCollisions = { ...collisions, adminGeneral: adminGeneralRows[0]?.n ?? 0 };
+  const emailCollisions = await emailCollisionFinding();
 
   const triggers = await finding(sql`
     select event_object_table as table_name, trigger_name, event_manipulation as event

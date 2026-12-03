@@ -1,4 +1,4 @@
-// src/lib/task/index.ts — ドメインのタスク・移行の定義の型と、書き込み前に止まった印(公開の入口はこの 1 つ)
+// src/lib/task/index.ts — ドメインのタスク・移行の定義の型と、書き込み前に止まった印・バックアップの段の型(バックアップの実装の入口は ./backup)
 // 定義は src/domains/<ドメイン>/scripts/{tasks,migrations}/<名前>.ts の export const task(README.md)。
 // ランナーは scripts/runner/task(pnpm task、実行のたびに task_runs へ記録)。依存なし(features・棚を読まない)。
 
@@ -65,3 +65,25 @@ export function taskIncomplete(result: Record<string, unknown> = {}): TaskIncomp
 export function isTaskIncomplete(result: Record<string, unknown> | undefined | null): boolean {
   return result?.incomplete === true;
 }
+
+/** バックアップの段の入力(呼び手のタスクが渡す) */
+export type TaskBackupInput = {
+  /** 呼び手の名前(誤りの文に出す。例 auth:switch) */
+  label: string;
+  /** 写す表(在る表だけ。呼び手が決める) */
+  tables: readonly string[];
+  /** タスクの引数(実装が自分の引数を読む。上流の既定は --backup-to) */
+  args: readonly string[];
+};
+
+/** バックアップの段の結果(実行の記録 task_runs の結果に残す) */
+export type TaskBackupResult = { method: string; location: string } & Record<string, unknown>;
+
+/**
+ * バックアップの段(差替点 taskBackup、1 行スイッチ ./backup.ts、上流の既定 ./backup.default.ts = pg_dump)。
+ * check = 何も書く前の確かめ(行き先・道具。足りなければ TaskNotStartedError)、run = 取る(失敗は投げる)
+ */
+export type TaskBackup = {
+  check(input: TaskBackupInput): Promise<void>;
+  run(input: TaskBackupInput): Promise<TaskBackupResult>;
+};
