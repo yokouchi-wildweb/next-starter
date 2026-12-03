@@ -190,7 +190,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
   - `outcome` = `ticketInvalid`(券が無い・期限切れ)\| `registered` \| `refused`(退会者を断る)。券を読む時の誤りも同じ
   - `view.rejoin` = 退会者の戻り(`view.lostOnRejoin` = 消えて戻らない物、フォームの頭に出す)・`view.consents` = 同意を取る文書と版
 - 部品: `Signup`(最初の画面のセクションコンテナ、props `loginEntries`・`destination?`)・`SignupEmailForm`(入口 `@/domains/core/auth/components/Signup`、props `entry`・`destination?`。`/entry` もこれ)・`SignupContinue`(props `token`)・`Registration`(props `consentSlots`)・`SignupRegistrationForm`(props `registration` = hook の戻り値)・`SignupGuidance`(props `means`・`providers`)・`WithdrawnRefusal`(props `message?`・`contactPath?`)
-- 同意の差し込み: 増設点 `signupConsents` の項目が `label` を持つと、上流のフォームがチェックを 1 つ出す(既定は外れ・規約とは別、D110)。label = 項目が記録する文(上流 messaging の `marketingConsent` = 設定 `promotionConsent.label`、D234)
+- 同意の差し込み: 増設点 `signupConsents` の項目が `label` を持ち、今記録する(`isActive()`、省略 = いつも。上流の `marketingConsent` = 門 `messagingPromotionEmail` が開)時だけ、上流のフォームがチェックを 1 つ出す(既定は外れ・規約とは別、D110)。記録しない間の項目は送信でも呼ばない(届いた値は知らない鍵と同じく読まない)。label = 項目が記録する文(上流 messaging の `marketingConsent` = 設定 `promotionConsent.label`、D234)
 
 #### ログイン form(`/login`)
 

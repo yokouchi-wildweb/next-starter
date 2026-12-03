@@ -58,10 +58,9 @@ const columns = useMemo(() => [...createAdminInviteListColumns(), { header: "報
   `GET /api/referral/pending-invite-code` + `hooks/usePendingInviteCode`(取得) /
   auth `useInviteCodePrefill`(プリフィル)。リンク生成レシピは `src/domains/core/userAcquisition/README.md`
 - **ブラウザまたぎ対応（アプリ内ブラウザ → デフォルトブラウザ）**: X 等のアプリ内ブラウザで招待リンクを
-  踏んだ後、認証メールを別ブラウザで開くと cookie が引き継がれない。このため認証メール送信時
-  （send-email-link / send-early-registration-link）に cookie の保留コードをメールリンク URL へ
-  `&invite=CODE` として埋め込み、開いた先のブラウザで proxy が cookie を焼き直す（email の別ブラウザ対策と同じ手法）。
-  副次効果として紹介経由ユーザーの流入解析（source=invite）も開いた先のブラウザで復元される
+  踏んだ後、確かめのメールを別ブラウザで開くと cookie が引き継がれない。このため登録のリンクを出す時
+  （auth `POST /api/auth/links/signup`、機能 `referral` が開の時だけ）に cookie の保留コードをリンクの値の文脈（サーバー側、URL には載せない）に残し、
+  開いた先のブラウザで登録の券の印（`marks.invite`）に写す。本登録の送信がそれを消し込む（フォームの入力が優先）
 
 ## API
 
