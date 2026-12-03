@@ -83,6 +83,10 @@ await saveSettingAsActor(user, { adminListPerPage: 50 }); // 主体のロール�
 
 - `level` は設定画面に出さない(`ui.parts` に無い)。厳しい段では管理者の保存(`PUT /api/setting/admin`)も 503 になり、画面からは戻せないため
 - 立てて戻すのは: 切り替えの命令 `auth:switch`(`settingService.raiseStrictMaintenance()` = 期間なしの strict を書いて前の値と読みのメモの期限を返す → 終わりに `restoreMaintenance(前の値)` で書き戻す。戻しはメンテを解く書き込み `allowFrozenWrites("maintenance-lift")`)・`codeValues`(`maintenance: { enabled: true, level: "strict", … }`)・終了日時 `endAt`(過ぎれば期間の外 = 止めない)だけ
+- 切り替えの命令が段を戻せずに落ちて厳しい段のまま残った時は、人が解く 1 つの命令 `pnpm task setting:maintenance-unlock [-- --keep-maintenance]` で下ろす(`settingService.unlockStrictMaintenance`、`services/server/maintenanceUnlock.ts`)
+  - 段を `normal` にし、既定はメンテも切る(`enabled: false`)。`--keep-maintenance` は有効を今のまま残す。期間は今のまま
+  - 厳しい段で書ける許し `allowFrozenWrites("manual-unlock")` を取引の外で開き、保存と監査 `setting.maintenance.unlocked` を 1 つの取引で書く。記録 1 行 `{"scope":"setting","event":"maintenance unlocked"}`
+  - 厳しい段でなければ何も書かない(結果 `changed: false`)。`maintenance` がコードで持つキーなら 409(`codeValues` で下ろす)
 - 画面でメンテナンスの欄を保存すると `level` はキーの既定値 `normal` になる(部分を持つキーは全体を検証して保存する。厳しい段の間は保存自体が 503)
 
 期間に入れてから、書き込みが本当に止まったかを確かめる:
@@ -230,4 +234,5 @@ export default {
 - `pnpm test src/domains/core/setting/services/server/settingStorage.test.ts`(読み・保存・権限・フォーム)
 - `pnpm test src/domains/core/setting/hooks/`(メンテナンスの自動遷移・フォームの hook。`adminFormHooks.test.tsx`)
 - `pnpm test src/domains/core/setting/utils/codeValues.test.ts`(コードで持つキーの検証・保存の拒否・期間の判定・読みのメモ)
+- `pnpm test src/domains/core/setting/services/server/maintenanceUnlock.test.ts`(厳しい段を手で下ろす: 許しの中の保存と監査・`--keep-maintenance`・厳しい段でない時とコードで持つ時は書かない)
 - `pnpm check extensions`(生成物の一致)
