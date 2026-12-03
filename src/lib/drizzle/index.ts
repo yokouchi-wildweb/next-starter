@@ -14,6 +14,15 @@ import { guardWrites, runExecuteWrite, WriteMarkCache, type WriteMark } from "./
 
 export type { DrizzleOverride } from "./config";
 export { isWriteAnswer, UnmarkedWriteError, type WriteMark } from "./writeGuard";
+export {
+  allowFrozenWrites,
+  isWriteFrozen,
+  runLossyWrite,
+  runWithWriteFreeze,
+  WriteFrozenError,
+  type FrozenWriteAllowance,
+  type FrozenWriteOperation,
+} from "./writeFreeze";
 
 // schema は渡さない(db.query は使わず db.select。lib は登録表を import しない、接続が全表の定義を読まない)
 type Database = PostgresJsDatabase;

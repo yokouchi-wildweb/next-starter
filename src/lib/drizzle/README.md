@@ -5,6 +5,7 @@
 - PostgreSQL(Neon)のクライアント `db`・トランザクションの道具(`runWithTransaction`・`TransactionClient`)・未設定の判定(`isDatabaseConfigured`・`DatabaseNotConfiguredError`)・書き込みの印(`executeWrite` と入口の見張り)
 - 閉じた lib(入口 `@/lib/drizzle`。`package.json` の `libs` = `appEnv`・`cacheTags`・`defineConfig`・`errors`)。server 専用(`server-only`)
 - 書き込みの印: 組み立て型の書き込み(`db.insert`・`update`・`delete`、取引の中も)は db が書いた表の登録の印を自動で積む。`execute` の書き込みは `executeWrite` で書いた表の登録を名乗る。書かない `execute`(読み・行の鍵・savepoint・set・DDL)は今どおり `db.execute` / `tx.execute`
+- 書き込みの凍結(D61): メンテの厳しい段の範囲では、db の書き込みを SQL を送る前に断る(`WriteFrozenError`)。段と許す書き手は外から渡る(lib は domain も config も読まない)。失ってよい書き込みは `runLossyWrite` で飛ばす
 - 決まり(入口・プールの値・process.env を読まない・prepare の固定)は札 `.claude/rules/items/lib/drizzle.md`。未設定のときの約束は CLAUDE.md BACKENDS unconfigured
 
 ## API
@@ -23,6 +24,12 @@
 - `isWriteAnswer(result)`: `execute` の答えが書き込みか(行のある INSERT・UPDATE・DELETE・MERGE、TRUNCATE・CALL・DO、複数の文)
 - `WriteMark`: `executeWrite` の `mark` の型
 - `DrizzleOverride`: 上書きのファイルの型
+- `runWithWriteFreeze({ strict }, fn)`: 段を渡して `fn` を流す(node の AsyncLocalStorage)。`strict: true` の間、`fn` の中の書き込みは断る。入口(routeFactory・cron の口)が段を 1 回読んで包む。包まない入口(今は `pnpm task`・起動時・scripts)は凍結しない = 今どおり(切り替えの命令の task の口がつなぐまで)
+- `allowFrozenWrites(writer, fn)`: 凍結中も書いてよい書き手の範囲で `fn` を流す(記録 1 行 `{"event":"frozen write allowed","lib":"drizzle","writer"}`)。`writer` = `"always-route"`(「いつも通す」経路)・`"switch-command"`(切り替えの命令)・`"maintenance-lift"`(メンテを解く書き込み)・`"manual-unlock"`(命令が落ちた時に人が解く命令)の 4 つだけ(`FrozenWriteAllowance`)
+  - 取引の外側で包む: 凍結中に開いた取引は読み取り専用のままで、取引の中で包んでも書けない
+- `isWriteFrozen()`: いま凍結中か(厳しい段の範囲の中で、許す書き手の範囲の外)
+- `runLossyWrite(label, fn)`: 失ってよい書き込み(既読・端末の最終の利用・閲覧の記録・回数制限の記録)。凍結中は `fn` を呼ばずに `undefined` を返して記録 1 行 `{"event":"lossy write skipped","lib":"drizzle","label"}`、ほかは `fn` の答え。飛ばした時の意味は呼び手が決める
+- `WriteFrozenError`: 凍結中に断った誤り(`code` `"write_frozen"`、`operation` = `insert`・`update`・`delete`・`refreshMaterializedView`・`executeWrite`・`execute`、`FrozenWriteOperation`)。routeFactory が 503 に写す
 - 接続は 1 プロセスに 1 つ(`globalThis` に持ち、開発の HMR で作り直さない)
 
 ## Extension
@@ -51,8 +58,15 @@ export default { max: 50, idleTimeout: 20, connectTimeout: 10 } satisfies Drizzl
   - ほかの段階: 素の `execute` の書き込みの答えを記録 1 行 `{"event":"raw write not marked","lib":"drizzle","commands":[...],"fix":"executeWrite"}` だけ(止めない、広い印も積まない)
   - trigger が別の表に書く作りは扱わない: 開発の見張りはその表を名指しで止める
 - 開発の見張りは書く execute も読む execute も取引で囲み、統計を 2 回読むので少し遅い(本番は囲まない)
+- 凍結の断る所(`writeFreeze.ts` の範囲を `writeGuard.ts` の包みが読む):
+  - 組み立て型の `insert`・`update`・`delete`・`refreshMaterializedView`(db・取引の tx・入れ子、`db.with(...)` の答えも)は呼び出しで投げる。drizzle は cache の `onMutate` を文の送り出しと並べて呼ぶ(`Promise.all`)ので、`onMutate` では送る前に止められない
+  - `executeWrite` は流す前に投げる
+  - 素の `execute`(書くかを lib が知らない文): 取引の外では読み取り専用の取引(`set transaction read only`)で流す。凍結中に取引の外で開く取引も読み取り専用(中の savepoint も継ぐ)。書けば PostgreSQL が断り(SQLSTATE 25006)、`WriteFrozenError` に写す
+  - 凍結の前に開いた読み書きの取引の中の素の `execute` だけは送る前に断れない: 答えが書き込みなら `WriteFrozenError`(呼び手の取引ごと戻る)
+  - 凍結していない時(範囲の外・`strict: false`・許す書き手の中)は今どおり: 余分な取引も問い合わせも無い
 
 ## Verification
 
 - `pnpm test src/lib/drizzle`(`config.test.ts`: 偽のドライバでオプションの届き方と検査。`writeGuard.test.mts`: 偽の postgres-js の client で cache の口の積み・crud の間の止め・答えの印・開発でない段階の記録)
+- `writeFreeze.test.mts`: 偽の client で凍結(範囲の外は今どおり・組み立て型と executeWrite は送る前に断る・素の execute と取引の読み取り専用・25006 の写し・許す書き手・失ってよい書き込み)
 - `pnpm test --db src/lib/drizzle/writeGuard.db.test.mts`: 開発の DB に試しの表を作り、見張りの判定(executeWrite・素の書き込み・WITH・TRUNCATE・複数の文・名乗りの取り違え・外部キーの連鎖・取引の中の savepoint)
