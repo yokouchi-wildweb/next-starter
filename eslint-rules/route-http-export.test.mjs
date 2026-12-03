@@ -42,6 +42,31 @@ test("rule http-export: wiring の Factory と lib/cron の作り手だけを通
   });
 });
 
+test("rule http-export: maintenance の宣言を export の方法で確かめる", () => {
+  const api = (method, maintenance) =>
+    `import { createApiRoute } from "@/wiring/apiRoute";\nexport const ${method} = createApiRoute({ operation: "x", maintenance: ${maintenance} }, async () => ({}));`;
+  ruleTester.run("http-export", plugin.rules["http-export"], {
+    valid: [
+      { code: api("POST", '"pass"'), filename: route },
+      { code: api("DELETE", '"always"'), filename: route },
+      { code: api("GET", '"always"'), filename: route },
+      { code: api("GET", '{ write: "pass", display: "page" }'), filename: route },
+      { code: api("GET", '{ display: "json", write: "stop" }'), filename: route },
+      { code: api("POST", "declared"), filename: route },
+      { code: `import { createApiRoute } from "@/wiring/apiRoute";\nexport const GET = createApiRoute({ operation: "x" }, async () => ({}));`, filename: route },
+    ],
+    invalid: [
+      { code: api("POST", '{ write: "pass", display: "json" }'), filename: route, errors: [{ messageId: "maintenanceWriteMethod" }] },
+      { code: api("PUT", '"stop"'), filename: route, errors: [{ messageId: "maintenanceWriteMethod" }] },
+      { code: api("GET", '"pass"'), filename: route, errors: [{ messageId: "maintenanceGetPass" }] },
+      { code: api("HEAD", '"pass"'), filename: route, errors: [{ messageId: "maintenanceReadMethod" }] },
+      { code: api("OPTIONS", '{ write: "pass", display: "json" }'), filename: route, errors: [{ messageId: "maintenanceReadMethod" }] },
+      { code: api("GET", '{ write: "pass" }'), filename: route, errors: [{ messageId: "maintenanceEffect" }] },
+      { code: api("GET", '{ write: "always", display: "page" }'), filename: route, errors: [{ messageId: "maintenanceEffect" }] },
+    ],
+  });
+});
+
 const lintAt = async (filePath, code) => {
   const eslint = new ESLint({ cwd: repoRoot, overrideConfigFile: path.join(repoRoot, "eslint.config.mjs") });
   const [result] = await eslint.lintText(code, { filePath: path.join(repoRoot, filePath) });

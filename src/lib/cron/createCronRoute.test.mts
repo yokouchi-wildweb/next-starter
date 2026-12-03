@@ -13,6 +13,7 @@ import nextServer from "next/server";
 mock.module("next/server", { namedExports: { ...nextServer, connection: async () => {} } });
 const { createCronRoute } = await import("./createCronRoute.ts");
 const { skipsForMaintenance } = await import("./maintenance.ts");
+const { isWriteFrozen, WriteFrozenError } = await import("@/lib/drizzle");
 
 // 認証を通す(段階 development、src/lib/cron/auth.ts)
 const restoreAppEnv = setAppEnv("development");
@@ -110,11 +111,13 @@ test("通常の段: 本体を呼ばずに skipped(reason maintenance)、pass の
   }
 });
 
-test('厳しい段: "always" だけ走り(段を読まない)、"pass" と宣言なしは skipped', async () => {
+test('厳しい段: "always" だけ凍結の許しの中で走り、"pass" と宣言なしは skipped。段は 1 回だけ読む', async () => {
   let ran = 0;
   let reads = 0;
+  let frozen: boolean | null = null;
   const handler = async () => {
     ran += 1;
+    frozen = isWriteFrozen();
     return {};
   };
   const strict = {
@@ -139,7 +142,22 @@ test('厳しい段: "always" だけ走り(段を読まない)、"pass" と宣言
     );
     assert.equal((await always.json()).skipped, undefined);
     assert.equal(ran, 1);
-    assert.equal(reads, 0);
+    assert.equal(reads, 1);
+    assert.equal(frozen, false);
+
+    // 走り出した後に DB の層が断った(段が変わった時等): 失敗の 500 にせず skipped(reason maintenance)
+    const refused = await createCronRoute(
+      {
+        name: "s-refused",
+        handler: async () => {
+          throw new WriteFrozenError("update");
+        },
+        maintenance: "always",
+      },
+      strict,
+    )(new Request("http://localhost/api/cron/s-refused"));
+    assert.equal(refused.status, 200);
+    assert.deepEqual(await refused.json(), { ok: true, skipped: true, reason: "maintenance" });
   } finally {
     console.log = original;
   }

@@ -18,7 +18,7 @@ import { noDeviceDeps } from "./noDevice";
  *   TCategory: レート制限のカテゴリの名前（全部 wiring が具体の型を渡す。lib は features の型を読まない）
  * - 主体はリクエストごとに 1 回だけ deps.user.resolveUser で解き、全 access で ctx.user に渡す
  * - deps.device が無ければ「端末なし」（端末を認証しない。点 routeFactoryDevice が空のとき、D53）
- * - deps.maintenance があれば、メンテナンス中の書き込みのメソッドを全 Factory の土台で止める（./maintenance.ts）
+ * - deps.maintenance があれば、メンテナンス中の書く経路を全 Factory の土台で宣言により止める（厳しい段は DB の凍結も。./maintenance.ts）
  */
 export function createRouteFactories<
   TDevices extends Record<string, unknown>,

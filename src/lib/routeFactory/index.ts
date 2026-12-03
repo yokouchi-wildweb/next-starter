@@ -11,6 +11,7 @@ export type {
   RouteFactoryDeps,
   RouteGateDeps,
   RouteMaintenanceDeclaration,
+  RouteMaintenanceEffect,
   RouteMaintenanceDeps,
   RouteMaintenanceLevel,
   RouteRateLimitDeps,

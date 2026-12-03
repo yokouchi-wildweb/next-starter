@@ -32,6 +32,7 @@ using:
 - regenerate_after_override: placing or changing task.override.ts is followed by pnpm generate cron (plan = repo.json vercel.plan, or -- --plan <hobby|pro>; vercel_plan)
 - maintenance_pass_only: scheduled runs skip during maintenance (the cronMaintenance item, upstream from setting, answers the level; empty = never) | `maintenance: "pass"` in task.ts only for a task whose skip loses data | an upstream task a fork must keep running → disable it in task.override.ts + its own task folder with pass (task.override.ts has no maintenance key)
   - strict level (the switch freeze) skips "pass" tasks too | `maintenance: "always"` only for a task that must run even in the freeze (none upstream) | route and pnpm task --due judge with skipsForMaintenance
+  - strict "always" runs inside the DB freeze allowance (allowFrozenWrites "always-route") | a WriteFrozenError mid-run answers skipped (reason maintenance), never a 500
 editing:
 - index_exports_all: index.ts exports every name the README and task files import from @/lib/cron
 read: add a task → Usage | budgeted batches → Usage | expiry items → Usage | expiry functions → API | expiry overrides → Extension | expiry runner → Internals | override an upstream task → Extension | gate, enabled → Internals | checks → Verification | schedulers → Usage | auth → API

@@ -84,29 +84,37 @@ export const POST = createApiRoute(
 
 ### メンテナンス中の書き込みの停止
 
-設定のメンテナンスの期間（今の段 = `settingService.getActiveMaintenanceLevel()`: `normal` | `strict`、期間の外は `null`）は、全 Factory の土台が書き込みを止める。判定は点 `routeFactoryMaintenance`（0〜1 個、`./extensionPoints.ts`、項目の型 `RouteMaintenancePlug`）の項目で、上流は `domains/core/setting` の `plugs/routeFactoryMaintenance/maintenance.ts`。空ならメンテナンスで止めない。
+設定のメンテナンスの期間（今の段 = `settingService.getActiveMaintenanceLevel()`: `normal` | `strict`、期間の外は `null`）は、全 Factory の土台が書く経路を止める。判定は点 `routeFactoryMaintenance`（0〜1 個、`./extensionPoints.ts`、項目の型 `RouteMaintenancePlug`）の項目で、上流は `domains/core/setting` の `plugs/routeFactoryMaintenance/maintenance.ts`。空ならメンテナンスで止めない。
 
-段ごとに通る物（書き込みのメソッドだけの話。`GET` 等と画面はどちらの段でも同じ）:
+止めるかは HTTP の方法ではなく、ルートの設定 `maintenance` の宣言で決まる（D61）。段は要求ごとに 1 回読む。
 
-| 書き込み | 通常（`normal`） | 厳しい（`strict`、切り替えの凍結） |
-|---|---|---|
-| 宣言なし | 503（バイパスできる利用者は通る） | 503（バイパスできる利用者も） |
-| `maintenance: "pass"` | 通る | 503 |
-| `maintenance: "always"` | 通る（段を読まない） | 通る（段を読まない） |
+| 宣言 | 書ける方法 | 通常（`normal`） | 厳しい（`strict`、切り替えの凍結） |
+|---|---|---|---|
+| なし（読む経路） | `GET`・`HEAD`・`OPTIONS` | 通る | 通る（DB の凍結の中。書けば 503） |
+| なし（書く経路） | `POST`・`PUT`・`PATCH`・`DELETE` | 503（バイパスできる利用者は通る） | 503（バイパスできる利用者も） |
+| `"pass"` | `POST` 等だけ | 通る | 503 |
+| `{ write: "pass", display }` | `GET` だけ | 通る | 止める（`display`） |
+| `{ write: "stop", display }` | `GET` だけ | 止める（`display`。バイパスできる利用者は通る） | 止める（`display`） |
+| `"always"` | どれでも | 通る | 通る（DB の凍結の許し `allowFrozenWrites("always-route")` の中） |
 
-- 止まる物: メソッドが `POST`・`PUT`・`PATCH`・`DELETE` の要求。応答は 503 + `{ message, code: "maintenance" }`（`MAINTENANCE_CODE`、`@/lib/errors`）。`operationType` ではなくメソッドで決まる
-- 止まらない物: `GET`・`HEAD`・`OPTIONS`（期間を読みもしない）と `"always"` の宣言
+- 書く経路: DB を書く・提供元へ送り出す経路。`POST` 等は宣言なしでも書く経路。`GET` で書く・送り出す経路（外部ログインの戻り・開始、連携の戻り等）は `{ write, display }` を書く（読むだけの `GET` は書かない）
+- `display`: 止めた時の見せ方。`"page"` = メンテナンスの画面へ 303（画面の移動で届く経路。行き先は束の `pagePath`、上流は設定の `maintenance.redirectTo` = 画面の proxy と同じ）、`"json"` = 503
+- 止めた応答（`"page"` の外）: 503 + `{ message, code: "maintenance" }`（`MAINTENANCE_CODE`、`@/lib/errors`）
+- 方法と宣言の組み合わせは lint `route-http-export/http-export` が確かめる（型は export の方法を知らない）: `POST` 等は `"pass"` | `"always"` だけ、`GET` に `"pass"` は書けない（`{ write, display }` で書く）、`{ write, display }` は `GET` だけ
+- 厳しい段の DB の凍結: 通した要求も、回数制限の記録からハンドラまでを `runWithWriteFreeze({ strict: true })`（`@/lib/drizzle`）の中で走らせる。中の書き込みは DB の層が SQL を送る前に `WriteFrozenError` で断り、土台はそれを止めた時と同じ見せ方（宣言の `display`、無ければ 503）に写す（失敗の記録の口へは渡さない）。失ってよい書き込み（既読・最終の利用・閲覧の記録・回数制限の記録）は `runLossyWrite`（`@/lib/drizzle`）で書けば、凍結の中では黙って飛ぶ
 - 通る人: `canBypassMaintenance`（`src/domains/core/setting/utils/maintenanceBypass.ts`、既定は設定の `maintenance.bypassRoles` = 管理者・debugger）が true の利用者（通常の段だけ。厳しい段ではバイパスを確かめない）。画面の proxy と同じ判定で、DB 同期・利用できる status の利用者だけ（停止中の管理者は止まる）
 - 通らない物: `user: "skip"` のルート（利用者を解かない）と端末の主体（利用者がいない）
-- 通す宣言: そのルート自身が設定に `maintenance: "pass"` か `"always"` を書く（中央の一覧は無い）
-  - `"pass"`: 止めると困る経路: 決済の webhook・完了・戻り、ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）。厳しい段では止まる
-  - `"always"`: 切り替えの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）。それ以外に書かない（凍結の意味がなくなる）
+- 通す宣言: そのルート自身が設定に書く（中央の一覧は無い）
+  - `"pass"`: 止めると困る経路: ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）。厳しい段では止まる
+  - `"always"`: 切り替えの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）と、購入の状態の問い合わせ。それ以外に書かない（凍結の意味がなくなる）
 - 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みはいつも止まる（通常の段では管理者は通る）
-- Tier1 で `"always"` を書いているルート（決済の完了と支払いの webhook）: `POST /api/webhook/payment`・`POST /api/wallet/purchase/callback`・`POST /api/wallet/purchase/[id]/paidy/confirm`・`…/paypal/confirm`・`…/bank-transfer/confirm`（自社振込の完了の唯一の入口）。一覧は `git grep -n 'maintenance: "always"' -- src/app`
-- Tier1 で `"pass"` を書いているルート: `POST /api/auth/firebase/login`・`POST /api/auth/local/login`・`POST /api/auth/logout`（厳しい段では止まる）。一覧は `git grep -n 'maintenance: "pass"' -- src/app`
+- Tier1 で `"always"` を書いているルート: `git grep -n 'maintenance: "always"' -- src/app`。`"pass"` / `{ write, display }`: `git grep -n -E 'maintenance: ("pass"|\{)' -- src/app`
 - 既定で止まる例: `wallet/purchase/initiate`・`auth/register`・`auth/pre-register`・`webhook/line`・`webhook/messaging/**`（provider は 503 を受けて自分の方針で再送する）・端末のルート
 - クライアントは `isMaintenanceError(error)`（`@/lib/errors`）で見分け、文言は `err(error, fallback)` で出す
 - 期間の切り替わりは設定の読みのメモ（`readMemoMs`、既定 10 秒）だけ遅れる。止まったかの確かめ方は `src/domains/core/setting/README.md` の「メンテナンスで止まる物と確かめ方」
+
+通常のメンテナンスの挙動の変わり目（D61、宣言による停止）: `{ write: "stop", display }` を宣言した `GET` は通常の段でも止まる（以前は `GET` を段を読まずに通した）。宣言の無い `GET` は今まで通り通る。段は `GET` でも要求ごとに 1 回読む（設定の読みのメモの中）。
+厳しい段の直し: `"pass"` の `GET`（以前は段を読まずに通った）と、`GET` の中の書き込み（DB の凍結が断る）が止まる。
 
 ### トラブルシューティング
 
@@ -193,7 +201,7 @@ export const POST = createApiRoute(
 | `rateLimit` / `rateLimitSubnet` | `TCategory`(wiring が `RateLimitCategory` を渡す) | IP / サブネット（/24）単位のレート制限(カテゴリの持ち主 `src/domains/core/rateLimit/config.ts`。lib はカテゴリの名前を知らず、`createRouteFactories` の型引数 `TCategory` で受ける) |
 | `recaptcha` | `RecaptchaConfig` | reCAPTCHA v3（中間スコアは v2 チャレンジ） |
 | `onRejected` | `(rejection: RouteRejection, req) => Promise<void>` | Factory 自身が断った時(回数制限の 429 = `{ kind: "rateLimit", scope: "ip" \| "subnet", category, identifier }`・reCAPTCHA の 403 / 428 = `{ kind: "recaptcha", version, outcome: "failed" \| "challenge", error?, score? }`)に、答えが決まった後・返す前に監査の文脈の中で待って呼ぶ口(省略可)。口の誤りは記録して飲み込み、答えは変えない。例: 登録の API の失敗の記録(auth の `signupRejectionRecorder`) |
-| `maintenance` | `"pass"` \| `"always"` | メンテナンス中も書き込みを通す宣言（省略 = 止める。`"pass"` = 通常の段だけ、`"always"` = 厳しい段でも。Usage の「メンテナンス中の書き込みの停止」）。`createMeRoute` / `createDeviceRoute` も同じ |
+| `maintenance` | `"pass"` \| `"always"` \| `{ write: "pass" \| "stop", display: "page" \| "json" }` | メンテナンスの宣言（省略 = `POST` 等は止める・`GET` 等は読む経路。`"pass"` = `POST` 等を通常の段だけ通す、`"always"` = 厳しい段でも、`{ write, display }` = `GET` で書く経路。Usage の「メンテナンス中の書き込みの停止」）。`createMeRoute` / `createDeviceRoute` も同じ |
 
 `skipForDemo`: 省略 = `operationType: "write"` なら自動スキップ / `true` = 常にスキップ / `false` = デモでも実行（ログイン処理・決済の戻り先など）。スキップ時の応答は `{ success: true, demo: true }`。認可はデモスキップより前に評価する。
 
@@ -338,12 +346,12 @@ export const POST = createApiRoute(
 - 認可の拒否 → 401 / 403 の JSON（`code`、汎用 CRUD は `domain` / `operation` も）、404 は `text/plain`
 - 利用者を確かめられない（DB 障害）→ 503 の JSON（`code: "route_user_unavailable"`、上の「主体（`ctx.user`）」）。クライアントは再試行
 - レート制限で止めた → 429 + `Retry-After`(サブネット単位は `silent: true`)/ reCAPTCHA の中間スコア → 428(v2 チャレンジを求める)
-- メンテナンスで止めた → 503 の JSON（`code: "maintenance"`）。`DomainError` ではないので失敗の記録の口へは渡らない
+- メンテナンスで止めた → 503 の JSON（`code: "maintenance"`）か、宣言 `{ display: "page" }` の `GET` はメンテナンスの画面へ 303。厳しい段で DB の層が断った `WriteFrozenError`（`@/lib/drizzle`）も同じに写す。どちらも失敗の記録の口へは渡らない
 
 ## Extension
 
 - fork が独自の主体の Factory を作るときは `src/wiring/<名前>.ts` で汎用版から作る（`src/wiring/README.md`）
-  - 束の `maintenance`(`RouteMaintenanceDeps`: `activeLevel`・`canBypass`)に、生成物 `@/wiring/routeFactory` の点 `routeFactoryMaintenance` の項目を門番で絞って結ぶ（上流の `src/wiring/apiRoute.ts` と同じ形。結ばないとその Factory のルートはメンテナンスで止まらない）
+  - 束の `maintenance`(`RouteMaintenanceDeps`: `activeLevel`・`canBypass`・`pagePath`)に、生成物 `@/wiring/routeFactory` の点 `routeFactoryMaintenance` の項目を門番で絞って結ぶ（上流の `src/wiring/apiRoute.ts` と同じ形。結ばないとその Factory のルートはメンテナンスで止まらない）
   - 束の `serverError.onServerError` に生成物 `@/wiring/serverErrorReport` の `serverErrorReport.report` を結ぶ（`scope: "api"`、`name` = operation。上流の `src/wiring/apiRoute.ts` と同じ形。結ばないと 500 が既定の記録と送り先に残らない）
 
 ## Internals
@@ -351,7 +359,7 @@ export const POST = createApiRoute(
 - `createRouteFactories(deps)` が全 Factory を作る。
   - `deps` = `{ user: RouteUserDeps, device?: RouteDeviceDeps, rateLimit: RouteRateLimitDeps, domains: DomainRegistry, gate?: RouteGateDeps, serverError?: RouteServerErrorDeps, maintenance?: RouteMaintenanceDeps }`。
   - `device`(省略可)= 省略時は lib の「端末なし」(`noDevice.ts`: 端末を認証しない。端末だけのルートは 401、orUser のルートは利用者の枝だけ)。点 `routeFactoryDevice` が空(端末を差すドメインが閉じて門番が外した)ときの既定(D53)
-  - `maintenance`(省略可): 土台が認可の後・デモスキップの前に `maintenance.ts` の判定を通す。書き込みのメソッドで `"always"` でない時だけ `activeLevel()` を読む。通常の段で宣言が無ければバイパスを `authorize` と同じ `resolveUser`(持ち主の cache でリクエスト内 1 回)で確かめ、厳しい段は確かめずに止める。段の語(`RouteMaintenanceLevel`)と宣言の語(`RouteMaintenanceDeclaration`)は lib のもの、lib は設定も役割も知らない
+  - `maintenance`(省略可): 土台が認可の後・デモスキップの前に `maintenance.ts` の判定を通す。`activeLevel()` を要求ごとに 1 回読む（厳しい段なら残りを `runWithWriteFreeze` の中で走らせ、`"always"` は `allowFrozenWrites("always-route")` の中）。書く経路は宣言で決まる（`POST` 等、または `GET` の `{ write, display }`）。通常の段で通す宣言が無ければバイパスを `authorize` と同じ `resolveUser`(持ち主の cache でリクエスト内 1 回)で確かめ、厳しい段は確かめずに止める。段の語(`RouteMaintenanceLevel`)と宣言の語(`RouteMaintenanceDeclaration`・`RouteMaintenanceEffect`)は lib のもの、lib は設定も役割も知らない
   - `gate`(省略可)= 門番の口 `{ isClosed(pathname) }`: 全 Factory の土台(`runRoute`)が最初に要求の住所を聞き、閉なら主体の解決・認可・ハンドラの前に `not_found` と同じ 404(本文 `Not Found`、機能名を出さない)。
   - proxy の門番の 404 が先に効くので、通り抜けたときの安全網。
   - 土台の最初の文は `await connection()`(next/server)で、門番の 404 を含むどの早期 return より前。cacheComponents の build は request を読まずに返す応答を静的に焼き付けるため(cacheComponents off では何も変えない)。route.ts の側には書かない。
@@ -375,7 +383,7 @@ export const POST = createApiRoute(
 | `page-authz/session-api-callsite` | `src/app/api/**`（補助ファイルを含む）でセッション取得・`requireRole`・token だけのセッション・Cookie の解析を import しない | `eslint-rules/page-authz.mjs` |
 | 型 | `RouteAccess` に `"custom"` が無い・ctx に `session` が無い・`ctx.user` の null 可は `"public"` だけ・`user: "skip"` は `"public"` だけ | `routeAccess.typecheck.ts`（`pnpm typecheck`） |
 
-テスト: `pnpm test src/wiring/routeFactory.test.mts`（Factory の契約）/ `pnpm test eslint-rules/route-http-export.test.mjs` / `pnpm test eslint-rules/import-boundaries.test.mjs` / `pnpm test src/lib/routeFactory/createDeviceRoute.test.mts src/lib/routeFactory/noDevice.test.mts src/domains/core/pairedDevice` / `pnpm test src/app/api/collectionEntriesRoute.test.mts` / `pnpm test src/lib/routeFactory/maintenance.test.mts`（メンテナンスの停止・宣言・バイパス・厳しい段）/ `pnpm test src/lib/routeFactory/unconfigured.test.mts`（外部の口の誤りの 500 / 501 と code、本文に口の名前を出さない）。webhook の鍵が無い時の 503 は `src/domains/core/messaging/services/server/webhooks/applyEvents.test.ts`。
+テスト: `pnpm test src/wiring/routeFactory.test.mts`（Factory の契約）/ `pnpm test eslint-rules/route-http-export.test.mjs` / `pnpm test eslint-rules/import-boundaries.test.mjs` / `pnpm test src/lib/routeFactory/createDeviceRoute.test.mts src/lib/routeFactory/noDevice.test.mts src/domains/core/pairedDevice` / `pnpm test src/app/api/collectionEntriesRoute.test.mts` / `pnpm test src/lib/routeFactory/maintenance.test.mts`（メンテナンスの停止・宣言・GET で書く宣言の見せ方・バイパス・厳しい段の凍結・`WriteFrozenError` の写し）/ `pnpm test src/lib/routeFactory/unconfigured.test.mts`（外部の口の誤りの 500 / 501 と code、本文に口の名前を出さない）。webhook の鍵が無い時の 503 は `src/domains/core/messaging/services/server/webhooks/applyEvents.test.ts`。
 
 ## Related
 
