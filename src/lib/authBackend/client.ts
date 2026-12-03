@@ -18,7 +18,6 @@ export type {
   AuthClientSession,
   AuthClientSignIn,
   ChangePasswordInput,
-  EmailLinkSignInInput,
   PasswordSignInInput,
   PhoneLinkChallenge,
   PhoneLinkInput,

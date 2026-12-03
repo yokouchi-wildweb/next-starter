@@ -164,9 +164,8 @@ useEffect(() => {
 - `getAuthUser(uid)` — 存在しなければ null
 - `deleteAuthUser(uid)` / `disableAuthUser(uid)` / `enableAuthUser(uid)` / `revokeAuthTokens(uid)` — 対象ユーザーが既に存在しない場合は警告ログのみで正常終了
 
-### クライアント側ヘルパー(`@/lib/firebase/client`。Firebase Auth のメールのリンクと確認コード)
+### クライアント側ヘルパー(`@/lib/firebase/client`。Firebase Auth の確認コード)
 
-- `signInWithEmailLinkClient(email, link?)`(`client/signInWithEmailLinkClient.ts`): メールのリンクでサインインする。`link` を省くと今の URL
 - `checkActionCodeValidity(oobCode)`(`client/checkActionCodeValidity.ts`): リンクの `oobCode` が有効か。期限切れ・無効なら `false`
 - `getEmailChangeInfo(oobCode)` / `applyEmailChange(oobCode)`(`client/applyEmailChange.ts`): メールアドレスの変更のリンクの中身を読む(型 `EmailChangeInfo`、読めなければ null)/ 変更を確定する(成否を boolean)
 

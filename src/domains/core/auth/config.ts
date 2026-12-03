@@ -50,8 +50,41 @@ export type AuthConfig = {
     allowedRoles: readonly string[];
     /** ロール選択非表示時のデフォルトロール（allowedRoles に含まれている必要あり） */
     defaultRole: string;
-    /** メール認証完了後の動作: "manual"=ボタン表示, "auto"=自動遷移 */
-    emailVerificationRedirect: "manual" | "auto";
+    /** ようこその画面の『はじめる』の既定の行き先(登録の流れが行き先を持たない時。サイト内のパス) */
+    welcomeDestination: string;
+    /**
+     * 新規登録の画面の文言(D42 D63、fork の値)。{email} = 送った宛先 / {providers} = 外部の提供元の名前(「、」区切り)
+     * - start*: 最初の画面 / sent*: リンクを送った後(同じ画面) / registered*: 本登録済みの人への案内(同じ画面、D86)
+     * - continue*: リンクの着地(『続ける』、D65) / linkInvalid: 使えないリンク / register*: 本登録フォーム / rejoin*: 退会者の戻り(D63)
+     * - welcome*: ようこそ(D41 D42) / entry*: 事前登録(/entry、D91 (e))
+     */
+    texts: {
+      startEmailLabel: string;
+      startSubmitLabel: string;
+      sentTitle: string;
+      sentBody: string;
+      sentRetryLabel: string;
+      registeredPassword: string;
+      registeredProviders: string;
+      registeredNone: string;
+      registeredLoginLabel: string;
+      registeredForgotLabel: string;
+      continueTitle: string;
+      continueBody: string;
+      continueLabel: string;
+      linkInvalid: string;
+      backToStartLabel: string;
+      registerSubmitLabel: string;
+      termsAgreement: string;
+      rejoinTitle: string;
+      rejoinBody: string;
+      welcomeTitle: string;
+      welcomeBody: string;
+      welcomeLabel: string;
+      entryTitle: string;
+      entrySubmitLabel: string;
+      entrySentBody: string;
+    };
     /** Hide My Email 検知時のアクション */
     hideMyEmailAction: HideMyEmailAction;
   };
@@ -115,7 +148,34 @@ const defaults: AuthConfig = {
     showRoleSelection: false,
     allowedRoles: ["user"],
     defaultRole: "user",
-    emailVerificationRedirect: "auto",
+    welcomeDestination: "/",
+    texts: {
+      startEmailLabel: "メールアドレス",
+      startSubmitLabel: "メールアドレスで登録",
+      sentTitle: "確認のメールを送りました",
+      sentBody: "{email} に登録の続きのリンクを送りました。メールのリンクを開いて登録を続けてください。",
+      sentRetryLabel: "別のメールアドレスで登録する",
+      registeredPassword: "このメールアドレスは登録済みです。パスワードでログインしてください。",
+      registeredProviders: "このメールアドレスは登録済みです。{providers}でログインしてください。",
+      registeredNone: "このメールアドレスは登録済みです。",
+      registeredLoginLabel: "ログインへ",
+      registeredForgotLabel: "パスワードを忘れた方",
+      continueTitle: "登録を続けます",
+      continueBody: "下のボタンを押すと、登録の手続きに進みます。",
+      continueLabel: "続ける",
+      linkInvalid: "このリンクは使えません(期限切れか、使用済みです)。もう一度最初からやり直してください。",
+      backToStartLabel: "新規登録へ戻る",
+      registerSubmitLabel: "登録を完了",
+      termsAgreement: "利用規約とプライバシーポリシーに同意する",
+      rejoinTitle: "以前のアカウントで再開します",
+      rejoinBody: "退会した時に消えたものは戻りません:",
+      welcomeTitle: "ようこそ",
+      welcomeBody: "ご登録ありがとうございます。さっそくはじめましょう。",
+      welcomeLabel: "はじめる",
+      entryTitle: "事前登録はこちら",
+      entrySubmitLabel: "メールアドレスで事前登録",
+      entrySentBody: "{email} に事前登録の続きのリンクを送りました。メールのリンクを開いて登録を続けてください。",
+    },
     hideMyEmailAction: "challenge",
   },
   ownPasswordRoleCategories: ["admin"],

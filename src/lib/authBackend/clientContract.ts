@@ -112,7 +112,7 @@ export const authClientContract = defineBackendContract<AuthClientAdapter>("auth
     },
   },
   {
-    name: "不正なコード・リンク・トークンは AuthCredentialRejectedError(扱わない実装は AuthOperationUnsupportedError)",
+    name: "不正なコード・トークンは AuthCredentialRejectedError(扱わない実装は AuthOperationUnsupportedError)",
     async run(adapter) {
       const auth = ops(adapter);
       await rejectsOrUnsupported(() => auth.signInWithToken("not-a-token"), "signInWithToken");
@@ -120,19 +120,6 @@ export const authClientContract = defineBackendContract<AuthClientAdapter>("auth
       await rejectsOrUnsupported(() => auth.confirmPasswordReset("bad-code", "new-pass-123"), "confirmPasswordReset");
       await rejectsOrUnsupported(() => auth.checkActionCode("bad-code"), "checkActionCode");
       await rejectsOrUnsupported(() => auth.applyActionCode("bad-code"), "applyActionCode");
-      await rejectsOrUnsupported(
-        () => auth.signInWithEmailLink({ email, url: "https://example.com/not-a-link" }),
-        "signInWithEmailLink",
-      );
-    },
-  },
-  {
-    name: "メールリンクの見分け: 扱う実装は真偽を同期で返す",
-    async run(adapter) {
-      const auth = ops(adapter);
-      const plain = await supported(() => auth.isEmailSignInLink("https://example.com/"));
-      if (plain === undefined) return;
-      assert.equal(plain, false);
     },
   },
   {

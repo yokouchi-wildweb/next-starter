@@ -65,9 +65,6 @@ function createFakeFirebaseClientSdk(accounts: readonly { accountId: string; ema
     async applyActionCode() {
       throw firebaseError("auth/invalid-action-code");
     },
-    async signInWithEmailLink() {
-      throw firebaseError("auth/invalid-action-code");
-    },
     async updatePassword(user, newPassword) {
       if (user.email) passwords.set(user.email, newPassword);
     },
@@ -158,12 +155,4 @@ test("firebase: 聞くのを SDK を読む前にやめれば購読しない", as
   stop();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(subscribed, 0);
-});
-
-test("メールリンクの見分けは SDK を読まずに字面で見る(動的リンクの中も)", () => {
-  const link = "https://app.example.com/__/auth/action?mode=signIn&oobCode=abc&apiKey=k";
-  assert.equal(ops.isFirebaseEmailSignInLink(link), true);
-  assert.equal(ops.isFirebaseEmailSignInLink(`https://x.page.link/?link=${encodeURIComponent(link)}`), true);
-  assert.equal(ops.isFirebaseEmailSignInLink("https://app.example.com/__/auth/action?mode=resetPassword&oobCode=abc"), false);
-  assert.equal(ops.isFirebaseEmailSignInLink("not a url"), false);
 });

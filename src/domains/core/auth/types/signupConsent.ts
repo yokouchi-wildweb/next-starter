@@ -1,7 +1,7 @@
 // src/domains/core/auth/types/signupConsent.ts
 // 本登録フォームの同意の差し込みの増設点 signupConsents(auth.signupFlow、D48 D110)の項目の型。
 // 項目 = <ドメイン>/plugs/signupConsents/<名前>.ts の export const item(0 個以上、name = フォームの値の鍵)。記録の持ち主のドメインに置く
-// (上流: messaging の marketingConsent = 宣伝の同意)。上流のフォームに欄は無く、欄を足した画面が送った値を形を決めずにそのまま渡す。
+// (上流: messaging の marketingConsent = 宣伝の同意)。label を持つ項目は上流のフォームがチェック 1 つ(既定は外れ)を出し、送った値を形を決めずにそのまま渡す。
 // 本登録の送信(新規・退会者の戻り)の取引の中で、値を送った項目だけを並びの順に呼ぶ。投げたら登録ごと巻き戻る。外への副作用は enqueueOutbox(tx, …) だけ
 
 import type { DbTransaction } from "@/lib/crud/server";
@@ -20,6 +20,11 @@ export type SignupConsentContext = {
 export type SignupConsentItem = {
   /** フォームの値の鍵(consents の中の名前) */
   name: string;
+  /**
+   * 上流の本登録フォームに出すチェックの文(省略 = 欄を出さない。値を送る欄は fork が作る)。
+   * 記録する文と同じ値にする(表示と記録が食い違わない、D234)。読み手 services/server/signup/consentSlots.ts
+   */
+  label?: string;
   /** 値を記録する(呼び手の取引の中) */
   handle(ctx: SignupConsentContext, tx: DbTransaction): Promise<void>;
 };

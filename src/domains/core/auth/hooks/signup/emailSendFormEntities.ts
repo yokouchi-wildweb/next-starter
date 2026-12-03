@@ -1,5 +1,5 @@
 // src/domains/core/auth/hooks/signup/emailSendFormEntities.ts
-// メール認証の送信・事前登録の送信 form の入力（email 1 項目）。内部ファイル: 公開の入口は hooks/useVerificationEmailSendForm・hooks/useEarlyRegistrationSendForm
+// 新規登録の最初の画面・事前登録のメールの form の入力（email 1 項目）。内部ファイル: 公開の入口は hooks/useSignupStart
 
 import { z } from "zod";
 

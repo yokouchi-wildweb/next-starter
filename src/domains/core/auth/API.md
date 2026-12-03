@@ -171,42 +171,26 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 認証の守り(reCAPTCHA・ID トークン・セッション更新・遷移)と form の処理は `hooks/` 直下の公開 hook が持ち、既定の部品は hook を呼んで描くだけ。契約 = hook の名前・引数・戻り値・form の項目名。
 
-- 内部(公開 hook の中身): `hooks/registration/`・`hooks/signup/`(送信の流れ `submitFlow.ts` / `sendFlow.ts`・共通の送信 hook・formEntities)
+- 内部(公開 hook の中身): `hooks/registration/`(本登録フォームの形 `signupFormEntities.ts`・プロフィール・429 の見分け)・`hooks/signup/`(メールの form の形)。HTTP は `services/client/signup.ts`
 
-#### 本登録 form(`/signup/register`)
+#### 新規登録の画面(`/signup`・`/entry`・`/auth/continue`・`/signup/register`・`/signup/complete`)
 
-| hook | 引数 | form の項目名 |
+どの入口も 確かめのリンク(メール)か外部の提供元 → 登録の券 → 本登録フォーム → ようこそ の 1 つの流れ(サーバーは上の「登録の流れ」)。文言・行き先は設定 `authConfig.signup.texts`・`welcomeDestination`。
+
+| hook | 引数 | 戻り値 |
 | --- | --- | --- |
-| `useEmailRegistrationForm()` | なし | `email`（localStorage の認証済みメール、読み取り専用）・`name`・`password`・`passwordConfirmation`（double モードのみ）・`role`・`profileData`・`inviteCode`・`agreeToTerms`・`marketingConsent?`（上流の画面には無い） |
-| `useOAuthRegistrationForm()` | なし | `email`・`name`（provider のプロフィールで初期化）・`role`・`profileData`・`inviteCode`・`agreeToTerms`・`marketingConsent?`（上流の画面には無い） |
+| `useSignupStart({ entry, destination? })` | `entry`: `"signup"` \| `"entry"`(事前登録)・`destination?`: 登録の後に移るサイト内のパス | `{ form, onSubmit, isSubmitting, result, reset, rootErrorMessage, recaptchaV2 }` |
+| `useSignupLinkContinue(token)` | `token`: リンクの値(無ければ null = 使えないリンク) | `{ continueLink, isContinuing, outcome }` |
+| `useSignupRegistrationForm({ consentSlots })` | `consentSlots`: 開いた同意の差し込み `[{ name, label }]`(loader の `signupConsentSlots()`) | `{ view, isLoadingView, outcome, form, onSubmit, isSubmitting, rootErrorMessage, passwordConfirmationRequired, consentSlots, selectedRole, profiles, inviteCodeState, recaptchaV2, rateLimitWarning }` |
 
-戻り値(2 本共通。Email は `passwordConfirmationRequired` が加わる):
-
-- `form`: `UseFormReturn<EmailRegistrationFormValues | OAuthRegistrationFormValues>`(zodResolver 済み。型は同じファイルから export)
-- `onSubmit(values)`: `AppForm` の `onSubmit` に渡す。セッション確認(無し = 401 文言・Email はメール一致・OAuth は provider を検査)→ 未適用の招待コードなら止める → ID トークン + reCAPTCHA v3 で登録 → `refreshSession` → `/signup/complete` へ遷移(遷移ガード経由)
-- `isLoading`: 登録 API の通信中
-- `rootErrorMessage`: `form` の root エラー(`string | null`)。失敗の文言・429 silent の文言が入る
-- `selectedRole` / `profiles`: `RoleProfileFields` に渡すロールとプロフィール設定
-- `inviteCodeState`: `InviteCodeField` の `state`(`InviteCodeApplyState`)
-- `recaptchaV2`: `{ open, siteKey, onClose, onVerify }`。v2 チャレンジが要求されたとき `RecaptchaV2Challenge` に渡す(`siteKey` が null の間は描かない)。v2 トークンを得ると保留中の内容で自動で再送する
-- `rateLimitWarning`: `{ open, onOpenChange }`。429(silent でない)で開く `RateLimitWarningModal` 用
-- `passwordConfirmationRequired`(Email のみ): パスワード(確認)欄を出すか
-- `marketingConsent`: form の zod(`hooks/registration/*FormEntities.ts`)は省略可で受け、送信の流れ(`submitFlow.ts`)は項目がある時だけ payload に入れる(v2 の再送の payload にも)
-
-#### メール送信 form(`/signup` のメール入力・`/entry` の事前登録)
-
-| hook | 引数 | form の項目名 |
-| --- | --- | --- |
-| `useVerificationEmailSendForm({ urlAfterEmailSent })` | `urlAfterEmailSent`: 送信後の遷移先 | `email` |
-| `useEarlyRegistrationSendForm({ urlAfterEmailSent })` | 同上 | `email` |
-
-戻り値(2 本共通。メール認証は `recaptchaV2` が加わる):
-
-- `form`: `UseFormReturn<EmailSendFormValues>`(zodResolver 済み。型は `useVerificationEmailSendForm` から export)
-- `onSubmit(values)`: `AppForm` の `onSubmit` に渡す。登録済みのメールなら root エラーで止める →(メール認証のみ reCAPTCHA v3)→ メールアドレスを localStorage へ保存(本登録 form が読む)→ リンクを送信 → `urlAfterEmailSent` へ遷移
-- `isSubmitting`: 送信中(事前登録は登録済み確認中も含む)
-- `rootErrorMessage`: `form` の root エラー(`string | null`)。登録済み・送信失敗の文言
-- `recaptchaV2`(メール認証のみ): `{ open, siteKey, onClose, onVerify }`。`RecaptchaV2Challenge` に渡す。v2 トークンを得ると保留中のメールアドレスへ自動で再送する
+- `useSignupStart`: form の項目 `email`。reCAPTCHA v3(SEND_EMAIL_LINK)→ `POST /api/auth/links/signup`。結果は同じ画面に出す `result` = `{ kind: "sent", email }` \| `{ kind: "registered", email, means, providers }`(D86)。`reset()` は結果を消して入力へ戻る(行き先は保つ)。v2 の確かめの後は保留の宛先へ自動で送り直す
+- `useSignupLinkContinue`: 開いただけではリンクを使わない(D65)。`continueLink()` で `POST /api/auth/links/continue` → 応答の `next`(本登録フォーム)へ。`outcome` = `invalid`(期限切れ・使用済み)\| `registered`(`means`・`providers`)\| `refused`(`message`・`contactPath`)\| `error`
+- `useSignupRegistrationForm`: 券の値 `view`(`GET /api/auth/signup/ticket`、読む間は `isLoadingView`)で形が決まる。form の項目 `name`(初期値 = `view.initialName`)・`password` と `passwordConfirmation`(`view.needsPassword` の時だけ、確認は double モード)・`agreeToTerms`・`consents.<差し込みの名前>`(既定 false)・`role`・`profileData`・`inviteCode`。メールは `view.email` の表示だけ(書き換えない、D76)
+  - `onSubmit`: 未適用の招待コードなら止める → reCAPTCHA v3(REGISTER)→ `POST /api/auth/signup/submit` → `refreshSession` → `/signup/complete?next=<行き先>` へページの読み直し(利用者が替わる、D139)。v2 の後は保留の内容で送り直す。429 は `rateLimitWarning`(silent は `rootErrorMessage`)
+  - `outcome` = `ticketInvalid`(券が無い・期限切れ)\| `registered` \| `refused`(退会者を断る)。券を読む時の誤りも同じ
+  - `view.rejoin` = 退会者の戻り(`view.lostOnRejoin` = 消えて戻らない物、フォームの頭に出す)・`view.consents` = 同意を取る文書と版
+- 部品: `Signup`(最初の画面のセクションコンテナ、props `loginEntries`・`destination?`)・`SignupEmailForm`(入口 `@/domains/core/auth/components/Signup`、props `entry`・`destination?`。`/entry` もこれ)・`SignupContinue`(props `token`)・`Registration`(props `consentSlots`)・`SignupRegistrationForm`(props `registration` = hook の戻り値)・`SignupGuidance`(props `means`・`providers`)・`WithdrawnRefusal`(props `message?`・`contactPath?`)
+- 同意の差し込み: 増設点 `signupConsents` の項目が `label` を持つと、上流のフォームがチェックを 1 つ出す(既定は外れ・規約とは別、D110)。label = 項目が記録する文(上流 messaging の `marketingConsent` = 設定 `promotionConsent.label`、D234)
 
 #### ログイン form(`/login`)
 
@@ -223,7 +207,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『外のブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
 | `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・linked_account・withdrawn)。無ければ何も描かない |
 
-- `Signup`(セクションコンテナ)も `loginEntries: LoginEntry[]` を必須で受ける(`/signup` の loader が作る。`/entry` の `EntrySignupSection` も同じ)
+- `Signup`(セクションコンテナ)も `loginEntries: LoginEntry[]` を必須で受ける(`/signup` の loader が作る。`/entry` の `EntrySignupSection` も同じ)。`destination?` = 登録の後の行き先(loader が `returnTo` を検めて渡す)
 - 並べ方を変える Screen は部品を並べ、見た目ごと作り直すなら hook を呼んで自分の form を描く
 
 #### アプリ内ブラウザ
@@ -244,8 +228,8 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | --- | --- | --- |
 | `useEmailChangeVerification({ oobCode? })` | `oobCode?: string \| null`（省略 = URL の `?oobCode=` を読む。`null` = コードなし） | `{ phase, newEmail, error, loginHref }` |
 | `useAutoLogout({ redirectTo })` | `redirectTo: string`（ログアウト後の遷移先。loader が内部パスに限定した値） | `{ isLoading, error, retry }` |
-| `useSignupComplete()` | なし | `{ isChecking, isValidTransition }` |
+| `useSignupComplete()` | なし | `{ isChecking, isValidTransition, destination }` |
 
 - `useEmailChangeVerification`: `phase` = `initial` / `checking_auth` / `require_login` / `processing` / `completed` / `error`。ログイン済みなら確認コードの情報を引き → Firebase で変更を適用 → サーバーの DB を同期して `completed`。`loginHref` = `/login?returnTo=<今のパス + oobCode>`(未ログインのときのログインのリンク)。`error` は表示用の文言
 - `useAutoLogout`: mount で 1 回だけ `useLogout` の logout を呼ぶ(StrictMode の 2 回目の effect でも 1 回)。成功で `redirectTo` へページの読み直し(D139)。失敗は `error`(`HttpError | null`)に入り、`retry()` で呼び直す(手動のボタンは `LogoutButton` でもよい)
-- `useSignupComplete`: 遷移の守り(`/signup/register` からのトークン付き遷移だけを通し、それ以外はエラー画面)と、正当な遷移でのサインアップ完了コンバージョン(mount あたり 1 回、env 未設定なら何もしない)。`isChecking` の間は読み込み中を描く
+- `useSignupComplete`(ようこそ): 遷移の守り(`/signup/register` からのトークン付き遷移だけを通し、それ以外はエラー画面)と、正当な遷移でのサインアップ完了コンバージョン(mount あたり 1 回、env 未設定なら何もしない)。`destination` = URL の `?next=` をサイト内のパスに限った物(無ければ `signup.welcomeDestination`)。`isChecking` の間は読み込み中を描く

@@ -19,7 +19,6 @@ export const declaration = {
     "auth.confirmPasswordReset",
     "auth.checkActionCode",
     "auth.applyActionCode",
-    "auth.signInWithEmailLink",
     "auth.changePassword",
     "auth.linkPhoneNumber",
   ],

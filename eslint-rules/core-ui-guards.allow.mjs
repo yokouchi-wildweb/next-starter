@@ -7,11 +7,6 @@
 // 当たらなくなった行が残ると pnpm test eslint-rules/core-ui-guards.test.mjs が落ちる(消し忘れの検出)。
 
 export const CORE_UI_GUARDS_ALLOW = [
-  // auth: 本登録の画面の入口(遷移の守り useTransitionGuard。検出を広げた時に当たった。棚の段 3 で分割)
-  "src/domains/core/auth/components/Registration/index.tsx",
-  // auth: メール認証の画面(useForm / 完了時の遷移)
-  "src/domains/core/auth/components/Verification/CompletedState.tsx",
-  "src/domains/core/auth/components/Verification/EmailInputState.tsx",
   // 管理画面・利用者画面の入力 form(useForm)
   "src/domains/core/chatRoom/components/common/CreateChatRoomForm.tsx",
   "src/domains/core/chatRoom/components/common/EditChatRoomForm.tsx",
