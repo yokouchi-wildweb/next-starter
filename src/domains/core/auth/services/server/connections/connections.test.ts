@@ -3,7 +3,7 @@
 // 提供元のログイン・用途を足す・外す(completeConnectionLogin・addConnectionUse・removeConnectionUse)の検査
 // (DB・提供元なし。身元の表の口 store・身元の口・セッション・送り箱・監査・連絡は偽物)。
 // - ログイン: 居る身元はそのまま(認証の時刻と情報の入れ物、休会中は /reactivate)/ login の許可が無い = no_login_grant /
-//   居ない身元・退会者は作らず登録の券を開いて本登録フォームの道(別の利用者が持つ外部の id は linked_account・メールが無い email_required・
+//   居ない身元・退会者は作らず登録の券を開いて本登録フォームの道(メールが無い email_required・
 //   本登録済みのメール already_registered と手段のクエリ(身元は入口 login の券に残す)・退会者 refuse = withdrawn)
 // - 足す: 別の利用者の身元は held_by_other / 上限 limit_reached / 許可・鍵(用途の枠だけ)・情報・granted・監査 / login を足したら知らせ
 // - 外す: 他人の身元は 404 / 最後のログインの方法は 409 / removed・残る許可の情報と鍵の枠だけ残す・鍵の取り消しを積む・空の身元を消す
@@ -26,7 +26,6 @@ const db = {
 };
 const state = {
   user: null as Record<string, unknown> | null,
-  owner: null as string | null,
   /** 登録の相手の判断が投げる物(null = 通す) */
   targetError: null as unknown,
   bindError: null as unknown,
@@ -108,7 +107,6 @@ mock.module("../session/establishSession", {
     },
   },
 });
-mock.module("./externalIdOwner", { namedExports: { findExternalIdOwner: async () => state.owner } });
 mock.module("@/domains/core/outbox/services/server", {
   namedExports: {
     withOutbox: async (fn: (scope: { tx: unknown; enqueue: (input: { kind: string; payload: { keyId: string } }) => Promise<unknown> }) => Promise<unknown>) =>
@@ -187,6 +185,11 @@ mock.module("./store", {
       return true;
     },
     listGrantsOfIdentity: async (identityId: string) => db.grants.filter((g) => g.identity_id === identityId),
+    listIdentitiesOfUser: async (userId: string) => db.identities.filter((i) => i.user_id === userId),
+    listGrantsOfUser: async (userId: string) =>
+      db.grants
+        .filter((g) => db.identities.find((i) => i.id === g.identity_id)?.user_id === userId)
+        .map((g) => ({ ...g, ...(db.identities.find((i) => i.id === g.identity_id) as { issuer: string; subject: string }) })),
     loginIdentityIdsOfUser: async (userId: string) =>
       db.identities.filter((i) => i.user_id === userId && db.grants.some((g) => g.identity_id === i.id && g.use === "login")).map((i) => i.id),
     deleteInfosExcept: async (identityId: string, keep: string[]) => void calls.push(`keepInfos:${identityId}:${[...keep].sort().join(",")}`),
@@ -204,11 +207,13 @@ mock.module("./store", {
 let login: typeof import("./login");
 let addUse: typeof import("./addUse");
 let removeUse: typeof import("./removeUse");
+let withdraw: typeof import("./withdraw");
 let FlowError: typeof import("./flow/errors").ConnectionFlowError;
 before(async () => {
   login = await import("./login");
   addUse = await import("./addUse");
   removeUse = await import("./removeUse");
+  withdraw = await import("./withdraw");
   FlowError = (await import("./flow/errors")).ConnectionFlowError;
 });
 
@@ -220,7 +225,6 @@ beforeEach(() => {
   db.grants = [];
   db.keyIdsToMark = [];
   state.user = null;
-  state.owner = null;
   state.targetError = null;
   state.bindError = null;
   state.requiresReactivation = false;
@@ -272,10 +276,7 @@ test("ログイン: 居ない身元は作らず、登録の券(正規化した�
   assert.deepEqual(granted, []);
 });
 
-test("ログインの断り: 別の利用者の外部の id linked_account・メールが無い email_required・本登録済み already_registered(手段のクエリ)・login の許可なし no_login_grant・退会 refuse", async () => {
-  state.owner = "u-other";
-  await assert.rejects(login.completeConnectionLogin(loginInput({ verified: verified({ email: "a@example.com" }) })), flowCode("linked_account"));
-  state.owner = null;
+test("ログインの断り: メールが無い email_required・本登録済み already_registered(手段のクエリ)・login の許可なし no_login_grant・退会 refuse", async () => {
   await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("email_required"));
   state.targetError = new FakeAlreadyRegisteredError({ means: "providers", providers: [{ name: "line", label: "LINE" }] });
   await assert.rejects(
@@ -361,3 +362,33 @@ test("外す: removed・残る許可の情報と鍵の枠だけ残し、使え�
   await removeUse.removeConnectionUse({ userId: "u1", identityId: "idn-1", use: "notify", reason: "provider", providers: registry });
   assert.ok(calls.includes("deleteIdentity:idn-1"));
 });
+
+test("退会(D63 (7)): login 以外の許可を理由 withdrawn で外し、鍵の取り消しを積み、login の許可は残す", async () => {
+  db.identities = [
+    { id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" },
+    { id: "idn-2", user_id: "u1", issuer: "https://x.example", subject: "X1" },
+  ];
+  db.grants = [
+    { identity_id: "idn-1", use: "login" },
+    { identity_id: "idn-1", use: "notify" },
+    { identity_id: "idn-2", use: "api" },
+  ];
+  db.keyIdsToMark = [];
+  const enqueued: string[] = [];
+  const count = await withdraw.withdrawConnections("u1", {} as never, async (input) => void enqueued.push(input.kind));
+  assert.equal(count, 2);
+  assert.deepEqual(removed.sort(), ["api:u1:withdrawn", "notify:u1:withdrawn"]);
+  assert.deepEqual(db.grants, [{ identity_id: "idn-1", use: "login" }]);
+  assert.ok(calls.includes("deleteIdentity:idn-2"), "login の許可を持たない身元は消す");
+  assert.ok(calls.filter((line) => line === "audit:auth.connection.removed").length === 2);
+});
+
+test("退会: 使えなくした鍵は送り箱で取り消す(身元は取り消しの処理が消す)", async () => {
+  db.identities = [{ id: "idn-2", user_id: "u1", issuer: "https://x.example", subject: "X1" }];
+  db.grants = [{ identity_id: "idn-2", use: "api" }];
+  db.keyIdsToMark = ["key-9"];
+  const enqueued: string[] = [];
+  await withdraw.withdrawConnections("u1", {} as never, async (input) => void enqueued.push(`${input.kind}:${(input.payload as { keyId: string }).keyId}`));
+  assert.deepEqual(enqueued, ["auth.revokeProviderKey:key-9"]);
+});
+

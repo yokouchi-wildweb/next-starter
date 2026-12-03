@@ -24,7 +24,6 @@ import { resolveSignupTarget } from "../signup/bound";
 import { AlreadyRegisteredError } from "../signup/errors";
 import { assertWithdrawnMayReturn, WithdrawnRefusedError } from "../signup/withdrawn";
 import type { ConnectionPair } from "./catalog";
-import { findExternalIdOwner } from "./externalIdOwner";
 import { ConnectionFlowError, REACTIVATE_PATH } from "./flow/errors";
 import { findIdentity, LOGIN_USE, touchAuthenticated, writeInfos } from "./store";
 
@@ -84,7 +83,7 @@ export async function completeConnectionLogin(input: ConnectionLoginInput): Prom
 
 /**
  * 新しい身元・退会者・古い仮の行(D41 D42 D77): 利用者は作らず、登録の券を開いて本登録フォームへ送る。
- * - 退会者: 1 か所の判断(refuse = withdrawn)/ 新しい身元: 別の利用者が連携で持つ外部の id(受け口 externalIdOwners)なら linked_account
+ * - 退会者: 1 か所の判断(refuse = withdrawn)
  * - 提供元がメールを返さない → email_required(D75: フォームでメールを入れさせない)
  * - メールが本登録済みの利用者のもの → already_registered(クエリ means・provider = 当たった人の手段、D86)。提供元の身元と届いた情報を
  *   登録の券(入口 login)に残して Cookie を置く: ログインした後に POST /api/me/connections/claim-ticket がその身元を結ぶ(D91 (c)、提供元の画面は通り直さない)
@@ -99,9 +98,6 @@ async function handToSignup(input: ConnectionLoginInput, status: string | null):
     } catch {
       throw new ConnectionFlowError("withdrawn", `退会済みの利用者の外部ログインを断った(${provider.name})`);
     }
-  }
-  if (status === null && (await findExternalIdOwner(identityKey))) {
-    throw new ConnectionFlowError("linked_account", `外部の id を別の利用者が持っている(${provider.name})`);
   }
   const email = verified.email ? normalizeEmail(verified.email) : "";
   if (!email) throw new ConnectionFlowError("email_required", `${provider.name} がメールを返さなかった(新規登録に進めない)`);

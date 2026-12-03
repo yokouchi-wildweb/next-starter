@@ -33,6 +33,17 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | `completeConnection` | `{ registry, providerName, query, requestCookies, responseCookies, sessionUserId, ip? }` → `{ redirectTo, error }`(ログインならセッションの cookie を書く、足すなら許可を書く) | 知らない提供元は 404。ほかは投げずに `redirectTo` にコード(`LOGIN_ERROR_CODES` / `CONNECTION_ERROR_CODES`) |
 | `removeConnectionUse` | `{ userId, identityId, use, reason, providers }` → なし | 無い・他人の許可は 404、最後のログインの方法は 409 |
 
+### つながりの公開の読み口と退会の後片付け(auth.connectionReads、02-8)
+
+ほかのドメインは写しを作らず、ここから一括で読む(D55 D60)。入口 `@/domains/core/auth/services/server/connections`。提供元は項目そのもの(`issuer`、`useKey` は `refresh` も)を渡す: ドメインは wiring の読み手を読まないので、自分の使う lib の項目を import する(messaging → lib line、X の利用 → lib x)。
+
+| 口 | 形 | 中身 |
+| --- | --- | --- |
+| `listNotifyRecipients` | `(userIds, provider)` → `[{ userId, subject, providerState }]` | その提供元の通知の許可(用途 `notify`)が生きている身元。`providerState` = 許可の行の提供元の状態(LINE の友だちの状態など)。利用者は 500 人ずつ引く |
+| `readInfos` | `(userIds, provider)` → `Map<userId, { 項目: 値 }>` | 情報の入れ物(届いた項目だけ、メール・画像は無い)。届いていない利用者は鍵に無い |
+| `useKey` | `({ userId, provider, use })` → `{ accessToken, refreshToken, expiresAt, save(newKey) } \| null` | 用途の `keyStorage` の枠の鍵を復号して返す。許可・鍵が無い・使えない印 = null。期限の 60 秒前から、項目に `refresh` があれば行を押さえた取引で読み直して取り直し、暗号にして書き戻す(ほかが先に取り直していればそれを使う)。`save` = 呼び手が取り直した鍵を書き戻す(外された鍵は false) |
+| `withdrawConnections` | `(userId, tx, enqueue)` → 外した数 | 退会の後片付け(D63 (7)、受け口 userLifecycle の auth の項目 `connections` が節目 cleanup の取引で呼ぶ): login 以外の許可を外し(用途の項目の removed は理由 `withdrawn`、提供元の名前の代わりに発行元)、使えなくした鍵を送り箱 `auth.revokeProviderKey` で取り消し、空の身元を消す。login の許可は戻りのために残す。項目の `lostOnRejoin` = ログイン以外の外部のつながり |
+
 ### 身元の公開の口(createWithIdentity・findByIdentity・listByIssuer)
 
 身元つきの作成・身元で引く・発行元で絞る一覧は auth の公開の口(D15(a))。身元の無い利用者(デモ・シミュレーター・管理画面で作るだけ)は user の公開の create で、ここを通らない(ハッシュの無い local の `"simulator:<uuid>"` の行も身元なし)。
@@ -120,7 +131,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
   - 1 つの節目の取引: 券を消す(同じ券の 2 回目 = 400 `ticket_invalid`)→ `createWithIdentity` → 外部の身元は情報の入れ物と用途 login の `granted` → 規約の同意の行(legal `recordTermsConsents`: 利用規約・プライバシーポリシー、版 = `lastUpdatedAt` ?? `enactedAt`)→ 受け口 `signupConsents` の項目
   - コミットの後(失敗しても登録は止めない): プロフィール・流入経路・招待コード(フォームの値 → 券の印 → 招待リンクの Cookie)・milestone `user_registered`・登録完了のメール → `bindVerifiedIdentity`(認証時刻 = 券を開いた時)→ `establishSession`
   - 200 `{ user, destination, requiresReactivation, inviteCode, rejoin }` + セッションの Cookie、券・流入・招待の Cookie を消す / 400(入力・パスワード無し・券)/ 409(`already_registered`・名前の重複)/ 403 `withdrawn_refused`
-- 外部の提供元の戻りの失敗: `/login?login_error=email_required`(提供元がメールを返さない D75)・`already_registered&means=<password|providers|none>&provider=<名前>`(D86 D91 (c))・`withdrawn`・`linked_account`。始めた画面の行き先は `returnTo`
+- 外部の提供元の戻りの失敗: `/login?login_error=email_required`(提供元がメールを返さない D75)・`already_registered&means=<password|providers|none>&provider=<名前>`(D86 D91 (c))・`withdrawn`。始めた画面の行き先は `returnTo`
 - 失敗の記録は signupAudit(flow `register`、券が無い = 理由 `not_pre_registered`)
 
 ### メールアドレスの変更・登録(auth.account、02-7)
@@ -270,7 +281,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム・入口の一覧・新規登録へのリンク |
 | `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]` | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `/api/auth/connections/<提供元>/start?use=login` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
 | `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『外のブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
-| `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・linked_account・withdrawn)。無ければ何も描かない |
+| `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・withdrawn)。無ければ何も描かない |
 
 #### パスワードの再設定(`/forgot-password`・`/password/reset`)
 

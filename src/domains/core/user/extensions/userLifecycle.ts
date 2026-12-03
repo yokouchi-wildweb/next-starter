@@ -4,6 +4,7 @@
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 
 import { item as userLifecycle_analytics_dailyActivities } from "@/domains/core/analytics/plugs/userLifecycle/dailyActivities";
+import { item as userLifecycle_auth_connections } from "@/domains/core/auth/plugs/userLifecycle/connections";
 import { item as userLifecycle_auth_providerAccount } from "@/domains/core/auth/plugs/userLifecycle/providerAccount";
 import { item as userLifecycle_auth_sessionInvalidation } from "@/domains/core/auth/plugs/userLifecycle/sessionInvalidation";
 import { item as userLifecycle_messaging_messagingEndpoints } from "@/domains/core/messaging/plugs/userLifecycle/messagingEndpoints";
@@ -16,6 +17,7 @@ import { item as userLifecycle_wallet_wallet } from "@/domains/core/wallet/plugs
 
 export const userLifecycle: { domain: string | null; name: string; requires: readonly string[]; plug: UserLifecycleItem }[] = [
   { domain: "analytics", name: "dailyActivities", requires: [], plug: userLifecycle_analytics_dailyActivities },
+  { domain: "auth", name: "connections", requires: [], plug: userLifecycle_auth_connections },
   { domain: "auth", name: "providerAccount", requires: [], plug: userLifecycle_auth_providerAccount },
   { domain: "auth", name: "sessionInvalidation", requires: [], plug: userLifecycle_auth_sessionInvalidation },
   { domain: "messaging", name: "messagingEndpoints", requires: [], plug: userLifecycle_messaging_messagingEndpoints },

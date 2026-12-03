@@ -104,6 +104,23 @@ test("取り消し: アクセストークンとリフレッシュトークンを
   );
 });
 
+test("取り直し: リフレッシュトークンで新しい鍵、返らなければ元のリフレッシュトークンを残す・無ければ断る", async () => {
+  const calls = fakeFetch({ "https://api.x.com/2/oauth2/token": json({ access_token: "at2", refresh_token: "rt2", expires_in: 7200 }) });
+  const refreshed = await providerOf().refresh?.({ slot: "oauth2", accessToken: "at", refreshToken: "rt", expiresAt: null });
+  assert.equal(refreshed?.accessToken, "at2");
+  assert.equal(refreshed?.refreshToken, "rt2");
+  assert.ok(refreshed?.expiresAt instanceof Date);
+  const body = new URLSearchParams(String(calls[0].init?.body));
+  assert.equal(body.get("grant_type"), "refresh_token");
+  assert.equal(body.get("refresh_token"), "rt");
+  fakeFetch({ "https://api.x.com/2/oauth2/token": json({ access_token: "at3" }) });
+  assert.equal((await providerOf().refresh?.({ slot: "oauth2", accessToken: "at", refreshToken: "rt", expiresAt: null }))?.refreshToken, "rt");
+  await assert.rejects(
+    async () => providerOf().refresh?.({ slot: "oauth2", accessToken: "at", refreshToken: null, expiresAt: null }),
+    (error: unknown) => error instanceof AuthCredentialRejectedError,
+  );
+});
+
 test("設定: クライアントの ID か秘密が無ければ isConfigured が false", () => {
   assert.equal(providerOf(false).isConfigured?.(), false);
   assert.equal(providerOf(true).isConfigured?.(), true);

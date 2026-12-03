@@ -88,7 +88,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 - 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/connections/<名前>/callback`(Host ヘッダからは作らない)
 - 戻りの順: state の照合 → 提供元の誤り・コード無し → 組が今も使えるか → 足す時は今のセッションが始めた利用者のままか → 項目の `verify`(用途つき)→ 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)
 - ログイン(`connections/login.ts`): 身元の表 `auth_identities` で (issuer, subject) を引く(Internals「身元と用途の表」)
-  - 居ない・退会者・古い仮の行: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、別の利用者が連携で持つ外部の id(受け口 `externalIdOwners`)は `linked_account`、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`、つなぐのは 02-7)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・行き先 = 開始の `redirect_after`
+  - 居ない・退会者・古い仮の行: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`。身元は入口 login の券に残し、ログインの後に `POST /api/me/connections/claim-ticket` が結ぶ)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・行き先 = 開始の `redirect_after`
   - `bindVerifiedIdentity`(手段 `oauth`): 身元に用途 login の許可が無ければセッションを出さず `no_login_grant`(D54 (5) D100)
   - 同じ取引で身元の最終使用・許可の最後の認証の時刻・情報の入れ物(届いた項目だけ)→ `establishSession`(新しい身元の用途 login の `granted` は本登録の送信の取引)
   - 認証時刻: 項目が返さなければコードを交換した時刻(提供元が今このブラウザにコードを出した = 利用者が今提供元を通った)
@@ -102,7 +102,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
   - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
   - 許可も鍵も残らない身元の行を消す
-- 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`linked_account`・`no_login_grant`・`email_required`・`already_registered`・`failed`、始めた画面の行き先は `returnTo`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`failed`)。中身はサーバーの記録だけ
+- 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`no_login_grant`・`email_required`・`already_registered`・`failed`、始めた画面の行き先は `returnTo`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`failed`)。中身はサーバーの記録だけ
 
 ### 提供元の出来事(webhook、auth.connectionEvents、D54 (6) D61 (4))
 
@@ -210,10 +210,6 @@ return response;
 - 登録の後の処理は milestone の定義(`user_registered`)を置く(Usage「登録の流れ」)
 - 本登録フォームの同意の差し込み(受け口 `signupConsents`、0 個以上、`<ドメイン>/plugs/signupConsents/<名前>.ts` の `export const item: SignupConsentItem`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`): `{ name, handle({ userId, value, rejoin }, tx) }`。フォームの `consents.<name>` を送った項目だけを送信の取引の中で呼ぶ(形は項目が確かめる)。上流: messaging の `marketingConsent`(宣伝のメールの同意、D110)
 - 外部の提供元を足す: lib の `plugs/connectionProviders/<名前>.ts`(`src/lib/authBackend/README.md` Extension)と設定 `connections` の組。auth の側は何も足さない
-- 外部の id の持ち主(受け口 `externalIdOwners`、0 個以上、`<ドメイン>/plugs/externalIdOwners/<名前>.ts` の `export const owner: ExternalIdOwner`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
-  - 項目 = `{ issuer, ownerOf(subject) → users.id | null }`。外部の id(発行元の字面と subject)を連携などで持つ利用者を答える(auth は提供元の名前と持ち主の表を持たない)
-  - 走る所: 外部ログインの戻りで、身元で引ける利用者が居ない時だけ、登録の券へ渡す前に 1 回(読むだけ、TX の外)。発行元の合う項目に順に聞き、最初の答え。答えがあれば作らずに `linked_account` で案内する
-  - 門番で閉じたドメインの項目は外す(読み手 `services/server/connections/externalIdOwner.ts`)。上流の項目: userLineProfile の `line`(LINE の id を `user_line_profiles` から)
 - 用途(受け口 `connectionUses`、0 個以上、`<ドメイン>/plugs/connectionUses/<名前>.ts` の `export const use: ConnectionUseItem`、型は `@/domains/core/auth/types`、名前 = ファイル名、置いたら `pnpm generate extensions`)
   - 項目 = `{ name, label?(画面の用途の名前、省略 = name), infoAsked, keyStorage(鍵の枠の名前の並び | "none"), perPersonLimit?, requests?, granted(ctx, tx), removed(ctx, reason, tx) }`。用途の概念を持つドメインに置く。上流: `login`(auth)・`notify`(messaging、1 人 1 つ)・`api`(userXProfile、鍵の枠 `oauth2`、1 人 1 つ)
   - 提供元 × 用途の要求(範囲・提供元の値)を作るのは片方だけ: 提供元の項目の `uses` に並ぶ組は提供元の `buildRequest`、並ばない提供元との組は用途の `requests[提供元]`。両方・どちらも無い enabled の組は読み手が投げる

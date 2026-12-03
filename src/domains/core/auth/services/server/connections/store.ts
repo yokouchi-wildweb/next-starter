@@ -8,12 +8,12 @@
 // - 情報の入れ物: 身元 × 項目名で 1 行。届いた項目だけを上書きし、写した時刻は項目ごと(D60)。メール・画像は入れない
 // 呼び手の tx を受ける(省略 = db)。書き込みは呼び手の取引の中で(用途の項目の granted / removed と同じ取引)
 
-import { and, asc, count, eq, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 
 import type { ConnectionKey } from "@/lib/authBackend/points";
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
-import { encrypt } from "@/lib/crypto";
+import { decrypt, encrypt } from "@/lib/crypto";
 import { db } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
 
@@ -284,6 +284,78 @@ export async function markKeysUnusableExcept(identityId: string, keep: readonly 
   const where = keep.length > 0 ? and(base, notInArray(AuthProviderKeyTable.slot, [...keep])) : base;
   const marked = await tx.update(AuthProviderKeyTable).set({ unusable_at: new Date() }).where(where).returning({ id: AuthProviderKeyTable.id });
   return marked.map((row) => row.id);
+}
+
+/** 利用者の束 × 発行元 × 用途の許可を持つ身元(公開の読み口 ./reads.ts の通知の宛先) */
+export function listGrantHolders(
+  userIds: readonly string[],
+  issuer: string,
+  use: string,
+  tx?: DbTransaction,
+): Promise<Array<{ userId: string; subject: string; providerState: Record<string, unknown> | null }>> {
+  if (userIds.length === 0) return Promise.resolve([]);
+  return executor(tx)
+    .select({ userId: AuthIdentityTable.user_id, subject: AuthIdentityTable.subject, providerState: AuthUseGrantTable.provider_state })
+    .from(AuthUseGrantTable)
+    .innerJoin(AuthIdentityTable, eq(AuthIdentityTable.id, AuthUseGrantTable.identity_id))
+    .where(and(inArray(AuthIdentityTable.user_id, [...userIds]), eq(AuthIdentityTable.issuer, issuer), eq(AuthUseGrantTable.use, use)));
+}
+
+/** 利用者の束 × 発行元の情報の入れ物の全項目(公開の読み口 ./reads.ts の readInfos) */
+export function listInfosOfUsers(
+  userIds: readonly string[],
+  issuer: string,
+  tx?: DbTransaction,
+): Promise<Array<{ userId: string; item: string; value: unknown }>> {
+  if (userIds.length === 0) return Promise.resolve([]);
+  return executor(tx)
+    .select({ userId: AuthIdentityTable.user_id, item: AuthProviderInfoTable.item, value: AuthProviderInfoTable.value })
+    .from(AuthProviderInfoTable)
+    .innerJoin(AuthIdentityTable, eq(AuthIdentityTable.id, AuthProviderInfoTable.identity_id))
+    .where(and(inArray(AuthIdentityTable.user_id, [...userIds]), eq(AuthIdentityTable.issuer, issuer)));
+}
+
+/** 使える鍵 1 つ(身元 × 枠、復号した値)。lock = 取引の中で行を押さえる(鍵の取り直しが重ならない) */
+export async function findUsableKey(
+  identityId: string,
+  slot: string,
+  options: { tx?: DbTransaction; lock?: boolean } = {},
+): Promise<{ id: string; key: ConnectionKey } | null> {
+  const query = executor(options.tx)
+    .select({
+      id: AuthProviderKeyTable.id,
+      accessTokenEncrypted: AuthProviderKeyTable.access_token_encrypted,
+      refreshTokenEncrypted: AuthProviderKeyTable.refresh_token_encrypted,
+      expiresAt: AuthProviderKeyTable.expires_at,
+    })
+    .from(AuthProviderKeyTable)
+    .where(and(eq(AuthProviderKeyTable.identity_id, identityId), eq(AuthProviderKeyTable.slot, slot), isNull(AuthProviderKeyTable.unusable_at)))
+    .limit(1);
+  const [row] = options.lock ? await query.for("update") : await query;
+  if (!row) return null;
+  return {
+    id: row.id,
+    key: {
+      slot,
+      accessToken: decrypt(row.accessTokenEncrypted),
+      refreshToken: row.refreshTokenEncrypted ? decrypt(row.refreshTokenEncrypted) : null,
+      expiresAt: row.expiresAt,
+    },
+  };
+}
+
+/** 取り直した鍵を書き戻す(暗号にして。使えない印の付いた行は書かない) */
+export async function updateKeyTokens(keyId: string, key: Omit<ConnectionKey, "slot">, tx?: DbTransaction): Promise<boolean> {
+  const updated = await executor(tx)
+    .update(AuthProviderKeyTable)
+    .set({
+      access_token_encrypted: encrypt(key.accessToken),
+      refresh_token_encrypted: key.refreshToken ? encrypt(key.refreshToken) : null,
+      expires_at: key.expiresAt,
+    })
+    .where(and(eq(AuthProviderKeyTable.id, keyId), isNull(AuthProviderKeyTable.unusable_at)))
+    .returning({ id: AuthProviderKeyTable.id });
+  return updated.length > 0;
 }
 
 /** 鍵の行(取り消しの処理が読む) */

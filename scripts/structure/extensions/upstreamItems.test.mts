@@ -59,7 +59,7 @@ test("上流の項目の組: 宣言と受け口がそろい、機能に閉じる
   const plan = planExtensions(ROOT);
   assert.deepEqual(plan.problems, [], plan.problems.join("\n"));
   const names = (owner: string, point: string) => itemsOf(plan, owner, point).map((i: { name: string }) => i.name);
-  assertUpstreamItems(names("src/domains/core/user", "userLifecycle"), ["dailyActivities", "providerAccount", "sessionInvalidation", "messagingEndpoints", "messagingPreferences", "messagingPromotionConsent", "milestones", "purchaseRequest", "counters", "wallet"]);
+  assertUpstreamItems(names("src/domains/core/user", "userLifecycle"), ["dailyActivities", "connections", "providerAccount", "sessionInvalidation", "messagingEndpoints", "messagingPreferences", "messagingPromotionConsent", "milestones", "purchaseRequest", "counters", "wallet"]);
   assertUpstreamItems(names("src/domains/core/analytics", "analyticsCoinIssuanceSources"), ["purchaseBonusGap", "walletBonusGrant"]);
   assertUpstreamItems(names("src/domains/core/analytics", "analyticsRollupMetrics"), [
     "messagingBounced", "messagingClicked", "messagingComplained", "messagingDelivered", "messagingFailed", "messagingOpened",

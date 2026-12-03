@@ -6,6 +6,7 @@
 // - 用途 login(users.read tweet.read)と api(tweet.read tweet.write users.read offline.access)。鍵の枠 oauth2(api のトークン。暗号にして書くのは呼び手)
 // - 認証時刻は分からない(authTime null = 強さ不明)、メールは返さない(null)
 // - 取り消し revoke = POST /2/oauth2/revoke(在らないトークンも成功)。アプリ内ブラウザで使える
+// - 取り直し refresh = POST /2/oauth2/token(grant_type refresh_token、offline.access の鍵だけ。X のリフレッシュトークンは 1 回きりで新しい物が返る)
 // - 誤り: 交換・利用者の API の 4xx = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
 // - DB を持たない。クライアントの値は lib の設定(../config.ts)の関数を呼んだ時に読む。揃わなければ isConfigured が false
 
@@ -177,6 +178,26 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
         received: { ...(name ? { name } : {}), ...(username ? { preferred_username: username } : {}) },
         grantedScopes,
         keys,
+      };
+    },
+    async refresh(key) {
+      if (!key.refreshToken) throw new AuthCredentialRejectedError({ cause: new Error("X の鍵にリフレッシュトークンが無い") });
+      const values = requireClient(client);
+      const response = await fetch(endpoints.token, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: basicAuth(values) },
+        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: key.refreshToken, client_id: values.clientId }),
+      });
+      if (!response.ok) throw await failure(response, "トークンの取り直し");
+      const token = (await response.json()) as XTokenResponse;
+      if (typeof token.access_token !== "string" || !token.access_token) {
+        throw new AuthCredentialRejectedError({ cause: new Error("X の取り直しの応答に access_token が無い") });
+      }
+      return {
+        slot: key.slot,
+        accessToken: token.access_token,
+        refreshToken: typeof token.refresh_token === "string" && token.refresh_token ? token.refresh_token : key.refreshToken,
+        expiresAt: typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000) : null,
       };
     },
     async revoke(key) {
