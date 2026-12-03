@@ -1,27 +1,26 @@
 // src/domains/core/auth/entities/schema.test.ts
-// 本登録のスキーマの宣伝の同意(marketingConsent)の検査: 省略可の boolean(D88)
+// 本登録フォームの送信の形(SignupSubmitSchema): 規約の同意は true だけ、パスワードは省略可(券が決める)、consents は形を決めずに通す
 // 実行: pnpm test src/domains/core/auth/entities/schema.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { RegistrationSchema } from "./schema";
+import { SignupSubmitSchema } from "./schema";
 
-const base = {
-  providerType: "email",
-  providerUid: "uid-1",
-  email: "a@example.com",
-  name: "taro",
-  idToken: "id-token",
-  password: "password123",
-};
+const base = { name: "taro", agreeToTerms: true };
 
-test("marketingConsent は省略可の boolean", () => {
-  assert.equal(RegistrationSchema.safeParse(base).success, true);
-  assert.equal(RegistrationSchema.safeParse(base).data?.marketingConsent, undefined);
-  for (const value of [true, false]) {
-    const parsed = RegistrationSchema.safeParse({ ...base, marketingConsent: value });
-    assert.equal(parsed.success, true, JSON.stringify(parsed.error?.issues));
-    assert.equal(parsed.data?.marketingConsent, value);
-  }
-  assert.equal(RegistrationSchema.safeParse({ ...base, marketingConsent: "false" }).success, false);
+test("規約の同意は true だけ通す", () => {
+  assert.equal(SignupSubmitSchema.safeParse(base).success, true);
+  assert.equal(SignupSubmitSchema.safeParse({ ...base, agreeToTerms: false }).success, false);
+  assert.equal(SignupSubmitSchema.safeParse({ name: "taro" }).success, false);
+});
+
+test("パスワードは省略可・8 文字以上", () => {
+  assert.equal(SignupSubmitSchema.safeParse({ ...base, password: "password123" }).success, true);
+  assert.equal(SignupSubmitSchema.safeParse({ ...base, password: "short" }).success, false);
+});
+
+test("consents は鍵ごとの値を形を決めずに通す(宣伝の同意は項目が確かめる)", () => {
+  const parsed = SignupSubmitSchema.safeParse({ ...base, consents: { marketingConsent: true, other: { agreed: false } } });
+  assert.equal(parsed.success, true);
+  assert.deepEqual(parsed.data?.consents, { marketingConsent: true, other: { agreed: false } });
 });

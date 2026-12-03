@@ -35,11 +35,16 @@ const entrySchema = z.discriminatedUnion("source", [
   z.object({ source: z.literal("sample") }).strict(),
   z.object({
     source: z.literal("own"),
-    document: z.object({ title: z.string().min(1), sections: z.array(sectionSchema).min(1) }).passthrough(),
+    document: z
+      .object({ title: z.string().min(1), sections: z.array(sectionSchema).min(1), enactedAt: z.string().optional(), lastUpdatedAt: z.string().optional() })
+      .passthrough()
+      .refine((document) => Boolean(document.lastUpdatedAt?.trim() || document.enactedAt?.trim()), {
+        message: "own の文書は lastUpdatedAt か enactedAt を持つ(規約の同意の版、D109)",
+      }),
   }),
 ]);
 
-/** 合成した値の検査: own の文書は文面(題名と節)を持つ。sample は文面を持たない(深い合成で own の文面が残らないように) */
+/** 合成した値の検査: own の文書は文面(題名と節)と版の日付(lastUpdatedAt か enactedAt)を持つ。sample は文面を持たない(深い合成で own の文面が残らないように) */
 const schema = z
   .object({
     documents: z.object({ terms: entrySchema, privacy: entrySchema, tradelaw: entrySchema }),

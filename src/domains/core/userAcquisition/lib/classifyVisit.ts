@@ -4,7 +4,7 @@
 // src/wiring 経由の lib/googleTag)はここの関数だけを使う。設定(../config.ts)を読むのはこのドメインの中だけ。
 // 記録するか(蓄積・確定保存・判別表を渡す)は呼ぶ側が門番の規則 userAcquisition の入切で確かめる(設定 L1.56)。
 //
-// proxy(蓄積側)・/api/auth/register(確定保存側)・root layout(GA4 へ判別表を渡す)から import されるため、
+// proxy(蓄積側)・/api/auth/signup/submit(確定保存側)・root layout(GA4 へ判別表を渡す)から import されるため、
 // このファイルは drizzle / postgres 等のサーバー専用モジュールを import しないこと。
 
 import { userAcquisitionConfig } from "@/domains/core/userAcquisition/config";

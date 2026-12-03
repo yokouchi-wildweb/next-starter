@@ -26,7 +26,7 @@
 文書の選び方 `documents.<kind>`(kind = `terms` / `privacy` / `tradelaw`):
 
 - `{ source: "sample" }`(既定。上流はこれで出荷する)= 上流の例文 `examples/<kind>.ts` を表示する。開発と Tier1 のデモ用
-- `{ source: "own", document: { title, sections, … } }` = このプロジェクトの文面(型 `LegalOverride`)。制定日・最終改定日は文面の `enactedAt` / `lastUpdatedAt` に書く
+- `{ source: "own", document: { title, sections, … } }` = このプロジェクトの文面(型 `LegalOverride`)。制定日・最終改定日は文面の `enactedAt` / `lastUpdatedAt` に書く。own は少なくともどちらか 1 つが型と合成の検査で必須(規約の同意の版)。`pnpm ops legal from-example` は写しに `lastUpdatedAt` = 今日を書く(文面を直したら書き直す)
 - 例文の変更履歴は `examples/CHANGELOG.md`
 
 ほかのキー:
@@ -40,8 +40,8 @@
 ### 規約の同意の記録(legal_terms_consents、登録 termsConsent)
 
 - 1 行 = 利用者がある文書(`document`)のある版(`version`)に同意した 1 回(`agreed_at`)。足すだけで書き換えない。利用者の物理削除で一緒に消える(FK cascade)
-- `version` は文書の `lastUpdatedAt` の文字列をそのまま(無ければ `enactedAt`)。日付の型にしない
-- 02-4 で表を置いただけ。書くのは 02-6(登録のフォームを出した時・退会からの再入会で取り直す)
+- `version` は文書の `lastUpdatedAt` の文字列をそのまま(無ければ `enactedAt`、sample は `business.launchedAt`、どれも無ければ `-`)。日付の型にしない。表示と記録が同じ `getLegalDocument` を読む
+- 書き手 = `services/server` の `recordTermsConsents(userId, tx?)`: 同意を取る文書(`CONSENT_LEGAL_DOCUMENT_KINDS` = 利用規約・プライバシーポリシー)ごとに 1 行。auth の本登録フォームの送信と退会者の戻り(取り直し)が同じ取引で呼ぶ。`currentConsentVersions()` = 今の版(画面に出す値と同じ)
 - legal は常設なので表はいつも作られる
 
 
@@ -49,6 +49,6 @@
 
 ## Verification
 
-- `pnpm test src/domains/core/legal`(例文・印・差し込み・合成の検査・本番の検査)
+- `pnpm test src/domains/core/legal`(例文・印・差し込み・合成の検査・本番の検査・同意の版)
 - `pnpm test scripts/operations/legal`(初期化の道具)
 - `pnpm check legal`

@@ -20,7 +20,8 @@ const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
   linked_account: "このアカウントは別のログイン方法で登録されています。登録した方法でログインしてください。",
   withdrawn: "退会済みのアカウントのため、ログインできません。",
   no_login_grant: "このアカウントはログインの方法に設定されていません。別の方法でログインしてから、設定でログインの方法として追加してください。",
-  not_registered: "このアカウントはまだ登録されていません。新規登録からお進みください。",
+  email_required: "ログイン先のサービスからメールアドレスを受け取れませんでした。メールアドレスの提供を許可するか、別の方法で登録してください。",
+  already_registered: "このメールアドレスは登録済みです。登録した方法でログインしてください。",
 };
 
 export function LoginErrorMessage({ code }: LoginErrorMessageProps) {

@@ -40,6 +40,7 @@ export type {
   UserLifecycleEvents,
   UserLifecycleItem,
   UserLifecycleMilestone,
+  UserLifecycleSignup,
   UserLifecycleStage,
   UserLifecycleVia,
 } from "./lifecycle";

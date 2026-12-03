@@ -38,11 +38,12 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 身元つきの作成・身元で引く・発行元で絞る一覧は auth の公開の口(D15(a))。身元の無い利用者(デモ・シミュレーター・管理画面で作るだけ)は user の公開の create で、ここを通らない(ハッシュの無い local の `"simulator:<uuid>"` の行も身元なし)。
 
 - 発行元(issuer)の字面: 照合したトークンの `iss` そのもの(Firebase = `https://securetoken.google.com/<projectId>`)、iss の範囲より subject の範囲が狭い提供元は項目が範囲を足した字面(LINE = `https://access.line.me#provider=<提供者の ID>`、`@/lib/line` の `lineIssuer()`)、iss の無い提供元は項目の宣言した字面(X = `https://x.com`)、自前 = `"local"`(`LOCAL_AUTH_ISSUER`)。`firebase:` `line:` のような短い名前は作らない
-- 引く(`findByIdentity`)・絞る(`listByIssuer`)は身元の表 `auth_identities`。作る(`createWithIdentity`)は行と同じ取引で身元の行と用途 login の許可も書く
+- 引く(`findByIdentity`)・絞る(`listByIssuer`)は身元の表 `auth_identities`。作る・戻す(`createWithIdentity`、呼び手は本登録の送信だけ)は行と同じ取引で身元の行と用途 login の許可も書く
 - 呼び手は providerType を渡さない: 古い列(`provider_type`・`provider_uid`、02-6 まで作り手が書く)の値は auth の中の 1 か所(`identity/issuerReading.ts`)が決める
-- 古い列のために残る制約: `identity` から作れるのは LINE の身元だけ(`canCreateFromIssuer`)。Firebase の iss だけからは作れない(Firebase の登録は今まで通り `registerFromAuth`、仮登録が身元を結ぶ)。自前(`"local"`)の身元はハッシュを持つので `account` の枝だけで作る。ほかの発行元は 500
-- `account: { email, password }`: 口 auth(`getAuthOperations`)で提供元のアカウントを作り、選んだ実装の provider_type(firebase = `email`、local = `local`)と `email` の行にする。行の作成が失敗したら作ったアカウントを消す(消す失敗は記録だけ)。local の実装のアカウント作成は今は口が断る(`credentialStore` の create、S2 まで)
-- 行を書くのは user の書き手 `userService.createIdentityUser`(auth だけが呼ぶ。既存・本登録待ち・退会者の再登録・名前の規則・節目 `created`(via identity)は [user API](../user/API.md#身元つきの利用者の書き手createidentityuser))
+- 古い列のために残る読み替え: `identity` から作る行は `providerTypeToCreate`(LINE = line・Google = google.com・X = twitter.com・ほか oidc)。Firebase の iss・自前(`"local"`)の身元から新しく作るのは 500(メールの登録は `account` の枝、自前の身元は退会者の戻りだけ)
+- `account`: メールで登録するパスワード。`prepareSignupAccount({ email, password, existingUserId? })` を取引の外で(意図 → 口 auth で提供元のアカウントを作る。戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える)→ `createWithIdentity({ …, account: prepared })` が行・身元・意図を閉じるのを同じ取引で → 失敗したら `discardSignupAccount(prepared)`(作ったアカウントを消す、消す失敗は記録だけ)。選んだ実装の provider_type(firebase = `email`、local = `local`)
+- 入力: `email`(正規化済み)・`name`(フォームの値)・`role?`・`existingUserId?`(戻す退会者・古い仮の行)・`signup: { entry, method }`(節目 `created`)・`ip?`・`tx?`。戻り値 `{ user, isNewUser, isRejoin, identity }`(identity = セッションを出す身元)
+- 行を書くのは user の書き手 `userService.createSignupUser`(auth だけが呼ぶ。新規 = 節目 `created` via signup、戻り = 同じ users.id を `active`・監査 `user.rejoined` は [user API](../user/API.md#本登録フォームの送信の書き手createsignupuser))
 - `trustSystemIdentity(user, { reason: "demo" })` → `BoundIdentity`: 身元の証しの無い道(運ぶ値は強さ不明)。`isBoundIdentity(x)` = 作り手 2 つの物か
 - `BoundIdentity` = `{ user(秘匿カラム localPassword は null = createCrudService の行と同じ形), carried, trust: "verified" | "system" }`。establishSession はこれしか受けない(形を真似た物は 500)
 - `carried`(`SessionCarried`、照合の資格から作り手が作る: 手段は何を証したかを宣言する)= `{ authTime: 秒 | null, methods: ("pwd" | "link" | "sms" | "oauth" | "token")[], identity: { issuer, subject } | null }`。issuer = 検証したトークンの iss をそのまま(iss の無い手段は項目が宣言した固定の文字列、自前は `"local"`)、身元の証しの無い道は `identity: null`。分からない値は null / 空で書かない(強さ不明)。クレームと読み方は `README.md` Internals「セッションのクレーム」
@@ -70,20 +71,40 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 新規登録と再設定のメールのリンクは auth の自前の値(Firebase のリンクは使わない、D8)。番号の確認・メールでのログインは無い(D66 D67)。
 
-| 口(`@/domains/core/auth/services/server/…`) | 引数 → 戻り値 | 中身 |
+| 口(`@/domains/core/auth/services/server/…`。正規化だけ `@/utils`) | 引数 → 戻り値 | 中身 |
 |------|------|------|
-| `email` の `normalizeEmail` | `(s)` → 文字列 | 前後の空白を除き NFC で小文字(Gmail の点・+ は残す、D91 (a))。比べる・書くメールはいつもこの値 |
+| `@/utils/normalizeEmail` の `normalizeEmail` | `(s)` → 文字列 | 前後の空白を除き NFC で小文字(Gmail の点・+ は残す、D91 (a))。比べる・書くメールはいつもこの値 |
 | `verificationLinks` の `issueLink` | `({ kind: signup \| reset, email, userId?, context })` → `{ expiresAt }` | 値はハッシュだけを `auth_verification_links` に書き、メール(新規 = `auth.verification`、入口 entry = `auth.earlyRegistration`、再設定 = `auth.passwordReset`)で `/auth/continue?t=<値>&k=<種類>` を送る。同じ種類 × 宛先の前のリンクは使えなくなる |
 | `verificationLinks` の `consumeLink` | `(token, kind, tx?)` → `{ kind, email, userId, context }` | 『続ける』の POST だけが呼ぶ(GET では使わない、D65)。1 回だけ。無い・使用済み・期限切れ・種類違いは同じ 400 `link_invalid` |
 | `registrationTicket` の `openTicket` / `readTicket` / `closeTicket` | `(content, tx?)` → `{ token, ticket }` / `(token, tx?)` → 券 \| null / `(id, tx)` | 券の値はハッシュだけを `auth_registration_tickets` に。中身 = 確かめたメール・入口・外部の身元と受け取った情報・行き先(同じオリジンの相対パスだけ)・印(招待・流入)。フォームの取引の中で閉じる |
 | `registrationTicket` の `openTicketFromSignupLink` | `(token)` → `{ token, ticket }` | 新規登録のリンクを使い切り、同じ取引で券を開く |
 | `registrationTicket` の Cookie の口 | `setTicketCookie` / `ticketTokenOf` / `clearTicketCookie` | Cookie `reg_ticket`: httpOnly・本番 secure・sameSite lax・path /・券の期限まで |
-| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, userId }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。退会済みだけは `withdrawn: true`(当たりにしない)。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
+| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
 
 - 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しは 60 秒あける(429 `link_resend_too_soon`・`retryAfterSeconds`)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
 - `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
-- `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切って券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
+- `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切り、相手を決め直して(本登録済み 409 `already_registered`、リンクは使わない / 退会者を断る 403 `withdrawn_refused`)券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
 - 期限切れの行は expiryRules の項目 `verificationLinksPrune`・`registrationTicketsPrune` が消す
+
+### 登録の流れ(auth.signupFlow、02-6)
+
+どの入口も 本人確認 → 登録の券 → 本登録フォーム → 送信で作る(D41 D77)。入口 = 券の `entry`(`signup` | `entry` | `login`)、方法 = `method`(`email` = 確かめのリンク / `password` = 退会者のパスワードのログイン / 提供元の項目の名前)。入口 `@/domains/core/auth/services/server/signup`。
+
+| 口 | 引数 → 戻り値 | 中身 |
+|------|------|------|
+| `resolveSignupTarget` | `({ email, identity, providers, tx? })` → `{ kind: "new" }` \| `{ kind: "return", userId, status, previousName }` | 相手を決める(券を開く時・フォームを見せる時・送信の時に同じ判断)。本登録済み = 409 `already_registered`(`details: { means, providers }`)、退会者 = 1 か所の判断 |
+| `assertWithdrawnMayReturn` | `()` | 設定 `withdrawn` が `refuse` なら 403 `withdrawn_refused`(`details: { contactPath }`、文言 `withdrawnRefusal.message`) |
+| `readSignupFormView` | `(token, { providers })` → フォームの値 | 下の `GET /api/auth/signup/ticket` |
+| `submitSignup` | `({ token, form, providers, responseCookies, ip?, acquisition?, pendingInviteCode? })` → `{ user, destination, requiresReactivation, inviteCode, isRejoin }` | 下の `POST /api/auth/signup/submit` |
+
+- 券を開く所: `POST /api/auth/links/continue`(メール)・外部の提供元の戻り(新しい身元・退会者・古い仮の行、`connections/login.ts`)・`POST /api/auth/local/login`(退会者 = 409 `{ code: "rejoin_required", next }` と券の Cookie、セッションは出さない)
+- `GET /api/auth/signup/ticket`(門番 signup): 200 `{ email(表示だけ D76), entry, method, provider: { name, label } | null, initialName(戻り = 前の名前 / 外部 = 提供元の表示名), rejoin, lostOnRejoin(退会の時に消えて戻らない物、user の受け口 userLifecycle の項目の宣言), needsPassword(メールの登録だけ), consents([{ document, version }] = 同意を取る文書と版), destination }` / 400 `ticket_invalid` / 409 / 403。何も書かない
+- `POST /api/auth/signup/submit`(門番 signup、回数 signupRegister + signupSubnet、reCAPTCHA REGISTER): 本文 `SignupSubmitSchema` = `{ name, password?, agreeToTerms: true, consents?: { [項目の name]: 値 }, role?, profileData?, inviteCode? }`(誰かとメールは券が持つ)
+  - 1 つの節目の取引: 券を消す(同じ券の 2 回目 = 400 `ticket_invalid`)→ `createWithIdentity` → 外部の身元は情報の入れ物と用途 login の `granted` → 規約の同意の行(legal `recordTermsConsents`: 利用規約・プライバシーポリシー、版 = `lastUpdatedAt` ?? `enactedAt`)→ 受け口 `signupConsents` の項目
+  - コミットの後(失敗しても登録は止めない): プロフィール・流入経路・招待コード(フォームの値 → 券の印 → 招待リンクの Cookie)・milestone `user_registered`・登録完了のメール → `bindVerifiedIdentity`(認証時刻 = 券を開いた時)→ `establishSession`
+  - 200 `{ user, destination, requiresReactivation, inviteCode, rejoin }` + セッションの Cookie、券・流入・招待の Cookie を消す / 400(入力・パスワード無し・券)/ 409(`already_registered`・名前の重複)/ 403 `withdrawn_refused`
+- 外部の提供元の戻りの失敗: `/login?login_error=email_required`(提供元がメールを返さない D75)・`already_registered&means=<password|providers|none>&provider=<名前>`(D86 D91 (c))・`withdrawn`・`linked_account`。始めた画面の行き先は `returnTo`
+- 失敗の記録は signupAudit(flow `register`、券が無い = 理由 `not_pre_registered`)
 
 ### 資格の要約(getCredentialSummary)
 

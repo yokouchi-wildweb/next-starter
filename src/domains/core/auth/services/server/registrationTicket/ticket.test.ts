@@ -31,7 +31,9 @@ function setup() {
     },
     async remove(id) {
       const i = rows.findIndex((r) => r.id === id);
-      if (i >= 0) rows.splice(i, 1);
+      if (i < 0) return false;
+      rows.splice(i, 1);
+      return true;
     },
   };
   const tickets = createRegistrationTickets({
@@ -76,7 +78,8 @@ test("読む: 期限内だけ、無い値・空は null。閉じたら読めな�
   assert.equal((await tickets.readTicket(token))?.id, ticket.id);
   assert.equal(await tickets.readTicket("other"), null);
   assert.equal(await tickets.readTicket(null), null);
-  await tickets.closeTicket(ticket.id);
+  assert.equal(await tickets.closeTicket(ticket.id), true);
+  assert.equal(await tickets.closeTicket(ticket.id), false, "2 回目は消せない");
   assert.equal(await tickets.readTicket(token), null);
 
   const second = await tickets.openTicket({ email: "a@example.com", entry: "entry" });

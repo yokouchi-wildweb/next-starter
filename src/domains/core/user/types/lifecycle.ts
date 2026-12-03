@@ -4,8 +4,16 @@
 
 import type { DbTransaction } from "@/lib/crud/server";
 
-/** 利用者を作った道 */
-export type UserLifecycleVia = "signup" | "demo" | "seed" | "admin" | "identity";
+/** 利用者を作った道(D111 (b): メールも外部ログインも本登録フォームの送信 = signup の 1 か所で作る) */
+export type UserLifecycleVia = "signup" | "demo" | "seed" | "admin";
+
+/** 本登録フォームで作った時の入口と本人確認の方法(登録の券から。via signup の時だけ) */
+export type UserLifecycleSignup = {
+  /** 入口(signup・entry・login …、auth の登録の券の entry) */
+  entry: string;
+  /** 本人確認の方法(email = 確かめのリンク / 外部の提供元の項目の名前) */
+  method: string;
+};
 
 /** どの節目の出来事にもある欄(作った道 via は作った時だけ分かるので created の出来事だけが持つ) */
 export type UserLifecycleEventBase = {
@@ -19,7 +27,7 @@ export type UserLifecycleAttribute = "name" | "email" | "phoneNumber" | "role";
 /** 節目ごとの出来事 */
 export type UserLifecycleEvents = {
   /** 作られた後(via = 作った道) */
-  created: UserLifecycleEventBase & { via: UserLifecycleVia };
+  created: UserLifecycleEventBase & { via: UserLifecycleVia; signup?: UserLifecycleSignup };
   /** 状態の遷移の後(recordStatusTransition と同じ単位: 退会・休会・復帰・ロック・BAN・本登録) */
   statusChanged: UserLifecycleEventBase & { from: string | null; to: string; trigger: string };
   /** 名前・メール・電話・ロールの変更の後 */
@@ -48,4 +56,9 @@ export type UserLifecycleItem = {
   required?: boolean;
   /** 閉じたドメインの項目は false を返す(省略 = 常に走る。受け口は門番を掛けずに読む) */
   enabled?: () => boolean;
+  /**
+   * 退会の後片付け(cleanup)で消え、退会者が戻っても(D63 (3))戻らない物の 1 行(例「保有ポイント」)。
+   * 戻りの本登録フォームの頭に一覧で出す(user の listLostOnRejoin が開いた項目の分を並べる)。省略 = 出さない
+   */
+  lostOnRejoin?: string;
 } & { [M in UserLifecycleMilestone]?: UserLifecycleStage<UserLifecycleEvents[M]> };

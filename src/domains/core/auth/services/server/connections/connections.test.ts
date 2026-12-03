@@ -2,8 +2,9 @@
 //
 // 提供元のログイン・用途を足す・外す(completeConnectionLogin・addConnectionUse・removeConnectionUse)の検査
 // (DB・提供元なし。身元の表の口 store・身元の口・セッション・送り箱・監査・連絡は偽物)。
-// - ログイン: 居る身元はそのまま / 居ない LINE の身元は作る(別の利用者が持つ外部の id は linked_account)/ 作れない提供元は not_registered /
-//   login の許可が無い = no_login_grant / 退会者 refuse = withdrawn / 認証の時刻と情報の入れ物 / 新規は用途の granted / 休会中は /reactivate
+// - ログイン: 居る身元はそのまま(認証の時刻と情報の入れ物、休会中は /reactivate)/ login の許可が無い = no_login_grant /
+//   居ない身元・退会者は作らず登録の券を開いて本登録フォームの道(別の利用者が持つ外部の id は linked_account・メールが無い email_required・
+//   本登録済みのメール already_registered と手段のクエリ・退会者 refuse = withdrawn)
 // - 足す: 別の利用者の身元は held_by_other / 上限 limit_reached / 許可・鍵(用途の枠だけ)・情報・granted・監査 / login を足したら知らせ
 // - 外す: 他人の身元は 404 / 最後のログインの方法は 409 / removed・残る許可の情報と鍵の枠だけ残す・鍵の取り消しを積む・空の身元を消す
 // 実行: pnpm test src/domains/core/auth/services/server/connections/connections.test.ts
@@ -25,16 +26,16 @@ const db = {
 };
 const state = {
   user: null as Record<string, unknown> | null,
-  canCreate: true,
   owner: null as string | null,
+  /** 登録の相手の判断が投げる物(null = 通す) */
+  targetError: null as unknown,
   bindError: null as unknown,
   requiresReactivation: false,
   isNewUser: true,
 };
 const config = {
-  sameEmailPolicy: "guide",
-  loginMethodWithdrawn: "rejoin",
-  loginMethodDisplayNames: {} as Record<string, string>,
+  withdrawn: "rejoin",
+  signup: { afterVerificationPath: "/signup/register" },
   connections: { idp: { notify: { enabled: true, info: ["name"] }, api: { enabled: true } } } as Record<string, Record<string, { enabled: boolean; info?: string[] }>>,
 };
 
@@ -50,13 +51,6 @@ mock.module("../../../config", { namedExports: { authConfig: config } });
 mock.module("@/lib/drizzle", { namedExports: { db: { transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(TX) } } });
 mock.module("../identity", {
   namedExports: {
-    createWithIdentity: async (input: { identity: { issuer: string; subject: string }; displayName: unknown }) => {
-      calls.push(`create:${input.identity.subject}:${input.displayName}`);
-      db.identities.push({ id: "idn-new", user_id: "u-new", ...input.identity });
-      db.grants.push({ identity_id: "idn-new", use: "login" });
-      state.user = { id: "u-new", status: "active" };
-      return { user: { id: "u-new" }, isNewUser: state.isNewUser, isRejoin: false };
-    },
     bindVerifiedIdentity: async (verified: { authTime: number | null }) => {
       calls.push(`bind:${verified.authTime}`);
       if (state.bindError) throw state.bindError;
@@ -73,7 +67,39 @@ mock.module("../identity/findByIdentity", {
     },
   },
 });
-mock.module("../identity/issuerReading", { namedExports: { canCreateFromIssuer: () => state.canCreate } });
+class FakeAlreadyRegisteredError extends DomainError {
+  constructor(details: unknown) {
+    super("registered", { status: 409, code: "already_registered", details });
+  }
+}
+class FakeWithdrawnRefusedError extends DomainError {}
+mock.module("../signup/errors", { namedExports: { AlreadyRegisteredError: FakeAlreadyRegisteredError } });
+mock.module("../signup/withdrawn", {
+  namedExports: {
+    WithdrawnRefusedError: FakeWithdrawnRefusedError,
+    assertWithdrawnMayReturn: () => {
+      if (config.withdrawn === "refuse") throw new FakeWithdrawnRefusedError("refused", { status: 403 });
+    },
+  },
+});
+mock.module("../signup/bound", {
+  namedExports: {
+    resolveSignupTarget: async (input: { email: string }) => {
+      calls.push(`target:${input.email}`);
+      if (state.targetError) throw state.targetError;
+      return { kind: "new" };
+    },
+  },
+});
+mock.module("../registrationTicket", {
+  namedExports: {
+    openTicket: async (content: { email: string; entry: string; identity: { subject: string; received: Record<string, unknown> }; destination: string }) => {
+      calls.push(`ticket:${content.email}:${content.entry}:${content.identity.subject}:${content.identity.received.name}:${content.destination}`);
+      return { token: "tkt", ticket: { expiresAt: new Date("2030-01-01T00:00:00Z") } };
+    },
+    setTicketCookie: (_cookies: unknown, token: string) => void calls.push(`cookie:${token}`),
+  },
+});
 mock.module("../session/establishSession", {
   namedExports: {
     establishSession: async () => {
@@ -194,13 +220,12 @@ beforeEach(() => {
   db.grants = [];
   db.keyIdsToMark = [];
   state.user = null;
-  state.canCreate = true;
   state.owner = null;
+  state.targetError = null;
   state.bindError = null;
   state.requiresReactivation = false;
   state.isNewUser = true;
-  config.loginMethodWithdrawn = "rejoin";
-  config.sameEmailPolicy = "guide";
+  config.withdrawn = "rejoin";
 });
 
 const provider = { name: "idp", issuer: "https://idp.example", label: "IdP", defaultDisplayName: "IdPユーザー" } as unknown as ConnectionProvider;
@@ -226,6 +251,7 @@ const loginInput = (overrides: Record<string, unknown> = {}) => ({
   exchangedAt: 1700000000,
   redirectAfter: "/mypage",
   responseCookies: cookies,
+  providers: [provider],
   ...overrides,
 });
 const flowCode = (code: string) => (error: unknown) => error instanceof FlowError && error.code === code;
@@ -240,27 +266,33 @@ test("ログイン: 居る身元はそのまま結んで、最後の認証の時
   assert.equal(await login.completeConnectionLogin(loginInput()), "/reactivate");
 });
 
-test("ログイン: 居ない LINE の身元は作る(表示名は項目の既定)、新規は用途 login の granted", async () => {
-  assert.equal(await login.completeConnectionLogin(loginInput()), "/mypage");
-  assert.deepEqual(calls, ["create:S1:IdPユーザー", "bind:1700000000", "touch:idn-new:login", "infos:idn-new:name", "session"]);
-  assert.deepEqual(granted, ["login:u-new"]);
+test("ログイン: 居ない身元は作らず、登録の券(正規化したメール・入口 signup・身元と表示名・行き先)を開いて本登録フォームへ", async () => {
+  assert.equal(await login.completeConnectionLogin(loginInput({ verified: verified({ email: " Taro@Example.com " }) })), "/signup/register");
+  assert.deepEqual(calls, ["target:taro@example.com", "ticket:taro@example.com:signup:S1:たろう:/mypage", "cookie:tkt"]);
+  assert.deepEqual(granted, []);
 });
 
-test("ログインの断り: 作れない提供元 not_registered・別の利用者の外部の id linked_account・login の許可なし no_login_grant・退会 refuse", async () => {
-  state.canCreate = false;
-  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("not_registered"));
-  state.canCreate = true;
+test("ログインの断り: 別の利用者の外部の id linked_account・メールが無い email_required・本登録済み already_registered(手段のクエリ)・login の許可なし no_login_grant・退会 refuse", async () => {
   state.owner = "u-other";
-  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("linked_account"));
+  await assert.rejects(login.completeConnectionLogin(loginInput({ verified: verified({ email: "a@example.com" }) })), flowCode("linked_account"));
   state.owner = null;
+  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("email_required"));
+  state.targetError = new FakeAlreadyRegisteredError({ means: "providers", providers: [{ name: "line", label: "LINE" }] });
+  await assert.rejects(
+    login.completeConnectionLogin(loginInput({ verified: verified({ email: "a@example.com" }) })),
+    (error: unknown) => error instanceof FlowError && error.code === "already_registered" && error.params.means === "providers" && error.params.provider === "line",
+  );
+  state.targetError = null;
   db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
   state.user = { id: "u1", status: "active" };
   state.bindError = new FakeLoginGrantMissingError();
   await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("no_login_grant"));
   state.bindError = null;
   state.user = { id: "u1", status: "withdrawn" };
-  config.loginMethodWithdrawn = "refuse";
+  config.withdrawn = "refuse";
   await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("withdrawn"));
+  config.withdrawn = "rejoin";
+  assert.equal(await login.completeConnectionLogin(loginInput({ verified: verified({ email: "a@example.com" }) })), "/signup/register");
   assert.ok(!calls.includes("session"));
 });
 

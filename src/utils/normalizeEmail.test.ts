@@ -1,6 +1,6 @@
-// src/domains/core/auth/services/server/email/normalizeEmail.test.ts
+// src/utils/normalizeEmail.test.ts
 // メールアドレスの正規化(DB 不要)
-// 実行: pnpm test src/domains/core/auth/services/server/email/normalizeEmail.test.ts
+// 実行: pnpm test src/utils/normalizeEmail.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 

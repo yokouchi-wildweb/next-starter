@@ -4,7 +4,7 @@
 // 順: 流れの cookie と state を照らす(成功・失敗とも消す)→ 提供元の誤りのクエリ → 組(提供元 × 用途)が今も使えるか →
 //   種類 add なら今のセッションが始めた利用者のままか → 項目の verify(コード・nonce・戻り先・PKCE の codeVerifier・用途)→
 //   身元の発行元が項目の issuer と同じか(違えば断る、自前の発行元を名乗る項目は 500)→
-//   login = ../login.ts(セッションを出す)/ add = ../addUse.ts(許可を足す)
+//   login = ../login.ts(身元の在る利用者はセッションを出す / 新しい身元・退会者は登録の券を開いて本登録フォームへ)/ add = ../addUse.ts(許可を足す)
 // 戻り先: 成功 = 開始の redirect_after(休会中のログインは /reactivate)。失敗は login = /login?login_error=<code>、
 // add = redirect_after?connection_error=<code>(中身はサーバーの記録だけ)
 
@@ -16,6 +16,7 @@ import { getAppBaseUrl } from "@/lib/url";
 
 import { addConnectionUse } from "../addUse";
 import { connectionCatalogOf } from "../index";
+import { WithdrawnRefusedError } from "../../signup/withdrawn";
 import { completeConnectionLogin } from "../login";
 import {
   CONNECTION_ERROR_CODES,
@@ -51,6 +52,7 @@ export type CompleteConnectionResult = {
 
 function errorCodeOf(error: unknown): LoginErrorCode | ConnectionErrorCode {
   if (error instanceof ConnectionFlowError) return error.code;
+  if (error instanceof WithdrawnRefusedError) return "withdrawn";
   if (error instanceof AuthCredentialRejectedError) return "rejected";
   if (error instanceof DomainError) {
     if (error.status === 401) return "rejected";
@@ -102,6 +104,7 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
         exchangedAt,
         redirectAfter: flow.redirectAfter,
         responseCookies: params.responseCookies,
+        providers: params.registry.list(),
         ip: params.ip,
       });
       return { redirectTo, error: null };
@@ -114,7 +117,8 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
     // 流れの種類に無いコードは failed にする(画面は自分の種類のコードだけを文にする)
     if (mode === "login" || !flow) {
       const loginCode: LoginErrorCode = (LOGIN_ERROR_CODES as readonly string[]).includes(code) ? (code as LoginErrorCode) : "failed";
-      return { redirectTo: loginErrorPath(loginCode), error: loginCode };
+      const params = error instanceof ConnectionFlowError ? error.params : {};
+      return { redirectTo: loginErrorPath(loginCode, params, flow?.redirectAfter), error: loginCode };
     }
     const addCode: ConnectionErrorCode = (CONNECTION_ERROR_CODES as readonly string[]).includes(code) ? (code as ConnectionErrorCode) : "failed";
     return { redirectTo: connectionErrorPath(flow.redirectAfter, addCode), error: addCode };

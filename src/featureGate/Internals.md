@@ -58,7 +58,7 @@ featureGate の README の Internals を分けた文書(README が 20,000 字を
 
 - 例外表と fork の受け口(`ALWAYS_ON_EXCEPTIONS`・`alwaysOnExceptions/`・`alwaysOnRegistries`)は消した(注文 36)。残った fork の項目は `pnpm generate extensions` が止め、代わりのやり方(点の項目・自分のドメインの plugs)を出す
 - 限界: 直接の import だけを見る（別のモジュールを経由した到達は見ない）。`enabled` の式が本当にその機能のフラグかは見ない
-- 上の外にも呼び出し側でフラグを見る経路がある（登録時の招待コード消し込み `auth/services/server/registration.ts`、管理画面ユーザー一覧の残高調整 `user/components/admin/*UserList/Table.tsx`）。サービスの層で止める仕組みは別の議題
+- 上の外にも呼び出し側でフラグを見る経路がある（登録時の招待コード消し込み `auth/services/server/signup/submit.ts`、管理画面ユーザー一覧の残高調整 `user/components/admin/*UserList/Table.tsx`）。サービスの層で止める仕組みは別の議題
 
 ### 依存の検査
 

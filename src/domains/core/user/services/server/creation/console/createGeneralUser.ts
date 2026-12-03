@@ -5,6 +5,7 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
+import { normalizeEmail } from "@/utils/normalizeEmail";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
 import {
   assertUserNameAvailable,
@@ -40,8 +41,10 @@ function validateInput(input: CreateGeneralUserInput): void {
  * 管理画面から一般ユーザーを作成する。
  * actor は AsyncLocalStorage 経由で routeFactory から自動注入される。
  */
-export async function createGeneralUser(data: CreateGeneralUserInput): Promise<User> {
-  validateInput(data);
+export async function createGeneralUser(input: CreateGeneralUserInput): Promise<User> {
+  validateInput(input);
+  // メールは正規化した値で比べて書く(D91 (a))
+  const data = { ...input, email: normalizeEmail(input.email) };
 
   const role = data.role ?? "user";
   assertRoleEnabled(role);

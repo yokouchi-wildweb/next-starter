@@ -474,7 +474,7 @@ export function registerReferralCouponHandler(): void {
 }
 ```
 
-registration.ts からは `couponService.redeemWithEffect(inviteCode, user.id, { entryPoint: "registration" }, undefined, { scope: INVITE_CODE_REDEEM_SCOPE })` で呼ばれ、ハンドラーが referral 作成と報酬処理を自動実行する。
+auth の本登録の送信(`auth/services/server/signup/submit.ts`)からは `couponService.redeemWithEffect(inviteCode, user.id, { entryPoint: "registration" }, undefined, { scope: INVITE_CODE_REDEEM_SCOPE })` で呼ばれ、ハンドラーが referral 作成と報酬処理を自動実行する。
 
 ### 自己消込ガード（self_redeem_forbidden）
 
@@ -493,6 +493,6 @@ registration.ts からは `couponService.redeemWithEffect(inviteCode, user.id, {
 
 - couponHistory: 使用履歴の記録・参照（`redeem()` から自動記録）
 - referral: 招待リファラルハンドラー（`category=referral`）を提供。`onRedeemed` で referral 作成 + 報酬トリガーを実行
-- auth: 登録時の招待コード適用（`registration.ts` → `couponService.redeemWithEffect()`）
+- auth: 登録時の招待コード適用（`signup/submit.ts` → `couponService.redeemWithEffect()`）
 - purchaseRequest: コイン購入時のクーポン割引のハンドラー
 - couponIssuerGrant: 承認制の発行者プログラム（申請 → 承認 → 周期発行）。`src/domains/core/couponIssuerGrant/README.md`

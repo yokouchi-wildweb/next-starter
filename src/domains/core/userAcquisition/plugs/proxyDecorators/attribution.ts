@@ -23,7 +23,7 @@ import type { ProxyResponseDecorator } from "@/proxies/points";
  *
  * UTM パラメータ / 判別表の行(広告クリック ID・招待など) / 外部リファラーを伴うページ閲覧を
  * 「タッチ」として httpOnly cookie に追記する。DB への書き込みは行わず、
- * サインアップ本登録時（/api/auth/register）に cookie を読み取って確定保存する。
+ * サインアップ本登録時（/api/auth/signup/submit）に cookie を読み取って確定保存する。
  *
  * インターセプト系ハンドラー（redirect 等）が応答した場合は実行されないため、
  * リダイレクト元 URL に付いた UTM は拾えないことがある（許容する）。

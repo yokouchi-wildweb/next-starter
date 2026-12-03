@@ -8,12 +8,12 @@ import { overrideFileText, withExamples } from "./lib";
 
 test("選んだ文書を例文の写しで own にし、他のキーと他の文書は残す", () => {
   const current = { paymentMethods: "銀行振込", documents: { privacy: { source: "sample" } } };
-  const { value, written, skipped } = withExamples(current, ["terms"], LEGAL_EXAMPLES, false);
+  const { value, written, skipped } = withExamples(current, ["terms"], LEGAL_EXAMPLES, false, new Date(2026, 11, 3));
   assert.deepEqual(written, ["terms"]);
   assert.deepEqual(skipped, []);
   assert.equal(value.paymentMethods, "銀行振込");
   assert.deepEqual(value.documents?.privacy, { source: "sample" });
-  assert.deepEqual(value.documents?.terms, { source: "own", document: LEGAL_EXAMPLES.terms });
+  assert.deepEqual(value.documents?.terms, { source: "own", document: { ...LEGAL_EXAMPLES.terms, lastUpdatedAt: "2026年12月3日" } });
   assert.notEqual((value.documents?.terms as { document: unknown }).document, LEGAL_EXAMPLES.terms, "写し(同じ物を指さない)");
 });
 

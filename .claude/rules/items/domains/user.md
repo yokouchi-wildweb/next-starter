@@ -10,7 +10,7 @@ use: always
 change: counterpart = src/config/domains/user.config.ts | override = <name>.override.ts | add = items in your own domain's plugs/<point>/ (user's points)
 rules:
 using:
-- no_raw_users_write: users and names are written only via userService (identity-bearing users: auth createWithIdentity, which alone calls userService.createIdentityUser) | refuse withdrawn users via auth findByIdentity first, not a createWithIdentity option
+- no_raw_users_write: users and names are written only via userService (identity-bearing users: auth createWithIdentity on the signup submit, which alone calls userService.createSignupUser) | refusing withdrawn users = auth config withdrawn (one judgement in auth signup), never a writer option
 - identityless_create: a user with no login identity (demo, simulator rows like local "simulator:<uuid>" without a password, admin-side records) → userService.createIdentitylessUser (via demo | seed | admin) | never createWithIdentity or a raw insert for them
 - self_update: routes with user input → userService.updateSelf, not update
 - secrets: findByIdWithSecrets / listActiveByEmail output never reaches HTTP
@@ -33,6 +33,8 @@ using:
 - provider_columns: users.provider_type / provider_uid / local_password are nullable in the DB, non-null in the row type and User (nullableInDbOnly, D29) | creators still write them, nobody in user reads them (account kind, local account, login methods → the userProviderAccount item) | exception until 02-10: the guest demo condition (demo)
 - identity_create: a creator of a login-capable user writes its identity in the same lifecycle TX through the userProviderAccount item: linkLocalAccount (own password: subject = the provider_uid it writes, hash) or settle (provider account) | guest / seed demo users stay identity-less
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
+- email_compare: emails are stored normalized (@/utils/normalizeEmail) and compared via helpers/emailMatch normalizedEmailEquals (lower(normalize(btrim(email), NFC))) until 02-10 lower-cases stored rows
+- lost_on_rejoin: what a cleanup item deletes for good declares one line lostOnRejoin on the item (shown on the rejoin form)
 editing:
 - no_silent_password: newPassword with no password route → 400, never success
-read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createIdentityUser → src/domains/core/user/API.md API | mypage, cleanup, lifecycle → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals
+read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createSignupUser → src/domains/core/user/API.md API | mypage, cleanup, lifecycle → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals

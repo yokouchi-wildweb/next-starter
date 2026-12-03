@@ -4,12 +4,14 @@
 // 索引は無い(02-10 の小文字そろえと部分 unique の後に普通の比べに戻す)。退会済み(withdrawn)の行も返す(論理削除ではない)。
 // 呼び手 = auth の重複の確かめ(services/server/duplicates)。同じメールの行は普通 1 つなので上限で切る
 
-import { and, asc, isNull, sql } from "drizzle-orm";
+import { and, asc, isNull } from "drizzle-orm";
 
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
+
+import { normalizedEmailEquals } from "../helpers/emailMatch";
 
 /** 同じメールの行を読む数の上限 */
 const SAME_EMAIL_LIMIT = 20;
@@ -20,7 +22,7 @@ export async function listActiveByNormalizedEmail(normalizedEmail: string, tx?: 
   const rows = await (tx ?? db)
     .select()
     .from(UserTable)
-    .where(and(sql`lower(normalize(btrim(${UserTable.email}), NFC)) = ${normalizedEmail}`, isNull(UserTable.deletedAt)))
+    .where(and(normalizedEmailEquals(normalizedEmail), isNull(UserTable.deletedAt)))
     .orderBy(asc(UserTable.createdAt))
     .limit(SAME_EMAIL_LIMIT);
   return rows as User[];

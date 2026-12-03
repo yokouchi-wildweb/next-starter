@@ -26,6 +26,8 @@ const EmailSchema = z
 
 const OptionalEmailSchema = EmailSchema.optional();
 
+// 古い仮登録・本登録の形(サーバーの道は 02-6 で退役。画面の hooks・client の services が退く指令 30 まで型として残す。
+// firebaseSession は PreRegistrationSchema の一部の欄を使う)
 // 仮登録用のスキーマ
 export const PreRegistrationSchema = z.object({
   providerType: z.enum(USER_PROVIDER_TYPES),
@@ -52,3 +54,24 @@ export const RegistrationSchema = z.object({
   marketingConsent: z.boolean().optional(),
 });
 
+
+/**
+ * 本登録フォームの送信(POST /api/auth/signup/submit、auth.signupFlow)。誰かとメールは登録の券(httpOnly の Cookie)が持ち、フォームは送らない(D76)
+ * - password: メールで登録する時(券に外部の身元が無い時)だけ必須。外部ログインで登録する人は持たない(D89)
+ * - agreeToTerms: 規約(利用規約・プライバシーポリシー)への同意。true だけ通す(同意の記録は legal、D109)
+ * - consents: 増設点 signupConsents の項目への値(鍵 = 項目の name。上流のフォームに欄は無く形は項目が確かめる、D110)
+ * - inviteCode: 省略 = 券の招待の印、"" = 招待を使わない
+ */
+export const SignupSubmitSchema = z.object({
+  name: UserNameSchema,
+  password: PasswordSchema.optional(),
+  agreeToTerms: z.literal(true, { errorMap: () => ({ message: "利用規約とプライバシーポリシーへの同意が必要です" }) }),
+  consents: z.record(z.unknown()).optional(),
+  /** ロール(指定がない場合は authConfig の defaultRole を使用) */
+  role: z.string().optional(),
+  /** ロール別プロフィールデータ(hasProfile: true のロールの場合) */
+  profileData: z.record(z.unknown()).optional(),
+  inviteCode: z.string().trim().optional(),
+});
+
+export type SignupSubmitInput = z.infer<typeof SignupSubmitSchema>;

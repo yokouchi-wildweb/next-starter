@@ -16,7 +16,8 @@ export type RegistrationTicketStore = {
   insert(row: TicketInsert, now: Date, tx?: DbTransaction): Promise<TicketRow>;
   /** 期限内の券(無い・期限切れは null) */
   findLive(tokenHash: string, now: Date, tx?: DbTransaction): Promise<TicketRow | null>;
-  remove(id: string, tx?: DbTransaction): Promise<void>;
+  /** 消せた = true */
+  remove(id: string, tx?: DbTransaction): Promise<boolean>;
 };
 
 const executor = (tx?: DbTransaction) => tx ?? db;
@@ -39,6 +40,10 @@ export const drizzleRegistrationTicketStore: RegistrationTicketStore = {
     return row ?? null;
   },
   async remove(id, tx) {
-    await executor(tx).delete(AuthRegistrationTicketTable).where(eq(AuthRegistrationTicketTable.id, id));
+    const removed = await executor(tx)
+      .delete(AuthRegistrationTicketTable)
+      .where(eq(AuthRegistrationTicketTable.id, id))
+      .returning({ id: AuthRegistrationTicketTable.id });
+    return removed.length > 0;
   },
 };

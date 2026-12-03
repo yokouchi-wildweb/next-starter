@@ -13,12 +13,12 @@
 //   (パスで設定を引くので、ファイルが無くても判定できる)
 
 export const REQUIRED_ESLINT_RULES = [
-  { rule: "audit/action-naming", files: ["src/domains/core/auth/services/server/registration.ts"] },
-  { rule: "route-http-export/http-export", files: ["src/app/api/auth/register/route.ts"] },
-  { rule: "import-boundaries/route-factory-via-wiring", files: ["src/app/api/auth/register/route.ts", "scripts/operations/deploy/all.ts"] },
+  { rule: "audit/action-naming", files: ["src/domains/core/auth/services/server/signup/submit.ts"] },
+  { rule: "route-http-export/http-export", files: ["src/app/api/auth/signup/submit/route.ts"] },
+  { rule: "import-boundaries/route-factory-via-wiring", files: ["src/app/api/auth/signup/submit/route.ts", "scripts/operations/deploy/all.ts"] },
   { rule: "import-boundaries/page-guard-via-wiring", files: ["src/app/admin/(protected)/layout.tsx"] },
   { rule: "import-boundaries/cron-route-via-wiring", files: ["src/app/api/cron/audit-log-recover-dead-letter/route.ts"] },
-  { rule: "import-boundaries/feature-gate-entries", files: ["src/domains/core/auth/services/server/registration.ts"] },
+  { rule: "import-boundaries/feature-gate-entries", files: ["src/domains/core/auth/services/server/signup/submit.ts"] },
   { rule: "import-boundaries/client-no-domain-json", files: ["src/domains/core/auth/hooks/useEmailPasswordLogin.ts"] },
   { rule: "import-boundaries/domains-index-no-server-reexport", files: ["src/domains/core/auditLog/index.ts"] },
   { rule: "import-boundaries/lib-no-registry", files: ["src/lib/drizzle/index.ts"] },
@@ -34,7 +34,7 @@ export const REQUIRED_ESLINT_RULES = [
   {
     rule: "entry/only-entries",
     files: [
-      "src/domains/core/auth/services/server/registration.ts",
+      "src/domains/core/auth/services/server/signup/submit.ts",
       "src/lib/drizzle/index.ts",
       "scripts/runner/task/run.ts",
       "eslint.config.mjs",
@@ -45,25 +45,25 @@ export const REQUIRED_ESLINT_RULES = [
   { rule: "import-boundaries/lib-self-relative", files: ["src/lib/drizzle/index.ts"] },
   // 上書きファイルの 2 規則(設定 D34・D35・L1.19)。features の上書きはまだ upstream に無い置き場の例
   { rule: "config-overrides/literal-only", files: ["src/config/lib/toast.config.ts", "src/config/domains/wallet.config.ts"], example: true },
-  { rule: "config-overrides/owner-reads-only", files: ["src/app/(user)/layout.tsx", "src/domains/core/auth/services/server/registration.ts"] },
+  { rule: "config-overrides/owner-reads-only", files: ["src/app/(user)/layout.tsx", "src/domains/core/auth/services/server/signup/submit.ts"] },
   { rule: "use-client/hooks-need-directive", files: ["src/components/Input/PasswordInput.tsx", "src/hooks/useInfiniteScrollQuery.ts"] },
   { rule: "page-authz/layout-no-server-data", files: ["src/app/(user)/layout.tsx", "src/domains/core/auth/components/LoginEntries/index.tsx"] },
   {
     rule: "page-authz/session-api-callsite",
     files: ["src/app/(user)/layout.tsx", "src/domains/core/auth/hooks/useEmailPasswordLogin.ts"],
   },
-  { rule: "no-server-action/no-server-action", files: ["src/domains/core/auth/services/server/registration.ts"] },
+  { rule: "no-server-action/no-server-action", files: ["src/domains/core/auth/services/server/signup/submit.ts"] },
   { rule: "realtime-room/purity", files: ["src/domains/example/room/reducer.ts"], example: true },
-  { rule: "hidden-columns/no-raw-select", files: ["src/domains/core/auth/services/server/registration.ts"] },
+  { rule: "hidden-columns/no-raw-select", files: ["src/domains/core/auth/services/server/signup/submit.ts"] },
   // 当議会 D133: メールの送り口(全 Tier error)
   { rule: "import-boundaries/mail-send-via-messaging", files: ["src/domains/core/messaging/plugs/messagingChannels/email/index.tsx", "src/domains/core/user/services/server/userService.ts"] },
   { rule: "raw-sql-date/no-date-param", files: ["src/domains/core/messaging/services/server/sweep/retentionSql.ts", "scripts/runner/task/run.ts"] },
   // cacheComponents と両立しない segment config(有効化の区切りから全 Tier error。fork が false に戻す・緩める道を残さない)
   // 共有の use cache の中で利用者・権限を引数の外から読まない(cacheComponents の解禁と同時、全 Tier error)
-  { rule: "use-cache/no-principal-outside-args", files: ["src/domains/core/auth/services/server/registration.ts", "src/app/(user)/layout.tsx"] },
+  { rule: "use-cache/no-principal-outside-args", files: ["src/domains/core/auth/services/server/signup/submit.ts", "src/app/(user)/layout.tsx"] },
   // 共有の読みのキャッシュの標準の形(区切り cc-cache-standard から全 Tier error。手書きの remote・cache の中の DB の読み・直の消し)
-  { rule: "use-cache/remote-only-in-lib", files: ["src/domains/core/auth/services/server/registration.ts", "src/app/(user)/layout.tsx"] },
-  { rule: "use-cache/no-data-read-in-cache", files: ["src/domains/core/auth/services/server/registration.ts", "src/app/(user)/layout.tsx"] },
-  { rule: "use-cache/no-manual-revalidate", files: ["src/domains/core/auth/services/server/registration.ts", "src/lib/crud/drizzle/cacheTags.ts"] },
+  { rule: "use-cache/remote-only-in-lib", files: ["src/domains/core/auth/services/server/signup/submit.ts", "src/app/(user)/layout.tsx"] },
+  { rule: "use-cache/no-data-read-in-cache", files: ["src/domains/core/auth/services/server/signup/submit.ts", "src/app/(user)/layout.tsx"] },
+  { rule: "use-cache/no-manual-revalidate", files: ["src/domains/core/auth/services/server/signup/submit.ts", "src/lib/crud/drizzle/cacheTags.ts"] },
   { rule: "segment-config/cc-incompatible", files: ["src/app/(user)/(public)/services/page.tsx", "src/app/(user)/layout.tsx", "src/app/api/health/route.ts"] },
 ];

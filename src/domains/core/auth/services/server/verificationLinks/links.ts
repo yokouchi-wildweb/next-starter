@@ -10,7 +10,7 @@
 import type { DbTransaction } from "@/lib/crud/server";
 import { DomainError } from "@/lib/errors";
 
-import { normalizeEmail } from "../email";
+import { normalizeEmail } from "@/utils/normalizeEmail";
 import type { LinkRecord, VerificationLinkStore } from "./store";
 import type { ConsumedLink, IssueLinkInput, VerificationLinkKind } from "./types";
 

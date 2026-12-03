@@ -2,7 +2,7 @@
 //
 // タッチ履歴 cookie の読み書きロジック（edge-safe）。
 //
-// proxy（蓄積側）と /api/auth/register（確定保存側）の両方から import されるため、
+// proxy（蓄積側）と /api/auth/signup/submit（確定保存側）の両方から import されるため、
 // このファイルは drizzle / postgres 等のサーバー専用モジュールを import しないこと
 // （edge runtime バンドルに含まれる）。
 // 訪問の分類（URL・リファラー → タッチ）は ./classifyVisit.ts の classifyVisit。

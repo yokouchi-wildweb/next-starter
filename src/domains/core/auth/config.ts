@@ -17,15 +17,11 @@ import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfi
 export type HideMyEmailAction = "disabled" | "block" | "challenge";
 
 /**
- * 外部ログインで新しく入る身元を、別の利用者が既に持っていた時の扱い(外部の id の持ち主は受け口 externalIdOwners が答える)
- * - separate: 別の利用者として作る(元の連携はそのまま)
- * - guide: 作らず、持っている利用者でログインするよう案内する(/login?login_error=linked_account)
- * - ask: 利用者に選ばせる(今は guide と同じ。同じメールの扱いの画面ができた時に同じ値を読む)
+ * 退会した人が戻った時(D63、全入口に共通の 1 か所の判断。本人を確かめた後):
+ * - rejoin: 同じ利用者(同じ users.id)に戻す。本登録フォーム(前の名前が初期値・規約の同意は取り直し・宣伝の同意は新しく聞く)を通る
+ * - refuse: 断る(文言 withdrawnRefusal と問い合わせの道)
  */
-export type SameEmailPolicy = "separate" | "guide" | "ask";
-
-/** 外部ログインで退会済みの利用者が戻った時: rejoin = 再登録する / refuse = 断る(/login?login_error=withdrawn) */
-export type LoginMethodWithdrawn = "rejoin" | "refuse";
+export type WithdrawnPolicy = "rejoin" | "refuse";
 
 /** 提供元 × 用途の設定 1 つ(D54 (3)): enabled = 入切、info = 求める情報(省略 = 用途の項目の infoAsked) */
 export type ConnectionUseSetting = { enabled: boolean; info?: readonly string[] };
@@ -64,15 +60,10 @@ export type AuthConfig = {
    * 既定は管理者の区分だけ。["admin", "user"] で一般の利用者も入れる(ロック・状態・パスワードの確かめは同じ)
    */
   ownPasswordRoleCategories: readonly RoleCategory[];
-  /** 外部ログインの身元を別の利用者が既に持っていた時の扱い */
-  sameEmailPolicy: SameEmailPolicy;
-  /** 外部ログインで退会済みの利用者が戻った時の扱い */
-  loginMethodWithdrawn: LoginMethodWithdrawn;
-  /**
-   * 外部ログインで新しく作った利用者の表示名(鍵 = ログインの方法の名前 = 項目のファイル名)。
-   * 無い方法は項目の defaultDisplayName、それも無ければ「ユーザー」
-   */
-  loginMethodDisplayNames: Readonly<Record<string, string>>;
+  /** 退会した人が戻った時の扱い(全入口: メールのリンク・外部ログイン・パスワードのログイン) */
+  withdrawn: WithdrawnPolicy;
+  /** withdrawn refuse の時に出す文言(message)と問い合わせの道(contactPath、サイト内のパス。null = 出さない) */
+  withdrawnRefusal: { message: string; contactPath: string | null };
   /**
    * 外部の提供元のつながりの設定(D54 (3)): 鍵 = 提供元の項目の名前(connectionProviders の項目のファイル名)→ 用途の名前(connectionUses の項目の名前)。
    * 組が使えるのは、提供元がその用途を出せて(提供元の uses か用途の requests)、ここが enabled で、用途の項目のドメインが開いている時だけ。
@@ -128,9 +119,8 @@ const defaults: AuthConfig = {
     hideMyEmailAction: "challenge",
   },
   ownPasswordRoleCategories: ["admin"],
-  sameEmailPolicy: "guide",
-  loginMethodWithdrawn: "rejoin",
-  loginMethodDisplayNames: {},
+  withdrawn: "rejoin",
+  withdrawnRefusal: { message: "退会済みのため利用できません。", contactPath: null },
   // 鍵の揃わない提供元は項目の isConfigured が隠す(ここで閉じなくてよい)
   connections: {
     line: { login: { enabled: true }, notify: { enabled: true } },

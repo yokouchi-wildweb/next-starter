@@ -17,6 +17,7 @@ import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from 
 import type { UserLifecycleAttribute, UserProviderAccountIntent } from "@/domains/core/user/types";
 import { providerAccountItem } from "../creation/console/providerAccount";
 import { userConfig } from "@/domains/user/config";
+import { normalizeEmail } from "@/utils/normalizeEmail";
 
 /** 節目 attributesChanged が知らせる属性 */
 const LIFECYCLE_ATTRIBUTES = ["name", "email", "phoneNumber", "role"] as const satisfies readonly UserLifecycleAttribute[];
@@ -91,6 +92,8 @@ async function applyUpdate(
   const phoneNumber = parsedData.phoneNumber as string | null | undefined;
 
   const updatePayload = omitUndefined(rest) as Partial<User>;
+  // メールは正規化した値で比べて書く(D91 (a))
+  if (typeof updatePayload.email === "string") updatePayload.email = normalizeEmail(updatePayload.email);
 
   // 電話番号変更時に phoneVerifiedAt も更新
   if (phoneNumber !== undefined && phoneNumber !== current.phoneNumber) {

@@ -2,7 +2,7 @@
 //
 // サインアップフォームで入力されたコードが「招待コードとして使えるか」をプレビューする。
 // 使用者が未確定（未ログイン）のため、使用者依存の判定（自己消込・ユーザー毎上限）は省略する。
-// 本登録時の消込（registration.ts）は使用者付きで全判定を再実行するため、ここは UX 用の先行判定に過ぎない。
+// 本登録時の消込（auth の signup/submit.ts）は使用者付きで全判定を再実行するため、ここは UX 用の先行判定に過ぎない。
 
 import { couponService } from "@/domains/core/coupon/services/server/couponService";
 import type { UsabilityReason } from "@/domains/core/coupon/types/redeem";
