@@ -3,8 +3,8 @@
 // 全セッション失効の境目(users.sessions_invalidated_at)との比較を 1 か所に置く(D18: 失効はすぐ効き、プロバイダーの協力に頼らない)。
 // - アプリの JWT: iat が境目より前なら失効(resolveSessionUser、./token.ts)
 // - Firebase の ID トークンをセッションに替えるとき: auth_time(その Firebase のセッションの認証時刻)が境目より前なら拒む
-//   (firebaseSession・registration)。invalidateSessionsForUser は境目を書いた後に Firebase のリフレッシュトークンの取り消しを
-//   できたらやる扱いで呼ぶので、取り消しが失敗しても verifyIdToken(checkRevoked) が通ってしまう。それでも境目で止める
+//   (firebaseSession・registration)。Firebase のリフレッシュトークンの取り消しは境目を書いた取引のコミットの後に送り箱
+//   (auth.revokeSessions)が届けるので、届くまで(または届かなければ)verifyIdToken(checkRevoked) が通ってしまう。それでも境目で止める
 // 秒に切り捨てて比べる(JWT の iat / auth_time は秒)。境目と同じ秒に出たものは通す(今までの JWT の決まりと同じ)
 
 import { DomainError } from "@/lib/errors";
