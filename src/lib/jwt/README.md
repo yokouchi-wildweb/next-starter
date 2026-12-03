@@ -13,7 +13,7 @@
 
 ```ts
 import { signUserToken } from "@/lib/jwt";
-import { SessionUserSchema } from "@/domains/auth/entities/session";
+import { SessionUserSchema, carriedToClaims } from "@/domains/auth/entities/session";
 
 const sessionUser = SessionUserSchema.parse({
   userId: "user_123",
@@ -30,6 +30,12 @@ const { token, expiresAt } = await signUserToken({
     status: sessionUser.status,
     isDemo: sessionUser.isDemo,
     name: sessionUser.name,
+    // 運ぶ値(必須): auth_time = 認証した時刻(Unix 秒)・amr = 手段・idn = 身元 { iss, sub }(デモのトークンだけ載せない)
+    ...carriedToClaims({
+      authTime: Math.floor(Date.now() / 1000),
+      methods: ["pwd"],
+      identity: { issuer: "local", subject: "<自前の身元の id>" },
+    }),
   },
 });
 ```
@@ -47,6 +53,7 @@ const result = await verifyUserToken(token, {
       sub: claims.sub ?? "",
     };
 
+    // auth_time / amr は必須、idn は isDemo の時だけ省ける(無いトークンは失敗 = 無効)
     const parsed = TokenPayloadSchema.safeParse(candidate);
 
     if (!parsed.success) {
@@ -77,6 +84,8 @@ if (result) {
 - `getAuthJwtSecret()` → 署名の鍵。環境変数 `AUTH_JWT_SECRET` を読み、空なら投げる(1 プロセスで覚える)
 - 定数: `SESSION_COOKIE_NAME`・`SESSION_DEFAULT_MAX_AGE_SECONDS`(設定の値)・`SESSION_JWT_ALGORITHM`(`"HS256"`)
 - 型: `SignUserTokenParams` / `SignUserTokenOptions` / `SignUserTokenResult` / `VerifyUserTokenOptions` / `VerifyUserTokenResult` / `SessionTokenClaims`・`JwtConfig` / `JwtOverride`
+
+- セッションのクレーム(auth が決める。この lib は中身を見ない): DB の値 `role`・`status`・`isDemo`・`name` と運ぶ値 `auth_time`(必須)・`amr`(必須)・`idn`(必須、デモのトークンだけ無し)。`TokenPayloadSchema` が知らないクレームは読まない(D105)。詳細: `src/domains/core/auth/Internals.md`「セッションのクレーム」
 
 ## Extension
 
