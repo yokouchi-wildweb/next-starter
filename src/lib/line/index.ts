@@ -1,7 +1,7 @@
 // src/lib/line/index.ts
 
 // 設定
-export { getLineLoginConfig, getLineMessagingConfig, getLiffId } from "./env";
+export { getLineLoginConfig, getLineMessagingConfig, getLineMessagingChannelSecret, getLiffId } from "./env";
 export type { LineConfig, LineOverride } from "./config";
 
 // LINE の提供元の項目(増設点 connectionProviders の作り手。差す物は plugs/connectionProviders/line.ts)
@@ -17,6 +17,7 @@ export {
   type LineBotPrompt,
   type LineLoginChannel,
   type LineLoginEndpoints,
+  type LineMessagingChannel,
 } from "./connectionProvider";
 
 // OAuth（LINE Login）
@@ -57,12 +58,8 @@ export {
 export { LineApiError, isRetryableLineStatus, type LineApiErrorInit } from "./errors";
 export { lineRetryKey } from "./retryKey";
 
-// Webhook
-export {
-  verifySignature,
-  parseWebhookRequest,
-  filterEvents,
-} from "./webhook";
+// Webhook(受け口は汎用の /api/webhook/[provider]。LINE の項目の webhook が使う)
+export { verifySignature, verifySignatureWith, decodeWebhookBody } from "./webhook";
 
 // 定数
 export { LINE_OAUTH_NONCE_COOKIE, LINE_MULTICAST_MAX_RECIPIENTS } from "./constants";

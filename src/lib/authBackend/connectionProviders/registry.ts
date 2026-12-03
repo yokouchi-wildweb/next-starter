@@ -18,6 +18,13 @@ export type ConnectionProviderRegistry = {
   findByIssuer(issuer: string): ConnectionProvider | null;
   /** 結んだ項目の名前か(設定に依らない。入口の並びの打ち間違いと設定の無い項目を分ける) */
   isKnown(name: string): boolean;
+  /**
+   * webhook を受ける項目を名前で引く。webhook の無い・webhook の設定(webhook.isConfigured)が揃わない項目は null。
+   * ログインのチャネルの設定(isConfigured)には依らない(通知だけ使う fork も受けられる)
+   */
+  findWebhook(name: string): ConnectionProvider | null;
+  /** webhook を受けられる項目の全部(後で流す側が読む。並び = 生成の一覧の順) */
+  listWebhooks(): ConnectionProvider[];
 };
 
 /** 項目の宣言の誤り(読み込みで止める) */
@@ -48,11 +55,17 @@ export function wireConnectionProviders({
   const problems = connectionProviderProblems(providers);
   if (problems.length > 0) throw new Error(`connectionProviders: ${problems.join(" / ")}`);
   const isConfigured = (provider: ConnectionProvider) => provider.isConfigured?.() ?? true;
+  const hasWebhook = (provider: ConnectionProvider) => Boolean(provider.webhook) && (provider.webhook?.isConfigured?.() ?? true);
   const configured = (provider: ConnectionProvider | undefined) => (provider && isConfigured(provider) ? provider : null);
   return {
     list: () => providers.filter(isConfigured),
     find: (name) => configured(providers.find((candidate) => candidate.name === name)),
     findByIssuer: (issuer) => configured(providers.find((candidate) => candidate.issuer === issuer)),
     isKnown: (name) => providers.some((provider) => provider.name === name),
+    findWebhook: (name) => {
+      const provider = providers.find((candidate) => candidate.name === name);
+      return provider && hasWebhook(provider) ? provider : null;
+    },
+    listWebhooks: () => providers.filter(hasWebhook),
   };
 }

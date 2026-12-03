@@ -30,6 +30,7 @@ editing:
 - providers_in_libs: a connectionProviders item lives only in a lib's plugs, holds no DB access and returns the verified identity, received info and keys only | binding, grants, key storage (encrypted), user creation and sessions stay in the auth domain | issuer = the id token's iss (or the item's declared stable string for oauth2), unique across items, one constant shared with the 02-4 backfill
 - providers_proof: an item with proof null never lists the use login (the knot throws at load) | oidc = id token through @/lib/oidcVerify, oauth2 = server code exchange + PKCE + state + user API
 - providers_configured: an item whose keys or secrets are missing answers isConfigured() false (the registry hides it: 404, no button) | it never throws at import or list
+- providers_webhook: a provider's webhook part only verifies the signature and decodes events (issuer, subject | null, eventId, kind, occurredAt, payload) | its own webhook.isConfigured, apart from login | recording, dispatch and replay stay in auth (/api/webhook/[provider], point connectionEvents)
 - hashing: password hashes only through @/lib/passwordHash
 - client_items_light: a client item never loads a browser SDK at import (the startup status reads it through ./server) | isConfigured without the SDK, the SDK by a lazy import inside the operations
 - client_entry: ./client never reaches node, firebase-admin or a server module

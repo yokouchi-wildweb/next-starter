@@ -159,8 +159,11 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `keySlots`: 鍵の枠(鍵を持たない提供元は `[]`)、`revoke?(key)`: 鍵を提供元の側で取り消す(取り消しの無い提供元は省く)
   - `inAppBrowserUsable`: アプリ内ブラウザで使えるか(D64 (2)。Google は false)
   - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge, use?)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`use` 省略 = `login`
+  - `webhook?`(出来事の通知を受ける提供元だけ、D54 (6)): `{ isConfigured?(), verify(rawBody, headers) → boolean, decode(rawBody) → ConnectionEvent[] }`
+    - `ConnectionEvent` = `{ issuer, subject (主の無い出来事は null), eventId, kind (提供元の語), occurredAt, payload (提供元の形のまま) }`。(項目の名前, eventId) が受け取りの記録の一意の鍵
+    - `isConfigured` はログインの `isConfigured` と別(通知だけ使う fork も受けられる)。受け口・記録・処理の項目はドメイン認証(`/api/webhook/[provider]`、増設点 `connectionEvents`)
   - `verify({ code, nonce, redirectUri, codeVerifier, use? })` → `ConnectionIdentity` = `{ issuer, subject, email, emailVerified, displayName, authTime, received, grantedScopes, keys }`(`received` = 届いた情報の項目(OIDC の標準の名前、メール・画像は入れない)、`keys` = 鍵の枠に入れる `{ slot, accessToken, refreshToken, expiresAt }`(暗号にして書くのは呼び手)。通らなければ `AuthCredentialRejectedError`)
-- 読み手 `ConnectionProviderRegistry` = `{ list(), find(name), findByIssuer(issuer), isKnown(name) }`(list / find / findByIssuer は設定の揃わない項目を出さない。isKnown は設定に依らず結んだ項目か)、返す項目 `ConnectionProvider` = 項目 + `name`(ファイル名)
+- 読み手 `ConnectionProviderRegistry` = `{ list(), find(name), findByIssuer(issuer), isKnown(name), findWebhook(name), listWebhooks() }`(list / find / findByIssuer は設定の揃わない項目を出さない。isKnown は設定に依らず結んだ項目か。findWebhook / listWebhooks は webhook が在り `webhook.isConfigured` の通る項目、ログインの設定に依らない)、返す項目 `ConnectionProvider` = 項目 + `name`(ファイル名)
 - 結び目の作り手 `wireConnectionProviders({ connectionProviders })`(入口 `.`)。生成物 `src/wiring/authBackend.ts` が門番で絞った一覧を渡し `connectionProviderRegistry` を出す。宣言の誤りを並べる `connectionProviderProblems` も同じ所
 
 ### 共通
@@ -198,5 +201,5 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 ## Verification
 
 - `pnpm test src/lib/authBackend/contract.test.ts`(サーバーの点の契約を local(記憶の store)と firebase(偽の Admin Auth)に流す)
-- `pnpm test src/lib/authBackend/connectionProviders/registry.test.ts`(提供元の項目の読み手: 名前・issuer で引く・並び・設定の揃わない項目を出さない・issuer の重なり・証しの無い login)
+- `pnpm test src/lib/authBackend/connectionProviders/registry.test.ts`(提供元の項目の読み手: 名前・issuer で引く・並び・設定の揃わない項目を出さない・issuer の重なり・証しの無い login・webhook の引き方)
 - `pnpm test src/lib/authBackend/clientContract.test.ts`(画面の側の点の契約を local(記憶のアプリのセッション)と firebase(偽の SDK の口)に流す)

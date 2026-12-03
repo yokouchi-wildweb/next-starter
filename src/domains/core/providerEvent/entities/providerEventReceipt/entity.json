@@ -41,6 +41,20 @@
       "column": {
         "type": "timestamp with time zone"
       }
+    },
+    {
+      "name": "attempt_count",
+      "column": {
+        "type": "integer",
+        "notNull": true,
+        "default": 0
+      }
+    },
+    {
+      "name": "last_error",
+      "column": {
+        "type": "text"
+      }
     }
   ],
   "indexes": [

@@ -28,6 +28,7 @@ export type {
   AuthMethod,
 } from "./adapter";
 export type {
+  ConnectionEvent,
   ConnectionIdentity,
   ConnectionKey,
   ConnectionProof,
@@ -35,6 +36,7 @@ export type {
   ConnectionProviderItem,
   ConnectionRequest,
   ConnectionVerifyInput,
+  ConnectionWebhook,
 } from "./connectionProviders/types";
 export type { ConnectionProviderRegistry } from "./connectionProviders/registry";
 export { LOGIN_USE } from "./connectionProviders/types";

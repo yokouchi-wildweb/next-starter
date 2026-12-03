@@ -116,6 +116,14 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 許可も鍵も残らない身元の行を消す
 - 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`linked_account`・`no_login_grant`・`not_registered`・`failed`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`failed`)。中身はサーバーの記録だけ
 
+### 提供元の出来事(webhook、auth.connectionEvents、D54 (6) D61 (4))
+
+- 受け口: `POST /api/webhook/[provider]`(`[provider]` = 提供元の項目の名前、LINE は `/api/webhook/line`)。ルートは `connectionProviderRegistry` を渡し `receiveConnectionEvents`(`services/server/connections/events`)を呼ぶ。メンテナンスはどの段でも受ける(`"always"`)
+- 順: 項目の webhook を引く(`findWebhook`、無い・設定が揃わない = 404)→ 署名(通らない = 401)→ 出来事に解く(解けない = 400)→ 出来事ごとに受け取りの記録(providerEvent、provider = 項目の名前、payload = 解いた出来事。処理済みの重複は渡さない)→ 厳しい段は記録だけ / ほかは 1 つずつ処理
+- 処理(`dispatch.ts`): 記録 1 行 = 1 つの取引(送り箱の `withOutbox`)。行を押さえ(`claimUnprocessed`、受け口と後で流す側が 2 度処理しない)→ 主の身元を `auth_identities` の (issuer, subject) で引く → 提供元 × 種類の合う項目を並びの順に(身元が無くても呼ぶ)→ 処理済みの印
+- 失敗: 項目が投げたら取引ごと戻り、取引の外で回数と誤りを数える。応答は 200 のまま。上限(`RECEIPT_MAX_ATTEMPTS`)に達した行は隔離(後で流さない、記録 1 行)
+- 後で流す: cron `connection-events-replay`(5 分ごと、メンテナンス `"pass"`)の `runConnectionEventReplay`: webhook を受ける項目の未処理の行を、受けて 1 分より前の物から古い順に、予算の内で
+
 ### ログインの入口(loginEntries・listLoginEntries)
 
 ログイン・サインアップの画面に出す外部ログインの入口は設定の並びで決まる(`authConfig.loginEntries`、既定 `[]` = 出さない)。
@@ -220,6 +228,10 @@ return response;
   - `granted` / `removed` はつなぐ道(`addConnectionUse`・新しい利用者のログイン)・外す道(`removeConnectionUse`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。上流の 3 つは今は何もしない
   - `keyStorage` と `perPersonLimit` は足す道が守る(Usage「外部の提供元のつながり」)
   - 読み手: `connectionCatalogOf(providers)`(`services/server/connections`、提供元は呼び手が `connectionProviderRegistry.list()` を渡す)→ 使える組(提供元が出せる・設定が enabled・用途のドメインが開いている)と要求・求める情報。再認証の欄は持たない
+- 提供元の出来事(受け口 `connectionEvents`、0 個以上、`<ドメイン>/plugs/connectionEvents/<名前>.ts` の `export const item: ConnectionEventHandler`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
+  - 項目 = `{ provider, kinds, handle(ctx, tx) }`。`ctx` = `{ provider, event(ConnectionEvent: issuer・subject・eventId・kind・occurredAt・payload = 提供元の形のまま), identity({ id, userId, issuer, subject } | null), userId, receiptId }`。出来事の概念を持つドメインに置く
+  - 走る所: 受け口・後で流す側の取引の中(Usage「提供元の出来事」)。外への副作用は `enqueueOutbox(tx, …)` だけ(取引が戻ると流し直されるため直に送らない)。門番で閉じたドメインの項目は外す
+  - 上流の項目: `lineFriendStatus`(LINE の follow・unfollow → 通知の許可 `notify` の `provider_state` = `{ friend, changedAt }`。許可が無ければ何もしない)
 - 身元の節目(受け口 `identityLifecycle`、0 個以上、`<ドメイン>/plugs/identityLifecycle/<名前>.ts` の `export const item: IdentityLifecycleItem`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
   - 節目: `linked`(身元を利用者に結んだ後)・`unlinked`(外した後)。出来事 = `{ userId, isDemo, issuer, subject }`
   - 段: `tx`(同じ TX の中。外部への副作用は `enqueueOutbox` に積むだけ)・`afterCommit`(一番外のコミットの後、tx なし、失敗は記録して続ける)。`required` 既定 true(投げれば TX ごと戻る)、false は項目ごとの savepoint で失敗はそこだけ戻す。`enabled` で閉じる(門番は掛けない)。形は user の `userLifecycle` と同じで、TX と afterCommit の順番待ちも共有する(`withUserLifecycleTransaction`)
@@ -342,6 +354,7 @@ URL ルール              ロール + ステータス + 行き先(親子 AND)  
 - 資格の操作の 3 段と受け口 userProviderAccount の項目: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts` | 照合: `pnpm test src/domains/core/auth/services/server/credentials/reconcile.test.ts`
 - 提供元 × 用途の組(偽物と、上流の提供元・用途・設定の本物の一覧): `pnpm test src/domains/core/auth/services/server/connections/catalog.test.ts`
 - 提供元の流れ(開始・戻り・ログイン・用途を足す・外す・外部の id の持ち主)と鍵の取り消し: `pnpm test src/domains/core/auth/services/server/connections src/domains/core/auth/plugs/outboxHandlers`
+- 提供元の出来事(受け口・処理・後で流す・LINE の友だちの状態): `pnpm test src/domains/core/auth/services/server/connections/events`
 - 身元で結ぶ(身元の表・login の許可・失効の境目): `pnpm test src/domains/core/auth/services/server/identity/bindVerifiedIdentity.test.ts`
 - 公開 hook と送信の流れ: `pnpm test src/domains/core/auth/hooks/`
 - 連絡の件名と見える文面: `pnpm test src/domains/core/auth/messages`

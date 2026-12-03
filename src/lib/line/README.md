@@ -29,7 +29,7 @@ GET /api/auth/line/callback?code=xxx&state=yyy
    - **Messaging API チャネル** — Push通知・Webhook・リッチメニュー用
 3. Console 上で2つのチャネルをリンク設定（`bot_prompt` 機能に必要）
 4. LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/line/callback` を登録
-5. Messaging API チャネルの「Webhook URL」に `https://<your-domain>/api/webhook/line` を登録
+5. Messaging API チャネルの「Webhook URL」に `https://<your-domain>/api/webhook/line` を登録(auth の汎用の受け口 `/api/webhook/[provider]` の line。`LINE_MESSAGING_CHANNEL_SECRET` と `LINE_PROVIDER_ID` が揃わないと 404)
 
 ### 環境変数
 
@@ -41,6 +41,9 @@ LINE_LOGIN_CHANNEL_SECRET=your_channel_secret
 # LINE Messaging API チャネル（Push通知・Webhook）
 LINE_MESSAGING_CHANNEL_ACCESS_TOKEN=your_long_lived_token
 LINE_MESSAGING_CHANNEL_SECRET=your_channel_secret
+
+# LINE の提供者（プロバイダー）の ID（LINE ログインの項目・webhook の身元の発行元の範囲）
+LINE_PROVIDER_ID=your_provider_id
 
 # LIFF アプリID（LINE内ブラウザ用、任意）
 LIFF_ID=your_liff_id
@@ -58,6 +61,9 @@ LINE のアカウントでサインイン・サインアップする道(連携�
 - 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `LINE_TOKEN_ISSUER` = `https://access.line.me`・aud = チャネル ID・nonce・exp)
 - 身元: `issuer` = `lineIssuer()` = `https://access.line.me#provider=<提供者の ID>`(LINE の `sub` は提供者ごとに違うので範囲を字面に入れる、D97 D106)・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。既定の表示名 `LINEユーザー`(`defaultDisplayName`)。`received` = `{ name }`(画像は取らない)、`keys` = `[]`
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
+- webhook(出来事の通知、作り手の `messaging` を渡した時だけ。差す物は env `LINE_MESSAGING_CHANNEL_SECRET` を渡す): ログインのチャネルとは別の設定で、Messaging API チャネルの秘密と提供者の ID が揃えば受ける(`webhook.isConfigured`、通知だけ使う fork もログインのチャネル無しで受けられる)
+  - `verify`: `x-line-signature` を本文の HMAC-SHA256(base64)と照らす(`verifySignatureWith`)
+  - `decode`: 本文の `events` を 1 つずつ出来事に(`decodeWebhookBody`): `kind` = イベントの `type`(follow・unfollow・message・join …)・`eventId` = `webhookEventId`・`occurredAt` = `timestamp`・`subject` = `source.userId`(無ければ null: グループ・トークルームへの参加など)・`issuer` = `lineIssuer()`・`payload` = LINE のイベントそのまま
 - 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の関数 `lineIssuer()`(未設定は null)と純粋な `lineIssuerOf(提供者の ID)` は 02-4 の身元の埋め戻しも読む(項目と同じ字面)。ID トークンの iss は `LINE_TOKEN_ISSUER`
 
 ### DBマイグレーション
@@ -181,25 +187,22 @@ await broadcast([textMessage("キャンペーン開催中！")]);
 
 ### Webhook イベント処理
 
-イベントごとの処理は `<ドメイン>/plugs/userLineProfileWebhookHandlers/<名前>.ts` に置き、`pnpm generate extensions` する(上流の項目は 0)。route は署名検証・振り分け・応答だけを持つ。同じ `eventType` の項目は一覧の順に全部呼ばれ、1 つ失敗してもログに残して続行する(LINE へは 200)。
+受け口は auth の汎用の受け口 `POST /api/webhook/[provider]`(LINE は `/api/webhook/line`)。イベントごとの処理は auth の増設点 `connectionEvents` の項目 `<ドメイン>/plugs/connectionEvents/<名前>.ts` に置き、`pnpm generate extensions` する(書き方・取引・失敗の扱い: `src/domains/core/auth/README.md`「提供元の出来事」)。上流の項目は auth の `lineFriendStatus`(follow・unfollow → 通知の許可の友だちの状態)。
 
 ```ts
-// <ドメイン>/plugs/userLineProfileWebhookHandlers/follow.ts
-import type { LineWebhookEventHandler } from "@/domains/core/userLineProfile/types/webhook";
-import { replyMessage, textMessage } from "@/lib/line";
+// <ドメイン>/plugs/connectionEvents/lineFollowReply.ts
+import type { ConnectionEventHandler } from "@/domains/core/auth/types";
+import type { LineFollowEvent } from "@/lib/line";
 
-export const handler: LineWebhookEventHandler = {
-  eventType: "follow",
-  handle: async (event) => {
-    if (!event.replyToken) return;
-    await replyMessage(event.replyToken, [
-      textMessage("友だち追加ありがとうございます！\nアカウント連携はこちら → https://example.com/mypage"),
-    ]);
+export const item: ConnectionEventHandler = {
+  provider: "line",
+  kinds: ["follow"],
+  async handle(ctx, tx) {
+    const event = ctx.event.payload as LineFollowEvent;
+    // 返信など外への副作用は送り箱(enqueueOutbox(tx, …))に積む(取引が巻き戻ると後で流し直されるため、ここで直に送らない)
   },
 };
 ```
-
-メッセージのイベントは `event as LineMessageEvent` で絞る。
 
 ### Flex メッセージ（リッチなカード型通知）
 
@@ -256,7 +259,7 @@ LINE からのOAuthコールバック（直接呼び出さない）。
 
 #### POST /api/webhook/line
 
-LINE Platform からの Webhook 受信。`x-line-signature` ヘッダーで HMAC-SHA256 署名検証を行う。
+LINE Platform からの Webhook 受信(auth の汎用の受け口 `/api/webhook/[provider]` の line)。LINE の項目の webhook が `x-line-signature` の HMAC-SHA256 を確かめ、出来事に解く。受け取りの記録・処理の項目・後で流し直すのは auth。
 
 ### userLineProfileService
 
@@ -292,10 +295,10 @@ import {
   LineApiError,  // 送信の失敗（status・retryable・body）
   isRetryableLineStatus, // 状態が送り直してよい物か（429・5xx・応答なし）
 
-  // Webhook
-  parseWebhookRequest,
-  verifySignature,
-  filterEvents,
+  // Webhook(受け口は auth の /api/webhook/[provider]。LINE の項目の webhook が使う)
+  verifySignature,      // env の Messaging の秘密で照らす
+  verifySignatureWith,  // 秘密を渡して照らす
+  decodeWebhookBody,    // 本文 → 提供元の出来事(ConnectionEvent)の並び
 
   // Config
   getLineLoginConfig,
@@ -341,7 +344,7 @@ if (!verified.ok) { /* invalid_state で "/" へ。cookie は消す */ }
 - **id_token 署名検証(連携)**: LINE の Verify API（POST /oauth2/v2.1/verify）でサーバーサイド検証。自前デコードではなく LINE サーバーが署名・aud・iss・exp を検証する
 - **id_token 署名検証(ログインの項目)**: LINE の公開鍵(JWKS)で手元で検証する(`src/lib/oidcVerify`、鍵の一覧は URI ごとに覚える)。nonce を照らすため(Verify API は nonce を照らさず、認証時刻も返さない)
 - **CSRF 対策**: OAuth フロー開始時に nonce を httpOnly cookie に保存し、callback で state 内の nonce と照合（`issueOAuthState` / `verifyOAuthState`）。不一致時は `invalid_state` エラーでリダイレクト
-- **Webhook 署名検証**: HMAC-SHA256 で x-line-signature ヘッダーを検証
+- **Webhook 署名検証**: LINE の項目の webhook が HMAC-SHA256 で x-line-signature ヘッダーを検証(通らなければ受け口は 401、記録も処理もしない)
 
 - LINE Login チャネルと Messaging API チャネルは**同一プロバイダー配下**でリンクが必要（`bot_prompt` 機能の前提条件）
 - `line_user_id` は Messaging API の Push 送信に必要。友だち追加だけではサービスのアカウントと紐付かない

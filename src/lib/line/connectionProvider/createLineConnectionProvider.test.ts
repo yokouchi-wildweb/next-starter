@@ -192,3 +192,26 @@ test("設定: チャネルの ID・秘密・提供者の ID のどれかが無�
   assert.equal(methodOf({ secret: CHANNEL_SECRET }).isConfigured?.(), false);
   assert.equal(methodOf({ id: "", secret: CHANNEL_SECRET }).isConfigured?.(), false);
 });
+
+test("webhook: messaging を渡した時だけ。秘密と提供者の ID で受け(ログインのチャネルに依らない)、署名を確かめて出来事に解く", async () => {
+  const { createHmac } = await import("node:crypto");
+  const noLogin = { channelId: () => undefined, channelSecret: () => undefined, providerId: () => PROVIDER_ID };
+  assert.equal(createLineConnectionProvider({ channel: noLogin }).webhook, undefined);
+  let messagingSecret: string | undefined = "m-secret";
+  const item = createLineConnectionProvider({ channel: noLogin, messaging: { channelSecret: () => messagingSecret } });
+  assert.equal(item.isConfigured?.(), false);
+  assert.equal(item.webhook?.isConfigured?.(), true);
+  const body = JSON.stringify({
+    destination: "U0",
+    events: [{ type: "unfollow", timestamp: 1, source: { type: "user", userId: "U9" }, webhookEventId: "E9", mode: "active", deliveryContext: { isRedelivery: false } }],
+  });
+  const signed = new Headers({ "x-line-signature": createHmac("SHA256", "m-secret").update(body).digest("base64") });
+  assert.equal(item.webhook?.verify(body, signed), true);
+  assert.equal(item.webhook?.verify(body, new Headers()), false);
+  assert.equal(item.webhook?.verify(`${body} `, signed), false);
+  const [event] = item.webhook?.decode(body) ?? [];
+  assert.deepEqual([event?.issuer, event?.subject, event?.kind, event?.eventId], [lineIssuerOf(PROVIDER_ID), "U9", "unfollow", "E9"]);
+  messagingSecret = undefined;
+  assert.equal(item.webhook?.isConfigured?.(), false);
+  assert.equal(item.webhook?.verify(body, signed), false);
+});

@@ -65,3 +65,20 @@ test("証しの無い項目は用途 login を並べられない(ほかの用途
   assert.throws(() => wire(["a", item("https://a", { proof: null, uses: ["login", "notify"] })]), /証し/);
   assert.equal(wire(["a", item("https://a", { proof: null, uses: ["notify"] })]).find("a")?.name, "a");
 });
+
+test("findWebhook・listWebhooks: webhook の在る項目だけ、webhook の設定で出し入れ、ログインの設定には依らない", () => {
+  let webhookReady = true;
+  const webhook = { isConfigured: () => webhookReady, verify: () => true, decode: () => [] };
+  const registry = wire(
+    ["a", item("https://a", { webhook, isConfigured: () => false })],
+    ["b", item("https://b")],
+  );
+  assert.equal(registry.find("a"), null, "ログインの設定が無い項目は find に出ない");
+  assert.equal(registry.findWebhook("a")?.name, "a", "webhook の設定が揃えば受けられる");
+  assert.equal(registry.findWebhook("b"), null, "webhook の無い項目は null");
+  assert.equal(registry.findWebhook("zzz"), null);
+  assert.deepEqual(registry.listWebhooks().map((p) => p.name), ["a"]);
+  webhookReady = false;
+  assert.equal(registry.findWebhook("a"), null);
+  assert.deepEqual(registry.listWebhooks(), []);
+});

@@ -9,3 +9,4 @@ export type {
 } from "./identityLifecycle";
 export type { ExternalIdOwner } from "./externalIdOwner";
 export type { ConnectionUseContext, ConnectionUseItem, ConnectionUseRemovedReason } from "./connectionUse";
+export type { ConnectionEventContext, ConnectionEventHandler, ConnectionEventIdentity } from "./connectionEvent";

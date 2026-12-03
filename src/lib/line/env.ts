@@ -29,6 +29,11 @@ export function getLineMessagingConfig() {
   };
 }
 
+/** Messaging API チャネルの秘密(webhook の署名に使う)。未設定なら undefined(投げない: 提供元の項目の webhook.isConfigured が読む) */
+export function getLineMessagingChannelSecret(): string | undefined {
+  return process.env.LINE_MESSAGING_CHANNEL_SECRET || undefined;
+}
+
 /** LIFF ID（クライアント側で使用、任意。未設定時は undefined を返す） */
 export function getLiffId(): string | undefined {
   return process.env.LIFF_ID || undefined;

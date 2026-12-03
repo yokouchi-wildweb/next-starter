@@ -5,6 +5,8 @@
 // - 証し(proof): oidc = ID トークンの検証 / oauth2 = サーバーでのコードの交換 + PKCE + state + 利用者の API で subject / null = 証しが無い
 // - 証しの無い項目は用途 login を並べられない(結び目 ./registry.ts が読み込みで止める)
 // - 用途(uses)ごとの要求(範囲・提供元の値)は buildRequest。鍵の枠・鍵の取り消し・アプリ内ブラウザで使えるか(D64 (2))も項目が宣言する
+// - 提供元の出来事(webhook、D54 (6)): 署名を確かめ、本文を出来事の並び(issuer・subject・出来事の id と種類・時刻・中身)に解く。
+//   受け取りの記録と処理の項目へ渡すのはドメイン認証(受け口 /api/webhook/[provider])。webhook はログインのチャネルと別の設定でよい(webhook.isConfigured)
 
 /** 用途 login の名前(証しの無い項目は並べられない) */
 export const LOGIN_USE = "login";
@@ -67,6 +69,32 @@ export type ConnectionIdentity = {
   keys: readonly ConnectionKey[];
 };
 
+/** webhook を解いた出来事 1 つ。(提供元の名前, eventId) が受け取りの記録の一意の鍵 */
+export type ConnectionEvent = {
+  /** 身元の発行者の字面(項目の issuer と同じ) */
+  issuer: string;
+  /** 出来事の主の外部アカウントの番号。主の無い出来事(LINE のグループへの参加など)は null */
+  subject: string | null;
+  /** 提供元が付けた出来事の id(再送でも同じ) */
+  eventId: string;
+  /** 出来事の種類(提供元の語のまま: LINE の follow・unfollow・message・join …) */
+  kind: string;
+  /** 提供元で起きた時刻 */
+  occurredAt: Date;
+  /** 提供元の出来事の中身(提供元の形のまま。処理の項目が読む) */
+  payload: unknown;
+};
+
+/** 提供元の webhook(出来事の通知)を受ける部分 */
+export type ConnectionWebhook = {
+  /** 署名の秘密などが揃っているか(ログインのチャネルとは別。省略 = いつも true)。false なら受け口は 404 */
+  isConfigured?: () => boolean;
+  /** 生の本文と見出しで署名を確かめる(通らなければ false。例外を出さない) */
+  verify(rawBody: string, headers: Headers): boolean;
+  /** 署名の通った本文を出来事の並びに解く(解けない本文は投げる) */
+  decode(rawBody: string): ConnectionEvent[];
+};
+
 /** 増設点 connectionProviders の項目(export const provider) */
 export type ConnectionProviderItem = {
   /** 身元の発行者の字面(D4: ID トークンの iss / 証しが oauth2 の提供元は項目が宣言する変わらない字面)。項目どうしで重ならない。ログインと 02-4 の埋め戻しが同じ値を読む */
@@ -96,6 +124,8 @@ export type ConnectionProviderItem = {
   };
   /** 戻った認可コードを交換して身元を確かめる。通らなければ AuthCredentialRejectedError */
   verify(input: ConnectionVerifyInput): Promise<ConnectionIdentity>;
+  /** 出来事の通知を受ける部分(webhook の無い提供元は省く) */
+  webhook?: ConnectionWebhook;
 };
 
 /** 読み手が返す項目(名前 = 項目のファイル名) */

@@ -74,6 +74,17 @@ export const extensionPoints = {
     side: "server",
     key: "name",
   },
+  // 提供元の出来事(auth.connectionEvents、D54 (6) D55 D61 (4)): <ドメイン>/plugs/connectionEvents/<名前>.ts の export const item(0 個以上)。
+  // 受け口 /api/webhook/[provider] が署名を確かめ受け取りを記録した出来事を、提供元 × 種類が合う項目へ並びの順に渡す(1 つの出来事 = 1 つの取引、
+  // 外への副作用は送り箱だけ)。上流: auth の lineFriendStatus(LINE の友だちの状態 → 通知の許可の provider_state)。
+  // 使う時に門番で閉じたドメインの項目を外す。読み手 services/server/connections/events/
+  connectionEvents: {
+    change: "add",
+    plugs: true,
+    export: "item",
+    type: { from: "@/domains/core/auth/types", name: "ConnectionEventHandler" },
+    side: "server",
+  },
 };
 
 // 常設(どの機能の規則にも載らず常に開く、明示の宣言 D22・D53)。規則の domains に載せると地区の地図の生成で止まる

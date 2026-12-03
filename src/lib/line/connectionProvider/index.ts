@@ -11,4 +11,5 @@ export {
   type LineBotPrompt,
   type LineLoginChannel,
   type LineLoginEndpoints,
+  type LineMessagingChannel,
 } from "./createLineConnectionProvider";

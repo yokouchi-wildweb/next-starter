@@ -43,3 +43,20 @@ test("不正な base64(同じ長さで base64 にない文字を含む)は false
   assert.equal(verifySignature(BODY, `${valid.slice(0, -2)}!!`), false);
   assert.equal(verifySignature(BODY, "!".repeat(valid.length)), false);
 });
+
+test("decodeWebhookBody: kind・eventId・時刻・subject(主の無い出来事は null)・中身そのまま", async () => {
+  const { decodeWebhookBody } = await import("./webhook");
+  const follow = { type: "follow", timestamp: 1700000000000, source: { type: "user", userId: "U1" }, webhookEventId: "E1", mode: "active", deliveryContext: { isRedelivery: false } };
+  const join = { type: "join", timestamp: 1700000001000, source: { type: "group", groupId: "G1" }, webhookEventId: "E2", mode: "active", deliveryContext: { isRedelivery: false } };
+  const events = decodeWebhookBody(JSON.stringify({ destination: "U0", events: [follow, join] }), "https://access.line.me#provider=P");
+  assert.deepEqual(
+    events.map((e) => [e.issuer, e.subject, e.eventId, e.kind, e.occurredAt.getTime()]),
+    [
+      ["https://access.line.me#provider=P", "U1", "E1", "follow", 1700000000000],
+      ["https://access.line.me#provider=P", null, "E2", "join", 1700000001000],
+    ],
+  );
+  assert.deepEqual(events[0]?.payload, follow);
+  assert.throws(() => decodeWebhookBody(JSON.stringify({ events: [{ ...follow, webhookEventId: "" }] }), "i"));
+  assert.throws(() => decodeWebhookBody("{}", "i"));
+});
