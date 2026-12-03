@@ -83,8 +83,8 @@ export type MessagingConfig = {
    */
   kindLabels: Record<MessageKind, { label: string; adminLabel?: string }>;
   /**
-   * 宣伝のメールの同意(D229〜D231)。宣伝のメールを送るかは門 messagingPromotionEmail(既定 閉)、この値は文言と保存の長さだけ
-   * - label: 登録の欄と公開の部品のチェックの文言(既定『キャンペーン情報を受け取る』)。記録の文言の版は描いた文言の sha256 で自動に作る
+   * 宣伝のメールの同意(D229・D230・D232〜D234)。宣伝のメールを送るかは門 messagingPromotionEmail(既定 閉)、この値は文言と保存の長さだけ
+   * - label: 登録の欄と公開の部品のチェックの文言(既定『キャンペーン情報を受け取る』)。同意の履歴には画面に出したラベルの文そのものを残す(版や写しは作らない、D234)
    * - retainDaysAfterClose: 退会・削除の後に同意の履歴を残す日数(既定 1095 = 3 年)。過ぎたら期限削除の項目(pii)が消す。fork は縮められる
    */
   promotionConsent: { label: string; retainDaysAfterClose: number };

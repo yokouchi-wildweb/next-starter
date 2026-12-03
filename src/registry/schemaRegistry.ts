@@ -35,7 +35,6 @@ export * from "@/domains/core/messaging/entities/messageOverride/drizzle";
 export * from "@/domains/core/messaging/entities/messagePreference/drizzle";
 export * from "@/domains/core/messaging/entities/messagePromotionConsent/drizzle";
 export * from "@/domains/core/messaging/entities/messagePromotionConsentEvent/drizzle";
-export * from "@/domains/core/messaging/entities/messagePromotionConsentText/drizzle";
 export * from "@/domains/core/messaging/entities/messageSubscriberCursor/drizzle";
 export * from "@/domains/core/messaging/entities/messageSubscriberFailure/drizzle";
 export * from "@/domains/core/messaging/entities/messageSuppression/drizzle";

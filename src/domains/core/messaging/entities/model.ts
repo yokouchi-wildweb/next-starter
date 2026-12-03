@@ -15,7 +15,6 @@ export * from "./messageOverride/model";
 export * from "./messagePreference/model";
 export * from "./messagePromotionConsent/model";
 export * from "./messagePromotionConsentEvent/model";
-export * from "./messagePromotionConsentText/model";
 export * from "./messageSubscriberCursor/model";
 export * from "./messageSubscriberFailure/model";
 export * from "./messageSuppression/model";

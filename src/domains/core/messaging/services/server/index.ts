@@ -27,7 +27,6 @@ export {
   promotionConsentViewOf,
   promotionConsentGrantedUserIds,
   promotionConsentStateOf,
-  promotionConsentTextVersion,
   reopenPromotionConsentOfUser,
   withdrawPromotionConsent,
 } from "./promotionConsent";

@@ -225,7 +225,7 @@ export const category: MessageCategory = { key: "itemSoldInApp", label: "出品�
 - 全員・ロール宛てのお知らせは共有の 1 行で配達の行が無く、届かなかった人を数えられない。email を含むカテゴリーなら、届かなかった人は `GET /api/admin/messaging/send-results/[dispatchId]`(送信チャンネルごとの数と `failed` / `bounced` / `suppressed` の人と理由)か、`unknown` も見るなら `GET /api/admin/messaging/dispatches/[id]/deliveries?status=…` の `reason`・`errorCode` で見る
 - 間引き `untilRead` が見るのは受け取り箱の既読だけ(会話の既読とは別)。既読にする口は `POST /api/me/messaging/inbox/[id]/read` か messagingService の既読
 - 宣伝のメールの同意（特定電子メール法の事前の同意と記録、D229〜D233）: 宣伝（種別 promotion）のメールの経路（送信チャンネルの性質 `promotionConsent`、上流はメール）だけを門 `messagingPromotionEmail` と同意で絞る。お知らせなどほかの経路の宣伝は今どおり。好み・配信停止の行とは別物
-  - 表: 状態 `message_promotion_consents`（1 人 1 行 granted / withdrawn、行なし = まだ無い）・履歴 `message_promotion_consent_events`（足すだけ: 日時・画面の鍵 surface・入口 source・文言の版・その時の宛先）・文言の写し `message_promotion_consent_texts`（版 = 描いた文言の sha256）。サーバーは `services/server/promotionConsent/`
+  - 表: 状態 `message_promotion_consents`（1 人 1 行 granted / withdrawn、行なし = まだ無い）・履歴 `message_promotion_consent_events`（足すだけ: 日時・画面の鍵 surface・入口 source・画面に出したラベルの文そのもの label・その時の宛先。文言の版や写しは作らない、D234）。サーバーは `services/server/promotionConsent/`
   - 送る時: 門が閉 → 宣伝のメールの配達は `promotion_closed`、同意なし → `promotion_consent` で止まる（required の連絡でも越えない。止めた配達は門を開け直しても送らない）。管理の送る画面は閉の間 宣伝にメールを選べず、人数の見込みに同意した人の数が並ぶ
   - 取る: 登録の欄（auth の登録の点）と、後から取る公開の部品 `PromotionConsentCheckbox` と hook `usePromotionConsent`（本人の口 `/api/me/messaging/promotion-consent`）。上流の画面・枠・設定の画面には置かない。文言は設定の値 `promotionConsent.label`（既定「キャンペーン情報を受け取る」）
   - 止める: 宣伝のメールの配信停止（ヘッダの 1 押し・確認のページ）= 同意の取り下げ（取り下げの口はほかに無い）

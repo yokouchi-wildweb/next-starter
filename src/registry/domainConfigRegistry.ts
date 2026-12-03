@@ -39,7 +39,6 @@ import messageOverrideConfig from "@/domains/core/messaging/entities/messageOver
 import messagePreferenceConfig from "@/domains/core/messaging/entities/messagePreference/entity.json";
 import messagePromotionConsentConfig from "@/domains/core/messaging/entities/messagePromotionConsent/entity.json";
 import messagePromotionConsentEventConfig from "@/domains/core/messaging/entities/messagePromotionConsentEvent/entity.json";
-import messagePromotionConsentTextConfig from "@/domains/core/messaging/entities/messagePromotionConsentText/entity.json";
 import messageSubscriberCursorConfig from "@/domains/core/messaging/entities/messageSubscriberCursor/entity.json";
 import messageSubscriberFailureConfig from "@/domains/core/messaging/entities/messageSubscriberFailure/entity.json";
 import messageSuppressionConfig from "@/domains/core/messaging/entities/messageSuppression/entity.json";
@@ -116,7 +115,6 @@ export const domainConfigMap = {
   message_preference: { ...messagePreferenceConfig, singular: "message_preference", label: "messagePreference", fields: [] },
   message_promotion_consent: { ...messagePromotionConsentConfig, singular: "message_promotion_consent", label: "messagePromotionConsent", fields: [] },
   message_promotion_consent_event: { ...messagePromotionConsentEventConfig, singular: "message_promotion_consent_event", label: "messagePromotionConsentEvent", fields: [] },
-  message_promotion_consent_text: { ...messagePromotionConsentTextConfig, singular: "message_promotion_consent_text", label: "messagePromotionConsentText", fields: [] },
   message_subscriber_cursor: { ...messageSubscriberCursorConfig, singular: "message_subscriber_cursor", label: "messageSubscriberCursor", fields: [] },
   message_subscriber_failure: { ...messageSubscriberFailureConfig, singular: "message_subscriber_failure", label: "messageSubscriberFailure", fields: [] },
   message_suppression: { ...messageSuppressionConfig, singular: "message_suppression", label: "messageSuppression", fields: [] },
@@ -195,7 +193,6 @@ export const coreRegistrations: readonly string[] = [
   "messagePreference",
   "messagePromotionConsent",
   "messagePromotionConsentEvent",
-  "messagePromotionConsentText",
   "messageSubscriberCursor",
   "messageSubscriberFailure",
   "messageSuppression",

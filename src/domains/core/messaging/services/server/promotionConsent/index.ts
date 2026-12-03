@@ -39,14 +39,14 @@ export async function promotionConsentViewOf(userId: string): Promise<PromotionC
 }
 
 /**
- * 公開の部品・hook から本人が同意する(source component)。文言は client から受けず設定の値(GET で見せた文)、版は自動。
+ * 公開の部品・hook から本人が同意する(source component)。文言は client から受けず設定の値(GET で見せた文)を履歴の label にそのまま残す(D234)。
  * @throws DomainError(400) 画面の鍵の誤り / (404) 門 messagingPromotionEmail が閉
  */
 export async function grantPromotionConsentFromComponent(userId: string, rawSurface: unknown): Promise<PromotionConsentView> {
   if (typeof rawSurface !== "string" || !SURFACE_PATTERN.test(rawSurface)) {
     throw new DomainError("画面の鍵(surface)が正しくありません", { status: 400 });
   }
-  const result = await service.grant({ userId, surface: rawSurface, source: "component", text: messagingConfig.promotionConsent.label });
+  const result = await service.grant({ userId, surface: rawSurface, source: "component", label: messagingConfig.promotionConsent.label });
   if (!result.recorded && result.reason === "closed") throw new DomainError("見つかりません", { status: 404 });
   return promotionConsentViewOf(userId);
 }
@@ -56,7 +56,7 @@ export const closePromotionConsentOfUser = service.closeAccount;
 /** 再登録の節目(userLifecycle の項目が呼ぶ) */
 export const reopenPromotionConsentOfUser = service.reopenAccount;
 
-export { createPromotionConsentService, promotionConsentTextVersion } from "./consentService";
+export { createPromotionConsentService } from "./consentService";
 export type {
   GrantPromotionConsentInput,
   PromotionConsentResult,

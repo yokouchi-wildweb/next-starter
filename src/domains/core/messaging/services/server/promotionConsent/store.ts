@@ -11,7 +11,6 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import {
   MessagePromotionConsentEventTable,
   MessagePromotionConsentTable,
-  MessagePromotionConsentTextTable,
 } from "../../../entities/drizzle";
 import type { PromotionConsentStore } from "./types";
 
@@ -20,7 +19,6 @@ export type PromotionConsentStoreExecutor = typeof db | TransactionClient;
 
 const C = MessagePromotionConsentTable;
 const E = MessagePromotionConsentEventTable;
-const T = MessagePromotionConsentTextTable;
 
 export function createDrizzlePromotionConsentStore(executor: PromotionConsentStoreExecutor): PromotionConsentStore {
   return {
@@ -43,10 +41,6 @@ export function createDrizzlePromotionConsentStore(executor: PromotionConsentSto
       return row?.email ?? null;
     },
 
-    async insertText(textVersion, text) {
-      await executor.insert(T).values({ text_version: textVersion, text }).onConflictDoNothing({ target: T.text_version });
-    },
-
     async insertEvent(event) {
       const [row] = await executor
         .insert(E)
@@ -56,7 +50,7 @@ export function createDrizzlePromotionConsentStore(executor: PromotionConsentSto
           occurred_at: event.occurredAt,
           surface: event.surface,
           source: event.source,
-          text_version: event.textVersion,
+          label: event.label,
           address: event.address,
           source_dispatch_id: event.sourceDispatchId,
         })

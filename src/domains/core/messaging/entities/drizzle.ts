@@ -15,7 +15,6 @@ export * from "./messageOverride/drizzle";
 export * from "./messagePreference/drizzle";
 export * from "./messagePromotionConsent/drizzle";
 export * from "./messagePromotionConsentEvent/drizzle";
-export * from "./messagePromotionConsentText/drizzle";
 export * from "./messageSubscriberCursor/drizzle";
 export * from "./messageSubscriberFailure/drizzle";
 export * from "./messageSuppression/drizzle";

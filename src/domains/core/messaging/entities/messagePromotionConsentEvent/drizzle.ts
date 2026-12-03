@@ -27,8 +27,8 @@ export const MessagePromotionConsentEventTable = pgTable(
     source: text("source")
       .$type<(typeof MESSAGE_PROMOTION_CONSENT_SOURCES)[number]>()
       .notNull(),
-    /** 見せた文言の版(message_promotion_consent_texts の鍵)。取り下げは null。FK なし: 写しの消し方に縛られない */
-    text_version: text("text_version"),
+    /** 画面に出したラベルの文そのもの(D234: 版や写しは作らない)。取り下げは null */
+    label: text("label"),
     /** その時の宛先のメール(記録の義務: 宛先が分かること) */
     address: text("address"),
     /** 取り下げを結ぶ送信(配信停止のリンクだけ)。FK なし: 送信は保持の掃除で消える */

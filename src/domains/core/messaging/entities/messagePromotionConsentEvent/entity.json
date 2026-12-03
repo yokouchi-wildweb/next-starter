@@ -44,7 +44,7 @@
       }
     },
     {
-      "name": "text_version",
+      "name": "label",
       "column": {
         "type": "text"
       }

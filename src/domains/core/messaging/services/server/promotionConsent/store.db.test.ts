@@ -1,10 +1,9 @@
 // src/domains/core/messaging/services/server/promotionConsent/store.db.test.ts
 // 宣伝のメールの同意の store と service の実 DB テスト。各試しが自分の取引の中で利用者を作り、最後に戻す(開発 DB に行を残さない)。
 // service は取引の上の store で組み、門は開に差し替える。
-// DATABASE_URL が無ければ skip。表が無ければ失敗する(先に pnpm db:push: message_promotion_consents・message_promotion_consent_events・
-// message_promotion_consent_texts)。
-// - grant → withdraw: 履歴 2 行(その時の宛先・文言の版・送信)、状態 withdrawn、写し 1 行、grantedUserIds は granted の人だけ
-// - 同じ文言の grant を 2 人で: 写しは 1 行(版の主キーで何もしない)、状態は 1 人 1 行(再 grant は状態を置き換える)
+// DATABASE_URL が無ければ skip。表が無ければ失敗する(先に pnpm db:push: message_promotion_consents・message_promotion_consent_events)。
+// - grant → withdraw: 履歴 2 行(その時の宛先・ラベルの文そのもの・送信)、状態 withdrawn、grantedUserIds は granted の人だけ
+// - grant を 2 人で: 状態は 1 人 1 行(再 grant は状態を置き換える)
 // 実行: pnpm test --db src/domains/core/messaging/services/server/promotionConsent/store.db.test.ts
 
 import { after, describe, test } from "node:test";
@@ -72,11 +71,11 @@ describe("宣伝のメールの同意の store(実 DB、戻す)", { skip }, () =
     await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();
   });
 
-  test("grant → withdraw: 履歴 2 行・状態 withdrawn・写し 1 行", async () => {
+  test("grant → withdraw: 履歴 2 行(ラベルの文)・状態 withdrawn", async () => {
     await withConsent(async ({ tx, a, b, stamp, service, E }) => {
       const { asc, eq } = await import("drizzle-orm");
       const text = `${stamp} キャンペーン情報を受け取る`;
-      const granted = await service.grant({ userId: a, surface: "signup", source: "signup", text });
+      const granted = await service.grant({ userId: a, surface: "signup", source: "signup", label: text });
       assert.equal(granted.recorded, true);
       assert.equal(await service.stateOf(a), "granted");
       assert.deepEqual([...(await service.grantedUserIds([a, b]))], [a]);
@@ -93,10 +92,10 @@ describe("宣伝のメールの同意の store(実 DB、戻す)", { skip }, () =
         .where(eq(E.MessagePromotionConsentEventTable.user_id, a))
         .orderBy(asc(E.MessagePromotionConsentEventTable.occurred_at), asc(E.MessagePromotionConsentEventTable.action));
       assert.deepEqual(
-        events.map((row) => [row.action, row.source, row.address, row.source_dispatch_id, row.retain_until]),
+        events.map((row) => [row.action, row.source, row.label, row.address, row.source_dispatch_id, row.retain_until]),
         [
-          ["grant", "signup", `${stamp}-0@example.com`, null, null],
-          ["withdraw", "one_click", `${stamp}-0@example.com`, dispatchId, null],
+          ["grant", "signup", text, `${stamp}-0@example.com`, null, null],
+          ["withdraw", "one_click", null, `${stamp}-0@example.com`, dispatchId, null],
         ],
       );
       const [state] = await tx
@@ -104,29 +103,18 @@ describe("宣伝のメールの同意の store(実 DB、戻す)", { skip }, () =
         .from(E.MessagePromotionConsentTable)
         .where(eq(E.MessagePromotionConsentTable.user_id, a));
       assert.equal(state.last_event_id, events[1].id);
-      const texts = await tx
-        .select()
-        .from(E.MessagePromotionConsentTextTable)
-        .where(eq(E.MessagePromotionConsentTextTable.text_version, events[0].text_version!));
-      assert.deepEqual(texts.map((row) => row.text), [text]);
     });
   });
 
-  test("同じ文言の grant を 2 人で: 写しは 1 行、状態は 1 人 1 行(再 grant は置き換え)", async () => {
+  test("grant を 2 人で: 状態は 1 人 1 行(再 grant は置き換え)", async () => {
     await withConsent(async ({ tx, a, b, stamp, service, E }) => {
-      const { eq, inArray } = await import("drizzle-orm");
+      const { inArray } = await import("drizzle-orm");
       const text = `${stamp} 同じ文言`;
-      await service.grant({ userId: a, surface: "signup", source: "signup", text });
-      await service.grant({ userId: b, surface: "signup", source: "signup", text });
+      await service.grant({ userId: a, surface: "signup", source: "signup", label: text });
+      await service.grant({ userId: b, surface: "signup", source: "signup", label: text });
       await service.withdraw({ userId: a, surface: "unsubscribe", source: "unsubscribe_page" });
-      await service.grant({ userId: a, surface: "settings", source: "component", text });
+      await service.grant({ userId: a, surface: "settings", source: "component", label: text });
 
-      const { promotionConsentTextVersion } = await import("./consentService");
-      const texts = await tx
-        .select()
-        .from(E.MessagePromotionConsentTextTable)
-        .where(eq(E.MessagePromotionConsentTextTable.text_version, promotionConsentTextVersion(text)));
-      assert.equal(texts.length, 1);
       const states = await tx
         .select({ userId: E.MessagePromotionConsentTable.user_id, state: E.MessagePromotionConsentTable.state })
         .from(E.MessagePromotionConsentTable)

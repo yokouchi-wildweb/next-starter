@@ -15,7 +15,8 @@ export type PromotionConsentEventAdd = {
   occurredAt: Date;
   surface: string;
   source: MessagePromotionConsentSource;
-  textVersion: string | null;
+  /** 画面に出したラベルの文そのもの(取り下げは null) */
+  label: string | null;
   address: string | null;
   sourceDispatchId: string | null;
 };
@@ -27,8 +28,6 @@ export interface PromotionConsentStore {
   findGranted(userIds: readonly string[]): Promise<string[]>;
   /** その時の宛先(users.email)。利用者がいなければ null */
   findAddress(userId: string): Promise<string | null>;
-  /** 文言の写し(同じ版は何もしない) */
-  insertText(textVersion: string, text: string): Promise<void>;
   /** 履歴に 1 行足し、その id を返す(中身の書き換え・削除の口は持たない。変えるのは残す日 retain_until だけ) */
   insertEvent(event: PromotionConsentEventAdd): Promise<string>;
   /** 状態を 1 人 1 行で書く(無ければ作り、あれば置き換える) */
