@@ -2,7 +2,7 @@
 //
 // パスワードを持つ人(auth.reset、D78 D89 D101): 本登録済みの利用者のうち、パスワードの資格を持つ人。持ち方は 2 つ(setAccountPassword と同じ振り分け):
 // - local: 自前の身元(発行元 "local")とパスワードの資格(auth_password_credentials)
-// - provider: 選んだ口 auth の実装(Firebase など)のメールとパスワードのアカウント(emailAccountOf: 外部の提供元がつながっていないアカウント)
+// - provider: 選んだ口 auth の実装(Firebase など)のメールとパスワードのアカウント(passwordAccountOf: パスワードを持つアカウント = AuthAccount.hasPassword。外部の提供元がつながっていても足したパスワードは数える)
 // 外部ログインだけの人・手段の無い人・退会者は持たない(null)= 『このメールアドレスのアカウントはありません』(D79 D82)。
 // 読み手: パスワードの再設定(./reset.ts)・ログインの失敗の理由(POST /api/auth/password/account-status)・重複の確かめの手段(../duplicates)。
 // provider の確かめは提供元を読む(取引の外で呼ぶ。自前の資格があれば読まない)。依存は createPasswordHolders に渡す(本物の束は ./index.ts)
@@ -29,7 +29,7 @@ export type PasswordHolderDeps = {
   /** 自前の身元とパスワードの資格(資格の無い身元は credential null) */
   localCredentialOf: (userId: string, tx?: DbTransaction) => Promise<{ identity: HolderIdentity; credential: unknown | null } | null>;
   /** 選んだ実装のメールとパスワードのアカウント(提供元を読む) */
-  emailAccountOf: (userId: string) => Promise<HolderIdentity | null>;
+  passwordAccountOf: (userId: string) => Promise<HolderIdentity | null>;
 };
 
 export function createPasswordHolders(deps: PasswordHolderDeps) {
@@ -39,7 +39,7 @@ export function createPasswordHolders(deps: PasswordHolderDeps) {
     if (local?.credential) {
       return { userId, kind: "local", identity: { issuer: local.identity.issuer, subject: local.identity.subject } };
     }
-    const account = await deps.emailAccountOf(userId);
+    const account = await deps.passwordAccountOf(userId);
     return account ? { userId, kind: "provider", identity: { issuer: account.issuer, subject: account.subject } } : null;
   }
 

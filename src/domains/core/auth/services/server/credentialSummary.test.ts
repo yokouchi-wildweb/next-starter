@@ -11,14 +11,14 @@ import assert from "node:assert/strict";
 const state = {
   user: null as Record<string, unknown> | null,
   local: null as unknown,
-  emailAccount: null as { issuer: string; subject: string } | null,
+  passwordAccount: null as { issuer: string; subject: string } | null,
   grants: [] as Array<{ use: string; issuer: string; subject: string }>,
 };
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: { userService: { get: async () => state.user } },
 });
 mock.module("./identity/identityReads", { namedExports: { localCredentialOf: async () => state.local } });
-mock.module("./identity/emailAccount", { namedExports: { emailAccountOf: async () => state.emailAccount } });
+mock.module("./identity/passwordAccount", { namedExports: { passwordAccountOf: async () => state.passwordAccount } });
 mock.module("./connections/store", { namedExports: { LOGIN_USE: "login", listGrantsOfUser: async () => state.grants } });
 
 let m: typeof import("./credentialSummary");
@@ -26,10 +26,10 @@ before(async () => {
   m = await import("./credentialSummary");
 });
 
-const facts = { isDemo: false, localPassword: false, emailAccount: false, otherLogin: false };
+const facts = { isDemo: false, localPassword: false, passwordAccount: false, otherLogin: false };
 
 test("事実からの要約", () => {
-  assert.deepEqual(m.summarizeCredentials({ ...facts, emailAccount: true }), { hasPassword: true, methods: ["pwd", "link"], selfPasswordChange: true });
+  assert.deepEqual(m.summarizeCredentials({ ...facts, passwordAccount: true }), { hasPassword: true, methods: ["pwd", "link"], selfPasswordChange: true });
   assert.deepEqual(m.summarizeCredentials({ ...facts, localPassword: true }), { hasPassword: true, methods: ["pwd"], selfPasswordChange: false });
   assert.deepEqual(m.summarizeCredentials(facts), { hasPassword: false, methods: [], selfPasswordChange: false });
   assert.deepEqual(m.summarizeCredentials({ ...facts, isDemo: true }).methods, ["token"]);
@@ -42,14 +42,14 @@ test("getCredentialSummary: 居なければ null、ハッシュは返さない�
   assert.equal(await m.getCredentialSummary("u1"), null);
   state.user = { id: "u1", isDemo: false };
   state.local = { identity: { id: "i1" }, credential: { hash: "salt:hash" } };
-  state.emailAccount = null;
+  state.passwordAccount = null;
   state.grants = [{ use: "login", issuer: "local", subject: "s" }];
   const summary = await m.getCredentialSummary("u1");
   assert.deepEqual(Object.keys(summary ?? {}).sort(), ["hasPassword", "loginIssuers", "methods", "selfPasswordChange"]);
   assert.deepEqual(summary?.methods, ["pwd"]);
   assert.deepEqual(summary?.loginIssuers, ["local"]);
   state.local = null;
-  state.emailAccount = { issuer: "https://securetoken.google.com/p", subject: "f1" };
+  state.passwordAccount = { issuer: "https://securetoken.google.com/p", subject: "f1" };
   state.grants = [
     { use: "login", issuer: "https://securetoken.google.com/p", subject: "f1" },
     { use: "notify", issuer: "https://access.line.me#provider=1", subject: "U1" },

@@ -4,7 +4,7 @@
 // 画面は資格の置き場で分けずにこれを読む(useCredentialSummary / useAdminCredentialSummary、GET /api/me/credentials・
 // GET /api/admin/user/[userId]/credentials)。身元と資格の表から読む(02-6、users の古い列 provider_type・local_password は読まない):
 // - 自前の身元にハッシュのある資格 → pwd(本人の変更は無い)
-// - 選んだ実装のメールとパスワードのアカウント(./identity/emailAccount.ts)→ pwd・link、本人が変えられる
+// - 選んだ実装のメールとパスワードのアカウント(./identity/passwordAccount.ts)→ pwd・link、本人が変えられる
 // - ほかの身元の login の許可(外部の提供元・Firebase の外部ログインのアカウント)→ oauth
 // - デモの利用者(身元を持たない、サーバーの発行するトークン)→ token
 // - loginIssuers = login の許可のある身元の発行元(重なりなし・字面の順)。管理画面の認証の方法の表示に使う
@@ -14,7 +14,7 @@ import { userService } from "@/domains/core/user/services/server/userService";
 import { LOCAL_AUTH_ISSUER, type AuthMethod } from "@/lib/authBackend/server";
 
 import { LOGIN_USE, listGrantsOfUser } from "./connections/store";
-import { emailAccountOf } from "./identity/emailAccount";
+import { passwordAccountOf } from "./identity/passwordAccount";
 import { localCredentialOf } from "./identity/identityReads";
 
 export type CredentialSummary = {
@@ -34,35 +34,35 @@ export function summarizeCredentials(facts: {
   /** 自前の資格にハッシュがある */
   localPassword: boolean;
   /** 選んだ実装のメールとパスワードのアカウントがある */
-  emailAccount: boolean;
+  passwordAccount: boolean;
   /** 自前・メールとパスワードのアカウント以外の身元に login の許可がある */
   otherLogin: boolean;
 }): Omit<CredentialSummary, "loginIssuers"> {
   const methods: AuthMethod[] = [];
-  if (facts.localPassword || facts.emailAccount) methods.push("pwd");
-  if (facts.emailAccount) methods.push("link");
+  if (facts.localPassword || facts.passwordAccount) methods.push("pwd");
+  if (facts.passwordAccount) methods.push("link");
   if (facts.otherLogin) methods.push("oauth");
   if (facts.isDemo) methods.push("token");
-  return { hasPassword: facts.localPassword || facts.emailAccount, methods, selfPasswordChange: facts.emailAccount };
+  return { hasPassword: facts.localPassword || facts.passwordAccount, methods, selfPasswordChange: facts.passwordAccount };
 }
 
 /** 利用者の資格の要約。居なければ null */
 export async function getCredentialSummary(userId: string): Promise<CredentialSummary | null> {
   const user = await userService.get(userId);
   if (!user) return null;
-  const [local, emailAccount, grants] = await Promise.all([localCredentialOf(userId), emailAccountOf(userId), listGrantsOfUser(userId)]);
+  const [local, passwordAccount, grants] = await Promise.all([localCredentialOf(userId), passwordAccountOf(userId), listGrantsOfUser(userId)]);
   const otherLogin = grants.some(
     (grant) =>
       grant.use === LOGIN_USE &&
       grant.issuer !== LOCAL_AUTH_ISSUER &&
-      !(emailAccount && grant.issuer === emailAccount.issuer && grant.subject === emailAccount.subject),
+      !(passwordAccount && grant.issuer === passwordAccount.issuer && grant.subject === passwordAccount.subject),
   );
   const loginIssuers = [...new Set(grants.filter((grant) => grant.use === LOGIN_USE).map((grant) => grant.issuer))].sort();
   return {
     ...summarizeCredentials({
       isDemo: user.isDemo === true,
       localPassword: Boolean(local?.credential?.hash),
-      emailAccount: emailAccount !== null,
+      passwordAccount: passwordAccount !== null,
       otherLogin,
     }),
     loginIssuers,

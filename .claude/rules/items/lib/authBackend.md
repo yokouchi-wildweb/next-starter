@@ -23,6 +23,7 @@ using:
 - via_adapter: callers use getAuthAdapter() / getAuthClientAdapter(), never a plugs item or the generated extensions file directly | tests swap with setAuthAdapterOverride / setAuthClientAdapterOverride
 - providers_via_registry: provider items are read only through connectionProviderRegistry from @/wiring/authBackend, by routes and wiring callers, which pass it to the auth domain | domains never read wiring
 - providers_independent: connectionProviders is not a selecting point | its items are listed whatever auth implementation is selected
+- has_password: whether an account can log in with email + password = AuthAccount.hasPassword (getAccount / findAccountByEmail) | never infer it from linkedProviders
 - facts_errors: the lib throws AuthAccountExistsError / AuthAccountNotFoundError / AuthCredentialRejectedError / AuthOperationUnsupportedError | the caller maps them to DomainError
 editing:
 - no_domains: the lib imports no @/domains and no @/config (district-no-domains)

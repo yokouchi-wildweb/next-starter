@@ -20,7 +20,7 @@ import { rethrowIfNotConfigured } from "./authPort";
 import { clearPasswordLockStateOfUser } from "./connections/store";
 import { credentialOps } from "./credentials";
 import { createCredentialStore } from "./credentialStore";
-import { emailAccountOf } from "./identity/emailAccount";
+import { passwordAccountOf } from "./identity/passwordAccount";
 import { localCredentialOf } from "./identity/identityReads";
 import { invalidateSessionsForUser } from "./sessionInvalidation";
 
@@ -49,7 +49,7 @@ export async function setAccountPassword(userId: string, password: string): Prom
   } else {
     let account;
     try {
-      account = await emailAccountOf(userId);
+      account = await passwordAccountOf(userId);
     } catch (error) {
       rethrowIfNotConfigured(error);
       throw new DomainError("パスワードの更新に失敗しました", { status: 500 });

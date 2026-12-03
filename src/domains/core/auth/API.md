@@ -61,7 +61,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `localCredentialOf` | `(userId, tx?)` → `{ identity, credential }` \| null | 自前の身元(発行元 `"local"`)とパスワードの資格(ハッシュ・失敗の数・一時のロック、無ければ null) |
 | `providerAccountOf` | `(userId, tx?)` → `{ issuer, subject }` \| null | 選んだ実装(Firebase など)のアカウント = その発行元の身元。自前の実装・身元の無い利用者(デモ・外部ログインだけ)は null。提供元を呼ばない(節目の tx の段でも読める) |
 
-- `emailAccountOf(userId)`(`identity/emailAccount.ts`): `providerAccountOf` のうち、提供元のアカウントに外部の提供元がつながっていない物(メールとパスワード)。提供元を呼ぶ(取引の外で)。要約・パスワードの設定・ログインのメールの写しが読む
+- `passwordAccountOf(userId)`(`identity/passwordAccount.ts`): `providerAccountOf` のうち、提供元のアカウントがパスワードを持つ物(口の `AuthAccount.hasPassword`。Google などがつながっていても、足したパスワードは数える)。パスワードを持つ人の判断はどれもこれと `localCredentialOf`(再設定・ログインの断りの理由・重複の手段 password・本人の設定 / 変更・管理者の設定・要約・ログインのメールの写し)。提供元を呼ぶ(取引の外で)
 - 自前のログインのロック: 判定の決まり(しきい値・永続のロック = `users.status` security_locked・監査)は user の `lockoutPolicy`。auth は資格の行の数を渡し、結果を資格の行へ写す(成功で消す)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。users のロックの列も書き続ける(D29)
 - 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行と `users.local_password`(user の `localCredentials`)の両方
 - user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`、settle は作成の意図が作ったアカウントの身元を結ぶ(意図の無い settle は意図を閉じるだけ)。自前の作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`providerAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
@@ -88,7 +88,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 ### パスワードの再設定とログインの失敗の理由(auth.reset、02-6)
 
-『パスワードを忘れた』はパスワードを持つ人の機能(D78 D89)。パスワードを持つ人 = 本登録済みの利用者のうち、自前の資格(`localCredentialOf`)か選んだ実装のメールとパスワードのアカウント(`emailAccountOf`、提供元を読む)を持つ人。外部ログインだけの人・未登録は『このメールアドレスのアカウントはありません』(D79 D82)。入口 `@/domains/core/auth/services/server/reset`。
+『パスワードを忘れた』はパスワードを持つ人の機能(D78 D89)。パスワードを持つ人 = 本登録済みの利用者のうち、自前の資格(`localCredentialOf`)か選んだ実装のパスワードを持つアカウント(`passwordAccountOf`、提供元の `hasPassword` を読む)を持つ人。外部ログインだけの人・未登録は『このメールアドレスのアカウントはありません』(D79 D82)。入口 `@/domains/core/auth/services/server/reset`。
 
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
@@ -165,7 +165,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `GET /api/admin/user/[userId]/credentials` | `createApiRoute`（`roleCategories: ["admin"]`） | → 要約そのもの | 居なければ 404 |
 
 - `hasPassword`: パスワードの資格を持つか(管理の認証のタブのパスワードの欄)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(マイページのパスワードの項目・変更の画面の入口)。`methods`: 使える方法(セッションのクレーム amr と同じ語)
-- 身元と資格の表から(`summarizeCredentials`、02-6): 自前の資格にハッシュ → `pwd` | 選んだ実装のメールとパスワードのアカウント(`emailAccountOf`)→ `pwd`・`link`、本人が変えられる | ほかの身元の login の許可 → `oauth` | デモ → `token`。重ねて並べる(`hasPassword` = 前の 2 つのどれか)
+- 身元と資格の表から(`summarizeCredentials`、02-6): 自前の資格にハッシュ → `pwd` | 選んだ実装のパスワードを持つアカウント(`passwordAccountOf`)→ `pwd`・`link`、本人が変えられる | ほかの身元の login の許可 → `oauth` | デモ → `token`。重ねて並べる(`hasPassword` = 前の 2 つのどれか)
 - ハッシュは読むだけで返さない。client の読み手: 本人 = `useCredentialSummary()` → `{ summary, isLoading, error }`(`@/domains/core/auth/hooks/useCredentialSummary`、client の口 `fetchCredentialSummary`、SWR のキー `hooks/keys.ts`)、管理 = `useAdminCredentialSummary`
 - サーバーで描く画面は loader で `getCredentialSummary` を読んで渡す: `/mypage/account` の loader → `AccountDetails` の `credentialSummary`(パスワードの項目 = `selfPasswordChange`)、`/mypage/account/password` の loader(`selfPasswordChange` が偽かメール無しは `/mypage/account` へ)
 
