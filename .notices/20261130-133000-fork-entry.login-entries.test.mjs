@@ -46,7 +46,7 @@ export default {
   assert.deepEqual(again.stops, []);
 });
 
-test("true の名前を google, yahoo, facebook, twitter の順で。Extra の他の鍵・他の値は残す", () => {
+test("true の名前を後継の項目の名前で google, x の順に(yahoo・facebook は落として知らせる)。Extra の他の鍵・他の値は残す", () => {
   const source = `${HEAD}
 export type Extra = { myKey: number; oauthFlow: "redirect" | "popup" };
 
@@ -57,9 +57,10 @@ export default {
   myKey: 1,
 } satisfies AuthOverride<Extra>;
 `;
-  const { text, stops } = transformSource(source);
+  const { text, stops, done } = transformSource(source);
   assert.deepEqual(stops, []);
-  assert.match(text, /ownPasswordRoleCategories: \["admin", "user"\],\n  loginEntries: \["google", "facebook", "twitter"\],\n  myKey: 1,/);
+  assert.match(text, /ownPasswordRoleCategories: \["admin", "user"\],\n  loginEntries: \["google", "x"\],\n  myKey: 1,/);
+  assert.match(done.join("\n"), /facebook は後継の提供元の項目が無い/);
   assert.match(text, /export type Extra = \{ myKey: number; \};/);
   assert.doesNotMatch(text, /thirdPartyProviders|oauthFlow/);
 });
@@ -179,14 +180,14 @@ test("run: リポのルートで dry-run は書かず、--apply で書く。フ�
     mkdirSync(dirname(path), { recursive: true });
     const source = `${HEAD}
 export type Extra = Record<never, never>;
-export default { thirdPartyProviders: { yahoo: true }, ownPasswordRoleCategories: ["admin"] } satisfies AuthOverride<Extra>;
+export default { thirdPartyProviders: { yahoo: true, twitter: false }, ownPasswordRoleCategories: ["admin"] } satisfies AuthOverride<Extra>;
 `;
     writeFileSync(path, source);
     const dry = run(root);
     assert.equal(dry.changed, true);
     assert.equal(readFileSync(path, "utf8"), source);
     run(root, { apply: true });
-    assert.match(readFileSync(path, "utf8"), /export default \{ loginEntries: \["yahoo"\], ownPasswordRoleCategories: \["admin"\] \} satisfies/);
+    assert.match(readFileSync(path, "utf8"), /export default \{ ownPasswordRoleCategories: \["admin"\] \} satisfies/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

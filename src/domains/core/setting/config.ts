@@ -63,7 +63,6 @@ const defaults: SettingConfig = {
       "/logout",
       "/admin/login",
       "/signup",
-      "/signup/oauth",
       "/signup/email-sent",
       "/signup/verify",
       "/signup/register",

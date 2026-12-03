@@ -40,7 +40,7 @@ export function UserLogin({ redirectTo = DEFAULT_REDIRECT_PATH, loginEntries, lo
 
         <LoginErrorMessage code={loginError} />
         <UserLoginEmailForm redirectTo={redirectTo} />
-        <LoginEntries entries={loginEntries} redirectTo={redirectTo} />
+        <LoginEntries entries={loginEntries} />
         <Block className="mt-8">
           <Button variant="outline" asChild className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground">
             <Link href="/signup">

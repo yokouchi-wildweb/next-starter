@@ -9,8 +9,7 @@ Firebase Authentication の Twitter プロバイダで「X アカウントでロ
 
 ## 1. アプリ側で有効化する
 
-- `src/config/domains/auth.config.ts`（auth の上書き）の `thirdPartyProviders.twitter` を `true` にする（既定 `false`、`src/domains/core/auth/config.ts`）。
-- プロバイダの生成は `src/domains/core/auth/utils/createOAuthProvider.ts`（`TwitterAuthProvider`）。
+- 退役: Firebase の OAuth の入口（`TwitterAuthProvider` で入る道）は計画書 02 の区切り connections で退役した。X でのログインは提供元の項目 `x`（`src/lib/x`、設定 `connections.x.login`、入口 `/api/auth/connections/x/start`）を使う。以下は退役前の手順の記録
 
 ## 2. X Developer Console 側
 

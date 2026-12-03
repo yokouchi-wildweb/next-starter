@@ -32,9 +32,9 @@ const registrationComponentMap: Record<RegistrationMethod, ComponentType> = {
 };
 
 export function Registration({ method = "email" }: RegistrationFormProps) {
-  // 遷移ガード: verify または oauth からのトークン付き遷移のみ許可
+  // 遷移ガード: verify からのトークン付き遷移のみ許可(外部ログインの本登録の入口は 02-6 で作り直す)
   const { isChecking } = useTransitionGuard({
-    allowedReferers: ["/signup/verify", "/signup/oauth"],
+    allowedReferers: ["/signup/verify"],
     onFail: { action: "error" },
   });
 
