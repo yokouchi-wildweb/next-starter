@@ -20,6 +20,7 @@ function toAccount(record: LocalCredentialRecord): AuthAccount {
     email: record.email,
     phoneNumber: record.phoneNumber,
     disabled: record.disabled,
+    linkedProviders: [],
   };
 }
 
@@ -92,6 +93,10 @@ export function createLocalAuthOperations(store: LocalCredentialStore): AuthOper
         issuer: LOCAL_AUTH_ISSUER,
         method: "pwd",
       };
+    },
+
+    accountIssuer() {
+      return LOCAL_AUTH_ISSUER;
     },
 
     // 自前は提供元のトークンを持たない。アプリのセッションの失効は呼び手(sessions_invalidated_at、D3)

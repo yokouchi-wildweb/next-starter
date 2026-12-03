@@ -15,7 +15,7 @@ type FakeUser = {
   email?: string;
   phoneNumber?: string;
   disabled: boolean;
-  providerData: { providerId: string }[];
+  providerData: { providerId: string; uid?: string }[];
 };
 
 function firebaseError(code: string): Error & { code: string } {
@@ -33,6 +33,7 @@ function createFakeFirebaseAuth() {
     return user;
   };
   return {
+    app: { options: { projectId: "fake-project" } },
     async createUser(props: { email: string; password: string }) {
       if (byEmail(props.email)) throw firebaseError("auth/email-already-exists");
       const user: FakeUser = { uid: `fb-${next++}`, email: props.email, disabled: false, providerData: [{ providerId: "password" }] };

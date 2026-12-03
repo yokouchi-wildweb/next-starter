@@ -1,0 +1,376 @@
+// src/domains/core/auth/services/server/identity/backfill/backfill.ts
+//
+// 身元の表の埋め戻し(02-4 の骨、02-9 の切り替えの命令が流す。D19・D93・D102・D97)。今の行から身元の表を作る:
+//   1. users → auth_identities + 用途 login。local でハッシュを持つ行は auth_password_credentials(scrypt + ロックの 3 列)
+//   2. Firebase の google.com の利用者 → 口 auth の getAccount の linkedProviders の google.com の uid(rawId)で Google の身元 + login(D102)。
+//      Firebase の身元(iss securetoken, uid)も 1. で作り、その login も残す(02-9 まで今のログイン)
+//   3. user_line_profiles → LINE の身元 + 用途 notify + 情報 name
+//   4. user_x_profiles → X の身元 + 用途 api(scope = scopes)+ 鍵の枠 oauth2(暗号のまま写す)+ 情報 name・preferred_username
+// 何度流しても同じ: どの挿入も表の一意の鍵で ON CONFLICT DO NOTHING。締切つきの束(runBudgetedBatches)で、締切で止まったら
+// incomplete を返す(呼び手の移行・切り替えの命令は taskIncomplete → 同じ命令で続きから。2. は Google の身元が在る行を飛ばす)。
+// 提供元(口 auth)を呼ぶ 2. は取引の外。書くのは束ごとの短い取引。
+// 他のドメインの表(users・user_line_profiles・user_x_profiles)は 1 回きりの写しのために SQL で読むだけ(02-10 で古い列と表は消える)。
+// 閉じたドメインの表が無い時はその段を飛ばす
+
+import { and, inArray, sql } from "drizzle-orm";
+
+import type { AuthAccount } from "@/lib/authBackend/server";
+import { createDeadline, runBudgetedBatches } from "@/lib/cron";
+import type { DbTransaction } from "@/lib/crud/server";
+import { db } from "@/lib/drizzle";
+
+import {
+  AuthIdentityTable,
+  AuthPasswordCredentialTable,
+  AuthProviderInfoTable,
+  AuthProviderKeyTable,
+  AuthUseGrantTable,
+} from "../../../../entities/drizzle";
+import { getAuthOperations } from "../../authPort";
+import { FIREBASE_ISSUER_PREFIX, GOOGLE_ISSUER, LINE_ISSUER, X_ISSUER } from "../issuerReading";
+import {
+  API_USE,
+  identityMapKey,
+  identityOfUser,
+  INFO_NAME,
+  INFO_PREFERRED_USERNAME,
+  LOCAL_HASH_METHOD,
+  LOGIN_USE,
+  NOTIFY_USE,
+  X_KEY_SLOT,
+  type IdentityKey,
+  type IdentitySkip,
+  type UserSourceRow,
+} from "./reading";
+
+/** 1 回の実行の締切の既定(pnpm task の 1 回。Google の段は提供元を 1 人 1 回呼ぶ) */
+const DEFAULT_BUDGET_MS = 10 * 60_000;
+/** 1 束の件数 */
+const PAGE_SIZE = 200;
+
+export type BackfillStage = "users" | "google" | "line" | "x";
+
+/** 段ごとの数: scanned = 読んだ行、identities = その利用者の物として在る身元(前の回に作った物も)、ほか = この回に足した行 */
+export type BackfillCounts = { scanned: number; identities: number; grants: number; passwords: number; keys: number; infos: number };
+
+export type BackfillResult = {
+  /** 締切で止まった(続きは同じ命令) */
+  incomplete: boolean;
+  /** 止まった段(incomplete の時) */
+  stoppedAt: BackfillStage | null;
+  stages: Record<BackfillStage, BackfillCounts & { skipped: boolean }>;
+  /** 身元を作らなかった users の行の数(理由ごと) */
+  userSkips: Partial<Record<IdentitySkip, number>>;
+  /** Google の段: つないだ google.com が無かった・アカウントが無かった利用者の数 */
+  googleMissing: number;
+};
+
+export type BackfillDeps = {
+  /** 選んだ口 auth のアカウントの発行元(Firebase の時だけ使う。決まらなければ null) */
+  firebaseIssuer: () => string | null;
+  /** 提供元のアカウント(Google の段) */
+  getAccount: (accountId: string) => Promise<AuthAccount | null>;
+};
+
+type UserRow = UserSourceRow & {
+  local_password: string | null;
+  failed_login_count: number;
+  locked_until: Date | null;
+  last_failed_login_at: Date | null;
+};
+type LineRow = { id: string; user_id: string; line_user_id: string; display_name: string | null };
+type XRow = {
+  id: string;
+  user_id: string;
+  x_user_id: string;
+  username: string | null;
+  display_name: string | null;
+  access_token_encrypted: string;
+  refresh_token_encrypted: string | null;
+  token_expires_at: Date | null;
+  scopes: string[] | null;
+};
+
+const emptyCounts = (): BackfillCounts & { skipped: boolean } => ({ scanned: 0, identities: 0, grants: 0, passwords: 0, keys: 0, infos: 0, skipped: false });
+
+/** 表が在るか(閉じたドメインの表は作られていない) */
+async function tableExists(name: string): Promise<boolean> {
+  const rows = (await db.execute(sql`select to_regclass(${name}) is not null as present`)) as unknown as Array<{ present: boolean }>;
+  return rows[0]?.present === true;
+}
+
+/** 身元を足し(在れば何もしない)、その利用者の物になっている身元の id を返す(別の利用者が持つ鍵は返さない = 確認が数える) */
+async function ensureIdentities(tx: DbTransaction, wanted: Array<IdentityKey & { userId: string }>): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  if (wanted.length === 0) return ids;
+  await tx
+    .insert(AuthIdentityTable)
+    .values(wanted.map((w) => ({ user_id: w.userId, issuer: w.issuer, subject: w.subject })))
+    .onConflictDoNothing();
+  const subjects = [...new Set(wanted.map((w) => w.subject))];
+  const issuers = [...new Set(wanted.map((w) => w.issuer))];
+  const rows = await tx
+    .select({ id: AuthIdentityTable.id, issuer: AuthIdentityTable.issuer, subject: AuthIdentityTable.subject, user_id: AuthIdentityTable.user_id })
+    .from(AuthIdentityTable)
+    .where(and(inArray(AuthIdentityTable.issuer, issuers), inArray(AuthIdentityTable.subject, subjects)));
+  const owner = new Map(wanted.map((w) => [identityMapKey(w), w.userId]));
+  for (const row of rows) {
+    const key = identityMapKey(row);
+    if (owner.get(key) === row.user_id) ids.set(key, row.id);
+  }
+  return ids;
+}
+
+/** 用途の許可を足す(在れば何もしない)。足した数を返す */
+async function insertGrants(tx: DbTransaction, grants: Array<{ identityId: string; use: string; scope?: string[] | null }>): Promise<number> {
+  if (grants.length === 0) return 0;
+  const rows = await tx
+    .insert(AuthUseGrantTable)
+    .values(grants.map((g) => ({ identity_id: g.identityId, use: g.use, scope: g.scope ?? null })))
+    .onConflictDoNothing()
+    .returning({ id: AuthUseGrantTable.id });
+  return rows.length;
+}
+
+/** 情報を足す(在れば何もしない。写した時の値のまま)。足した数を返す */
+async function insertInfos(tx: DbTransaction, infos: Array<{ identityId: string; item: string; value: unknown }>): Promise<number> {
+  if (infos.length === 0) return 0;
+  const rows = await tx
+    .insert(AuthProviderInfoTable)
+    .values(infos.map((i) => ({ identity_id: i.identityId, item: i.item, value: i.value })))
+    .onConflictDoNothing()
+    .returning({ item: AuthProviderInfoTable.item });
+  return rows.length;
+}
+
+/** 1 段を締切つきの束で流す(id の順、続きは id より後) */
+async function runStage<T extends { id: string }>(
+  deadline: Date,
+  fetchPage: (afterId: string | undefined) => Promise<T[]>,
+  processChunk: (items: T[]) => Promise<void>,
+): Promise<{ budgetExhausted: boolean }> {
+  const result = await runBudgetedBatches<T, string>({
+    deadline,
+    fetchNext: async (cursor) => {
+      const items = await fetchPage(cursor);
+      const last = items.at(-1);
+      return last ? { items, cursor: last.id, done: items.length < PAGE_SIZE } : null;
+    },
+    processChunk: async (items) => processChunk(items),
+  });
+  return { budgetExhausted: result.budgetExhausted };
+}
+
+/** 埋め戻しを締切まで流す(依存を渡す形。本物の束は runIdentityBackfill) */
+export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs?: number } = {}): Promise<BackfillResult> {
+  const deadline = createDeadline(options.budgetMs ?? DEFAULT_BUDGET_MS);
+  const stages: BackfillResult["stages"] = { users: emptyCounts(), google: emptyCounts(), line: emptyCounts(), x: emptyCounts() };
+  const userSkips: BackfillResult["userSkips"] = {};
+  let googleMissing = 0;
+  const firebaseIssuer = deps.firebaseIssuer();
+  const stop = (stage: BackfillStage): BackfillResult => ({ incomplete: true, stoppedAt: stage, stages, userSkips, googleMissing });
+
+  // 1. users → 身元 + login(+ local のハッシュ)
+  const users = await runStage<UserRow>(
+    deadline,
+    async (afterId) =>
+      (await db.execute(sql`
+        select id, provider_type::text as provider_type, provider_uid, is_demo, local_password,
+               failed_login_count, locked_until, last_failed_login_at
+        from users
+        where ${afterId ? sql`id > ${afterId}` : sql`true`}
+        order by id
+        limit ${PAGE_SIZE}
+      `)) as unknown as UserRow[],
+    async (rows) => {
+      const counts = stages.users;
+      counts.scanned += rows.length;
+      const wanted: Array<IdentityKey & { userId: string; row: UserRow }> = [];
+      for (const row of rows) {
+        const identity = identityOfUser(row, firebaseIssuer);
+        if ("skip" in identity) {
+          // 持たない利用者(demo・custom・simulator)も作れない行(no_issuer など)も数えるだけ。作れない行は確認が「行き先の無い行」に出す
+          userSkips[identity.skip] = (userSkips[identity.skip] ?? 0) + 1;
+          continue;
+        }
+        wanted.push({ ...identity, userId: row.id, row });
+      }
+      await db.transaction(async (tx) => {
+        const ids = await ensureIdentities(tx, wanted);
+        counts.identities += ids.size;
+        const grants: Array<{ identityId: string; use: string }> = [];
+        const passwords: Array<typeof AuthPasswordCredentialTable.$inferInsert> = [];
+        for (const w of wanted) {
+          const identityId = ids.get(identityMapKey(w));
+          if (!identityId) continue;
+          grants.push({ identityId, use: LOGIN_USE });
+          if (w.row.provider_type === "local" && w.row.local_password) {
+            passwords.push({
+              identity_id: identityId,
+              hash: w.row.local_password,
+              hash_method: LOCAL_HASH_METHOD,
+              failed_login_count: w.row.failed_login_count ?? 0,
+              locked_until: w.row.locked_until,
+              last_failed_login_at: w.row.last_failed_login_at,
+            });
+          }
+        }
+        counts.grants += await insertGrants(tx, grants);
+        if (passwords.length > 0) {
+          const inserted = await tx.insert(AuthPasswordCredentialTable).values(passwords).onConflictDoNothing().returning({ id: AuthPasswordCredentialTable.id });
+          counts.passwords += inserted.length;
+        }
+      });
+    },
+  );
+  if (users.budgetExhausted) return stop("users");
+
+  // 2. Firebase の google.com の利用者 → Google の身元(rawId)+ login。提供元の呼び出しは取引の外
+  if (firebaseIssuer) {
+    const google = await runStage<{ id: string; provider_uid: string }>(
+      deadline,
+      async (afterId) =>
+        (await db.execute(sql`
+          select u.id, u.provider_uid
+          from users u
+          where u.provider_type = 'google.com' and u.provider_uid is not null and not u.is_demo
+            and not exists (select 1 from auth_identities ai where ai.user_id = u.id and ai.issuer = ${GOOGLE_ISSUER})
+            and ${afterId ? sql`u.id > ${afterId}` : sql`true`}
+          order by u.id
+          limit ${PAGE_SIZE}
+        `)) as unknown as Array<{ id: string; provider_uid: string }>,
+      async (rows) => {
+        const counts = stages.google;
+        counts.scanned += rows.length;
+        const wanted: Array<IdentityKey & { userId: string }> = [];
+        for (const row of rows) {
+          const account = await deps.getAccount(row.provider_uid);
+          const google = account?.linkedProviders.find((p) => p.providerId === "google.com");
+          if (!google) {
+            googleMissing += 1;
+            continue;
+          }
+          wanted.push({ issuer: GOOGLE_ISSUER, subject: google.uid, userId: row.id });
+        }
+        await db.transaction(async (tx) => {
+          const ids = await ensureIdentities(tx, wanted);
+          counts.identities += ids.size;
+          counts.grants += await insertGrants(tx, [...ids.values()].map((identityId) => ({ identityId, use: LOGIN_USE })));
+        });
+      },
+    );
+    if (google.budgetExhausted) return stop("google");
+  } else {
+    stages.google.skipped = true;
+  }
+
+  // 3. user_line_profiles → LINE の身元 + notify + 情報 name
+  if (await tableExists("user_line_profiles")) {
+    const line = await runStage<LineRow>(
+      deadline,
+      async (afterId) =>
+        (await db.execute(sql`
+          select id, user_id, line_user_id, display_name from user_line_profiles
+          where ${afterId ? sql`id > ${afterId}` : sql`true`}
+          order by id
+          limit ${PAGE_SIZE}
+        `)) as unknown as LineRow[],
+      async (rows) => {
+        const counts = stages.line;
+        counts.scanned += rows.length;
+        const wanted = rows.map((row) => ({ issuer: LINE_ISSUER, subject: row.line_user_id, userId: row.user_id, row }));
+        await db.transaction(async (tx) => {
+          const ids = await ensureIdentities(tx, wanted);
+          counts.identities += ids.size;
+          const grants: Array<{ identityId: string; use: string }> = [];
+          const infos: Array<{ identityId: string; item: string; value: unknown }> = [];
+          for (const w of wanted) {
+            const identityId = ids.get(identityMapKey(w));
+            if (!identityId) continue;
+            grants.push({ identityId, use: NOTIFY_USE });
+            if (w.row.display_name) infos.push({ identityId, item: INFO_NAME, value: w.row.display_name });
+          }
+          counts.grants += await insertGrants(tx, grants);
+          counts.infos += await insertInfos(tx, infos);
+        });
+      },
+    );
+    if (line.budgetExhausted) return stop("line");
+  } else {
+    stages.line.skipped = true;
+  }
+
+  // 4. user_x_profiles → X の身元 + api + 鍵(暗号のまま)+ 情報
+  if (await tableExists("user_x_profiles")) {
+    const x = await runStage<XRow>(
+      deadline,
+      async (afterId) =>
+        (await db.execute(sql`
+          select id, user_id, x_user_id, username, display_name, access_token_encrypted, refresh_token_encrypted, token_expires_at, scopes
+          from user_x_profiles
+          where ${afterId ? sql`id > ${afterId}` : sql`true`}
+          order by id
+          limit ${PAGE_SIZE}
+        `)) as unknown as XRow[],
+      async (rows) => {
+        const counts = stages.x;
+        counts.scanned += rows.length;
+        const wanted = rows.map((row) => ({ issuer: X_ISSUER, subject: row.x_user_id, userId: row.user_id, row }));
+        await db.transaction(async (tx) => {
+          const ids = await ensureIdentities(tx, wanted);
+          counts.identities += ids.size;
+          const grants: Array<{ identityId: string; use: string; scope?: string[] | null }> = [];
+          const keys: Array<typeof AuthProviderKeyTable.$inferInsert> = [];
+          const infos: Array<{ identityId: string; item: string; value: unknown }> = [];
+          for (const w of wanted) {
+            const identityId = ids.get(identityMapKey(w));
+            if (!identityId) continue;
+            grants.push({ identityId, use: API_USE, scope: w.row.scopes });
+            // 値は @/lib/crypto の暗号のまま写す(復号しない)
+            keys.push({
+              identity_id: identityId,
+              slot: X_KEY_SLOT,
+              access_token_encrypted: w.row.access_token_encrypted,
+              refresh_token_encrypted: w.row.refresh_token_encrypted,
+              expires_at: w.row.token_expires_at,
+            });
+            if (w.row.display_name) infos.push({ identityId, item: INFO_NAME, value: w.row.display_name });
+            if (w.row.username) infos.push({ identityId, item: INFO_PREFERRED_USERNAME, value: w.row.username });
+          }
+          counts.grants += await insertGrants(tx, grants);
+          if (keys.length > 0) {
+            const inserted = await tx.insert(AuthProviderKeyTable).values(keys).onConflictDoNothing().returning({ id: AuthProviderKeyTable.id });
+            counts.keys += inserted.length;
+          }
+          counts.infos += await insertInfos(tx, infos);
+        });
+      },
+    );
+    if (x.budgetExhausted) return stop("x");
+  } else {
+    stages.x.skipped = true;
+  }
+
+  return { incomplete: false, stoppedAt: null, stages, userSkips, googleMissing };
+}
+
+/** 選んだ口 auth のアカウントの発行元(Firebase の時だけ。ほかの実装・未設定は null。確認 ./check.ts も読む) */
+export function selectedFirebaseIssuer(): string | null {
+  try {
+    const issuer = getAuthOperations().accountIssuer();
+    return issuer.startsWith(FIREBASE_ISSUER_PREFIX) ? issuer : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 本物の束で埋め戻す(移行 auth:identity-backfill と切り替えの命令 auth:switch が呼ぶ) */
+export function runIdentityBackfill(options: { budgetMs?: number } = {}): Promise<BackfillResult> {
+  return backfillIdentities(
+    {
+      firebaseIssuer: selectedFirebaseIssuer,
+      getAccount: (accountId) => getAuthOperations().getAccount(accountId),
+    },
+    options,
+  );
+}

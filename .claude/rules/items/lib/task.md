@@ -14,6 +14,7 @@ using:
 - task_shared_part: a part shared by tasks = lib.<name>.ts in the same folder (not counted as a task), tests beside it
 - task_incomplete_idempotent: taskIncomplete and TaskRerunnableError only in idempotent tasks that resume when run again | a non-idempotent task just throws (unknown when it holds a stop key, else failed)
 - task_local_dry_run: a .local.ts migration honors `--dry-run` itself (no writes) | once downstream needs it, drop `.local` and add `notice:`
+- task_freeze: pnpm task runs every task body inside runWithWriteFreeze with the maintenance level it reads once (task_runs records stay outside) | in strict a body's writes stop with write_frozen except a cron task declared maintenance "always" (always-route) and auth:switch (switch-command, its own allowFrozenWrites) | never open another allowance in a task
 editing:
 - task_no_deps: the lib reads no domains, @/components or @/wiring
 read: add a task / migration, .local.ts → Usage | types and marks → API | stop checks, notice check, run records → Internals | taskRun, cron → Related
