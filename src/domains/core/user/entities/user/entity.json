@@ -24,7 +24,7 @@
       "name": "provider_type",
       "label": "認証方法",
       "fieldType": "enum",
-      "formInput": "select",
+      "formInput": "none",
       "required": false,
       "options": [
         {
@@ -88,7 +88,7 @@
       "name": "provider_uid",
       "label": "プロバイダーUID",
       "fieldType": "string",
-      "formInput": "textInput",
+      "formInput": "none",
       "required": false
     },
     {
@@ -224,7 +224,6 @@
     "role",
     "name",
     "email",
-    "provider_type",
     "createdAt"
   ],
   "useDetailModal": false,

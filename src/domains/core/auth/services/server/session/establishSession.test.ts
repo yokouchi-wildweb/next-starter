@@ -2,7 +2,7 @@
 //
 // セッションを出す口(establishSession)と部品(assertSessionStatus / issueSessionToken)の検査(DB・秘密鍵なし)。
 // - 状態の分岐: security_locked・pending・withdrawn は 403、inactive は復帰の印、他は許可
-// - issueSessionToken: クレームは DB の値から + 運ぶ値(auth_time / amr / idn、分からない値と身元の無い道は書かない)、maxAge の既定は isDemo でデモ / 通常、明示すればその値
+// - issueSessionToken: クレームは DB の値から + 運ぶ値(auth_time / amr は必須、身元の無い道 = デモは idn を書かない、D105)、maxAge の既定は isDemo でデモ / 通常、明示すればその値
 // - establishSession: BoundIdentity(作り手の物)だけを受ける。拒否なら最終ログインも cookie も書かない。許可なら 最終ログイン(ip)→ 署名 → cookie の順
 // 実行: pnpm test src/domains/core/auth/services/server/session/establishSession.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -60,7 +60,7 @@ const user = (status: string, isDemo = false) => ({
 
 /** 運ぶ値(LINE の項目が宣言した発行者の文字列の例) */
 const carried = { authTime: 1_700_000_000, methods: ["oauth" as const], identity: { issuer: "https://access.line.me", subject: "U123" } };
-const unknown = { authTime: null, methods: [], identity: null };
+const unknown = { authTime: 1_700_000_900, methods: ["token" as const], identity: null };
 
 const cookieJar = () => {
   const set: Array<{ name: string; value: string; options: Record<string, unknown> }> = [];
@@ -103,9 +103,11 @@ test("issueSessionToken: クレームは DB の値、maxAge の既定は isDemo 
     idn: { iss: "https://access.line.me", sub: "U123" },
   });
   assert.deepEqual(normal.carried, carried);
-  // 強さ不明・身元の無い道(デモ)は新しいクレームを書かない
+  // 身元の無い道(デモ)は idn を書かない(時刻・手段は書く)
   await tok.issueSessionToken(user("active", true), unknown);
-  assert.equal("auth_time" in (signed[1]?.claims ?? {}) || "amr" in (signed[1]?.claims ?? {}) || "idn" in (signed[1]?.claims ?? {}), false);
+  assert.equal(signed[1]?.claims.auth_time, 1_700_000_900);
+  assert.deepEqual(signed[1]?.claims.amr, ["token"]);
+  assert.equal("idn" in (signed[1]?.claims ?? {}), false);
   // デモの短い時間はデモのログインの機能 demoLogin が開のときだけ(上流の既定は閉、D115)。閉なら通常の長さ
   const { overrideSwitches } = await import("@/featureGate/ruleList");
   const restore = overrideSwitches({ demoLogin: true });
@@ -148,6 +150,8 @@ test("establishSession: 許可なら 最終ログイン(ip)→ 署名 → cookie
   assert.equal(result.sessionUser.status, "inactive");
   assert.equal(jar.set[0]?.value, `token-${user("x").id}`);
   assert.equal(jar.set[0]?.options.maxAge, 1000);
-  // システムの信頼の道は運ぶ値なし(新しいクレームを書かない)
-  assert.equal("auth_time" in (signed[0]?.claims ?? {}) || "idn" in (signed[0]?.claims ?? {}), false);
+  // システムの信頼の道は今・token・身元なし(idn を書かない)
+  assert.equal(typeof signed[0]?.claims.auth_time, "number");
+  assert.deepEqual(signed[0]?.claims.amr, ["token"]);
+  assert.equal("idn" in (signed[0]?.claims ?? {}), false);
 });

@@ -24,13 +24,13 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 トークンは 2 つの値を持つ(型は `entities/session.ts`):
 
-- DB の値 `SessionDbValues`(userId・role・status・isDemo・name): リクエストごとに DB から読む。クレームの role 等は信用しない。`SessionUser` はこれと同じ(02-5 で古い列 `providerType` / `providerUid` を外した。前のトークンのその欄は読む時に落とす)
-- 運ぶ値 `SessionCarried`(発行の時に分かった事実。読むのは `getSessionCarried()`、`services/server/session/getSessionUser.ts`):
+- DB の値 `SessionDbValues`(userId・role・status・isDemo・name): リクエストごとに DB から読む。クレームの role 等は信用しない。`SessionUser` はこれと同じ(古い列の `providerType` / `providerUid` はクレームにも型にも無い、D105)
+- 運ぶ値 `SessionCarried`(発行の時に分かった事実、切り替えの版から必須 D105。読むのは `getSessionCarried()`、`services/server/session/getSessionUser.ts`):
   - `auth_time` = 認証した時刻(秒)→ `authTime`
   - `amr` = 手段の短い名前の配列 → `methods`。語彙は lib/authBackend の `AUTH_METHODS`: `pwd`(パスワード)・`link`(メールのリンク)・`sms`(電話の確認コード)・`oauth`(外部の提供元)・`token`(発行済みのトークン)
   - `idn` = `{ iss, sub }` → `identity { issuer, subject }` = 身元の一意の鍵(D4)。iss は検証したトークンの iss をそのまま(Firebase = `https://securetoken.google.com/<projectId>`)、自前 = 予約の `"local"`(`LOCAL_AUTH_ISSUER`)、iss の無い手段 = 項目が宣言した固定の文字列。`firebase:` / `line:` のような短い名前は作らない
-- 発行する道ごとの値: Firebase のログイン・本登録 = 照合した ID トークンの時刻・手段(sign_in_provider から)・身元(`carriedOfVerifiedCredential`)| 自前のログイン = 今・`pwd`・`local` + provider_uid | デモ = 何も運ばない(`UNKNOWN_CARRIED`、身元の証しが無い)| 身元の無い道(デモ・システムの信頼)は `idn` を載せない
-- 強さ不明: 新しいクレームの無いトークン(この形より前に出した物・デモ)も受ける。ログインとしては有効で、運ぶ値は `authTime: null`・手段なし・身元なし。段上げ(step-up)の条件は満たさない(K3 まで)。ローリングの再発行(`refreshSession(cookies, { user, carried })`)・復帰の後の出し直し(`refreshSessionForUser(cookies, user)`、route は行を渡すだけ)は旧トークンの運ぶ値をそのまま写す(強さ不明は強さ不明のまま、時刻・手段を作らない)
+- 発行する道ごとの値: Firebase のログイン・本登録 = 照合した ID トークンの時刻(無ければ照合した今)・手段(sign_in_provider から、分からなければ空)・身元(`carriedOfVerifiedCredential`)| 自前のログイン = 今・`pwd`・`local` + 自前の身元の subject | デモ = 今・`token`・身元なし(`systemTrustCarried`、身元の証しが無い)
+- 必須(D105): `auth_time` と `amr` はどのトークンにも、`idn` はデモ(`isDemo`)以外のトークンに要る。無いトークン(K1 より前に出した物)は検証で落ちて利用者なし = 1 回ログインし直す(notice とメンテの告知に書く)。旧 2 クレームは読まない。ローリングの再発行(`refreshSession(cookies, { user, carried })`)・復帰の後の出し直し(`refreshSessionForUser(cookies, user)`、route は行を渡すだけ)は旧トークンの運ぶ値をそのまま写す(検証できるセッションが無ければ 401、時刻・手段を作らない)
 
 ### セッションを出す口
 
@@ -71,6 +71,16 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 埋め戻しの LINE の身元の発行元は LINE の項目と同じ `lineIssuer()`(提供者の範囲つき、env `LINE_PROVIDER_ID`。無ければ LINE の段は止まり、users の line の行は作れない行に数える)
 - 動いている DB は、02-5 のコードの前に埋め戻しを流しておく(身元の行の無い利用者はログインで居ない扱い)
 - アプリ全体の読み手の切り替えは 02-9、users の古い列(`provider_type`・`provider_uid`・`local_password`・ロックの列)を消すのは 02-10
+
+### 切り替えを待つ守り(D103)
+
+`services/server/identity/switchGate.ts`: 切り替えの命令の成功の記録(`task_runs` の `auth:switch` succeeded、止める鍵 `auth-switch`)が無く、身元を持つはずで身元の行の無い利用者(確認の `missingIdentity` と同じ決まり)が在る間は、503(code `auth_switch_pending`、メンテと同じ形)で何も書かない。新しいプロジェクト(そういう行なし)・DB 未設定は待たない。
+
+- 入口: `bindVerifiedIdentity`(すべてのログイン・本登録の結び)・資格の操作(`credentialOps` の作る・パスワード・メール・電話。閉じる settle・compensate は通す)・本登録の送信(`submitSignup`)・接続を足す(`addConnectionUse`、claim-ticket も)
+- 外部の提供元の流れの戻り(GET)は `?login_error=auth_switch_pending` / `?connection_error=auth_switch_pending`
+- 済んだと分かったら process の間は読まない。待ちの間は呼ばれるたびに読み直す(命令の後は配備し直さずに通る)
+- 起動時の一覧: 点 startupTasks の auth の項目 `authSwitchPending` が待ちの間だけ 1 行『認証の切り替え待ち』を出す
+- 守り・目印(`switchGuard.ts`)・起動の項目は最後の計画書の区切りで消す
 
 ### 切り替えの命令(auth:switch、D61 (2) D19 D91 (e) D103)
 

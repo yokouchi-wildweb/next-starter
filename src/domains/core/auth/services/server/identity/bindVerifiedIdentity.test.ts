@@ -10,7 +10,6 @@
 import { before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { UNKNOWN_CARRIED } from "@/domains/core/auth/entities/session";
 import { DomainError } from "@/lib/errors";
 
 let row: Record<string, unknown> | null = null;
@@ -112,12 +111,14 @@ test("失効の境目: 前・時刻なしは 401、同じ秒・後・境目な�
   assert.ok(await m.bindVerifiedIdentity(verified(null)));
 });
 
-test("作り手の物だけ: 形を真似た物は false、システムの信頼は強さ不明", () => {
+test("作り手の物だけ: 形を真似た物は false、システムの信頼は今・token・身元なし", () => {
   const { localPassword: _x, ...plain } = user(null);
   const trusted = m.trustSystemIdentity(plain as never, { reason: "demo" });
   assert.ok(m.isBoundIdentity(trusted));
   assert.equal(trusted.trust, "system");
-  assert.deepEqual(trusted.carried, UNKNOWN_CARRIED);
-  assert.equal(m.isBoundIdentity({ user: plain, carried: UNKNOWN_CARRIED, trust: "system" }), false);
+  assert.deepEqual(trusted.carried.methods, ["token"]);
+  assert.equal(trusted.carried.identity, null);
+  assert.equal(typeof trusted.carried.authTime, "number");
+  assert.equal(m.isBoundIdentity({ user: plain, carried: trusted.carried, trust: "system" }), false);
   assert.equal(m.isBoundIdentity({ ...trusted }), false, "写しも作り手の物ではない");
 });

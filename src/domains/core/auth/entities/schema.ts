@@ -1,6 +1,5 @@
 // src/domains/auth/entities/schema.ts
 
-import { USER_PROVIDER_TYPES } from "@/domains/core/user/constants";
 import { UserNameSchema } from "@/domains/core/user/entities/userName";
 import { passwordRuleSchema } from "@/lib/passwordHash/rule";
 import { z } from "zod";
@@ -10,11 +9,6 @@ const IdTokenSchema = z
   .trim()
   .min(1, { message: "認証トークンが不足しています" });
 
-const ProviderUidSchema = z
-  .string({ required_error: "プロバイダー UID が不足しています" })
-  .trim()
-  .min(1, { message: "プロバイダー UID が不足しています" });
-
 const EmailSchema = z
   .string()
   .trim()
@@ -22,20 +16,15 @@ const EmailSchema = z
 
 const OptionalEmailSchema = EmailSchema.optional();
 
-// 古い仮登録・本登録の形(サーバーの道は 02-6 で退役。画面の hooks・client の services が退く指令 30 まで型として残す。
-// firebaseSession は PreRegistrationSchema の一部の欄を使う)
-// 仮登録用のスキーマ
-export const PreRegistrationSchema = z.object({
-  providerType: z.enum(USER_PROVIDER_TYPES),
-  providerUid: ProviderUidSchema,
-  email: OptionalEmailSchema,
+// Firebase の ID トークンでのログインの要求(POST /api/auth/firebase/login)。身元は照合したトークンの iss と uid だけで決める
+// (古い列の providerType・providerUid は送らない・読まない、D105)
+export const FirebaseSessionRequestSchema = z.object({
   idToken: IdTokenSchema,
 });
 
+// 古い本登録の形(サーバーの道は 02-6 で退役。画面の部品が名前の規則 .shape.name を読む)
 // 本登録用のスキーマ
 export const RegistrationSchema = z.object({
-  providerType: z.enum(USER_PROVIDER_TYPES),
-  providerUid: ProviderUidSchema,
   email: EmailSchema,
   name: UserNameSchema,
   idToken: IdTokenSchema,

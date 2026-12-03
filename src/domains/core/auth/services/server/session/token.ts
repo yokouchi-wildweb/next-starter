@@ -77,7 +77,7 @@ async function verifyAndParseToken(token: string): Promise<TokenPayload | null> 
 /**
  * セッションの利用者を DB で確かめた結果。
  * - { user }: 確かめられた（user = null は未ログイン同然: JWT 不正・削除済み・失効）。user があれば carried = 検証したトークンが運ぶ値
- *   (新しいクレームの無いトークンは強さ不明 UNKNOWN_CARRIED)
+ *   (運ぶ値のクレームの無いトークンは検証で落ちる = { user: null }、D105)
  * - { unavailable }: 確かめられない（DB アクセス障害）。「利用者なし」とは区別する
  */
 export type SessionUserOutcome =

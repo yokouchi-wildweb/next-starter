@@ -31,10 +31,10 @@ export type IssuedSessionToken = {
   maxAge: number;
 };
 
-/** 口 auth で照合した資格から運ぶ値を作る(時刻・手段・身元 = その資格の発行者 iss と id) */
-export function carriedOfVerifiedCredential(verified: VerifiedCredential): SessionCarried {
+/** 口 auth で照合した資格から運ぶ値を作る(時刻・手段・身元 = その資格の発行者 iss と id。資格が時刻を持たなければ照合した今) */
+export function carriedOfVerifiedCredential(verified: VerifiedCredential, nowSeconds: number = Math.floor(Date.now() / 1000)): SessionCarried {
   return {
-    authTime: verified.authTime,
+    authTime: verified.authTime ?? nowSeconds,
     methods: verified.method ? [verified.method] : [],
     identity: { issuer: verified.issuer, subject: verified.accountId },
   };
@@ -67,7 +67,7 @@ export function demoSessionMaxAgeSeconds(): number {
 /**
  * SessionUser を組み立ててトークンを署名する。cookie は書かない(書くのは呼び手 = route か establishSession)。
  * carried = その道が確かめた事実(認証した時刻・手段・身元)。クレーム auth_time / amr / idn として運ぶ
- * (分からない値は書かない。身元の無い道 = デモは idn を書かない。src/domains/core/auth/Internals.md「セッションのクレーム」)。
+ * (時刻・手段は必須、身元の無い道 = デモは idn を書かない。src/domains/core/auth/Internals.md「セッションのクレーム」)。
  * maxAge の既定: isDemo ならデモの短い時間(demoSessionMaxAgeSeconds)、他は通常
  */
 export async function issueSessionToken(

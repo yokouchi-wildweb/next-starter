@@ -37,6 +37,7 @@ import { connectionCatalogOf } from "../connections";
 import { findIdentity, LOGIN_USE, setGrantProviderState, touchAuthenticated, writeInfos } from "../connections/store";
 import { bindVerifiedIdentity, createWithIdentity } from "../identity";
 import { discardSignupAccount, prepareSignupAccount, type PreparedSignupAccount } from "../identity/createWithIdentity";
+import { assertSwitchDone } from "../identity/switchGate";
 import { runPostRegistrationMilestones } from "../postRegistrationMilestones";
 import { closeTicket, readTicket, type RegistrationTicket } from "../registrationTicket";
 import { establishSession } from "../session/establishSession";
@@ -75,6 +76,8 @@ export type SubmitSignupResult = {
 };
 
 export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSignupResult> {
+  // 切り替えを待つ間は何も書かない(D103: 503 auth_switch_pending)
+  await assertSwitchDone();
   const ticket = await readTicket(input.token);
   if (!ticket) {
     await recordSignupFailure({ flow: "register", reason: "not_pre_registered", email: null });
@@ -146,7 +149,7 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
   }
 
   // 5. コミットの後(失敗しても登録は止めない)
-  const inviteCode = await afterSignup(created.user, role, form, ticket, input);
+  const inviteCode = await afterSignup(created.user, role, signup, form, ticket, input);
 
   // 6. セッション(確かめた身元 → 利用者の 1 関数。認証時刻 = 券を開いた時 = 本人を確かめた時)
   const bound = await bindVerifiedIdentity({
@@ -219,6 +222,7 @@ async function runSignupConsents(
 async function afterSignup(
   user: User,
   role: string,
+  signup: { entry: string; method: string },
   form: { profileData?: Record<string, unknown>; inviteCode?: string },
   ticket: RegistrationTicket,
   input: SubmitSignupInput,
@@ -231,7 +235,7 @@ async function afterSignup(
     await recordSignupAcquisition({ userId: user.id, touches: input.acquisition.touches, extras: input.acquisition.extras });
   }
   const inviteCode = await redeemInvite(user.id, form.inviteCode, ticket.marks?.invite ?? input.pendingInviteCode ?? null);
-  await runPostRegistrationMilestones({ user, role, providerType: user.providerType, inviteCode });
+  await runPostRegistrationMilestones({ user, role, method: signup.method, entry: signup.entry, inviteCode });
   if (user.email) {
     try {
       await userService.sendRegistrationCompleteMail({ email: user.email, displayName: user.name || "" });

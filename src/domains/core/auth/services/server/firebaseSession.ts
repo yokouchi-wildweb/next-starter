@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { PreRegistrationSchema } from "@/domains/core/auth/entities/schema";
+import { FirebaseSessionRequestSchema } from "@/domains/core/auth/entities/schema";
 import type { SessionUser } from "@/domains/core/auth/entities/session";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { VerifiedCredential } from "@/lib/authBackend/server";
@@ -16,12 +16,8 @@ import { assertSessionStatus } from "./session/sessionToken";
 
 export type FirebaseSessionInput = z.infer<typeof FirebaseSessionSchema>;
 
-// Firebase から渡される必要最低限の項目だけを受け付けるスキーマ。
-const FirebaseSessionSchema = PreRegistrationSchema.pick({
-  providerType: true,
-  providerUid: true,
-  idToken: true,
-}).extend({
+// 受け付ける項目: ID トークン(と route が足す ip)だけ。古い providerType・providerUid は受けない(D105)
+const FirebaseSessionSchema = FirebaseSessionRequestSchema.extend({
   ip: z.string().optional(),
 });
 
@@ -46,9 +42,8 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
     throw new DomainError("ログイン情報が正しくありません", { status: 400 });
   }
 
-  // プロバイダー識別子と Firebase ID トークンを抽出する。
-  // providerType は要求の形として受けるが読まない(身元 = 照合したトークンの iss と uid で身元の表 auth_identities を引く。./identity/findByIdentity.ts)
-  const { providerUid, idToken, ip } = parsed.data;
+  // 身元 = 照合したトークンの iss と uid で身元の表 auth_identities を引く(./identity/findByIdentity.ts)
+  const { idToken, ip } = parsed.data;
 
   let verified: VerifiedCredential;
   try {
@@ -63,11 +58,6 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   // 検証結果に UID が含まれているかを確認し、不足時は不正リクエストとみなす。
   if (!verified.accountId) {
     throw new DomainError("プロバイダー UID を特定できませんでした", { status: 400 });
-  }
-
-  // リクエストで指定した UID と検証結果が一致するかを確認する。
-  if (verified.accountId !== providerUid) {
-    throw new DomainError("認証情報が一致しません", { status: 400 });
   }
 
   // 確かめた身元を利用者に結ぶ(照合したトークンの iss と UID で引き、全セッション失効の境目より前に認証した Firebase のセッションからは

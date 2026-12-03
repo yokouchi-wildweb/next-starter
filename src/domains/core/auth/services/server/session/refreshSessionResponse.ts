@@ -7,7 +7,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { UNKNOWN_CARRIED, type SessionUser } from "@/domains/core/auth/entities/session";
+import type { SessionUser } from "@/domains/core/auth/entities/session";
 import { parseSessionCookie } from "@/lib/jwt";
 
 import { clearSessionCookie } from "./clearSessionCookie";
@@ -37,8 +37,9 @@ export async function refreshSessionResponse(user: SessionUser | null): Promise<
   // レスポンス本文に新トークンの expiresAt を含めるため、先に Cookie を書いた
   // ヘッダーを作ってから本文付きレスポンスへ引き継ぐ。
   const cookieCarrier = new NextResponse(null);
-  // user があれば同じ引きの carried もある(無いのは別々に引いた時だけ: 作らずに強さ不明)
-  const carried = (await getSessionCarried()) ?? UNKNOWN_CARRIED;
+  // user があれば同じ引きの carried もある(無い = 検証できるセッションが無い: 運ぶ値を作らず 401)
+  const carried = await getSessionCarried();
+  if (!carried) return unauthorized("セッションの検証に失敗しました");
   const { expiresAt } = await refreshSession(cookieCarrier.cookies, { user, carried });
 
   return NextResponse.json(
