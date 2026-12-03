@@ -50,6 +50,7 @@ export const reporter = {
 - `onRequestError`: 任意。引数は Next の `onRequestError` と同じ(`@sentry/nextjs` の `captureRequestError` はそのまま渡せる)
 - 項目のファイルの最上位では Node 専用の物(`node:*`・firebase-admin・DB)を読まない。要る物は関数の中で `import()`(入口は edge 向けにも束ねられる)
 - 送り先の待ち時間は route handler の応答の遅れになる(Next が待つ)。送り先が遅いなら項目の中で送りを待たない形にする
+- DB に書く送り先の項目は、その書き込みを `runLossyWrite("server-error-report", …)`(`@/lib/drizzle`、関数の中で `import()`)で書く。API の Factory と cron の入口は失敗の記録を要求と同じ凍結の範囲の中で呼ぶので、メンテナンスの厳しい段では DB に何も書かない(既定の 1 行は出る)
 - 呼ばれる時機: `onRequestError` = Next がサーバーの失敗を受けたとき(上限 1.5 秒。redirect / notFound など Next の制御の throw は呼ばれない)| proxy の throw・API の Factory・cron の失敗は入口が `serverErrorReport.report` で同じ記録へ渡す
 - 約束の型は入口 `@/lib/serverErrorReport` から `import type` で読む
 

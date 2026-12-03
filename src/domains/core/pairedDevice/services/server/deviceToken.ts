@@ -13,7 +13,7 @@ import type { SessionDevice } from "@/domains/pairedDevice/types/domain";
 import type { PairedDeviceKindDefinition } from "@/domains/pairedDevice/types/kind";
 import type { DbTransaction } from "@/lib/crud/server";
 import { generateSecretToken, hashSecretToken } from "@/lib/crypto";
-import { db, isDatabaseConfigured } from "@/lib/drizzle";
+import { db, isDatabaseConfigured, runLossyWrite } from "@/lib/drizzle";
 
 import { getPairedDeviceKind, runDeviceVerify, safeParseDeviceScope } from "./kinds";
 import { getPublicColumns } from "@/lib/crud/server";
@@ -207,6 +207,7 @@ export async function authenticateDeviceToken(
  * lastSeenAt の間引き更新と、有効期限のスライディング延長。更新後の有効期限を返す。
  * 書き込みの失敗・競合（同時の再ペアリング等で token_hash が変わった）では延長しなかった扱いで
  * 元の期限を返し、認証自体は失敗させない（fail-soft。次のアクセスで再試行される）。
+ * 失ってよい書き込み(@/lib/drizzle の runLossyWrite): メンテナンスの厳しい段の凍結では書かずに元の期限を返す
  */
 async function touchDevice(
   deviceId: string,
@@ -234,28 +235,30 @@ async function touchDevice(
     // 同時アクセスで何度も書かないよう、条件付きで更新する。
     // token_hash 一致を条件に入れ、直前に再ペアリング・失効されたトークンの期限を延ばさない
     const throttleBoundary = new Date(now.getTime() - throttleMs);
-    const updated = await db
-      .update(PairedDeviceTable)
-      .set({
-        lastSeenAt: now,
-        lastSeenIp: state.ip,
-        ...(extendedExpiresAt ? { tokenExpiresAt: extendedExpiresAt } : {}),
-      })
-      .where(
-        and(
-          eq(PairedDeviceTable.id, deviceId),
-          eq(PairedDeviceTable.tokenHash, state.tokenHash),
-          isNull(PairedDeviceTable.revokedAt),
-          extendedExpiresAt
-            ? sql`true`
-            : or(
-                isNull(PairedDeviceTable.lastSeenAt),
-                lt(PairedDeviceTable.lastSeenAt, throttleBoundary),
-              ),
-        ),
-      )
-      .returning({ id: PairedDeviceTable.id });
-    if (extendedExpiresAt && updated.length > 0) return extendedExpiresAt;
+    const updated = await runLossyWrite("pairedDevice.touch", async () =>
+      db
+        .update(PairedDeviceTable)
+        .set({
+          lastSeenAt: now,
+          lastSeenIp: state.ip,
+          ...(extendedExpiresAt ? { tokenExpiresAt: extendedExpiresAt } : {}),
+        })
+        .where(
+          and(
+            eq(PairedDeviceTable.id, deviceId),
+            eq(PairedDeviceTable.tokenHash, state.tokenHash),
+            isNull(PairedDeviceTable.revokedAt),
+            extendedExpiresAt
+              ? sql`true`
+              : or(
+                  isNull(PairedDeviceTable.lastSeenAt),
+                  lt(PairedDeviceTable.lastSeenAt, throttleBoundary),
+                ),
+          ),
+        )
+        .returning({ id: PairedDeviceTable.id }),
+    );
+    if (extendedExpiresAt && updated && updated.length > 0) return extendedExpiresAt;
   } catch (error) {
     console.warn("[pairedDevice] failed to update last seen:", error);
   }

@@ -287,6 +287,8 @@ export function makeRouteCore<TCategory extends string = string>(
         return response;
       };
 
+      /** 通した要求の凍結の範囲（失敗の記録も同じ範囲の中で呼ぶ: 送り先の DB の書き込みは runLossyWrite で飛ぶ） */
+      let scope = { strict: false, always: false };
       try {
         // ===== 共通処理（前処理） =====
 
@@ -299,6 +301,7 @@ export function makeRouteCore<TCategory extends string = string>(
         // 通す要求は、厳しい段なら回数制限の記録からハンドラまでを DB の凍結の中で走らせる（"always" は凍結の許しの中）
         const outcome = await maintenanceOutcome(maintenance, req, config.maintenance, options.userResolution);
         if (outcome.stopped) return outcome.stopped;
+        scope = outcome;
 
         return await runInMaintenanceScope(outcome, async () => {
           // デモユーザーの書き込み操作をスキップ
@@ -464,13 +467,15 @@ export function makeRouteCore<TCategory extends string = string>(
         if (error instanceof WriteFrozenError) return maintenanceStopResponse(req, config.maintenance, maintenance?.pagePath);
         const unexpected = !isDomainError(error) || error.status >= 500;
         if (unexpected && serverError) {
-          await serverError.onServerError(error, {
-            path: req.nextUrl.pathname,
-            method: req.method,
-            headers: Object.fromEntries(req.headers),
-            requestId: auditContext.requestId,
-            operation: config.operation,
-          });
+          await runInMaintenanceScope(scope, () =>
+            serverError.onServerError(error, {
+              path: req.nextUrl.pathname,
+              method: req.method,
+              headers: Object.fromEntries(req.headers),
+              requestId: auditContext.requestId,
+              operation: config.operation,
+            }),
+          );
         } else {
           console.error(`${config.operation} failed:`, error);
         }

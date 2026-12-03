@@ -12,7 +12,7 @@ mock.module("next/server", { namedExports: { ...nextServer, connection: async ()
 
 const { createRouteFactories } = await import("./createRouteFactories.ts");
 const { MAINTENANCE_CODE } = await import("@/lib/errors");
-const { isWriteFrozen, WriteFrozenError } = await import("@/lib/drizzle");
+const { isWriteFrozen, runLossyWrite, WriteFrozenError } = await import("@/lib/drizzle");
 
 type User = { userId: string; role: string; status: string; isDemo: boolean };
 
@@ -22,7 +22,7 @@ const member: User = { userId: "u1", role: "user", status: "active", isDemo: fal
 
 type Level = "normal" | "strict" | null;
 
-function factories(opts: { level: Level; user: User | null; counter?: { activeLevel: number; resolveUser: number } }) {
+function factories(opts: { level: Level; user: User | null; counter?: { activeLevel: number; resolveUser: number }; onServerError?: () => Promise<void> }) {
   const counter = opts.counter ?? { activeLevel: 0, resolveUser: 0 };
   return createRouteFactories<Record<string, unknown>, any, any, any>({
     rateLimit: { checkRateLimit: async () => ({ allowed: true, resetAt: new Date() }) },
@@ -51,6 +51,7 @@ function factories(opts: { level: Level; user: User | null; counter?: { activeLe
       canBypass: (user: User | null) => user?.role === "admin",
       pagePath: "/maintenance",
     },
+    ...(opts.onServerError ? { serverError: { onServerError: opts.onServerError } } : {}),
   });
 }
 
@@ -227,4 +228,31 @@ test("DB の層が断った誤り(WriteFrozenError)は止めた時と同じ見�
     "POST",
   );
   assert.equal(always.status, 503);
+});
+
+test("厳しい段の失敗の記録は要求と同じ凍結の範囲の中で呼ばれ、送り先の runLossyWrite の書き込みは飛ぶ", async () => {
+  const seen: Array<{ frozen: boolean; wrote: boolean }> = [];
+  const onServerError = async () => {
+    const wrote = (await runLossyWrite("server-error-report", async () => true)) ?? false;
+    seen.push({ frozen: isWriteFrozen(), wrote });
+  };
+  const boom = async () => {
+    throw new Error("boom");
+  };
+  const original = { warn: console.warn, error: console.error };
+  console.warn = () => {};
+  console.error = () => {};
+  try {
+    const strict = factories({ level: "strict", user: member, onServerError });
+    assert.equal((await call(strict.createApiRoute({ operation: "x", operationType: "read", access: "public", user: "skip" }, boom), "GET")).status, 500);
+    const normal = factories({ level: "normal", user: member, onServerError });
+    assert.equal((await call(normal.createApiRoute({ operation: "x", operationType: "read", access: "public", user: "skip" }, boom), "GET")).status, 500);
+  } finally {
+    console.warn = original.warn;
+    console.error = original.error;
+  }
+  assert.deepEqual(seen, [
+    { frozen: true, wrote: false },
+    { frozen: false, wrote: true },
+  ]);
 });

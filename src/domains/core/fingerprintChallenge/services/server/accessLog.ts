@@ -14,7 +14,7 @@
 
 import { and, desc, eq, sql } from "drizzle-orm";
 
-import { db } from "@/lib/drizzle";
+import { db, runLossyWrite } from "@/lib/drizzle";
 import { getAuditContext } from "@/lib/audit/server";
 import { fingerprintChallengeConfig } from "@/domains/fingerprintChallenge/config";
 
@@ -42,6 +42,7 @@ export type RecordChallengeViewInput = {
  * 2. 更新できた場合のみ fingerprint_challenge_access_events に 1 行追記。
  *
  * 呼び出し元は await してよい (1 UPDATE + 1 INSERT の軽量処理) が、失敗は投げない。
+ * 失ってよい書き込み(@/lib/drizzle の runLossyWrite): メンテナンスの厳しい段の凍結では記録しない。
  */
 export async function recordChallengeView(input: RecordChallengeViewInput): Promise<void> {
   const config = fingerprintChallengeConfig.challenge.accessLog;
@@ -54,32 +55,34 @@ export async function recordChallengeView(input: RecordChallengeViewInput): Prom
     input.userAgent !== undefined ? input.userAgent : alsContext?.userAgent ?? null;
 
   try {
-    const dedupeSeconds = Math.max(0, config.dedupeSeconds);
-    const touched = await db
-      .update(FingerprintChallengeTable)
-      .set({
-        firstViewedAt: sql`COALESCE(${FingerprintChallengeTable.firstViewedAt}, NOW())`,
-        lastViewedAt: sql`NOW()`,
-        viewCount: sql`${FingerprintChallengeTable.viewCount} + 1`,
-      })
-      .where(
-        and(
-          eq(FingerprintChallengeTable.id, input.challengeId),
-          eq(FingerprintChallengeTable.userId, input.userId),
-          eq(FingerprintChallengeTable.status, "pending"),
-          sql`(${FingerprintChallengeTable.lastViewedAt} IS NULL OR ${FingerprintChallengeTable.lastViewedAt} < NOW() - make_interval(secs => ${dedupeSeconds}))`,
-        ),
-      )
-      .returning({ id: FingerprintChallengeTable.id });
+    await runLossyWrite("fingerprintChallenge.view", async () => {
+      const dedupeSeconds = Math.max(0, config.dedupeSeconds);
+      const touched = await db
+        .update(FingerprintChallengeTable)
+        .set({
+          firstViewedAt: sql`COALESCE(${FingerprintChallengeTable.firstViewedAt}, NOW())`,
+          lastViewedAt: sql`NOW()`,
+          viewCount: sql`${FingerprintChallengeTable.viewCount} + 1`,
+        })
+        .where(
+          and(
+            eq(FingerprintChallengeTable.id, input.challengeId),
+            eq(FingerprintChallengeTable.userId, input.userId),
+            eq(FingerprintChallengeTable.status, "pending"),
+            sql`(${FingerprintChallengeTable.lastViewedAt} IS NULL OR ${FingerprintChallengeTable.lastViewedAt} < NOW() - make_interval(secs => ${dedupeSeconds}))`,
+          ),
+        )
+        .returning({ id: FingerprintChallengeTable.id });
 
-    if (touched.length === 0) return; // dedupe 窓内 / pending 以外 → 記録しない
+      if (touched.length === 0) return; // dedupe 窓内 / pending 以外 → 記録しない
 
-    await db.insert(FingerprintChallengeAccessEventTable).values({
-      challengeId: input.challengeId,
-      userId: input.userId,
-      ip,
-      userAgent,
-      retentionDays: config.retentionDays,
+      await db.insert(FingerprintChallengeAccessEventTable).values({
+        challengeId: input.challengeId,
+        userId: input.userId,
+        ip,
+        userAgent,
+        retentionDays: config.retentionDays,
+      });
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

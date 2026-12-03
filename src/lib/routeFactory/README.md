@@ -101,7 +101,7 @@ export const POST = createApiRoute(
 - `display`: 止めた時の見せ方。`"page"` = メンテナンスの画面へ 303（画面の移動で届く経路。行き先は束の `pagePath`、上流は設定の `maintenance.redirectTo` = 画面の proxy と同じ）、`"json"` = 503
 - 止めた応答（`"page"` の外）: 503 + `{ message, code: "maintenance" }`（`MAINTENANCE_CODE`、`@/lib/errors`）
 - 方法と宣言の組み合わせは lint `route-http-export/http-export` が確かめる（型は export の方法を知らない）: `POST` 等は `"pass"` | `"always"` だけ、`GET` に `"pass"` は書けない（`{ write, display }` で書く）、`{ write, display }` は `GET` だけ
-- 厳しい段の DB の凍結: 通した要求も、回数制限の記録からハンドラまでを `runWithWriteFreeze({ strict: true })`（`@/lib/drizzle`）の中で走らせる。中の書き込みは DB の層が SQL を送る前に `WriteFrozenError` で断り、土台はそれを止めた時と同じ見せ方（宣言の `display`、無ければ 503）に写す（失敗の記録の口へは渡さない）。失ってよい書き込み（既読・最終の利用・閲覧の記録・回数制限の記録）は `runLossyWrite`（`@/lib/drizzle`）で書けば、凍結の中では黙って飛ぶ
+- 厳しい段の DB の凍結: 通した要求も、回数制限の記録からハンドラまでを `runWithWriteFreeze({ strict: true })`（`@/lib/drizzle`）の中で走らせる。中の書き込みは DB の層が SQL を送る前に `WriteFrozenError` で断り、土台はそれを止めた時と同じ見せ方（宣言の `display`、無ければ 503）に写す（失敗の記録の口へは渡さない）。ほかの失敗の記録の口も同じ凍結の範囲の中で呼ぶ（送り先の DB の書き込みは `runLossyWrite` で飛ぶ。`src/lib/serverErrorReport/README.md`）。失ってよい書き込み（既読・最終の利用・閲覧の記録・回数制限の記録）は `runLossyWrite`（`@/lib/drizzle`）で書けば、凍結の中では黙って飛ぶ
 - 通る人: `canBypassMaintenance`（`src/domains/core/setting/utils/maintenanceBypass.ts`、既定は設定の `maintenance.bypassRoles` = 管理者・debugger）が true の利用者（通常の段だけ。厳しい段ではバイパスを確かめない）。画面の proxy と同じ判定で、DB 同期・利用できる status の利用者だけ（停止中の管理者は止まる）
 - 通らない物: `user: "skip"` のルート（利用者を解かない）と端末の主体（利用者がいない）
 - 通す宣言: そのルート自身が設定に書く（中央の一覧は無い）

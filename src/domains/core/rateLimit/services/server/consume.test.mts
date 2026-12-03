@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { allowFrozenWrites, runWithWriteFreeze } from "@/lib/drizzle";
+
 import { createRateLimit } from "./consume";
 import type { FixedInput, RateLimitStore, SlidingInput } from "./store";
 
@@ -68,4 +70,32 @@ test("入力の確かめ: scope はカテゴリか <地区>.<名前>、weight �
   assert.equal(calls.length, 0, "確かめに落ちたら表に触れない");
   await rl.consumeRateLimit({ key: { scope: "rateLimit.judgeFail15m", identifier: "u" }, rule: fixed });
   assert.equal(calls.length, 1);
+});
+
+test("メンテナンスの厳しい段の凍結: 数えずに peek の答え(既に上限なら拒否)。凍結の許しの中は今の通り数える", async () => {
+  const { rl, calls } = setup();
+  const input = { key: { scope: "signup", identifier: "9.9.9.9" }, rule: "signup" } as const;
+  for (let i = 0; i < 3; i += 1) await rl.consumeRateLimit(input);
+  calls.length = 0;
+  const original = console.warn;
+  console.warn = () => {};
+  try {
+    const frozen = await runWithWriteFreeze({ strict: true }, () => rl.consumeRateLimit(input));
+    assert.equal(frozen.allowed, false);
+    assert.equal(frozen.count, 3);
+    assert.deepEqual(calls.map((c) => c.op), ["peekFixed"]);
+
+    const fresh = { key: { scope: "signup", identifier: "8.8.8.8" }, rule: { window: "sliding", windowSeconds: 60, bucketSeconds: 10, limit: 2 } } as const;
+    calls.length = 0;
+    const open = await runWithWriteFreeze({ strict: true }, () => rl.consumeRateLimit(fresh));
+    assert.equal(open.allowed, true);
+    assert.equal(open.count, 0);
+    assert.deepEqual(calls.map((c) => c.op), ["peekSliding"]);
+
+    calls.length = 0;
+    await runWithWriteFreeze({ strict: true }, () => allowFrozenWrites("always-route", () => rl.consumeRateLimit(fresh)));
+    assert.deepEqual(calls.map((c) => c.op), ["consumeSliding"]);
+  } finally {
+    console.warn = original;
+  }
 });
