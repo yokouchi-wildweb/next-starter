@@ -17,6 +17,7 @@ export type {
   ExtraOrderByClause,
   AuditConfig,
   BulkAuditMode,
+  CrudAuditWrapperVerb,
 } from "./drizzle/types";
 
 // 秘匿カラム

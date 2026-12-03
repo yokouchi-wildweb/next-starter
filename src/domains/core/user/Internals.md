@@ -112,6 +112,8 @@ export const UserTable = pgTable("users", {
 | 復元 | `wrappers/restore.ts`（汎用 `/api/user/[id]/restore`） | `deleted_at` を戻す（表示名衝突時は自動サフィックス） |
 | 物理削除（管理者） | `wrappers/hardDelete.ts` / `DELETE /api/admin/user/[userId]/hard-delete` | 削除前のユーザー情報全体を `before` に入れた監査ログ `user.hard_deleted` を記録 → DB 行を物理削除（同じ TX の削除の直前の節目 hardDeleting で auth の項目が提供元のアカウントを消す。providerType が local でない行だけ。アバターの実物も消える）→ その人の未使用のアップロードを取り消す |
 
+監査ログは 1 操作 1 行: ソフトデリートの `user.soft_deleted`・物理削除の `user.hard_deleted`(理由つき)は wrapper が書き、土台 `userBase` の監査は `wrapperRecorded: ["deleted", "hard_deleted"]` で同じ操作の `user.deleted` / `user.hard_deleted` を書かない(crud の 1 件の delete / hardDelete だけ。`src/lib/crud/README.md` のオプション)
+
 物理削除を分けている理由:
 
 - 管理画面の通常一覧から外す用途（ソフトデリート）と、DB から消す用途（物理削除）を分離し、誤操作による完全削除を防ぐ。ソフトデリートは復元可能な猶予期間として機能する

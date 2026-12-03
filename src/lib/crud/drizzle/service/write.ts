@@ -262,7 +262,7 @@ export function createWriteMethods<TTable extends PgTable & { id: AnyPgColumn },
         }
 
         if (audit && before) {
-          await auditOnDelete(executor, before, { hard: !deletedAtColumn });
+          await auditOnDelete(executor, before, { hard: !deletedAtColumn, single: true });
         }
       };
 
@@ -308,7 +308,7 @@ export function createWriteMethods<TTable extends PgTable & { id: AnyPgColumn },
         } catch (error) {
           handleConstraintError(error);
         }
-        if (audit && before) await auditOnDelete(executor, before, { hard: true });
+        if (audit && before) await auditOnDelete(executor, before, { hard: true, single: true });
       };
 
       if (audit && !tx) {

@@ -100,7 +100,11 @@ export type BulkAuditMode = "aggregate" | "detail" | "off";
  * - bulkMode: bulk 操作の記録モード（既定: aggregate）
  * - retentionDays: ログ保持日数（省略時は recorder 既定）
  * - strict:    true（既定）で失敗時 throw、false で dead-letter 退避（best-effort）
+ * - wrapperRecorded: 1 件の delete / hardDelete のうち、ドメインの wrapper が自分で記録する動詞(crud はその行を書かない。
+ *   同じ操作の監査を 2 行にしない。bulk の削除は今どおり記録する)。Drizzle だけ(Firestore の crud に監査は無い)
  */
+export type CrudAuditWrapperVerb = "deleted" | "hard_deleted";
+
 export type AuditConfig = {
   enabled: boolean;
   targetType: string;
@@ -109,6 +113,7 @@ export type AuditConfig = {
   bulkMode?: BulkAuditMode;
   retentionDays?: number;
   strict?: boolean;
+  wrapperRecorded?: readonly CrudAuditWrapperVerb[];
   recorder: AuditRecorder;
 };
 
