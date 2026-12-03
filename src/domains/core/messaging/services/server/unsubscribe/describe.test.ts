@@ -18,7 +18,10 @@ afterEach(() => {
   else process.env[UNSUBSCRIBE_SECRET_ENV] = saved;
 });
 const lists = {
-  categories: { marketing: { label: "キャンペーン情報", kind: "promotion" }, activity: { label: "アクティビティ", kind: "activity" } },
+  categories: {
+    marketing: { label: "キャンペーン情報", kind: "promotion" as const },
+    activity: { label: "アクティビティ", kind: "activity" as const },
+  },
   channels: { email: { key: "email", label: "メール", promotionConsent: true } as MessageChannel },
 };
 

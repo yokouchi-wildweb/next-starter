@@ -294,6 +294,7 @@ export const testConfig: MessagingConfig = {
     activity: { label: "アクティビティ" },
     promotion: { label: "プロモーション" },
   },
+  promotionConsent: { label: "キャンペーン情報を受け取る", retainDaysAfterClose: 1095 },
 };
 
 export const FIXED_NOW = new Date("2026-11-10T00:00:00.000Z");

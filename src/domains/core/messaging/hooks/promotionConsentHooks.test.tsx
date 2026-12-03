@@ -15,6 +15,7 @@ g.document = dom.window.document;
 g.HTMLElement = dom.window.HTMLElement;
 g.Node = dom.window.Node;
 g.MouseEvent = dom.window.MouseEvent;
+g.getComputedStyle = dom.window.getComputedStyle;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 
 let reads = 0;

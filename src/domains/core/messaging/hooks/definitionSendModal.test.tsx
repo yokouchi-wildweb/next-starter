@@ -211,7 +211,7 @@ test("broadcast の人数の見込み: 確認へ進む時に { message, target }
   await act(async () => {
     await view.m().requestConfirm();
   });
-  assert.deepEqual(calls.find((call) => call[0] === "estimate"), ["estimate", { message: "notice.estimate", target: { type: "all" } }]);
+  assert.deepEqual(calls.find((call) => call[0] === "estimate"), ["estimate", { message: "notice.estimate", target: { type: "all" }, channels: ["inApp"] }]);
   assert.equal(view.m().step, "confirm");
   assert.deepEqual(view.m().estimate, { count: 3, fixedAtSend: true });
   assert.equal(view.m().estimateOverLimit, false);

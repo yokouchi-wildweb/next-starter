@@ -531,7 +531,7 @@ test("new: 種別 → 宛先 → テンプレートを読み込む(固定)→ �
   });
   assert.equal(m().step, "confirm");
   assert.equal(m().estimate?.count, 12);
-  assert.deepEqual(calls[2], ["estimate", { target: { type: "all" } }]);
+  assert.deepEqual(calls[2], ["estimate", { target: { type: "all" }, category: "campaign", channels: ["email"] }]);
   await act(async () => {
     await m().confirmSend();
   });
@@ -799,7 +799,11 @@ test("initialRecipients: 宛先は選んだ利用者から始まり、変えら�
   assert.deepEqual(m().target.userIds, ["u2"], "管理者が変えられる");
   await typeField(m, "subject", "お知らせ");
   await act(async () => m().requestConfirm());
-  assert.deepEqual(calls.find(([name]) => name === "estimate")?.[1], { target: { type: "users", userIds: ["u2"] } });
+  assert.deepEqual(calls.find(([name]) => name === "estimate")?.[1], {
+    target: { type: "users", userIds: ["u2"] },
+    category: "operatorDirect",
+    channels: ["email", "inApp"],
+  });
   await act(async () => m().confirmSend());
   const sent = calls.find(([name]) => name === "send")?.[1] as Record<string, unknown>;
   assert.deepEqual(sent.target, { type: "users", userIds: ["u2"] });

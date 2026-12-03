@@ -70,12 +70,20 @@ const TODAY: Record<string, { from: string; table: string; where: string; order:
     order: `"expires_at"`,
     pii: true,
   },
+  // 移した削除ではなく新しい項目(宣伝のメールの同意の履歴、退会・削除の後の残す日が過ぎた行)。同じ形で中身を確かめる
+  "messaging/messagePromotionConsentEvents": {
+    from: "message_promotion_consent_events (retain_until < now)",
+    table: "message_promotion_consent_events",
+    where: `"retain_until" < $1::timestamptz`,
+    order: `"retain_until"`,
+    pii: true,
+  },
 };
 
 /** 移した削除でない上流の項目(消し方を項目が渡す remove の項目。中身の検査は各ドメインのテスト: demo/services/server/guestExpiry.test.ts) */
 const OTHER_UPSTREAM = ["demo/guestDemoUsers"];
 
-test("一覧: 上流の項目は移した削除 9 つ + remove の項目(Tier1 はちょうど、fork は含む)、字面が使える", async () => {
+test("一覧: 上流の項目は移した削除 9 つ + 新しい項目 + remove の項目(Tier1 はちょうど、fork は含む)、字面が使える", async () => {
   const expiryRules = await loadItems();
   const names = expiryRules.map((entry) => `${entry.domain}/${entry.name}`);
   const upstream = [...Object.keys(TODAY), ...OTHER_UPSTREAM];

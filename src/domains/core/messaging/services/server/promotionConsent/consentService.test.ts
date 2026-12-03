@@ -109,7 +109,8 @@ test("withdraw: 門が閉でも granted なら履歴(ラベル null・送信)と
 });
 
 test("withdraw: 行なし・withdrawn は何も書かない", async () => {
-  for (const initial of [{}, { [USER]: "withdrawn" as const }]) {
+  const initials: Record<string, MessagePromotionConsentState>[] = [{}, { [USER]: "withdrawn" }];
+  for (const initial of initials) {
     const fake = fakeStore(initial);
     assert.deepEqual(await service(fake.store).withdraw(WITHDRAW), { recorded: false, reason: "unchanged" });
     assert.equal(fake.events.length, 0);
