@@ -31,6 +31,7 @@ import {
 } from "@/domains/core/auth/services/client/signup";
 import { err, isHttpError } from "@/lib/errors";
 import { getRecaptchaToken, isV2ChallengeRequired, RECAPTCHA_ACTIONS, useRecaptcha, useRecaptchaV2Challenge } from "@/lib/recaptcha";
+import { issueToken, saveToken } from "@/lib/transitionGuard";
 import { reloadTo } from "@/lib/url";
 
 import { SIGNUP_TICKET_KEY } from "./keys";
@@ -137,7 +138,10 @@ export function useSignupRegistrationForm({ consentSlots }: UseSignupRegistratio
     async (payload: SignupSubmitPayload, tokens: { recaptchaToken?: string; recaptchaV2Token?: string }) => {
       const result = await submitSignup(payload, tokens);
       await refreshSession();
-      reloadTo(welcomeHref(result.destination || authConfig.signup.welcomeDestination));
+      const href = welcomeHref(result.destination || authConfig.signup.welcomeDestination);
+      // ようこそは遷移の守り(useSignupComplete)が遷移トークンを求める。読み直しでも sessionStorage は残るので、移る前に置く
+      saveToken(issueToken(href));
+      reloadTo(href);
     },
     [refreshSession],
   );

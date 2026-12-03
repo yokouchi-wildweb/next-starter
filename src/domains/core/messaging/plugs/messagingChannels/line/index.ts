@@ -4,7 +4,7 @@
 // 宛先は auth の公開の読み口 listNotifyRecipients(通知の許可 = 用途 notify が生きている LINE の身元の subject と友だちの状態、D55)。
 // 提供元は lib line の項目そのもの(lineConnectionProvider)を渡す。中身: ./createLineChannel.ts
 
-import { listNotifyRecipients } from "@/domains/core/auth/services/server/connections";
+import { listNotifyRecipients } from "@/domains/core/auth/services/server/connectionReads";
 import { lineConnectionProvider, pushMessage, textMessage } from "@/lib/line";
 
 import { messagingConfig } from "@/domains/core/messaging/config";

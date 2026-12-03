@@ -137,12 +137,18 @@ async function ensureIdentities(tx: DbTransaction, wanted: Array<IdentityKey & {
     .select({ id: AuthIdentityTable.id, issuer: AuthIdentityTable.issuer, subject: AuthIdentityTable.subject, user_id: AuthIdentityTable.user_id })
     .from(AuthIdentityTable)
     .where(and(inArray(AuthIdentityTable.issuer, issuers), inArray(AuthIdentityTable.subject, subjects)));
-  const owner = new Map(wanted.map((w) => [identityMapKey(w), w.userId]));
+  // 持ち主の利用者ごとに引く(同じ (issuer, subject) を 2 行が求めた時、身元を取った方だけが自分の id を得る。取れなかった方は確認の heldByOther)
+  const asked = new Set(wanted.map((w) => ownedIdentityKey(w)));
   for (const row of rows) {
-    const key = identityMapKey(row);
-    if (owner.get(key) === row.user_id) ids.set(key, row.id);
+    const key = ownedIdentityKey({ issuer: row.issuer, subject: row.subject, userId: row.user_id });
+    if (asked.has(key)) ids.set(key, row.id);
   }
   return ids;
+}
+
+/** ensureIdentities の結果を引く鍵 = (issuer, subject) と持ち主の利用者 */
+function ownedIdentityKey(w: IdentityKey & { userId: string }): string {
+  return `${identityMapKey(w)}\n${w.userId}`;
 }
 
 /** 用途の許可を足す(在れば何もしない)。足した数を返す */
@@ -283,7 +289,7 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
         const grants: Array<{ identityId: string; use: string }> = [];
         const passwords: Array<typeof AuthPasswordCredentialTable.$inferInsert> = [];
         for (const w of wanted) {
-          const identityId = ids.get(identityMapKey(w));
+          const identityId = ids.get(ownedIdentityKey(w));
           if (!identityId) continue;
           grants.push({ identityId, use: LOGIN_USE });
           if (w.row.provider_type === "local" && w.row.local_password) {
@@ -369,7 +375,7 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
           const grants: Array<{ identityId: string; use: string }> = [];
           const infos: Array<{ identityId: string; item: string; value: unknown }> = [];
           for (const w of wanted) {
-            const identityId = ids.get(identityMapKey(w));
+            const identityId = ids.get(ownedIdentityKey(w));
             if (!identityId) continue;
             grants.push({ identityId, use: NOTIFY_USE });
             if (w.row.display_name) infos.push({ identityId, item: INFO_NAME, value: w.row.display_name });
@@ -409,7 +415,7 @@ export async function backfillIdentities(deps: BackfillDeps, options: { budgetMs
           const keys: Array<typeof AuthProviderKeyTable.$inferInsert> = [];
           const infos: Array<{ identityId: string; item: string; value: unknown }> = [];
           for (const w of wanted) {
-            const identityId = ids.get(identityMapKey(w));
+            const identityId = ids.get(ownedIdentityKey(w));
             if (!identityId) continue;
             grants.push({ identityId, use: API_USE, scope: w.row.scopes });
             // 値は @/lib/crypto の暗号のまま写す(復号しない)

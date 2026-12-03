@@ -87,6 +87,14 @@ fork で親の持ち物（基準にある JSON。持ち主は所有の道具の 
 - `--delete-profile <id>` → `hasProfile: false`（`--remove-json` でもプロフィールの JSON は残す）
 - 自分で足した JSON は今どおり JSON を書く・消す。親の持ち物か見分けられない（親の remote が無い等）時は書かずに止まる
 
+### 退会済みのユーザーを物理削除する
+
+運用者が退会済みのユーザーの行を消す(切り替えの命令の確かめが止めた退会済みの重複の行など、auth の Internals.md「切り替えの命令」)。
+
+- コマンド(運用者): `pnpm task user:hard-delete -- --users <id>[,<id>...] --reason "<理由>" [--dry-run]`
+  - 中身は 1 人ずつ `userService.hardDelete`(監査 `user.hard_deleted`・節目 `hardDeleting`)。消すのは `withdrawn` の人だけで、ほかの状態の人が 1 人でも並びに居れば何も消さずに止める
+  - 止める鍵は無い: 打ち直すと消えた人は「見つからない」で飛ばす
+
 ### 状態をまとめて変える
 
 運用者が複数のユーザーの状態をまとめて変える(規約違反の一斉の処分保留・誤ロックの一斉の解除など)。
