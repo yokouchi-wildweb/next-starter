@@ -73,7 +73,7 @@ README があるものはリンク先が一次資料。README が無いものは
 | [storageObject](storageObject/README.md) | ファイル台帳（アップロード権の発行・commit・取り消し・非公開ファイルの都度認可の読み取り・業務行への紐付け） |
 | [batchJob](batchJob/README.md) | 大量データのチャンク分割処理 |
 | [cronCheckpoint](cronCheckpoint/README.md) | 差分 cron / 再開可能バッチのチェックポイント |
-| [outbox](outbox/README.md) | 送り箱: 外への副作用を業務の更新と同じ取引で積み、コミットの後に押し、定期処理 outbox-dispatch が再試行・隔離・監視つきで届ける(既定で閉、機能 outbox) |
+| [outbox](outbox/README.md) | 送り箱: 外への副作用を業務の更新と同じ取引で積み、コミットの後に押し、定期処理 outbox-dispatch が再試行・隔離・監視つきで届ける(上流の既定は開、機能 outbox。上流の処理の項目は auth.deleteAccount・auth.revokeSessions・auth.disableAccount) |
 | [providerEvent](providerEvent/README.md) | 提供元の出来事の受け取りの記録(webhook の署名の後に記録 → 処理 → 処理済みの印、重複を消す、常設) |
 | [taskRun](taskRun/README.md) | pnpm task の実行の記録（止める鍵・結果不明、HTTP なし） |
 | [incrementalRefresh](incrementalRefresh/README.md) | 派生テーブル（read-model）の差分再計算 |

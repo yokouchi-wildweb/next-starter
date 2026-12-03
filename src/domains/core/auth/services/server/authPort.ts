@@ -7,10 +7,18 @@ import { getAuthAdapter, type AuthOperations } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { isBackendNotConfiguredError } from "@/lib/errors";
 
+// 節目の tx の段の印は末端のファイルから読む(節目の一覧の生成物 → auth の項目 → ここ、の輪を作らない)
+import { currentLifecycleTxStage, ProviderCallInLifecycleTxError } from "@/domains/core/user/services/server/lifecycle/txStage";
+
 import { createCredentialStore } from "./credentialStore";
 
-/** 口 auth の操作(tx を渡せば local の store はその中で読み書きする) */
+/**
+ * 口 auth の操作(tx を渡せば local の store はその中で読み書きする)。
+ * 利用者の節目の tx の段の中では投げる(ProviderCallInLifecycleTxError): 提供元を取引の中で呼ばない、外への副作用は送り箱(D58 (4))
+ */
 export function getAuthOperations(tx?: DbTransaction): AuthOperations {
+  const stage = currentLifecycleTxStage();
+  if (stage) throw new ProviderCallInLifecycleTxError(stage);
   return getAuthAdapter().bind(createCredentialStore(tx));
 }
 

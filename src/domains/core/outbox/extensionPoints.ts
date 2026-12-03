@@ -4,7 +4,7 @@
 
 export const extensionPoints = {
   // 送り箱の処理: 差す側の <ドメイン>/plugs/outboxHandlers/<名前>.ts(lib は <lib>/plugs/…)の export const handler = { kind, schema, handle, maxAttempts?, backoff? }。
-  // kind = "<差した地区>.<動作>"(先頭が違えば生成で止める、keyPrefix)、全体で一意。使う時に gate.plugs で閉じたドメインの項目を外す(その行は保留)。上流の項目は 0
+  // kind = "<差した地区>.<動作>"(先頭が違えば生成で止める、keyPrefix)、全体で一意。使う時に gate.plugs で閉じたドメインの項目を外す(その行は保留)。上流の項目は auth の 3 つ(auth.deleteAccount・auth.revokeSessions・auth.disableAccount)
   // 上書き: maxAttempts・backoff だけ(上流の項目の隣の <名前>.override.ts)
   outboxHandlers: {
     change: "add",

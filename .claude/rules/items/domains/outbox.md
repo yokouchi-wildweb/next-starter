@@ -6,7 +6,7 @@ paths:
 ---
 # domains/outbox
 what: the outbox: a durable external side effect (provider sync, a delivery notice) is written as one row in the same transaction as the DB update (enqueueOutbox / withOutbox, @/domains/outbox/services/server), pushed once after commit (kickOutbox) and guaranteed by the budgeted cron outbox-dispatch
-use: outbox (no paths, default off; a feature that uses it lists core/outbox or dependsOn outbox)
+use: outbox (no paths, default on upstream: the firebase auth implementation requires it; a local-only fork may close it in switches; a feature that uses it lists core/outbox or dependsOn outbox)
 change: add = <domain or lib>/plugs/outboxHandlers/<name>.ts (export const handler) | override = <name>.override.ts beside an upstream handler (maxAttempts, backoff only) | counterpart = src/config/domains/outbox.config.ts (retry defaults, dispatch budget, monitoring thresholds)
 rules:
 using:

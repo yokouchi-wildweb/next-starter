@@ -2,6 +2,7 @@
 // 項目の一覧を 1 つの節目で走らせる(一覧は渡す。生成物を読むのは ./runUserLifecycle.ts)。
 // 順: enabled で絞る → tx の段の required(一覧の順、投げれば呼び手の TX ごと戻る)→ tx の段の任意(項目ごとに savepoint、
 // 失敗はそこだけ戻して記録し続ける)→ afterCommit の段を積む(走らせるのは一番外のコミットの後、./transaction.ts)
+// tx の段は印(./txStage.ts)の中で走らせる: 中で提供元の口を得ると投げる(D58 (4))
 
 import type {
   UserLifecycleEvents,
@@ -10,6 +11,8 @@ import type {
   UserLifecycleStage,
 } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";
+
+import { runInLifecycleTxStage } from "./txStage";
 
 /** 一覧の 1 行(生成物の形のうち走らせ手が読む欄) */
 export type UserLifecycleEntry = { domain: string | null; name: string; plug: UserLifecycleItem };
@@ -38,7 +41,8 @@ export async function runLifecycleItems<M extends UserLifecycleMilestone>(
   const isRequired = (entry: UserLifecycleEntry) => entry.plug.required ?? true;
 
   for (const entry of active.filter(isRequired)) {
-    await stageOf(entry)?.tx?.(event, tx);
+    const run = stageOf(entry)?.tx;
+    if (run) await runInLifecycleTxStage(labelOf(entry, milestone), () => run(event, tx));
   }
 
   for (const entry of active.filter((e) => !isRequired(e))) {
@@ -47,7 +51,7 @@ export async function runLifecycleItems<M extends UserLifecycleMilestone>(
     try {
       // savepoint: 入れ子の transaction。投げればこの項目の書き込みだけが戻る
       await tx.transaction(async (savepoint) => {
-        await run(event, savepoint as DbTransaction);
+        await runInLifecycleTxStage(labelOf(entry, milestone), () => run(event, savepoint as DbTransaction));
       });
     } catch (error) {
       console.error(`[userLifecycle] optional item failed: ${labelOf(entry, milestone)} (user ${event.userId})`, error);

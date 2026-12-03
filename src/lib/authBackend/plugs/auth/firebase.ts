@@ -21,6 +21,8 @@ export const declaration = {
   requires: [],
   billing: [{ kind: "mau" }],
   env: { required: ["MY_SERVICE_ACCOUNT_KEY"] },
+  // 提供元の側の副作用(セッションの取り消し・無効化・物理削除の時のアカウントの削除)は送り箱が届ける(D58 (2)(5))
+  requiresFeatures: ["outbox"],
 } as const satisfies BackendDeclaration;
 
 const operations = createFirebaseAuthOperations(getServerAuth);
