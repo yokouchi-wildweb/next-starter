@@ -2,6 +2,7 @@
 
 import { USER_PROVIDER_TYPES, USER_ROLES, USER_STATUSES } from "@/domains/core/user/constants";
 import { UserNameNullishSchema, UserNameSchema } from "@/domains/core/user/entities/userName";
+import { passwordRuleSchema } from "@/lib/passwordHash/rule";
 import { storageMediaValueSchema } from "@/lib/storage";
 import { createHashPreservingNullish } from "@/utils/hash";
 import { emptyToNull } from "@/utils/string";
@@ -21,10 +22,12 @@ export const UserCoreSchema = z.object({
     .email()
     .nullish()
     .transform((value) => emptyToNull(value)),
+  // 平文のパスワード(管理画面・コンソールの作り手)。決まりは lib passwordHash の 1 か所(値は削らない)、通った値をハッシュにする
   localPassword: z
     .string()
     .nullish()
     .transform((value) => emptyToNull(value))
+    .pipe(passwordRuleSchema.nullish())
     .transform(async (value) => await createHashPreservingNullish(value)),
   lastAuthenticatedAt: z.coerce.date().nullish(),
   phoneNumber: z

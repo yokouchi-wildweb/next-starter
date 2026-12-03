@@ -141,7 +141,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 | 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
 |------|------|------|------|
-| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | 空(trim の後)は 400「パスワードを入力してください」・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
+| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | パスワードの決まり(`@/lib/passwordHash/rule` の `passwordRuleSchema`: 8〜128 文字・先頭と末尾に空白なし、値は削らずに保存)に合わなければ 400(その文)・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
 | `POST /api/admin/user/[userId]/password` | route(管理者のみ) | body `{ password }` → `{ ok: true }` | 上と同じ |
 
 - 保存先は身元の表で振り分ける: 自前の身元 = 自前の資格(口 auth の local の操作がハッシュにし、資格の行と users.local_password に書く)+ ロックアウトの数のリセット(users と資格)を 1 つの TX で | メールとパスワードのアカウント = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)| ほか 400。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効

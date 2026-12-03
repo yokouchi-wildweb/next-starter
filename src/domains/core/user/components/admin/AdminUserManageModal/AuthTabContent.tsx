@@ -20,6 +20,7 @@ import { useSetAccountPassword } from "@/domains/core/auth/hooks/useSetAccountPa
 import { useAdminCredentialSummary } from "@/domains/core/auth/hooks/useAdminCredentialSummary";
 import { formatForDisplay, formatToE164 } from "@/domains/core/user/utils/phoneNumber";
 import { UserInfoHeader } from "./UserInfoHeader";
+import { passwordRuleSchema } from "@/lib/passwordHash/rule";
 
 // --- 認証方法ラベル ---
 // ログインに使える身元の発行元(資格の要約の loginIssuers、auth の身元の表)を名前にする。users の古い列 provider_type は読まない
@@ -111,11 +112,12 @@ function PasswordSection({ user, onSuccess }: SectionProps) {
   const { trigger, isMutating } = useSetAccountPassword();
   const { showToast } = useToast();
 
-  const isValid = password.trim().length >= 8;
+  // パスワードの決まりは lib passwordHash の 1 か所(値は削らずに送る: 登録・再設定・ログインと同じバイト列)
+  const isValid = passwordRuleSchema.safeParse(password).success;
 
   const handleSave = async () => {
     try {
-      await trigger({ userId: user.id, password: password.trim() });
+      await trigger({ userId: user.id, password });
       showToast("パスワードを更新しました", "success");
       setPassword("");
       onSuccess();
