@@ -153,9 +153,9 @@ const layoutNoServerData = {
     docs: { description: "UI の場所(Screen・page・layout・_layout・guard.ts・_components・components・hooks)はサーバーのデータを取らない(services/server・DB を値で import しない。layout は loader も)" },
     messages: {
       serverService:
-        '"{{source}}" はサーバーのサービスです。UI の場所はデータを取りません。取得は同じルートの loader(guard.ts の createLoader)へ(詳細: src/domains/core/auth/README.md)',
+        '"{{source}}" はサーバーのサービスです。UI の場所はデータを取りません。取得は同じルートの loader(guard.ts の createLoader)へ(詳細: src/domains/core/auth/Internals.md「置き場所の検査」)',
       db: '"{{source}}" は DB です(接続・drizzle-orm の値・Firebase Admin・entities/drizzle の表)。UI の場所では import しません。取得はドメインのサービス → loader へ(型だけは可)',
-      loader: '"{{source}}" は loader です。layout は loader を呼びません(loader は Screen が呼ぶ。詳細: src/domains/core/auth/README.md)',
+      loader: '"{{source}}" は loader です。layout は loader を呼びません(loader は Screen が呼ぶ。詳細: src/domains/core/auth/Internals.md「置き場所の検査」)',
     },
     schema: [],
   },

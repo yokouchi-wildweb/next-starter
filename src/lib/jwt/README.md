@@ -87,4 +87,4 @@ if (result) {
 
 ## Related
 
-- セッションの読み方: `src/domains/core/auth/README.md`
+- セッションの読み方: `src/domains/core/auth/Internals.md`

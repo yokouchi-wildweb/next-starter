@@ -3,7 +3,7 @@
 // セッションの部品 2 つ(公開の口 establishSession と上流の 5 か所が使う。userService を読まない = token.ts からも循環なしで使える)。
 // - assertSessionStatus: 状態の分岐(上流の既定)
 // - issueSessionToken: SessionUser の組み立てと署名(cookie は書かない)
-// 詳細: ./establishSession.ts、src/domains/core/auth/README.md「セッション」
+// 詳細: ./establishSession.ts、src/domains/core/auth/Internals.md「セッション」
 
 import { gate } from "@/featureGate";
 import { demoConfig } from "@/domains/core/demo/config";
@@ -67,7 +67,7 @@ export function demoSessionMaxAgeSeconds(): number {
 /**
  * SessionUser を組み立ててトークンを署名する。cookie は書かない(書くのは呼び手 = route か establishSession)。
  * carried = その道が確かめた事実(認証した時刻・手段・身元)。クレーム auth_time / amr / idn として運ぶ
- * (分からない値は書かない。身元の無い道 = デモは idn を書かない。src/domains/core/auth/README.md「セッションのクレーム」)。
+ * (分からない値は書かない。身元の無い道 = デモは idn を書かない。src/domains/core/auth/Internals.md「セッションのクレーム」)。
  * maxAge の既定: isDemo ならデモの短い時間(demoSessionMaxAgeSeconds)、他は通常
  */
 export async function issueSessionToken(

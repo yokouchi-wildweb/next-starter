@@ -51,4 +51,4 @@ editing:
 - hook_contract: hook names, args, returns, form fields = contract, change → notice
 - no_consent_default: upstream has no marketing checkbox and no consent default
 - referral_param: invite params in mails only while referral is open (route+service)
-read: accounts → Overview | flows, provider connections, new sign-in → Usage | endpoints, mails → API | hooks, means → src/domains/core/auth/API.md API | config → Extension | session, guards → Internals
+read: accounts → Overview | flows, provider connections, new sign-in → Usage | endpoints, mails → API | hooks, means → src/domains/core/auth/API.md API | config → Extension | session, guards → src/domains/core/auth/Internals.md Internals
