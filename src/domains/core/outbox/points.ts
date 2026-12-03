@@ -9,12 +9,20 @@ export type OutboxPayload = { v: number } & { [key: string]: unknown };
 /** 処理の項目の名前: "<差した地区>.<動作>"(表の kind の列・積む時の kind も同じ型) */
 export type OutboxKind = `${string}.${string}`;
 
+/**
+ * 入口が渡す道具(名前 → 値)。ドメインの処理が自分で読めない物(@/wiring の一覧など)を、wiring を読める入口(cron の task.ts)が渡す。
+ * 押す(kickOutbox、ドメインのコードの中)は渡さない = 空。要る道具が無い処理は OutboxHandlerDepsMissingError を投げ、行は保留されて定期処理が届ける
+ */
+export type OutboxHandlerDeps = Readonly<Record<string, unknown>>;
+
 /** 処理に渡す文脈。id は提供元の冪等の鍵に使う(少なくとも 1 回届く・順序なし) */
 export type OutboxHandlerContext = {
   /** 送り箱の行の id */
   id: string;
   /** 何回目の試行か(1 から) */
   attempt: number;
+  /** 入口が渡した道具(押す時は空) */
+  deps: OutboxHandlerDeps;
 };
 
 /** 再試行の間隔: 指数(baseSeconds × 2^(試行 − 1))、maxSeconds で頭打ち */

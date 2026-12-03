@@ -183,7 +183,7 @@ lib authBackend の増設点 `connectionProviders` の X の項目 `x`(`plugs/co
 - 身元: `email` は null・`authTime` は null(強さが分からない)・`received` = `{ name, preferred_username }`(画像は取らない)・`grantedScopes` = 応答の `scope`
 - 開始: 認可の URL(`https://x.com/i/oauth2/authorize`)に呼び手の `state` と PKCE(`code_challenge`、S256)。nonce は使わない
 - 誤り: 交換・利用者の API の 4xx・`access_token` や `id` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、5xx・届かない = そのまま投げる
-- 設定: `src/config/lib/x.config.ts` の `oauthClientId` / `oauthClientSecret`(既定は `X_OAUTH2_CLIENT_ID` / `X_OAUTH2_CLIENT_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない。X Developer Portal のコールバック URL に `https://<your-domain>/api/auth/methods/x/callback` を足す
+- 設定: `src/config/lib/x.config.ts` の `oauthClientId` / `oauthClientSecret`(既定は `X_OAUTH2_CLIENT_ID` / `X_OAUTH2_CLIENT_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない。X Developer Portal のコールバック URL に `https://<your-domain>/api/auth/connections/x/callback` を足す
 - 作り手 `createXConnectionProvider({ client, endpoints? })`(入口 `.`、窓口を差し替えてテストする)。検査 `pnpm test src/lib/x/connectionProvider/createXConnectionProvider.test.ts`
 
 ### X 連携ボタン（ダウンストリームでの最小実装）

@@ -33,10 +33,25 @@ mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
       updateLastAuthenticated: async () => {},
-      findByProviderUid: async () => currentUser,
+      findIdentityUser: async () => currentUser,
     },
   },
 });
+// 身元の表は偽物(身元の行が在れば login の許可も在る)
+mock.module("../connections/store", {
+  namedExports: {
+    LOGIN_USE: "login",
+    findIdentity: async () => (currentUser !== null ? { id: "idn-1", user_id: "u1" } : null),
+    findGrant: async () => ({ id: "g-1" }),
+    findIdentityOfUser: async () => (currentUser !== null ? { id: "idn-1", subject: "provider-uid" } : null),
+    linkIdentity: async () => ({ id: "idn-1" }),
+    ensureLoginGrant: async () => {},
+  },
+});
+mock.module("../identity/linkLoginIdentity", {
+  namedExports: { linkLoginIdentity: async () => ({}), linkLoginIdentityNow: async () => ({}), linkAccountIdentity: async () => null },
+});
+
 mock.module("@/lib/jwt", {
   namedExports: {
     SESSION_DEFAULT_MAX_AGE_SECONDS: 1000,

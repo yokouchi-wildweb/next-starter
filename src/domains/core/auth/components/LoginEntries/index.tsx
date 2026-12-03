@@ -1,6 +1,6 @@
 // src/domains/core/auth/components/LoginEntries/index.tsx
 // ログインの入口の一覧の部品(外部のログインの手段)。入口はサーバーの読み手 listLoginEntries が loader で作り、props で受ける。
-// - 入口の項目(kind method): 開始の route(/api/auth/methods/<名前>/start)へ移るリンク
+// - 入口の項目(kind method): 開始の route(/api/auth/connections/<名前>/start?use=login)へ移るリンク
 // - Firebase の OAuth の入口(kind firebase): 設定 oauthFlow が redirect なら /signup/oauth へ移る(今の流れ)、popup なら小窓で済ませて
 //   本登録へ(遷移ガード経由)/ ログインした = ページの読み直しで戻り先(休会中は復帰画面)。押した時の流れは hook useLoginEntryActions。
 //   Firebase の入口はシート 02 で退役する

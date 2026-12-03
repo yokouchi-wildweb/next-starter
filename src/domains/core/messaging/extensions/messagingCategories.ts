@@ -7,6 +7,7 @@ import { category as messagingCategories_auth_accountLocked } from "@/domains/co
 import { category as messagingCategories_auth_earlyRegistration } from "@/domains/core/auth/plugs/messagingCategories/earlyRegistration";
 import { category as messagingCategories_auth_emailChange } from "@/domains/core/auth/plugs/messagingCategories/emailChange";
 import { category as messagingCategories_auth_emailVerification } from "@/domains/core/auth/plugs/messagingCategories/emailVerification";
+import { category as messagingCategories_auth_loginAdded } from "@/domains/core/auth/plugs/messagingCategories/loginAdded";
 import { category as messagingCategories_auth_passwordReset } from "@/domains/core/auth/plugs/messagingCategories/passwordReset";
 import { category as messagingCategories_bankTransferReview_bankTransferCheck } from "@/domains/core/bankTransferReview/plugs/messagingCategories/bankTransferCheck";
 import { category as messagingCategories_messaging_announcement } from "@/domains/core/messaging/plugs/messagingCategories/announcement";
@@ -22,6 +23,7 @@ export const messagingCategories: { domain: string | null; name: string; require
   { domain: "auth", name: "earlyRegistration", requires: [], plug: messagingCategories_auth_earlyRegistration },
   { domain: "auth", name: "emailChange", requires: [], plug: messagingCategories_auth_emailChange },
   { domain: "auth", name: "emailVerification", requires: [], plug: messagingCategories_auth_emailVerification },
+  { domain: "auth", name: "loginAdded", requires: [], plug: messagingCategories_auth_loginAdded },
   { domain: "auth", name: "passwordReset", requires: [], plug: messagingCategories_auth_passwordReset },
   { domain: "bankTransferReview", name: "bankTransferCheck", requires: [], plug: messagingCategories_bankTransferReview_bankTransferCheck },
   { domain: "messaging", name: "announcement", requires: [], plug: messagingCategories_messaging_announcement },

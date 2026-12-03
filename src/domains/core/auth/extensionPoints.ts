@@ -54,7 +54,7 @@ export const extensionPoints = {
   },
   // 外部の id の持ち主(auth.externalIdOwner): <ドメイン>/plugs/externalIdOwners/<名前>.ts の export const owner(0 個以上)。
   // 外部ログインの戻りで新しい利用者を作る前に、その外部の id を別の利用者が持つかを聞く(読むだけ)。持っていれば設定 sameEmailPolicy が決める。
-  // 使う時に門番で閉じたドメインの項目を外す(閉じた userLineProfile は答えない)。読み手 services/server/loginMethods/externalIdOwner.ts
+  // 使う時に門番で閉じたドメインの項目を外す(閉じた userLineProfile は答えない)。読み手 services/server/connections/externalIdOwner.ts
   externalIdOwners: {
     change: "add",
     plugs: true,

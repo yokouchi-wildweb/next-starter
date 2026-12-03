@@ -72,7 +72,7 @@
 - `serverErrorReport.ts`（生成物）: データに届くか = いいえ（上流の項目は 0。fork の項目がデータに届くなら届く wiring になる）
   - サーバーの失敗の送り先の一覧 `serverErrorReporters`（lazy）+ `lib/serverErrorReport` の `wireServerErrorReport` → `serverErrorReport`（`onRequestError` / `report`。宣言 `src/lib/serverErrorReport/extensionPoints.ts`、書き方は `src/lib/serverErrorReport/README.md`）
 - `authBackend.ts`（生成物）: データに届くか = いいえ（上流の項目は 0。項目は lib の plugs にだけ置き、DB を持たない）
-  - 外部ログインの項目の一覧 `loginMethods` + `lib/authBackend` の `wireLoginMethods` → `loginMethodRegistry`（`list` / `find`。宣言 `src/lib/authBackend/extensionPoints.ts`、書き方は `src/lib/authBackend/README.md`。読み手は route と wiring の呼び手で、ドメイン認証へ引数で渡す）
+  - 提供元の項目の一覧 `connectionProviders` + `lib/authBackend` の `wireConnectionProviders` → `connectionProviderRegistry`（`list` / `find` / `findByIssuer`。宣言 `src/lib/authBackend/extensionPoints.ts`、書き方は `src/lib/authBackend/README.md`。読み手は route・loader と cron の outbox-dispatch の task.ts で、ドメイン認証と送り箱の処理へ引数・道具で渡す）
 - `backends.ts`（生成物）: データに届くか = いいえ（上流の項目は 0。項目は字面だけ）
   - 能力の語の一覧 `backendCapabilities`（宣言 `src/lib/backends/extensionPoints.ts`。結び目なし、実行時に読む所は無い。生成器と検査は項目を構文木で読む、`src/lib/backends/README.md`）
 - `dbAgent.ts`（生成物）: データに届くか = いいえ（上流の項目は 0）
@@ -108,7 +108,7 @@ lib の拡張点は lib 自身の `extensionPoints.ts` が宣言し、項目は�
 - `dbAgent.ts`: 一覧 `dbAgentTools`・`dbAgentPromptFragments`・`dbAgentSuffixProviders`（結び目なし。route `src/app/api/admin/db-agent/route.ts` が門番で絞って `extensions` で渡す）
 - `routeFactory.ts`: 一覧 `routeFactoryUser`・`routeFactoryRateLimit`・`routeFactoryDevice`（結び目なし。`apiRoute.ts` が門番で絞り、型は `<点>Map` から取り出す）
 - `backends.ts`: 一覧 `backendCapabilities`（結び目なし。読む所は無く、口の語は生成器と検査が項目の字面から読む）
-- `authBackend.ts`: 外部ログインの項目の一覧 `loginMethods` と結び目 `loginMethodRegistry`（route が読み、ドメイン認証へ渡す。ドメインは wiring を読まない）
+- `authBackend.ts`: 提供元の項目の一覧 `connectionProviders` と結び目 `connectionProviderRegistry`（route・loader・outbox-dispatch の task.ts が読み、ドメインへ渡す。ドメインは wiring を読まない）
 
 ## Internals
 

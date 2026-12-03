@@ -16,6 +16,8 @@ export type LocalLoginPayload = {
 
 export type LocalLoginResponse = {
   user: SessionUser;
+  /** 自前の身元の subject(口 auth のアカウントの id) */
+  accountId: string;
   session: {
     expiresAt: string;
   };

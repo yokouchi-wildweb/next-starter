@@ -15,7 +15,9 @@ import { sql, type SQL } from "drizzle-orm";
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import { db } from "@/lib/drizzle";
 
-import { GOOGLE_ISSUER, LINE_ISSUER, X_ISSUER } from "../issuerReading";
+import { lineIssuer } from "@/lib/line";
+
+import { GOOGLE_ISSUER, X_ISSUER } from "../issuerReading";
 import { selectedFirebaseIssuer } from "./backfill";
 import { SIMULATOR_UID_PREFIX } from "./reading";
 
@@ -63,11 +65,11 @@ async function tableExists(name: string): Promise<boolean> {
   return rows[0]?.present === true;
 }
 
-/** users の行が写るはずの身元の発行元(SQL の式。Firebase の発行元が決まらなければ Firebase の種類は null) */
-function expectedIssuer(firebaseIssuer: string | null): SQL {
+/** users の行が写るはずの身元の発行元(SQL の式。Firebase・LINE の発行元が決まらなければその種類は null) */
+function expectedIssuer(firebaseIssuer: string | null, lineIssuerValue: string | null): SQL {
   return sql`case u.provider_type::text
     when 'local' then ${LOCAL_AUTH_ISSUER}
-    when 'line' then ${LINE_ISSUER}
+    when 'line' then ${lineIssuerValue}::text
     else ${firebaseIssuer}::text end`;
 }
 
@@ -75,9 +77,9 @@ function expectedIssuer(firebaseIssuer: string | null): SQL {
 const needsIdentity = sql`not u.is_demo and u.provider_type::text <> 'custom' and u.provider_uid is not null
   and u.provider_uid not like ${`${SIMULATOR_UID_PREFIX}%`}`;
 
-/** 確認を流す(依存を渡す形。本物は runIdentityCheck) */
-export async function checkIdentities(firebaseIssuer: string | null): Promise<IdentityCheckReport> {
-  const issuer = expectedIssuer(firebaseIssuer);
+/** 確認を流す(依存を渡す形。本物は runIdentityCheck)。lineIssuerValue = LINE の身元の発行元(LINE の項目と同じ lineIssuer()) */
+export async function checkIdentities(firebaseIssuer: string | null, lineIssuerValue: string | null): Promise<IdentityCheckReport> {
+  const issuer = expectedIssuer(firebaseIssuer, lineIssuerValue);
   const hasLine = await tableExists("user_line_profiles");
   const hasX = await tableExists("user_x_profiles");
   const none: CheckFinding = { count: 0, list: [] };
@@ -103,7 +105,7 @@ export async function checkIdentities(firebaseIssuer: string | null): Promise<Id
   const missingLine = hasLine
     ? await finding(sql`
         select p.user_id, p.line_user_id from user_line_profiles p
-        where not exists (select 1 from auth_identities ai where ai.user_id = p.user_id and ai.issuer = ${LINE_ISSUER} and ai.subject = p.line_user_id)
+        where not exists (select 1 from auth_identities ai where ai.user_id = p.user_id and ai.issuer = ${lineIssuerValue}::text and ai.subject = p.line_user_id)
         order by p.id`)
     : none;
   const missingX = hasX
@@ -120,7 +122,7 @@ export async function checkIdentities(firebaseIssuer: string | null): Promise<Id
   ];
   if (hasLine) {
     heldParts.push(sql`select 'user_line_profiles', p.user_id, ai.user_id, ai.issuer, ai.subject from user_line_profiles p
-        join auth_identities ai on ai.issuer = ${LINE_ISSUER} and ai.subject = p.line_user_id and ai.user_id <> p.user_id`);
+        join auth_identities ai on ai.issuer = ${lineIssuerValue}::text and ai.subject = p.line_user_id and ai.user_id <> p.user_id`);
   }
   if (hasX) {
     heldParts.push(sql`select 'user_x_profiles', p.user_id, ai.user_id, ai.issuer, ai.subject from user_x_profiles p
@@ -179,5 +181,5 @@ export function checkCounts(report: IdentityCheckReport): Record<string, number>
 
 /** 本物で確認する(移行 auth:identity-check と切り替えの命令 auth:switch が呼ぶ) */
 export function runIdentityCheck(): Promise<IdentityCheckReport> {
-  return checkIdentities(selectedFirebaseIssuer());
+  return checkIdentities(selectedFirebaseIssuer(), lineIssuer());
 }

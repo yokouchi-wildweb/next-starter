@@ -12,7 +12,7 @@ import { BackendNotConfiguredError } from "@/lib/errors";
 import type { OutboxJobRow } from "../../entities/model";
 import type { OutboxHandler } from "../../points";
 import { createOutboxDispatch, outboxThresholdHits, OutboxThresholdExceededError } from "./dispatch";
-import { createOutbox, outboxBackoffSeconds } from "./outbox";
+import { createOutbox, outboxBackoffSeconds, requireOutboxDep } from "./outbox";
 import type { OutboxInsert, OutboxStore } from "./store";
 
 const RETRY = { maxAttempts: 3, backoff: { baseSeconds: 10, maxSeconds: 25 } };
@@ -281,6 +281,26 @@ test("未設定の基底(BackendNotConfiguredError の子)→ 保留: 試行を�
     clock = new Date(clock.getTime() + 10_000);
   }
   assert.match(rows.get(id)!.last_error ?? "", /MailNotConfiguredError/);
+});
+
+test("入口の道具: 押す(道具なし)は保留して数えず、定期処理が渡した道具で届ける", async () => {
+  const seen: unknown[] = [];
+  const needsDeps: OutboxHandler = {
+    kind: "auth.revoke",
+    schema: z.object({ v: z.number() }).passthrough(),
+    async handle(_payload, ctx) {
+      seen.push(requireOutboxDep<string>(ctx.deps, "registry"));
+    },
+  };
+  const { outbox, dispatch, rows } = setup({ all: [needsDeps], open: [needsDeps] });
+  const { id } = await outbox.enqueueOutbox({ name: "tx" }, { kind: "auth.revoke", payload: { v: 1 }, idempotencyKey: "d" });
+  assert.equal(await outbox.processOutboxRow(id), "held");
+  assert.equal(rows.get(id)!.attempts, 0);
+  assert.match(rows.get(id)!.last_error ?? "", /OutboxHandlerDepsMissingError/);
+  rows.get(id)!.next_attempt_at = new Date(0);
+  const run = await dispatch.runOutboxDispatch({ deadline: far(), handlerDeps: { registry: "the-registry" } });
+  assert.equal(run.done, 1);
+  assert.deepEqual(seen, ["the-registry"]);
 });
 
 test("定期処理: 開いた kind の時の来た行だけを束で届け、閉じたドメインの kind は取らずに保留(数えず pending のまま)。二度目は何もしない", async () => {

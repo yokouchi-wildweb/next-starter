@@ -44,7 +44,7 @@ beforeEach(() => {
   missing = false;
 });
 
-const ctx = { id: "job-1", attempt: 1 };
+const ctx = { id: "job-1", attempt: 1, deps: {} };
 
 test("kind は auth.<動作>、中身で口を呼び、2 度届いても同じ呼び方", async () => {
   assert.deepEqual([handlers.deleteAccount.kind, handlers.revokeSessions.kind, handlers.disableAccount.kind], ["auth.deleteAccount", "auth.revokeSessions", "auth.disableAccount"]);

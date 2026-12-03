@@ -12,6 +12,7 @@ import { db } from "@/lib/drizzle";
 import { outboxConfig } from "../../config";
 import { createOutboxDispatch, type OutboxReport } from "./dispatch";
 import { createOutbox } from "./outbox";
+import type { OutboxHandlerDeps } from "../../points";
 import type { OutboxReprocessFilter } from "./store";
 import { drizzleOutboxStore } from "./store";
 
@@ -39,9 +40,12 @@ const dispatch = createOutboxDispatch({
 export const { enqueueOutbox, kickOutbox, withOutbox, processOutboxRow } = outbox;
 export const { outboxStats } = dispatch;
 
-/** 定期処理 1 回(cron。監査の文脈は入口が敷く)。report = 失敗の記録(task.ts が渡す) */
-export function runOutboxDispatch(report?: OutboxReport) {
-  return dispatch.runOutboxDispatch({ deadline: createDeadline(outboxConfig.dispatch.budgetMs), report });
+/**
+ * 定期処理 1 回(cron。監査の文脈は入口が敷く)。report = 失敗の記録、handlerDeps = 処理の道具(どちらも task.ts が渡す:
+ * ドメインは @/wiring を読まないので、wiring の一覧が要る処理の道具は入口から入る)
+ */
+export function runOutboxDispatch(report?: OutboxReport, handlerDeps?: OutboxHandlerDeps) {
+  return dispatch.runOutboxDispatch({ deadline: createDeadline(outboxConfig.dispatch.budgetMs), report, handlerDeps });
 }
 
 /** 隔離の行を待ちへ戻す(運用: pnpm task outbox:reprocess。監査の文脈は task の runner が敷く) */
@@ -50,6 +54,7 @@ export function reprocessQuarantinedOutbox(filter: OutboxReprocessFilter) {
 }
 
 export { OutboxThresholdExceededError, outboxThresholdHits } from "./dispatch";
+export { OutboxHandlerDepsMissingError, requireOutboxDep } from "./outbox";
 export type { OutboxDispatchResult, OutboxHandlerState, OutboxKindStats, OutboxReport, OutboxThresholdHit } from "./dispatch";
 export type { OutboxEnqueueInput, OutboxEnqueueResult, OutboxProcessResult } from "./outbox";
 export type { OutboxReprocessFilter } from "./store";

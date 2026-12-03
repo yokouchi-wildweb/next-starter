@@ -1,0 +1,328 @@
+// src/domains/core/auth/services/server/connections/connections.test.ts
+//
+// 提供元のログイン・用途を足す・外す(completeConnectionLogin・addConnectionUse・removeConnectionUse)の検査
+// (DB・提供元なし。身元の表の口 store・身元の口・セッション・送り箱・監査・連絡は偽物)。
+// - ログイン: 居る身元はそのまま / 居ない LINE の身元は作る(別の利用者が持つ外部の id は linked_account)/ 作れない提供元は not_registered /
+//   login の許可が無い = no_login_grant / 退会者 refuse = withdrawn / 認証の時刻と情報の入れ物 / 新規は用途の granted / 休会中は /reactivate
+// - 足す: 別の利用者の身元は held_by_other / 上限 limit_reached / 許可・鍵(用途の枠だけ)・情報・granted・監査 / login を足したら知らせ
+// - 外す: 他人の身元は 404 / 最後のログインの方法は 409 / removed・残る許可の情報と鍵の枠だけ残す・鍵の取り消しを積む・空の身元を消す
+// 実行: pnpm test src/domains/core/auth/services/server/connections/connections.test.ts
+// (package.json に type: module が無いので tsx は CJS として読む → before() で import)
+import { before, beforeEach, mock, test } from "node:test";
+import assert from "node:assert/strict";
+
+import type { ConnectionProvider, ConnectionProviderRegistry } from "@/lib/authBackend/server";
+import { DomainError } from "@/lib/errors";
+
+const calls: string[] = [];
+const TX = { label: "tx" };
+
+type Identity = { id: string; user_id: string; issuer: string; subject: string };
+const db = {
+  identities: [] as Identity[],
+  grants: [] as Array<{ identity_id: string; use: string }>,
+  keyIdsToMark: [] as string[],
+};
+const state = {
+  user: null as Record<string, unknown> | null,
+  canCreate: true,
+  owner: null as string | null,
+  bindError: null as unknown,
+  requiresReactivation: false,
+  isNewUser: true,
+};
+const config = {
+  sameEmailPolicy: "guide",
+  loginMethodWithdrawn: "rejoin",
+  loginMethodDisplayNames: {} as Record<string, string>,
+  connections: { idp: { notify: { enabled: true, info: ["name"] }, api: { enabled: true } } } as Record<string, Record<string, { enabled: boolean; info?: string[] }>>,
+};
+
+class FakeLoginGrantMissingError extends DomainError {
+  constructor() {
+    super("no grant", { status: 403 });
+  }
+}
+
+const find = (key: { issuer: string; subject: string }) => db.identities.find((i) => i.issuer === key.issuer && i.subject === key.subject) ?? null;
+
+mock.module("../../../config", { namedExports: { authConfig: config } });
+mock.module("@/lib/drizzle", { namedExports: { db: { transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(TX) } } });
+mock.module("../identity", {
+  namedExports: {
+    createWithIdentity: async (input: { identity: { issuer: string; subject: string }; displayName: unknown }) => {
+      calls.push(`create:${input.identity.subject}:${input.displayName}`);
+      db.identities.push({ id: "idn-new", user_id: "u-new", ...input.identity });
+      db.grants.push({ identity_id: "idn-new", use: "login" });
+      state.user = { id: "u-new", status: "active" };
+      return { user: { id: "u-new" }, isNewUser: state.isNewUser, isRejoin: false };
+    },
+    bindVerifiedIdentity: async (verified: { authTime: number | null }) => {
+      calls.push(`bind:${verified.authTime}`);
+      if (state.bindError) throw state.bindError;
+      return state.user ? { user: state.user } : null;
+    },
+  },
+});
+mock.module("../identity/bindVerifiedIdentity", { namedExports: { LoginGrantMissingError: FakeLoginGrantMissingError } });
+mock.module("../identity/findByIdentity", {
+  namedExports: {
+    findIdentityWithUser: async (key: { issuer: string; subject: string }) => {
+      const row = find(key);
+      return row && state.user ? { user: state.user, identityId: row.id } : null;
+    },
+  },
+});
+mock.module("../identity/issuerReading", { namedExports: { canCreateFromIssuer: () => state.canCreate } });
+mock.module("../session/establishSession", {
+  namedExports: {
+    establishSession: async () => {
+      calls.push("session");
+      return { requiresReactivation: state.requiresReactivation };
+    },
+  },
+});
+mock.module("./externalIdOwner", { namedExports: { findExternalIdOwner: async () => state.owner } });
+mock.module("@/domains/core/outbox/services/server", {
+  namedExports: {
+    withOutbox: async (fn: (scope: { tx: unknown; enqueue: (input: { kind: string; payload: { keyId: string } }) => Promise<unknown> }) => Promise<unknown>) =>
+      fn({
+        tx: TX,
+        enqueue: async (input) => {
+          calls.push(`enqueue:${input.kind}:${input.payload.keyId}`);
+          return { id: "o1", duplicate: false };
+        },
+      }),
+  },
+});
+mock.module("@/domains/core/auditLog/services/server", {
+  namedExports: { auditLogger: { record: async (input: { action: string }) => void calls.push(`audit:${input.action}`) } },
+});
+mock.module("@/domains/core/messaging/services/server", {
+  namedExports: {
+    messagingService: { sendMessage: async (message: { key: string }) => void calls.push(`message:${message.key}`) },
+  },
+});
+mock.module("@/domains/core/user/services/server/userService", {
+  namedExports: { userService: { findIdentityUser: async () => ({ id: "u1", email: "a@example.com" }) } },
+});
+
+const granted: string[] = [];
+const removed: string[] = [];
+const useItem = (name: string, extra: Record<string, unknown> = {}) => ({
+  name,
+  infoAsked: ["name"],
+  keyStorage: "none" as const,
+  granted: async (ctx: { userId: string }) => void granted.push(`${name}:${ctx.userId}`),
+  removed: async (ctx: { userId: string }, reason: string) => void removed.push(`${name}:${ctx.userId}:${reason}`),
+  ...extra,
+});
+const USES = {
+  login: useItem("login"),
+  notify: useItem("notify", { perPersonLimit: 1 }),
+  api: useItem("api", { keyStorage: ["oauth2"], infoAsked: ["name", "preferred_username"] }),
+};
+mock.module("@/featureGate", { namedExports: { gate: { plugs: (list: unknown[]) => list } } });
+mock.module("../../../extensions/connectionUses", {
+  namedExports: { connectionUses: Object.values(USES).map((plug) => ({ domain: "test", name: plug.name, requires: [], plug })) },
+});
+
+mock.module("./store", {
+  namedExports: {
+    LOGIN_USE: "login",
+    IdentityHeldByOtherUserError: class extends Error {},
+    findIdentity: async (key: { issuer: string; subject: string }) => find(key),
+    findIdentityById: async (id: string) => db.identities.find((i) => i.id === id) ?? null,
+    findGrant: async (identityId: string, use: string) => db.grants.find((g) => g.identity_id === identityId && g.use === use) ?? null,
+    countUseGrantsOfUser: async (userId: string, use: string) =>
+      db.grants.filter((g) => g.use === use && db.identities.find((i) => i.id === g.identity_id)?.user_id === userId).length,
+    linkIdentity: async (input: { userId: string; issuer: string; subject: string }) => {
+      const existing = find(input);
+      if (existing) return existing;
+      const row = { id: `idn-${db.identities.length + 1}`, user_id: input.userId, issuer: input.issuer, subject: input.subject };
+      db.identities.push(row);
+      calls.push(`link:${row.id}`);
+      return row;
+    },
+    upsertGrant: async (input: { identityId: string; use: string; scope: unknown }) => {
+      const exists = db.grants.some((g) => g.identity_id === input.identityId && g.use === input.use);
+      if (!exists) db.grants.push({ identity_id: input.identityId, use: input.use });
+      calls.push(`grant:${input.identityId}:${input.use}:${JSON.stringify(input.scope)}`);
+      return { created: !exists };
+    },
+    writeKeys: async (identityId: string, keys: Array<{ slot: string }>, slots: string[]) =>
+      void calls.push(`keys:${identityId}:${keys.filter((k) => slots.includes(k.slot)).map((k) => k.slot).join(",")}`),
+    writeInfos: async (identityId: string, received: Record<string, unknown>, items: string[]) =>
+      void calls.push(`infos:${identityId}:${items.filter((item) => item in received).join(",")}`),
+    touchAuthenticated: async (identityId: string, use: string) => void calls.push(`touch:${identityId}:${use}`),
+    deleteGrant: async (identityId: string, use: string) => {
+      db.grants = db.grants.filter((g) => !(g.identity_id === identityId && g.use === use));
+      calls.push(`deleteGrant:${identityId}:${use}`);
+      return true;
+    },
+    listGrantsOfIdentity: async (identityId: string) => db.grants.filter((g) => g.identity_id === identityId),
+    loginIdentityIdsOfUser: async (userId: string) =>
+      db.identities.filter((i) => i.user_id === userId && db.grants.some((g) => g.identity_id === i.id && g.use === "login")).map((i) => i.id),
+    deleteInfosExcept: async (identityId: string, keep: string[]) => void calls.push(`keepInfos:${identityId}:${[...keep].sort().join(",")}`),
+    markKeysUnusableExcept: async (identityId: string, keep: string[]) => {
+      calls.push(`keepSlots:${identityId}:${keep.join(",")}`);
+      return db.keyIdsToMark;
+    },
+    deleteIdentityIfEmpty: async (identityId: string) => {
+      calls.push(`deleteIdentity:${identityId}`);
+      return true;
+    },
+  },
+});
+
+let login: typeof import("./login");
+let addUse: typeof import("./addUse");
+let removeUse: typeof import("./removeUse");
+let FlowError: typeof import("./flow/errors").ConnectionFlowError;
+before(async () => {
+  login = await import("./login");
+  addUse = await import("./addUse");
+  removeUse = await import("./removeUse");
+  FlowError = (await import("./flow/errors")).ConnectionFlowError;
+});
+
+beforeEach(() => {
+  calls.length = 0;
+  granted.length = 0;
+  removed.length = 0;
+  db.identities = [];
+  db.grants = [];
+  db.keyIdsToMark = [];
+  state.user = null;
+  state.canCreate = true;
+  state.owner = null;
+  state.bindError = null;
+  state.requiresReactivation = false;
+  state.isNewUser = true;
+  config.loginMethodWithdrawn = "rejoin";
+  config.sameEmailPolicy = "guide";
+});
+
+const provider = { name: "idp", issuer: "https://idp.example", label: "IdP", defaultDisplayName: "IdPユーザー" } as unknown as ConnectionProvider;
+const verified = (overrides: Record<string, unknown> = {}) =>
+  ({
+    issuer: "https://idp.example",
+    subject: "S1",
+    email: null,
+    emailVerified: false,
+    displayName: "たろう",
+    authTime: null,
+    received: { name: "たろう", preferred_username: "taro" },
+    grantedScopes: ["a", "b"],
+    keys: [{ slot: "oauth2", accessToken: "at", refreshToken: null, expiresAt: null }, { slot: "other", accessToken: "x", refreshToken: null, expiresAt: null }],
+    ...overrides,
+  }) as never;
+const pairOf = (use: keyof typeof USES, info: string[] = ["name"]) => ({ provider: "idp", use, request: { scopes: [] }, builtBy: "provider", info, useItem: USES[use] }) as never;
+const cookies = {} as never;
+const loginInput = (overrides: Record<string, unknown> = {}) => ({
+  provider,
+  pair: pairOf("login"),
+  verified: verified(),
+  exchangedAt: 1700000000,
+  redirectAfter: "/mypage",
+  responseCookies: cookies,
+  ...overrides,
+});
+const flowCode = (code: string) => (error: unknown) => error instanceof FlowError && error.code === code;
+
+test("ログイン: 居る身元はそのまま結んで、最後の認証の時刻と情報、認証時刻なしは交換の時刻", async () => {
+  db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
+  state.user = { id: "u1", status: "active" };
+  assert.equal(await login.completeConnectionLogin(loginInput()), "/mypage");
+  assert.deepEqual(calls, ["bind:1700000000", "touch:idn-1:login", "infos:idn-1:name", "session"]);
+  assert.deepEqual(granted, []);
+  state.requiresReactivation = true;
+  assert.equal(await login.completeConnectionLogin(loginInput()), "/reactivate");
+});
+
+test("ログイン: 居ない LINE の身元は作る(表示名は項目の既定)、新規は用途 login の granted", async () => {
+  assert.equal(await login.completeConnectionLogin(loginInput()), "/mypage");
+  assert.deepEqual(calls, ["create:S1:IdPユーザー", "bind:1700000000", "touch:idn-new:login", "infos:idn-new:name", "session"]);
+  assert.deepEqual(granted, ["login:u-new"]);
+});
+
+test("ログインの断り: 作れない提供元 not_registered・別の利用者の外部の id linked_account・login の許可なし no_login_grant・退会 refuse", async () => {
+  state.canCreate = false;
+  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("not_registered"));
+  state.canCreate = true;
+  state.owner = "u-other";
+  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("linked_account"));
+  state.owner = null;
+  db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
+  state.user = { id: "u1", status: "active" };
+  state.bindError = new FakeLoginGrantMissingError();
+  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("no_login_grant"));
+  state.bindError = null;
+  state.user = { id: "u1", status: "withdrawn" };
+  config.loginMethodWithdrawn = "refuse";
+  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("withdrawn"));
+  assert.ok(!calls.includes("session"));
+});
+
+test("足す: 新しい身元に許可・用途の枠の鍵だけ・情報・最終使用、granted と監査。2 回目は上書きで granted なし", async () => {
+  const result = await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("api", ["name", "preferred_username"]), verified: verified() });
+  assert.deepEqual(result, { created: true });
+  assert.deepEqual(calls, ["link:idn-1", 'grant:idn-1:api:["a","b"]', "keys:idn-1:oauth2", "infos:idn-1:name,preferred_username", "touch:idn-1:api", "audit:auth.connection.granted"]);
+  assert.deepEqual(granted, ["api:u1"]);
+  calls.length = 0;
+  granted.length = 0;
+  assert.deepEqual(await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("api"), verified: verified() }), { created: false });
+  assert.deepEqual(granted, []);
+  assert.ok(!calls.includes("audit:auth.connection.granted"));
+});
+
+test("足すの断り: 別の利用者の身元 held_by_other、1 人の上限 limit_reached(同じ身元の上書きは通す)", async () => {
+  db.identities.push({ id: "idn-9", user_id: "u-other", issuer: "https://idp.example", subject: "S1" });
+  await assert.rejects(addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("notify"), verified: verified() }), flowCode("held_by_other"));
+  db.identities = [{ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S0" }];
+  db.grants = [{ identity_id: "idn-1", use: "notify" }];
+  await assert.rejects(addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("notify"), verified: verified() }), flowCode("limit_reached"));
+  assert.deepEqual(await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("notify"), verified: verified({ subject: "S0" }) }), { created: false });
+});
+
+test("足す: login を新しく足したら知らせを送る", async () => {
+  db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://local", subject: "x" });
+  await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("login"), verified: verified() });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(calls.includes("message:auth.loginAdded"));
+});
+
+const registry = { findByIssuer: (issuer: string) => (issuer === "https://idp.example" ? { name: "idp" } : null) } as unknown as ConnectionProviderRegistry;
+
+test("外す: 他人・無い許可は 404、最後のログインの方法は 409", async () => {
+  db.identities = [{ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" }];
+  db.grants = [{ identity_id: "idn-1", use: "login" }];
+  const base = { identityId: "idn-1", reason: "user" as const, providers: registry };
+  await assert.rejects(removeUse.removeConnectionUse({ ...base, userId: "u2", use: "login" }), (e: unknown) => e instanceof DomainError && e.status === 404);
+  await assert.rejects(removeUse.removeConnectionUse({ ...base, userId: "u1", use: "notify" }), (e: unknown) => e instanceof DomainError && e.status === 404);
+  await assert.rejects(removeUse.removeConnectionUse({ ...base, userId: "u1", use: "login" }), (e: unknown) => e instanceof DomainError && e.status === 409);
+  // ほかに login の許可を持つ身元(自前のパスワードなど)があれば外せる
+  db.identities.push({ id: "idn-2", user_id: "u1", issuer: "local", subject: "l1" });
+  db.grants.push({ identity_id: "idn-2", use: "login" });
+  await removeUse.removeConnectionUse({ ...base, userId: "u1", use: "login" });
+  assert.deepEqual(removed, ["login:u1:user"]);
+});
+
+test("外す: removed・残る許可の情報と鍵の枠だけ残し、使えなくした鍵の取り消しを積む。空の身元は鍵が無ければ消す", async () => {
+  db.identities = [{ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" }];
+  db.grants = [{ identity_id: "idn-1", use: "api" }, { identity_id: "idn-1", use: "notify" }];
+  db.keyIdsToMark = ["key-1"];
+  await removeUse.removeConnectionUse({ userId: "u1", identityId: "idn-1", use: "api", reason: "user", providers: registry });
+  assert.deepEqual(removed, ["api:u1:user"]);
+  assert.equal(calls[0], "deleteGrant:idn-1:api");
+  assert.ok(calls.includes("keepInfos:idn-1:name"), "notify の設定の info だけ残す");
+  assert.ok(calls.includes("keepSlots:idn-1:"), "notify は鍵を持たない");
+  assert.ok(calls.some((line) => line.startsWith("enqueue:auth.revokeProviderKey:key-1")));
+  assert.ok(!calls.includes("deleteIdentity:idn-1"), "鍵の取り消しを待つ身元は取り消しの処理が消す");
+  assert.ok(calls.includes("audit:auth.connection.removed"));
+
+  calls.length = 0;
+  db.keyIdsToMark = [];
+  await removeUse.removeConnectionUse({ userId: "u1", identityId: "idn-1", use: "notify", reason: "provider", providers: registry });
+  assert.ok(calls.includes("deleteIdentity:idn-1"));
+});

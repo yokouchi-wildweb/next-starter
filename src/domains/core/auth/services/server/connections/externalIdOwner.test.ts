@@ -1,9 +1,9 @@
-// src/domains/core/auth/services/server/loginMethods/externalIdOwner.test.ts
+// src/domains/core/auth/services/server/connections/externalIdOwner.test.ts
 //
 // 受け口 externalIdOwners の読み手の検査(DB なし。一覧と門番は偽物)
 // - 発行元の合う項目だけに聞き、最初に答えた利用者を返す / 誰も持たなければ null
 // - 門番で閉じたドメインの項目は聞かない
-// 実行: pnpm test src/domains/core/auth/services/server/loginMethods/externalIdOwner.test.ts
+// 実行: pnpm test src/domains/core/auth/services/server/connections/externalIdOwner.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";

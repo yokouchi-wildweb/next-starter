@@ -47,7 +47,7 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   }
 
   // プロバイダー識別子と Firebase ID トークンを抽出する。
-  // providerType は要求の形として受けるが引くのには使わない(身元 = 照合したトークンの iss と uid。./identity/issuerReading.ts)
+  // providerType は要求の形として受けるが読まない(身元 = 照合したトークンの iss と uid で身元の表 auth_identities を引く。./identity/findByIdentity.ts)
   const { providerUid, idToken, ip } = parsed.data;
 
   let verified: VerifiedCredential;

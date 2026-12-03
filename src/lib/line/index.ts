@@ -5,11 +5,14 @@ export { getLineLoginConfig, getLineMessagingConfig, getLiffId } from "./env";
 export type { LineConfig, LineOverride } from "./config";
 
 // LINE の提供元の項目(増設点 connectionProviders の作り手。差す物は plugs/connectionProviders/line.ts)
+// 身元の発行元(提供者の範囲つき、D97 D106): LINE の項目と 02-4 の埋め戻しが読む
+export { lineIssuer } from "./issuer";
 export {
   createLineConnectionProvider,
   LINE_LOGIN_DEFAULT_DISPLAY_NAME,
   LINE_LOGIN_ENDPOINTS,
-  LINE_LOGIN_ISSUER,
+  LINE_TOKEN_ISSUER,
+  lineIssuerOf,
   type CreateLineConnectionProviderOptions,
   type LineBotPrompt,
   type LineLoginChannel,

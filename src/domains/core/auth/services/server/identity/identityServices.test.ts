@@ -1,10 +1,11 @@
 // src/domains/core/auth/services/server/identity/identityServices.test.ts
 //
 // 身元の公開の口(auth.identityServices)と発行元の読み替えの検査(DB・提供元なし。user の書き手と口 auth は偽物)。
-// - issuerReading: local / Firebase の iss / LINE の iss / 知らない発行元(500)、作るときの 1 つの provider_type(Firebase・local は断る)
-// - findByIdentity: 並びで引き、秘匿カラムを null にする / listByIssuer: providerType in の絞りとページ
+// - issuerReading: 作るときの provider_type は LINE の身元(提供者の範囲つき)だけ(Firebase・X・local は断る)
+// - findByIdentity: 身元の表で引き、秘匿カラムを null にする / listByIssuer: 身元の表の user_id の絞りとページ
 // - user の受け口 userProviderAccount の auth の項目: 作る(409 の写し)・消す・復元のパスワード(local は何もしない、失敗は 500)
-// - createWithIdentity: identity → 読み替えた provider_type で書き手へ、新規なら同じ TX で身元の節目 linked / account → 口でアカウントを作り email の行、
+// - createWithIdentity: identity → 読み替えた provider_type で書き手へ、同じ TX で身元の行と login の許可、新規なら身元の節目 linked /
+//   account → 口でアカウントを作り email の行と身元(選んだ口の発行元)、
 //   同じメールは 409、行の作成が失敗したら作ったアカウントを消して元の誤りを返す
 // 実行: pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -23,11 +24,37 @@ const state = {
   isNewUser: true,
 };
 
+const LINE = "https://access.line.me#provider=P1";
+mock.module("@/lib/line", { namedExports: { lineIssuer: () => LINE } });
+
+// 身元の表は偽物(引く・結ぶ・login の許可を calls に残す)
+mock.module("../connections/store", {
+  namedExports: {
+    LOGIN_USE: "login",
+    findIdentity: async (key: { issuer: string; subject: string }) => {
+      calls.push(`identity:${key.issuer}:${key.subject}`);
+      return state.found ? { id: "idn-1", user_id: state.found.id } : null;
+    },
+    findGrant: async () => ({ id: "g-1" }),
+    linkIdentity: async (input: { userId: string; issuer: string; subject: string }, tx: { label?: string }) => {
+      calls.push(`link:${input.userId}:${input.issuer}:${input.subject}:${tx?.label ?? "-"}`);
+      return { id: "idn-1", user_id: input.userId };
+    },
+    ensureLoginGrant: async (identityId: string) => void calls.push(`grant:login:${identityId}`),
+    userIdsWithIssuerSql: (issuer: string) => ({ issuer }),
+  },
+});
+mock.module("@/domains/core/user/services/server/finders/findIdentityUser", {
+  namedExports: {
+    findIdentityUser: async (userId: string) => (userId === "u-demo" ? { id: userId, isDemo: true } : { id: userId, isDemo: false, providerType: "email", providerUid: "acc-1" }),
+  },
+});
+
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
-      findByProviderUid: async (types: readonly string[], uid: string) => {
-        calls.push(`find:${types.join("|")}:${uid}`);
+      findIdentityUser: async (userId: string) => {
+        calls.push(`user:${userId}`);
         return state.found;
       },
       search: async (params: Record<string, unknown>) => {
@@ -89,6 +116,7 @@ mock.module("@/domains/core/auth/extensions/identityLifecycle", {
   },
 });
 
+const FIREBASE = "https://securetoken.google.com/demo-project";
 let m: typeof import("./index");
 let reading: typeof import("./issuerReading");
 before(async () => {
@@ -108,6 +136,7 @@ before(async () => {
         deleteAccount: async (accountId: string) => {
           calls.push(`deleteAccount:${accountId}`);
         },
+        accountIssuer: () => FIREBASE,
         updateAccount: async (accountId: string, input: { password?: string }) => {
           calls.push(`updateAccount:${accountId}:${input.password}`);
           if (state.createError) throw state.createError;
@@ -133,54 +162,52 @@ beforeEach(() => {
   mock.method(console, "error", () => {});
 });
 
-const FIREBASE = "https://securetoken.google.com/demo-project";
 const isStatus = (status: number) => (error: unknown) => error instanceof DomainError && error.status === status;
 
-test("issuerReading: local / Firebase / LINE の並び、知らない発行元は 500", () => {
-  assert.deepEqual(reading.providerTypesOfIssuer("local"), ["local"]);
-  const firebase = reading.providerTypesOfIssuer(FIREBASE);
-  assert.ok(firebase.includes("email") && firebase.includes("google.com") && firebase.includes("custom"));
-  assert.ok(!firebase.includes("local") && !firebase.includes("line"));
-  assert.deepEqual(reading.providerTypesOfIssuer("https://access.line.me"), ["line"]);
-  assert.throws(() => reading.providerTypesOfIssuer("https://securetoken.google.com/"), isStatus(500));
-  assert.throws(() => reading.providerTypesOfIssuer("https://example.com"), isStatus(500));
-});
-
-test("issuerReading: 作るときは 1 つに決まる発行元だけ(Firebase・local は 500)", () => {
-  assert.equal(reading.providerTypeToCreate("https://access.line.me"), "line");
+test("issuerReading: 作るときは LINE の身元だけ(Firebase・Google・X・local は 500)", () => {
+  assert.equal(reading.canCreateFromIssuer(LINE), true);
+  assert.equal(reading.canCreateFromIssuer("https://access.line.me"), false, "範囲の無い字面は LINE の身元ではない");
+  assert.equal(reading.providerTypeToCreate(LINE), "line");
   assert.throws(() => reading.providerTypeToCreate(FIREBASE), isStatus(500));
+  assert.throws(() => reading.providerTypeToCreate("https://x.com"), isStatus(500));
   assert.throws(() => reading.providerTypeToCreate("local"), isStatus(500));
 });
 
-test("findByIdentity: 並びで引き、秘匿カラムを null にする。居なければ null", async () => {
+test("findByIdentity: 身元の表で引き、その利用者の秘匿カラムを null にする。居なければ null", async () => {
   assert.equal(await m.findByIdentity({ issuer: "local", subject: "s1" }), null);
-  assert.deepEqual(calls, ["find:local:s1"]);
+  assert.deepEqual(calls, ["identity:local:s1"]);
   state.found = { id: "u1", localPassword: "hash" };
   assert.deepEqual(await m.findByIdentity({ issuer: "local", subject: "s1" }), { id: "u1", localPassword: null });
 });
 
-test("listByIssuer: providerType in の絞りと page・limit を渡す", async () => {
-  const result = await m.listByIssuer("https://access.line.me", { page: 2, limit: 20 });
+test("listByIssuer: 身元の表の user_id で絞り(古い列で絞らない)、page・limit を渡す", async () => {
+  const result = await m.listByIssuer(LINE, { page: 2, limit: 20 });
   assert.deepEqual(result, { results: [{ id: "u1" }], total: 1 });
   assert.equal(state.lastSearch?.page, 2);
   assert.equal(state.lastSearch?.limit, 20);
-  assert.deepEqual(state.lastSearch?.where, { field: "providerType", op: "in", value: ["line"] });
+  assert.equal(state.lastSearch?.where, undefined);
+  assert.ok(state.lastSearch?.extraWhere);
 });
 
-test("createWithIdentity identity: 読み替えた provider_type で user の書き手へ(呼び手は providerType を渡さない)、新規は同じ TX で linked", async () => {
-  const result = await m.createWithIdentity({ identity: { issuer: "https://access.line.me", subject: "U1" }, displayName: "たろう", ip: "203.0.113.1" });
+test("createWithIdentity identity: LINE の身元で user の書き手へ、同じ TX で身元の行と login の許可、新規は linked", async () => {
+  const result = await m.createWithIdentity({ identity: { issuer: LINE, subject: "U1" }, displayName: "たろう", ip: "203.0.113.1" });
   assert.equal(result.isNewUser, true);
-  assert.deepEqual(calls, ["createIdentityUser:line:U1", "linked:new:https://access.line.me:U1:lifecycle-tx"]);
+  assert.deepEqual(calls, [
+    "createIdentityUser:line:U1",
+    `link:new:${LINE}:U1:lifecycle-tx`,
+    "grant:login:idn-1",
+    `linked:new:${LINE}:U1:lifecycle-tx`,
+  ]);
   assert.deepEqual(state.lastCreate?.tx, { label: "lifecycle-tx" });
   assert.equal(state.lastCreate?.displayName, "たろう");
   assert.equal(state.lastCreate?.ip, "203.0.113.1");
   await assert.rejects(m.createWithIdentity({ identity: { issuer: FIREBASE, subject: "x" }, displayName: null }), isStatus(500));
 
-  // 既存(新規でない)は linked を走らせない
+  // 既存(新規でない)は linked を走らせない(身元の行と許可は在れば何もしない)
   calls.length = 0;
   state.isNewUser = false;
-  await m.createWithIdentity({ identity: { issuer: "https://access.line.me", subject: "U1" }, displayName: null });
-  assert.deepEqual(calls, ["createIdentityUser:line:U1"]);
+  await m.createWithIdentity({ identity: { issuer: LINE, subject: "U1" }, displayName: null });
+  assert.deepEqual(calls, ["createIdentityUser:line:U1", `link:new:${LINE}:U1:lifecycle-tx`, "grant:login:idn-1"]);
 });
 
 test("createWithIdentity account: 意図 → 口でアカウントを作り → 行と同じ TX で意図を閉じる(選んだ実装の provider_type と email の行)", async () => {
@@ -190,6 +217,8 @@ test("createWithIdentity account: 意図 → 口でアカウントを作り → 
     "createAccount:a@example.com",
     "intent:account:i1:acc-1",
     "createIdentityUser:email:acc-1",
+    `link:new:${FIREBASE}:acc-1:lifecycle-tx`,
+    "grant:login:idn-1",
     "intent:done:i1:new:lifecycle-tx",
   ]);
   assert.equal(state.lastCreate?.email, "a@example.com");
@@ -233,7 +262,16 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
     "intent:open:set_password",
     "updateAccount:acc-1:pw2",
     "intent:done:i2:u1:main-tx",
+    // settle は同じ取引で提供元のアカウントの身元と login の許可も書く(在れば何もしない)
+    `link:u1:${FIREBASE}:acc-1:main-tx`,
+    "grant:login:idn-1",
+    `link:u1:${FIREBASE}:acc-1:main-tx`,
+    "grant:login:idn-1",
   ]);
+  // デモの利用者は身元を持たない
+  calls.length = 0;
+  await item.settle({ intentId: null }, "u-demo", { label: "main-tx" } as never);
+  assert.deepEqual(calls, []);
   calls.length = 0;
   state.createError = "exists";
   await assert.rejects(item.create({ email: "a@example.com", password: "pw" }), isStatus(409));

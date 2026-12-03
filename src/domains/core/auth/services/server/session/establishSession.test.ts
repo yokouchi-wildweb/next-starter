@@ -55,8 +55,6 @@ const user = (status: string, isDemo = false) => ({
   role: "user",
   status,
   isDemo,
-  providerType: "line",
-  providerUid: "U123",
   name: "たろう",
 });
 
@@ -99,8 +97,6 @@ test("issueSessionToken: クレームは DB の値、maxAge の既定は isDemo 
     role: "user",
     status: "active",
     isDemo: false,
-    providerType: "line",
-    providerUid: "U123",
     name: "たろう",
     auth_time: 1_700_000_000,
     amr: ["oauth"],

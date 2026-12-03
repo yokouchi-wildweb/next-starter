@@ -29,7 +29,7 @@ const appSession: AuthClientAppSession<LocalLoginResponse> = {
     try {
       const response = await localLogin(input);
       return {
-        session: { accountId: response.user.providerUid ?? response.user.userId, email: input.email, phoneNumber: null },
+        session: { accountId: response.accountId, email: input.email, phoneNumber: null },
         result: response,
       };
     } catch (error) {

@@ -8,8 +8,8 @@
 
 ## Usage
 
-- ルート: `GET /api/auth/methods/google/start?redirect_after=<サイト内のパス>` → Google の同意の画面 → `GET /api/auth/methods/google/callback`
-- Google Cloud Console: OAuth クライアント(ウェブ アプリケーション)の「承認済みのリダイレクト URI」に `https://<your-domain>/api/auth/methods/google/callback` を足す
+- ルート: `GET /api/auth/connections/google/start?use=login&redirect_after=<サイト内のパス>` → Google の同意の画面 → `GET /api/auth/connections/google/callback`
+- Google Cloud Console: OAuth クライアント(ウェブ アプリケーション)の「承認済みのリダイレクト URI」に `https://<your-domain>/api/auth/connections/google/callback` を足す
 - 設定: `src/config/lib/google.config.ts` の `oauthClientId` / `oauthClientSecret`(既定は `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
 
 ## API

@@ -17,6 +17,7 @@ import type { User } from "@/domains/core/user/entities";
 import { getRoleCategory } from "@/domains/core/user/constants";
 import { authConfig } from "@/domains/auth/config";
 import { bindVerifiedIdentity } from "./identity";
+import { findIdentityOfUser } from "./connections/store";
 import { issueBoundSessionToken } from "./session/establishSession";
 
 export type LocalLoginInput = z.infer<typeof LocalLoginSchema> & {
@@ -37,6 +38,8 @@ const LocalLoginSchema = z.object({
 
 export type LocalLoginResult = {
   user: SessionUser;
+  /** 自前の身元の subject(口 auth のアカウントの id。身元の表 auth_identities の issuer "local" の行) */
+  accountId: string;
   session: {
     token: string;
     expiresAt: Date;
@@ -185,10 +188,15 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // inactive の場合は復帰フラグを立てる
   const requiresReactivation = user.status === "inactive";
 
-  // 今パスワードで確かめた身元を利用者に結ぶ(時刻 = 今、手段 pwd、身元 = 自前の発行者 "local" と provider_uid)。
-  // 時刻は今なので失効の境目では拒まれない(ロック・状態・失敗の記録は上の分岐が済ませた)
+  // 今パスワードで確かめた身元を利用者に結ぶ(時刻 = 今、手段 pwd、身元 = 自前の発行者 "local" とその利用者の自前の身元の subject、
+  // 身元の表 auth_identities から)。時刻は今なので失効の境目では拒まれない(ロック・状態・失敗の記録は上の分岐が済ませた)。
+  // 自前の身元が無い(埋め戻しの前・作り手が書いていない)・login の許可が無い = 同じ 401(D100)
+  const localIdentity = await findIdentityOfUser(user.id, LOCAL_AUTH_ISSUER);
+  if (!localIdentity) {
+    throw new DomainError("メールアドレスまたはパスワードが正しくありません", { status: 401 });
+  }
   const identity = await bindVerifiedIdentity({
-    accountId: user.providerUid,
+    accountId: localIdentity.subject,
     email: user.email,
     phoneNumber: user.phoneNumber,
     authTime: Math.floor(Date.now() / 1000),
@@ -213,6 +221,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // 呼び出し元へセッション情報とユーザー情報をまとめて返す。
   return {
     user: sessionUser,
+    accountId: localIdentity.subject,
     session: {
       token,
       expiresAt,

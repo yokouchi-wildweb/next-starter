@@ -50,15 +50,15 @@ LIFF_ID=your_liff_id
 
 LINE のアカウントでサインイン・サインアップする道(連携ではない)。項目は提供元と話して身元を返すだけで、身元の結び付け・利用者の作成・セッションはドメイン認証の流れ(`src/domains/core/auth/README.md` Usage「外部ログイン」)。
 
-- ルート: `GET /api/auth/methods/line/start?redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/methods/line/callback`
-- LINE Developers Console: LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/methods/line/callback` を足す(連携の `/api/auth/line/callback` と並べてよい)。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
-- 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret`(既定は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
+- ルート: `GET /api/auth/connections/line/start?use=login&redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/connections/line/callback`
+- LINE Developers Console: LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/connections/line/callback` を足す(連携の `/api/auth/line/callback` と並べてよい)。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
+- 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret` / `providerId`(既定は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` / `LINE_PROVIDER_ID` を呼んだ時に読む関数)。どれかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
 - 宣言: 証し `oidc`・用途 `login` と `notify`・鍵の枠なし(通知は公式アカウントから送る)・LINE の中のブラウザで使える(`inAppBrowserUsable` true)
 - 開始: 認可の URL に用途の範囲(login = `openid profile email`、notify = `openid profile` + 友だち追加の `bot_prompt`、既定 `aggressive`、作り手の `botPrompt` で変える)・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)。値は流れが作る
-- 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `https://access.line.me`・aud = チャネル ID・nonce・exp)
-- 身元: `issuer` = `https://access.line.me`・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。既定の表示名 `LINEユーザー`(`defaultDisplayName`)。`received` = `{ name }`(画像は取らない)、`keys` = `[]`
+- 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `LINE_TOKEN_ISSUER` = `https://access.line.me`・aud = チャネル ID・nonce・exp)
+- 身元: `issuer` = `lineIssuer()` = `https://access.line.me#provider=<提供者の ID>`(LINE の `sub` は提供者ごとに違うので範囲を字面に入れる、D97 D106)・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。既定の表示名 `LINEユーザー`(`defaultDisplayName`)。`received` = `{ name }`(画像は取らない)、`keys` = `[]`
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
-- 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の定数 `LINE_LOGIN_ISSUER` はドメイン認証の発行元の読み替え(02-4 の埋め戻し)も読む
+- 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の関数 `lineIssuer()`(未設定は null)と純粋な `lineIssuerOf(提供者の ID)` は 02-4 の身元の埋め戻しも読む(項目と同じ字面)。ID トークンの iss は `LINE_TOKEN_ISSUER`
 
 ### DBマイグレーション
 
