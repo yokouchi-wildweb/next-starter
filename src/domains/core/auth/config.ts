@@ -30,6 +30,9 @@ export type OAuthFlow = "redirect" | "popup";
 /** 外部ログインで退会済みの利用者が戻った時: rejoin = 再登録する / refuse = 断る(/login?login_error=withdrawn) */
 export type LoginMethodWithdrawn = "rejoin" | "refuse";
 
+/** 提供元 × 用途の設定 1 つ(D54 (3)): enabled = 入切、info = 求める情報(省略 = 用途の項目の infoAsked) */
+export type ConnectionUseSetting = { enabled: boolean; info?: readonly string[] };
+
 export type AuthConfig = {
   /**
    * ログインの入口の並び(画面に出す順)。名前 = connectionProviders の項目の名前(項目のファイル名)か Firebase の OAuth の入口
@@ -74,6 +77,12 @@ export type AuthConfig = {
    * 無い方法は項目の defaultDisplayName、それも無ければ「ユーザー」
    */
   loginMethodDisplayNames: Readonly<Record<string, string>>;
+  /**
+   * 外部の提供元のつながりの設定(D54 (3)): 鍵 = 提供元の項目の名前(connectionProviders の項目のファイル名)→ 用途の名前(connectionUses の項目の名前)。
+   * 組が使えるのは、提供元がその用途を出せて(提供元の uses か用途の requests)、ここが enabled で、用途の項目のドメインが開いている時だけ。
+   * 書いていない組は閉。鍵・秘密は env(提供元の項目の lib の設定)で、ここには書かない。読み手 services/server/connections/catalog.ts
+   */
+  connections: Readonly<Record<string, Readonly<Record<string, ConnectionUseSetting>>>>;
   /** 重複登録の警告モーダルの文言(本文は行ごと) */
   rateLimitWarning: {
     title: string;
@@ -98,6 +107,12 @@ const defaults: AuthConfig = {
   sameEmailPolicy: "guide",
   loginMethodWithdrawn: "rejoin",
   loginMethodDisplayNames: {},
+  // 鍵の揃わない提供元は項目の isConfigured が隠す(ここで閉じなくてよい)
+  connections: {
+    line: { login: { enabled: true }, notify: { enabled: true } },
+    x: { login: { enabled: false }, api: { enabled: true } },
+    google: { login: { enabled: true } },
+  },
   rateLimitWarning: {
     title: "重複したユーザー登録が確認されました。",
     bodyLines: ["同一人物による複数アカウントの作成は", "重大な利用規約違反となります。"],

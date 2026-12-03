@@ -4,6 +4,7 @@ paths:
   - "src/config/domains/auth.config.ts"
   - "src/**/plugs/externalIdOwners/**"
   - "src/**/plugs/identityLifecycle/**"
+  - "src/**/plugs/connectionUses/**"
 ---
 # domains/auth
 what: sign-in, registration (pre → full), JWT session, user deps of the page / API guards (@/domains/auth/<path>, no barrel) | users, status, roles = user
@@ -26,6 +27,7 @@ using:
 - credential_ops: a credential write to the provider (create account, password, login-name email / phone) = credentialOps (services/server/credentials) in 3 stages: intent → provider outside any TX → the caller's main TX settles the intent | never getAuthOperations().createAccount / updateAccount from a writer
   - user writers use the userProviderAccount item (create / setPassword / setLoginEmail / setLoginPhone, then settle in their own lifecycle TX) | only credentials go to the provider (no display name) | stale intents → cron auth-intent-reconcile
 - identity_tables: auth_identities, auth_password_credentials, auth_use_grants, auth_provider_keys, auth_provider_infos, auth_registration_tickets, auth_verification_links (02-4, no reader / writer before 02-5) | tokens and link values stored as hashes, provider tokens only through @/lib/crypto | expired tickets / links → expiryRules items
+- connection_uses: what an external connection is used for = a use item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the domain that owns the concept | a provider × use request is built by one side only (provider uses, or the use's requests) | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only
 - no_provider_image: an external login (LINE, X and the rest) never fetches or stores the provider's profile image, URL included
 editing:
 - db_authority: JWT = identity only, status / role / name from the DB | re-issue signs DB values, never old claims

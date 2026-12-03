@@ -189,7 +189,7 @@ return response;
 
 ## Extension
 
-- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `loginEntries`(ログインの入口の並び、既定 `[]`。Usage「ログインの入口」)・`oauthFlow`(Firebase の OAuth の入口の進め方 `redirect` | `popup`、既定 `redirect`。シート 02 で退役)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`ownPasswordRoleCategories`(自前のパスワードで入れるロールの区分、既定 `["admin"]` = 管理者だけ)・`sameEmailPolicy`(外部ログインの身元を別の利用者が持っていた時: `separate` | `guide` | `ask`、既定 `guide`。`ask` は今は `guide` と同じで、同じメールの扱いの画面ができた時に同じ値を読む)・`loginMethodWithdrawn`(外部ログインで退会済みの利用者が戻った時: `rejoin` | `refuse`、既定 `rejoin`)・`loginMethodDisplayNames`(外部ログインで作った利用者の表示名、鍵 = 方法の名前、既定 `{}`)・`rateLimitWarning`(重複登録の警告の文言)
+- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `loginEntries`(ログインの入口の並び、既定 `[]`。Usage「ログインの入口」)・`oauthFlow`(Firebase の OAuth の入口の進め方 `redirect` | `popup`、既定 `redirect`。シート 02 で退役)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`ownPasswordRoleCategories`(自前のパスワードで入れるロールの区分、既定 `["admin"]` = 管理者だけ)・`sameEmailPolicy`(外部ログインの身元を別の利用者が持っていた時: `separate` | `guide` | `ask`、既定 `guide`。`ask` は今は `guide` と同じで、同じメールの扱いの画面ができた時に同じ値を読む)・`loginMethodWithdrawn`(外部ログインで退会済みの利用者が戻った時: `rejoin` | `refuse`、既定 `rejoin`)・`loginMethodDisplayNames`(外部ログインで作った利用者の表示名、鍵 = 方法の名前、既定 `{}`)・`connections`(外部の提供元 × 用途の入切と求める情報 `{ [提供元]: { [用途]: { enabled, info? } } }`、書いていない組は閉。既定 line の login・notify と google の login と x の api が開、x の login は閉。鍵の揃わない提供元は項目の isConfigured が隠す。鍵・秘密は env)・`rateLimitWarning`(重複登録の警告の文言)
 - ほかの置き場: サインアップの入切 = 門番の規則 `signup`・mode = `user/config.ts` の `signupMode`・セッション Cookie = `lib/jwt`・メールチェック = `lib/spamGuard`
 - メールの見た目を替える fork はレイアウトの描き方の `.replace`、文言は上書きの `values`
 - 登録の後の処理は milestone の定義(`user_registered`)を置く(Usage「登録フロー」)
@@ -198,6 +198,11 @@ return response;
   - 項目 = `{ issuer, ownerOf(subject) → users.id | null }`。外部の id(発行元の字面と subject)を連携などで持つ利用者を答える(auth は提供元の名前と持ち主の表を持たない)
   - 走る所: 外部ログインの戻りで、身元で引ける利用者が居ない時だけ、作る前に 1 回(読むだけ、TX の外)。発行元の合う項目に順に聞き、最初の答え。答えがあれば設定 `sameEmailPolicy` が決める
   - 門番で閉じたドメインの項目は外す(読み手 `services/server/loginMethods/externalIdOwner.ts`)。上流の項目: userLineProfile の `line`(LINE の id を `user_line_profiles` から)
+- 用途(受け口 `connectionUses`、0 個以上、`<ドメイン>/plugs/connectionUses/<名前>.ts` の `export const use: ConnectionUseItem`、型は `@/domains/core/auth/types`、名前 = ファイル名、置いたら `pnpm generate extensions`)
+  - 項目 = `{ name, infoAsked, keyStorage(鍵の枠の名前の並び | "none"), perPersonLimit?, requests?, granted(ctx, tx), removed(ctx, reason, tx) }`。用途の概念を持つドメインに置く。上流: `login`(auth)・`notify`(messaging、1 人 1 つ)・`api`(userXProfile、鍵の枠 `oauth2`、1 人 1 つ)
+  - 提供元 × 用途の要求(範囲・提供元の値)を作るのは片方だけ: 提供元の項目の `uses` に並ぶ組は提供元の `buildRequest`、並ばない提供元との組は用途の `requests[提供元]`。両方・どちらも無い enabled の組は読み手が投げる
+  - `granted` / `removed` はつなぐ道・外す道の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。上流の 3 つは今は何もしない
+  - 読み手: `connectionCatalogOf(providers)`(`services/server/connections`、提供元は呼び手が `connectionProviderRegistry.list()` を渡す)→ 使える組(提供元が出せる・設定が enabled・用途のドメインが開いている)と要求・求める情報。再認証の欄は持たない
 - 身元の節目(受け口 `identityLifecycle`、0 個以上、`<ドメイン>/plugs/identityLifecycle/<名前>.ts` の `export const item: IdentityLifecycleItem`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
   - 節目: `linked`(身元を利用者に結んだ後)・`unlinked`(外した後)。出来事 = `{ userId, isDemo, issuer, subject }`
   - 段: `tx`(同じ TX の中。外部への副作用は `enqueueOutbox` に積むだけ)・`afterCommit`(一番外のコミットの後、tx なし、失敗は記録して続ける)。`required` 既定 true(投げれば TX ごと戻る)、false は項目ごとの savepoint で失敗はそこだけ戻す。`enabled` で閉じる(門番は掛けない)。形は user の `userLifecycle` と同じで、TX と afterCommit の順番待ちも共有する(`withUserLifecycleTransaction`)
@@ -315,6 +320,7 @@ URL ルール              ロール + ステータス + 行き先(親子 AND)  
 
 - サーバー(セッション・失効の境目・establishSession・Firebase なしの管理者ログイン): `pnpm test src/domains/core/auth/services/server`(全体は `pnpm test src/domains/core/auth/`)
 - 資格の操作の 3 段と受け口 userProviderAccount の項目: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts` | 照合: `pnpm test src/domains/core/auth/services/server/credentials/reconcile.test.ts`
+- 提供元 × 用途の組(偽物と、上流の提供元・用途・設定の本物の一覧): `pnpm test src/domains/core/auth/services/server/connections/catalog.test.ts`
 - 公開 hook と送信の流れ: `pnpm test src/domains/core/auth/hooks/`
 - 連絡の件名と見える文面: `pnpm test src/domains/core/auth/messages`
 - 置き場所の検査: `pnpm test eslint-rules/page-authz.test.mjs`
