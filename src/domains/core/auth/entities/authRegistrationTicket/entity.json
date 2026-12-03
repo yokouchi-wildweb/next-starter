@@ -1,0 +1,65 @@
+{
+  "plural": "auth_registration_tickets",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "token_hash",
+      "column": {
+        "type": "text",
+        "notNull": true,
+        "unique": true
+      }
+    },
+    {
+      "name": "email",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "entry",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "identity",
+      "column": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "name": "destination",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "marks",
+      "column": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "name": "expires_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true
+      }
+    },
+    {
+      "name": "created_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    }
+  ]
+}

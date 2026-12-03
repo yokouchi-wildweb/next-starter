@@ -4,6 +4,7 @@
 
 ユーザー管理の core ドメイン。ユーザーテーブル `users`・ロールの定義・状態とその遷移の記録・表示名の規則・退会と削除の後始末を持つ。
 
+- `provider_type`・`provider_uid` は DB では null 可、型(行の型・`User`)は非 null(`entities/user/drizzle.ts` の `nullableInDbOnly`、D29)。02-6(古い列を書かずに利用者を作る最初の区切り)までに残りの読み手を auth の身元の表へ移す
 - 文書の分け方: 一覧と型・口の契約は `API.md`、仕組み(ロールの流れ・利用できる利用者・表示名の一意性・削除・状態の履歴)は `Internals.md`
 
 ### ユーザーステータス

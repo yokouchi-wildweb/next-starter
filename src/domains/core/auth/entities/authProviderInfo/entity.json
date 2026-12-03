@@ -1,0 +1,60 @@
+{
+  "plural": "auth_provider_infos",
+  "dbEngine": "Neon",
+  "generate": false,
+  "registered": false,
+  "primaryKey": {
+    "columns": [
+      "identity_id",
+      "item"
+    ],
+    "name": "auth_provider_infos_pk"
+  },
+  "columns": [
+    {
+      "name": "identity_id",
+      "column": {
+        "type": "uuid",
+        "notNull": true
+      }
+    },
+    {
+      "name": "item",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "value",
+      "column": {
+        "type": "jsonb",
+        "notNull": true
+      }
+    },
+    {
+      "name": "copied_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    }
+  ],
+  "foreignKeys": [
+    {
+      "columns": [
+        "identity_id"
+      ],
+      "references": {
+        "table": "auth_identities",
+        "columns": [
+          "id"
+        ]
+      },
+      "onDelete": "CASCADE"
+    }
+  ]
+}

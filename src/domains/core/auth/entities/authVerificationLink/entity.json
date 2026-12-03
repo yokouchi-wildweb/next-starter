@@ -1,0 +1,83 @@
+{
+  "plural": "auth_verification_links",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "token_hash",
+      "column": {
+        "type": "text",
+        "notNull": true,
+        "unique": true
+      }
+    },
+    {
+      "name": "kind",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "email",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "user_id",
+      "column": {
+        "type": "uuid"
+      }
+    },
+    {
+      "name": "expires_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true
+      }
+    },
+    {
+      "name": "used_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "name": "created_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    }
+  ],
+  "foreignKeys": [
+    {
+      "columns": [
+        "user_id"
+      ],
+      "references": {
+        "table": "users",
+        "columns": [
+          "id"
+        ]
+      },
+      "onDelete": "CASCADE"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "auth_verification_links_kind_email_idx",
+      "fields": [
+        "kind",
+        "email"
+      ]
+    }
+  ]
+}

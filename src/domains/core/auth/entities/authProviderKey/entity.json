@@ -1,0 +1,72 @@
+{
+  "plural": "auth_provider_keys",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "identity_id",
+      "column": {
+        "type": "uuid",
+        "notNull": true
+      }
+    },
+    {
+      "name": "slot",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "access_token_encrypted",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "refresh_token_encrypted",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "expires_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "name": "unusable_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    }
+  ],
+  "foreignKeys": [
+    {
+      "columns": [
+        "identity_id"
+      ],
+      "references": {
+        "table": "auth_identities",
+        "columns": [
+          "id"
+        ]
+      },
+      "onDelete": "CASCADE"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "auth_provider_keys_identity_slot_idx",
+      "fields": [
+        "identity_id",
+        "slot"
+      ],
+      "unique": true
+    }
+  ]
+}

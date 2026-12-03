@@ -25,7 +25,7 @@
       "label": "認証方法",
       "fieldType": "enum",
       "formInput": "select",
-      "required": true,
+      "required": false,
       "options": [
         {
           "value": "email",
@@ -89,7 +89,7 @@
       "label": "プロバイダーUID",
       "fieldType": "string",
       "formInput": "textInput",
-      "required": true
+      "required": false
     },
     {
       "name": "email",

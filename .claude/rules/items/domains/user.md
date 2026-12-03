@@ -30,6 +30,7 @@ using:
 - provider_account: the revoke on banned / security_locked, the disable on banned (enable on banned → active) and the provider delete on hard delete = auth's userLifecycle items enqueueing auth.* outbox jobs, never a user writer | the item reads the row in the tx via findProviderAccount
   - login-name email / phone: the user writer that changes it calls the userProviderAccount item's setLoginEmail / setLoginPhone before its lifecycle TX and settles the intent inside it
 - status_milestone: recordStatusTransition takes the tx and fires statusChanged itself | withdrawing a user → userService.withdrawUser (status, history, cleanup milestone)
+- provider_columns: users.provider_type / provider_uid are nullable in the DB, non-null in the row type and User (nullableInDbOnly, D29) | before 02-6 (the first segment that creates users without the old columns) move the remaining readers to auth's identity tables
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 editing:
 - no_silent_password: newPassword with no password route → 400, never success

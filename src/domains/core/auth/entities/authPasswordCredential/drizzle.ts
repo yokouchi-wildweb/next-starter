@@ -1,0 +1,26 @@
+// src/domains/core/auth/entities/authPasswordCredential/drizzle.ts
+// パスワードの資格の表(D97・D101・D98)。身元 "local" 1 つに 1 行。ログインの失敗の数とロックの 3 列は users から移る(移すのは 02-9、users の列は 02-10 まで残る)。
+// - hash_method: scrypt(自前)| firebase-scrypt(Firebase から持ち込んだハッシュ、D98)
+// - 15 回の失敗の永久のロックは今まで通り users.status = security_locked(D97)。ここは一時のロック
+// 書き手・読み手は 02-6 以降(登録・パスワードの設定・切り替え)
+
+import { integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+import { AuthIdentityTable } from "../authIdentity/drizzle";
+
+export const AUTH_PASSWORD_HASH_METHODS = ["scrypt", "firebase-scrypt"] as const;
+export type AuthPasswordHashMethod = (typeof AUTH_PASSWORD_HASH_METHODS)[number];
+
+export const AuthPasswordCredentialTable = pgTable("auth_password_credentials", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  identity_id: uuid("identity_id")
+    .notNull()
+    .unique()
+    .references(() => AuthIdentityTable.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull(),
+  hash_method: text("hash_method").$type<AuthPasswordHashMethod>().notNull(),
+  failed_login_count: integer("failed_login_count").notNull().default(0),
+  locked_until: timestamp("locked_until", { withTimezone: true }),
+  last_failed_login_at: timestamp("last_failed_login_at", { withTimezone: true }),
+  updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

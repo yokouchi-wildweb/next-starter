@@ -1,0 +1,75 @@
+{
+  "plural": "auth_use_grants",
+  "dbEngine": "Neon",
+  "generate": false,
+  "idType": "uuid",
+  "registered": false,
+  "columns": [
+    {
+      "name": "identity_id",
+      "column": {
+        "type": "uuid",
+        "notNull": true
+      }
+    },
+    {
+      "name": "use",
+      "column": {
+        "type": "text",
+        "notNull": true
+      }
+    },
+    {
+      "name": "scope",
+      "column": {
+        "type": "text[]"
+      }
+    },
+    {
+      "name": "provider_state",
+      "column": {
+        "type": "jsonb"
+      }
+    },
+    {
+      "name": "granted_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
+      }
+    },
+    {
+      "name": "last_authenticated_at",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    }
+  ],
+  "foreignKeys": [
+    {
+      "columns": [
+        "identity_id"
+      ],
+      "references": {
+        "table": "auth_identities",
+        "columns": [
+          "id"
+        ]
+      },
+      "onDelete": "CASCADE"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "auth_use_grants_identity_use_idx",
+      "fields": [
+        "identity_id",
+        "use"
+      ],
+      "unique": true
+    }
+  ]
+}

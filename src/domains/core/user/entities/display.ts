@@ -67,14 +67,14 @@ export const domainDisplay: DomainDisplay = {
           "label": "カスタム"
         }
       ],
-      "required": true
+      "required": false
     },
     {
       "name": "provider_uid",
       "label": "プロバイダーUID",
       "fieldType": "string",
       "formInput": "textInput",
-      "required": true
+      "required": false
     },
     {
       "name": "email",
