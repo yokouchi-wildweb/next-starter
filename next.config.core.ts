@@ -75,7 +75,7 @@ export const imageRemotePatterns: ImageRemotePatterns = [
   ...publicStorageRemotePatterns(),
 ];
 
-// ビルドの分身の数(D370・D371)。ビルド機(Vercel・CI)は 1 本に固める(機械を読まない: Vercel Hobby の build 機は 2 vCPU・8 GB)。
+// ビルドの分身の数(D370・D386)。ビルド機(Vercel・CI)は 1 本に固める(機械を読まない: Vercel Hobby の build 機は 2 vCPU・8 GB)。
 // 手元の機械は min(CPU 数 - 1, メモリの半分 ÷ 分身 1 本のメモリ)、少なくとも 1 本(メモリは容器の上限 cgroup が小さければそちら: scripts/runner/machine.mjs)
 export const isBuildMachine = Boolean(process.env.VERCEL || process.env.CI);
 
@@ -106,11 +106,16 @@ const nextConfig: NextConfig = {
   // 穴(セッションの読みは印がある時 connection() を待つ: auth の getSessionUser)。Next の次の大きな版で true が唯一の動きになる
   cacheComponents: true,
   partialPrefetching: true,
-  // ビルドのメモリ(D370・D371): Vercel Hobby の build 機(2 vCPU・8 GB)に余裕を持って収める。fork は自分の next.config.ts を変えなくてよい。
+  // ビルドのメモリ(D370・D386): Vercel Hobby の build 機(2 vCPU・8 GB)に余裕を持って収める。fork は自分の next.config.ts を変えなくてよい。
   // 量った値: 指令 109 の RESOLUTION(2 コアのビルド機の形と、手元の自動の値)。research build-weight Q1: 分身 31 本 8.6〜11 GB
   // 文書 node_modules/next/dist/docs/01-app/02-guides/memory-usage.md のほかの手: webpack の物(webpackMemoryOptimizations・
-  // build worker・cache)は Turbopack のビルドに効かない、preloadEntriesOnStart は起動の時(ビルドでない)、依存を減らすのは設定でない、
-  // 型の検査を外す(typescript.ignoreBuildErrors)は使わない: ビルドは /sluice を通らないデプロイの最後の守り
+  // build worker・cache)は Turbopack のビルドに効かない、preloadEntriesOnStart は起動の時(ビルドでない)、依存を減らすのは設定でない
+  //
+  // 型の検査は next build の中でしない(D386): 山は next build の中の型の検査の段(TypeScript)がビルドの作業と重なる所だった。
+  // 型の検査は pnpm build の中で next build の前に 1 本だけ単独で回す(段階 build の検査 scripts/structure/typecheck、pnpm typecheck と
+  // 同じ命令)。型の誤りがあれば pnpm build はそこで止まる(デプロイの最後の守りは今と同じ: Vercel も pnpm build を回す)。
+  // next build を直に呼ぶ所(fork の自前の CI など)は型の検査なしになるので、その前に pnpm typecheck を回す
+  typescript: { ignoreBuildErrors: true },
   //
   // 本番のソースマップを作らない(文書「Disable source maps」): ブラウザ・サーバー・事前描画の 3 つ。
   // 要る fork(エラーの追跡など)は自分の next.config.ts で戻す

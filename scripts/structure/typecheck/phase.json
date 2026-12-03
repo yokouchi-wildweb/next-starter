@@ -1,0 +1,1 @@
+{ "check": "check.mjs", "phases": ["build"], "after": ["admin-menu", "business", "config-overrides", "cron", "cycles", "district-map", "eslint", "extensions", "legal", "lib-package", "next-config", "proxies", "registry"] }

@@ -51,7 +51,7 @@ const USAGE = "pnpm test [<パス | glob>...] [--group=unit|fork|db] [--db] [--c
  * 量った値(research test-startup Q4、2 コア taskset -c 0,1・pnpm test 全体): 1 本 582 秒 1.8 GB / 2 本 499 秒 2.4 GB / 4 本 373 秒 3.0 GB
  */
 export const TEST_MIN_CONCURRENCY = 4;
-/** 重ねるファイル 1 本ごとに見込むメモリ(バイト): 上の 4 本 3.0 GB ÷ 4(D371 のビルドの二段に倣い、使ってよいメモリの半分までに抑える) */
+/** 重ねるファイル 1 本ごとに見込むメモリ(バイト): 上の 4 本 3.0 GB ÷ 4(D386 のビルドの二段に倣い、使ってよいメモリの半分までに抑える) */
 export const TEST_FILE_BYTES = 0.75 * 1024 ** 3;
 
 /**

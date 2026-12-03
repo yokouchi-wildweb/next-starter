@@ -1,6 +1,6 @@
 // scripts/runner/machine.mjs
 // 機械の資源の読み方(1 つ): 容器のメモリの上限(cgroup)と、使ってよいメモリ。読み手 = ビルドの分身の数(next.config.core.ts の
-// localBuildWorkers、D371)とテストの段の重ねる数(./test/run.mjs の testConcurrency、D372)。素の node で読む(書かない)
+// localBuildWorkers、D386)とテストの段の重ねる数(./test/run.mjs の testConcurrency、D372)。素の node で読む(書かない)
 
 import fs from "node:fs";
 import os from "node:os";

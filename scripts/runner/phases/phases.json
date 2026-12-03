@@ -52,6 +52,7 @@
       "legal",
       "message",
       "next-config",
+      "typecheck",
       "lockfile"
     ],
     "workflow": [
