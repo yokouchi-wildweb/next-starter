@@ -55,6 +55,8 @@ edit src/app/(user)/(protected)/mypage/account/page.tsx  # 画面の 1 行スイ
 edit src/app/(user)/(protected)/mypage/account/password/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(protected)/mypage/account/phone/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(protected)/mypage/account/profile/page.tsx  # 画面の 1 行スイッチ
+edit src/app/(user)/(protected)/mypage/connections/claim/page.tsx  # 画面の 1 行スイッチ
+edit src/app/(user)/(protected)/mypage/connections/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(protected)/mypage/invite/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(protected)/mypage/other/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(protected)/mypage/page.tsx  # 画面の 1 行スイッチ

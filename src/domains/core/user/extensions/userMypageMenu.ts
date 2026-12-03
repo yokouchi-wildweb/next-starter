@@ -3,6 +3,7 @@
 
 import type { MypageMenuItem } from "@/domains/core/user/types";
 
+import { item as userMypageMenu_auth_connections } from "@/domains/core/auth/plugs/userMypageMenu/connections";
 import { item as userMypageMenu_user_account } from "@/domains/core/user/plugs/userMypageMenu/account";
 import { item as userMypageMenu_user_invite } from "@/domains/core/user/plugs/userMypageMenu/invite";
 import { item as userMypageMenu_user_logout } from "@/domains/core/user/plugs/userMypageMenu/logout";
@@ -10,6 +11,7 @@ import { item as userMypageMenu_user_notifications } from "@/domains/core/user/p
 import { item as userMypageMenu_user_other } from "@/domains/core/user/plugs/userMypageMenu/other";
 
 export const userMypageMenu: { domain: string | null; name: string; requires: readonly string[]; plug: MypageMenuItem }[] = [
+  { domain: "auth", name: "connections", requires: [], plug: userMypageMenu_auth_connections },
   { domain: "user", name: "account", requires: [], plug: userMypageMenu_user_account },
   { domain: "user", name: "invite", requires: [], plug: userMypageMenu_user_invite },
   { domain: "user", name: "logout", requires: [], plug: userMypageMenu_user_logout },

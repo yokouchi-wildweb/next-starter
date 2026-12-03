@@ -25,6 +25,8 @@ export type ConnectionUseRemovedReason = "user" | "admin" | "provider" | "withdr
 export type ConnectionUseItem = {
   /** 用途の名前(項目のファイル名と同じ。提供元の uses・設定 connections の鍵と同じ字面) */
   name: string;
+  /** 画面に出す用途の名前(つないでいるアカウントの画面。省略 = name) */
+  label?: string;
   /** 求める情報の既定(提供元が届けた情報 received の鍵: OIDC の標準の名前か「提供元:名前」)。設定 connections の info が上書く */
   infoAsked: readonly string[];
   /** 鍵の枠(提供元の keySlots の名前)。鍵を持たない用途は "none" */

@@ -215,7 +215,7 @@ return response;
   - 走る所: 外部ログインの戻りで、身元で引ける利用者が居ない時だけ、登録の券へ渡す前に 1 回(読むだけ、TX の外)。発行元の合う項目に順に聞き、最初の答え。答えがあれば作らずに `linked_account` で案内する
   - 門番で閉じたドメインの項目は外す(読み手 `services/server/connections/externalIdOwner.ts`)。上流の項目: userLineProfile の `line`(LINE の id を `user_line_profiles` から)
 - 用途(受け口 `connectionUses`、0 個以上、`<ドメイン>/plugs/connectionUses/<名前>.ts` の `export const use: ConnectionUseItem`、型は `@/domains/core/auth/types`、名前 = ファイル名、置いたら `pnpm generate extensions`)
-  - 項目 = `{ name, infoAsked, keyStorage(鍵の枠の名前の並び | "none"), perPersonLimit?, requests?, granted(ctx, tx), removed(ctx, reason, tx) }`。用途の概念を持つドメインに置く。上流: `login`(auth)・`notify`(messaging、1 人 1 つ)・`api`(userXProfile、鍵の枠 `oauth2`、1 人 1 つ)
+  - 項目 = `{ name, label?(画面の用途の名前、省略 = name), infoAsked, keyStorage(鍵の枠の名前の並び | "none"), perPersonLimit?, requests?, granted(ctx, tx), removed(ctx, reason, tx) }`。用途の概念を持つドメインに置く。上流: `login`(auth)・`notify`(messaging、1 人 1 つ)・`api`(userXProfile、鍵の枠 `oauth2`、1 人 1 つ)
   - 提供元 × 用途の要求(範囲・提供元の値)を作るのは片方だけ: 提供元の項目の `uses` に並ぶ組は提供元の `buildRequest`、並ばない提供元との組は用途の `requests[提供元]`。両方・どちらも無い enabled の組は読み手が投げる
   - `granted` / `removed` はつなぐ道(`addConnectionUse`・本登録の送信で新しく結んだ外部の身元)・外す道(`removeConnectionUse`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。上流の 3 つは今は何もしない
   - `keyStorage` と `perPersonLimit` は足す道が守る(Usage「外部の提供元のつながり」)

@@ -7,6 +7,7 @@ import type { ConnectionUseItem } from "@/domains/core/auth/types";
 
 export const use: ConnectionUseItem = {
   name: "api",
+  label: "連携",
   infoAsked: ["name"],
   keyStorage: ["oauth2"],
   perPersonLimit: 1,
