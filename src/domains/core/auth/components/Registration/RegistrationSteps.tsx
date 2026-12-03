@@ -1,46 +1,33 @@
 // src/domains/core/auth/components/Registration/RegistrationSteps.tsx
+// 本登録の進み具合(表示だけの部品)。段は どの入口も 本人確認 → 本登録フォーム → 完了 の 1 本、見出しと文言は設定 authConfig.signup.texts(step*)。
+// 残りの段の数は段の並びと currentStep(0 始まり、既定 1 = 本登録フォーム)から数える
 
 import { Block } from "@/components/Layout/Block";
 import { Flex } from "@/components/Layout/Flex";
 import { Section } from "@/components/Layout/Section";
 import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
-
-import type { RegistrationMethod } from "./index";
+import { authConfig } from "@/domains/core/auth/config";
 
 type Step = {
   label: string;
 };
 
-const EMAIL_STEPS: Step[] = [
-  { label: "アドレス入力" },
-  { label: "メール認証" },
-  { label: "基本情報設定" },
-];
-
-const OAUTH_STEPS: Step[] = [
-  { label: "アカウント認証" },
-  { label: "プロフィール入力" },
-  { label: "登録完了" },
-];
-
 type RegistrationStepsProps = {
-  method: RegistrationMethod;
+  /** 今の段(0 始まり。既定 1 = 本登録フォーム) */
   currentStep?: number;
 };
 
-export function RegistrationSteps({
-  method,
-  currentStep = 1,
-}: RegistrationStepsProps) {
-  const steps = method === "email" ? EMAIL_STEPS : OAUTH_STEPS;
-  // 本登録ページでは常に残り1ステップ
-  const remainingSteps = 1;
+export function RegistrationSteps({ currentStep = 1 }: RegistrationStepsProps) {
+  const { texts } = authConfig.signup;
+  const steps: Step[] = [{ label: texts.stepIdentityLabel }, { label: texts.stepFormLabel }, { label: texts.stepDoneLabel }];
+  // 今の段から最後の段(完了)までの段の数
+  const remainingSteps = Math.max(steps.length - 1 - currentStep, 0);
 
   return (
-    <Section as="nav" aria-label="登録の進捗" className="flex flex-col gap-4">
+    <Section as="nav" aria-label={texts.stepsNavLabel} className="flex flex-col gap-4">
       <Para size="sm" tone="muted" align="center" className="my-0">
-        完了まで 残り{remainingSteps}ステップ
+        {texts.stepsRemaining.replace("{count}", String(remainingSteps))}
       </Para>
       <ol className="flex items-center justify-center gap-0">
         {steps.map((step, index) => {

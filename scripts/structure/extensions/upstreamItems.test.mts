@@ -209,7 +209,7 @@ test("デモ: カテゴリ分けと項目の集合が移設前と同じ、カテ
     overlay: ["async-picker-modal", "overlay", "popover"],
     ui: ["block-appearance", "fade-slider", "scroll-slider", "sortable-list", "status-badge", "tables"],
     media: ["seamless-av", "seamless-video"],
-    auth: ["fingerprint", "google-popup", "google-redirect"],
+    auth: ["fingerprint"],
     payment: ["bank-transfer-vision", "dummy-payment"],
   };
   const groups = groupDemoPagesByCategory(demoPages);

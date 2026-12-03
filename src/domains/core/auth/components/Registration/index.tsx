@@ -1,6 +1,6 @@
 // src/domains/core/auth/components/Registration/index.tsx
 // 本登録フォームのセクションコンテナ(/signup/register、auth.signupFlow)。処理は公開 hook useSignupRegistrationForm(登録の券の値を読む)。
-// 券を読む間は読み込み中。券が使えない・本登録済み・退会者を断る は同じ画面に案内。進み具合の表示は設定 signup.showRegistrationSteps
+// 券を読む間は読み込み中。券が使えない・本登録済み・退会者を断る は同じ画面に案内。進み具合の表示は設定 signup.showRegistrationSteps(段は入口によらず 1 本、今 = 本登録フォーム)
 
 "use client";
 
@@ -22,9 +22,6 @@ export { RateLimitWarningModal } from "./RateLimitWarningModal";
 export { RateLimitWarningContent } from "./RateLimitWarningContent";
 export { RegistrationSteps } from "./RegistrationSteps";
 export { SignupRegistrationForm } from "./Form";
-
-/** 進み具合の表示の種類: email = メールで登録 / thirdParty = 外部の提供元で登録 */
-export type RegistrationMethod = "email" | "thirdParty";
 
 export type RegistrationProps = {
   /** 開いている同意の差し込み(loader が signupConsentSlots で作る) */
@@ -54,10 +51,9 @@ export function Registration({ consentSlots }: RegistrationProps) {
     return <ScreenLoader mode="local" className="min-h-[300px]" />;
   }
 
-  const method: RegistrationMethod = view.needsPassword ? "email" : "thirdParty";
   return (
     <Stack gap="xl" className="pb-8">
-      {authConfig.signup.showRegistrationSteps && <RegistrationSteps method={method} currentStep={method === "email" ? 2 : 1} />}
+      {authConfig.signup.showRegistrationSteps && <RegistrationSteps />}
       <SignupRegistrationForm registration={registration} />
     </Stack>
   );
