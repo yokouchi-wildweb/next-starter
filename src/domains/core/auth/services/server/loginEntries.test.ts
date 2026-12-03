@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/loginEntries.test.ts
 //
-// ログインの入口の読み手(listLoginEntries)の検査(DB なし。項目の読み手は本物の wireLoginMethods に偽の項目)。
+// ログインの入口の読み手(listLoginEntries)の検査(DB なし。項目の読み手は本物の wireConnectionProviders に偽の項目)。
 // - 並びの順・項目と Firebase の入口・href(戻り先の符号化)・重なった名前は 1 回
 // - 設定の揃わない項目は黙って飛ばす(同じ名前の Firebase の入口にも落とさない)/ 知らない名前は飛ばして 1 度だけ警告
 // - 同じ名前の項目は Firebase の入口に勝つ
@@ -9,15 +9,15 @@
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
-import type { LoginMethodItem } from "@/lib/authBackend/points";
+import type { ConnectionProviderItem } from "@/lib/authBackend/points";
 
 let listLoginEntries: typeof import("./loginEntries").listLoginEntries;
-let wireLoginMethods: typeof import("@/lib/authBackend").wireLoginMethods;
+let wireConnectionProviders: typeof import("@/lib/authBackend").wireConnectionProviders;
 const warnings: string[] = [];
 
 before(async () => {
   ({ listLoginEntries } = await import("./loginEntries"));
-  ({ wireLoginMethods } = await import("@/lib/authBackend"));
+  ({ wireConnectionProviders } = await import("@/lib/authBackend"));
 });
 
 beforeEach(() => {
@@ -25,17 +25,32 @@ beforeEach(() => {
   mock.method(console, "warn", (message: string) => warnings.push(message));
 });
 
-const item = (issuer: string, label: string, isConfigured?: () => boolean): LoginMethodItem => ({
+const item = (issuer: string, label: string, isConfigured?: () => boolean): ConnectionProviderItem => ({
   issuer,
   label,
   isConfigured,
+  proof: { kind: "oidc" },
+  uses: ["login"],
+  buildRequest: () => ({ scopes: ["openid"] }),
+  keySlots: [],
+  inAppBrowserUsable: true,
   start: { authorizationUrl: () => "https://idp.example/auth" },
-  verify: async () => ({ issuer, subject: "s", email: null, emailVerified: false, displayName: null, authTime: null }),
+  verify: async () => ({
+    issuer,
+    subject: "s",
+    email: null,
+    emailVerified: false,
+    displayName: null,
+    authTime: null,
+    received: {},
+    grantedScopes: null,
+    keys: [],
+  }),
 });
 
 const registry = () =>
-  wireLoginMethods({
-    loginMethods: [
+  wireConnectionProviders({
+    connectionProviders: [
       { name: "line", plug: item("https://access.line.me", "LINE") },
       { name: "off", plug: item("https://off.example", "Off", () => false) },
     ],
@@ -78,7 +93,7 @@ test("設定の揃わない項目は黙って飛ばし、知らない名前は�
 
 test("同じ名前の項目は Firebase の入口に勝つ(設定が揃わなければ Firebase にも落とさない)", () => {
   const withGoogle = (configured: boolean) =>
-    wireLoginMethods({ loginMethods: [{ name: "google", plug: item("https://accounts.google.com", "Google ID", () => configured) }] });
+    wireConnectionProviders({ connectionProviders: [{ name: "google", plug: item("https://accounts.google.com", "Google ID", () => configured) }] });
   assert.deepEqual(listLoginEntries(withGoogle(true), { names: ["google"] }), [
     { name: "google", label: "Google ID", kind: "method", href: "/api/auth/methods/google/start" },
   ]);

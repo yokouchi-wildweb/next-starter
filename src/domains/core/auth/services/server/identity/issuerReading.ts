@@ -9,17 +9,21 @@
 // - 知らない発行元は 500(今の列に置き場が無い。足すなら上流へ)
 
 import { authBackendStatus, LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
+import { GOOGLE_ISSUER as GOOGLE_PROVIDER_ISSUER } from "@/lib/google";
+import { LINE_LOGIN_ISSUER } from "@/lib/line";
+import { X_ISSUER as X_PROVIDER_ISSUER } from "@/lib/x";
 import type { UserProviderType } from "@/domains/core/user/types";
 import { DomainError } from "@/lib/errors";
 
 /** Firebase Auth の ID トークンの iss の頭(後ろは projectId) */
 export const FIREBASE_ISSUER_PREFIX = "https://securetoken.google.com/";
+// 提供元の発行元は提供元の項目(lib の connectionProviders の項目)の定数 1 つ: ログインと 02-4 の埋め戻しが同じ値を読む
 /** LINE ログインの ID トークンの iss */
-export const LINE_ISSUER = "https://access.line.me";
-/** Google の ID トークンの iss(身元の表の埋め戻しが Firebase の providerData の rawId で作る Google の身元、D102) */
-export const GOOGLE_ISSUER = "https://accounts.google.com";
-/** X の身元の発行元(X は ID トークンを持たないので、X の項目が宣言する変わらない字面。02-5 の X の項目も同じ値を読む) */
-export const X_ISSUER = "https://x.com";
+export const LINE_ISSUER = LINE_LOGIN_ISSUER;
+/** Google の身元の発行元(身元の表の埋め戻しが Firebase の providerData の rawId で作る Google の身元も同じ、D102) */
+export const GOOGLE_ISSUER = GOOGLE_PROVIDER_ISSUER;
+/** X の身元の発行元(X は ID トークンを持たないので、X の項目が宣言する変わらない字面) */
+export const X_ISSUER = X_PROVIDER_ISSUER;
 
 /** Firebase Auth が持つ身元の provider_type(uid は Firebase の uid) */
 export const FIREBASE_PROVIDER_TYPES = [

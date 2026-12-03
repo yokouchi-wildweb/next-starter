@@ -13,7 +13,7 @@ import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
-import type { LoginMethod, LoginMethodRegistry } from "@/lib/authBackend/server";
+import type { ConnectionProvider, ConnectionProviderRegistry } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 
 const calls: string[] = [];
@@ -115,29 +115,35 @@ beforeEach(() => {
   mock.method(console, "error", () => {});
 });
 
-const methodOf = (overrides: Partial<LoginMethod> = {}): LoginMethod => ({
+const methodOf = (overrides: Partial<ConnectionProvider> = {}): ConnectionProvider => ({
   name: "idp",
   issuer: "https://idp.example",
   label: "IdP",
+  proof: { kind: "oidc" },
+  uses: ["login"],
+  buildRequest: () => ({ scopes: ["openid"] }),
+  keySlots: [],
+  inAppBrowserUsable: true,
   start: {
     authorizationUrl: (s, n, r, c) => `https://idp.example/auth?state=${s}&nonce=${n}&redirect_uri=${encodeURIComponent(r)}&code_challenge=${c}`,
   },
   verify: async (input) => {
     state.lastVerify = input;
     if (state.verifyError) throw state.verifyError;
-    return state.verifyResult as Awaited<ReturnType<LoginMethod["verify"]>>;
+    return state.verifyResult as Awaited<ReturnType<ConnectionProvider["verify"]>>;
   },
   ...overrides,
 });
 
-const registryOf = (method: LoginMethod): LoginMethodRegistry => ({
+const registryOf = (method: ConnectionProvider): ConnectionProviderRegistry => ({
   list: () => [method],
   find: (name) => (name === method.name ? method : null),
+  findByIssuer: (issuer) => (issuer === method.issuer ? method : null),
   isKnown: (name) => name === method.name,
 });
 
 /** 開始して、戻りに使う cookie と state を返す */
-async function started(method: LoginMethod, redirectAfter: string | null = "/mypage") {
+async function started(method: ConnectionProvider, redirectAfter: string | null = "/mypage") {
   const { jar, cookies } = responseCookies();
   const { authorizationUrl } = await flow.startLoginMethod({ registry: registryOf(method), name: method.name, redirectAfter, cookies });
   const url = new URL(authorizationUrl);
@@ -146,7 +152,7 @@ async function started(method: LoginMethod, redirectAfter: string | null = "/myp
   return { url, cookie, stateValue: url.searchParams.get("state") ?? "" };
 }
 
-async function completed(method: LoginMethod, query: Record<string, string>, cookieValue: string | undefined) {
+async function completed(method: ConnectionProvider, query: Record<string, string>, cookieValue: string | undefined) {
   const { jar, cookies } = responseCookies();
   const result = await flow.completeLoginMethod({
     registry: registryOf(method),

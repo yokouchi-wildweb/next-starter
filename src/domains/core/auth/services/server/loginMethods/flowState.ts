@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/loginMethods/flowState.ts
 //
-// 外部ログイン(loginMethods の項目)の開始と戻りをつなぐ cookie。開始で作り、戻りで照らして消す。
+// 外部ログイン(connectionProviders の項目)の開始と戻りをつなぐ cookie。開始で作り、戻りで照らして消す。
 // - 中身: state(CSRF。認可の URL に載せ、戻りのクエリと照らす)・nonce(ID トークンの nonce)・codeVerifier(PKCE の S256 の元)・
 //   redirectAfter(サイト内のパスに限る)。どれも乱数で作り、httpOnly の cookie にだけ置く(画面の JS から読めない)
 // - 方法の名前ごとに cookie を分ける(2 つの方法を並べて始めても互いを消さない)。path は /api/auth/methods/<名前> に絞る

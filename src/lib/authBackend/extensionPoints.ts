@@ -55,19 +55,19 @@ export const extensionPoints = {
       compat: { from: "fixed", value: "firebase" },
     },
   },
-  // 外部ログインの増設点(D22・D5): 外部の提供元(Google・LINE …)でのログインはこの点の項目だけを通す。口 auth の選ぶ点とは別で、どの実装を選んでも並ぶ。
-  // 項目 = <lib>/plugs/loginMethods/<名前>.ts の export const method(lib の plugs にだけ置く。DB を持たない)。
-  // 一覧と結び目は生成物 src/wiring/authBackend.ts(lib は一覧を読まない)。上流の項目は 0
-  loginMethods: {
+  // 提供元の項目の増設点(D106・D54 (1)。loginMethods を作り直した物): 外部の提供元(LINE・X・Google …)でのログインとつなぐ用途はこの点の項目だけを通す。
+  // 口 auth の選ぶ点とは別で、どの実装を選んでも並ぶ。項目 = <lib>/plugs/connectionProviders/<名前>.ts の export const provider(lib の plugs にだけ置く。DB を持たない)。
+  // 一覧と結び目は生成物 src/wiring/authBackend.ts(lib は一覧を読まない)。上流の項目は line・x・google
+  connectionProviders: {
     change: "add",
     plugs: true,
-    export: "method",
-    type: { from: "@/lib/authBackend/points", name: "LoginMethodItem" },
+    export: "provider",
+    type: { from: "@/lib/authBackend/points", name: "ConnectionProviderItem" },
     side: "server",
     target: "wiring",
   },
 };
 
-// 結び目: src/wiring/authBackend.ts の loginMethodRegistry = wireLoginMethods({ loginMethods: 門番で絞った一覧 })。
+// 結び目: src/wiring/authBackend.ts の connectionProviderRegistry = wireConnectionProviders({ connectionProviders: 門番で絞った一覧 })。
 // 読み手は route・wiring の呼び手で、ドメイン認証へ引数で渡す(ドメインは wiring を読まない)
-export const wire = { name: "wireLoginMethods", export: "loginMethodRegistry", side: "server" };
+export const wire = { name: "wireConnectionProviders", export: "connectionProviderRegistry", side: "server" };

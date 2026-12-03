@@ -1,0 +1,13 @@
+// src/lib/line/connectionProvider/index.ts
+// LINE の提供元の項目の作り手(差す物は ../plugs/connectionProviders/line.ts)
+
+export {
+  createLineConnectionProvider,
+  LINE_LOGIN_DEFAULT_DISPLAY_NAME,
+  LINE_LOGIN_ENDPOINTS,
+  LINE_LOGIN_ISSUER,
+  type CreateLineConnectionProviderOptions,
+  type LineBotPrompt,
+  type LineLoginChannel,
+  type LineLoginEndpoints,
+} from "./createLineConnectionProvider";

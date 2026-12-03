@@ -32,7 +32,7 @@ export type LoginMethodWithdrawn = "rejoin" | "refuse";
 
 export type AuthConfig = {
   /**
-   * ログインの入口の並び(画面に出す順)。名前 = loginMethods の項目の名前(項目のファイル名)か Firebase の OAuth の入口
+   * ログインの入口の並び(画面に出す順)。名前 = connectionProviders の項目の名前(項目のファイル名)か Firebase の OAuth の入口
    * (google | yahoo | facebook | twitter)。設定の揃わない項目・知らない名前は出ない(読み手 services/server/loginEntries.ts)
    */
   loginEntries: readonly string[];

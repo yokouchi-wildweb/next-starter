@@ -20,7 +20,7 @@ import {
   type LoginMethodErrorCode,
 } from "@/domains/core/auth/services/server/loginMethods/completeLoginMethod";
 import { sanitizeRedirectPath } from "@/lib/url";
-import { loginMethodRegistry } from "@/wiring/authBackend";
+import { connectionProviderRegistry } from "@/wiring/authBackend";
 import type { ScreenProps } from "@/lib/screens";
 import { createLoader } from "@/app/guard";
 
@@ -60,7 +60,7 @@ export const loadLoginScreen = createLoader({
     }
     return {
       redirectTo,
-      loginEntries: listLoginEntries(loginMethodRegistry, { redirectTo }),
+      loginEntries: listLoginEntries(connectionProviderRegistry, { redirectTo }),
       loginError: toLoginError(rawLoginError),
     };
   },

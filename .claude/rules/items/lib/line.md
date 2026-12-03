@@ -4,12 +4,12 @@ paths:
   - "src/config/lib/line.config.ts"
 ---
 # lib/line
-what: LINE integration: OAuth linking for signed-in users (the LINE userId is stored in user_line_profiles), the LINE sign-in item of loginMethods (plugs/loginMethods/line.ts), Messaging API push / reply / multicast / broadcast, webhook parsing and signature check | entry @/lib/line, domain domains/core/userLineProfile
+what: LINE integration: OAuth linking for signed-in users (the LINE userId is stored in user_line_profiles), the LINE item of connectionProviders (plugs/connectionProviders/line.ts: uses login + notify), Messaging API push / reply / multicast / broadcast, webhook parsing and signature check | entry @/lib/line, domain domains/core/userLineProfile
 use: userLineProfile (linking, webhook) | the sign-in item: always listed while its channel is configured
 change: counterpart = src/config/lib/line.config.ts (login channel) | other values = env LINE_LOGIN_*, LINE_MESSAGING_*, LIFF_ID
 rules:
 using:
-- link_vs_login: the /api/auth/line/* routes only link LINE to a signed-in user | signing in with LINE goes only through the loginMethods item line (/api/auth/methods/line/*), never a fork's own sign-in route
+- link_vs_login: the /api/auth/line/* routes only link LINE to a signed-in user | signing in with LINE goes only through the connectionProviders item line (/api/auth/methods/line/*), never a fork's own sign-in route
 - no_profile_image: never store the LINE profile image (no URL, no file)
 - state_helpers: a fork's own LINE OAuth flow (a linking variant; sign-in is the item line) calls issueOAuthState / verifyOAuthState, never copies the nonce / state code | another flow uses another cookieName | the caller deletes the cookie after the check | on failure ignore the redirect target and go to "/"
 - retry_key_stable: a resend reuses lineRetryKey(<a value stable across resends, e.g. the delivery id>) within 24 hours

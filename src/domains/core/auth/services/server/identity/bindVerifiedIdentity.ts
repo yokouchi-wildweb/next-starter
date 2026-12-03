@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/identity/bindVerifiedIdentity.ts
 //
 // 口 auth で照合した資格(VerifiedCredential)を利用者に結び付ける 1 つの関数(auth.bindIdentity、D13)。
-// ログイン・本登録・仮登録・メールのリンク・loginMethods の項目が全部ここを通る(付け替えは発行する所の側)。
+// ログイン・本登録・仮登録・メールのリンク・connectionProviders の項目が全部ここを通る(付け替えは発行する所の側)。
 // - 利用者を引く: 身元(iss = issuer、accountId = subject)で findByIdentity(今の列への読み替えは ./issuerReading.ts の 1 か所)。
 //   居なければ null(404・400・作るは呼び手が決める)
 // - 失効の境目: 居れば認証時刻 authTime を users.sessions_invalidated_at と比べる。境目があって authTime が前・無いなら 401

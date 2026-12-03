@@ -43,13 +43,14 @@
 - src/lib/fonts — Web フォントの設定(上書き @lib-config/fonts.ui を @/lib/defineConfig で合成した fontsConfig、既定はシステムフォント)
 - src/lib/frameDims — body 直下へ portal する部品に外枠の寸法変数(ヘッダー・バナー・下のナビの高さ)を写す useFrameDimsStyle(変数の名前と外枠の印は @lib-config で上書き)
 - src/lib/globalLoader — 画面全体のローダー(root layout の GlobalScreenLoader・出し入れの useGlobalLoader)。描画は棚の ScreenLoader fullscreen(peers で components を読む)
+- src/lib/google — Google の connectionProviders の項目(OIDC の Google ログイン、plugs/connectionProviders/google.ts、用途 login)。閉じた lib(入口 ".")、クライアントの値は上書き src/config/lib/google.config.ts の env の関数
 - src/lib/googleTag — Google tag(gtag.js)と Google Ads コンバージョン計測(env 駆動、未設定なら no-op)
 - src/lib/gradient — グラデーションのデザイントークン(TS と CSS の単一ソース)とカラー値モデル
 - src/lib/httpDefaults — client の HTTP の既定。既定の axios に、自分のタイムアウトを持たない呼び出しだけへ既定のタイムアウトを付ける interceptor(設定 @lib-config/httpDefaults の timeoutMs、既定 null = 付けない。外す印 defaultTimeout: false)
 - src/lib/isClient — クライアントで描画できる状態か(ハイドレーション後に true)を返す useIsClient
 - src/lib/jwt — JWT の署名・検証・Cookie 抽出の薄いラッパ
 - src/lib/libPackage — lib の package.json(入口 exports・読む lib の一覧 libs・棚 peers・sideEffects)の唯一の読み手と形の検査(lint entry/only-entries・単体用 tsconfig・閉じたかの検査が読む)
-- src/lib/line — LINE 連携(Push 通知・Bot 応答・LIFF・Webhook 検証)と LINE ログインの loginMethods の項目(plugs/loginMethods/line.ts)
+- src/lib/line — LINE 連携(Push 通知・Bot 応答・LIFF・Webhook 検証)と LINE の connectionProviders の項目(plugs/connectionProviders/line.ts、用途 login・notify)
 - src/lib/mail — メール送信(Resend / SendGrid)と React Email テンプレート
 - src/lib/mediaInputSuite — メディア入力(メタデータ取得 → プレビュー → Storage アップロード)。閉じた lib: 入口 "." だけ、棚 components を peers に
 - src/lib/mediaProbe — Storage 上のメディアをサーバーで解析しストリーム構成を返す(エンジン差し替え可)。閉じた lib: 入口 "."(結果の型・形の判定)・"./server"(probeMedia・エンジンの登録)
@@ -90,5 +91,5 @@
 - src/lib/variantOverrides — cva 互換のバリアント上書き(下流が形状だけを上書きする defineVariantOverrides)
 - src/lib/viewport — ビューポートの実寸(useViewportSize)・向きと高さ不足(useViewportOrientation)・メディアクエリ(useMediaQuery)、実寸と --viewport-height を書く唯一の ViewportHeightWatcher(root layout)
 - src/lib/webAudio — Web Audio の共有エンジン(効果音・ループ SE・BGM・デコードキャッシュ)
-- src/lib/x — X(Twitter)API(認証・投稿・メディア・Webhook 検証)
+- src/lib/x — X(Twitter)API(認証・投稿・メディア・Webhook 検証)と X の connectionProviders の項目(plugs/connectionProviders/x.ts、用途 login・api)
 - src/lib/zLayer — 重なりの層の名(Z_LAYER_NAMES・型 ZLayerName・class を引く zLayerClass)。値と class は src/styles/core/z-layer.css、部品の layer の指定と fork の演出は名をここから選ぶ

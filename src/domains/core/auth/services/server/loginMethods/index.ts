@@ -1,5 +1,5 @@
 // src/domains/core/auth/services/server/loginMethods/index.ts
-// 外部ログイン(lib authBackend の増設点 loginMethods の項目)の流れ(auth.loginFlow)。route GET /api/auth/methods/[name]/start・callback が呼ぶ
+// 外部ログイン(lib authBackend の増設点 connectionProviders の項目)の流れ(auth.loginFlow)。route GET /api/auth/methods/[name]/start・callback が呼ぶ
 
 export { startLoginMethod, type StartLoginMethodParams } from "./startLoginMethod";
 export {

@@ -18,8 +18,8 @@ const ALLOWED_ALGORITHMS = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512"
 const DEFAULT_CLOCK_TOLERANCE_SECONDS = 60;
 
 export type VerifyIdTokenOptions = {
-  /** 期待する iss(提供元の発行者の URL そのもの) */
-  issuer: string;
+  /** 期待する iss(提供元の発行者の URL そのもの)。書き方が揺れる提供元(Google の https:// の有無)は並びで渡す(どれか 1 つと同じなら通す) */
+  issuer: string | readonly string[];
   /** 期待する aud(提供元に登録したクライアント ID) */
   audience: string;
   /** 提供元の公開鍵の一覧の URI(openid-configuration の jwks_uri) */
@@ -72,7 +72,7 @@ export async function verifyWithKeySet(
   let payload: JWTPayload;
   try {
     ({ payload } = await jwtVerify(token, keySet, {
-      issuer: options.issuer,
+      issuer: typeof options.issuer === "string" ? options.issuer : [...options.issuer],
       audience: options.audience,
       clockTolerance,
       algorithms: ALLOWED_ALGORITHMS,

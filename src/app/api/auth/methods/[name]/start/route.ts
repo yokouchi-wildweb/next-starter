@@ -4,12 +4,12 @@ import { NextResponse } from "next/server";
 
 import { startLoginMethod } from "@/domains/core/auth/services/server/loginMethods";
 import { createApiRoute } from "@/wiring/apiRoute";
-import { loginMethodRegistry } from "@/wiring/authBackend";
+import { connectionProviderRegistry } from "@/wiring/authBackend";
 
 type Params = { name: string };
 
 /**
- * 外部ログイン(loginMethods の項目 [name])を始める: 流れの cookie(state・nonce・PKCE)を置き、項目の認可の URL へ送る。
+ * 外部ログイン(connectionProviders の項目 [name])を始める: 流れの cookie(state・nonce・PKCE)を置き、項目の認可の URL へ送る。
  * クエリ redirect_after = ログインの後に戻るサイト内のパス(省略・サイトの外は "/")。知らない名前は 404
  */
 export const GET = createApiRoute<Params, unknown, "public">(
@@ -24,7 +24,7 @@ export const GET = createApiRoute<Params, unknown, "public">(
   async (req, { params }) => {
     const response = new NextResponse(null, { status: 302 });
     const { authorizationUrl } = await startLoginMethod({
-      registry: loginMethodRegistry,
+      registry: connectionProviderRegistry,
       name: params.name,
       redirectAfter: req.nextUrl.searchParams.get("redirect_after"),
       cookies: response.cookies,
