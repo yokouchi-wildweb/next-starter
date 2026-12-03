@@ -101,24 +101,38 @@ export type RouteServerErrorDeps = {
 };
 
 /**
- * メンテナンスの段(lib の語)。normal = 通常(書き込みは "pass" の宣言とバイパスできる利用者の外を止める)、
- * strict = 厳しい(書き込みは "always" の宣言の外を全部止める: "pass" もバイパスできる利用者も 503)
+ * メンテナンスの段(lib の語)。normal = 通常(書く経路は "pass" の宣言とバイパスできる利用者の外を止める)、
+ * strict = 厳しい(書く経路は "always" の宣言の外を全部止める: "pass" もバイパスできる利用者も止まる。
+ * 加えて要求の全体を DB の書き込みの凍結(@/lib/drizzle の runWithWriteFreeze)の中で走らせる)
  */
 export type RouteMaintenanceLevel = "normal" | "strict";
 
-/** ルートの設定 maintenance の宣言: "pass" = 通常の段では通す、"always" = どちらの段でも通す */
-export type RouteMaintenanceDeclaration = "pass" | "always";
+/**
+ * GET で書く(DB を書く・提供元へ送り出す)経路の宣言。GET だけが書ける(POST 等は "pass" | "always" だけ: lint route-http-export)。
+ * - write: 通常の段で通すか("pass")止めるか("stop")。厳しい段ではいつも止まる
+ * - display: 止める時の見せ方。"page" = メンテナンスの画面へ 303(画面の移動で届く経路)、"json" = 503 + code "maintenance"
+ */
+export type RouteMaintenanceEffect = { write: "pass" | "stop"; display: "page" | "json" };
+
+/**
+ * ルートの設定 maintenance の宣言(省略 = POST・PUT・PATCH・DELETE は書く経路として止まる、GET・HEAD・OPTIONS は読む経路)。
+ * - "pass" = 書く経路を通常の段では通す(POST 等だけ。GET は RouteMaintenanceEffect で書く)
+ * - "always" = どちらの段でも通す(厳しい段でも DB の凍結の許しの中で走る)
+ * - RouteMaintenanceEffect = GET で書く経路
+ */
+export type RouteMaintenanceDeclaration = "pass" | "always" | RouteMaintenanceEffect;
 
 /**
  * メンテナンスの口(省略可)。lib は設定も役割も知らない: wiring がメンテナンスの判定とバイパスの判定を結ぶ(src/wiring/apiRoute.ts)。
- * 期間中、書き込みのメソッド(POST・PUT・PATCH・DELETE)を段に応じて 503 で止める(./maintenance.ts)。
- * GET・HEAD・OPTIONS と "always" の宣言では activeLevel を呼ばない
+ * 期間中、書く経路を宣言と段に応じて止める(./maintenance.ts)。段は要求ごとに 1 回読む(厳しい段の DB の凍結に使う)
  */
 export type RouteMaintenanceDeps<TUser> = {
-  /** 今のメンテナンスの段。期間の外なら null(書き込みの要求ごとに 1 回) */
+  /** 今のメンテナンスの段。期間の外なら null(要求ごとに 1 回) */
   activeLevel: () => Promise<RouteMaintenanceLevel | null>;
   /** この利用者(DB 同期、利用できない status は null)は通常の段のメンテナンス中も通るか(厳しい段では読まない) */
   canBypass: (user: TUser | null) => boolean;
+  /** 宣言の display "page" で止める時に移す先(上流は setting の maintenance.redirectTo、画面の proxy と同じ所) */
+  pagePath: string;
 };
 
 /** createRouteFactories に渡す束 */

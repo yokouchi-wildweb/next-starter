@@ -14,6 +14,10 @@
 // 理由: route ごとに主体を引いて門を書くと、渡し忘れ・token だけのセッションでの判定が紛れ込む。
 //   主体の解き方と access の評価は Factory が持ち、route は宣言だけを書く(src/lib/routeFactory/README.md)。
 //
+// メンテナンスの宣言(D61): 設定の字面の maintenance の値を、export の名前(HTTP の方法)で確かめる(型は方法を知らないので、ここが検査):
+//   POST・PUT・PATCH・DELETE は "pass" | "always" だけ / GET・HEAD・OPTIONS は "always" か GET で書く宣言 { write: "pass" | "stop", display: "page" | "json" }
+//   (GET の "pass" は不可: 止める時の見せ方を書く)。{ write, display } は GET だけ。字面でない値(変数等)は読まない
+//
 // 置き換えた物: route-authz/require-authz(access "custom" の route に「認可の痕跡」があるかを見る警告)。
 //   custom は廃止されたので、痕跡の名前の一覧(AUTH_SIGNALS)も持たない。
 
@@ -21,6 +25,45 @@ import { isUnder, resolveImport } from "./resolve-import.mjs";
 
 export const HTTP_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 const CRON_FACTORIES = new Set(["createCronTaskRoute", "createCronRoute"]);
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+const keyName = (prop) =>
+  prop.type === "Property" && !prop.computed
+    ? prop.key.type === "Identifier"
+      ? prop.key.name
+      : typeof prop.key.value === "string"
+        ? prop.key.value
+        : null
+    : null;
+const literalString = (node) => (node?.type === "Literal" && typeof node.value === "string" ? node.value : null);
+
+/**
+ * 設定の maintenance の宣言の誤り(無ければ null)。設定 = 呼び出しの最初の引数のオブジェクトの字面
+ * POST 等: "pass" | "always" だけ。GET: "always" | { write: "pass" | "stop", display: "page" | "json" }。HEAD・OPTIONS: "always" だけ
+ */
+function maintenanceProblem(method, init) {
+  const config = init?.arguments?.[0];
+  if (!config || config.type !== "ObjectExpression") return null;
+  const prop = config.properties.find((p) => keyName(p) === "maintenance");
+  if (!prop) return null;
+  const value = prop.value;
+  const text = literalString(value);
+  if (WRITE_METHODS.has(method)) {
+    if (value.type === "ObjectExpression") return { node: prop, messageId: "maintenanceWriteMethod" };
+    if (text !== null && text !== "pass" && text !== "always") return { node: prop, messageId: "maintenanceWriteMethod" };
+    return null;
+  }
+  if (text === "always") return null;
+  if (text !== null) return { node: prop, messageId: method === "GET" ? "maintenanceGetPass" : "maintenanceReadMethod" };
+  if (value.type !== "ObjectExpression") return null;
+  if (method !== "GET") return { node: prop, messageId: "maintenanceReadMethod" };
+  const keys = new Map(value.properties.map((p) => [keyName(p), literalString(p.value)]));
+  const valid =
+    value.properties.length === 2 &&
+    ["pass", "stop"].includes(keys.get("write")) &&
+    ["page", "json"].includes(keys.get("display"));
+  return valid ? null : { node: prop, messageId: "maintenanceEffect" };
+}
 
 /** 呼び出しの元の関数名(createApiRoute(…) / createApiRoute<P>(…) とも Identifier の callee) */
 function calleeName(init) {
@@ -37,6 +80,12 @@ const httpExport = {
     messages: {
       notFactory:
         "{{method}} は wiring の Factory(@/wiring/apiRoute の createApiRoute 等、cron は @/wiring/cronRoute の createCronTaskRoute)の呼び出し結果にする。主体と access は Factory が持つ(詳細: src/lib/routeFactory/README.md)",
+      maintenanceWriteMethod:
+        '{{method}} の maintenance は "pass" | "always" だけ({ write, display } は GET で書く経路の宣言。詳細: src/lib/routeFactory/README.md「メンテナンス中の書き込みの停止」)',
+      maintenanceGetPass:
+        'GET の maintenance に "pass" は書けない: GET で書く・提供元へ送り出す経路は { write: "pass" | "stop", display: "page" | "json" } で止める時の見せ方も宣言する(読むだけなら宣言しない)',
+      maintenanceReadMethod: '{{method}} の maintenance は "always" だけ(書く宣言は GET の { write, display } か POST 等の "pass")',
+      maintenanceEffect: 'GET の maintenance の { write, display } は write: "pass" | "stop" と display: "page" | "json" の 2 つの鍵の字面だけ',
       shape:
         "{{method}} は `export const {{method}} = createApiRoute(…)` の形で書く(関数の直書き・再 export・分割代入の export は不可。詳細: src/lib/routeFactory/README.md)",
     },
@@ -71,7 +120,10 @@ const httpExport = {
       const name = calleeName(declarator.init);
       if (!name || !allowedLocals.has(name)) {
         context.report({ node: declarator, messageId: "notFactory", data: { method } });
+        return;
       }
+      const problem = maintenanceProblem(method, declarator.init);
+      if (problem) context.report({ ...problem, data: { method } });
     };
 
     return {
