@@ -116,8 +116,6 @@ export const authClientContract = defineBackendContract<AuthClientAdapter>("auth
     async run(adapter) {
       const auth = ops(adapter);
       await rejectsOrUnsupported(() => auth.signInWithToken("not-a-token"), "signInWithToken");
-      await rejectsOrUnsupported(() => auth.verifyPasswordResetCode("bad-code"), "verifyPasswordResetCode");
-      await rejectsOrUnsupported(() => auth.confirmPasswordReset("bad-code", "new-pass-123"), "confirmPasswordReset");
       await rejectsOrUnsupported(() => auth.checkActionCode("bad-code"), "checkActionCode");
       await rejectsOrUnsupported(() => auth.applyActionCode("bad-code"), "applyActionCode");
     },

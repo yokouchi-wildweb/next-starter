@@ -38,8 +38,6 @@ export type FirebaseClientSdk = {
   signInWithCustomToken(token: string): Promise<{ user: FirebaseClientUser }>;
   signOut(): Promise<void>;
   onAuthStateChanged(listener: (user: FirebaseClientUser | null) => void): () => void;
-  verifyPasswordResetCode(code: string): Promise<string>;
-  confirmPasswordReset(code: string, newPassword: string): Promise<void>;
   checkActionCode(code: string): Promise<{ operation: string; data: { email?: string | null; previousEmail?: string | null } }>;
   applyActionCode(code: string): Promise<void>;
   updatePassword(user: FirebaseClientUser, newPassword: string): Promise<void>;
@@ -168,10 +166,6 @@ export function createFirebaseAuthClientOperations(loadSdk: () => Promise<Fireba
         }
         return user.getIdToken();
       }),
-
-    verifyPasswordResetCode: (code) => mapped(async () => (await loadSdk()).verifyPasswordResetCode(code)),
-
-    confirmPasswordReset: (code, newPassword) => mapped(async () => (await loadSdk()).confirmPasswordReset(code, newPassword)),
 
     checkActionCode: (code) =>
       mapped(async (): Promise<ActionCodeInfo> => {

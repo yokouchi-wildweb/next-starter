@@ -12,7 +12,8 @@
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
-import { LOGIN_FAILURE_MESSAGES, type LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
+import { authConfig } from "@/domains/core/auth/config";
+import type { LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
 import { PasswordResetSchema } from "@/domains/core/auth/entities/schema";
 import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
@@ -24,7 +25,7 @@ import type { PasswordHolder } from "./holder";
 /** パスワードを持つアカウントが無い(404 account_not_found、D79 D82) */
 export class AccountNotFoundError extends DomainError {
   constructor() {
-    super(LOGIN_FAILURE_MESSAGES.account_not_found, { status: 404, code: "account_not_found" satisfies LoginFailureCode });
+    super(authConfig.login.texts.failures.account_not_found, { status: 404, code: "account_not_found" satisfies LoginFailureCode });
     this.name = "AccountNotFoundError";
   }
 }

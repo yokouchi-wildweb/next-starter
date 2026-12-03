@@ -39,7 +39,7 @@ export function UserLogin({ redirectTo = DEFAULT_REDIRECT_PATH, loginEntries, lo
       <Stack gap="xl">
 
         <LoginErrorMessage code={loginError} />
-        <UserLoginEmailForm redirectTo={redirectTo} />
+        <UserLoginEmailForm redirectTo={redirectTo} hasOtherMeans={loginEntries.length > 0} />
         <LoginEntries entries={loginEntries} />
         <Block className="mt-8">
           <Button variant="outline" asChild className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground">

@@ -10,7 +10,11 @@ import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messa
 import { messagingService } from "@/domains/core/messaging/services/server";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { findLocalUserByEmail } from "./credentialStore";
-import { LOGIN_FAILURE_MESSAGES, type LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
+import {
+  LOGIN_LOCKED_CODE,
+  type LoginFailureCode,
+  type LoginLockedDetails,
+} from "@/domains/core/auth/constants/loginFailure";
 import { recordLoginFailure } from "./loginAudit";
 import { DomainError } from "@/lib/errors";
 import { getServerAuth, isFirebaseServerConfigured } from "@/lib/firebase/server";
@@ -45,7 +49,26 @@ export class RejoinRequiredError extends DomainError {
 
 /** メール + パスワードの失敗を理由で分けた 401(D82: アカウントが無い / パスワードが違う) */
 function loginFailure(code: LoginFailureCode): DomainError {
-  return new DomainError(LOGIN_FAILURE_MESSAGES[code], { status: 401, code });
+  return new DomainError(authConfig.login.texts.failures[code], { status: 401, code });
+}
+
+/**
+ * ロック中の 403(D87): code account_locked と details(永続か・一時のロックの残りの分)。message は user のロックの決まりの文のまま
+ * (管理者のログインが読む)。利用者の画面は code と details から authConfig.login.texts の文を組む(ロック中に wrong_password は出さない)
+ */
+function lockedFailure(lockedUntil: Date | null): DomainError {
+  const details: LoginLockedDetails = lockedUntil
+    ? {
+        permanent: false,
+        minutesLeft: Math.max(1, Math.ceil((lockedUntil.getTime() - Date.now()) / 60_000)),
+        lockedUntil: lockedUntil.toISOString(),
+      }
+    : { permanent: true, minutesLeft: null, lockedUntil: null };
+  return new DomainError(lockedUntil ? formatShortLockMessage(lockedUntil) : PERMANENT_LOCK_MESSAGE, {
+    status: 403,
+    code: LOGIN_LOCKED_CODE,
+    details,
+  });
 }
 
 export type LocalLoginInput = z.infer<typeof LocalLoginSchema> & {
@@ -110,11 +133,11 @@ async function assertNotLocked(user: User, credential: PasswordCredentialRow, em
   const state = userService.checkLockState({ status: user.status, lockedUntil: credential.locked_until });
   if (state.kind === "permanent_locked") {
     await recordLoginFailure({ user, email, reason: "permanent_locked" });
-    throw new DomainError(PERMANENT_LOCK_MESSAGE, { status: 403 });
+    throw lockedFailure(null);
   }
   if (state.kind === "short_locked") {
     await recordLoginFailure({ user, email, reason: "short_locked" });
-    throw new DomainError(formatShortLockMessage(state.lockedUntil), { status: 403 });
+    throw lockedFailure(state.lockedUntil);
   }
 }
 
@@ -202,10 +225,10 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
             console.warn("[lockout] failed to send account-locked notification", err);
           });
       }
-      throw new DomainError(PERMANENT_LOCK_MESSAGE, { status: 403 });
+      throw lockedFailure(null);
     }
     if (outcome.kind === "short_locked") {
-      throw new DomainError(formatShortLockMessage(outcome.lockedUntil), { status: 403 });
+      throw lockedFailure(outcome.lockedUntil);
     }
     throw loginFailure("wrong_password");
   }

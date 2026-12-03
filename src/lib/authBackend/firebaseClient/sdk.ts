@@ -6,7 +6,6 @@
 import {
   applyActionCode,
   checkActionCode,
-  confirmPasswordReset,
   linkWithCredential,
   linkWithPhoneNumber,
   onAuthStateChanged,
@@ -18,7 +17,6 @@ import {
   unlink,
   updatePassword,
   type User,
-  verifyPasswordResetCode,
 } from "firebase/auth";
 
 import { auth } from "@/lib/firebase/client";
@@ -35,8 +33,6 @@ export const firebaseClientSdk: FirebaseClientSdk = {
   signInWithCustomToken: (token) => signInWithCustomToken(auth, token),
   signOut: () => signOut(auth),
   onAuthStateChanged: (listener) => onAuthStateChanged(auth, listener),
-  verifyPasswordResetCode: (code) => verifyPasswordResetCode(auth, code),
-  confirmPasswordReset: (code, newPassword) => confirmPasswordReset(auth, code, newPassword),
   checkActionCode: (code) => checkActionCode(auth, code),
   applyActionCode: (code) => applyActionCode(auth, code),
   updatePassword: (user, newPassword) => updatePassword(asUser(user), newPassword),

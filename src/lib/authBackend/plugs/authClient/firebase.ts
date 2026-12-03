@@ -15,8 +15,6 @@ export const declaration = {
     "auth.signOut",
     "auth.observeSession",
     "auth.getIdToken",
-    "auth.verifyPasswordResetCode",
-    "auth.confirmPasswordReset",
     "auth.checkActionCode",
     "auth.applyActionCode",
     "auth.changePassword",

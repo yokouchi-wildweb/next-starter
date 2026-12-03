@@ -82,10 +82,6 @@ export type AuthClientOperations<R = never> = {
   observeSession(listener: (session: AuthClientSession | null) => void): () => void;
   /** 今のログインのトークン(ログインしていなければ null)。refresh: true = 提供元から読み直して新しいトークンを得る */
   getIdToken(options?: { refresh?: boolean }): Promise<string | null>;
-  /** パスワードの再設定のコードを確かめ、対象のメールを返す。無効・期限切れは AuthCredentialRejectedError */
-  verifyPasswordResetCode(code: string): Promise<string>;
-  /** 無効・期限切れのコードは AuthCredentialRejectedError */
-  confirmPasswordReset(code: string, newPassword: string): Promise<void>;
   /** 無効・期限切れのコードは AuthCredentialRejectedError */
   checkActionCode(code: string): Promise<ActionCodeInfo>;
   /** コードを適用する(メールの変更の確定など)。無効・期限切れは AuthCredentialRejectedError */

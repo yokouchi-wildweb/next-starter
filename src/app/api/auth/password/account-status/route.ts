@@ -7,7 +7,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { LOGIN_FAILURE_MESSAGES } from "@/domains/core/auth/constants/loginFailure";
+import { authConfig } from "@/domains/auth/config";
 import { accountStatusOf } from "@/domains/core/auth/services/server/reset";
 import { createApiRoute } from "@/wiring/apiRoute";
 
@@ -27,6 +27,6 @@ export const POST = createApiRoute(
       return NextResponse.json({ message: parsed.error.errors[0]?.message ?? "メールアドレスが不正です" }, { status: 400 });
     }
     const code = await accountStatusOf(parsed.data.email);
-    return { code, message: LOGIN_FAILURE_MESSAGES[code] };
+    return { code, message: authConfig.login.texts.failures[code] };
   },
 );
