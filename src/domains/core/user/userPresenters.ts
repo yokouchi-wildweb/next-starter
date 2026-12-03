@@ -15,8 +15,6 @@ export type UserFieldPresenter = FieldPresenter<User>;
 
 export const presenters: Record<string, UserFieldPresenter> = {
   id: ({ value }) => formatString(value),
-  providerType: ({ value }) => formatString(value),
-  providerUid: ({ value }) => formatString(value),
   email: ({ value }) => formatString(value),
   name: ({ value }) => formatString(value),
   role: ({ value }) => formatEnumLabel(value, ROLE_LABEL_MAP),

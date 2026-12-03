@@ -22,6 +22,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
 - `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(口 auth の照合の結果 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
 - `bindVerifiedIdentity(verified)` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。身元(`verified.issuer` と `accountId`)で身元の表を `findByIdentity` と同じに引く。居なければ null、用途 login の許可が無ければ `LoginGrantMissingError`(403、`identity/bindVerifiedIdentity.ts`)、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
+- `assertSwitchDone()` / `isSwitchDone()`(`identity/switchGate.ts`、D103): 切り替えの命令の成功の記録が無く身元の行の無い古い利用者が在る間は 503 `auth_switch_pending`(`AuthSwitchPendingError`、メンテと同じ形)。`bindVerifiedIdentity`・資格の操作・`submitSignup`・`addConnectionUse` が先に呼ぶ。済めば process の間は読まない。手順は `Internals.md`「切り替えを待つ守り」
 
 ### 外部の提供元の流れ(startConnection・completeConnection・removeConnectionUse)
 

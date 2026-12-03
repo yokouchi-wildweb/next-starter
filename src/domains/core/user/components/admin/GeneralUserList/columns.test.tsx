@@ -24,9 +24,9 @@ mock.module("@/domains/core/user/components/common/UserAdminMemoCell", {
   namedExports: { UserAdminMemoCell: ({ memo }: { memo: string | null }) => createElement("span", null, memo ?? "") },
 });
 mock.module("@/domains/core/user/entities/display", { namedExports: { domainDisplay: {} } });
-// 列が使う 6 つだけ(`<field>:<value>` を返す)
+// 列が使う 5 つだけ(`<field>:<value>` を返す)
 const fakePresenters = Object.fromEntries(
-  ["status", "role", "name", "providerType", "email", "createdAt"].map((field) => [
+  ["status", "role", "name", "email", "createdAt"].map((field) => [
     field,
     ({ value }: { value: unknown }) => `${field}:${String(value)}`,
   ]),

@@ -1,14 +1,12 @@
 // src/domains/core/auth/services/server/session/token.test.ts
 //
 // セッションの検証と出し直しの検査(DB・秘密鍵なし)。
-// - resolveSessionUserOutcome: 利用者は DB の現在値、運ぶ値は検証したトークンのクレームから(無いトークンは強さ不明)
-// - refreshSession: 運ぶ値をそのまま写す(強さ不明は新しいクレームを書かない = 作らない)、DB の値で署名、デモは短い期限
+// - resolveSessionUserOutcome: 利用者は DB の現在値、運ぶ値は検証したトークンのクレームから(運ぶ値のクレームの無いトークンは利用者なし = ログインし直す、D105)
+// - refreshSession: 運ぶ値をそのまま写す、DB の値で署名、デモは短い期限(身元なし)
 // 実行: pnpm test src/domains/core/auth/services/server/session/token.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
-
-import { UNKNOWN_CARRIED } from "@/domains/core/auth/entities/session";
 
 const signed: Array<{ subject: string; claims: Record<string, unknown>; options: { maxAge: number } }> = [];
 const cookies: Array<{ token: string; maxAge: number }> = [];
@@ -76,7 +74,7 @@ const carried = {
   identity: { issuer: "https://securetoken.google.com/demo-project", subject: "fb-uid" },
 };
 
-test("検証: 利用者は DB の現在値、運ぶ値はトークンのクレーム(無いトークンは強さ不明)", async () => {
+test("検証: 利用者は DB の現在値、運ぶ値はトークンのクレーム(無いトークンは利用者なし)", async () => {
   dbUser = row;
   tokenPayload = { ...claims, auth_time: 1_700_000_000, amr: ["link"], idn: { iss: carried.identity.issuer, sub: "fb-uid" } };
   const outcome = await m.resolveSessionUserOutcome("t");
@@ -87,7 +85,7 @@ test("検証: 利用者は DB の現在値、運ぶ値はトークンのクレ�
   tokenPayload = { ...claims };
   const withoutClaims = await m.resolveSessionUserOutcome("t");
   assert.ok(!withoutClaims.unavailable);
-  assert.deepEqual(withoutClaims.carried, UNKNOWN_CARRIED);
+  assert.equal(withoutClaims.user, null);
 });
 
 test("出し直し: 運ぶ値をそのまま写し、DB の値で署名する", async () => {
@@ -105,10 +103,12 @@ test("出し直し: 運ぶ値をそのまま写し、DB の値で署名する", 
   assert.deepEqual(cookies[0], { token: "token-1", maxAge: 1000 });
 });
 
-test("出し直し: 強さ不明は強さ不明のまま(時刻・手段・身元を作らない)", async () => {
-  const user = { userId: USER_ID, role: "user" as const, status: "inactive" as const, isDemo: false, name: null };
-  await m.refreshSession({} as never, { user, carried: UNKNOWN_CARRIED });
+test("出し直し: 身元の無い道(デモ)は idn を書かない、時刻・手段は写す", async () => {
+  const user = { userId: USER_ID, role: "user" as const, status: "inactive" as const, isDemo: true, name: null };
+  await m.refreshSession({} as never, { user, carried: { authTime: 1_700_000_500, methods: ["token"], identity: null } });
   const written = signed[0]?.claims ?? {};
-  assert.equal("auth_time" in written || "amr" in written || "idn" in written, false);
+  assert.equal(written.auth_time, 1_700_000_500);
+  assert.deepEqual(written.amr, ["token"]);
+  assert.equal("idn" in written, false);
   assert.equal(written.status, "inactive");
 });

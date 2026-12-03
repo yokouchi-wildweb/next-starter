@@ -355,6 +355,7 @@ const defaults: AuthConfig = {
         held_by_other: "その外部のアカウントは、ほかの利用者につながっています。",
         limit_reached: "この使い方でつなげる数の上限に達しています。",
         not_available: "今はこの組み合わせではつなげません。",
+        auth_switch_pending: "ただいまメンテナンス中です。しばらくしてからもう一度お試しください。",
         failed: "つなげませんでした。しばらくしてからお試しください。",
       },
       claimTitle: "外部のアカウントをつなぐ",

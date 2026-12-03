@@ -77,7 +77,7 @@ const row = (status: string) => ({
   providerUid: "provider-uid",
   name: "はなこ",
 });
-const input = { providerType: "email", providerUid: "provider-uid", idToken: "id-token", ip: "198.51.100.7" };
+const input = { idToken: "id-token", ip: "198.51.100.7" };
 
 test("許可: updateLastAuthenticated(ip)を呼び、通常の maxAge のトークン", async () => {
   currentUser = row("active");

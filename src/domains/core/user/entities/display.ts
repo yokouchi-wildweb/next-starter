@@ -12,7 +12,7 @@ export const domainDisplay: DomainDisplay = {
       "name": "provider_type",
       "label": "認証方法",
       "fieldType": "enum",
-      "formInput": "select",
+      "formInput": "none",
       "options": [
         {
           "value": "email",
@@ -73,7 +73,7 @@ export const domainDisplay: DomainDisplay = {
       "name": "provider_uid",
       "label": "プロバイダーUID",
       "fieldType": "string",
-      "formInput": "textInput",
+      "formInput": "none",
       "required": false
     },
     {
@@ -202,7 +202,6 @@ export const domainDisplay: DomainDisplay = {
     "role",
     "name",
     "email",
-    "provider_type",
     "createdAt"
   ]
 };

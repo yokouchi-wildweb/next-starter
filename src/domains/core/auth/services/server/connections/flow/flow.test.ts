@@ -200,18 +200,18 @@ test("戻り(足す): 始めた利用者のセッションのままなら足す�
   assert.deepEqual(calls, []);
 });
 
-test("戻りの断り: state 違い・提供元の誤り・verify の拒否・発行元の食い違い・組が消えた", async () => {
+test("戻りの断り: state 違い・提供元の誤り・verify の拒否・発行元の食い違い・組が消えた(流れが読めれば始めた画面の行き先 returnTo を保つ)", async () => {
   const flow = await started();
   assert.equal((await callback(flow, { state: "other", code: "c1" })).redirectTo, "/login?login_error=invalid_state");
-  assert.equal((await callback(flow, { state: flow.state, error: "access_denied" })).redirectTo, "/login?login_error=provider_error");
+  assert.equal((await callback(flow, { state: flow.state, error: "access_denied" })).redirectTo, "/login?login_error=provider_error&returnTo=%2Fmypage");
   state.verifyError = new rejectedError();
-  assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=rejected");
+  assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=rejected&returnTo=%2Fmypage");
   state.verifyError = null;
   state.verifyResult = { ...(state.verifyResult as object), issuer: "https://other.example" };
-  assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=rejected");
+  assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=rejected&returnTo=%2Fmypage");
   // ログインに無いコード(not_available)は failed にする
   state.pairs.delete("idp:login");
-  assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=failed");
+  assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=failed&returnTo=%2Fmypage");
   assert.deepEqual(calls, []);
 });
 

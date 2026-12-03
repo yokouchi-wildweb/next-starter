@@ -108,6 +108,17 @@ async function emailCollisionFinding(): Promise<CheckFinding & { adminGeneral: n
   };
 }
 
+/**
+ * 身元を持つはずで身元の行が 1 つも無い利用者が居るか(確認の missingIdentity と同じ決まり)。切り替えを待つ守り(../switchGate.ts、D103)が読む:
+ * 居る = 切り替え(auth:switch)の前の古い行がある。新しい作り手の行・身元の無い利用者(デモ・custom・シミュレーター)は数えない
+ */
+export async function hasUserWithoutIdentity(): Promise<boolean> {
+  const rows = (await db.execute(sql`
+    select exists (select 1 from users u where ${needsIdentity} and not exists (select 1 from auth_identities ai where ai.user_id = u.id)) as present
+  `)) as unknown as Array<{ present: boolean }>;
+  return rows[0]?.present === true;
+}
+
 /** 確認を流す(依存を渡す形。本物は runIdentityCheck)。lineIssuerValue = LINE の身元の発行元(LINE の項目と同じ lineIssuer()) */
 export async function checkIdentities(firebaseIssuer: string | null, lineIssuerValue: string | null): Promise<IdentityCheckReport> {
   const issuer = expectedIssuer(firebaseIssuer, lineIssuerValue);

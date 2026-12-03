@@ -23,9 +23,6 @@ import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
 import { AuthCredentialRejectedError, type AuthClientSession } from "@/lib/authBackend/client";
 import { err, type HttpError } from "@/lib/errors";
 import { log } from "@/utils/log";
-import type { UserProviderType } from "@/domains/core/user/types";
-
-const EMAIL_PROVIDER: UserProviderType = "email";
 
 type SignInParams = {
   email: string;
@@ -138,15 +135,11 @@ export function useEmailPasswordLogin() {
             idTokenPreview: `${idToken.slice(0, 10)}...`,
           });
 
-          ({ requiresReactivation } = await createFirebaseSession({
-            providerType: EMAIL_PROVIDER,
-            providerUid: session.accountId,
-            idToken,
-          }));
+          ({ requiresReactivation } = await createFirebaseSession({ idToken }));
           // Firebaseセッション生成の成功を記録
           log(3, "[useEmailPasswordLogin] signIn: firebase session created", {
             email,
-            providerUid: session.accountId,
+            accountId: session.accountId,
             requiresReactivation,
           });
         }

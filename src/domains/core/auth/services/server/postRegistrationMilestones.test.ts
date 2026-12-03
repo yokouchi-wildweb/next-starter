@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/postRegistrationMilestones.test.ts
 //
 // 本登録の後の処理の発火点(runPostRegistrationMilestones)の検査(DB・Firebase なし。milestone と tx を差し替える)。
-// - トリガー user_registered を 1 回、利用者の id と payload(user・role・providerType・inviteCode)で、tx 付きで呼ぶ
+// - トリガー user_registered を 1 回、利用者の id と payload(user・role・method・entry・inviteCode)で、tx 付きで呼ぶ
 // - 定義が無ければ tx を開かない
 // - 評価・tx の失敗は throw しない(登録を止めない)
 // 実行: pnpm test src/domains/core/auth/services/server/postRegistrationMilestones.test.ts
@@ -55,7 +55,7 @@ before(async () => {
 after(() => restoreSwitches());
 
 const user = { id: "u1", role: "user", status: "active" } as never;
-const payload = { user, role: "user", providerType: "email", inviteCode: { applied: true } as const };
+const payload = { user, role: "user", method: "email", entry: "signup", inviteCode: { applied: true } as const };
 
 beforeEach(() => {
   evaluateCalls.length = 0;
