@@ -1,0 +1,74 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/lib/analyticsConsent": [
+        "../analyticsConsent"
+      ],
+      "@/lib/analyticsConsent/*": [
+        "../analyticsConsent/*"
+      ],
+      "@/lib/appEnv": [
+        "../appEnv"
+      ],
+      "@/lib/appEnv/*": [
+        "../appEnv/*"
+      ],
+      "@/lib/authBackend": [
+        "../authBackend"
+      ],
+      "@/lib/authBackend/*": [
+        "../authBackend/*"
+      ],
+      "@/lib/backends": [
+        "../backends"
+      ],
+      "@/lib/backends/*": [
+        "../backends/*"
+      ],
+      "@/lib/defineConfig": [
+        "../defineConfig"
+      ],
+      "@/lib/defineConfig/*": [
+        "../defineConfig/*"
+      ],
+      "@/lib/errors": [
+        "../errors"
+      ],
+      "@/lib/errors/*": [
+        "../errors/*"
+      ],
+      "@/lib/firebase": [
+        "../firebase"
+      ],
+      "@/lib/firebase/*": [
+        "../firebase/*"
+      ],
+      "@/lib/oidcVerify": [
+        "../oidcVerify"
+      ],
+      "@/lib/oidcVerify/*": [
+        "../oidcVerify/*"
+      ],
+      "@/lib/passwordHash": [
+        "../passwordHash"
+      ],
+      "@/lib/passwordHash/*": [
+        "../passwordHash/*"
+      ],
+      "@/lib/plainObject": [
+        "../plainObject"
+      ],
+      "@/lib/plainObject/*": [
+        "../plainObject/*"
+      ],
+      "@lib-config/google": [
+        "../../config/lib/google.config.ts"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ]
+}

@@ -1,6 +1,6 @@
 // src/lib/authBackend/adapter.ts
 // 認証の口(選ぶ点 auth)の実装が持つ形と、操作が受け渡す値の型。
-// 口が扱うのは「自社の資格」(メールとパスワード・メールリンク、D22)だけ。外部の提供元でのログインは loginMethods の物で、ここに無い
+// 口が扱うのは「自社の資格」(メールとパスワード・メールリンク、D22)だけ。外部の提供元(ログイン・つなぐ用途)は増設点 connectionProviders の物で、ここに無い
 
 import type { BackendAdapter } from "@/lib/backends";
 

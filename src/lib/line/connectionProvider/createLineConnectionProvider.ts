@@ -1,7 +1,8 @@
-// src/lib/line/loginMethod/createLineLoginMethod.ts
+// src/lib/line/connectionProvider/createLineConnectionProvider.ts
 //
-// LINE ログイン(v2.1、OpenID Connect の認可コードのフロー)の loginMethods の項目を作る。差す物は ../plugs/loginMethods/line.ts。
-// 連携の route(/api/auth/line/*、ログイン中の利用者に LINE を紐付ける)とは別の物: こちらは LINE でログインする道。
+// LINE ログイン(v2.1、OpenID Connect の認可コードのフロー)の提供元の項目(増設点 connectionProviders)を作る。差す物は ../plugs/connectionProviders/line.ts。
+// 証し oidc。用途 login(openid profile email)と notify(openid profile + 友だち追加の bot_prompt、既定 aggressive)。鍵は持たない(通知は公式アカウントから送る)。
+// LINE の中のブラウザで使える(inAppBrowserUsable)。発行元 LINE_LOGIN_ISSUER は 02-4 の埋め戻しも読む 1 つの定数
 // - 開始: 認可の URL(scope openid profile email・state・nonce・PKCE の S256 の code_challenge)
 // - 確かめる: 認可コードを code_verifier と秘密つきでトークンに交換し、ID トークンを LINE の公開鍵(JWKS、ES256)で検証する
 //   (src/lib/oidcVerify: iss https://access.line.me・aud = チャネル ID・nonce・exp)。連携の route が使う Verify API は使わない
@@ -10,7 +11,7 @@
 // - 誤り: トークンの交換を断られた・ID トークンが通らない = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
 // - DB を持たない。チャネルの値は lib の設定(../config.ts)の関数を呼んだ時に読む。揃わなければ isConfigured が false(項目は出ない)
 
-import type { LoginMethodIdentity, LoginMethodItem, LoginMethodVerifyInput } from "@/lib/authBackend/points";
+import type { ConnectionIdentity, ConnectionProviderItem, ConnectionRequest, ConnectionVerifyInput } from "@/lib/authBackend/points";
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 import { OidcTokenRejectedError, verifyIdToken } from "@/lib/oidcVerify/server";
 
@@ -33,8 +34,20 @@ export const LINE_LOGIN_ENDPOINTS: LineLoginEndpoints = {
   jwks: "https://api.line.me/oauth2/v2.1/certs",
 };
 
-/** 要求する範囲(email はチャネルにメールの権限がある時だけ返る) */
-const LINE_LOGIN_SCOPE = "openid profile email";
+/** 友だち追加を出す値(bot_prompt)。normal = 同意の画面に並べる / aggressive = 同意の後に別の画面で出す */
+export type LineBotPrompt = "normal" | "aggressive";
+
+/** 用途ごとの要求(email はチャネルにメールの権限がある時だけ返る) */
+function lineRequest(use: string, botPrompt: LineBotPrompt): ConnectionRequest {
+  switch (use) {
+    case "login":
+      return { scopes: ["openid", "profile", "email"] };
+    case "notify":
+      return { scopes: ["openid", "profile"], params: { bot_prompt: botPrompt } };
+    default:
+      throw new Error(`LINE の項目は用途 ${use} を出さない`);
+  }
+}
 
 export type LineLoginChannel = {
   /** チャネル ID を返す(空・undefined = 未設定) */
@@ -43,10 +56,12 @@ export type LineLoginChannel = {
   channelSecret: () => string | undefined;
 };
 
-export type CreateLineLoginMethodOptions = {
+export type CreateLineConnectionProviderOptions = {
   channel: LineLoginChannel;
   /** 省略 = LINE の本物の窓口 */
   endpoints?: LineLoginEndpoints;
+  /** 用途 notify の友だち追加の出し方(省略 = aggressive) */
+  botPrompt?: LineBotPrompt;
 };
 
 type ChannelValues = { channelId: string; channelSecret: string };
@@ -69,7 +84,7 @@ type LineTokenExchangeResponse = { id_token?: unknown };
 async function exchangeCode(
   endpoints: LineLoginEndpoints,
   values: ChannelValues,
-  input: LoginMethodVerifyInput,
+  input: ConnectionVerifyInput,
 ): Promise<string> {
   const response = await fetch(endpoints.token, {
     method: "POST",
@@ -96,33 +111,42 @@ async function exchangeCode(
   return body.id_token;
 }
 
-/** LINE ログインの項目を作る */
-export function createLineLoginMethod(options: CreateLineLoginMethodOptions): LoginMethodItem {
+/** LINE の提供元の項目を作る */
+export function createLineConnectionProvider(options: CreateLineConnectionProviderOptions): ConnectionProviderItem {
   const endpoints = options.endpoints ?? LINE_LOGIN_ENDPOINTS;
   const { channel } = options;
+  const botPrompt = options.botPrompt ?? "aggressive";
+  const buildRequest = (use: string) => lineRequest(use, botPrompt);
 
   return {
     issuer: LINE_LOGIN_ISSUER,
     label: "LINE",
     defaultDisplayName: LINE_LOGIN_DEFAULT_DISPLAY_NAME,
     isConfigured: () => channelValues(channel) !== null,
+    proof: { kind: "oidc" },
+    uses: ["login", "notify"],
+    buildRequest,
+    keySlots: [],
+    inAppBrowserUsable: true,
     start: {
-      authorizationUrl(state, nonce, redirectUri, codeChallenge) {
+      authorizationUrl(state, nonce, redirectUri, codeChallenge, use = "login") {
         const { channelId } = requireChannel(channel);
+        const request = buildRequest(use);
         const params = new URLSearchParams({
           response_type: "code",
           client_id: channelId,
           redirect_uri: redirectUri,
           state,
-          scope: LINE_LOGIN_SCOPE,
+          scope: request.scopes.join(" "),
           nonce,
           code_challenge: codeChallenge,
           code_challenge_method: "S256",
+          ...request.params,
         });
         return `${endpoints.authorize}?${params.toString()}`;
       },
     },
-    async verify(input): Promise<LoginMethodIdentity> {
+    async verify(input): Promise<ConnectionIdentity> {
       const values = requireChannel(channel);
       const idToken = await exchangeCode(endpoints, values, input);
       let verified;
@@ -138,13 +162,18 @@ export function createLineLoginMethod(options: CreateLineLoginMethodOptions): Lo
         throw error;
       }
       const { claims } = verified;
+      const displayName = typeof claims.name === "string" && claims.name ? claims.name : null;
       return {
         issuer: LINE_LOGIN_ISSUER,
         subject: verified.sub,
         email: verified.email,
         emailVerified: verified.emailVerified,
-        displayName: typeof claims.name === "string" && claims.name ? claims.name : null,
+        displayName,
         authTime: verified.authTime ?? (typeof claims.iat === "number" ? claims.iat : null),
+        // 画像(picture)は取らない(no_provider_image)
+        received: displayName ? { name: displayName } : {},
+        grantedScopes: null,
+        keys: [],
       };
     },
   };

@@ -4,16 +4,17 @@
 export { getLineLoginConfig, getLineMessagingConfig, getLiffId } from "./env";
 export type { LineConfig, LineOverride } from "./config";
 
-// LINE ログイン(loginMethods の項目の作り手。差す物は plugs/loginMethods/line.ts)
+// LINE の提供元の項目(増設点 connectionProviders の作り手。差す物は plugs/connectionProviders/line.ts)
 export {
-  createLineLoginMethod,
+  createLineConnectionProvider,
   LINE_LOGIN_DEFAULT_DISPLAY_NAME,
   LINE_LOGIN_ENDPOINTS,
   LINE_LOGIN_ISSUER,
-  type CreateLineLoginMethodOptions,
+  type CreateLineConnectionProviderOptions,
+  type LineBotPrompt,
   type LineLoginChannel,
   type LineLoginEndpoints,
-} from "./loginMethod";
+} from "./connectionProvider";
 
 // OAuth（LINE Login）
 export {

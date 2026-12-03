@@ -2,6 +2,19 @@
 
 // 設定
 export { getXAppConfig, getXUserConfig, getXOAuthConfig } from "./env";
+export type { XConfig, XOverride } from "./config";
+
+// X の提供元の項目(増設点 connectionProviders の作り手。差す物は plugs/connectionProviders/x.ts)
+export {
+  createXConnectionProvider,
+  X_CONNECTION_ENDPOINTS,
+  X_DEFAULT_DISPLAY_NAME,
+  X_ISSUER,
+  X_KEY_SLOT,
+  type CreateXConnectionProviderOptions,
+  type XConnectionClient,
+  type XConnectionEndpoints,
+} from "./connectionProvider";
 export { X_API_BASE, X_UPLOAD_BASE } from "./endpoints";
 
 // クライアントファクトリ

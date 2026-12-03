@@ -1,8 +1,8 @@
 // src/domains/core/auth/services/server/loginEntries.ts
 //
 // ログインの入口の読み手(auth.loginEntries)。設定 authConfig.loginEntries の並びの順に、画面に出す入口を返す。
-// 項目の読み手 loginMethodRegistry は呼び手(loader・route)が @/wiring/authBackend から渡す(ドメインは wiring を読まない、D16)。
-// - 名前が loginMethods の項目 → 項目の label、/api/auth/methods/<名前>/start へ(同じ名前の Firebase の入口より項目が勝つ)
+// 項目の読み手 connectionProviderRegistry は呼び手(loader・route)が @/wiring/authBackend から渡す(ドメインは wiring を読まない、D16)。
+// - 名前が connectionProviders の項目 → 項目の label、/api/auth/methods/<名前>/start へ(同じ名前の Firebase の入口より項目が勝つ)
 // - Firebase の OAuth の入口(google | yahoo | facebook | twitter)→ 決まったブランド名、/signup/oauth へ(oauthFlow が popup なら
 //   画面は href を使わず providerType で小窓を開く)。Firebase の OAuth の入口はシート 02 で退役する
 // - 設定の揃わない項目は黙って出さない(秘密が無い = 切) / 項目でも Firebase の名前でもない名前は出さず、1 度だけ警告する(打ち間違い)
@@ -11,7 +11,7 @@
 import { authConfig } from "@/domains/core/auth/config";
 import { FIREBASE_LOGIN_ENTRIES, type FirebaseLoginEntry } from "@/domains/core/auth/constants/loginEntries";
 import type { UserProviderType } from "@/domains/core/user/types";
-import type { LoginMethodRegistry } from "@/lib/authBackend/server";
+import type { ConnectionProviderRegistry } from "@/lib/authBackend/server";
 
 /** 画面に出す 1 つの入口 */
 export type LoginEntry =
@@ -50,7 +50,7 @@ function firebaseHref(providerType: string, redirectTo: string | undefined): str
 }
 
 /** 設定の並びの順の入口(出せない名前は飛ばす) */
-export function listLoginEntries(registry: LoginMethodRegistry, options: ListLoginEntriesOptions = {}): LoginEntry[] {
+export function listLoginEntries(registry: ConnectionProviderRegistry, options: ListLoginEntriesOptions = {}): LoginEntry[] {
   const names = options.names ?? authConfig.loginEntries;
   const entries: LoginEntry[] = [];
   const seen = new Set<string>();
@@ -80,7 +80,7 @@ export function listLoginEntries(registry: LoginMethodRegistry, options: ListLog
 
     if (!warnedNames.has(name)) {
       warnedNames.add(name);
-      console.warn(`[auth] loginEntries の "${name}" は loginMethods の項目でも Firebase の入口でもないので出しません`);
+      console.warn(`[auth] loginEntries の "${name}" は connectionProviders の項目でも Firebase の入口でもないので出しません`);
     }
   }
   return entries;

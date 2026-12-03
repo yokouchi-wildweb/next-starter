@@ -6,12 +6,12 @@ import { completeLoginMethod } from "@/domains/core/auth/services/server/loginMe
 import { getAppBaseUrl } from "@/lib/url";
 import { getClientIp } from "@/lib/request";
 import { createApiRoute } from "@/wiring/apiRoute";
-import { loginMethodRegistry } from "@/wiring/authBackend";
+import { connectionProviderRegistry } from "@/wiring/authBackend";
 
 type Params = { name: string };
 
 /**
- * 外部ログイン(loginMethods の項目 [name])の戻り: 流れの cookie と state を照らし、項目で身元を確かめてセッションを出し、戻り先へ送る。
+ * 外部ログイン(connectionProviders の項目 [name])の戻り: 流れの cookie と state を照らし、項目で身元を確かめてセッションを出し、戻り先へ送る。
  * 休会中は /reactivate、失敗は /login?login_error=<code>(流れは auth の completeLoginMethod)。知らない名前は 404
  */
 export const GET = createApiRoute<Params, unknown, "public">(
@@ -28,7 +28,7 @@ export const GET = createApiRoute<Params, unknown, "public">(
     const ip = await getClientIp();
     const response = new NextResponse(null, { status: 302 });
     const { redirectTo } = await completeLoginMethod({
-      registry: loginMethodRegistry,
+      registry: connectionProviderRegistry,
       name: params.name,
       query: req.nextUrl.searchParams,
       requestCookies: req.cookies,

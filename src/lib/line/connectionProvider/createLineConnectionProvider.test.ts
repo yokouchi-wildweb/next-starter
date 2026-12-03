@@ -1,4 +1,4 @@
-// src/lib/line/loginMethod/createLineLoginMethod.test.ts
+// src/lib/line/connectionProvider/createLineConnectionProvider.test.ts
 //
 // LINE ログインの項目の検査(LINE には出ない)。手元の HTTP サーバー(127.0.0.1)が ES256 の公開鍵の一覧(JWKS)とトークンの窓口を出し、
 // 項目の窓口をそこへ向ける(ID トークンの検証は本物の src/lib/oidcVerify を通る)。
@@ -6,7 +6,7 @@
 // - 確かめる: 交換に code・code_verifier・秘密を送る / 身元(sub・email・name・認証時刻 = auth_time、無ければ iat)
 // - 断る: aud・nonce・iss の違い、交換の 400、id_token の無い応答 = AuthCredentialRejectedError / 交換の 500 はそのまま
 // - 設定: チャネルの ID か秘密が無ければ isConfigured が false
-// 実行: pnpm test src/lib/line/loginMethod/createLineLoginMethod.test.ts
+// 実行: pnpm test src/lib/line/connectionProvider/createLineConnectionProvider.test.ts
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
@@ -16,7 +16,7 @@ import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from "jose";
 
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 
-import { createLineLoginMethod, LINE_LOGIN_ISSUER, type LineLoginEndpoints } from "./createLineLoginMethod";
+import { createLineConnectionProvider, LINE_LOGIN_ISSUER, type LineLoginEndpoints } from "./createLineConnectionProvider";
 
 const CHANNEL_ID = "1234567890";
 const CHANNEL_SECRET = "secret-1";
@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 const methodOf = (channel: { id?: string; secret?: string } = { id: CHANNEL_ID, secret: CHANNEL_SECRET }) =>
-  createLineLoginMethod({ channel: { channelId: () => channel.id, channelSecret: () => channel.secret }, endpoints });
+  createLineConnectionProvider({ channel: { channelId: () => channel.id, channelSecret: () => channel.secret }, endpoints });
 
 const verifyInput = { code: "code-1", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/methods/line/callback", codeVerifier: "verifier-1" };
 
@@ -116,6 +116,18 @@ test("認可の URL: client_id・redirect_uri・state・nonce・scope・PKCE の
   });
 });
 
+test("宣言: 証し oidc・用途 login と notify・鍵なし・LINE の中のブラウザで使える。notify は友だち追加の bot_prompt(既定 aggressive)", async () => {
+  const provider = methodOf();
+  assert.deepEqual(provider.proof, { kind: "oidc" });
+  assert.deepEqual(provider.uses, ["login", "notify"]);
+  assert.deepEqual(provider.keySlots, []);
+  assert.equal(provider.inAppBrowserUsable, true);
+  const url = new URL(await provider.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1", "notify"));
+  assert.equal(url.searchParams.get("scope"), "openid profile");
+  assert.equal(url.searchParams.get("bot_prompt"), "aggressive");
+  assert.throws(() => provider.buildRequest("api"), /用途 api/);
+});
+
 test("確かめる: code・code_verifier・秘密で交換し、ID トークンを JWKS で検証して身元を返す(認証時刻は auth_time)", async () => {
   tokenEndpoint.body = { access_token: "a", id_token: await idToken({ auth_time: now() - 30 }) };
   const identity = await methodOf().verify(verifyInput);
@@ -133,6 +145,8 @@ test("確かめる: code・code_verifier・秘密で交換し、ID トークン�
   assert.equal(identity.emailVerified, false);
   assert.equal(identity.displayName, "はなこ");
   assert.ok(identity.authTime !== null && identity.authTime <= now() - 29);
+  assert.deepEqual(identity.received, { name: "はなこ" });
+  assert.deepEqual(identity.keys, []);
 });
 
 test("確かめる: auth_time が無ければ iat、name・email が無ければ null", async () => {

@@ -174,6 +174,18 @@ import { revokeXToken } from "@/lib/x";
 await revokeXToken(savedAccessToken);
 ```
 
+### X の提供元の項目(connectionProviders の項目 x)
+
+lib authBackend の増設点 `connectionProviders` の X の項目 `x`(`plugs/connectionProviders/x.ts`、D106)。X のアカウントでログインする道と、API の用途でつなぐ道。項目は提供元と話して身元・鍵を返すだけで DB を持たない(身元・許可・暗号にした鍵の書き込みはドメイン認証)。
+
+- 宣言: 証し `oauth2`(X は ID トークンを持たない: サーバーでコードを交換し、`GET /2/users/me` の `id` を subject に)・用途 `login`(`users.read tweet.read`)と `api`(`tweet.read tweet.write users.read offline.access`)・鍵の枠 `oauth2`(api の用途だけ鍵を返す)・取り消し `revoke`(`POST /2/oauth2/revoke`、アクセスとリフレッシュを順に)・アプリ内ブラウザで使える
+- 発行元 `X_ISSUER` = `https://x.com`(項目が宣言する変わらない字面。ドメイン認証の発行元の読み替え・02-4 の埋め戻しも同じ定数を読む)
+- 身元: `email` は null・`authTime` は null(強さが分からない)・`received` = `{ name, preferred_username }`(画像は取らない)・`grantedScopes` = 応答の `scope`
+- 開始: 認可の URL(`https://x.com/i/oauth2/authorize`)に呼び手の `state` と PKCE(`code_challenge`、S256)。nonce は使わない
+- 誤り: 交換・利用者の API の 4xx・`access_token` や `id` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、5xx・届かない = そのまま投げる
+- 設定: `src/config/lib/x.config.ts` の `oauthClientId` / `oauthClientSecret`(既定は `X_OAUTH2_CLIENT_ID` / `X_OAUTH2_CLIENT_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない。X Developer Portal のコールバック URL に `https://<your-domain>/api/auth/methods/x/callback` を足す
+- 作り手 `createXConnectionProvider({ client, endpoints? })`(入口 `.`、窓口を差し替えてテストする)。検査 `pnpm test src/lib/x/connectionProvider/createXConnectionProvider.test.ts`
+
 ### X 連携ボタン（ダウンストリームでの最小実装）
 
 LINE 連携と同じパターン。`redirect_after` で連携後の戻り先を指定する。

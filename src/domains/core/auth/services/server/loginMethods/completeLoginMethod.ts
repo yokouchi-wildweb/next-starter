@@ -16,7 +16,7 @@
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
-import { AuthCredentialRejectedError, LOCAL_AUTH_ISSUER, type LoginMethodRegistry } from "@/lib/authBackend/server";
+import { AuthCredentialRejectedError, LOCAL_AUTH_ISSUER, type ConnectionProviderRegistry } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 
 import { authConfig } from "@/domains/core/auth/config";
@@ -38,7 +38,7 @@ export const LOGIN_METHOD_REACTIVATE_PATH = "/reactivate";
 
 export type CompleteLoginMethodParams = {
   /** 項目の読み手(route が @/wiring/authBackend から渡す) */
-  registry: LoginMethodRegistry;
+  registry: ConnectionProviderRegistry;
   /** 項目の名前(URL の [name]) */
   name: string;
   /** 戻りのクエリ(code・state・error) */

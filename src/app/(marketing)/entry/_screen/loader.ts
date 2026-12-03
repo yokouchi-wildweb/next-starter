@@ -8,7 +8,7 @@
 import "server-only";
 
 import { listLoginEntries, type LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
-import { loginMethodRegistry } from "@/wiring/authBackend";
+import { connectionProviderRegistry } from "@/wiring/authBackend";
 import { createLoader } from "@/app/guard";
 
 export type EntryScreenData = {
@@ -18,5 +18,5 @@ export type EntryScreenData = {
 
 export const loadEntryScreen = createLoader({
   access: "public",
-  load: async (): Promise<EntryScreenData> => ({ loginEntries: listLoginEntries(loginMethodRegistry) }),
+  load: async (): Promise<EntryScreenData> => ({ loginEntries: listLoginEntries(connectionProviderRegistry) }),
 });

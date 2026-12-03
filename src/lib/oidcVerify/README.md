@@ -26,7 +26,7 @@ const { sub, email, emailVerified, authTime, claims } = await verifyIdToken(idTo
 
 ## API
 
-- `verifyIdToken(token, { issuer, audience, jwksUri, nonce?, clockTolerance?, maxAgeSeconds? })` → `{ sub, email: string | null, emailVerified: boolean, authTime: number | null, claims }`
+- `verifyIdToken(token, { issuer, audience, jwksUri, nonce?, clockTolerance?, maxAgeSeconds? })`(`issuer` は文字列か並び。並びはどれか 1 つと同じなら通す: Google の `https://accounts.google.com` / `accounts.google.com`) → `{ sub, email: string | null, emailVerified: boolean, authTime: number | null, claims }`
 - `emailVerified` は `email_verified` が真偽の `true` の時だけ `true`(文字列の `"true"` は `false`)
 - `claims` = 検証したクレームの全部(提供元ごとの欄は呼び手が読む)
 

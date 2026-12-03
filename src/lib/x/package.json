@@ -2,5 +2,8 @@
   "exports": {
     ".": "./index.ts"
   },
-  "libs": []
+  "libs": [
+    "authBackend",
+    "defineConfig"
+  ]
 }

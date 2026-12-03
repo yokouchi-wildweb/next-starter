@@ -4,7 +4,7 @@
 
 - 既存アカウントに LINE userId を紐付け、Push通知・Bot応答・LIFF などの LINE 機能をサービスに統合するための基盤ライブラリ
 - 連携(下の図): ログイン中の利用者に LINE userId を紐付けて `user_line_profiles` に保存する。ログインそのものは変えない
-- LINE でログインする道は別の物: lib authBackend の増設点 `loginMethods` の項目 `line`(`plugs/loginMethods/line.ts`、Usage「LINE ログイン」)。流れ・利用者・セッションはドメイン認証
+- LINE でログインする道・通知の用途でつなぐ道は別の物: lib authBackend の増設点 `connectionProviders` の項目 `line`(`plugs/connectionProviders/line.ts`、Usage「LINE の提供元の項目」)。流れ・利用者・セッションはドメイン認証
 - 使う時・直す時の決まりは札 .claude/rules/items/lib/line.md にある。この README は使い方と仕組み
 
 ```
@@ -46,18 +46,19 @@ LINE_MESSAGING_CHANNEL_SECRET=your_channel_secret
 LIFF_ID=your_liff_id
 ```
 
-### LINE ログイン(loginMethods の項目 line)
+### LINE の提供元の項目(connectionProviders の項目 line)
 
 LINE のアカウントでサインイン・サインアップする道(連携ではない)。項目は提供元と話して身元を返すだけで、身元の結び付け・利用者の作成・セッションはドメイン認証の流れ(`src/domains/core/auth/README.md` Usage「外部ログイン」)。
 
 - ルート: `GET /api/auth/methods/line/start?redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/methods/line/callback`
 - LINE Developers Console: LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/methods/line/callback` を足す(連携の `/api/auth/line/callback` と並べてよい)。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
 - 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret`(既定は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
-- 開始: 認可の URL に `scope=openid profile email`・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)。値は流れが作る
+- 宣言: 証し `oidc`・用途 `login` と `notify`・鍵の枠なし(通知は公式アカウントから送る)・LINE の中のブラウザで使える(`inAppBrowserUsable` true)
+- 開始: 認可の URL に用途の範囲(login = `openid profile email`、notify = `openid profile` + 友だち追加の `bot_prompt`、既定 `aggressive`、作り手の `botPrompt` で変える)・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)。値は流れが作る
 - 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `https://access.line.me`・aud = チャネル ID・nonce・exp)
-- 身元: `issuer` = `https://access.line.me`・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。既定の表示名 `LINEユーザー`(`defaultDisplayName`)
+- 身元: `issuer` = `https://access.line.me`・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。既定の表示名 `LINEユーザー`(`defaultDisplayName`)。`received` = `{ name }`(画像は取らない)、`keys` = `[]`
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
-- 作り手 `createLineLoginMethod({ channel, endpoints? })`(入口 `.`、窓口を差し替えてテストする)
+- 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の定数 `LINE_LOGIN_ISSUER` はドメイン認証の発行元の読み替え(02-4 の埋め戻し)も読む
 
 ### DBマイグレーション
 
@@ -350,4 +351,4 @@ if (!verified.ok) { /* invalid_state で "/" へ。cookie は消す */ }
 ## Verification
 
 - `pnpm test src/lib/line`(OAuth・state と nonce・Messaging・Webhook・LINE ログインの項目)
-- LINE ログインの項目だけ: `pnpm test src/lib/line/loginMethod/createLineLoginMethod.test.ts`(手元の HTTP サーバーが ES256 の JWKS とトークンの窓口を出す)
+- LINE の提供元の項目だけ: `pnpm test src/lib/line/connectionProvider/createLineConnectionProvider.test.ts`(手元の HTTP サーバーが ES256 の JWKS とトークンの窓口を出す)
