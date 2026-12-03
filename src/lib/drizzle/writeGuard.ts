@@ -4,6 +4,8 @@
 // - execute(sql): 書き込みは executeWrite(相手, SQL, { registration, ids? }) が流して印を積む。書かない execute は今どおり直に(D166)
 // - 見張り: db と取引の tx の execute を包む。executeWrite を通らない書き込みを、答えの印(postgres-js の command)と、開発の時だけ
 //   pg_stat_xact_user_tables の前後(行の変わった表)で名指しで止める。ほかの段階は記録 1 行だけ(D169)。trigger の仕組みは持たない(D168)
+// - 凍結(D61 (1)、範囲は ./writeFreeze.ts): 凍結中は SQL を送る前に断る = 組み立て型の insert・update・delete・refreshMaterializedView の呼び出し、
+//   executeWrite。素の execute と凍結中に開いた取引は読み取り専用の取引で流し、書けば PostgreSQL が断る(25006 → WriteFrozenError)
 
 import { entityKind, getTableName, is, sql, Table, type SQLWrapper } from "drizzle-orm";
 import { Cache, type MutationOption } from "drizzle-orm/cache/core";
@@ -11,6 +13,8 @@ import { PgDialect } from "drizzle-orm/pg-core";
 
 import { isDevelopment } from "@/lib/appEnv";
 import { cacheRulesNow, markCacheTags, markTablesWritten } from "@/lib/cacheTags/server";
+
+import { isReadOnlyTransactionError, isWriteFrozen, WriteFrozenError, type FrozenWriteOperation } from "./writeFreeze";
 
 /** 組み立て型の書き込みの表を lib/cacheTags に渡す drizzle の cache(読みはキャッシュしない) */
 export class WriteMarkCache extends Cache {
@@ -150,18 +154,78 @@ async function watchedExecute(target: Executor, query: SQLWrapper | string, writ
   });
 }
 
+/** 凍結中に呼び出しで断る組み立て型の書き込み(SQL は then の時に流れるので、呼び出しで断れば送らない) */
+const BUILDER_WRITES: ReadonlySet<string | symbol> = new Set<FrozenWriteOperation>(["insert", "update", "delete", "refreshMaterializedView"]);
+
+/** 凍結中に断る組み立て型の書き込みの呼び出し(同期で投げる = 呼び手の async の中では reject) */
+const refuse = (operation: FrozenWriteOperation) => () => {
+  throw new WriteFrozenError(operation);
+};
+
+/** db.with(...) の答え(insert・update・delete・select を持つ)の書き込みも凍結中は断る */
+function refuseBuilderWrites<B extends object>(builder: B): B {
+  return new Proxy(builder, {
+    get(inner, prop, receiver) {
+      if (BUILDER_WRITES.has(prop) && isWriteFrozen()) return refuse(prop as FrozenWriteOperation);
+      return Reflect.get(inner, prop, receiver);
+    },
+  });
+}
+
+/** 包む相手: db(取引の外)・取引 tx・凍結中に開いた読み取り専用の取引 tx(入れ子の savepoint も読み取り専用) */
+type GuardScope = "db" | "tx" | "readOnlyTx";
+
+/**
+ * 凍結中の素の execute(書き込みと分かる executeWrite と組み立て型は手前で断った後の残り):
+ * - db: 読み取り専用の取引で流す → 書けば PostgreSQL が断る(25006 → WriteFrozenError)
+ * - 凍結中に開いた取引の中: 取引が読み取り専用なので同じく PostgreSQL が断る
+ * - 凍結の前に開いた取引の中(読み書き): 送る前には断れない。答えが書き込みなら WriteFrozenError(呼び手の取引ごと戻る)
+ */
+async function frozenExecute(inner: Executor, scope: GuardScope, query: SQLWrapper | string): Promise<unknown> {
+  try {
+    if (scope === "db" && !TRANSACTION_CONTROL.test(statementHead(query))) {
+      const transaction = Reflect.get(inner, "transaction", inner) as (
+        fn: (tx: Executor) => Promise<unknown>,
+        config: { accessMode: "read only" },
+      ) => Promise<unknown>;
+      return await transaction.call(inner, (tx) => watchedExecute(tx, query, null), { accessMode: "read only" });
+    }
+    const result = await watchedExecute(inner, query, null);
+    if (scope === "tx" && isWriteAnswer(result)) throw new WriteFrozenError("execute");
+    return result;
+  } catch (error) {
+    if (isReadOnlyTransactionError(error)) throw new WriteFrozenError("execute", { cause: error });
+    throw error;
+  }
+}
+
 /**
  * db(か取引の tx)を見張りの包みで包む。execute は見張りを通り、transaction のコールバックに渡る tx(入れ子の savepoint も)も包む。
- * drizzle の型は変えない(同じ形の Proxy)
+ * 凍結中(./writeFreeze.ts)は組み立て型の書き込みを呼び出しで断り、取引の外で開く取引は読み取り専用にする。
+ * 凍結していない時は今どおり(余分な取引も問い合わせも無い)。drizzle の型は変えない(同じ形の Proxy)
  */
-export function guardWrites<D extends object>(target: D): D {
+export function guardWrites<D extends object>(target: D, scope: GuardScope = "db"): D {
   return new Proxy(target, {
     get(inner, prop, receiver) {
       if (prop === RAW) return inner;
-      if (prop === "execute") return (query: SQLWrapper | string) => watchedExecute(inner as unknown as Executor, query, null);
+      if (BUILDER_WRITES.has(prop) && isWriteFrozen()) return refuse(prop as FrozenWriteOperation);
+      if (prop === "with" && isWriteFrozen()) {
+        const original = Reflect.get(inner, prop, receiver) as (...queries: unknown[]) => object;
+        return (...queries: unknown[]) => refuseBuilderWrites(original.apply(receiver, queries));
+      }
+      if (prop === "execute") {
+        return (query: SQLWrapper | string) =>
+          isWriteFrozen() ? frozenExecute(inner as unknown as Executor, scope, query) : watchedExecute(inner as unknown as Executor, query, null);
+      }
       if (prop === "transaction") {
-        const original = Reflect.get(inner, prop, inner) as (fn: (tx: object) => Promise<unknown>, config?: unknown) => Promise<unknown>;
-        return (fn: (tx: object) => Promise<unknown>, config?: unknown) => original.call(inner, (tx) => fn(guardWrites(tx)), config);
+        const original = Reflect.get(inner, prop, inner) as (fn: (tx: object) => Promise<unknown>, config?: object) => Promise<unknown>;
+        return (fn: (tx: object) => Promise<unknown>, config?: object) => {
+          // 凍結中に取引の外で開く取引は読み取り専用(素の execute の書き込みも PostgreSQL が断る)。中の savepoint は親の読み取り専用を継ぐ
+          if (scope === "db" && isWriteFrozen()) {
+            return original.call(inner, (tx) => fn(guardWrites(tx, "readOnlyTx")), { ...config, accessMode: "read only" });
+          }
+          return original.call(inner, (tx) => fn(guardWrites(tx, scope === "readOnlyTx" ? "readOnlyTx" : "tx")), config);
+        };
       }
       return Reflect.get(inner, prop, receiver);
     },
@@ -178,6 +242,8 @@ export type WriteMark = { registration: string; ids?: readonly (string | number)
 export async function runExecuteWrite(target: object, query: SQLWrapper | string, mark: WriteMark): Promise<unknown> {
   const registrations: readonly string[] = typeof mark.registration === "string" ? [mark.registration] : mark.registration;
   if (registrations.length === 0 || registrations.some((name) => name.length === 0)) throw new Error("executeWrite: registration が空");
+  // 凍結中は送る前に断る(書き込みと名乗った SQL)
+  if (isWriteFrozen()) throw new WriteFrozenError("executeWrite");
   const inner = ((target as Record<symbol, unknown>)[RAW] ?? target) as Executor;
   const result = await watchedExecute(inner, query, new Set(registrations));
   for (const registration of registrations) markCacheTags(registration, typeof mark.registration === "string" ? mark.ids : undefined);
