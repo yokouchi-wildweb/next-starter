@@ -41,17 +41,6 @@ export const extensionPoints = {
     type: { from: "@/app/_layout/points", name: "FrameSessionPlug" },
     side: "client",
   },
-  // 身元の節目(auth.identityLifecycle、D15(c)): <ドメイン>/plugs/identityLifecycle/<名前>.ts の export const item(0 個以上)。
-  // 節目 linked・unlinked ごとに tx の段と afterCommit の段(形は user の userLifecycle と同じ)。
-  // 常に読む(ログインの道から走る): 門番を掛けず、項目の enabled で閉じる。走らせ手 services/server/identity/lifecycle/
-  identityLifecycle: {
-    change: "add",
-    plugs: true,
-    export: "item",
-    type: { from: "@/domains/core/auth/types", name: "IdentityLifecycleItem" },
-    side: "server",
-    alwaysOn: true,
-  },
   // 外部の id の持ち主(auth.externalIdOwner): <ドメイン>/plugs/externalIdOwners/<名前>.ts の export const owner(0 個以上)。
   // 外部ログインの戻りで新しい利用者を作る前に、その外部の id を別の利用者が持つかを聞く(読むだけ)。持っていれば設定 sameEmailPolicy が決める。
   // 使う時に門番で閉じたドメインの項目を外す(閉じた userLineProfile は答えない)。読み手 services/server/connections/externalIdOwner.ts
