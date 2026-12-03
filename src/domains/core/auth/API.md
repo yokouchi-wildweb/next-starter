@@ -36,7 +36,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 ### つながりの公開の読み口と退会の後片付け(auth.connectionReads、02-8)
 
-ほかのドメインは写しを作らず、ここから一括で読む(D55 D60)。入口 `@/domains/core/auth/services/server/connections`。提供元は項目そのもの(`issuer`、`useKey` は `refresh` も)を渡す: ドメインは wiring の読み手を読まないので、自分の使う lib の項目を import する(messaging → lib line、X の利用 → lib x)。
+ほかのドメインは写しを作らず、ここから一括で読む(D55 D60)。入口 `@/domains/core/auth/services/server/connectionReads`(読み口だけの軽い入口。`services/server/connections` の索引は流れ → user → messaging へ届くので、ほかのドメインは読まない: messaging の送信チャンネルから読むと import の輪で落ちる)。退会の後片付け `withdrawConnections` は `services/server/connections` の索引。提供元は項目そのもの(`issuer`、`useKey` は `refresh` も)を渡す: ドメインは wiring の読み手を読まないので、自分の使う lib の項目を import する(messaging → lib line、X の利用 → lib x)。
 
 | 口 | 形 | 中身 |
 | --- | --- | --- |
