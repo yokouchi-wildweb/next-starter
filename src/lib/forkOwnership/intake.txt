@@ -195,6 +195,7 @@ edit src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeInApp.tsx 
 edit src/domains/core/purchaseRequest/services/server/payment/sessionEnricher.ts  # 差替点 sessionEnricher(src/domains/core/purchaseRequest/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/rateLimit/plugs/routeFactoryRateLimit/ipRate.ts  # 差替点 rateLimitRouteFactoryRateLimit(src/domains/core/rateLimit/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/lib/mail/frame/MailFrame.tsx  # 差替点 mailFrame(src/lib/mail/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
+edit src/lib/task/backup.ts  # 差替点 taskBackup(src/lib/task/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 add src/app/_layout/ScreenWait.replace.{ts,tsx}  # 差替点 screenWait の丸ごと置き換え
 add src/app/admin/_layout/AdminHeader.replace.{ts,tsx}  # 差替点 adminHeader の丸ごと置き換え
 add src/domains/core/auth/components/Registration/RateLimitWarningContent.replace.{ts,tsx}  # 差替点 rateLimitWarningContent の丸ごと置き換え
@@ -218,6 +219,7 @@ add src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeInApp.repla
 add src/domains/core/purchaseRequest/services/server/payment/sessionEnricher.replace.{ts,tsx}  # 差替点 sessionEnricher の丸ごと置き換え
 add src/domains/core/rateLimit/plugs/routeFactoryRateLimit/ipRate.replace.{ts,tsx}  # 差替点 rateLimitRouteFactoryRateLimit の丸ごと置き換え
 add src/lib/mail/frame/MailFrame.replace.{ts,tsx}  # 差替点 mailFrame の丸ごと置き換え
+add src/lib/task/backup.replace.{ts,tsx}  # 差替点 taskBackup の丸ごと置き換え
 edit src/app/api/cron/*/task.override.ts  # 上書き cronTasks(schedule・disabled)
 edit src/domains/**/entities/*/entity.override.ts  # 上書き entities(apiAccess・cache)
 edit src/domains/**/plugs/messages/*.override.ts  # 上書き messages(label・values・extras・enabled・adminEditableOnly・record・throttle・category・channelModes・adminText)

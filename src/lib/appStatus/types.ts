@@ -10,6 +10,11 @@ export type AppStatusResponse = {
     /** この viewer がバイパスできるか(true なら active でも止めない) */
     bypassed: boolean;
   };
+  /**
+   * 配備した版が持つ守りの目印(名前 → 版の番号)。外の道具が「守りの入った版が動いているか」を確かめる(例 authSwitch = 認証の切り替えの命令の開始の確かめ)。
+   * 値は route が持ち主のドメインから読んで出す(この lib は名前を知らない)
+   */
+  guards?: Record<string, number>;
 };
 
 export type UseAppStatusOptions = {

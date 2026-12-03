@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 
 import type { AppStatusResponse } from "@/lib/appStatus";
+import { AUTH_SWITCH_GUARD } from "@/domains/core/auth/services/server/identity/switchGuard";
 import { settingService } from "@/domains/core/setting/services/server/settingService";
 import { canBypassMaintenance } from "@/domains/core/setting/utils/maintenanceBypass";
 import { createApiRoute } from "@/wiring/apiRoute";
@@ -15,6 +16,7 @@ const BUILD_ID = process.env.NEXT_BUILD_ID ?? "unknown";
  * - buildId: デプロイ検知用（ビルドごとに変わる）
  * - maintenance.active: メンテナンスモードが有効か（raw 状態）
  * - maintenance.bypassed: 当該リクエストの viewer がバイパス可能か
+ * - guards.authSwitch: 認証の切り替えの守り(D103)の版。切り替えの命令 auth:switch が開始の前に読み、守りの入った版の配備を確かめる(D61 (2))
  *
  * クライアントは `active && !bypassed` のときに「ブロックされている」と解釈する。
  * バイパス判定は src/domains/core/setting/utils/maintenanceBypass.ts に集約されており、
@@ -35,6 +37,7 @@ export const GET = createApiRoute(
       {
         buildId: BUILD_ID,
         maintenance: { active, bypassed },
+        guards: { authSwitch: AUTH_SWITCH_GUARD },
       } satisfies AppStatusResponse,
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } },
     );

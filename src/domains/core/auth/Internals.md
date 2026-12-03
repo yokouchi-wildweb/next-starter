@@ -62,15 +62,53 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - `auth_verification_links`(authVerificationLink): 確かめのリンク(signup | reset | email_change、値はハッシュだけ、1 回だけ)。期限切れは使った行も expiryRules の項目 `verificationLinksPrune`(`pii: true`)が消す
 - 埋め戻しと確認(`services/server/identity/backfill/`、02-4 の骨):
   - 埋め戻し: users → 身元 + 用途 login(local のハッシュとロックの 3 列 → パスワードの資格、scrypt)。Firebase の google.com の利用者は口 auth の `getAccount` の `linkedProviders`(providerData の rawId)で Google の身元(`https://accounts.google.com`)+ login も(D102。Firebase の身元とその login も残す)。`user_line_profiles` → LINE の身元 + notify + 情報 name、`user_x_profiles` → X の身元(`https://x.com`)+ api(scope)+ 鍵の枠 oauth2(暗号のまま)+ 情報 name・preferred_username
-  - 身元を作らない行: デモ(`is_demo`・custom)・シミュレーター(provider_uid `simulator:…`)
-  - 何度流しても同じ(一意の鍵で ON CONFLICT DO NOTHING)。締切つきの束で、止まれば incomplete(同じ命令で続きから)。表の無い閉じたドメインの段は飛ばす
-  - 確認(読むだけ): 身元の漏れ・パスワードの資格の漏れ・Google / LINE / X の漏れ・同じ身元を別の利用者が持つ行・正規化したメールのぶつかり(管理者 × 一般の組の数、D95)・切り替えの表のトリガー。1 件でもあれば一覧を出して止める
+  - 身元を作らない行: デモ(`is_demo`・custom)・シミュレーター(provider_uid `simulator:…`)・新しい流れ(本登録フォーム)で作った行(`new_flow`: 古い列は google.com・twitter.com・oidc でも身元は提供元本来の (issuer, provider_uid) で先に在る = その利用者の subject = provider_uid の身元に写すはずの発行元が無い行。Firebase の iss の身元を付けない)
+  - 何度流しても同じ: 身元・login / notify の許可は在れば何もしない。パスワードの資格(ハッシュ・ロックの 3 列)・X の鍵(暗号のまま、値が変わった時だけ使えない印を外す)と api の scope・情報の値は古い表の値に書き直す(数は `refreshed`)。締切つきの束で、止まれば incomplete(同じ命令で続きから)。表の無い閉じたドメインの段は飛ばす
+  - 確認(読むだけ): 身元の漏れ・パスワードの資格の漏れ・Google / LINE / X の漏れ・同じ身元を別の利用者が持つ行(新しい流れの行は見ない)・正規化したメールのぶつかり(`normalizeEmail` そのもので数える: users を束で読み `backfill/emailCollisions.ts`。大文字小文字だけの違いも 1 組、管理者 × 一般の組の数、D91 (a) D95)・切り替えの表のトリガー。1 件でもあれば一覧を出して止める
   - 移行 `auth:identity-backfill`・`auth:identity-check`(notice `20261203-151500-tables-backfill`)。メンテの厳しい段では書けない(`pnpm task` が本体を凍結の範囲で走らせる)
-- 切り替えの命令 `pnpm task auth:switch`(`services/server/identity/switchCommand.ts`、D61 (2)): 厳しい段でも書いてよいただ 1 つのタスク。`allowFrozenWrites("switch-command")` を取引の外で開き、埋め戻し → 確認。02-9 が段を上げる・待つ・バックアップ・段を戻す・成功の記録(D103)を足す
+- 切り替えの命令 `pnpm task auth:switch`: 下の「切り替えの命令」
 - 動いている間の読み書きはただ 1 か所 `services/server/connections/store.ts`(身元を結ぶ・別の利用者の身元は 409・許可・鍵(暗号)・情報の入れ物(届いた項目だけ、項目ごとの写した時刻)・鍵の取り消しの印)
 - 埋め戻しの LINE の身元の発行元は LINE の項目と同じ `lineIssuer()`(提供者の範囲つき、env `LINE_PROVIDER_ID`。無ければ LINE の段は止まり、users の line の行は作れない行に数える)
 - 動いている DB は、02-5 のコードの前に埋め戻しを流しておく(身元の行の無い利用者はログインで居ない扱い)
 - アプリ全体の読み手の切り替えは 02-9、users の古い列(`provider_type`・`provider_uid`・`local_password`・ロックの列)を消すのは 02-10
+
+### 切り替えの命令(auth:switch、D61 (2) D19 D91 (e) D103)
+
+今の users・LINE / X の連携の表から身元の表へ 1 回で切り替える運用の命令(`services/server/identity/switchCommand.ts`、タスク `scripts/tasks/switch.ts`)。厳しい段でも書いてよいただ 1 つのタスク(全体を `allowFrozenWrites("switch-command")` の中で流す)。段ごとに 1 行の記録 `{"scope":"auth-switch","step":…}` を出す。
+
+前にすること:
+
+- 守り(成功の記録が無い間の 503、D103)の入った版を全部の配備先に出す。その版は `/api/health` の `guards.authSwitch` に守りの番号(`identity/switchGuard.ts` の `AUTH_SWITCH_GUARD`)を出す
+- `pnpm task auth:identity-check` でぶつかりを見て直す。管理者 × 一般の同じメールの組は管理者の側のメールを替える(D95)
+- バックアップの行き先を決める。上流の既定は `pg_dump`(PostgreSQL のクライアント、サーバー以上の版)で切り替えの表だけを写す。仮の行の利用者が他の表に行を持つ時は、DB 全体の写しを別に取るか差し替え(Neon のブランチなど、`src/lib/task/README.md`)を使う
+
+打つ: `pnpm task auth:switch -- --backup-to=<パス> [--app-url=<URL> …] [--budget-minutes=<分>]`(`--app-url` の省略 = `getAppBaseUrl()`、締切の省略 = 360 分)
+
+段:
+
+1. start: 配備先ごとの守りの番号・メンテの設定を書けるか(コードで持つキーでない)・バックアップの段の `check`。欠ければ何も書かずに止める(記録 failed、`TaskNotStartedError`)
+2. raise: メンテを期間なしの厳しい段にする(前の値を覚える。`settingService.raiseStrictMaintenance`)
+3. drain: `authConfig.switch.drainSeconds`(配備先の要求の時間の上限、既定 300)+ 設定の読みのメモの期限だけ待つ
+4. backup: `taskBackup.run`(結果の行き先は実行の結果に残る)
+5. backfill: 上の埋め戻し
+6. check: 上の確認
+7. pending: 仮の行(users.status pending、D91 (e))を `userService.hardDelete` で消す(節目 hardDeleting・監査)
+8. 成功: 実行の記録 `task_runs` の `auth:switch` succeeded と結果の数 = 成功の記録(D103 の守りが読む)
+9. lower: 2 で覚えた値に戻す(どの終わり方でも。`settingService.restoreMaintenance`、メンテを解く書き込み)
+
+終わり方と次の手:
+
+| 終わり方 | 記録 / 終了コード | 意味 | 次の手 |
+| --- | --- | --- | --- |
+| start で止めた | failed / 1 | 何も書いていない、段も上げていない | 文の理由(守りの無い版・行き先・`pg_dump`)を直して打ち直す |
+| check で止めた | failed(結果に一覧)/ 1 | 新しい表に写しただけ(古い版がそのまま動く)、仮の行は消していない、段は戻した | 一覧の行を直し、新しい行き先で打ち直す |
+| incomplete | incomplete / 2 | 締切で止めた、段は戻した | 同じ命令(新しい行き先)で始めから。写しは打ち直せる |
+| 途中の誤り | unknown / 1 | どこまで書いたか分からない、段は戻した(戻せなければ文に「厳しい段のまま」) | 確かめて `pnpm task --resolve <runId> failed` の後に打ち直す |
+| 成功 | succeeded / 0 | 写し・確認 0 件・仮の行の削除まで済んだ | 下の後にすること |
+
+止める鍵 `auth-switch`: 成功した切り替えは二度と流さない(成功の後は古い表が元でない。打ち直すと新しい流れの鍵を古い値で書き直す)。成功の後の確かめ直しは `auth:identity-check`。
+
+後にすること(D19): 新しい版を出す → `auth:identity-check` をもう一度 → 管理者・一般・LINE のログインを試す。戻し方: 成功の前は前の版のまま(表を足しただけ)、成功の後はバックアップ + 前の版。
 
 ### 宣伝の同意
 

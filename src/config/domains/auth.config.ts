@@ -9,6 +9,7 @@
 // ログインの失敗・ロックの文言を変える: `export default { login: { texts: { locked: "{minutes}分後にお試しください。" } } } satisfies AuthOverride<Extra>;`
 // マイページのアカウント・つないでいるアカウントの文言を変える: `export default { account: { texts: { emailSubmitLabel: "送信" } }, connectionsDisplay: { texts: { addLabel: "{provider}と連携" } } } satisfies AuthOverride<Extra>;`
 // 確かめのリンク・登録の券の寿命と回数: `export default { links: { ttlMinutes: 30, perEmail: { windowSeconds: 3600, limit: 3 } }, registrationTicket: { ttlMinutes: 30 } } satisfies AuthOverride<Extra>;`
+// 切り替えの命令 auth:switch が厳しい段の後に待つ秒(配備先の要求の時間の上限): `export default { switch: { drainSeconds: 800 } } satisfies AuthOverride<Extra>;`
 // 自分の鍵を足す: 下の Extra に `<鍵>: <型>` を足し、値を書く(authConfig.<鍵> で読める)
 import type { AuthOverride } from "@/domains/auth/config";
 
