@@ -145,6 +145,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | --- | --- | --- |
 | `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム・入口の一覧・新規登録へのリンク |
 | `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`redirectTo?`(小窓でログインした後の戻り先) | 「または」の区切りと入口ごとのボタン(項目 = 開始の route へのリンク、Firebase = `oauthFlow` に従い `/signup/oauth` か小窓。押した時の流れは `useLoginEntryActions`)。入口が無ければ何も描かない |
+| `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『外のブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
 | `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・linked_account・withdrawn)。無ければ何も描かない |
 
 - `Signup`(セクションコンテナ)も `loginEntries: LoginEntry[]` を必須で受ける(`/signup` の loader が作る。`/entry` の `EntrySignupSection` も同じ)
@@ -159,6 +160,8 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 中で `useOAuthPhase`(認証の段階: initial / redirecting / processing / completed / alreadyRegistered / invalidProcess)を進め、段階が決まると移る: `completed` = `authConfig.signup.afterVerificationPath?method=thirdParty` へ遷移ガード経由 / `alreadyRegistered` + 休会中 = `/reactivate` へページの読み直し / `alreadyRegistered` = `redirectTo` へページの読み直し(利用者が替わる、D139)。成功トースト「登録済みユーザーでログインしました」は session の要求(`announce: "alreadyRegistered"`)で route が積む redirect の cookie から読み直しの後に出る(`constants/loginAnnouncement.ts`、`src/lib/toast` の redirect)
 - 画面は `phase` ごとの表示(読み込み中・`InvalidProcessState`)だけを描く。`useOAuthPhase` は段階だけが要る呼び出し向けに残る(遷移はしない)
 - 小窓の方式(`authConfig.oauthFlow: "popup"`): `useFirebaseOAuthLogin()`(`hooks/oauth/useFirebaseOAuthLogin.ts`)→ `{ oauthFlow, loginWithPopup(providerType) }`。`loginWithPopup` はボタンの操作の中で呼ぶ(小窓は利用者の操作の中でしか開けない)→ `{ outcome: "completed" }`(仮登録した。本登録へ)\| `{ outcome: "alreadyRegistered", requiresReactivation }`(ログインした。休会中は `/reactivate`)。移る先は画面。`oauthFlow` が `redirect` なら投げる(入口の href へ移る)
+- アプリ内ブラウザ: `useInAppBrowser()`(`hooks/useInAppBrowser.ts`)→ `{ detection, inside, reopen() }`。見分け(lib `inAppBrowser` の `detectInAppBrowser`)は描いた後に行う(サーバーの描画と最初の描画は `detection` null・`inside` false)。`reopen()` は手段が url / intent なら移り、text なら何もしない。見分けは案内のためだけで、許す・断るに使わない
+- 根の常駐の項目 `plugs/rootMounts/inAppBrowserBanner`: どのページでも開き直しの印(`openExternalBrowser`)を URL から消し(印がある時だけ `replaceState`)、`authConfig.inAppBrowser.banner` が true(既定 false)でアプリ内ブラウザの中なら画面の下に帯(`texts.banner` と『外のブラウザで開く』、閉じられる)
 - 入口のボタンの流れ: `useLoginEntryActions({ redirectTo? })`(`hooks/oauth/useLoginEntryActions.ts`)→ `{ openFirebaseEntry(entry), pending, errorMessage }`。`openFirebaseEntry` は Firebase の入口を押した時に呼ぶ: redirect なら入口の href へ、popup なら小窓 → 仮登録 = 本登録へ(遷移ガード経由)/ ログイン = 読み直しで戻り先(休会中は `/reactivate`)。小窓を開けない・失敗 = `errorMessage` に決まった文言、利用者が閉じた = 黙る。入口を自分の Screen で並べ直す fork は部品を写さずこれを呼ぶ
   - 後処理は `useOAuthCredentialLogin().completeLogin(providerType, credential)`(抽出 → 存在の確認 → セッション / 仮登録、409 は登録済みとして、失敗したら Firebase のサインインを解く)
   - 小窓の誤り: `isPopupBlockedError(error)`(開けなかった。案内を出す)・`isPopupClosedByUserError(error)`(利用者が閉じた。黙ってよい)
