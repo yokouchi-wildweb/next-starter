@@ -167,7 +167,6 @@ useEffect(() => {
 ### クライアント側ヘルパー(`@/lib/firebase/client`。Firebase Auth の確認コード)
 
 - `checkActionCodeValidity(oobCode)`(`client/checkActionCodeValidity.ts`): リンクの `oobCode` が有効か。期限切れ・無効なら `false`
-- `getEmailChangeInfo(oobCode)` / `applyEmailChange(oobCode)`(`client/applyEmailChange.ts`): メールアドレスの変更のリンクの中身を読む(型 `EmailChangeInfo`、読めなければ null)/ 変更を確定する(成否を boolean)
 
 ### 誤り(`@/lib/firebase`。`errors.ts`)
 

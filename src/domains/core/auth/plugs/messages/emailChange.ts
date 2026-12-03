@@ -1,6 +1,6 @@
 // src/domains/core/auth/plugs/messages/emailChange.ts
 //
-// メールアドレスの変更の確認(新しいアドレスへ送る)。送り手: services/server/sendEmailChangeLink.ts
+// メールアドレスの変更・登録の確認(新しいアドレスへ送る、D81)。送り手: services/server/verificationLinks(kind email_change、呼び手 account/emailChange.ts)
 // 止められない連絡(required)。リンクは秘密。レイアウト: link(認証のリンク、messaging/plugs/messagingLayouts/link)
 
 import { z } from "zod";
@@ -16,7 +16,7 @@ export const message = defineMessage({
   vars: z.object({
     /** 変更後のメールアドレス(本文に出す) */
     newEmail: z.string(),
-    /** 変更の確認のリンク(oobCode 入り) */
+    /** 変更の確認のリンク(確かめのリンクの値入り、開いた画面の『続ける』で切り替わる) */
     verificationUrl: secretVar(z.string().url()),
   }),
   // vars の日本語の別名と説明(D133。{{別名}} でも {{鍵}} と同じ値で埋まる)

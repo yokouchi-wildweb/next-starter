@@ -4,6 +4,7 @@
 //
 // 仕様: 範囲 root(src/app/guard.ts)の createLoader(access public)。URL の解釈だけで、リンクは使わない(GET では使わない、使うのは『続ける』の POST)。
 // - k = reset(パスワードの再設定): /password/reset?t=<値> へ移す(再設定の画面が『続ける』と新しいパスワードを持つ)
+// - k = email_change(メールの変更・登録): 種類 email_change と値 t を渡す(『続ける』の POST 先は POST /api/auth/links/email-change)
 // - k = signup か無し: 新規登録の『続ける』の画面へ値 t を渡す(無ければ null = 使えないリンク)
 // 門番は付けない(再設定は新規登録が閉じていても使う。使い切る POST のルートは各自の門番)
 
@@ -17,12 +18,14 @@ import { createLoader } from "@/app/guard";
 export type AuthContinueScreenSearchParams = {
   /** リンクの値(未解釈) */
   t?: string | string[];
-  /** リンクの種類 signup | reset(未解釈) */
+  /** リンクの種類 signup | reset | email_change(未解釈) */
   k?: string | string[];
 };
 
 export type AuthContinueScreenData = {
-  /** 新規登録のリンクの値。URL に無ければ null */
+  /** リンクの種類(signup = 新規登録・email_change = メールの変更・登録)。分からない値は signup */
+  kind: "signup" | "email_change";
+  /** リンクの値。URL に無ければ null */
   token: string | null;
 };
 
@@ -38,6 +41,6 @@ export const loadAuthContinueScreen = createLoader({
     if (kind === "reset") {
       redirect(token ? `${RESET_PATH}?${new URLSearchParams({ t: token }).toString()}` : RESET_PATH);
     }
-    return { token };
+    return { kind: kind === "email_change" ? "email_change" : "signup", token };
   },
 });

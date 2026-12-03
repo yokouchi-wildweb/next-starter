@@ -192,7 +192,8 @@ return response;
 | `auth.earlyRegistration` | `issueLink`(kind signup・入口 entry、同じ道) | 入力のアドレス | required・リンクは `secretVar` |
 | `auth.passwordReset` | `issueLink`(kind reset、`POST /api/auth/password/forgot`。パスワードを持つ人だけ) | 入力のアドレス | required・リンクは `secretVar` |
 | `auth.passwordChanged` | `completePasswordReset`(再設定の後。送りっぱなし、失敗は warn だけ) | 利用者(`users.email`) | required・セキュリティの知らせ・`record: "meta"` |
-| `auth.emailChange` | `sendEmailChangeLink`（`POST /api/me/email/send-verification`） | 新しいアドレス | required・リンクは `secretVar` |
+| `auth.emailChange` | `issueLink`(kind email_change、`requestEmailChange`・`POST /api/me/email/change`。メールの登録も同じ) | 新しいアドレス | required・リンクは `secretVar` |
+| `auth.emailChanged` | `confirmEmailChange`(変更を使い切った後。前のアドレスがある時だけ。送りっぱなし、失敗は warn だけ) | 古いアドレス | required・セキュリティの知らせ・`record: "meta"`(新しいアドレスは出さない) |
 | `auth.accountLocked` | `localLogin`（永続ロックの時。送りっぱなし、失敗は warn だけ） | 利用者（`users.email`） | 取引の連絡・`record: "meta"`（IP を残さない） |
 | `auth.loginAdded` | `addConnectionUse`（用途 login を新しく足した時。送りっぱなし、失敗は warn だけ） | 利用者（メールのある人だけ） | セキュリティの知らせ・`record: "meta"` |
 

@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/verificationLinks/index.ts
 // 確かめのリンクの入口(auth.verificationLinks)。本物の束: 表 = drizzle、回数 = rateLimit の consumeRateLimit(scope auth.linkEmail)、
 // メール = auth の連絡(plugs/messages)を sendMailMessage で。新規登録は入口 entry の時 auth.earlyRegistration、ほかは auth.verification、
-// 再設定は auth.passwordReset。メールの変更(email_change)は 02-7 が送り方を足す
+// 再設定は auth.passwordReset、メールの変更・登録(email_change)は auth.emailChange(新しいアドレスへ)
 
 import { business } from "@/business";
 import { consumeRateLimit } from "@/domains/core/rateLimit/services/server";
@@ -11,6 +11,7 @@ import { getAppBaseUrl } from "@/lib/url";
 
 import { authConfig } from "../../../config";
 import { message as earlyRegistrationMessage } from "../../../plugs/messages/earlyRegistration";
+import { message as emailChangeMessage } from "../../../plugs/messages/emailChange";
 import { message as passwordResetMessage } from "../../../plugs/messages/passwordReset";
 import { message as verificationMessage } from "../../../plugs/messages/verification";
 import { sendMailMessage } from "../sendMailMessage";
@@ -40,7 +41,8 @@ async function sendLinkMail(input: { kind: VerificationLinkKind; email: string; 
       await sendMailMessage(passwordResetMessage, input.email, { resetUrl: input.url });
       return;
     case "email_change":
-      throw new Error("verificationLinks: email_change の送り方は 02-7 で足す");
+      await sendMailMessage(emailChangeMessage, input.email, { newEmail: input.email, verificationUrl: input.url });
+      return;
   }
 }
 
