@@ -238,6 +238,14 @@ return response;
 - 上流のログイン(`firebaseSession`・`registration`・`localLogin`)は `bindVerifiedIdentity` で結んだ身元から、デモ(`demoLogin`)は `trustSystemIdentity` から、`issueBoundSessionToken(identity, { maxAge? })`(route が Cookie を書く形のため、route と service の戻り値は変えていない)。仮登録(`preRegister`、メールのリンクの道も)もセッションは出さないが `bindVerifiedIdentity` を通る(居る行の失効の境目より前の認証は 401)。署名の部品 `issueSessionToken` を呼ぶのは `establishSession.ts` と出し直しの `refreshSession` だけ。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物
 - メール / OAuth のログイン(`createFirebaseSession`)も最終ログインの更新は `updateLastAuthenticated`(`user_login_events` に行が残り、成功でパスワードのロックアウトの数が消える)
 
+### 資格の操作の照合
+
+- ②と③の間で止まった意図(`pending` のまま 15 分)は cron `auth-intent-reconcile`(15 分ごと、締切つきの束 `runBudgetedBatches`)が提供元と DB を見比べて閉じる。DB が正(`services/server/credentials/reconcile.ts`)
+- `create_account`: その id を持つ users の行が在れば `done`、無ければ提供元のアカウントを消して `compensated`(id を足す前に止まった意図は目標のメールで提供元を引く)
+- `set_login_email` / `set_login_phone`: 提供元をその利用者の DB の値にして `done`(行が無ければ `failed`)| `set_password`: DB に見比べる値が無いので `failed`
+- 1 件の失敗は記録して次へ(その意図は `pending` のまま次の回に拾う)
+- 閉じた意図は作ってから 30 日で増設点 expiryRules の項目 `plugs/expiryRules/authIntentsPrune.ts`(`pii: true`、cron `expiry-prune`)が消す
+
 ### 宣伝の同意
 
 - `marketingConsent` = `false`: 宣伝の種別まるごとの停止の行(kind `promotion`、`'*'` `'*'`)を source `signup` で書く(fork が後から足す宣伝のカテゴリーにも効く)
@@ -283,6 +291,7 @@ URL ルール              ロール + ステータス + 行き先(親子 AND)  
 ## Verification
 
 - サーバー(セッション・失効の境目・establishSession・Firebase なしの管理者ログイン): `pnpm test src/domains/core/auth/services/server`(全体は `pnpm test src/domains/core/auth/`)
+- 資格の操作の 3 段と受け口 userProviderAccount の項目: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts` | 照合: `pnpm test src/domains/core/auth/services/server/credentials/reconcile.test.ts`
 - 公開 hook と送信の流れ: `pnpm test src/domains/core/auth/hooks/`
 - 連絡の件名と見える文面: `pnpm test src/domains/core/auth/messages`
 - 置き場所の検査: `pnpm test eslint-rules/page-authz.test.mjs`

@@ -65,12 +65,12 @@ export async function createGeneralUser(data: CreateGeneralUserInput): Promise<U
     });
   }
 
-  // 提供元のアカウントは受け口 userProviderAccount の項目(上流は auth)が作る(同じメールは 409・ほか 500)
+  // 提供元のアカウントは受け口 userProviderAccount の項目(上流は auth)が作る(同じメールは 409・ほか 500)。
+  // 資格の操作の 3 段: 作成(①②)→ 行と同じ取引で settle(③)。表示名は提供元に写さない
   const providerAccount = providerAccountItem();
   const account = await providerAccount.create({
     email: data.email,
     password: data.localPassword,
-    displayName: data.name || undefined,
   });
 
   // 行・状態の履歴(節目 statusChanged)・節目 created・監査を 1 つの節目の TX で
@@ -98,6 +98,7 @@ export async function createGeneralUser(data: CreateGeneralUserInput): Promise<U
         tx,
       });
       await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
+      await providerAccount.settle(account, created.id, tx);
 
       await auditLogger.record({
         targetType: "user",

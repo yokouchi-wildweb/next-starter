@@ -3,7 +3,7 @@
 // 管理者が利用者のパスワードを設定する(プロバイダー非依存の「このユーザーのパスワードをこれにする」。POST /api/admin/user/[userId]/password・dev-admin)。
 // 保存先は users.provider_type で振り分ける(画面は保存先を知らない):
 //   - local : 自前の資格(口 auth の local の操作がハッシュにし、user の localCredentials が書く)+ ロックアウトの数のリセットを 1 つの TX で
-//   - email : 選んだ提供元(口 auth の updateAccount)
+//   - email : 選んだ提供元(資格の操作の 3 段 ./credentials: 意図 → 提供元 → 意図を閉じる。DB に書く値は無いので ③ は閉じるだけ)
 //   - その他: パスワードの概念が無いので 400(黙って成功しない)
 // 設定の後は全セッションを失効させる(invalidateSessionsForUser、reason password_change)。
 
@@ -13,7 +13,8 @@ import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
 
-import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
+import { rethrowIfNotConfigured } from "./authPort";
+import { credentialOps } from "./credentials";
 import { createCredentialStore } from "./credentialStore";
 import { invalidateSessionsForUser } from "./sessionInvalidation";
 
@@ -39,7 +40,12 @@ export async function setAccountPassword(userId: string, password: string): Prom
       break;
     case "email":
       try {
-        await getAuthOperations().updateAccount(user.providerUid, { password: normalized });
+        const intent = await credentialOps.setPassword({
+          userId,
+          account: { providerType: user.providerType, providerUid: user.providerUid },
+          password: normalized,
+        });
+        await credentialOps.settle(intent, { userId });
       } catch (error) {
         rethrowIfNotConfigured(error);
         throw new DomainError("パスワードの更新に失敗しました", { status: 500 });

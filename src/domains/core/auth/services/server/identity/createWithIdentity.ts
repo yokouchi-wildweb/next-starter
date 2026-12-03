@@ -5,7 +5,8 @@
 // - identity: { issuer, subject }(照合した身元。issuer = D4 の字面)。今の列の provider_type は auth が読み替える
 //   (./issuerReading.ts の providerTypeToCreate: Firebase の iss と local は 1 つに決まらないので断る。K3 で外す)
 // - account: { email, password }(提供元のアカウントを今作る)。口 auth(getAuthOperations)で作り、選んだ実装の provider_type の行にする。
-//   同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500(未設定はそのまま)。行の作成が失敗したら作ったアカウントを消す
+//   同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500(未設定はそのまま)。行の作成が失敗したら作ったアカウントを消す。
+//   資格の操作の 3 段(../credentials、D58 (1)): 意図 → 提供元 → 行の作成と同じ取引で意図を閉じる。表示名は提供元に写さない
 // 身元の枝で利用者を新しく作ったら、同じ TX で身元の節目 linked を走らせる(受け口 identityLifecycle、./lifecycle)。
 // account の枝・registerFromAuth・管理画面の作成は今の列では発行元の字面が手元に無いので走らせない(K3 で身元の書き込みが auth に寄る)。
 // 行を書くのは user の書き手(userService.createIdentityUser: 既存・本登録待ち・退会者の再登録・名前の規則・節目 created)。
@@ -18,6 +19,7 @@ import { userService } from "@/domains/core/user/services/server/userService";
 import type { DbTransaction } from "@/lib/crud/server";
 
 import type { IdentityKey } from "./findByIdentity";
+import { credentialOps } from "../credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import { providerTypeToCreate } from "./issuerReading";
 import { runIdentityLifecycle } from "./lifecycle";
@@ -68,15 +70,20 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
     });
   }
 
-  const account = await createProviderAccount(
-    { email: input.account.email, password: input.account.password, displayName: input.displayName || undefined },
+  // 資格の操作の 3 段(../credentials): ①② 提供元のアカウント → ③ 行の作成と同じ取引で意図を閉じる(表示名は提供元に写さない)
+  const { intentId, ...account } = await createProviderAccount(
+    { email: input.account.email, password: input.account.password },
     input.tx,
   );
   try {
-    return await userService.createIdentityUser({ ...common, ...account, email: input.account.email });
+    return await withUserLifecycleTransaction(input.tx, async (tx) => {
+      const result = await userService.createIdentityUser({ ...common, tx, ...account, email: input.account.email });
+      await credentialOps.settle({ intentId }, { userId: result.user.id, tx });
+      return result;
+    });
   } catch (error) {
     // 行が無いアカウントを提供元に残さない(消すのは失敗しても記録だけ。元の誤りを返す)
-    await removeProviderAccountQuietly(account, input.tx);
+    await removeProviderAccountQuietly({ ...account, intentId }, input.tx);
     throw error;
   }
 }

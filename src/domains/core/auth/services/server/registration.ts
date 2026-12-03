@@ -26,6 +26,7 @@ import { INVITE_CODE_REDEEM_SCOPE } from "@/domains/core/referral/constants/invi
 import { recordSignupAcquisition } from "@/domains/core/userAcquisition/services/server";
 import { messagingService } from "@/domains/core/messaging/services/server";
 import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
+import { credentialOps } from "./credentials";
 import { recordSignupMarketingConsent } from "./marketingConsent";
 import { runPostRegistrationMilestones } from "./postRegistrationMilestones";
 import { recordSignupFailure } from "./signupAudit";
@@ -166,7 +167,13 @@ export async function register(
     }
 
     try {
-      await auth.updateAccount(providerUid, { password });
+      // 資格の操作の 3 段(./credentials): 意図 → 提供元 → 閉じる(提供元のパスワードは DB に見比べる値が無いので、すぐ短い書き込みで閉じる)
+      const intent = await credentialOps.setPassword({
+        userId: existingUser.id,
+        account: { providerType, providerUid },
+        password,
+      });
+      await credentialOps.settle(intent, { userId: existingUser.id });
     } catch (error) {
       rethrowIfNotConfigured(error);
       console.error("Failed to update the provider password in register", error);

@@ -6,6 +6,10 @@
       "schedule": "10 * * * *"
     },
     {
+      "path": "/api/cron/auth-intent-reconcile",
+      "schedule": "*/15 * * * *"
+    },
+    {
       "path": "/api/cron/expiry-prune",
       "schedule": "50 18 * * *"
     },

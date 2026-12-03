@@ -45,7 +45,7 @@ export type {
 } from "./lifecycle";
 
 // 提供元のアカウントの受け口 userProviderAccount の型(./providerAccount.ts)
-export type { UserProviderAccountItem, UserProviderAccountRef } from "./providerAccount";
+export type { UserProviderAccountHandle, UserProviderAccountIntent, UserProviderAccountItem, UserProviderAccountRef } from "./providerAccount";
 
 // プロフィールフィールド関連の型（userProfile からの再エクスポート）
 export {

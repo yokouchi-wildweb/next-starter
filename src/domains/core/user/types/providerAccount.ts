@@ -3,6 +3,8 @@
 // user の作成の道(管理画面の一般利用者・デモの一般利用者・ソフトデリートからの復元)は提供元を直に呼ばず、この項目に頼む
 // (依存の向き auth → user を保つ: user は auth を読まない。D3・D15)
 
+import type { DbTransaction } from "@/lib/crud/server";
+
 import type { UserProviderType } from "./index";
 
 /** 作った提供元のアカウント = 行の provider_type・provider_uid(今の users の列。K3 で身元の表へ) */
@@ -11,17 +13,37 @@ export type UserProviderAccountRef = {
   providerUid: string;
 };
 
+/**
+ * 資格の操作の意図の手がかり(auth の資格の操作の 3 段、D58 (1))。呼び手は本体の取引で settle に渡して閉じる。
+ * null = 意図を積んでいない(自前 local の実装・提供元を呼ばなかった)
+ */
+export type UserProviderAccountIntent = { intentId: string | null };
+
+/** 作ったアカウント + 意図 */
+export type UserProviderAccountHandle = UserProviderAccountRef & UserProviderAccountIntent;
+
+/**
+ * 受け口の項目。提供元へ資格を書く操作は 3 段: ①② = 項目の create / setPassword / setLoginEmail / setLoginPhone(取引の外で呼ぶ)、
+ * ③ = 呼び手が本体の取引で DB を書き、settle(intent, userId, tx) で意図を閉じる。行の作成が失敗したら remove(作ったアカウントを消す)。
+ * 提供元に写すのは資格だけ(メール・パスワード・ログインの電話。表示名は写さない、D58 (3))
+ */
 export type UserProviderAccountItem = {
   /**
    * メールとパスワードの提供元のアカウントを作る。同じメールのアカウントが在れば DomainError 409
    * 「同じメールアドレスのユーザーが既に存在します」、ほかの提供元の誤りは投げる(500)
    */
-  create(input: { email: string; password: string; displayName?: string }): Promise<UserProviderAccountRef>;
-  /** 作ったアカウントを消す(行の作成が失敗した時の後始末。在らなくても成功する) */
-  remove(account: UserProviderAccountRef): Promise<void>;
+  create(input: { email: string; password: string }): Promise<UserProviderAccountHandle>;
+  /** 作ったアカウントを消して意図を閉じる(行の作成が失敗した時の後始末。在らなくても成功する) */
+  remove(account: UserProviderAccountHandle): Promise<void>;
   /**
-   * 復元の時のパスワードと表示名を提供元に書く。自前(local)の行は何もしない(ハッシュは user が行に書く)。
+   * 復元の時のパスワードを提供元に書く。自前(local)の行は何もしない(intentId null。ハッシュは user が行に書く)。
    * 失敗は DomainError 500
    */
-  setPassword(account: UserProviderAccountRef & { password: string; displayName?: string }): Promise<void>;
+  setPassword(account: UserProviderAccountRef & { userId: string; password: string }): Promise<UserProviderAccountIntent>;
+  /** ログインの名前のメールを提供元に書く(「この値にする」)。提供元がアカウントを持たない行は何もしない。ぶつかりは 409、ほか 500 */
+  setLoginEmail(input: UserProviderAccountRef & { userId: string; email: string }): Promise<UserProviderAccountIntent>;
+  /** ログインの電話を提供元に書く(null = 外す)。提供元がアカウントを持たない行は何もしない。ぶつかりは 409、ほか 500 */
+  setLoginPhone(input: UserProviderAccountRef & { userId: string; phoneNumber: string | null }): Promise<UserProviderAccountIntent>;
+  /** ③ 本体の取引(tx)で意図を閉じる(intentId null は何もしない) */
+  settle(intent: UserProviderAccountIntent, userId: string, tx: DbTransaction): Promise<void>;
 };

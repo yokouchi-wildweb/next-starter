@@ -38,7 +38,8 @@ users の行を書くのは `services/server` だけ(状態の履歴と節目 us
 - 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withUserLifecycleTransaction`。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
 - セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`(banned / security_locked への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
 - 提供元のアカウント(メール・電話番号の同期、物理削除の時の削除)は user が呼ばない: auth の userLifecycle の項目 `providerAccount` が節目の TX の中で行う。行は `findProviderAccount(userId, tx?)`(提供元の欄だけ、TX の中の書いたばかりの値、論理削除済みも)で読む
-- 提供元のアカウントを作る・消す・パスワードを書くのも user は提供元(Firebase など)を直に呼ばない: 管理画面の一般利用者の作成(`createGeneralUser`)・デモの一般利用者の作成(`createDemoUser`)・ソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`、口 auth を通す)に頼む。同じメールは 409・ほかの提供元の誤りは 500・復元のパスワードの書き込みの失敗は 500(今までと同じ)。行の作成が失敗したら作ったアカウントを消す。項目が無い構成では一般利用者をパスワードで作れない(500)
+- 提供元のアカウントを作る・消す・パスワードを書くのも user は提供元(Firebase など)を直に呼ばない: 管理画面の一般利用者の作成(`createGeneralUser`)・デモの一般利用者の作成(`createDemoUser`)・ソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`、auth の資格の操作を通す)に頼む。同じメールは 409・ほかの提供元の誤りは 500・復元のパスワードの書き込みの失敗は 500(今までと同じ)。行の作成が失敗したら作ったアカウントを消す(`remove`)。項目が無い構成では一般利用者をパスワードで作れない(500)
+  - 資格の操作の 3 段: 項目の `create` / `setPassword` / `setLoginEmail` / `setLoginPhone` は取引の外で呼び(意図 → 提供元)、書き手は自分の節目の TX の中で `settle(intent, userId, tx)` を呼んで意図を閉じる。提供元に写すのは資格だけ(表示名は渡さない)。詳細: src/domains/core/auth/API.md「資格の操作」
 - 身元つきの利用者(新しいログインの方法)は auth の `createWithIdentity` が作る(user の書き手 `createIdentityUser` を auth だけが呼ぶ)。身元を持たない利用者(デモ・シミュレーター・管理の側の記録)は user の公開の `createIdentitylessUser`(API.md)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
 - `update` / `updateSelf` は status を書かない: status を渡すと 400(黙って捨てない)
 
@@ -404,7 +405,7 @@ const SORT_OPTIONS = [...DEFAULT_USER_LIST_SORT_OPTIONS, { label: "保有コイ�
 ## Extension
 
 - マイページのアカウントの項目・マイページのメニュー・利用者の節目(拡張点 userLifecycle)・登録の完了のメール: `Extension.md`(この README の Extension を分けた文書)
-- 提供元のアカウント(拡張点 userProviderAccount、0〜1 個、上流は auth): 項目の型 `UserProviderAccountItem`(`types/providerAccount.ts`: `create` / `remove` / `setPassword`)。読み手 `services/server/creation/console/providerAccount.ts`(Overview「他のドメインから users を書く」)
+- 提供元のアカウント(拡張点 userProviderAccount、0〜1 個、上流は auth): 項目の型 `UserProviderAccountItem`(`types/providerAccount.ts`: `create` / `remove` / `setPassword` / `setLoginEmail` / `setLoginPhone` / `settle`、意図の手がかり `UserProviderAccountIntent`)。読み手 `services/server/creation/console/providerAccount.ts`(Overview「他のドメインから users を書く」)
 - 管理のユーザー管理モーダルのタブ: `Extension.md`「管理のユーザー管理モーダルのタブ(拡張点 userAdminManageTabs)」
 - 表示名の予約名: `Extension.md`「表示名の予約名プロバイダ(拡張点 userReservedNames)」
 - 管理一覧の一括操作: 受け口 `adminBulkActions/`(Usage「一括更新」)

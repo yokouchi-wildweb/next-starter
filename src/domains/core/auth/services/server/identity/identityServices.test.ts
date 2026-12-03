@@ -44,6 +44,25 @@ mock.module("@/domains/core/user/services/server/userService", {
   },
 });
 
+// 資格の操作の意図の表は偽物(積む・id を足す・閉じるを calls に残す)
+let intentSeq = 0;
+mock.module("@/domains/core/auth/services/server/credentials/intentStore", {
+  namedExports: {
+    describeIntentError: (error: unknown) => String(error),
+    intentStore: {
+      open: async (input: { operation: string }) => {
+        intentSeq += 1;
+        calls.push(`intent:open:${input.operation}`);
+        return `i${intentSeq}`;
+      },
+      recordAccount: async (id: string, accountId: string) => void calls.push(`intent:account:${id}:${accountId}`),
+      close: async (id: string, status: string, options: { userId?: string | null; tx?: { label?: string } } = {}) =>
+        void calls.push(`intent:${status}:${id}${options.userId ? `:${options.userId}` : ""}${options.tx ? `:${options.tx.label ?? "tx"}` : ""}`),
+      listStale: async () => [],
+    },
+  },
+});
+
 // 節目の TX は偽物(呼び手の tx をそのまま渡す)。身元の節目の一覧は linked を記録する項目 1 つ
 mock.module("@/domains/core/user/services/server/lifecycle", {
   namedExports: {
@@ -110,6 +129,7 @@ beforeEach(() => {
   state.lastSearch = null;
   state.lastCreate = null;
   state.isNewUser = true;
+  intentSeq = 0;
   mock.method(console, "error", () => {});
 });
 
@@ -163,9 +183,15 @@ test("createWithIdentity identity: 読み替えた provider_type で user の書
   assert.deepEqual(calls, ["createIdentityUser:line:U1"]);
 });
 
-test("createWithIdentity account: 口でアカウントを作り、選んだ実装の provider_type と email の行", async () => {
+test("createWithIdentity account: 意図 → 口でアカウントを作り → 行と同じ TX で意図を閉じる(選んだ実装の provider_type と email の行)", async () => {
   await m.createWithIdentity({ account: { email: "a@example.com", password: "pw-123456" }, displayName: "A", role: "user" });
-  assert.deepEqual(calls, ["createAccount:a@example.com", "createIdentityUser:email:acc-1"]);
+  assert.deepEqual(calls, [
+    "intent:open:create_account",
+    "createAccount:a@example.com",
+    "intent:account:i1:acc-1",
+    "createIdentityUser:email:acc-1",
+    "intent:done:i1:new:lifecycle-tx",
+  ]);
   assert.equal(state.lastCreate?.email, "a@example.com");
   assert.equal(state.lastCreate?.role, "user");
 });
@@ -179,18 +205,48 @@ test("createWithIdentity account: 同じメールは 409、ほかの提供元の
   calls.length = 0;
   state.insertError = new Error("insert failed");
   await assert.rejects(m.createWithIdentity({ account: { email: "a@example.com", password: "pw" }, displayName: null }), /insert failed/);
-  assert.deepEqual(calls, ["createAccount:a@example.com", "createIdentityUser:email:acc-1", "deleteAccount:acc-1"]);
+  assert.deepEqual(calls, [
+    "intent:open:create_account",
+    "createAccount:a@example.com",
+    "intent:account:i3:acc-1",
+    "createIdentityUser:email:acc-1",
+    "deleteAccount:acc-1",
+    "intent:compensated:i3",
+  ]);
 });
 
-test("userProviderAccount の auth の項目: 作る・消す・復元のパスワード(local は何もしない、失敗は 500)", async () => {
+test("userProviderAccount の auth の項目: 作る・消す・復元のパスワード・settle(local は何もしない、失敗は 500)", async () => {
   const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
-  assert.deepEqual(await item.create({ email: "a@example.com", password: "pw" }), { providerType: "email", providerUid: "acc-1" });
-  await item.remove({ providerType: "email", providerUid: "acc-1" });
-  await item.setPassword({ providerType: "local", providerUid: "l-1", password: "pw" });
-  await item.setPassword({ providerType: "email", providerUid: "acc-1", password: "pw2" });
-  assert.deepEqual(calls, ["createAccount:a@example.com", "deleteAccount:acc-1", "updateAccount:acc-1:pw2"]);
+  const account = await item.create({ email: "a@example.com", password: "pw" });
+  assert.deepEqual(account, { providerType: "email", providerUid: "acc-1", intentId: "i1" });
+  await item.remove(account);
+  assert.deepEqual(await item.setPassword({ providerType: "local", providerUid: "l-1", userId: "u1", password: "pw" }), { intentId: null });
+  const intent = await item.setPassword({ providerType: "email", providerUid: "acc-1", userId: "u1", password: "pw2" });
+  await item.settle(intent, "u1", { label: "main-tx" } as never);
+  await item.settle({ intentId: null }, "u1", { label: "main-tx" } as never);
+  assert.deepEqual(calls, [
+    "intent:open:create_account",
+    "createAccount:a@example.com",
+    "intent:account:i1:acc-1",
+    "deleteAccount:acc-1",
+    "intent:compensated:i1",
+    "intent:open:set_password",
+    "updateAccount:acc-1:pw2",
+    "intent:done:i2:u1:main-tx",
+  ]);
+  calls.length = 0;
   state.createError = "exists";
   await assert.rejects(item.create({ email: "a@example.com", password: "pw" }), isStatus(409));
   state.createError = new Error("down");
-  await assert.rejects(item.setPassword({ providerType: "email", providerUid: "acc-1", password: "pw" }), isStatus(500));
+  await assert.rejects(item.setPassword({ providerType: "email", providerUid: "acc-1", userId: "u1", password: "pw" }), isStatus(500));
+  // 提供元に断られた意図は failed で閉じる
+  assert.deepEqual(calls, ["intent:open:create_account", "createAccount:a@example.com", "intent:failed:i3", "intent:open:set_password", "updateAccount:acc-1:pw", "intent:failed:i4"]);
+});
+
+test("userProviderAccount の auth の項目: ログインの名前(メールはメールとパスワードの行だけ、提供元が持たない行は何もしない)", async () => {
+  const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
+  assert.deepEqual(await item.setLoginEmail({ providerType: "google.com", providerUid: "g-1", userId: "u1", email: "b@example.com" }), { intentId: null });
+  assert.deepEqual(await item.setLoginPhone({ providerType: "local", providerUid: "l-1", userId: "u1", phoneNumber: null }), { intentId: null });
+  assert.deepEqual(await item.setLoginEmail({ providerType: "email", providerUid: "acc-1", userId: "u1", email: "b@example.com" }), { intentId: "i1" });
+  assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:undefined"]);
 });
