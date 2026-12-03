@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createApiRoute } from "@/wiring/apiRoute";
 import { createDemoUser } from "@/domains/core/user/services/server/creation/console";
 import { USER_ROLES } from "@/domains/core/user/constants";
+import { passwordRuleSchema } from "@/lib/passwordHash/rule";
 
 const CreateDemoUserPayloadSchema = z.object({
   name: z.string(),
@@ -15,7 +16,8 @@ const CreateDemoUserPayloadSchema = z.object({
     .min(1, { message: "メールアドレスを入力してください" })
     .email({ message: "メールアドレスの形式が不正です" }),
   role: z.enum(USER_ROLES),
-  localPassword: z.string().min(8, { message: "パスワードは8文字以上で入力してください" }),
+  // パスワードの決まりは lib passwordHash の 1 か所(値は削らない)
+  localPassword: passwordRuleSchema,
   profileData: z.record(z.unknown()).optional(),
 });
 

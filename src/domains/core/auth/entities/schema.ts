@@ -2,17 +2,13 @@
 
 import { USER_PROVIDER_TYPES } from "@/domains/core/user/constants";
 import { UserNameSchema } from "@/domains/core/user/entities/userName";
+import { passwordRuleSchema } from "@/lib/passwordHash/rule";
 import { z } from "zod";
 
 const IdTokenSchema = z
   .string({ required_error: "認証トークンが不足しています" })
   .trim()
   .min(1, { message: "認証トークンが不足しています" });
-
-const PasswordSchema = z
-  .string()
-  .min(8, { message: "パスワードは8文字以上で入力してください" })
-  .max(128, { message: "パスワードは128文字以内で入力してください" });
 
 const ProviderUidSchema = z
   .string({ required_error: "プロバイダー UID が不足しています" })
@@ -43,7 +39,7 @@ export const RegistrationSchema = z.object({
   email: EmailSchema,
   name: UserNameSchema,
   idToken: IdTokenSchema,
-  password: PasswordSchema.optional(),
+  password: passwordRuleSchema.optional(),
   /** ロール（指定がない場合は authConfig の defaultRole を使用） */
   role: z.string().optional(),
   /** ロール別プロフィールデータ（hasProfile: true のロールの場合） */
@@ -64,7 +60,7 @@ export const RegistrationSchema = z.object({
  */
 export const SignupSubmitSchema = z.object({
   name: UserNameSchema,
-  password: PasswordSchema.optional(),
+  password: passwordRuleSchema.optional(),
   agreeToTerms: z.literal(true, { errorMap: () => ({ message: "利用規約とプライバシーポリシーへの同意が必要です" }) }),
   consents: z.record(z.unknown()).optional(),
   /** ロール(指定がない場合は authConfig の defaultRole を使用) */
@@ -82,5 +78,5 @@ export type SignupSubmitInput = z.infer<typeof SignupSubmitSchema>;
  */
 export const PasswordResetSchema = z.object({
   token: z.string().min(1, { message: "リンクが不正です" }).max(512, { message: "リンクが不正です" }),
-  password: PasswordSchema,
+  password: passwordRuleSchema,
 });

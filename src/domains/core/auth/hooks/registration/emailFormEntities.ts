@@ -5,6 +5,7 @@ import { z } from "zod";
 import { authConfig } from "@/domains/auth/config";
 import { RegistrationSchema } from "@/domains/core/auth/entities";
 import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
+import { passwordRuleSchema } from "@/lib/passwordHash/rule";
 import { createProfileDataValidator } from "@/domains/core/userProfile/utils";
 import { REGISTRATION_PROFILES } from "./registrationProfiles";
 
@@ -25,9 +26,8 @@ const nameSchema = z
   .min(1, { message: "表示名を入力してください" })
   .pipe(RegistrationSchema.shape.name);
 
-const passwordSchema = z
-  .string({ required_error: "パスワードは8文字以上で入力してください" })
-  .pipe(RegistrationSchema.shape.password.unwrap());
+// パスワードの決まりは lib passwordHash の 1 か所(登録・再設定・管理者の設定と同じ、値は削らない)
+const passwordSchema = passwordRuleSchema;
 
 const agreeToTermsSchema = z.boolean().refine((val) => val === true, {
   message: "利用規約への同意が必要です",

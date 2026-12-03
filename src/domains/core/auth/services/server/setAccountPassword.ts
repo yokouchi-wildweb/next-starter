@@ -6,6 +6,7 @@
 //     users.local_password(D29)に書く)+ ロックアウトの数のリセット(資格と users の列の両方)を 1 つの TX で
 //   - 選んだ実装のメールとパスワードのアカウント: 資格の操作の 3 段 ./credentials(意図 → 提供元 → 意図を閉じる。DB に書く値は無いので ③ は閉じるだけ)
 //   - その他: パスワードの概念が無いので 400(黙って成功しない)
+// パスワードは決まり(lib passwordHash の passwordRuleSchema、登録・再設定と同じ)で検査し、削らずに保存する(前は trim していた)。
 // 設定の後は全セッションを失効させる(invalidateSessionsForUser、reason password_change)。
 
 import { userService } from "@/domains/core/user/services/server/userService";
@@ -13,6 +14,7 @@ import { createLocalAuthOperations } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
+import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHash/rule";
 
 import { rethrowIfNotConfigured } from "./authPort";
 import { clearPasswordLockStateOfUser } from "./connections/store";
@@ -23,10 +25,12 @@ import { localCredentialOf } from "./identity/identityReads";
 import { invalidateSessionsForUser } from "./sessionInvalidation";
 
 export async function setAccountPassword(userId: string, password: string): Promise<void> {
-  const normalized = typeof password === "string" ? password.trim() : "";
-  if (normalized.length === 0) {
-    throw new DomainError("パスワードを入力してください", { status: 400 });
+  // 値は削らずに決まり(lib passwordHash の passwordRuleSchema)で検査する: 登録・再設定・ログインと同じバイト列を保存する
+  const checked = passwordRuleSchema.safeParse(password);
+  if (!checked.success) {
+    throw new DomainError(checked.error.errors[0]?.message ?? PASSWORD_REQUIRED_MESSAGE, { status: 400 });
   }
+  const normalized = checked.data;
 
   const user = await userService.get(userId);
   if (!user) {
