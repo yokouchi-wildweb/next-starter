@@ -326,6 +326,7 @@ server-only の API は `@/domains/pairedDevice/services/server`（サービス�
 
 - `paired_devices`: label / kind / scope(JSONB) / token_hash（SHA-256、サービス境界から出さない）/ token_expires_at /
   paired_at / last_seen_at・last_seen_ip（`lastSeenThrottleSeconds` で間引いて更新）/ revoked_at
+  - 最終の利用と期限の延長は失ってよい書き込み（`@/lib/drizzle` の `runLossyWrite("pairedDevice.touch", …)`）: メンテナンスの厳しい段の凍結では書かず、認証は元の期限のまま通す
 - `device_pairings`: flow / status / code_hash / pending_token_hash / expires_at。期限切れから 24 時間で
   増設点 expiryRules の項目 `plugs/expiryRules/pairedDevicePairingsPrune.ts`（cron `expiry-prune`）が削除する
 - 照合用のランダムトークン・短いコードの生成は `@/lib/crypto`（secretToken.ts）

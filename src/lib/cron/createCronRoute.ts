@@ -132,15 +132,16 @@ export function createCronRoute<T extends Record<string, unknown> = Record<strin
       return NextResponse.json({ ok: true, skipped: true, reason: "maintenance" });
     }
 
+    /** 厳しい段は凍結の中・凍結の許しの中で走らせる(失敗の記録も同じ範囲: 送り先の DB の書き込みは runLossyWrite の通り) */
+    const inScope = <R>(fn: () => Promise<R>): Promise<R> =>
+      level === "strict" ? runWithWriteFreeze({ strict: true }, () => allowFrozenWrites("always-route", fn)) : fn();
     const startedAt = Date.now();
     // 監査の文脈は入口が敷く(D211): 予定の cron はここ、pnpm task は runner、リクエストは routeFactory。
     // ドメインの関数は runAsSystem を呼ばない(入れ子でも安全だが、包む所を 1 つにする)
     const requestId = crypto.randomUUID();
     try {
       // 共有の読みのキャッシュタグ(cacheTags)の範囲も入口が敷く: タスクの書き込みが積んだキャッシュタグを終わりにまとめて消す
-      const run = () => runAsSystem(() => runWithCacheTags(() => options.handler()), { requestId });
-      const result =
-        level === "strict" ? await runWithWriteFreeze({ strict: true }, () => allowFrozenWrites("always-route", run)) : await run();
+      const result = await inScope(() => runAsSystem(() => runWithCacheTags(() => options.handler()), { requestId }));
       const durationMs = Date.now() - startedAt;
       console.log(
         JSON.stringify({ level: "info", scope: "cron", task: options.name, ok: true, requestId, durationMs, ...result }),
@@ -157,14 +158,16 @@ export function createCronRoute<T extends Record<string, unknown> = Record<strin
       }
       const message = error instanceof Error ? error.message : String(error);
       if (deps.onServerError) {
-        await deps.onServerError(error, {
-          path: new URL(req.url).pathname,
-          method: req.method,
-          headers: Object.fromEntries(req.headers),
-          requestId,
-          name: options.name,
-          durationMs,
-        });
+        await inScope(() =>
+          deps.onServerError!(error, {
+            path: new URL(req.url).pathname,
+            method: req.method,
+            headers: Object.fromEntries(req.headers),
+            requestId,
+            name: options.name,
+            durationMs,
+          }),
+        );
       } else {
         console.error(
           JSON.stringify({ level: "error", scope: "cron", task: options.name, ok: false, requestId, durationMs, error: message }),

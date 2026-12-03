@@ -2,7 +2,7 @@
 
 import { and, count, desc, eq, inArray, not, sql } from "drizzle-orm";
 
-import { db } from "@/lib/drizzle";
+import { db, runLossyWrite } from "@/lib/drizzle";
 
 import { MessageDispatchTable } from "../../../entities/drizzle";
 import { MessageInboxItemTable, MessageInboxReadStateTable, MessageInboxReadTable } from "../../../entities/drizzle";
@@ -83,34 +83,39 @@ export const drizzleInboxStore: InboxStore = {
     return row ? { ...row, read: Boolean(row.read) } : null;
   },
 
+  // 既読は失ってよい書き込み(@/lib/drizzle の runLossyWrite): メンテナンスの厳しい段の凍結では書かない
   async addRead(userId, itemId) {
-    await db
-      .insert(MessageInboxReadTable)
-      .values({ item_id: itemId, user_id: userId })
-      .onConflictDoNothing({ target: [MessageInboxReadTable.item_id, MessageInboxReadTable.user_id] });
+    await runLossyWrite("messaging.inboxRead", async () =>
+      db
+        .insert(MessageInboxReadTable)
+        .values({ item_id: itemId, user_id: userId })
+        .onConflictDoNothing({ target: [MessageInboxReadTable.item_id, MessageInboxReadTable.user_id] }),
+    );
   },
 
   async markAllRead(userId) {
-    await db.transaction(async (tx) => {
-      await tx
-        .insert(MessageInboxReadStateTable)
-        .values({ user_id: userId, read_watermark_at: sql`now()`, updatedAt: sql`now()` })
-        .onConflictDoUpdate({
-          target: MessageInboxReadStateTable.user_id,
-          set: { read_watermark_at: sql`now()`, updatedAt: sql`now()` },
-        });
-      // watermark が覆う個別の既読の行を掃く(見える行は公開の時刻 ≤ 今なので、消しても既読のまま)
-      await tx
-        .delete(MessageInboxReadTable)
-        .where(
-          and(
-            eq(MessageInboxReadTable.user_id, userId),
-            inArray(
-              MessageInboxReadTable.item_id,
-              tx.select({ id: I.id }).from(I).where(sql`${I.published_at} <= now()`),
+    await runLossyWrite("messaging.inboxRead", async () =>
+      db.transaction(async (tx) => {
+        await tx
+          .insert(MessageInboxReadStateTable)
+          .values({ user_id: userId, read_watermark_at: sql`now()`, updatedAt: sql`now()` })
+          .onConflictDoUpdate({
+            target: MessageInboxReadStateTable.user_id,
+            set: { read_watermark_at: sql`now()`, updatedAt: sql`now()` },
+          });
+        // watermark が覆う個別の既読の行を掃く(見える行は公開の時刻 ≤ 今なので、消しても既読のまま)
+        await tx
+          .delete(MessageInboxReadTable)
+          .where(
+            and(
+              eq(MessageInboxReadTable.user_id, userId),
+              inArray(
+                MessageInboxReadTable.item_id,
+                tx.select({ id: I.id }).from(I).where(sql`${I.published_at} <= now()`),
+              ),
             ),
-          ),
-        );
-    });
+          );
+      }),
+    );
   },
 };

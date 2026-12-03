@@ -3,9 +3,10 @@
 // - 鍵 = { scope, identifier }。scope はカテゴリの名前か "<地区>.<名前>"(どちらでもなければ投げる)
 // - 規則 = カテゴリの名前(固定の窓・windowSeconds・limit = maxRequests)か { window: "fixed" | "sliding", windowSeconds, bucketSeconds?, limit }
 // - limit 回まで通す(カテゴリで数える checkRateLimit も同じ、D21)
+// - 数えは失ってよい書き込み(@/lib/drizzle の runLossyWrite): メンテナンスの厳しい段の凍結では数えず、peek の答え(既に上限なら拒否)を返す
 // 依存は createRateLimit に渡す(単体テストは偽物の表)。本物の束は ./index.ts
 
-import type { TransactionClient } from "@/lib/drizzle";
+import { runLossyWrite, type TransactionClient } from "@/lib/drizzle";
 
 import type { RateLimitResult } from "../../constants";
 import type { RateLimitRule } from "../../config";
@@ -72,14 +73,15 @@ export function createRateLimit(deps: RateLimitDeps) {
     count: counted.count,
   });
 
-  /** 数えて足す。足すと limit を超えるなら拒否して足さない */
+  /** 数えて足す。足すと limit を超えるなら拒否して足さない。凍結の中は数えずに peek と同じ答え */
   async function consumeRateLimit<C extends string>(input: ConsumeRateLimitInput<C>): Promise<RateLimitResult> {
     const { rule, weight, key } = resolve(input);
     const base = { key, windowSeconds: rule.windowSeconds, limit: rule.limit, weight, now: now(), tx: input.tx };
     const counted =
-      rule.window === "fixed"
-        ? await deps.store.consumeFixed(base)
-        : await deps.store.consumeSliding({ ...base, bucketSeconds: rule.bucketSeconds });
+      (await runLossyWrite("rateLimit.consume", () =>
+        rule.window === "fixed" ? deps.store.consumeFixed(base) : deps.store.consumeSliding({ ...base, bucketSeconds: rule.bucketSeconds }),
+      )) ??
+      (rule.window === "fixed" ? await deps.store.peekFixed(base) : await deps.store.peekSliding({ ...base, bucketSeconds: rule.bucketSeconds }));
     return toResult(rule.limit, counted);
   }
 

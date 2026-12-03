@@ -17,8 +17,9 @@ type Params = { name: string };
 export const GET = createApiRoute<Params, unknown, "public">(
   {
     operation: "GET /api/auth/methods/[name]/callback",
-    // ログインはメンテナンス中も通す（管理者・debugger がログインしてメンテナンスを解けるように）
-    maintenance: "pass",
+    // GET で書く(身元・セッション)。通常のメンテナンス中も通す（管理者・debugger がログインしてメンテナンスを解けるように）。
+    // 厳しい段ではメンテナンスの画面へ（src/lib/routeFactory/README.md「メンテナンス中の書き込みの停止」）
+    maintenance: { write: "pass", display: "page" },
     operationType: "write",
     access: "public",
     skipForDemo: false,

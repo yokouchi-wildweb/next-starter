@@ -32,6 +32,8 @@ function errorRedirect(redirectAfter: string, origin: string, errorMessage: stri
 export const GET = createApiRoute(
   {
     operation: "GET /api/auth/x/callback",
+    // GET で書く(アカウントの連携)。通常のメンテナンスは今の通り通し、厳しい段ではメンテナンスの画面へ
+    maintenance: { write: "pass", display: "page" },
     operationType: "write",
     access: "public",
     skipForDemo: true,

@@ -144,6 +144,7 @@ const result = await checkRateLimit("signupEmail", "192.168.1.1");
 
 - API の Factory への差し方: 点 `routeFactoryRateLimit`(`src/lib/routeFactory/extensionPoints.ts`、ちょうど 1 つ)の上流の項目 `plugs/routeFactoryRateLimit/ipRate.ts`(1 行スイッチ、既定 `ipRate.default.ts`。fork は差替点 `rateLimitRouteFactoryRateLimit` で `ipRate.replace.ts` に替える)
 - 数え方(`services/server/store.ts`): 固定の窓は 1 文の `INSERT … ON CONFLICT (id) DO UPDATE … WHERE (窓が過ぎた OR count + weight ≤ limit) RETURNING`(行が返らない = 拒否)。滑る窓は 1 つの取引で `pg_advisory_xact_lock(hashtextextended(key, 0))` を取り、窓の内の bucket の和を数えてから今の bucket に足す
+- メンテナンスの厳しい段の凍結: 数えは失ってよい書き込み(`@/lib/drizzle` の `runLossyWrite("rateLimit.consume", …)`)。凍結の中では数えず `peekRateLimit` と同じ答え(既に上限なら拒否、足さない)を返す。凍結の許しの中(`"always"` のルート等)は今の通り数える
 - 判定の形と入力の確かめは `services/server/consume.ts` の `createRateLimit`(表を渡す。本物の束は `services/server/rateLimit.ts`)
 - カテゴリの型の渡し方: `RateLimitCategory` は項目の型に残り、`src/wiring/apiRoute.ts` が生成された一覧の型から取り出して `lib/routeFactory` に型引数で渡す(lib も wiring も domains の型を読まない)
 
