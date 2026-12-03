@@ -8,8 +8,6 @@ import {
   AuthCredentialRejectedError,
 } from "../errors";
 import type {
-  ActionCodeInfo,
-  ActionCodeOperation,
   AuthClientOperations,
   AuthClientSession,
   AuthClientSignIn,
@@ -38,9 +36,6 @@ export type FirebaseClientSdk = {
   signInWithCustomToken(token: string): Promise<{ user: FirebaseClientUser }>;
   signOut(): Promise<void>;
   onAuthStateChanged(listener: (user: FirebaseClientUser | null) => void): () => void;
-  checkActionCode(code: string): Promise<{ operation: string; data: { email?: string | null; previousEmail?: string | null } }>;
-  applyActionCode(code: string): Promise<void>;
-  updatePassword(user: FirebaseClientUser, newPassword: string): Promise<void>;
   /** onExpired = 人の確認の有効期限切れ(reCAPTCHA の expired-callback) */
   createVerifier(container: string | HTMLElement, onExpired?: () => void): FirebaseClientVerifier;
   /** add: まだ無い電話番号を結ぶ確認を始める(confirm で結ぶ) */
@@ -110,13 +105,6 @@ async function toSignIn(user: FirebaseClientUser): Promise<AuthClientSignIn> {
   return { session: toSession(user), idToken: await user.getIdToken(), app: null };
 }
 
-const OPERATIONS: Record<string, ActionCodeOperation> = {
-  PASSWORD_RESET: "passwordReset",
-  VERIFY_AND_CHANGE_EMAIL: "changeEmail",
-  EMAIL_SIGNIN: "signIn",
-  VERIFY_EMAIL: "verifyEmail",
-};
-
 /** 今のログインが要る操作: 無ければ資格が無いとして拒む */
 function requireUser(sdk: FirebaseClientSdk): FirebaseClientUser {
   const user = sdk.currentUser();
@@ -165,26 +153,6 @@ export function createFirebaseAuthClientOperations(loadSdk: () => Promise<Fireba
           return user.getIdToken(true);
         }
         return user.getIdToken();
-      }),
-
-    checkActionCode: (code) =>
-      mapped(async (): Promise<ActionCodeInfo> => {
-        const info = await (await loadSdk()).checkActionCode(code);
-        return {
-          operation: OPERATIONS[info.operation] ?? "other",
-          email: info.data.email ?? null,
-          previousEmail: info.data.previousEmail ?? null,
-        };
-      }),
-
-    applyActionCode: (code) => mapped(async () => (await loadSdk()).applyActionCode(code)),
-
-    changePassword: (input) =>
-      mapped(async () => {
-        const sdk = await loadSdk();
-        // 今のパスワードでログインし直して本人を確かめ、そのユーザーのパスワードを変える
-        const { user } = await sdk.signInWithEmailAndPassword(input.email, input.currentPassword);
-        await sdk.updatePassword(user, input.newPassword);
       }),
 
     linkPhoneNumber: (input) =>

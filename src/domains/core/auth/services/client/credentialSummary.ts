@@ -5,10 +5,10 @@
 
 import axios from "axios";
 
-import type { CredentialSummary } from "@/domains/core/auth/services/server/credentialSummary";
+import type { CredentialSummary, PasswordHolderKind } from "@/domains/core/auth/services/server/credentialSummary";
 import { normalizeHttpError } from "@/lib/errors";
 
-export type { CredentialSummary };
+export type { CredentialSummary, PasswordHolderKind };
 
 const ENDPOINT = "/api/me/credentials";
 

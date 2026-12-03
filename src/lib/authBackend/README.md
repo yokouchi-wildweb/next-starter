@@ -134,8 +134,6 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `signOut()`(ログインしていなくても成功)
   - `observeSession(listener)` → 聞くのをやめる関数(listener は今の状態ですぐ 1 回)
   - `getIdToken({ refresh? })` → トークンか null(`refresh: true` = 読み直して新しく)
-  - `checkActionCode(code)` → `ActionCodeInfo` = `{ operation: "passwordReset" | "changeEmail" | "signIn" | "verifyEmail" | "other", email, previousEmail }`、`applyActionCode(code)`
-  - `changePassword({ email, currentPassword, newPassword })`(今のパスワードで確かめ直してから変える)
   - `linkPhoneNumber({ phoneNumber, mode: "add" | "replace", challengeContainer, onChallengeExpired? })` → `PhoneLinkChallenge` = `{ confirm(code) → AuthClientSignIn, clear() }`(人の確認(reCAPTCHA)は `challengeContainer` の要素か id に置く。その有効期限が切れると `onChallengeExpired` を呼ぶ。ログインしていなければ `AuthCredentialRejectedError`、番号のぶつかりは `AuthAccountExistsError("phoneNumber")`)
   - 電話の `AuthClientSignIn` は提供元でのログインなので `app` はいつも null
   - 不正・期限切れのコード・リンク・トークン・資格は `AuthCredentialRejectedError`
@@ -192,8 +190,8 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - local の照合は在らない・未設定・無効化を同じ拒否にする(どれかを外に漏らさない)
 - 画面の側の firebase の操作は `firebaseClient/operations.ts` の `createFirebaseAuthClientOperations(loadSdk)`。SDK の口 `FirebaseClientSdk`(auth を束ねた薄い関数)の本物は `firebaseClient/sdk.ts` だけがブラウザの SDK(`@/lib/firebase/client`)を読み、項目が遅い import で 1 度だけ読む。設定済みの判定は純粋な `isFirebaseClientConfigured`(`@/lib/firebase`)
   - `observeSession` は SDK を読んでから購読する。読む前にやめれば購読しない
-  - `changePassword` は今のパスワードでログインし直してからそのユーザーのパスワードを変える。`linkPhoneNumber` は読み直してトークンを新しくしてから、add = `linkWithPhoneNumber`、replace = `verifyPhoneNumber` → 今の phone を外す(無ければ飛ばす) → `linkWithCredential`
-  - 写す誤りの名前: 資格の拒否 = wrong-password・invalid-credential・user-not-found・user-disabled・invalid-custom-token・invalid / expired-action-code・invalid-verification-code ほか、電話番号のぶつかり = credential-already-in-use・provider-already-linked ほか(一覧は operations.ts)。ほかは素通し(電話の文言は呼び手が cause の名前から決める)
+  - `linkPhoneNumber` は読み直してトークンを新しくしてから、add = `linkWithPhoneNumber`、replace = `verifyPhoneNumber` → 今の phone を外す(無ければ飛ばす) → `linkWithCredential`
+  - 写す誤りの名前: 資格の拒否 = wrong-password・invalid-credential・user-not-found・user-disabled・invalid-custom-token・invalid-verification-code ほか、電話番号のぶつかり = credential-already-in-use・provider-already-linked ほか(一覧は operations.ts)。ほかは素通し(電話の文言は呼び手が cause の名前から決める)
 
 ## Verification
 

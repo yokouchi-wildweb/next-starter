@@ -13,7 +13,7 @@ export const { Screen: MyPageAccountEmailScreen, generateMetadata } = createScre
   load: loadMyPageAccountEmailScreen,
   render: ({ email }) => (
     <>
-      <UserPageTitle srOnly>メールアドレスを編集</UserPageTitle>
+      <UserPageTitle srOnly>{email ? "メールアドレスを変更" : "メールアドレスを登録"}</UserPageTitle>
       <EditEmail currentEmail={email} />
     </>
   ),

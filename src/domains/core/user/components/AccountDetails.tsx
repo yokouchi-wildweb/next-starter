@@ -1,5 +1,7 @@
 // src/domains/core/user/components/AccountDetails.tsx
 // セクションコンテナ(アカウント基本情報)。下流が複製したら部品の import は入口へ向ける(CLAUDE.md core_ui)
+// メールの項目: あれば変更、無ければ『メールを登録』(同じ画面)。パスワードの項目は資格の要約で分ける(providerType で分けない):
+// 持つ(selfPasswordChange)= 変更 / 持たずメールがある = 設定 / 持たずメールも無い = 先にメールを登録(メールの画面へ)
 
 import { Link } from "@/components/Navigation/Link";
 import { UserPenIcon, MailIcon, LockIcon, CheckCircleIcon, PhoneIcon, ChevronRightIcon } from "lucide-react";
@@ -22,7 +24,7 @@ import { AccountPageHeader } from "@/domains/core/user/components/common/Account
 
 export type AccountDetailsProps = {
   user: User;
-  /** 本人の資格の要約(auth の getCredentialSummary / useCredentialSummary)。パスワードの項目は selfPasswordChange で出す */
+  /** 本人の資格の要約(auth の getCredentialSummary / useCredentialSummary)。パスワードの項目は selfPasswordChange・hasPassword で出し分ける */
   credentialSummary: CredentialSummary;
 };
 
@@ -55,6 +57,13 @@ function AccountDetailItem({ href, icon: Icon, label, value }: AccountDetailItem
   );
 }
 
+/** パスワードの項目の行き先と文(持つ = 変更 / 持たずメールあり = 設定 / メールも無い = 先にメールを登録) */
+function passwordRow(user: User, summary: CredentialSummary): { href: string; value: string } {
+  if (summary.selfPasswordChange) return { href: "/mypage/account/password", value: "パスワードを変更" };
+  if (user.email) return { href: "/mypage/account/password", value: "パスワードを設定" };
+  return { href: "/mypage/account/email", value: "メールを登録すると設定できます" };
+}
+
 export function AccountDetails({ user, credentialSummary }: AccountDetailsProps) {
   return (
     <Section>
@@ -84,7 +93,7 @@ export function AccountDetails({ user, credentialSummary }: AccountDetailsProps)
                     <CheckCircleIcon className="h-3.5 w-3.5 text-success-text" />
                   </>
                 ) : (
-                  "未設定"
+                  "未設定(メールを登録)"
                 )
               }
             />
@@ -110,12 +119,12 @@ export function AccountDetails({ user, credentialSummary }: AccountDetailsProps)
               }
             />
           )}
-          {isAccountItemEditable("password") && credentialSummary.selfPasswordChange && (
+          {isAccountItemEditable("password") && (
             <AccountDetailItem
-              href="/mypage/account/password"
+              href={passwordRow(user, credentialSummary).href}
               icon={LockIcon}
               label="パスワード"
-              value="パスワードを変更"
+              value={passwordRow(user, credentialSummary).value}
             />
           )}
         </Grid>

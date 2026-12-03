@@ -134,7 +134,24 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 - `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
 - `POST /api/auth/links/email-change` `{ token }`(公開・門番なし、rateLimit `signupEmail`): 着地の画面 `/auth/continue?k=email_change` の『続ける』だけが送る。セッションは要らない(リンクが本人を運ぶ)、出し直さない → 200 `{ next, email }` / 400 `link_invalid` / 409 `email_taken`
-- やめた道: `POST /api/me/email/send-verification`・`POST /api/me/email/confirm`・`sendEmailChangeLink`・Firebase の同期 `confirmEmailChange`・`@/lib/firebase/client` の `applyEmailChange` / `getEmailChangeInfo`
+#### マイページの画面(`/mypage/account/email`・`/mypage/account/password`・`/auth/continue?k=email_change`)
+
+client サービス `services/client/account.ts`。部品 `EditEmail`(props `currentEmail`)・`EditPassword`(props `{ mode: "set" }` \| `{ mode: "change", holder, email }`、どちらも user の components)・`EmailChangeContinue`(props `token`、auth)は hook を呼んで描くだけ。
+
+| hook | 引数 | 戻り値 |
+| --- | --- | --- |
+| `useEmailChange({ destination? })` | `destination?`: 切り替えの後のサイト内のパス | `{ form, onSubmit, isSubmitting, sentTo, reset, rootErrorMessage }` |
+| `useEmailChangeLinkContinue(token)` | `token`: リンクの値(無ければ null) | `{ continueLink, isContinuing, outcome }` |
+| `useSetOwnPassword()` | なし | `{ form, onSubmit, isSubmitting, done, rootErrorMessage }` |
+| `useChangeOwnPassword({ holder, email })` | `holder`: `own` \| `provider`・`email`: 本人のメール | `{ form, onSubmit, isSubmitting, done, rootErrorMessage }` |
+
+- `useEmailChange`: form の項目 `email` → `POST /api/me/email/change`。メールの無い人の『メールを登録』も同じ。`email_unchanged`・`email_taken`・送り直しの早さ・宛先ごとの上限は `rootErrorMessage`
+- `useEmailChangeLinkContinue`: 『続ける』を押した時だけ `POST /api/auth/links/email-change`(D65)。`outcome` = `done`(`email`・`next`、セッションは触らない)\| `invalid` \| `taken` \| `error`
+- `useSetOwnPassword`: `password`・`passwordConfirmation` → `POST /api/me/password/set`。`password_exists`・`email_required`・`account_taken` は `rootErrorMessage`
+- `useChangeOwnPassword`: `currentPassword`・`newPassword`・`newPasswordConfirmation`。`own` = `currentPassword` を送る / `provider` = 口 authClient の `signInWithPassword` で今のパスワードからログインし直し `currentIdToken` を送る(local の実装で呼ぶとアプリのセッションを作るので own では呼ばない)。今のパスワードの誤りは項目 `currentPassword` の誤り。成功で `refreshSession` の後 `done`
+- `AccountDetails` のパスワードの項目: 持つ = 変更 / 持たずメールあり = 設定 / メールも無い = メールの画面へ(先に『メールを登録』)
+
+- やめた道: `POST /api/me/email/send-verification`・`POST /api/me/email/confirm`・`sendEmailChangeLink`・Firebase の同期 `confirmEmailChange`・`@/lib/firebase/client` の `applyEmailChange` / `getEmailChangeInfo` / `checkActionCodeValidity`・画面の `useEmailChangeVerification`・`/email/verify`・`useChangePassword`・口 authClient の `checkActionCode` / `applyActionCode` / `changePassword`
 - ぶつかりの最後の守りは 02-10 の `users.email` の一意(それまで同時に使い切ると重なりうる)
 
 ### 本人のパスワード・つないでいるアカウント・ログインしてつなぐ(auth.account、02-7)
@@ -160,14 +177,14 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 | 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
 |------|------|------|------|
-| `getCredentialSummary` | `@/domains/core/auth/services/server/credentialSummary` | `userId` → `{ hasPassword, methods: AuthMethod[], selfPasswordChange, loginIssuers: string[] }` \| null(loginIssuers = login の許可のある身元の発行元、管理画面の認証の方法の表示) | 居なければ null |
+| `getCredentialSummary` | `@/domains/core/auth/services/server/credentialSummary` | `userId` → `{ hasPassword, methods: AuthMethod[], selfPasswordChange, passwordHolder, loginIssuers: string[] }` \| null(loginIssuers = login の許可のある身元の発行元、管理画面の認証の方法の表示) | 居なければ null |
 | `GET /api/me/credentials` | `createMeRoute`（本人） | → 要約そのもの | 行が無ければ 404 |
 | `GET /api/admin/user/[userId]/credentials` | `createApiRoute`（`roleCategories: ["admin"]`） | → 要約そのもの | 居なければ 404 |
 
-- `hasPassword`: パスワードの資格を持つか(管理の認証のタブのパスワードの欄)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(マイページのパスワードの項目・変更の画面の入口)。`methods`: 使える方法(セッションのクレーム amr と同じ語)
+- `hasPassword`: パスワードの資格を持つか(管理の認証のタブのパスワードの欄)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(= パスワードを持つ。持たない人は『パスワードを設定』)。`passwordHolder`: 持ち方 `own`(自前の資格)\| `provider`(選んだ実装のアカウント)\| null(持たない)。順は `holderOfUser` と同じ(自前が先)、変更の画面が今のパスワードの確かめ方を選ぶ。`methods`: 使える方法(セッションのクレーム amr と同じ語)
 - 身元と資格の表から(`summarizeCredentials`、02-6): 自前の資格にハッシュ → `pwd` | 選んだ実装のパスワードを持つアカウント(`passwordAccountOf`)→ `pwd`・`link`、本人が変えられる | ほかの身元の login の許可 → `oauth` | デモ → `token`。重ねて並べる(`hasPassword` = 前の 2 つのどれか)
 - ハッシュは読むだけで返さない。client の読み手: 本人 = `useCredentialSummary()` → `{ summary, isLoading, error }`(`@/domains/core/auth/hooks/useCredentialSummary`、client の口 `fetchCredentialSummary`、SWR のキー `hooks/keys.ts`)、管理 = `useAdminCredentialSummary`
-- サーバーで描く画面は loader で `getCredentialSummary` を読んで渡す: `/mypage/account` の loader → `AccountDetails` の `credentialSummary`(パスワードの項目 = `selfPasswordChange`)、`/mypage/account/password` の loader(`selfPasswordChange` が偽かメール無しは `/mypage/account` へ)
+- サーバーで描く画面は loader で `getCredentialSummary` を読んで渡す: `/mypage/account` の loader → `AccountDetails` の `credentialSummary`(パスワードの項目 = `selfPasswordChange`)、`/mypage/account/password` の loader(メール無しは `/mypage/account` へ。持つ = mode change と `passwordHolder`、持たない = mode set)
 
 ### 管理者によるパスワード設定
 
@@ -266,16 +283,14 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 - `listLoginEntries(registry, { redirectTo? })`(`@/domains/core/auth/services/server/loginEntries`)→ `LoginEntry[]` = `{ name, label, href, inAppBrowserUsable }`(今使えるログインの組 = 提供元 × 用途 login だけ。旧 `kind` と Firebase の形は退役)。loader が `@/wiring/authBackend` の `connectionProviderRegistry` を渡す。並び・飛ばす名前・href は `README.md` Usage「ログインの入口」
 
-#### 画面の処理(`/email/verify`・`/logout`・`/signup/complete`)
+#### 画面の処理(`/logout`・`/signup/complete`)
 
 既定の `_screen` 部品はこの hook を呼んで描くだけ(部品は上流専用・約束なし、引数は足さない)。
 
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |
-| `useEmailChangeVerification({ oobCode? })` | `oobCode?: string \| null`（省略 = URL の `?oobCode=` を読む。`null` = コードなし） | `{ phase, newEmail, error, loginHref }` |
 | `useAutoLogout({ redirectTo })` | `redirectTo: string`（ログアウト後の遷移先。loader が内部パスに限定した値） | `{ isLoading, error, retry }` |
 | `useSignupComplete()` | なし | `{ isChecking, isValidTransition, destination }` |
 
-- `useEmailChangeVerification`: `phase` = `initial` / `checking_auth` / `require_login` / `processing` / `completed` / `error`。ログイン済みなら確認コードの情報を引き → Firebase で変更を適用 → サーバーの DB を同期して `completed`。`loginHref` = `/login?returnTo=<今のパス + oobCode>`(未ログインのときのログインのリンク)。`error` は表示用の文言
 - `useAutoLogout`: mount で 1 回だけ `useLogout` の logout を呼ぶ(StrictMode の 2 回目の effect でも 1 回)。成功で `redirectTo` へページの読み直し(D139)。失敗は `error`(`HttpError | null`)に入り、`retry()` で呼び直す(手動のボタンは `LogoutButton` でもよい)
 - `useSignupComplete`(ようこそ): 遷移の守り(`/signup/register` からのトークン付き遷移だけを通し、それ以外はエラー画面)と、正当な遷移でのサインアップ完了コンバージョン(mount あたり 1 回、env 未設定なら何もしない)。`destination` = URL の `?next=` をサイト内のパスに限った物(無ければ `signup.welcomeDestination`)。`isChecking` の間は読み込み中を描く

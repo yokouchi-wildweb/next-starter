@@ -29,11 +29,11 @@ before(async () => {
 const facts = { isDemo: false, localPassword: false, passwordAccount: false, otherLogin: false };
 
 test("事実からの要約", () => {
-  assert.deepEqual(m.summarizeCredentials({ ...facts, passwordAccount: true }), { hasPassword: true, methods: ["pwd", "link"], selfPasswordChange: true });
-  assert.deepEqual(m.summarizeCredentials({ ...facts, localPassword: true }), { hasPassword: true, methods: ["pwd"], selfPasswordChange: false });
-  assert.deepEqual(m.summarizeCredentials(facts), { hasPassword: false, methods: [], selfPasswordChange: false });
+  assert.deepEqual(m.summarizeCredentials({ ...facts, passwordAccount: true }), { hasPassword: true, methods: ["pwd", "link"], selfPasswordChange: true, passwordHolder: "provider" });
+  assert.deepEqual(m.summarizeCredentials({ ...facts, localPassword: true }), { hasPassword: true, methods: ["pwd"], selfPasswordChange: true, passwordHolder: "own" });
+  assert.deepEqual(m.summarizeCredentials(facts), { hasPassword: false, methods: [], selfPasswordChange: false, passwordHolder: null });
   assert.deepEqual(m.summarizeCredentials({ ...facts, isDemo: true }).methods, ["token"]);
-  assert.deepEqual(m.summarizeCredentials({ ...facts, otherLogin: true }), { hasPassword: false, methods: ["oauth"], selfPasswordChange: false });
+  assert.deepEqual(m.summarizeCredentials({ ...facts, otherLogin: true }), { hasPassword: false, methods: ["oauth"], selfPasswordChange: false, passwordHolder: null });
   assert.deepEqual(m.summarizeCredentials({ ...facts, localPassword: true, otherLogin: true }).methods, ["pwd", "oauth"]);
 });
 
@@ -45,7 +45,7 @@ test("getCredentialSummary: 居なければ null、ハッシュは返さない�
   state.passwordAccount = null;
   state.grants = [{ use: "login", issuer: "local", subject: "s" }];
   const summary = await m.getCredentialSummary("u1");
-  assert.deepEqual(Object.keys(summary ?? {}).sort(), ["hasPassword", "loginIssuers", "methods", "selfPasswordChange"]);
+  assert.deepEqual(Object.keys(summary ?? {}).sort(), ["hasPassword", "loginIssuers", "methods", "passwordHolder", "selfPasswordChange"]);
   assert.deepEqual(summary?.methods, ["pwd"]);
   assert.deepEqual(summary?.loginIssuers, ["local"]);
   state.local = null;

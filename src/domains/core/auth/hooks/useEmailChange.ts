@@ -1,56 +1,75 @@
 // src/domains/core/auth/hooks/useEmailChange.ts
+//
+// マイページのメールの変更・登録の公開 hook(auth.account、D81 D91 (f))。useForm と確かめのリンクの送信(POST /api/me/email/change)を持つ。
+// 今のアドレスはリンクの『続ける』まで変わらない。メールの無い人の『メールを登録』も同じ道。結果 sent(送った宛先)は同じ画面に出す。
+// 誤り(今と同じ・ほかの人が使用中・送り直しが早い・宛先ごとの上限)は rootErrorMessage。既定の部品 EditEmail はこれを呼んで描くだけ
 
 "use client";
 
-import { useState, useCallback, useRef } from "react";
-import { userClient, type SendEmailChangeVerificationInput } from "@/domains/core/user/services/client/userClient";
-import { normalizeHttpError } from "@/lib/errors";
+import { useCallback, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
-type UseEmailChangeReturn = {
-  sendVerification: (data: SendEmailChangeVerificationInput) => Promise<boolean>;
-  isLoading: boolean;
-  error: string | null;
-  isSuccess: boolean;
-  reset: () => void;
+import { requestEmailChange } from "@/domains/core/auth/services/client/account";
+import { retryAfterSecondsOf } from "@/domains/core/auth/services/client/passwordReset";
+import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
+import { err } from "@/lib/errors";
+
+import { EmailDefaultValues, EmailFormSchema, type EmailFormValues } from "./account/formEntities";
+
+export type UseEmailChangeParams = {
+  /** 切り替えの後に移るサイト内のパス(省略 = /mypage/account) */
+  destination?: string | null;
 };
 
-export function useEmailChange(): UseEmailChangeReturn {
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isSuccess, setIsSuccess] = useState(false);
-  const lockRef = useRef(false);
+const SEND_FAILED_MESSAGE = "確認のメールの送信に失敗しました";
 
-  const reset = useCallback(() => {
-    setError(null);
-    setIsSuccess(false);
-  }, []);
+/** 誤りの code ごとの文(送り直しの秒は {seconds}) */
+const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  email_unchanged: "今と同じメールアドレスです。",
+  email_taken: "このメールアドレスはほかのアカウントで使われています。",
+  link_resend_too_soon: "少し時間をおいてから({seconds}秒後)もう一度お試しください。",
+  link_email_limited: "このメールアドレスへの送信の回数が上限に達しました。しばらくしてからお試しください。",
+};
 
-  const sendVerification = useCallback(async (data: SendEmailChangeVerificationInput): Promise<boolean> => {
-    if (lockRef.current) return false;
-    lockRef.current = true;
-    setIsLoading(true);
-    setError(null);
-    setIsSuccess(false);
+export function useEmailChange({ destination }: UseEmailChangeParams = {}) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const form = useForm<EmailFormValues>({ resolver: zodResolver(EmailFormSchema), defaultValues: EmailDefaultValues });
 
-    try {
-      await userClient.sendEmailChangeVerification(data);
-      setIsSuccess(true);
-      return true;
-    } catch (err) {
-      const normalized = normalizeHttpError(err);
-      setError(normalized.message);
-      return false;
-    } finally {
-      lockRef.current = false;
-      setIsLoading(false);
-    }
-  }, []);
+  const onSubmit = useCallback(
+    async ({ email }: EmailFormValues) => {
+      if (isSubmitting) return;
+      form.clearErrors("root");
+      setIsSubmitting(true);
+      const trimmed = email.trim();
+      try {
+        await requestEmailChange({ email: trimmed, destination });
+        setSentTo(trimmed);
+      } catch (error) {
+        const { code } = signupErrorOf(error);
+        const template = code ? ERROR_MESSAGES[code] : undefined;
+        const message = template
+          ? template.replace("{seconds}", String(retryAfterSecondsOf(error) ?? 60))
+          : err(error, SEND_FAILED_MESSAGE);
+        form.setError("root", { type: "server", message });
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [destination, form, isSubmitting],
+  );
+
+  /** 送った結果を消して入力へ戻る */
+  const reset = useCallback(() => setSentTo(null), []);
 
   return {
-    sendVerification,
-    isLoading,
-    error,
-    isSuccess,
+    form,
+    onSubmit,
+    isSubmitting,
+    /** 確かめのリンクを送った宛先(送る前は null) */
+    sentTo,
     reset,
-  };
+    rootErrorMessage: form.formState.errors.root?.message ?? null,
+  } as const;
 }

@@ -1,5 +1,6 @@
 // /mypage/account/password の loader の行き先の検査(挙動の固定。guard・next/navigation・項目の判定・userService は偽物)。
-// - 項目 password が一覧に無い → /mypage/account(レコードの取得より前)/ email 以外・メール無し → /mypage/account / email + メール有り → { email } / レコード取得の行き先は /login
+// - 項目 password が一覧に無い → /mypage/account(レコードの取得より前)/ メール無し → /mypage/account /
+//   持つ + メール有り → { mode change, holder, email } / 持たない + メール有り → { mode set } / レコード取得の行き先は /login
 // 実行: pnpm test "src/app/(user)/(protected)/mypage/account/password/_screen/loader.test.ts"
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -60,11 +61,17 @@ mock.module("@/domains/core/user/services/server/userService", {
   },
 });
 
-// 資格の要約(auth)は偽物: 本人が変えられるかを test ごとに差し替える
-let selfPasswordChange = true;
+// 資格の要約(auth)は偽物: パスワードの持ち方を test ごとに差し替える(null = 持たない)
+let holder: "own" | "provider" | null = "provider";
 mock.module("@/domains/core/auth/services/server/credentialSummary", {
   namedExports: {
-    getCredentialSummary: async () => ({ hasPassword: selfPasswordChange, methods: [], selfPasswordChange }),
+    getCredentialSummary: async () => ({
+      hasPassword: holder !== null,
+      methods: [],
+      selfPasswordChange: holder !== null,
+      passwordHolder: holder,
+      loginIssuers: [],
+    }),
   },
 });
 
@@ -77,7 +84,7 @@ beforeEach(() => {
   recordRedirects.length = 0;
   editable.clear();
   editable.add("password");
-  selfPasswordChange = true;
+  holder = "provider";
 });
 const run = () => outcome(() => load({} as never));
 
@@ -88,10 +95,10 @@ test("項目 password が一覧に無い → /mypage/account、レコードは�
   assert.deepEqual(recordRedirects, []);
 });
 
-test("本人が変えられる資格でない(selfPasswordChange 偽) → /mypage/account", async () => {
-  selfPasswordChange = false;
+test("パスワードを持たない + メール有り → mode set", async () => {
+  holder = null;
   record = { id: "u1", email: "a@example.test" };
-  assert.deepEqual(await run(), { redirect: "/mypage/account" });
+  assert.deepEqual(await run(), { value: { mode: "set" } });
 });
 
 test("メール無し → /mypage/account", async () => {
@@ -99,8 +106,10 @@ test("メール無し → /mypage/account", async () => {
   assert.deepEqual(await run(), { redirect: "/mypage/account" });
 });
 
-test("変えられる資格 + メール有り → メールを返す。レコードが無いときの行き先は /login", async () => {
+test("パスワードを持つ + メール有り → mode change と持ち方。レコードが無いときの行き先は /login", async () => {
   record = { id: "u1", email: "a@example.test" };
-  assert.deepEqual(await run(), { value: { email: "a@example.test" } });
-  assert.deepEqual(recordRedirects, ["/login"]);
+  assert.deepEqual(await run(), { value: { mode: "change", holder: "provider", email: "a@example.test" } });
+  holder = "own";
+  assert.deepEqual(await run(), { value: { mode: "change", holder: "own", email: "a@example.test" } });
+  assert.deepEqual(recordRedirects, ["/login", "/login"]);
 });

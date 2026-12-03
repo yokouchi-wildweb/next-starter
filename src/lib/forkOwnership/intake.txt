@@ -34,7 +34,6 @@ edit src/styles/*.css  # 置き場 rootStyles(src/styles/core/extensionPoints.ts
 edit src/app/(marketing)/entry/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/auth/continue/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/demo-login/page.tsx  # 画面の 1 行スイッチ
-edit src/app/(user)/(auth)/email/verify/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/forgot-password/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/login/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/(auth)/logout/page.tsx  # 画面の 1 行スイッチ

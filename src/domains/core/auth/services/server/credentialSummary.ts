@@ -4,7 +4,10 @@
 // 画面は資格の置き場で分けずにこれを読む(useCredentialSummary / useAdminCredentialSummary、GET /api/me/credentials・
 // GET /api/admin/user/[userId]/credentials)。身元と資格の表から読む(02-6、users の古い列 provider_type・local_password は読まない):
 // - 自前の身元にハッシュのある資格 → pwd(本人の変更は無い)
-// - 選んだ実装のメールとパスワードのアカウント(./identity/passwordAccount.ts)→ pwd・link、本人が変えられる
+// - 選んだ実装のメールとパスワードのアカウント(./identity/passwordAccount.ts)→ pwd・link
+// - passwordHolder = パスワードの持ち方(パスワードを持つ人の 1 つの判断 reset/holder.ts holderOfUser と同じ順: 自前の資格が先)。
+//   own = 自前の資格(変える時は今のパスワード)/ provider = 選んだ実装のアカウント(変える時は画面が口 authClient でログインし直したトークン)/ null = 持たない
+// - selfPasswordChange = 本人がマイページで変えられるか = パスワードを持つ(POST /api/me/password/change が両方の持ち方を扱う、02-7)
 // - ほかの身元の login の許可(外部の提供元・Firebase の外部ログインのアカウント)→ oauth
 // - デモの利用者(身元を持たない、サーバーの発行するトークン)→ token
 // - loginIssuers = login の許可のある身元の発行元(重なりなし・字面の順)。管理画面の認証の方法の表示に使う
@@ -17,13 +20,18 @@ import { LOGIN_USE, listGrantsOfUser } from "./connections/store";
 import { passwordAccountOf } from "./identity/passwordAccount";
 import { localCredentialOf } from "./identity/identityReads";
 
+/** パスワードの持ち方(変更の画面が今のパスワードの確かめ方を選ぶ) */
+export type PasswordHolderKind = "own" | "provider";
+
 export type CredentialSummary = {
   /** パスワードの資格を持つか(提供元のメールとパスワード、またはハッシュのある自前の資格) */
   hasPassword: boolean;
   /** 使える方法(短い名前、セッションのクレーム amr と同じ語。重なりなし) */
   methods: AuthMethod[];
-  /** 本人がマイページの手順でパスワードを変えられるか(今は提供元のメールとパスワードのアカウントだけ) */
+  /** 本人がマイページの手順でパスワードを変えられるか(パスワードを持つ人。持たない人は『パスワードを設定』) */
   selfPasswordChange: boolean;
+  /** パスワードの持ち方: own = 自前の資格 / provider = 選んだ実装(Firebase など)のアカウント / null = 持たない */
+  passwordHolder: PasswordHolderKind | null;
   /** ログインに使える身元の発行元(login の許可のある身元、重なりなし・字面の順)。身元を持たない利用者は空 */
   loginIssuers: string[];
 };
@@ -43,7 +51,10 @@ export function summarizeCredentials(facts: {
   if (facts.passwordAccount) methods.push("link");
   if (facts.otherLogin) methods.push("oauth");
   if (facts.isDemo) methods.push("token");
-  return { hasPassword: facts.localPassword || facts.passwordAccount, methods, selfPasswordChange: facts.passwordAccount };
+  const hasPassword = facts.localPassword || facts.passwordAccount;
+  // 持ち方の順は holderOfUser と同じ(自前の資格があれば提供元は見ない)
+  const passwordHolder: PasswordHolderKind | null = facts.localPassword ? "own" : facts.passwordAccount ? "provider" : null;
+  return { hasPassword, methods, selfPasswordChange: hasPassword, passwordHolder };
 }
 
 /** 利用者の資格の要約。居なければ null */

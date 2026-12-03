@@ -11,10 +11,10 @@ import { loadMyPageAccountPasswordScreen } from "./loader";
 
 export const { Screen: MyPageAccountPasswordScreen, generateMetadata } = createScreen({
   load: loadMyPageAccountPasswordScreen,
-  render: ({ email }) => (
+  render: (data) => (
     <>
-      <UserPageTitle srOnly>パスワードを変更</UserPageTitle>
-      <EditPassword email={email} />
+      <UserPageTitle srOnly>{data.mode === "set" ? "パスワードを設定" : "パスワードを変更"}</UserPageTitle>
+      <EditPassword {...data} />
     </>
   ),
 });
