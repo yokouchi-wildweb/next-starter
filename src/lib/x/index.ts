@@ -30,15 +30,6 @@ export {
   getReadOnlyClient,
 } from "./client";
 
-// OAuth 2.0 PKCE
-export {
-  buildXAuthorizationUrl,
-  exchangeXCodeForToken,
-  refreshXToken,
-  revokeXToken,
-  getOrRefreshXClient,
-} from "./oauth";
-
 // ツイート操作
 export {
   postTweet,
@@ -75,8 +66,6 @@ export {
 
 // 定数
 export {
-  X_OAUTH_STATE_COOKIE,
-  X_OAUTH_CODE_VERIFIER_COOKIE,
   X_FREE_TIER_MONTHLY_POST_LIMIT,
   X_PAY_PER_USE_POST_COST,
   X_PAY_PER_USE_READ_COST,
@@ -92,9 +81,6 @@ export type {
   XFullCredentials,
   XOAuth2Credentials,
   XClientConfig,
-  XOAuthAuthorizationResult,
-  XOAuthTokenResponse,
-  XOAuthCallbackResult,
   XPostOptions,
   XPostResult,
   XMediaUploadOptions,
@@ -104,10 +90,6 @@ export type {
   XDirectMessageEvent,
   XWebhookEvent,
   XCrcChallengeResponse,
-  XTokenSet,
-  XRefreshedTokens,
-  XAutoRefreshOptions,
-  XAutoRefreshResult,
 } from "./types";
 
 export type { XApiErrorCode } from "./errors";

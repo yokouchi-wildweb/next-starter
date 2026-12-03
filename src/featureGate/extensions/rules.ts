@@ -51,13 +51,12 @@ import { rule as rules_signup } from "@/featureGate/rules/signup";
 import { rule as rules_userAcquisition } from "@/featureGate/rules/userAcquisition";
 import { rule as rules_userCounter } from "@/featureGate/rules/userCounter";
 import { rule as rules_userGroups } from "@/featureGate/rules/userGroups";
-import { rule as rules_userLineProfile } from "@/featureGate/rules/userLineProfile";
 import { rule as rules_userXProfile } from "@/featureGate/rules/userXProfile";
 import { rule as rules_wallet } from "@/featureGate/rules/wallet";
 import { rule as rules_walletAnalytics } from "@/featureGate/rules/walletAnalytics";
 import { rule as rules_withdraw } from "@/featureGate/rules/withdraw";
 
-export type FeatureName = "adminDemoUsers" | "analytics" | "bankTransferReview" | "chatRoom" | "coupon" | "couponAttributionReward" | "demoDeviceFingerprint" | "demoLogin" | "demoPages" | "demoPayment" | "demoSampleDomain" | "deviceFingerprint" | "deviceFingerprintPageIngest" | "fingerprintChallenge" | "interactionTracking" | "messagingAnalytics" | "messagingBroadcast" | "messagingDispatches" | "messagingInbox" | "messagingOverrides" | "messagingPreferences" | "messagingPromotionEmail" | "messagingTemplates" | "messagingTracking" | "milestone" | "mypageConnections" | "mypageInvite" | "mypageOther" | "mypagePause" | "mypageWithdraw" | "outbox" | "pageEntry" | "pageMypage" | "pagePrivacyPolicy" | "pageServices" | "pageTerms" | "pageTradelaw" | "pairedDevice" | "pause" | "payment" | "paymentAnalytics" | "phoneVerification" | "referral" | "sampleDomain" | "signup" | "userAcquisition" | "userCounter" | "userGroups" | "userLineProfile" | "userXProfile" | "wallet" | "walletAnalytics" | "withdraw";
+export type FeatureName = "adminDemoUsers" | "analytics" | "bankTransferReview" | "chatRoom" | "coupon" | "couponAttributionReward" | "demoDeviceFingerprint" | "demoLogin" | "demoPages" | "demoPayment" | "demoSampleDomain" | "deviceFingerprint" | "deviceFingerprintPageIngest" | "fingerprintChallenge" | "interactionTracking" | "messagingAnalytics" | "messagingBroadcast" | "messagingDispatches" | "messagingInbox" | "messagingOverrides" | "messagingPreferences" | "messagingPromotionEmail" | "messagingTemplates" | "messagingTracking" | "milestone" | "mypageConnections" | "mypageInvite" | "mypageOther" | "mypagePause" | "mypageWithdraw" | "outbox" | "pageEntry" | "pageMypage" | "pagePrivacyPolicy" | "pageServices" | "pageTerms" | "pageTradelaw" | "pairedDevice" | "pause" | "payment" | "paymentAnalytics" | "phoneVerification" | "referral" | "sampleDomain" | "signup" | "userAcquisition" | "userCounter" | "userGroups" | "userXProfile" | "wallet" | "walletAnalytics" | "withdraw";
 
 // name = 規則のファイル名、tables = 規則の features のフォルダから導いた表名(表定義は import しない。proxy が読むのは規則と config だけ)
 export const rules: GeneratedFeatureRule[] = [
@@ -109,8 +108,7 @@ export const rules: GeneratedFeatureRule[] = [
   { ...rules_userAcquisition, name: "userAcquisition", tables: ["user_acquisitions", "user_acquisition_touches"], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
   { ...rules_userCounter, name: "userCounter", tables: ["user_counters", "user_daily_counters"], domainApiPaths: ["/api/userCounter"], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
   { ...rules_userGroups, name: "userGroups", tables: ["user_groups", "user_group_definitions", "user_group_members", "user_group_versions", "user_group_version_members"], domainApiPaths: ["/api/userGroup"], settingPaths: [], cronPaths: ["/api/cron/user-group-recompute"], dependsOn: [], anyOf: [], when: [] },
-  { ...rules_userLineProfile, name: "userLineProfile", tables: ["user_line_profiles"], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
-  { ...rules_userXProfile, name: "userXProfile", tables: ["user_x_profiles"], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
+  { ...rules_userXProfile, name: "userXProfile", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
   { ...rules_wallet, name: "wallet", tables: ["wallets", "wallet_lots", "wallet_histories"], domainApiPaths: ["/api/wallet", "/api/walletHistory"], settingPaths: [], cronPaths: ["/api/cron/wallet-expiration-notice", "/api/cron/wallet-expire-lots"], dependsOn: [], anyOf: [], when: [] },
   { ...rules_walletAnalytics, name: "walletAnalytics", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: ["analytics", "wallet"], anyOf: [], when: [] },
   { ...rules_withdraw, name: "withdraw", tables: [], domainApiPaths: [], settingPaths: [], cronPaths: [], dependsOn: [], anyOf: [], when: [] },
@@ -139,8 +137,7 @@ export const domains: GatedDomain[] = [
   { folder: "core/userAcquisition", tables: ["user_acquisitions", "user_acquisition_touches"], apiPaths: [], features: ["userAcquisition"] },
   { folder: "core/userCounter", tables: ["user_counters", "user_daily_counters"], apiPaths: ["/api/userCounter"], features: ["userCounter"] },
   { folder: "core/userGroup", tables: ["user_groups", "user_group_definitions", "user_group_members", "user_group_versions", "user_group_version_members"], apiPaths: ["/api/userGroup"], features: ["userGroups"] },
-  { folder: "core/userLineProfile", tables: ["user_line_profiles"], apiPaths: [], features: ["userLineProfile"] },
-  { folder: "core/userXProfile", tables: ["user_x_profiles"], apiPaths: [], features: ["userXProfile"] },
+  { folder: "core/userXProfile", tables: [], apiPaths: [], features: ["userXProfile"] },
   { folder: "core/wallet", tables: ["wallets", "wallet_lots"], apiPaths: ["/api/wallet"], features: ["wallet"] },
   { folder: "core/walletHistory", tables: ["wallet_histories"], apiPaths: ["/api/walletHistory"], features: ["wallet"] },
   { folder: "sample", tables: ["samples", "sample_images", "sample_to_sample_tag"], apiPaths: ["/api/sample", "/api/sampleImage"], features: ["sampleDomain"] },

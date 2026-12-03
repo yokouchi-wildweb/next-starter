@@ -1,6 +1,6 @@
 // src/domains/core/auth/entities/authProviderKey/drizzle.ts
 // 提供元の鍵の表(D54 (1)(4)・D58 (2)・D63 (7))。1 行 = 身元 × 鍵の枠(枠の切り方は提供元の項目が宣言)。鍵を持つと宣言した用途だけが書く。
-// - access_token_encrypted / refresh_token_encrypted: @/lib/crypto の encrypt / decrypt だけを通す(user_x_profiles と同じ暗号)。平文を書かない
+// - access_token_encrypted / refresh_token_encrypted: @/lib/crypto の encrypt / decrypt だけを通す。平文を書かない
 // - unusable_at: 取り消しが済むまで使えない状態で持つ印(取り消しは送り箱、D58 (2))
 // 書き手・読み手は 02-5 以降
 

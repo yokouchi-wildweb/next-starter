@@ -53,7 +53,6 @@
       "@/domains/userAcquisition/*": ["./src/domains/core/userAcquisition/*"],
       "@/domains/userCounter/*": ["./src/domains/core/userCounter/*"],
       "@/domains/userProfile/*": ["./src/domains/core/userProfile/*"],
-      "@/domains/userLineProfile/*": ["./src/domains/core/userLineProfile/*"],
       "@/domains/userXProfile/*": ["./src/domains/core/userXProfile/*"],
       "@/domains/userTag/*": ["./src/domains/core/userTag/*"],
       "@/domains/userGroup/*": ["./src/domains/core/userGroup/*"],

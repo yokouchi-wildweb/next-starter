@@ -91,7 +91,7 @@ describe("実リポジトリの intake.txt", () => {
       ["src/domains/core/setting/plugs/settingFields/x.ts", null],
       ["src/domains/core/setting/plugs/settingFields/adminListPerPage.override.ts", "add"],
       ["src/domains/core/setting/plugs/settingFields/adminListPerPage.ts", null],
-      ["src/domains/core/userLineProfile/plugs/userLineProfileWebhookHandlers/postback.ts", null],
+      ["src/domains/core/messaging/plugs/lineWebhookHandlers/postback.ts", null],
       ["src/domains/core/purchaseRequest/services/server/payment/sessionEnricher.replace.ts", "add"],
       ["src/domains/core/purchaseRequest/services/server/payment/sessionEnricher.ts", "edit"],
       ["src/domains/core/purchaseRequest/services/server/payment/sessionEnricher.default.ts", null],

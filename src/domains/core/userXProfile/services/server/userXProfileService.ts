@@ -1,6 +1,6 @@
 // src/domains/core/userXProfile/services/server/userXProfileService.ts
 // X の API の用途の入口(server)。本物の束: auth の公開の口(useKey・identityFor・findByIdentity・readInfos)と lib x の項目・クライアント。
-// 表のサービスは持たない(user_x_profiles は 02-10 で消えるまで宣言だけ、registered false)。中身: ./xAccount.ts
+// 表は持たない(X の id と鍵は auth の身元と鍵の表)。中身: ./xAccount.ts
 
 import { readInfos, useKey } from "@/domains/core/auth/services/server/connectionReads";
 import { findByIdentity, identityFor } from "@/domains/core/auth/services/server/identity";

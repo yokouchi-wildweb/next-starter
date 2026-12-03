@@ -224,10 +224,10 @@ test("描画: literalKeys は鍵の文字列を型に残す。key なし・true 
 
 test("描画: key の Record・lazy の import・lib の target wiring は src/wiring/<lib>.ts に 1 本", () => {
   const root = fixture({
-    "src/domains/core/userLineProfile/extensionPoints.ts": point(
-      `  webhookHandlers: { change: "add", dir: "webhooks", export: "webhookHandler", type: { from: "@/domains/userLineProfile/types", name: "LineWebhookHandler" }, side: "server", key: "eventType" },`,
+    "src/domains/core/lineBot/extensionPoints.ts": point(
+      `  webhookHandlers: { change: "add", dir: "webhooks", export: "webhookHandler", type: { from: "@/domains/lineBot/types", name: "LineWebhookHandler" }, side: "server", key: "eventType" },`,
     ),
-    "src/domains/core/userLineProfile/webhooks/follow.ts": "export const webhookHandler = { eventType: \"follow\" };\n",
+    "src/domains/core/lineBot/webhooks/follow.ts": "export const webhookHandler = { eventType: \"follow\" };\n",
     // lazy の点(管理者コマンドの点は段 3 で src/app/_layout/adminCommand から adminCommand のドメインへ移った)
     "src/domains/core/adminCommand/extensionPoints.ts": point(
       `  plugins: { change: "add", dir: "plugins", export: "plugin", type: { from: "@/domains/adminCommand/types", name: "AdminCommandPlugin" }, side: "client", load: "lazy" },`,
@@ -243,7 +243,7 @@ test("描画: key の Record・lazy の import・lib の target wiring は src/w
   });
   const plan = planExtensions(root);
   assert.deepEqual(plan.problems, []);
-  const keyed = plan.outputs["src/domains/core/userLineProfile/extensions/webhookHandlers.ts"];
+  const keyed = plan.outputs["src/domains/core/lineBot/extensions/webhookHandlers.ts"];
   assert.match(keyed, /const webhookHandlersList: LineWebhookHandler\[\] = \[\n  webhookHandlers_follow,\n\];/);
   assert.match(keyed, /export const webhookHandlers: Readonly<Record<string, LineWebhookHandler>> = Object\.assign\(Object\.create\(null\), Object\.fromEntries\(webhookHandlersList\.map\(\(item\) => \[String\(item\.eventType\), item\]\)\)\);/);
   const lazy = plan.outputs["src/domains/core/adminCommand/extensions/plugins.ts"];
