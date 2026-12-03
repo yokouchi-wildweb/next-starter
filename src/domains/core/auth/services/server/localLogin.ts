@@ -20,7 +20,27 @@ import { authConfig } from "@/domains/auth/config";
 import { bindVerifiedIdentity } from "./identity";
 import { writePasswordLockState, type PasswordCredentialRow } from "./connections/store";
 import { localCredentialOf } from "./identity/identityReads";
+import { openTicket } from "./registrationTicket";
 import { issueBoundSessionToken } from "./session/establishSession";
+import { assertWithdrawnMayReturn } from "./signup/withdrawn";
+
+/**
+ * 退会者がパスワードで戻った(withdrawn rejoin): 登録の券を開いた。ルートは券の Cookie を置き、
+ * 409 { code: "rejoin_required", next: 本登録フォームの道 } を返す(本登録フォームで同じ users.id に戻す、D63 (3))
+ */
+export class RejoinRequiredError extends DomainError {
+  constructor(
+    readonly ticketToken: string,
+    readonly ticketExpiresAt: Date,
+  ) {
+    super("退会済みのアカウントです。本登録フォームから利用を再開できます。", {
+      status: 409,
+      code: "rejoin_required",
+      details: { next: authConfig.signup.afterVerificationPath },
+    });
+    this.name = "RejoinRequiredError";
+  }
+}
 
 export type LocalLoginInput = z.infer<typeof LocalLoginSchema> & {
   ip?: string;
@@ -72,10 +92,7 @@ async function assertLoginableStatus(user: User, email: string): Promise<void> {
     await recordLoginFailure({ user, email, reason: "status_pending" });
     throw new DomainError("このアカウントは利用できません", { status: 403 });
   }
-  if (user.status === "withdrawn") {
-    await recordLoginFailure({ user, email, reason: "status_withdrawn" });
-    throw new DomainError("このアカウントは利用できません", { status: 403 });
-  }
+  // withdrawn はパスワードを確かめた後に 1 か所の判断(rejoinOrRefuse: 戻す = 登録の券 / 断る)
   // active, inactive, suspended, banned はログイン許可
   // （inactive は復帰ページへ、suspended/banned は制限ページへ誘導）
 }
@@ -185,6 +202,19 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
       throw new DomainError(formatShortLockMessage(outcome.lockedUntil), { status: 403 });
     }
     throw new DomainError("メールアドレスまたはパスワードが正しくありません", { status: 401 });
+  }
+
+  // 退会者(D63 (1)): パスワードで本人を確かめた後の 1 か所の判断。断る = 403 withdrawn_refused / 戻す = 登録の券を開いて
+  // RejoinRequiredError(呼び手のルートが Cookie を置き、本登録フォームの道を返す。セッションは出さない)
+  if (user.status === "withdrawn") {
+    await recordLoginFailure({ user, email, reason: "status_withdrawn" });
+    assertWithdrawnMayReturn();
+    const { token, ticket } = await openTicket({
+      email: user.email ?? email,
+      entry: "login",
+      identity: { issuer: LOCAL_AUTH_ISSUER, subject: local.identity.subject, received: {} },
+    });
+    throw new RejoinRequiredError(token, ticket.expiresAt);
   }
 
   // assertNotLocked を通過した時点で lockedUntil は null または過去日時。

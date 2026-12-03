@@ -1,11 +1,15 @@
 // src/domains/core/auth/services/server/connections/catalog.ts の検査。
 // - 偽の提供元と用途: 片方だけが要求を作る・両方なら投げる・どちらも無い enabled の組は投げる・渡っていない提供元 / 用途は unresolved・info の既定
-// - 上流の本物の一覧(提供元の項目の生成物の全部・用途の項目の生成物の全部・上流の設定 connections)で投げず、unresolved が空
-//   (生成器が提供元の項目の中身を読めない代わりに、この試しが「生成で止まる」の役をする。/sluice の試しで落ちる)
+// - 本物の一覧(提供元の項目の生成物の全部・用途の項目の生成物の全部・合成した設定 connections)で投げない(どの段でも。
+//   生成器が提供元の項目の中身を読めない代わりに、この試しが「生成で止まる」の役をする。/sluice の試しで落ちる)
+// - 上流の値(unresolved が空・line / google / x の組・x の login は既定で閉)は Tier1 だけ(fork は設定 connections を自分の値にする、fork_values)
 // 実行: pnpm test src/domains/core/auth/services/server/connections/catalog.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
+
+import { isTier1Repo } from "@/lib/forkOwnership/node.mjs";
 
 import type { ConnectionUseItem } from "@/domains/core/auth/types";
 
@@ -70,7 +74,10 @@ test("渡っていない提供元(鍵が無い)・用途(閉じたドメイン)�
   ]);
 });
 
-test("上流の本物の一覧と設定: 投げず、設定の組はどれも組になる", async () => {
+/** 上流の値を見るのは Tier1 だけ(fork は設定 connections・提供元の項目を自分の値にする) */
+const tier1Only = { skip: isTier1Repo(resolve(import.meta.dirname, "../../../../../../..")) ? false : "fork は connections を自分の値にするので、上流の値は見ない(Tier1 だけ)" };
+
+const realCatalog = async () => {
   // 提供元の項目の生成物は wiring にある(ドメインの本体は読まない。この試しだけが全部の項目に当てるために読む)
   const { connectionProviders } = await import("@/wiring/authBackend");
   const { connectionUses } = await import("../../../extensions/connectionUses");
@@ -80,8 +87,17 @@ test("上流の本物の一覧と設定: 投げず、設定の組はどれも組
     uses: connectionUses.map((entry) => entry.plug),
     connections: authConfig.connections,
   });
+  return { catalog, connectionUses };
+};
+
+test("本物の一覧と合成した設定: 投げず、用途の name はファイル名", async () => {
+  const { connectionUses } = await realCatalog();
+  for (const entry of connectionUses) assert.equal(entry.plug.name, entry.name, "用途の name はファイル名");
+});
+
+test("上流の値: unresolved が空、設定の組はどれも組になる", tier1Only, async () => {
+  const { catalog } = await realCatalog();
   assert.deepEqual(catalog.unresolved, []);
   assert.ok(catalog.find("line", "login") && catalog.find("line", "notify") && catalog.find("x", "api") && catalog.find("google", "login"));
   assert.equal(catalog.find("x", "login"), null, "x の login は既定で閉");
-  for (const entry of connectionUses) assert.equal(entry.plug.name, entry.name, "用途の name はファイル名");
 });

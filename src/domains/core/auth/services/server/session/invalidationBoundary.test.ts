@@ -1,8 +1,8 @@
 // src/domains/core/auth/services/server/session/invalidationBoundary.test.ts
 //
 // Firebase の ID トークンをセッションに替えるとき、全セッション失効の境目(sessions_invalidated_at)より前に認証した
-// トークンを拒む検査(DB・Firebase なし)。ログイン(createFirebaseSession)と本登録(register)の両方の道。
-// - 境目より前の auth_time = 401、セッションを出さない(本登録はパスワードの書き換えにも進まない)
+// トークンを拒む検査(DB・Firebase なし)。ログイン(createFirebaseSession)の道(本登録は 02-6 から登録の券で、ID トークンを受けない)。
+// - 境目より前の auth_time = 401、セッションを出さない
 // - Firebase の取り消しが失敗した場合 = verifyIdToken(checkRevoked) が通っても、境目で止まる(上と同じ形)
 // - 境目より後 / 境目が無い = 通る
 // 実行: pnpm test src/domains/core/auth/services/server/session/invalidationBoundary.test.ts
@@ -61,22 +61,10 @@ mock.module("@/lib/jwt", {
     },
   },
 });
-// 本登録の道の残り(境目を通った後の処理)は記録だけ
-mock.module("@/domains/core/user/services/server/registration", {
-  namedExports: { registerFromAuth: async () => ({ user: { ...currentUser, status: "active" } }) },
-});
-mock.module("@/domains/core/userProfile/services/server/userProfileService", { namedExports: { userProfileService: { upsertProfile: async () => {} } } });
-mock.module("@/featureGate", { namedExports: { gate: { enabled: () => false, plugs: <T,>(items: readonly T[]) => [...items] } } });
-mock.module("@/domains/core/coupon/services/server/couponService", { namedExports: { couponService: {} } });
-mock.module("@/domains/core/userAcquisition/services/server", { namedExports: { recordSignupAcquisition: async () => {} } });
-mock.module("./../postRegistrationMilestones", { namedExports: { runPostRegistrationMilestones: async () => {} } });
-
 let createFirebaseSession: typeof import("../firebaseSession").createFirebaseSession;
-let register: typeof import("../registration").register;
 let isBeforeSessionInvalidation: typeof import("./invalidationBoundary").isBeforeSessionInvalidation;
 before(async () => {
   ({ createFirebaseSession } = await import("../firebaseSession"));
-  ({ register } = await import("../registration"));
   ({ isBeforeSessionInvalidation } = await import("./invalidationBoundary"));
 });
 
@@ -97,7 +85,6 @@ const user = (status: string, sessionsInvalidatedAt: Date | null) => ({
   sessionsInvalidatedAt,
 });
 const loginInput = { providerType: "google.com", providerUid: "provider-uid", idToken: "id-token" };
-const registerInput = { providerType: "google.com", providerUid: "provider-uid", idToken: "id-token", email: "h@example.test", name: "はなこ" };
 
 const rejects401 = (promise: Promise<unknown>) =>
   assert.rejects(promise, (error: { status?: number }) => error.status === 401);
@@ -120,21 +107,6 @@ test("ログイン: 境目より後(同じ秒を含む)・境目が無い = 通�
   currentUser = user("active", null);
   authTime = BOUNDARY_SECONDS - 60;
   assert.equal((await createFirebaseSession(loginInput)).session.token, "t");
-});
-
-test("本登録: 境目より前に認証したトークンは 401、登録・セッションに進まない", async () => {
-  currentUser = user("withdrawn", BOUNDARY);
-  authTime = BOUNDARY_SECONDS - 60;
-  await rejects401(register(registerInput));
-  assert.deepEqual(issued, []);
-  assert.deepEqual(firebaseCalls, []);
-});
-
-test("本登録: 境目より後に認証したトークンは通ってセッションを出す", async () => {
-  currentUser = user("withdrawn", BOUNDARY);
-  authTime = BOUNDARY_SECONDS + 5;
-  const result = await register(registerInput);
-  assert.equal(result.session.token, "t");
 });
 
 test("isBeforeSessionInvalidation: 秒に切り捨てて比べ、境目が無ければ false", () => {

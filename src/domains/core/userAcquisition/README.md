@@ -137,7 +137,7 @@ cookie の読み書き（`parseAttributionCookie` ほか）は `lib/attributionC
 ```
 訪問者（匿名）                             サインアップ本登録
 ──────────────────────────────           ─────────────────────────────────
-UTM / クリックID / 外部リファラー付き        POST /api/auth/register
+UTM / クリックID / 外部リファラー付き        POST /api/auth/signup/submit
 ページ閲覧のたびに proxy が                  → cookie をサーバーサイドで復元
 httpOnly cookie (acq_touches) に            → register() → recordSignupAcquisition()
 タッチを追記（DB 書き込みなし）               → user_acquisitions / user_acquisition_touches へ確定保存

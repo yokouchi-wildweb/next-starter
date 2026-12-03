@@ -12,6 +12,7 @@ import { and, eq } from "drizzle-orm";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
+import { normalizeEmail } from "@/utils/normalizeEmail";
 
 import { userBase } from "./userBase";
 
@@ -25,7 +26,7 @@ export type LocalCredentialPatch = {
 /** local の行の資格の欄を変える(渡した欄だけ)。在らなければ何もしない */
 async function update(providerUid: string, patch: LocalCredentialPatch, tx?: DbTransaction): Promise<void> {
   const values: Partial<typeof UserTable.$inferInsert> = {};
-  if (patch.email !== undefined) values.email = patch.email.trim();
+  if (patch.email !== undefined) values.email = normalizeEmail(patch.email);
   if (patch.localPasswordHash !== undefined) values.localPassword = patch.localPasswordHash;
   if (patch.phoneNumber !== undefined) values.phoneNumber = patch.phoneNumber;
   if (Object.keys(values).length === 0) return;

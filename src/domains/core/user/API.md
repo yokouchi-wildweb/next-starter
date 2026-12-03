@@ -109,43 +109,37 @@ pending, active, inactive, suspended, banned, security_locked, withdrawn
 
 - `userService.bulkChangeStatus({ userIds, newStatus, reason, onlyFrom?, dryRun })` → `{ changed, skipped: [{ userId, why }], failed: [{ userId, error }] }`(README Usage「状態をまとめて変える」)
 
-### 身元つきの利用者の書き手(createIdentityUser)
+### 本登録フォームの送信の書き手(createSignupUser)
 
-身元 `(providerType, providerUid)` つきの利用者を引く・作る user の書き手。**呼ぶのは auth の `createWithIdentity` だけ**（D15(a)）。
-fork の新しい認証手段・管理画面の作成は auth の公開の口 `createWithIdentity({ identity: { issuer, subject } } | { account })` を呼ぶ（発行元 → providerType の読み替えは auth の中、
-[auth API「身元の公開の口」](../auth/API.md#身元の公開の口createwithidentityfindbyidentitylistbyissuer)）。providerType を取るのは今の users の列のためで、K3（身元の表）で形が変わる。
+本登録フォームの送信で利用者を作る・退会者を戻す user の書き手(D41 D77)。**呼ぶのは auth の `createWithIdentity` だけ**（D15(a)、呼び手は auth の本登録の送信 `signup/submit.ts`）。
+仮の行(`pending`)は作らない。身元・login の許可・パスワードの資格は auth が同じ TX で書く([auth API「身元の公開の口」](../auth/API.md#身元の公開の口createwithidentityfindbyidentitylistbyissuer))。
 身元の無い利用者（デモ・シミュレーター・管理画面で作るだけ）は通らない（下の `createIdentitylessUser`）。
 
 ```ts
-import { userService } from "@/domains/core/user/services/server/userService";
-
-// auth の createWithIdentity の中（ほかの呼び手は createWithIdentity を使う）
-const { user, isNewUser, isRejoin } = await userService.createIdentityUser({
-  providerType,             // auth が発行元から読み替えた USER_PROVIDER_TYPES の値
-  providerUid: lineUserId,  // プロバイダー側の利用者 ID
-  email,                    // 提供元のアカウントを作った時のメール（外部の身元は省略 = null）
-  displayName,              // プロバイダーの表示名（名前の規則を通す）
+// auth の createWithIdentity の中
+const { user, isNewUser, isRejoin } = await userService.createSignupUser({
+  email,                    // 確かめたメール(@/utils/normalizeEmail で正規化済み)
+  name,                     // フォームの表示名(名前の規則 withUserNameGuard、使用中は 409)
+  role,                     // 必須（既定のロールは auth が決める。assertRoleEnabled）
+  providerType, providerUid,// 新しく作る行の古い列(D29)。戻りでは渡さない
+  existingUserId,           // 戻す利用者(退会者・古い仮の行)。省略 = 新規
+  signup: { entry, method },// 登録の券の入口と本人確認の方法(節目 created)
   ip,                       // signupIp とログインの記録 signup（省略可）
-  role,                     // 必須（既定のロールは auth の createWithIdentity が決める。assertRoleEnabled）
-  tx,                       // 呼び手の tx（省略 = 自分で 1 つ開く）
+  tx,                       // 呼び手の tx（一番外は withUserLifecycleTransaction）
 });
 ```
 
-| 見つかった行 | すること | 戻り値 |
+| 場合 | すること | 戻り値 |
 |------|------|------|
-| なし | 新規作成: `active`・`email`（省略 = null）・`isDemo` false・`signupIp` → 状態の履歴 `null → active`（`signup_activate`）→ 監査 `user.registered` → 一番外のコミットの後にログインの記録 `signup`（queueAfterCommit。呼び手が tx を渡しても失わない） | `isNewUser: true` |
-| `pending` | 本登録と同じく `active` に（状態の履歴 `signup_activate`・監査 `user.registered`） | `isNewUser: false` |
-| `withdrawn` | 上流の再登録の規則で `active` に（`signupIp`・状態の履歴 `signup_activate`・監査 `user.rejoined`・ログインの記録 `signup`） | `isRejoin: true` |
-| その他（`active`・`inactive`・`suspended`・`security_locked` など） | 何も変えずに返す（判断は `establishSession` の状態の分岐） | `isNewUser: false` |
+| 新規 | `active`・`email`・`isDemo` false・`signupIp` → 状態の履歴 `null → active`(`signup_activate`)→ 節目 `created`(via `signup`、`signup: { entry, method }`)→ 監査 `user.registered` | `isNewUser: true` |
+| 戻り(`withdrawn`) | 同じ users.id を `active` に(フォームの名前・メール・ロール、`deletedAt` null、`signupIp`)→ 状態の履歴 `withdrawn → active`(節目 `statusChanged`)→ 監査 `user.rejoined` | `isRejoin: true` |
+| 戻り(古い仮の行 `pending`、02-9 で消える) | 同じく `active` に → 監査 `user.registered` | `isNewUser: false` |
+| 戻せない状態 | 409 | - |
 
-- 名前: `sanitizeUserName(displayName)`、空なら既定名 `PROVIDER_USER_DEFAULT_NAME`（「ユーザー」）。`userConfig.name.unique.enabled` のとき
-  `lockUserName` の後に使用中（予約名を含む）か見て、使用中なら `findAvailableSuffixedUserName`（「名前_2」…）。無効のときはそのまま（他の作成の道と同じ規則）
-- tx: 書き込み（引く・名前・作成または有効化・状態の履歴・監査）は 1 つの tx の中の savepoint で行う。呼び手の tx を渡せばそこで一緒に確定・巻き戻しする
-- 同時に 2 回来て `(provider_type, provider_uid)` の unique 違反になったら savepoint だけ巻き戻して引き直し、既存として返す（他の DB エラーはそのまま）
-- 戻り値の `user` は公開の列だけ（`localPassword` は含まない）
-- 退会者を断るのは呼び手（呼ぶ前に auth の `findByIdentity` で状態を見て、`createWithIdentity` を呼ばない）
-- 入れない物: 招待コード・流入の記録・プロフィール（呼び手がこの後に行う）。提供元のアカウントは作らない（作るのは auth の `createWithIdentity` の `account`）
-- テスト: `pnpm test src/domains/core/user/services/server/registration/createIdentityUser.test.ts`
+- 戻りの行は TX の中で `FOR UPDATE` で押さえて読む(同じ人の 2 つの送信は 1 つだけ通る)。古い列は前の値を残す
+- どちらも一番外のコミットの後にログインの記録 `signup`(queueAfterCommit)
+- 入れない物: 招待コード・流入の記録・プロフィール・登録完了のメール(auth の送信がコミットの後に。メールは `userService.sendRegistrationCompleteMail`)
+- 退会者を断るのは auth(`withdrawn` の 1 か所の判断)。戻らない物の一覧は受け口 userLifecycle の項目の `lostOnRejoin`(Extension.md)
 
 ### 身元を持たない利用者の作り手(createIdentitylessUser)
 

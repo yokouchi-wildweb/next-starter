@@ -3,14 +3,16 @@
 // 種類は身元で決める(受け口 userProviderAccount、上流は auth の身元の表。users の古い列 provider_type は読まない、D29):
 // local = 自前の身元を持つ / provider = 選んだ口の実装のアカウントを持つ
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, isNotNull } from "drizzle-orm";
 
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { getPublicColumns } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
+import { normalizeEmail } from "@/utils/normalizeEmail";
 
 import { accountKindIs, type UserAccountKind } from "../helpers/accountKind";
+import { normalizedEmailEquals } from "../helpers/emailMatch";
 
 export type FindSoftDeletedUserParams = {
   account: UserAccountKind;
@@ -19,13 +21,13 @@ export type FindSoftDeletedUserParams = {
 
 /** 同じメールのソフトデリート済みの行で、その種類のアカウントを持つ最初の 1 人(無ければ null) */
 export async function findSoftDeletedUser({ account, email }: FindSoftDeletedUserParams): Promise<User | null> {
-  const normalizedEmail = email.trim();
+  const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail) return null;
 
   const rows = await db
     .select(getPublicColumns(UserTable))
     .from(UserTable)
-    .where(and(eq(UserTable.email, normalizedEmail), isNotNull(UserTable.deletedAt)))
+    .where(and(normalizedEmailEquals(normalizedEmail), isNotNull(UserTable.deletedAt)))
     .orderBy(UserTable.deletedAt)
     .limit(SAME_EMAIL_LIMIT);
   for (const row of rows) {

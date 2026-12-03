@@ -4,7 +4,8 @@
 // 確かめる所: 確かめのリンクを送る時(POST /api/auth/links/signup)・外部の提供元からの戻り(T69)・最後は DB の unique(02-10)。
 // - メールは正規化して比べる(normalizeEmail、保存済みの側は user の listActiveByNormalizedEmail が同じ形にする)
 // - 当たり = 本登録済みの状態(USER_REGISTERED_STATUSES)の利用者。退会済みだけの時は withdrawn: true(当たりにしない、
-//   戻すか断るかは身元を確かめた後の 1 つの判断、T69)。登録の途中(pending)の古い行は数えない
+//   戻すか断るかは身元を確かめた後の 1 つの判断 ../signup/withdrawn.ts)。登録の途中(pending)の古い行は当たりにせず、returning で返す
+//   (登録の送信が同じ users.id に戻す。02-9 で消える)
 // - 手段: 自前のパスワードの資格がある → password(ログイン・再設定へ)。無ければ外部の身元の提供元(providers: 名前と表示名)
 //   の並び(『このメールアドレスは LINE で登録されています』)。提供元の項目は呼び手が渡す(ドメインは wiring を読まない)、
 //   項目の無い発行元は発行元の字面を名前と表示名にする
@@ -13,7 +14,7 @@
 import type { DbTransaction } from "@/lib/crud/server";
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 
-import { normalizeEmail } from "../email";
+import { normalizeEmail } from "@/utils/normalizeEmail";
 
 /** 当たった利用者のログインの手段 */
 export type AccountMeans = "password" | "providers" | "none";
@@ -29,6 +30,8 @@ export type DuplicateCheckResult = {
   providers: DuplicateProvider[];
   /** 本登録済みは居ないが、退会済みの利用者が居る */
   withdrawn: boolean;
+  /** 本登録済みは居ないが、戻せる行(退会者、無ければ古い仮の行 pending)が居る。登録の送信は同じ users.id に戻す */
+  returning: { userId: string; status: "withdrawn" | "pending" } | null;
   /** 当たった利用者(本登録済み、無ければ退会済み)の id。画面には出さない */
   userId: string | null;
 };
@@ -51,7 +54,7 @@ export type FindAccountsOptions = {
   tx?: DbTransaction;
 };
 
-const NONE: DuplicateCheckResult = { registered: false, means: "none", providers: [], withdrawn: false, userId: null };
+const NONE: DuplicateCheckResult = { registered: false, means: "none", providers: [], withdrawn: false, userId: null, returning: null };
 
 export function createFindAccountsByEmail(deps: FindAccountsDeps) {
   return async function findAccountsByEmail(email: string, options: FindAccountsOptions): Promise<DuplicateCheckResult> {
@@ -61,10 +64,12 @@ export function createFindAccountsByEmail(deps: FindAccountsDeps) {
     const hit = rows.find((row) => deps.isRegistered(row.status));
     if (!hit) {
       const withdrawn = rows.find((row) => row.status === "withdrawn");
-      return withdrawn ? { ...NONE, withdrawn: true, userId: withdrawn.id } : NONE;
+      if (withdrawn) return { ...NONE, withdrawn: true, userId: withdrawn.id, returning: { userId: withdrawn.id, status: "withdrawn" } };
+      const pending = rows.find((row) => row.status === "pending");
+      return pending ? { ...NONE, userId: pending.id, returning: { userId: pending.id, status: "pending" } } : NONE;
     }
     if (await deps.hasPassword(hit.id, options.tx)) {
-      return { registered: true, means: "password", providers: [], withdrawn: false, userId: hit.id };
+      return { registered: true, means: "password", providers: [], withdrawn: false, userId: hit.id, returning: null };
     }
     const byIssuer = new Map(options.providers.map((item) => [item.issuer, item]));
     const seen = new Set<string>();
@@ -77,6 +82,6 @@ export function createFindAccountsByEmail(deps: FindAccountsDeps) {
       seen.add(entry.name);
       providers.push(entry);
     }
-    return { registered: true, means: providers.length > 0 ? "providers" : "none", providers, withdrawn: false, userId: hit.id };
+    return { registered: true, means: providers.length > 0 ? "providers" : "none", providers, withdrawn: false, userId: hit.id, returning: null };
   };
 }

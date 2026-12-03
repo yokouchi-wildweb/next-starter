@@ -3,7 +3,7 @@
 /**
  * タッチ履歴を蓄積する cookie 名。
  * httpOnly のため JS からは読めず、読み書きは proxy（蓄積）と
- * /api/auth/register（確定保存 + 削除）のサーバーサイドのみ。
+ * /api/auth/signup/submit（確定保存 + 削除）のサーバーサイドのみ。
  */
 export const ACQUISITION_COOKIE_NAME = "acq_touches";
 

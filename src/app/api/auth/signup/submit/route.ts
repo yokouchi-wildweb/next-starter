@@ -1,0 +1,72 @@
+// src/app/api/auth/signup/submit/route.ts
+//
+// 本登録フォームの送信(auth の submitSignup、auth.signupFlow)。利用者を作るのはここだけ。登録の券は Cookie reg_ticket(フォームは誰かもメールも送らない)。
+// 本文 { name, password?(メールで登録する時), agreeToTerms: true, consents?, role?, profileData?, inviteCode? }
+// 200 { user, destination, requiresReactivation, inviteCode, rejoin } + セッションの Cookie、券の Cookie・流入と招待の Cookie を消す /
+// 400 ticket_invalid・入力の誤り / 409 already_registered { details: { means, providers } }・名前の重複 / 403 withdrawn_refused
+// 流入経路は proxy が貯めた Cookie をここで復元して渡す(クライアントの申告値ではない)
+
+import { NextResponse } from "next/server";
+
+import { clearTicketCookie, ticketTokenOf } from "@/domains/core/auth/services/server/registrationTicket";
+import { signupRejectionRecorder } from "@/domains/core/auth/services/server/signupAudit";
+import { submitSignup } from "@/domains/core/auth/services/server/signup";
+import { INVITE_LINK_COOKIE_NAME } from "@/domains/core/referral/lib/inviteLinkCookie";
+import { ACQUISITION_COOKIE_NAME } from "@/domains/core/userAcquisition/constants";
+import { extractGaClientId, parseAttributionCookie, toAcquisitionTouch } from "@/domains/core/userAcquisition/lib/attributionCookie";
+import { gate } from "@/featureGate";
+import { RECAPTCHA_ACTIONS } from "@/lib/recaptcha";
+import { getClientIp } from "@/lib/request";
+import { createApiRoute } from "@/wiring/apiRoute";
+import { connectionProviderRegistry } from "@/wiring/authBackend";
+
+export const POST = createApiRoute(
+  {
+    operation: "POST /api/auth/signup/submit",
+    operationType: "write",
+    access: "public",
+    skipForDemo: true,
+    rateLimit: "signupRegister",
+    rateLimitSubnet: "signupSubnet",
+    recaptcha: { action: RECAPTCHA_ACTIONS.REGISTER },
+    // 回数制限・reCAPTCHA で断った時も失敗の理由を audit_logs に残す(signupAudit、答えは変えない)
+    onRejected: signupRejectionRecorder("register"),
+  },
+  async (req) => {
+    const form = await req.json().catch(() => ({}));
+    const ip = await getClientIp();
+
+    // 流入経路(門番の規則 userAcquisition が閉じている間は確定保存もしない)
+    const cookieTouches = gate.enabled("userAcquisition") ? parseAttributionCookie(req.cookies.get(ACQUISITION_COOKIE_NAME)?.value) : [];
+    const gaClientId = extractGaClientId(req.cookies.get("_ga")?.value);
+    const acquisition =
+      cookieTouches.length > 0 ? { touches: cookieTouches.map(toAcquisitionTouch), extras: gaClientId ? { gaClientId } : null } : undefined;
+    // 招待リンク由来の保留コード(券の印が先)
+    const pendingInviteCode = gate.enabled("referral") ? req.cookies.get(INVITE_LINK_COOKIE_NAME)?.value?.trim() || null : null;
+
+    const response = NextResponse.json({});
+    const result = await submitSignup({
+      token: ticketTokenOf(req.cookies),
+      form,
+      providers: connectionProviderRegistry.list(),
+      responseCookies: response.cookies,
+      ip: ip ?? undefined,
+      acquisition,
+      pendingInviteCode,
+    });
+
+    const body = NextResponse.json({
+      user: result.user,
+      destination: result.destination,
+      requiresReactivation: result.requiresReactivation,
+      inviteCode: result.inviteCode,
+      rejoin: result.isRejoin,
+    });
+    // セッションの Cookie(establishSession が置いた物)を本文の応答へ写す
+    for (const cookie of response.cookies.getAll()) body.cookies.set(cookie);
+    clearTicketCookie(body.cookies);
+    if (cookieTouches.length > 0) body.cookies.delete(ACQUISITION_COOKIE_NAME);
+    if (pendingInviteCode) body.cookies.delete(INVITE_LINK_COOKIE_NAME);
+    return body;
+  },
+);

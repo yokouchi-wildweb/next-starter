@@ -4,9 +4,9 @@
  * 登録まわりの失敗の記録(audit_logs)の流れと理由(metadata.flow / metadata.reason の値の集合)。loginFailure.ts と同じ置き方。
  *
  * 流れ(flow):
- * - email_link: メールリンクの送信(POST /api/auth/send-email-link)
- * - early_registration_link: 先行登録リンクの送信(POST /api/auth/send-early-registration-link)
- * - register: 本登録(POST /api/auth/register)
+ * - email_link: 確かめのリンクの送信(POST /api/auth/links/signup。入口 /entry の事前登録も同じ道)
+ * - early_registration_link: 先行登録リンクの送信(02-6 で道は退役。前の記録の値として残す)
+ * - register: 本登録フォームの送信(POST /api/auth/signup/submit)
  * - password_reset: パスワード再設定のリンク(POST /api/auth/forgot-password。action は auth.password_reset.failed)
  *
  * 理由(reason):
@@ -16,14 +16,11 @@
  * - hide_my_email_challenge: Hide My Email で reCAPTCHA v2 の追加の認証を求めた(428)
  * - invalid_input: 本登録の入力が検査に通らない
  * - role_disabled: 求めたロールが使えない
- * - token_invalid: ID トークンの検証に失敗(失効・無効化を含む)
- * - provider_uid_missing: トークンから UID が取れない
- * - credential_mismatch: トークンの UID と送られた UID が違う
- * - email_mismatch: トークンのメールとフォームのメールが違う
- * - not_pre_registered: 仮登録が無い
+ * - token_invalid / provider_uid_missing / credential_mismatch / email_mismatch: 02-6 までの ID トークンの本登録の理由(前の記録の値として残す)
+ * - not_pre_registered: 登録の券が無い・期限切れ・使用済み(02-6 から。前は仮登録が無い)
  * - session_invalidated: 全セッション失効の境目より前の認証
  * - already_registered: すでに本登録済み(409)
- * - password_missing / password_set_failed: パスワードが無い / Firebase への設定に失敗
+ * - password_missing / password_set_failed: パスワードが無い / 提供元のアカウント・パスワードの用意に失敗
  * - user_not_found: パスワード再設定で該当のユーザーが無い(黙った止め)
  * - link_generation_failed / mail_send_failed: パスワード再設定のリンクの生成 / メールの送信に失敗
  * - rate_limited_ip / rate_limited_subnet: ルートの回数制限(IP / /24)で断った(429。区切りごとに最初の 1 回だけ記録)

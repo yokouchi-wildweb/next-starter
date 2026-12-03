@@ -1,12 +1,12 @@
 // src/domains/core/auth/services/server/identity/identityServices.test.ts
 //
 // 身元の公開の口(auth.identityServices)と発行元の読み替えの検査(DB・提供元なし。user の書き手と口 auth は偽物)。
-// - issuerReading: 作るときの provider_type は LINE の身元(提供者の範囲つき)だけ(Firebase・X・local は断る)
+// - issuerReading: 外部の身元から作る行の provider_type(LINE = line・Google = google.com・X = twitter.com・ほか oidc、Firebase・local は断る)
 // - findByIdentity: 身元の表で引き、秘匿カラムを null にする / listByIssuer: 身元の表の user_id の絞りとページ
 // - user の受け口 userProviderAccount の auth の項目: 作る(409 の写し)・消す・復元のパスワード(local は何もしない、失敗は 500)
-// - createWithIdentity: identity → 読み替えた provider_type で書き手へ、同じ TX で身元の行と login の許可 /
-//   account → 口でアカウントを作り email の行と身元(選んだ口の発行元)、
-//   同じメールは 409、行の作成が失敗したら作ったアカウントを消して元の誤りを返す
+// - createWithIdentity: identity → 読み替えた provider_type で書き手 createSignupUser へ、同じ TX で身元の行と login の許可(戻りは古い列を渡さない)/
+//   account → prepareSignupAccount(取引の外: 意図 → 口でアカウント。同じメールは 409)→ 行と身元(選んだ口の発行元)と意図を閉じる同じ TX /
+//   戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える / discardSignupAccount は作ったアカウントを消す
 // 実行: pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -70,11 +70,12 @@ mock.module("@/domains/core/user/services/server/userService", {
         state.lastSearch = params;
         return { results: [{ id: "u1" }], total: 1 };
       },
-      createIdentityUser: async (input: Record<string, unknown>) => {
+      createSignupUser: async (input: Record<string, unknown>) => {
         state.lastCreate = input;
-        calls.push(`createIdentityUser:${input.providerType}:${input.providerUid}`);
+        calls.push(`createSignupUser:${input.providerType ?? "-"}:${input.providerUid ?? "-"}:${input.existingUserId ?? "new"}`);
         if (state.insertError) throw state.insertError;
-        return { user: { id: "new" }, isNewUser: state.isNewUser, isRejoin: false };
+        const id = (input.existingUserId as string | null) ?? "new";
+        return { user: { id }, isNewUser: !input.existingUserId, isRejoin: Boolean(input.existingUserId) };
       },
     },
   },
@@ -165,12 +166,12 @@ beforeEach(() => {
 
 const isStatus = (status: number) => (error: unknown) => error instanceof DomainError && error.status === status;
 
-test("issuerReading: 作るときは LINE の身元だけ(Firebase・Google・X・local は 500)", () => {
-  assert.equal(reading.canCreateFromIssuer(LINE), true);
-  assert.equal(reading.canCreateFromIssuer("https://access.line.me"), false, "範囲の無い字面は LINE の身元ではない");
+test("issuerReading: 外部の身元から作る行の provider_type(Firebase・local は 500)", () => {
   assert.equal(reading.providerTypeToCreate(LINE), "line");
+  assert.equal(reading.providerTypeToCreate("https://accounts.google.com"), "google.com");
+  assert.equal(reading.providerTypeToCreate("https://x.com"), "twitter.com");
+  assert.equal(reading.providerTypeToCreate("https://other.example"), "oidc");
   assert.throws(() => reading.providerTypeToCreate(FIREBASE), isStatus(500));
-  assert.throws(() => reading.providerTypeToCreate("https://x.com"), isStatus(500));
   assert.throws(() => reading.providerTypeToCreate("local"), isStatus(500));
 });
 
@@ -190,33 +191,35 @@ test("listByIssuer: 身元の表の user_id で絞り(古い列で絞らない)�
   assert.ok(state.lastSearch?.extraWhere);
 });
 
-test("createWithIdentity identity: LINE の身元で user の書き手へ、同じ TX で身元の行と login の許可", async () => {
-  const result = await m.createWithIdentity({ identity: { issuer: LINE, subject: "U1" }, displayName: "たろう", ip: "203.0.113.1" });
-  assert.equal(result.isNewUser, true);
-  assert.deepEqual(calls, [
-    "createIdentityUser:line:U1",
-    `link:new:${LINE}:U1:lifecycle-tx`,
-    "grant:login:idn-1",
-  ]);
-  assert.deepEqual(state.lastCreate?.tx, { label: "lifecycle-tx" });
-  assert.equal(state.lastCreate?.displayName, "たろう");
-  assert.equal(state.lastCreate?.ip, "203.0.113.1");
-  await assert.rejects(m.createWithIdentity({ identity: { issuer: FIREBASE, subject: "x" }, displayName: null }), isStatus(500));
+const signup = { entry: "signup", method: "line" };
+const base = { email: "a@example.com", name: "たろう", signup };
 
-  // 既存(新規でない)も同じ(身元の行と許可は在れば何もしない)
+test("createWithIdentity identity: 外部の身元で書き手へ(読み替えた古い列)、同じ TX で身元の行と login の許可。戻りは古い列を渡さない", async () => {
+  const result = await m.createWithIdentity({ ...base, identity: { issuer: LINE, subject: "U1" }, ip: "203.0.113.1" });
+  assert.equal(result.isNewUser, true);
+  assert.deepEqual(result.identity, { issuer: LINE, subject: "U1" });
+  assert.deepEqual(calls, ["createSignupUser:line:U1:new", `link:new:${LINE}:U1:lifecycle-tx`, "grant:login:idn-1"]);
+  assert.deepEqual(state.lastCreate?.tx, { label: "lifecycle-tx" });
+  assert.equal(state.lastCreate?.name, "たろう");
+  assert.deepEqual(state.lastCreate?.signup, signup);
+  assert.equal(state.lastCreate?.ip, "203.0.113.1");
+  await assert.rejects(m.createWithIdentity({ ...base, identity: { issuer: FIREBASE, subject: "x" } }), isStatus(500));
+
   calls.length = 0;
-  state.isNewUser = false;
-  await m.createWithIdentity({ identity: { issuer: LINE, subject: "U1" }, displayName: null });
-  assert.deepEqual(calls, ["createIdentityUser:line:U1", `link:new:${LINE}:U1:lifecycle-tx`, "grant:login:idn-1"]);
+  const back = await m.createWithIdentity({ ...base, identity: { issuer: "local", subject: "s-1" }, existingUserId: "u-old" });
+  assert.equal(back.isRejoin, true);
+  assert.deepEqual(calls, ["createSignupUser:-:-:u-old", "link:u-old:local:s-1:lifecycle-tx", "grant:login:idn-1"]);
 });
 
-test("createWithIdentity account: 意図 → 口でアカウントを作り → 行と同じ TX で意図を閉じる(選んだ実装の provider_type と email の行)", async () => {
-  await m.createWithIdentity({ account: { email: "a@example.com", password: "pw-123456" }, displayName: "A", role: "user" });
+test("createWithIdentity account: 取引の外で意図 → 口でアカウント、行と身元と意図を閉じるのは同じ TX(選んだ実装の provider_type)", async () => {
+  const { prepareSignupAccount } = await import("./createWithIdentity");
+  const prepared = await prepareSignupAccount({ email: "a@example.com", password: "pw-123456" });
+  await m.createWithIdentity({ ...base, account: prepared, role: "user" });
   assert.deepEqual(calls, [
     "intent:open:create_account",
     "createAccount:a@example.com",
     "intent:account:i1:acc-1",
-    "createIdentityUser:email:acc-1",
+    "createSignupUser:email:acc-1:new",
     `link:new:${FIREBASE}:acc-1:lifecycle-tx`,
     "grant:login:idn-1",
     "intent:done:i1:new:lifecycle-tx",
@@ -225,20 +228,37 @@ test("createWithIdentity account: 意図 → 口でアカウントを作り → 
   assert.equal(state.lastCreate?.role, "user");
 });
 
-test("createWithIdentity account: 同じメールは 409、ほかの提供元の誤りはそのまま、行の失敗は作ったアカウントを消す", async () => {
+test("createWithIdentity account: 戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える", async () => {
+  const { prepareSignupAccount } = await import("./createWithIdentity");
+  const prepared = await prepareSignupAccount({ email: "a@example.com", password: "pw-new-123", existingUserId: "u-old" });
+  await m.createWithIdentity({ ...base, account: prepared, existingUserId: "u-old" });
+  assert.deepEqual(calls, [
+    "intent:open:set_password",
+    "updateAccount:acc-1:pw-new-123",
+    "createSignupUser:-:-:u-old",
+    `link:u-old:${FIREBASE}:acc-1:lifecycle-tx`,
+    "grant:login:idn-1",
+    "intent:done:i1:u-old:lifecycle-tx",
+  ]);
+});
+
+test("prepareSignupAccount: 同じメールは 409、ほかの提供元の誤りはそのまま。discardSignupAccount は作ったアカウントを消す", async () => {
+  const { prepareSignupAccount, discardSignupAccount } = await import("./createWithIdentity");
   state.createError = "exists";
-  await assert.rejects(m.createWithIdentity({ account: { email: "a@example.com", password: "pw" }, displayName: null }), isStatus(409));
+  await assert.rejects(prepareSignupAccount({ email: "a@example.com", password: "pw" }), isStatus(409));
   state.createError = new Error("provider down");
-  await assert.rejects(m.createWithIdentity({ account: { email: "a@example.com", password: "pw" }, displayName: null }), /provider down/);
+  await assert.rejects(prepareSignupAccount({ email: "a@example.com", password: "pw" }), /provider down/);
   state.createError = null;
   calls.length = 0;
+  const prepared = await prepareSignupAccount({ email: "a@example.com", password: "pw" });
   state.insertError = new Error("insert failed");
-  await assert.rejects(m.createWithIdentity({ account: { email: "a@example.com", password: "pw" }, displayName: null }), /insert failed/);
+  await assert.rejects(m.createWithIdentity({ ...base, account: prepared }), /insert failed/);
+  await discardSignupAccount(prepared);
   assert.deepEqual(calls, [
     "intent:open:create_account",
     "createAccount:a@example.com",
     "intent:account:i3:acc-1",
-    "createIdentityUser:email:acc-1",
+    "createSignupUser:email:acc-1:new",
     "deleteAccount:acc-1",
     "intent:compensated:i3",
   ]);

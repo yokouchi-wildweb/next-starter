@@ -13,8 +13,8 @@
 
 | ステータス | ラベル | 意味 | 主な遷移元 |
 |-----------|--------|------|-----------|
-| `pending` | 仮登録 | 認証プロバイダ側の登録は済んだが本登録（プロフィール入力等）前 | 新規サインアップ / `withdrawn` からの再入会（`registration/preRegisterFromAuth.ts`） |
-| `active` | 有効 | 通常利用可能 | `pending`・`withdrawn` から本登録（`registration/activate.ts`）、`inactive` から復帰（accountLifecycle の `reactivate.ts`） |
+| `pending` | 仮登録(02-6 で作られなくなった古い行) | 前の流れの本登録の前の行(02-9 の切り替えで消す) | - (本登録の送信が同じ users.id で `active` に戻す) |
+| `active` | 有効 | 通常利用可能 | 本登録フォームの送信・`withdrawn` からの戻り（`registration/createSignupUser.ts`）、`inactive` から復帰（accountLifecycle の `reactivate.ts`） |
 | `inactive` | 休会中 | ユーザー自身による一時休止 | `active` から本人操作（accountLifecycle の `pause.ts`） |
 | `suspended` | 処分保留 | 管理者による一時的な利用制限（復帰可能） | 管理者のステータス変更 |
 | `banned` | 永久追放 | 規約違反等による恒久的な利用停止 | 管理者のステータス変更 |
@@ -43,7 +43,7 @@ users の行を書くのは `services/server` だけ(状態の履歴と節目 us
 - ログインできる利用者の作り手(管理者・管理画面の一般利用者・デモの管理者と一般利用者・復元)は行と同じ節目の TX で身元を書く: 自前のパスワード = `linkLocalAccount({ userId, subject, passwordHash }, tx)`(自前の身元・login の許可・パスワードの資格)、提供元のアカウント = `settle`。ゲスト・シードのデモ利用者は身元を持たない(D97)
 - 提供元のアカウントを作る・消す・パスワードを書くのも user は提供元(Firebase など)を直に呼ばない: 管理画面の一般利用者の作成(`createGeneralUser`)・デモの一般利用者の作成(`createDemoUser`)・ソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`、auth の資格の操作を通す)に頼む。同じメールは 409・ほかの提供元の誤りは 500・復元のパスワードの書き込みの失敗は 500(今までと同じ)。行の作成が失敗したら作ったアカウントを消す(`remove`)。項目が無い構成では一般利用者をパスワードで作れない(500)
   - 資格の操作の 3 段: 項目の `create` / `setPassword` / `setLoginEmail` / `setLoginPhone` は取引の外で呼び(意図 → 提供元)、書き手は自分の節目の TX の中で `settle(intent, userId, tx)` を呼んで意図を閉じる。提供元に写すのは資格だけ(表示名は渡さない)。詳細: src/domains/core/auth/API.md「資格の操作」
-- 身元つきの利用者(新しいログインの方法)は auth の `createWithIdentity` が作る(user の書き手 `createIdentityUser` を auth だけが呼ぶ)。身元を持たない利用者(デモ・シミュレーター・管理の側の記録)は user の公開の `createIdentitylessUser`(API.md)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
+- 身元つきの利用者は本登録フォームの送信で auth の `createWithIdentity` が作る(user の書き手 `createSignupUser` を auth だけが呼ぶ)。身元を持たない利用者(デモ・シミュレーター・管理の側の記録)は user の公開の `createIdentitylessUser`(API.md)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
 - `update` / `updateSelf` は status を書かない: status を渡すと 400(黙って捨てない)
 
 ## Usage
@@ -423,7 +423,7 @@ const SORT_OPTIONS = [...DEFAULT_USER_LIST_SORT_OPTIONS, { label: "保有コイ�
 
 - `pnpm test src/domains/core/user`(マイページのメニュー・アバター・一般ユーザー一覧・管理モーダル)
 - 表示名の判定: `pnpm test src/domains/core/user/services/server/helpers/nameAvailability.test.ts`(DB 不要な判定だけ。同時実行の直列化と SQL の判定スコープは対象外)
-- 身元つきの利用者の書き手: `pnpm test src/domains/core/user/services/server/registration/createIdentityUser.test.ts`
+- 退会者が戻っても戻らない物の一覧: `pnpm test src/domains/core/user/services/server/lifecycle/lostOnRejoin.test.ts`
 - 身元を持たない利用者の作り手: `pnpm test src/domains/core/user/services/server/creation/createIdentitylessUser.test.ts`
 - 登録の完了のメールの文面: `pnpm test src/domains/core/user/messages`
 

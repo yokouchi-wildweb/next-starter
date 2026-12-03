@@ -44,7 +44,7 @@ beforeEach(() => {
   consumeCalls.length = 0;
 });
 
-const request = (body: unknown) => new Request("http://localhost/api/auth/register", { method: "POST", body: JSON.stringify(body) }) as never;
+const request = (body: unknown) => new Request("http://localhost/api/auth/signup/submit", { method: "POST", body: JSON.stringify(body) }) as never;
 
 test("既知ユーザー: targetId / subjectUserId は user.id、メールは残さない", async () => {
   await recordSignupFailure({ flow: "register", reason: "already_registered", email: "a@example.test", user: { id: "u1" } as never });

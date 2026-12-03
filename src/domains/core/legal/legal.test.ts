@@ -7,9 +7,10 @@ import { EXAMPLE_BUSINESS } from "@/lib/business";
 import type { LegalDocument } from "@/lib/structuredDocument";
 
 import { buildLegalDocument, checkLegalRelease, LEGAL_DOCUMENT_KINDS, LEGAL_EXAMPLES, legalVariables, sampleLegalDocuments, type LegalConfig } from "./index";
+import type { OwnLegalDocument } from "./types";
 
 const base: LegalConfig = legalConfigDef.compose({});
-const own: LegalDocument = { title: "{{SERVICE_NAME}} の規約", enactedAt: "2030年1月1日", sections: [{ title: "第一", content: ["{{COMPANY_NAME}} と {{PAYMENT_METHODS}}"], children: [{ content: ["{{EMAIL}}"] }] }] };
+const own: OwnLegalDocument = { title: "{{SERVICE_NAME}} の規約", enactedAt: "2030年1月1日", sections: [{ title: "第一", content: ["{{COMPANY_NAME}} と {{PAYMENT_METHODS}}"], children: [{ content: ["{{EMAIL}}"] }] }] };
 
 /** 例文の形(31 で今までの src/config/documents の文面と一致を確かめて写した。形が変わったら examples/CHANGELOG.md と notice) */
 const EXAMPLE_SHAPES = {
@@ -81,7 +82,9 @@ test("許認可の欄があれば id licenses の節を埋める(key を省く�
 
 test("合成の検査: own に文面が無い・節が空なら ConfigValidationError", () => {
   assert.throws(() => legalConfigDef.compose({ documents: { terms: { source: "own" } as never } }), /legal/);
-  assert.throws(() => legalConfigDef.compose({ documents: { privacy: { source: "own", document: { title: "x", sections: [] } } } }), /legal/);
+  assert.throws(() => legalConfigDef.compose({ documents: { privacy: { source: "own", document: { title: "x", sections: [], enactedAt: "2030年1月1日" } } } }), /legal/);
+  // 版の日付(lastUpdatedAt か enactedAt)の無い own は通さない(D109)
+  assert.throws(() => legalConfigDef.compose({ documents: { terms: { source: "own", document: { title: "x", sections: [{ content: ["a"] }] } as never } } }), /legal/);
 });
 
 test("本番の検査: sample の文書があれば本番で失敗(Tier1 は警告)、全部 own か本番でなければ通す", () => {

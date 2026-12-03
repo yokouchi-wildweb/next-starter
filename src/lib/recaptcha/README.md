@@ -79,7 +79,7 @@ import { RECAPTCHA_ACTIONS } from "@/lib/recaptcha";
 
 export const POST = createApiRoute(
   {
-    operation: "POST /api/auth/register",
+    operation: "POST /api/auth/signup/submit",
     operationType: "write",
     access: "public",
     recaptcha: {

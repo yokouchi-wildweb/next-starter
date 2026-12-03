@@ -20,7 +20,7 @@ import {
   createIdentitylessUser,
 } from "./creation";
 import { seedCreate } from "./creation/seedCreate";
-import { registerFromAuth, preRegisterFromAuth, createIdentityUser } from "./registration";
+import { createSignupUser, sendRegistrationCompleteMail } from "./registration";
 import { create } from "./wrappers/create";
 import { hardDelete } from "./wrappers/hardDelete";
 import { deleteUser } from "./wrappers/delete";
@@ -46,7 +46,7 @@ export {
 
 // 行を作る一括書き込み・複製系は update ラッパー (表示名の一意性ガード / ステータス履歴 / Firebase 同期 /
 // セッション失効) を通らないため公開しない。汎用 /api/user/** の該当ルートは 404、CSV インポートも拒否される。
-// サービス内部で必要な場合は base を直接使う (例: registration/setPending.ts の base.upsert)。
+// サービス内部で必要な場合は base を直接使う (例: registration/createSignupUser.ts の base.upsert)。
 // bulkUpdate / bulkUpdateByIds は副作用の無い列に限ったラッパーを公開する (wrappers/bulkUpdate.ts)。
 // 一括削除も softDelete (ステータス変更 / クリーンアップ / 監査ログ) を通らないため公開しない (該当ルートは 404)。
 // 条件での一括更新 bulkUpdateByQuery (列の制限なし) と物理の一括削除 bulkHardDeleteByIds も同じ理由で公開しない
@@ -116,9 +116,8 @@ export const userService = {
   reactivateUser,
   // セッション失効の境界時刻を書く(auth の invalidateSessionsForUser。提供元の失効と監査は auth)
   invalidateSessionBoundary,
-  // registration (auth)
-  registerFromAuth,
-  preRegisterFromAuth,
-  // 身元つきの利用者を引く・作る書き手(auth の createWithIdentity だけが呼ぶ。ほかは auth の公開の createWithIdentity を使う)
-  createIdentityUser,
+  // 本登録フォームの送信で作る・退会者を戻す書き手(auth の createWithIdentity だけが呼ぶ。ほかは auth の公開の createWithIdentity を使う)
+  createSignupUser,
+  // 登録完了のメール(auth の本登録の送信がコミットの後に。失敗は呼び手が記録だけ)
+  sendRegistrationCompleteMail,
 };

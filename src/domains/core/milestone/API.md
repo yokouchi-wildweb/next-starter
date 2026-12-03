@@ -88,8 +88,8 @@ evaluate: async ({ userId, payload }, tx) => {
 
 #### `user_registered`
 
-- **場所**: `auth/services/server/registration.ts` の `register()` の後段（`postRegistrationMilestones.ts` の `runPostRegistrationMilestones`）
-- **タイミング**: 本登録の守り（ID トークンの検証・メール一致・仮登録の確認）→ `registerFromAuth`（active 化）→ プロフィール・流入経路・招待コードの後、セッション発行の前に 1 回。登録の守りより前には発火しない
+- **場所**: `auth/services/server/signup/submit.ts` の `submitSignup()`（POST /api/auth/signup/submit）の後段（`postRegistrationMilestones.ts` の `runPostRegistrationMilestones`）
+- **タイミング**: 本登録の守り（登録の券・相手の確かめ直し）→ 利用者の作成・退会者の戻り（同じ取引で身元・規約の同意）のコミット → プロフィール・流入経路・招待コードの後、セッション発行の前に 1 回。登録の守りより前には発火しない
 - **トランザクション**: 登録とは別の 1 つの tx を開いて評価する（このトリガーの定義が無ければ開かない）。`onAchieved` に渡る `tx` で付与すれば、付与と `milestones` の記録が同時に確定する（同じ人の同時の 2 回目は記録のユニークで落ち、付与も巻き戻る）
 - **1 人 1 回**: `milestones` の `user_id + milestone_key` のユニーク。退会後の再登録など同じ `users.id` の 2 度目の本登録では、発火しても達成済みで走らない
 - **失敗時**: 定義ごとの失敗は SAVEPOINT で分離（他の定義は確定する）。評価そのもの・tx の失敗はログだけで、**登録は止めない**（登録は確定済みで巻き戻さない）

@@ -114,8 +114,7 @@ core は画面を同梱しない。ユーザー詳細 (admin) に載せる場合
 | 契機 | 呼び出し元 | event_type |
 |---|---|---|
 | ログイン成功 | `user/services/server/wrappers/updateLastAuthenticated.ts` | `login` |
-| サインアップ / 再入会成功 | `user/services/server/registration/preRegisterFromAuth.ts` | `signup` |
-| 身元つきの新規作成・再登録(LINE など、auth の createWithIdentity) | `user/services/server/registration/createIdentityUser.ts` | `signup` |
+| 本登録フォームの送信(新規・退会者の戻り。auth の createWithIdentity) | `user/services/server/registration/createSignupUser.ts` | `signup` |
 | 明示ログアウト | `app/api/auth/logout/route.ts` | `logout` |
 | 休止 (pause) | `app/api/account-lifecycle/pause/route.ts` | `logout` |
 | 退会 (withdraw) | `app/api/account-lifecycle/withdraw/route.ts` | `logout` |

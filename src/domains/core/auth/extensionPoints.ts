@@ -42,7 +42,7 @@ export const extensionPoints = {
     side: "client",
   },
   // 外部の id の持ち主(auth.externalIdOwner): <ドメイン>/plugs/externalIdOwners/<名前>.ts の export const owner(0 個以上)。
-  // 外部ログインの戻りで新しい利用者を作る前に、その外部の id を別の利用者が持つかを聞く(読むだけ)。持っていれば設定 sameEmailPolicy が決める。
+  // 外部ログインの戻りで新しい利用者を作る前に、その外部の id を別の利用者が持つかを聞く(読むだけ)。持っていれば作らず、その利用者でのログインへ案内する(linked_account)。
   // 使う時に門番で閉じたドメインの項目を外す(閉じた userLineProfile は答えない)。読み手 services/server/connections/externalIdOwner.ts
   externalIdOwners: {
     change: "add",
@@ -73,6 +73,17 @@ export const extensionPoints = {
     export: "item",
     type: { from: "@/domains/core/auth/types", name: "ConnectionEventHandler" },
     side: "server",
+  },
+  // 本登録フォームの同意の差し込み(auth.signupFlow、D48 D110): <ドメイン>/plugs/signupConsents/<名前>.ts の export const item(0 個以上、
+  // name = フォームの値 consents の鍵)。記録の持ち主のドメインに置く(上流: messaging の marketingConsent)。本登録の送信の取引の中で、
+  // 値を送った項目だけを呼ぶ(上流のフォームに欄は無く値は形を決めずに渡す)。使う時に門番で閉じたドメインの項目を外す。読み手 services/server/signup/submit.ts
+  signupConsents: {
+    change: "add",
+    plugs: true,
+    export: "item",
+    type: { from: "@/domains/core/auth/types", name: "SignupConsentItem" },
+    side: "server",
+    key: "name",
   },
 };
 

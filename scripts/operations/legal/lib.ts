@@ -21,8 +21,14 @@ export function overrideFileText(value: OverrideValue): string {
   return `${HEADER}\nexport default ${body} satisfies LegalOverride;\n`;
 }
 
+/** 最終改定日の字面(例 "2026年12月3日") */
+export function formatLegalDate(date: Date): string {
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
 /**
- * 選んだ文書を例文の写しで own にした上書きの値。既に own の文書は force でない限り変えず、理由を返す
+ * 選んだ文書を例文の写しで own にした上書きの値。既に own の文書は force でない限り変えず、理由を返す。
+ * 写しには最終改定日 lastUpdatedAt = 今日を書く(own は版の日付が型で必須、規約の同意の版 D109。文面を直したら書き直す)
  * @param current 今の上書きの値(export default)
  */
 export function withExamples(
@@ -30,6 +36,7 @@ export function withExamples(
   kinds: readonly LegalDocumentKind[],
   examples: Record<LegalDocumentKind, LegalDocument>,
   force: boolean,
+  today: Date = new Date(),
 ): { value: OverrideValue; written: LegalDocumentKind[]; skipped: string[] } {
   const documents = { ...(current.documents ?? {}) } as Record<string, unknown>;
   const written: LegalDocumentKind[] = [];
@@ -40,7 +47,7 @@ export function withExamples(
       skipped.push(`${kind} は既に source: "own" です(例文で上書きするなら --force)`);
       continue;
     }
-    documents[kind] = { source: "own", document: structuredClone(examples[kind]) };
+    documents[kind] = { source: "own", document: { ...structuredClone(examples[kind]), lastUpdatedAt: formatLegalDate(today) } };
     written.push(kind);
   }
   return { value: { ...current, documents }, written, skipped };
