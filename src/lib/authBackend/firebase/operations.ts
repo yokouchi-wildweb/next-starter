@@ -29,6 +29,7 @@ function toAccount(user: UserRecord): AuthAccount {
     linkedProviders: user.providerData
       .filter((p) => p.providerId !== "password" && p.providerId !== "phone" && p.uid)
       .map((p) => ({ providerId: p.providerId, uid: p.uid })),
+    hasPassword: user.providerData.some((p) => p.providerId === "password"),
   };
 }
 

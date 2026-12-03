@@ -21,6 +21,7 @@ function toAccount(record: LocalCredentialRecord): AuthAccount {
     phoneNumber: record.phoneNumber,
     disabled: record.disabled,
     linkedProviders: [],
+    hasPassword: record.passwordHash !== null,
   };
 }
 

@@ -49,6 +49,7 @@ export const authContract = defineBackendContract<AuthAdapter>("auth", [
       assert.equal(got?.email, "a@example.com");
       assert.equal(got?.disabled, false);
       assert.deepEqual(got?.linkedProviders, []); // メールとパスワードで作ったアカウントは外部の提供元を持たない
+      assert.equal(got?.hasPassword, true); // パスワードで作ったアカウントはメールとパスワードでログインできる
       assert.equal(typeof auth.accountIssuer(), "string");
       assert.equal((await auth.findAccountByEmail("a@example.com"))?.accountId, accountId);
       assert.equal(await auth.findAccountByEmail("none@example.com"), null);

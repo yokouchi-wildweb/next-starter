@@ -14,7 +14,7 @@
 import { rethrowIfNotConfigured } from "@/domains/core/auth/services/server/authPort";
 import { credentialOps } from "@/domains/core/auth/services/server/credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "@/domains/core/auth/services/server/identity/createProviderAccount";
-import { emailAccountOf } from "@/domains/core/auth/services/server/identity/emailAccount";
+import { passwordAccountOf } from "@/domains/core/auth/services/server/identity/passwordAccount";
 import { identityFor, loginIssuersOf, providerAccountOf } from "@/domains/core/auth/services/server/identity/identityReads";
 import { linkAccountIdentity, linkLoginIdentity } from "@/domains/core/auth/services/server/identity/linkLoginIdentity";
 import { upsertPasswordCredential } from "@/domains/core/auth/services/server/connections/store";
@@ -58,13 +58,13 @@ export const item: UserProviderAccountItem = {
       throw new DomainError("Firebase認証情報の更新に失敗しました", { status: 500 });
     }
   },
-  // メールがログインの名前なのはメールとパスワードのアカウントだけ(emailAccountOf、D58 (1)。Firebase の外部ログインのアカウントのメールは写さない)
+  // メールがログインの名前なのはパスワードを持つアカウントだけ(passwordAccountOf、D58 (1)。パスワードの無い Firebase の外部ログインのアカウントのメールは写さない)
   setLoginEmail: ({ userId, email }) =>
     writeLoginName(
       userId,
       { conflict: "同じメールアドレスのユーザーが既に存在します", failed: "メールアドレスの更新に失敗しました" },
       (account) => credentialOps.setLoginEmail({ userId, account, email }),
-      emailAccountOf,
+      passwordAccountOf,
     ),
   setLoginPhone: ({ userId, phoneNumber }) =>
     writeLoginName(

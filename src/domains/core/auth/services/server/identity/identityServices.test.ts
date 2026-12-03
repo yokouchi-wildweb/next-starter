@@ -26,6 +26,7 @@ const state = {
   accountSubject: "acc-1" as string | null,
   /** 提供元のアカウントにつながる外部の提供元(空 = メールとパスワードのアカウント) */
   linkedProviders: [] as Array<{ providerId: string; uid: string }>,
+  hasPassword: true,
 };
 
 const LINE = "https://access.line.me#provider=P1";
@@ -135,7 +136,7 @@ before(async () => {
           calls.push(`deleteAccount:${accountId}`);
         },
         accountIssuer: () => FIREBASE,
-        getAccount: async (accountId: string) => ({ accountId, email: null, phoneNumber: null, disabled: false, linkedProviders: state.linkedProviders }),
+        getAccount: async (accountId: string) => ({ accountId, email: null, phoneNumber: null, disabled: false, linkedProviders: state.linkedProviders, hasPassword: state.hasPassword }),
         updateAccount: async (accountId: string, input: { password?: string }) => {
           calls.push(`updateAccount:${accountId}:${input.password}`);
           if (state.createError) throw state.createError;
@@ -159,6 +160,7 @@ beforeEach(() => {
   state.isNewUser = true;
   state.accountSubject = "acc-1";
   state.linkedProviders = [];
+  state.hasPassword = true;
   intentSeq = 0;
   createdAccounts.clear();
   mock.method(console, "error", () => {});
@@ -307,14 +309,17 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
   assert.deepEqual(calls, ["intent:open:create_account", "createAccount:a@example.com", "intent:failed:i3", "intent:open:set_password", "updateAccount:acc-1:pw", "intent:failed:i4"]);
 });
 
-test("userProviderAccount の auth の項目: ログインの名前(メールはメールとパスワードのアカウントだけ、身元の無い利用者は何もしない)", async () => {
+test("userProviderAccount の auth の項目: ログインの名前(メールはパスワードを持つアカウントだけ、身元の無い利用者は何もしない)", async () => {
   const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
+  // Google でつないだ Firebase のアカウント: パスワードが無ければメールはログインの名前でない
   state.linkedProviders = [{ providerId: "google.com", uid: "g-1" }];
+  state.hasPassword = false;
   assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: null });
+  state.hasPassword = true;
   state.accountSubject = null;
   assert.deepEqual(await item.setLoginPhone({ userId: "u1", phoneNumber: null }), { intentId: null });
   state.accountSubject = "acc-1";
-  state.linkedProviders = [];
+  // Google がつながったままパスワードを足したアカウント: メールはログインの名前なので提供元へ書く
   assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: "i1" });
   assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:undefined"]);
 });

@@ -15,6 +15,11 @@ export type AuthAccount = {
   disabled: boolean;
   /** つないだ外部の提供元(自前の実装は [])。身元の表の埋め戻しが Google の身元を作るのに読む(D102) */
   linkedProviders: AuthLinkedProvider[];
+  /**
+   * メールとパスワードでログインできるか(Firebase = providerData に password、自前 = パスワードの資格がある)。
+   * パスワードを持つ人の判断はこれだけを読む(つないだ外部の提供元の有無では決めない)
+   */
+  hasPassword: boolean;
 };
 
 export type CreateAccountInput = {

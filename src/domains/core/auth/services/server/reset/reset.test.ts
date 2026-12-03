@@ -25,7 +25,7 @@ function setup() {
     isRegistered: (status) => status === "active",
     localCredentialOf: async (userId) =>
       userId === "u-local" ? { identity: { issuer: "local", subject: "acc-local" }, credential: { hash: "h" } } : null,
-    emailAccountOf: async (userId) => {
+    passwordAccountOf: async (userId) => {
       providerReads.push(userId);
       return userId === "u-fb" ? { issuer: "firebase", subject: "acc-fb" } : null;
     },

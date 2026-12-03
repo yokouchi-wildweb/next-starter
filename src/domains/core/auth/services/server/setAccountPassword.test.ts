@@ -71,8 +71,8 @@ mock.module("./identity/identityReads", {
     localCredentialOf: async () => (accounts.local ? { identity: { id: "idn-local", subject: accounts.local }, credential: null } : null),
   },
 });
-mock.module("./identity/emailAccount", {
-  namedExports: { emailAccountOf: async () => (accounts.email ? { issuer: "https://securetoken.google.com/p", subject: accounts.email } : null) },
+mock.module("./identity/passwordAccount", {
+  namedExports: { passwordAccountOf: async () => (accounts.email ? { issuer: "https://securetoken.google.com/p", subject: accounts.email } : null) },
 });
 mock.module("./connections/store", {
   namedExports: {
