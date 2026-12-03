@@ -317,7 +317,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |
 | `useAutoLogout({ redirectTo })` | `redirectTo: string`（ログアウト後の遷移先。loader が内部パスに限定した値） | `{ isLoading, error, retry }` |
-| `useSignupComplete()` | なし | `{ isChecking, isValidTransition, destination }` |
+| `useSignupComplete()` | なし | `{ isChecking, isValidTransition, destination, entry }` |
 
 - `useAutoLogout`: mount で 1 回だけ `useLogout` の logout を呼ぶ(StrictMode の 2 回目の effect でも 1 回)。成功で `redirectTo` へページの読み直し(D139)。失敗は `error`(`HttpError | null`)に入り、`retry()` で呼び直す(手動のボタンは `LogoutButton` でもよい)
-- `useSignupComplete`(ようこそ): 遷移の守り(`/signup/register` からのトークン付き遷移だけを通し、それ以外はエラー画面)と、正当な遷移でのサインアップ完了コンバージョン(mount あたり 1 回、env 未設定なら何もしない)。`destination` = URL の `?next=` をサイト内のパスに限った物(無ければ `signup.welcomeDestination`)。`isChecking` の間は読み込み中を描く
+- `useSignupComplete`(ようこそ): 遷移の守り(`/signup/register` からのトークン付き遷移だけを通し、それ以外はエラー画面)と、正当な遷移でのサインアップ完了コンバージョン(mount あたり 1 回、env 未設定なら何もしない)。`destination` = URL の `?next=` をサイト内のパスに限った物(無ければ `signup.welcomeDestination`、入口 entry は `entryWelcomeDestination`)。`entry` = `"entry"`(URL の `?entry=entry`、本登録フォームの hook が券の入口 `/entry` の時に付ける)か `"signup"`。文言は `entry` で `texts.entryWelcome*` / `welcome*` を選ぶ(D91 (e))。`isChecking` の間は読み込み中を描く

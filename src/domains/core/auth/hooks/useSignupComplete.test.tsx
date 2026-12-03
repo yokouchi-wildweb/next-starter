@@ -3,6 +3,7 @@
 // - 守りに渡す条件は /signup/register からだけ・失敗はエラー
 // - 正当な遷移: StrictMode・再描画でもコンバージョン signup は 1 回 / 不正な遷移・確認中: 0 回
 // - 行き先: ?next= のサイト内のパス、外・無しは設定 signup.welcomeDestination
+// - 入口: ?entry=entry だけ entry、ほか signup / signupWelcomeHref は入口 entry の時だけ &entry=entry を運ぶ
 // 実行: pnpm test src/domains/core/auth/hooks/useSignupComplete.test.tsx
 import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -43,12 +44,13 @@ mock.module("@/lib/googleTag/googleTag", {
 let act: typeof import("react").act;
 let createRoot: typeof import("react-dom/client").createRoot;
 let useSignupComplete: typeof import("./useSignupComplete").useSignupComplete;
+let signupWelcomeHref: typeof import("./useSignupComplete").signupWelcomeHref;
 before(async () => {
   ({ act } = await import("react"));
   ({ createRoot } = await import("react-dom/client"));
   const { useGoogleAdsConversion } = await import("@/lib/googleTag");
   mock.module("@/lib/googleTag", { namedExports: { useGoogleAdsConversion } });
-  ({ useSignupComplete } = await import("./useSignupComplete"));
+  ({ useSignupComplete, signupWelcomeHref } = await import("./useSignupComplete"));
 });
 after(() => dom.window.close());
 beforeEach(() => {
@@ -74,7 +76,7 @@ test("守りの条件: /signup/register からだけ、失敗はエラー。結�
   const root = createRoot(document.createElement("div"));
   await act(async () => root.render(view(0)));
   assert.deepEqual(guardConfigs[0], { allowedReferers: ["/signup/register"], onFail: { action: "error" } });
-  assert.deepEqual(latest, { isChecking: true, isValidTransition: false, destination: "/" });
+  assert.deepEqual(latest, { isChecking: true, isValidTransition: false, destination: "/", entry: "signup" });
   await act(async () => root.unmount());
 });
 
@@ -114,4 +116,24 @@ test("行き先: ?next= のサイト内のパス、外のオリジン・無し�
   await act(async () => root.render(view(2)));
   assert.equal(latest?.destination, "/");
   await act(async () => root.unmount());
+});
+
+test("入口: ?entry=entry だけ entry、ほかは signup", async () => {
+  const root = createRoot(document.createElement("div"));
+  search = "next=%2F&entry=entry";
+  await act(async () => root.render(view(0)));
+  assert.equal(latest?.entry, "entry");
+  search = "next=%2F&entry=other";
+  await act(async () => root.render(view(1)));
+  assert.equal(latest?.entry, "signup");
+  search = "";
+  await act(async () => root.render(view(2)));
+  assert.equal(latest?.entry, "signup");
+  await act(async () => root.unmount());
+});
+
+test("signupWelcomeHref: 入口 entry の時だけ &entry=entry、行き先が無ければ設定の既定", () => {
+  assert.equal(signupWelcomeHref({ destination: "/mypage", entry: "signup" }), "/signup/complete?next=%2Fmypage");
+  assert.equal(signupWelcomeHref({ destination: null, entry: "entry" }), "/signup/complete?next=%2F&entry=entry");
+  assert.equal(signupWelcomeHref({ destination: null, entry: "login" }), "/signup/complete?next=%2F");
 });

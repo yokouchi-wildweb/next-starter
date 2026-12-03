@@ -54,11 +54,13 @@ export type AuthConfig = {
     defaultRole: string;
     /** ようこその画面の『はじめる』の既定の行き先(登録の流れが行き先を持たない時。サイト内のパス) */
     welcomeDestination: string;
+    /** /entry(事前登録)から来た人のようこその『entryWelcomeLabel』の既定の行き先(D91 (e)。サイト内のパス) */
+    entryWelcomeDestination: string;
     /**
      * 新規登録の画面の文言(D42 D63、fork の値)。{email} = 送った宛先 / {providers} = 外部の提供元の名前(「、」区切り)
      * - start*: 最初の画面 / sent*: リンクを送った後(同じ画面) / registered*: 本登録済みの人への案内(同じ画面、D86)
      * - continue*: リンクの着地(『続ける』、D65) / linkInvalid: 使えないリンク / register*: 本登録フォーム / rejoin*: 退会者の戻り(D63)
-     * - welcome*: ようこそ(D41 D42) / entry*: 事前登録(/entry、D91 (e))
+     * - welcome*: ようこそ(D41 D42) / entry*: 事前登録(/entry、D91 (e)) / entryWelcome*: /entry から来た人のようこそ(D91 (e))
      */
     texts: {
       startEmailLabel: string;
@@ -86,6 +88,9 @@ export type AuthConfig = {
       entryTitle: string;
       entrySubmitLabel: string;
       entrySentBody: string;
+      entryWelcomeTitle: string;
+      entryWelcomeBody: string;
+      entryWelcomeLabel: string;
     };
     /** Hide My Email 検知時のアクション */
     hideMyEmailAction: HideMyEmailAction;
@@ -295,6 +300,7 @@ const defaults: AuthConfig = {
     allowedRoles: ["user"],
     defaultRole: "user",
     welcomeDestination: "/",
+    entryWelcomeDestination: "/",
     texts: {
       startEmailLabel: "メールアドレス",
       startSubmitLabel: "メールアドレスで登録",
@@ -321,6 +327,9 @@ const defaults: AuthConfig = {
       entryTitle: "事前登録はこちら",
       entrySubmitLabel: "メールアドレスで事前登録",
       entrySentBody: "{email} に事前登録の続きのリンクを送りました。メールのリンクを開いて登録を続けてください。",
+      entryWelcomeTitle: "事前登録が完了しました",
+      entryWelcomeBody: "事前登録ありがとうございます。始まりましたらお知らせします。",
+      entryWelcomeLabel: "トップへ",
     },
     hideMyEmailAction: "challenge",
   },
