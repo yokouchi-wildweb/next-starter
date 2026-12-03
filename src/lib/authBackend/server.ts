@@ -14,13 +14,10 @@ export {
 } from "./errors";
 export type {
   AuthAccount,
-  AuthLinkedProvider,
   AuthAdapter,
   AuthCredential,
   AuthOperations,
   CreateAccountInput,
-  CreateEmailLinkInput,
-  EmailLinkKind,
   LocalCredentialRecord,
   LocalCredentialStore,
   UpdateAccountInput,

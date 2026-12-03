@@ -48,7 +48,6 @@ export const authContract = defineBackendContract<AuthAdapter>("auth", [
       const got = await auth.getAccount(accountId);
       assert.equal(got?.email, "a@example.com");
       assert.equal(got?.disabled, false);
-      assert.deepEqual(got?.linkedProviders, []); // メールとパスワードで作ったアカウントは外部の提供元を持たない
       assert.equal(got?.hasPassword, true); // パスワードで作ったアカウントはメールとパスワードでログインできる
       assert.equal(typeof auth.accountIssuer(), "string");
       assert.equal((await auth.findAccountByEmail("a@example.com"))?.accountId, accountId);
@@ -122,22 +121,6 @@ export const authContract = defineBackendContract<AuthAdapter>("auth", [
       const { accountId } = await auth.createAccount({ email: "rv@example.com", password: "pw-123456" });
       await auth.revokeSessions(accountId);
       await auth.revokeSessions("missing");
-    },
-  },
-  {
-    name: "メールリンク: 扱う実装は URL を返す",
-    async run(adapter) {
-      const auth = ops(adapter);
-      await auth.createAccount({ email: "link@example.com", password: "pw-123456" });
-      for (const input of [
-        { kind: "signIn", email: "link@example.com", continueUrl: "https://example.com/done" },
-        { kind: "passwordReset", email: "link@example.com", continueUrl: "https://example.com/password/reset" },
-        { kind: "changeEmail", email: "link@example.com", newEmail: "new@example.com", continueUrl: "https://example.com/email/verify" },
-      ] as const) {
-        const url = await supported(() => auth.createEmailLink(input));
-        if (url === undefined) return;
-        assert.ok(url.startsWith("http"), `not a url: ${url}`);
-      }
     },
   },
 ]);

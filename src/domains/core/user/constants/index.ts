@@ -2,7 +2,6 @@
 
 export {
   USER_PROVIDER_TYPES,
-  OAUTH_PROVIDER_IDS,
 } from "./provider";
 
 // ロール設定

@@ -7,8 +7,6 @@ export type {
   AuthCredential,
   AuthOperations,
   CreateAccountInput,
-  CreateEmailLinkInput,
-  EmailLinkKind,
   LocalCredentialRecord,
   LocalCredentialStore,
   UpdateAccountInput,

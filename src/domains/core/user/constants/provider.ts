@@ -15,10 +15,3 @@ export const USER_PROVIDER_TYPES = [
   "saml",
   "custom",
 ] as const;
-
-export const OAUTH_PROVIDER_IDS = {
-  google: "google.com",
-  yahoo: "yahoo.com",
-  facebook: "facebook.com",
-  twitter: "twitter.com",
-} as const satisfies Record<string, (typeof USER_PROVIDER_TYPES)[number]>;

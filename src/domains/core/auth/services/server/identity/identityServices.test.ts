@@ -25,7 +25,6 @@ const state = {
   /** 選んだ実装(Firebase)の身元の subject(providerAccountOf の元。null = 身元なし) */
   accountSubject: "acc-1" as string | null,
   /** 提供元のアカウントにつながる外部の提供元(空 = メールとパスワードのアカウント) */
-  linkedProviders: [] as Array<{ providerId: string; uid: string }>,
   hasPassword: true,
 };
 
@@ -136,7 +135,7 @@ before(async () => {
           calls.push(`deleteAccount:${accountId}`);
         },
         accountIssuer: () => FIREBASE,
-        getAccount: async (accountId: string) => ({ accountId, email: null, phoneNumber: null, disabled: false, linkedProviders: state.linkedProviders, hasPassword: state.hasPassword }),
+        getAccount: async (accountId: string) => ({ accountId, email: null, phoneNumber: null, disabled: false, hasPassword: state.hasPassword }),
         updateAccount: async (accountId: string, input: { password?: string }) => {
           calls.push(`updateAccount:${accountId}:${input.password}`);
           if (state.createError) throw state.createError;
@@ -159,7 +158,6 @@ beforeEach(() => {
   state.lastCreate = null;
   state.isNewUser = true;
   state.accountSubject = "acc-1";
-  state.linkedProviders = [];
   state.hasPassword = true;
   intentSeq = 0;
   createdAccounts.clear();
@@ -312,7 +310,6 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
 test("userProviderAccount の auth の項目: ログインの名前(メールはパスワードを持つアカウントだけ、身元の無い利用者は何もしない)", async () => {
   const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
   // Google でつないだ Firebase のアカウント: パスワードが無ければメールはログインの名前でない
-  state.linkedProviders = [{ providerId: "google.com", uid: "g-1" }];
   state.hasPassword = false;
   assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: null });
   state.hasPassword = true;

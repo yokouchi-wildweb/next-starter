@@ -168,7 +168,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   }
 
   // 自前の身元(auth_identities の発行元 "local")とパスワードの資格(auth_password_credentials)。users の古い列は読まない(02-6、D29)。
-  // 身元か資格が無い(外部ログインだけの人・埋め戻しの前)= 自前のアカウントが無いのと同じ 401 account_not_found(D78 D82)
+  // 身元か資格が無い(外部ログインだけの人)= 自前のアカウントが無いのと同じ 401 account_not_found(D78 D82)
   const local = await localCredentialOf(user.id);
   const credential = local?.credential;
   if (!local || !credential) {

@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/identity/identityReads.ts
 //
 // 利用者のアカウントを身元の表から読む公開の口(auth.identityReads、02-6、D29)。users の古い列 provider_type・provider_uid・
-// local_password とロックの列は読まない(古い列は作り手がまだ書くが、読むのは 02-4 の埋め戻し・確かめだけ)。
+// local_password とロックの列は読まない(古い列は作り手がまだ書くが、読み手は無い)。
 // - identitiesOf(userId): その利用者の身元の全部 / identityFor(userId, issuer): その発行元の身元
 // - localCredentialOf(userId): 自前の身元(発行元 "local")とパスワードの資格(ハッシュ・ロックの状態)
 // - loginIssuersOf(userIds): 利用者ごとのログインの発行元 / countUsersByLoginIssuer(副問い合わせ): 発行元ごとの数(集計)

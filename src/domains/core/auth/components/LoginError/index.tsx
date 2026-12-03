@@ -21,7 +21,6 @@ const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
   no_login_grant: "このアカウントはログインの方法に設定されていません。別の方法でログインしてから、設定でログインの方法として追加してください。",
   email_required: "ログイン先のサービスからメールアドレスを受け取れませんでした。メールアドレスの提供を許可するか、別の方法で登録してください。",
   already_registered: "このメールアドレスは登録済みです。登録した方法でログインすると、さきほどの外部のアカウントをつなげます。",
-  auth_switch_pending: "ただいまメンテナンス中です。しばらくしてからもう一度お試しください。",
 };
 
 export function LoginErrorMessage({ code }: LoginErrorMessageProps) {

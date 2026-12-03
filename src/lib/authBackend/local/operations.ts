@@ -20,7 +20,6 @@ function toAccount(record: LocalCredentialRecord): AuthAccount {
     email: record.email,
     phoneNumber: record.phoneNumber,
     disabled: record.disabled,
-    linkedProviders: [],
     hasPassword: record.passwordHash !== null,
   };
 }
@@ -102,10 +101,5 @@ export function createLocalAuthOperations(store: LocalCredentialStore): AuthOper
 
     // 自前は提供元のトークンを持たない。アプリのセッションの失効は呼び手(sessions_invalidated_at、D3)
     async revokeSessions() {},
-
-    // 自前のリンクのトークンの置き場はまだ無い(D8)。宣言の provides にも無い
-    async createEmailLink() {
-      throw new AuthOperationUnsupportedError(IMPLEMENTATION, "createEmailLink");
-    },
   };
 }

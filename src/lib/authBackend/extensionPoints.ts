@@ -22,7 +22,6 @@ export const extensionPoints = {
         "findAccountByEmail",
         "verifyCredential",
         "revokeSessions",
-        "createEmailLink",
       ],
       compat: { from: "fixed", value: "firebase" },
     },
