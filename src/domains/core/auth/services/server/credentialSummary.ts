@@ -7,6 +7,7 @@
 // - 選んだ実装のメールとパスワードのアカウント(./identity/emailAccount.ts)→ pwd・link、本人が変えられる
 // - ほかの身元の login の許可(外部の提供元・Firebase の外部ログインのアカウント)→ oauth
 // - デモの利用者(身元を持たない、サーバーの発行するトークン)→ token
+// - loginIssuers = login の許可のある身元の発行元(重なりなし・字面の順)。管理画面の認証の方法の表示に使う
 // ハッシュは読むだけで返さない
 
 import { userService } from "@/domains/core/user/services/server/userService";
@@ -23,6 +24,8 @@ export type CredentialSummary = {
   methods: AuthMethod[];
   /** 本人がマイページの手順でパスワードを変えられるか(今は提供元のメールとパスワードのアカウントだけ) */
   selfPasswordChange: boolean;
+  /** ログインに使える身元の発行元(login の許可のある身元、重なりなし・字面の順)。身元を持たない利用者は空 */
+  loginIssuers: string[];
 };
 
 /** 読んだ事実から要約を作る */
@@ -34,7 +37,7 @@ export function summarizeCredentials(facts: {
   emailAccount: boolean;
   /** 自前・メールとパスワードのアカウント以外の身元に login の許可がある */
   otherLogin: boolean;
-}): CredentialSummary {
+}): Omit<CredentialSummary, "loginIssuers"> {
   const methods: AuthMethod[] = [];
   if (facts.localPassword || facts.emailAccount) methods.push("pwd");
   if (facts.emailAccount) methods.push("link");
@@ -54,10 +57,14 @@ export async function getCredentialSummary(userId: string): Promise<CredentialSu
       grant.issuer !== LOCAL_AUTH_ISSUER &&
       !(emailAccount && grant.issuer === emailAccount.issuer && grant.subject === emailAccount.subject),
   );
-  return summarizeCredentials({
-    isDemo: user.isDemo === true,
-    localPassword: Boolean(local?.credential?.hash),
-    emailAccount: emailAccount !== null,
-    otherLogin,
-  });
+  const loginIssuers = [...new Set(grants.filter((grant) => grant.use === LOGIN_USE).map((grant) => grant.issuer))].sort();
+  return {
+    ...summarizeCredentials({
+      isDemo: user.isDemo === true,
+      localPassword: Boolean(local?.credential?.hash),
+      emailAccount: emailAccount !== null,
+      otherLogin,
+    }),
+    loginIssuers,
+  };
 }

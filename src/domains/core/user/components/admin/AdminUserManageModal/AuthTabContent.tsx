@@ -22,25 +22,24 @@ import { formatForDisplay, formatToE164 } from "@/domains/core/user/utils/phoneN
 import { UserInfoHeader } from "./UserInfoHeader";
 
 // --- 認証方法ラベル ---
+// ログインに使える身元の発行元(資格の要約の loginIssuers、auth の身元の表)を名前にする。users の古い列 provider_type は読まない
 
-const PROVIDER_LABELS: Record<string, string> = {
-  email: "Eメール認証",
-  local: "ローカル認証",
-  "google.com": "Google",
-  "yahoo.com": "Yahoo",
-  "github": "GitHub",
-  "apple": "Apple",
-  "microsoft": "Microsoft",
-  "facebook.com": "Facebook",
-  "twitter.com": "Twitter",
-  "line": "LINE",
-  "oidc": "OIDC",
-  "saml": "SAML",
-  "custom": "カスタム",
-};
+const ISSUER_LABELS: ReadonlyArray<{ match: (issuer: string) => boolean; label: string }> = [
+  { match: (issuer) => issuer === "local", label: "ローカル認証" },
+  { match: (issuer) => issuer.startsWith("https://securetoken.google.com/"), label: "Eメール認証" },
+  { match: (issuer) => issuer === "https://accounts.google.com", label: "Google" },
+  { match: (issuer) => issuer.startsWith("https://access.line.me"), label: "LINE" },
+  { match: (issuer) => issuer === "https://x.com", label: "X" },
+];
 
-function getProviderLabel(providerType: string): string {
-  return PROVIDER_LABELS[providerType] ?? providerType;
+function issuerLabel(issuer: string): string {
+  return ISSUER_LABELS.find((entry) => entry.match(issuer))?.label ?? issuer;
+}
+
+/** 発行元の並び → 表示(無ければ「なし」) */
+function loginMethodsLabel(issuers: readonly string[] | undefined): string {
+  if (!issuers || issuers.length === 0) return "なし";
+  return [...new Set(issuers.map(issuerLabel))].join("・");
 }
 
 // --- セクション共通 ---
@@ -257,7 +256,7 @@ export function AuthTabContent({ user, onClose }: Props) {
       <UserInfoHeader
         user={user}
         infoLabel="認証方法"
-        infoValue={getProviderLabel(user.providerType)}
+        infoValue={isCredentialsLoading ? "…" : loginMethodsLabel(credentials?.loginIssuers)}
       />
       <Stack gap="lg" className="mt-4">
         <EmailSection user={user} onSuccess={handleSuccess} />

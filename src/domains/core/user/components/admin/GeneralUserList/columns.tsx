@@ -61,15 +61,6 @@ export function createGeneralUserListColumns({
         }),
     },
     {
-      header: "認証方法",
-      render: (user) =>
-        presenters.providerType({
-          value: user.providerType,
-          field: "providerType",
-          record: user,
-        }),
-    },
-    {
       header: "メールアドレス",
       render: (user) =>
         presenters.email({

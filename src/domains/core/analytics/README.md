@@ -30,7 +30,7 @@
 | GET /api/admin/analytics/purchase/ranking | purchaseRankingAnalytics | 購入ランキング |
 | GET /api/admin/analytics/purchase/registration-age | purchaseRegistrationAgeAnalytics | 登録からの経過日数別の購入分布 |
 | GET /api/admin/analytics/user/registration/daily | userAnalytics | 日別ユーザー登録数 |
-| GET /api/admin/analytics/user/registration/summary | userAnalytics | ユーザー登録期間サマリー |
+| GET /api/admin/analytics/user/registration/summary | userAnalytics | ユーザー登録期間サマリー(byProvider = ログインの発行元別、auth の countUsersByLoginIssuer。身元の無い利用者は "none") |
 | GET /api/admin/analytics/user/status-overview | userAnalytics | ユーザーステータス概況 |
 | GET /api/admin/analytics/wallet/ranking | walletRankingAnalytics | ウォレット履歴ベースのランキング（増減量） |
 | GET /api/admin/analytics/wallet/state/summary | walletStateAnalytics | ウォレット現在保有のサマリー（流通量・保有者数・平均/中央値/最大） |

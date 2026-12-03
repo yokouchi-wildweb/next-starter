@@ -8,7 +8,7 @@
 // - set_password: DB に見比べる値が無い(提供元のパスワードは提供元だけが持つ)→ failed(stale)
 // 1 件の失敗は記録して次へ(意図は pending のまま、次の回にまた拾う)
 
-import { findProviderAccount } from "@/domains/core/user/services/server/finders/findProviderAccount";
+import { findLoginNameValues } from "@/domains/core/user/services/server/finders/findLoginNameValues";
 import type { AuthOperations } from "@/lib/authBackend/server";
 import { createDeadline, runBudgetedBatches } from "@/lib/cron";
 
@@ -113,7 +113,7 @@ export function runIntentReconcile(): Promise<ReconcileResult> {
     hasIdentity: async (accountId) => (await findIdentity({ issuer: getAuthOperations().accountIssuer(), subject: accountId })) !== null,
     // ログインの名前(メール・電話)だけを読む(古い列は読まない)
     loginValues: async (userId) => {
-      const account = await findProviderAccount(userId);
+      const account = await findLoginNameValues(userId);
       return account ? { email: account.email ?? null, phoneNumber: account.phoneNumber ?? null } : null;
     },
   });

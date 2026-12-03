@@ -52,7 +52,7 @@ export async function createGeneralUser(data: CreateGeneralUserInput): Promise<U
 
   // ソフトデリート済みユーザーを検索（提供元のアカウントを作る前に実行）
   const softDeletedUser = await findSoftDeletedUser({
-    providerType: "email",
+    account: "provider",
     email: data.email,
   });
 
@@ -62,6 +62,7 @@ export async function createGeneralUser(data: CreateGeneralUserInput): Promise<U
       name: data.name,
       localPassword: data.localPassword,
       role,
+      account: "provider",
     });
   }
 

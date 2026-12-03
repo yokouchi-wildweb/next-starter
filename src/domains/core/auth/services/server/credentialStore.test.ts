@@ -15,8 +15,8 @@ let user: Record<string, unknown> | null = null;
 let identity: { id: string; user_id: string; issuer: string; subject: string } | null = null;
 let hash: string | null = "aa:bb";
 
-mock.module("@/domains/core/user/services/server/finders/findByLocalEmail", {
-  namedExports: { findByLocalEmail: async (email: string) => (calls.push(["findByLocalEmail", email]), user) },
+mock.module("@/domains/core/user/services/server/finders/listActiveByEmail", {
+  namedExports: { listActiveByEmail: async (email: string) => (calls.push(["listActiveByEmail", email]), user ? [user] : []) },
 });
 mock.module("@/domains/core/user/services/server/finders/findIdentityUser", {
   namedExports: { findIdentityUser: async (id: string) => (calls.push(["findIdentityUser", id]), user) },

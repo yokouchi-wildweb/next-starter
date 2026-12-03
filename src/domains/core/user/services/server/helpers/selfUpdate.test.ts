@@ -4,23 +4,38 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { test } from "node:test";
+import { before, mock, test } from "node:test";
 
 import { z } from "zod";
 
 import { userConfig } from "@/domains/user/config";
 import { UserSelfUpdateSchema } from "@/domains/core/user/entities";
 
-import { assertSelfUpdateAllowed, selfUpdateSchema } from "./selfUpdate";
 import { userFacingValidationMessage } from "./validationMessage";
+
+// 自前の身元は受け口 userProviderAccount の項目(上流は auth)から: 偽物で「u-local は自前の身元を持つ」
+mock.module("../creation/console/providerAccount", {
+  namedExports: {
+    providerAccountItem: () => ({
+      localAccountOf: async (userId: string) => (userId.endsWith("-local") ? { subject: "s" } : null),
+      providerAccountOf: async () => null,
+    }),
+  },
+});
+
+let assertSelfUpdateAllowed: typeof import("./selfUpdate").assertSelfUpdateAllowed;
+let selfUpdateSchema: typeof import("./selfUpdate").selfUpdateSchema;
+before(async () => {
+  ({ assertSelfUpdateAllowed, selfUpdateSchema } = await import("./selfUpdate"));
+});
 
 const admin = { userId: "a", role: "admin" };
 const member = { userId: "u", role: "user" };
 
-test("非管理者のローカル認証は 400、管理者とほかのプロバイダーは通す", () => {
-  assert.throws(() => assertSelfUpdateAllowed(member, "local"), (e: { status?: number }) => e.status === 400);
-  assert.doesNotThrow(() => assertSelfUpdateAllowed(member, "email"));
-  assert.doesNotThrow(() => assertSelfUpdateAllowed(admin, "local"));
+test("非管理者の自前の身元の利用者は 400、管理者と自前の身元の無い利用者は通す(古い列は読まない)", async () => {
+  await assert.rejects(assertSelfUpdateAllowed({ ...member, userId: "u-local" }), (e: { status?: number }) => e.status === 400);
+  await assert.doesNotReject(assertSelfUpdateAllowed(member));
+  await assert.doesNotReject(assertSelfUpdateAllowed({ ...admin, userId: "a-local" }));
 });
 
 test("本人のスキーマは管理者専用の項目を落とす", async () => {

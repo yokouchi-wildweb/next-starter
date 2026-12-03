@@ -11,7 +11,9 @@ export { isBoundIdentity, type BoundIdentity, type BoundUser } from "./boundIden
 export {
   identitiesOf,
   identityFor,
+  countUsersByLoginIssuer,
   localCredentialOf,
+  loginIssuersOf,
   providerAccountOf,
   type CredentialAccount,
   type LocalCredential,

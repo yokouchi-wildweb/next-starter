@@ -20,6 +20,10 @@ import {
 } from "./utils/dateRange";
 import type { Granularity } from "@/domains/core/analytics/types/common";
 import { changeRate } from "./utils/aggregation";
+import { countUsersByLoginIssuer } from "@/domains/core/auth/services/server/identity";
+
+/** ログインの身元を持たない利用者(デモ・身元の無い行)の内訳の鍵 */
+const NO_LOGIN_IDENTITY = "none";
 
 // ============================================================================
 // 型定義
@@ -39,6 +43,7 @@ type RoleBreakdown = {
 
 type RegistrationSummaryData = {
   totalCount: number;
+  /** ログインの発行元(auth の身元の発行元の字面)別。ログインの身元を持たない利用者は "none" */
   byProvider: Record<string, ProviderBreakdown>;
   byRole: Record<string, RoleBreakdown>;
   comparison: {
@@ -172,15 +177,8 @@ export async function getUserRegistrationSummary(
       })
       .from(u)
       .where(and(...unifiedConditions)),
-    // 2. プロバイダ別内訳（当期のみ）
-    db
-      .select({
-        provider: sql<string>`${u.providerType}`.as("provider"),
-        count: sql<number>`COUNT(*)::int`.as("count"),
-      })
-      .from(u)
-      .where(and(...conditions))
-      .groupBy(u.providerType),
+    // 2. ログインの発行元別内訳（当期のみ。auth の身元の表の集計の口。身元の無い利用者は "none"、発行元を 2 つ持つ利用者は両方に数える）
+    countUsersByLoginIssuer(db.select({ id: u.id }).from(u).where(and(...conditions)).getSQL()),
     // 3. ロール別内訳（当期のみ）
     db
       .select({
@@ -199,7 +197,7 @@ export async function getUserRegistrationSummary(
   // プロバイダ別
   const byProvider: Record<string, ProviderBreakdown> = {};
   for (const r of providerRows) {
-    byProvider[r.provider] = { count: Number(r.count) };
+    byProvider[r.issuer ?? NO_LOGIN_IDENTITY] = { count: r.count };
   }
 
   // ロール別

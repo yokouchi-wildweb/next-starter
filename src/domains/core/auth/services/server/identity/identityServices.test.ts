@@ -45,6 +45,9 @@ mock.module("../connections/store", {
       return { id: "idn-1", user_id: input.userId };
     },
     ensureLoginGrant: async (identityId: string) => void calls.push(`grant:login:${identityId}`),
+    upsertPasswordCredential: async (identityId: string, hash: string, tx: { label?: string }) =>
+      void calls.push(`credential:${identityId}:${hash}:${tx?.label ?? "-"}`),
+    LOGIN_USE: "login",
     userIdsWithIssuerSql: (issuer: string) => ({ issuer }),
     findIdentityOfUser: async (_userId: string, issuer: string) =>
       issuer === FIREBASE && state.accountSubject ? { id: "idn-acc", issuer, subject: state.accountSubject } : null,
@@ -248,10 +251,10 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
   await item.remove(account);
   // 相手のアカウントは身元の表から(受け口の入力の providerType・providerUid は読まない)
   state.accountSubject = null;
-  assert.deepEqual(await item.setPassword({ providerType: "email", providerUid: "ignored", userId: "u1", password: "pw" }), { intentId: null });
+  assert.deepEqual(await item.setPassword({ userId: "u1", password: "pw" }), { intentId: null });
   state.accountSubject = "acc-1";
-  const intent = await item.setPassword({ providerType: "local", providerUid: "ignored", userId: "u1", password: "pw2" });
-  // 作成でない意図・意図なしの settle は仮の道(行の古い列から身元、T67 まで)
+  const intent = await item.setPassword({ userId: "u1", password: "pw2" });
+  // 作成でない意図・意図なしの settle は意図を閉じるだけ(身元は書かない: 自前の作り手は linkLocalAccount)
   await item.settle(intent, "u1", { label: "main-tx" } as never);
   await item.settle({ intentId: null }, "u1", { label: "main-tx" } as never);
   assert.deepEqual(calls, [
@@ -263,25 +266,23 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
     "intent:open:set_password",
     "updateAccount:acc-1:pw2",
     "intent:done:i2:u1:main-tx",
-    // settle は同じ取引で提供元のアカウントの身元と login の許可も書く(在れば何もしない)
-    `link:u1:${FIREBASE}:acc-1:main-tx`,
-    "grant:login:idn-1",
-    `link:u1:${FIREBASE}:acc-1:main-tx`,
-    "grant:login:idn-1",
   ]);
   // 作成の意図の settle は意図が作ったアカウントの身元を結ぶ
   calls.length = 0;
   await item.settle({ intentId: "i1" }, "u2", { label: "main-tx" } as never);
   assert.deepEqual(calls, ["intent:done:i1:u2:main-tx", `link:u2:${FIREBASE}:acc-1:main-tx`, "grant:login:idn-1"]);
-  // デモの利用者は身元を持たない
+  // 意図の無い settle は何もしない
   calls.length = 0;
   await item.settle({ intentId: null }, "u-demo", { label: "main-tx" } as never);
   assert.deepEqual(calls, []);
+  // 自前の作り手: 自前の身元・login の許可・パスワードの資格を同じ取引で
+  await item.linkLocalAccount({ userId: "u3", subject: "local-3", passwordHash: "hash-3" }, { label: "main-tx" } as never);
+  assert.deepEqual(calls, ["link:u3:local:local-3:main-tx", "grant:login:idn-1", "credential:idn-1:hash-3:main-tx"]);
   calls.length = 0;
   state.createError = "exists";
   await assert.rejects(item.create({ email: "a@example.com", password: "pw" }), isStatus(409));
   state.createError = new Error("down");
-  await assert.rejects(item.setPassword({ providerType: "email", providerUid: "acc-1", userId: "u1", password: "pw" }), isStatus(500));
+  await assert.rejects(item.setPassword({ userId: "u1", password: "pw" }), isStatus(500));
   // 提供元に断られた意図は failed で閉じる
   assert.deepEqual(calls, ["intent:open:create_account", "createAccount:a@example.com", "intent:failed:i3", "intent:open:set_password", "updateAccount:acc-1:pw", "intent:failed:i4"]);
 });
@@ -289,11 +290,11 @@ test("userProviderAccount の auth の項目: 作る・消す・復元のパス�
 test("userProviderAccount の auth の項目: ログインの名前(メールはメールとパスワードのアカウントだけ、身元の無い利用者は何もしない)", async () => {
   const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
   state.linkedProviders = [{ providerId: "google.com", uid: "g-1" }];
-  assert.deepEqual(await item.setLoginEmail({ providerType: "email", providerUid: "x", userId: "u1", email: "b@example.com" }), { intentId: null });
+  assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: null });
   state.accountSubject = null;
-  assert.deepEqual(await item.setLoginPhone({ providerType: "email", providerUid: "x", userId: "u1", phoneNumber: null }), { intentId: null });
+  assert.deepEqual(await item.setLoginPhone({ userId: "u1", phoneNumber: null }), { intentId: null });
   state.accountSubject = "acc-1";
   state.linkedProviders = [];
-  assert.deepEqual(await item.setLoginEmail({ providerType: "google.com", providerUid: "x", userId: "u1", email: "b@example.com" }), { intentId: "i1" });
+  assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: "i1" });
   assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:undefined"]);
 });

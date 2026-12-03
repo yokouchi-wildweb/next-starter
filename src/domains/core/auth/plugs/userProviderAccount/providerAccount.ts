@@ -7,19 +7,19 @@
 // 相手のアカウントは身元の表から引く(providerAccountOf: 選んだ実装の発行元の身元、02-6)。受け口の入力の providerType・providerUid
 // (user の型、古い列)は読まない。身元の無い利用者(自前・デモ・外部ログインだけ)は提供元を呼ばない
 // settle(③)は同じ取引で、作成の意図が作ったアカウントの身元(auth_identities)と用途 login の許可を書く(在れば何もしない)。
-// 意図の無い settle(自前の作り手)は仮に行の古い列から身元を結ぶ(T67 で user の作り手が自前の subject とハッシュを受け口で渡すまでの 1 か所)。
-// デモの利用者は身元を持たない(D97、02-4 の埋め戻しと同じ決まり)
+// 自前の資格の作り手(管理者・自前の一般利用者・デモの一般利用者・復元)は linkLocalAccount で自前の身元・login の許可・パスワードの資格を
+// 行と同じ取引で書く(subject = 行の provider_uid に書く値、ハッシュ = 行の local_password に書く値。古い列も作り手が書く、D29)。
+// ゲスト・シードのデモ利用者は身元を持たない(D97、02-4 の埋め戻しと同じ決まり)。読み: localAccountOf・loginIssuersOf(user は auth を読まない)
 
 import { rethrowIfNotConfigured } from "@/domains/core/auth/services/server/authPort";
 import { credentialOps } from "@/domains/core/auth/services/server/credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "@/domains/core/auth/services/server/identity/createProviderAccount";
 import { emailAccountOf } from "@/domains/core/auth/services/server/identity/emailAccount";
-import { providerAccountOf } from "@/domains/core/auth/services/server/identity/identityReads";
-import { accountIssuerOf, linkAccountIdentity, linkLoginIdentity } from "@/domains/core/auth/services/server/identity/linkLoginIdentity";
-// user の集約 userService は読まない(この項目は user の作成の道から読まれる: 値の輪になる。末端のファインダーを読む)
-import { findIdentityUser } from "@/domains/core/user/services/server/finders/findIdentityUser";
+import { identityFor, loginIssuersOf, providerAccountOf } from "@/domains/core/auth/services/server/identity/identityReads";
+import { linkAccountIdentity, linkLoginIdentity } from "@/domains/core/auth/services/server/identity/linkLoginIdentity";
+import { upsertPasswordCredential } from "@/domains/core/auth/services/server/connections/store";
 import type { UserProviderAccountIntent, UserProviderAccountItem } from "@/domains/core/user/types";
-import { AuthAccountExistsError } from "@/lib/authBackend/server";
+import { AuthAccountExistsError, LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 
 import type { CredentialAccount } from "@/domains/core/auth/services/server/credentials/ops";
@@ -75,14 +75,19 @@ export const item: UserProviderAccountItem = {
   async settle(intent, userId, tx) {
     const createdAccount = await credentialOps.createdAccountOf(intent, tx);
     await credentialOps.settle(intent, { userId, tx });
-    if (createdAccount) {
-      await linkAccountIdentity({ userId, subject: createdAccount }, tx);
-      return;
-    }
-    // 仮の道(T67 で外す): 意図の無い作り手の行の古い列から身元を結ぶ
-    const user = await findIdentityUser(userId, tx);
-    if (!user || user.isDemo || !user.providerUid) return;
-    const issuer = accountIssuerOf(user.providerType);
-    if (issuer) await linkLoginIdentity({ userId, issuer, subject: user.providerUid }, tx);
+    if (createdAccount) await linkAccountIdentity({ userId, subject: createdAccount }, tx);
   },
+  async linkLocalAccount({ userId, subject, passwordHash }, tx) {
+    const identity = await linkLoginIdentity({ userId, issuer: LOCAL_AUTH_ISSUER, subject }, tx);
+    await upsertPasswordCredential(identity.id, passwordHash, tx);
+  },
+  async providerAccountOf(userId, tx) {
+    const account = await providerAccountOf(userId, tx);
+    return account ? { subject: account.subject } : null;
+  },
+  async localAccountOf(userId, tx) {
+    const identity = await identityFor(userId, LOCAL_AUTH_ISSUER, tx);
+    return identity ? { subject: identity.subject } : null;
+  },
+  loginIssuersOf: (userIds) => loginIssuersOf(userIds),
 };

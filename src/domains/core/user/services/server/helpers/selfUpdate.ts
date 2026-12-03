@@ -5,6 +5,8 @@ import { UserSelfUpdateSchema, UserUpdateByAdminSchema } from "@/domains/core/us
 import { getRoleCategory } from "@/domains/core/user/constants";
 import { DomainError } from "@/lib/errors";
 
+import { accountKindIs } from "./accountKind";
+
 const LOCAL_SELF_UPDATE_MESSAGE =
   "現在、ローカル認証ユーザーでログイン中です。このユーザーにはプロフィール編集画面が提供されていません。";
 
@@ -15,9 +17,9 @@ export function selfUpdateSchema(actor: SelfUpdateActor) {
   return getRoleCategory(actor.role) === "admin" ? UserUpdateByAdminSchema : UserSelfUpdateSchema;
 }
 
-/** 非管理者のローカル認証ユーザーは自分を更新できない(管理者は可) */
-export function assertSelfUpdateAllowed(actor: SelfUpdateActor, providerType: string): void {
-  if (getRoleCategory(actor.role) !== "admin" && providerType === "local") {
+/** 非管理者の自前の資格の利用者(自前の身元を持つ、./accountKind.ts)は自分を更新できない(管理者は可) */
+export async function assertSelfUpdateAllowed(actor: SelfUpdateActor): Promise<void> {
+  if (getRoleCategory(actor.role) !== "admin" && (await accountKindIs(actor.userId, "local"))) {
     throw new DomainError(
       LOCAL_SELF_UPDATE_MESSAGE,
       { status: 400 },

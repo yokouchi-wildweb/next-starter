@@ -38,7 +38,9 @@ users の行を書くのは `services/server` だけ(状態の履歴と節目 us
 
 - 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withUserLifecycleTransaction`。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
 - セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`(banned / security_locked への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
-- 提供元のアカウント(メール・電話番号の同期、物理削除の時の削除)は user が呼ばない: auth の userLifecycle の項目 `providerAccount` が節目の TX の中で行う。行は `findProviderAccount(userId, tx?)`(提供元の欄だけ、TX の中の書いたばかりの値、論理削除済みも)で読む
+- 提供元のアカウントの副作用(物理削除の時の削除・ban の時の取り消しと無効化)は user が呼ばない: auth の userLifecycle の項目が節目の TX で送り箱に積む。ログインの名前(メール・電話)は書き手が受け口 userProviderAccount の `setLoginEmail` / `setLoginPhone` を呼ぶ
+- アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userProviderAccount の項目を通す): 自前の身元 `localAccountOf`・選んだ実装のアカウント `providerAccountOf`・ログインの発行元 `loginIssuersOf`。古い列 `provider_type`・`provider_uid`・`local_password` は作り手が書くだけで読まない(D29、ゲストのデモの条件だけ 02-10 まで)
+- ログインできる利用者の作り手(管理者・管理画面の一般利用者・デモの管理者と一般利用者・復元)は行と同じ節目の TX で身元を書く: 自前のパスワード = `linkLocalAccount({ userId, subject, passwordHash }, tx)`(自前の身元・login の許可・パスワードの資格)、提供元のアカウント = `settle`。ゲスト・シードのデモ利用者は身元を持たない(D97)
 - 提供元のアカウントを作る・消す・パスワードを書くのも user は提供元(Firebase など)を直に呼ばない: 管理画面の一般利用者の作成(`createGeneralUser`)・デモの一般利用者の作成(`createDemoUser`)・ソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`、auth の資格の操作を通す)に頼む。同じメールは 409・ほかの提供元の誤りは 500・復元のパスワードの書き込みの失敗は 500(今までと同じ)。行の作成が失敗したら作ったアカウントを消す(`remove`)。項目が無い構成では一般利用者をパスワードで作れない(500)
   - 資格の操作の 3 段: 項目の `create` / `setPassword` / `setLoginEmail` / `setLoginPhone` は取引の外で呼び(意図 → 提供元)、書き手は自分の節目の TX の中で `settle(intent, userId, tx)` を呼んで意図を閉じる。提供元に写すのは資格だけ(表示名は渡さない)。詳細: src/domains/core/auth/API.md「資格の操作」
 - 身元つきの利用者(新しいログインの方法)は auth の `createWithIdentity` が作る(user の書き手 `createIdentityUser` を auth だけが呼ぶ)。身元を持たない利用者(デモ・シミュレーター・管理の側の記録)は user の公開の `createIdentitylessUser`(API.md)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
@@ -306,7 +308,7 @@ export function ProfileCard({ user }: { user: User }) {
 | `refresh` | `router.refresh()` の後に `onChanged?.()` |
 | `columnOptions` | `createGeneralUserListColumns` に広げて渡す値（`canAdjustWallet` / `canManage` / `canMemo` / `isDeleting` / `onAdjust` / `onManage` / `onDelete`） |
 
-`createGeneralUserListColumns({ ...columnOptions, editBasePath })` の列: ステータス・ロール・表示名・認証方法・メールアドレス・登録日・（`canMemo` のとき）メモ・操作（ポイント操作 / 管理 か削除 / 編集 = `${editBasePath}/<id>/edit`）。
+`createGeneralUserListColumns({ ...columnOptions, editBasePath })` の列: ステータス・ロール・表示名・メールアドレス・登録日(認証方法は管理のモーダルの認証タブ: 資格の要約の loginIssuers)・（`canMemo` のとき）メモ・操作（ポイント操作 / 管理 か削除 / 編集 = `${editBasePath}/<id>/edit`）。
 
 #### UserListHeader の並び替え
 

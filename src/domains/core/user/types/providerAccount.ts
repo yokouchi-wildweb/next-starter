@@ -39,11 +39,22 @@ export type UserProviderAccountItem = {
    * 復元の時のパスワードを提供元に書く。自前(local)の行は何もしない(intentId null。ハッシュは user が行に書く)。
    * 失敗は DomainError 500
    */
-  setPassword(account: UserProviderAccountRef & { userId: string; password: string }): Promise<UserProviderAccountIntent>;
+  setPassword(input: { userId: string; password: string }): Promise<UserProviderAccountIntent>;
   /** ログインの名前のメールを提供元に書く(「この値にする」)。提供元がアカウントを持たない行は何もしない。ぶつかりは 409、ほか 500 */
-  setLoginEmail(input: UserProviderAccountRef & { userId: string; email: string }): Promise<UserProviderAccountIntent>;
+  setLoginEmail(input: { userId: string; email: string }): Promise<UserProviderAccountIntent>;
   /** ログインの電話を提供元に書く(null = 外す)。提供元がアカウントを持たない行は何もしない。ぶつかりは 409、ほか 500 */
-  setLoginPhone(input: UserProviderAccountRef & { userId: string; phoneNumber: string | null }): Promise<UserProviderAccountIntent>;
-  /** ③ 本体の取引(tx)で意図を閉じる(intentId null は何もしない) */
+  setLoginPhone(input: { userId: string; phoneNumber: string | null }): Promise<UserProviderAccountIntent>;
+  /** ③ 本体の取引(tx)で意図を閉じ、作ったアカウントの身元と用途 login の許可を書く(intentId null は何もしない) */
   settle(intent: UserProviderAccountIntent, userId: string, tx: DbTransaction): Promise<void>;
+  /**
+   * 自前の資格の利用者(管理者・自前のパスワードの一般利用者・デモの一般利用者)の身元を、行と同じ取引で書く:
+   * 自前の身元(発行元 local、subject = 行の provider_uid に書く値)・用途 login の許可・パスワードの資格(passwordHash = ハッシュ)。在れば揃える
+   */
+  linkLocalAccount(input: { userId: string; subject: string; passwordHash: string }, tx: DbTransaction): Promise<void>;
+  /** 選んだ口 auth の実装(Firebase など)が持つアカウント(subject)。無い・自前の実装なら null */
+  providerAccountOf(userId: string, tx?: DbTransaction): Promise<{ subject: string } | null>;
+  /** 自前の身元(subject)。無ければ null(自前のパスワードで入れない利用者) */
+  localAccountOf(userId: string, tx?: DbTransaction): Promise<{ subject: string } | null>;
+  /** 利用者ごとのログインに使える身元の発行元(用途 login の許可のある身元)。身元の無い利用者は空の並び */
+  loginIssuersOf(userIds: readonly string[]): Promise<Map<string, string[]>>;
 };
