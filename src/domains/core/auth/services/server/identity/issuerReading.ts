@@ -17,8 +17,8 @@ import { DomainError } from "@/lib/errors";
 
 /** Firebase Auth の ID トークンの iss の頭(後ろは projectId) */
 export const FIREBASE_ISSUER_PREFIX = "https://securetoken.google.com/";
-// 提供元の発行元は提供元の項目(lib の connectionProviders の項目)の定数・関数 1 つ: ログインと 02-4 の埋め戻しが同じ値を読む
-/** Google の身元の発行元(身元の表の埋め戻しが Firebase の providerData の rawId で作る Google の身元も同じ、D102) */
+// 提供元の発行元は提供元の項目(lib の connectionProviders の項目)の定数・関数 1 つ
+/** Google の身元の発行元(D102) */
 export const GOOGLE_ISSUER = GOOGLE_PROVIDER_ISSUER;
 /** X の身元の発行元(X は ID トークンを持たないので、X の項目が宣言する変わらない字面) */
 export const X_ISSUER = X_PROVIDER_ISSUER;
@@ -39,7 +39,7 @@ export const FIREBASE_PROVIDER_TYPES = [
 ] as const satisfies readonly UserProviderType[];
 
 /**
- * 外部の身元から本登録フォームで作る行の provider_type(古い列、D29。読むのは 02-4 の埋め戻し・確かめだけで、身元の行が先に在るので飛ばされる)。
+ * 外部の身元から本登録フォームで作る行の provider_type(古い列、D29。読み手は無い)。
  * LINE = line・Google = google.com・X = twitter.com・ほかの提供元 = oidc。
  * 自前(local)と Firebase の iss は提供元のアカウントを作る枝(account)で作る → 500
  */

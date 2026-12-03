@@ -46,10 +46,6 @@ class FakeLoginGrantMissingError extends DomainError {
 
 const find = (key: { issuer: string; subject: string }) => db.identities.find((i) => i.issuer === key.issuer && i.subject === key.subject) ?? null;
 
-// 切り替えを待つ守り(D103)は済んだものとする(守りの検査は identity/switchGate.test.ts)
-mock.module("../identity/switchGate", {
-  namedExports: { assertSwitchDone: async () => {}, isSwitchDone: async () => true, AuthSwitchPendingError: class extends Error {} },
-});
 mock.module("../../../config", { namedExports: { authConfig: config } });
 mock.module("@/lib/drizzle", { namedExports: { db: { transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(TX) } } });
 mock.module("../identity", {

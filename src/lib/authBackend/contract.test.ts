@@ -79,15 +79,6 @@ function createFakeFirebaseAuth() {
     async revokeRefreshTokens(uid: string) {
       must(uid);
     },
-    async generateSignInWithEmailLink(email: string) {
-      return `https://fake.firebaseapp.com/signin?email=${encodeURIComponent(email)}`;
-    },
-    async generatePasswordResetLink(email: string) {
-      return `https://fake.firebaseapp.com/reset?email=${encodeURIComponent(email)}`;
-    },
-    async generateVerifyAndChangeEmailLink(email: string, newEmail: string) {
-      return `https://fake.firebaseapp.com/change?email=${encodeURIComponent(email)}&new=${encodeURIComponent(newEmail)}`;
-    },
   };
 }
 

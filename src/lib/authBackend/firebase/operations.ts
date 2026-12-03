@@ -25,10 +25,6 @@ function toAccount(user: UserRecord): AuthAccount {
     email: user.email ?? null,
     phoneNumber: user.phoneNumber ?? null,
     disabled: user.disabled,
-    // 電話(phone)・メール(password)は外部の提供元でないので除く
-    linkedProviders: user.providerData
-      .filter((p) => p.providerId !== "password" && p.providerId !== "phone" && p.uid)
-      .map((p) => ({ providerId: p.providerId, uid: p.uid })),
     hasPassword: user.providerData.some((p) => p.providerId === "password"),
   };
 }
@@ -164,21 +160,6 @@ export function createFirebaseAuthOperations(getAuth: () => Auth): AuthOperation
 
     async revokeSessions(accountId) {
       await nullIfNotFound(() => getAuth().revokeRefreshTokens(accountId));
-    },
-
-    async createEmailLink({ kind, email, newEmail, continueUrl }) {
-      const auth = getAuth();
-      switch (kind) {
-        case "signIn":
-          return auth.generateSignInWithEmailLink(email, { url: continueUrl, handleCodeInApp: true });
-        case "passwordReset":
-          return auth.generatePasswordResetLink(email, { url: continueUrl });
-        case "changeEmail":
-          if (!newEmail) {
-            throw new TypeError("createEmailLink(changeEmail) needs newEmail");
-          }
-          return auth.generateVerifyAndChangeEmailLink(email, newEmail, { url: continueUrl });
-      }
     },
   };
 }

@@ -9,11 +9,11 @@ import assert from "node:assert/strict";
 const account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
 const state = {
   held: account as typeof account | null,
-  remote: null as { linkedProviders: Array<{ providerId: string; uid: string }>; hasPassword: boolean } | null,
+  remote: null as { hasPassword: boolean } | null,
 };
 beforeEach(() => {
   state.held = account;
-  state.remote = { linkedProviders: [], hasPassword: true };
+  state.remote = { hasPassword: true };
 });
 
 mock.module("../authPort", {
@@ -36,9 +36,9 @@ test("メールとパスワードで作ったアカウントは持つ人", async
 });
 
 test("Google でつないだだけのアカウントは持たない、パスワードを足せば持つ人", async () => {
-  state.remote = { linkedProviders: [{ providerId: "google.com", uid: "g-1" }], hasPassword: false };
+  state.remote = { hasPassword: false };
   assert.equal(await passwordAccountOf("u1"), null);
-  state.remote = { linkedProviders: [{ providerId: "google.com", uid: "g-1" }], hasPassword: true };
+  state.remote = { hasPassword: true };
   assert.deepEqual(await passwordAccountOf("u1"), account);
 });
 

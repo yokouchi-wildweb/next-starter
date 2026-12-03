@@ -16,7 +16,6 @@ export const declaration = {
     "auth.findAccountByEmail",
     "auth.verifyCredential",
     "auth.revokeSessions",
-    "auth.createEmailLink",
   ],
   requires: [],
   billing: [{ kind: "mau" }],

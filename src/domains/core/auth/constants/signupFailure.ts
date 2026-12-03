@@ -16,7 +16,7 @@
  * - hide_my_email_challenge: Hide My Email で reCAPTCHA v2 の追加の認証を求めた(428)
  * - invalid_input: 本登録の入力が検査に通らない
  * - role_disabled: 求めたロールが使えない
- * - token_invalid / provider_uid_missing / credential_mismatch / email_mismatch: 02-6 までの ID トークンの本登録の理由(前の記録の値として残す)
+ * - token_invalid / credential_mismatch / email_mismatch: 02-6 までの ID トークンの本登録の理由(前の記録の値として残す)
  * - not_pre_registered: 登録の券が無い・期限切れ・使用済み(02-6 から。前は仮登録が無い)
  * - session_invalidated: 全セッション失効の境目より前の認証
  * - already_registered: すでに本登録済み(409)
@@ -40,7 +40,6 @@ export const SIGNUP_FAILURE_REASONS = [
   "invalid_input",
   "role_disabled",
   "token_invalid",
-  "provider_uid_missing",
   "credential_mismatch",
   "email_mismatch",
   "not_pre_registered",

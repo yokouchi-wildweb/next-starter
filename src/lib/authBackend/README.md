@@ -2,8 +2,8 @@
 
 ## Overview
 
-- 認証の口(鍵 `auth`)の持ち主。一般の利用者の「自社の資格」(メールとパスワード・メールリンク)を誰が持つかを選ぶ点を 2 つ持つ
-  - `auth`(サーバーの側): アカウントの作成・変更・照合・メールリンクの発行
+- 認証の口(鍵 `auth`)の持ち主。一般の利用者の「自社の資格」(メールとパスワード)を誰が持つかを選ぶ点を 2 つ持つ
+  - `auth`(サーバーの側): アカウントの作成・変更・照合(メールのリンクは auth ドメインの確かめのリンクが出す。口は出さない)
   - `authClient`(画面の側): ログイン・ログアウト・ログインの監視・トークン・確認のコード・パスワードの変更・電話番号の確認(メールリンクでのログインは無い、D67)
   - どちらも同じ口の点なので、選択表の `auth` 1 つが両方の点で同じ名前の実装(`local`・`firebase`)を選ぶ
 - 外部の提供元(LINE・X・Google 等)でのログインとつなぐ用途(通知・API)とその開始(OAuth)はこの口の物ではない。同じ lib の増設点 `connectionProviders` の項目だけを通る(D106。`loginMethods` を作り直した物)。Firebase・Supabase の中の外部ログインの機能は使わない
@@ -115,14 +115,13 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `verifyCredential({ kind: "idToken", token } | { kind: "password", email, password })` → `VerifiedCredential`(通らなければ `AuthCredentialRejectedError`)
   - `accountIssuer()` → この実装のアカウントの身元の発行元(セッションの `idn.iss` と同じ字面。Firebase = `https://securetoken.google.com/<projectId>`、自前 = `"local"`。未設定・projectId が無ければ投げる)
   - `revokeSessions(accountId)`: 提供元の側のログインの失効(アプリのセッションの失効は呼び手)
-  - `createEmailLink({ kind: "signIn" | "passwordReset" | "changeEmail", email, newEmail?, continueUrl })` → URL(送るのは呼び手)
-- `AuthAccount` = `{ accountId, email, phoneNumber, disabled, linkedProviders, hasPassword }`(`linkedProviders` = つないだ外部の提供元 `{ providerId, uid }[]`。Firebase の providerData から password・phone を除いた物、自前は `[]`。auth の身元の表の埋め戻しが Google の身元を作るのに読む、D102。`hasPassword` = メールとパスワードでログインできるか(Firebase = providerData に password、自前 = パスワードの資格がある)。パスワードを持つ人の判断はこれを読む)、`VerifiedCredential` = `{ accountId, email, phoneNumber, authTime, issuer, method }`(authTime = 提供元でログインした秒、無ければ null。issuer = 身元の発行者 = 提供元のトークンの iss をそのまま、自前は `LOCAL_AUTH_ISSUER` = "local"、(issuer, accountId) が身元の一意の鍵。method = 手段の短い名前 `AuthMethod`(`AUTH_METHODS` = pwd / link / sms / oauth / token、Firebase は sign_in_provider から写す)、分からなければ null)
+- `AuthAccount` = `{ accountId, email, phoneNumber, disabled, hasPassword }`(`hasPassword` = メールとパスワードでログインできるか(Firebase = providerData に password、自前 = パスワードの資格がある)。パスワードを持つ人の判断はこれを読む)、`VerifiedCredential` = `{ accountId, email, phoneNumber, authTime, issuer, method }`(authTime = 提供元でログインした秒、無ければ null。issuer = 身元の発行者 = 提供元のトークンの iss をそのまま、自前は `LOCAL_AUTH_ISSUER` = "local"、(issuer, accountId) が身元の一意の鍵。method = 手段の短い名前 `AuthMethod`(`AUTH_METHODS` = pwd / link / sms / oauth / token、Firebase は sign_in_provider から写す)、分からなければ null)
 - `LocalCredentialStore` = `findByEmail` / `findById` / `create`(accountId を決めて返す)/ `update` / `delete`、記録 `LocalCredentialRecord` = `{ accountId, email, passwordHash, displayName, phoneNumber, disabled }`
 
-| 実装 | 資格 | createEmailLink | revokeSessions | 課金 | env |
-| --- | --- | --- | --- | --- | --- |
-| local | password | 扱わない | 何もしない | none | 無し |
-| firebase | idToken(失効・無効化も拒む) | 扱う | リフレッシュトークンの失効 | mau | MY_SERVICE_ACCOUNT_KEY |
+| 実装 | 資格 | revokeSessions | 課金 | env |
+| --- | --- | --- | --- | --- |
+| local | password | 何もしない | none | 無し |
+| firebase | idToken(失効・無効化も拒む) | リフレッシュトークンの失効 | mau | MY_SERVICE_ACCOUNT_KEY |
 
 ### 画面の側の点 authClient
 
@@ -146,7 +145,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 ### 提供元の項目の増設点 connectionProviders
 
 - 項目 `ConnectionProviderItem`(`<lib>/plugs/connectionProviders/<名前>.ts` の `export const provider`、型は `./points`)
-  - `issuer`: 身元の発行者の字面(ID トークンの iss、証しが oauth2 の提供元は項目が宣言する変わらない字面、D4)。項目どうしで重ならない。ログインと 02-4 の埋め戻しが同じ定数を読む
+  - `issuer`: 身元の発行者の字面(ID トークンの iss、証しが oauth2 の提供元は項目が宣言する変わらない字面、D4)。項目どうしで重ならない
   - `label`・`defaultDisplayName`(任意、この提供元で新しく作った利用者の表示名の既定。ドメイン認証の設定の値が先に効く)
   - `isConfigured?()`: 鍵・秘密の値が揃っているか。false の項目は読み手の `list` / `find` / `findByIssuer` に出ない(開始・戻りは 404、画面にボタンが出ない)。省略 = いつも true
   - `proof`: 身元の証し方 `{ kind: "oidc" }`(ID トークンの検証、`@/lib/oidcVerify`)| `{ kind: "oauth2" }`(サーバーでコードの交換 + PKCE + state + 利用者の API で subject)| `null`(証しが無い)

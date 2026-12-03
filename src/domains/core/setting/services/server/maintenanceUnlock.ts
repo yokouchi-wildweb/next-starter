@@ -1,7 +1,7 @@
 // src/domains/core/setting/services/server/maintenanceUnlock.ts
 //
-// 人が解く 1 つの命令(D61 (1)、pnpm task setting:maintenance-unlock): 切り替えの命令(auth:switch)が段を戻せずに落ち、
-// メンテが厳しい段のまま残った時に、段を normal に下ろす。厳しい段で書いてよい書き手 "manual-unlock" はここだけ。
+// 人が解く 1 つの命令(D61 (1)、pnpm task setting:maintenance-unlock): メンテが DB に保存された厳しい段のまま残った時
+// (画面からは戻せない)に、段を normal に下ろす。厳しい段で書いてよい書き手 "manual-unlock" はここだけ。
 // - 保存されている段が strict でなければ何も書かない({ changed: false })。メンテの設定がコードで持つキーなら 409(コードで下ろす)
 // - 下ろし方: 段 normal。enabled は keepMaintenance なら今のまま、既定は false(メンテを切る)。期間(startAt / endAt)は今のまま
 // - allowFrozenWrites("manual-unlock") は取引を開く前に開く(凍結中に開いた取引は読み取り専用のまま)。保存と監査 1 行は同じ取引

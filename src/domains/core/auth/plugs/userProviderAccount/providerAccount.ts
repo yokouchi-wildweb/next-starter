@@ -9,7 +9,7 @@
 // settle(③)は同じ取引で、作成の意図が作ったアカウントの身元(auth_identities)と用途 login の許可を書く(在れば何もしない)。
 // 自前の資格の作り手(管理者・自前の一般利用者・デモの一般利用者・復元)は linkLocalAccount で自前の身元・login の許可・パスワードの資格を
 // 行と同じ取引で書く(subject = 行の provider_uid に書く値、ハッシュ = 行の local_password に書く値。古い列も作り手が書く、D29)。
-// ゲスト・シードのデモ利用者は身元を持たない(D97、02-4 の埋め戻しと同じ決まり)。読み: localAccountOf・loginIssuersOf(user は auth を読まない)
+// ゲスト・シードのデモ利用者は身元を持たない(D97)。読み: localAccountOf・loginIssuersOf(user は auth を読まない)
 
 import { rethrowIfNotConfigured } from "@/domains/core/auth/services/server/authPort";
 import { credentialOps } from "@/domains/core/auth/services/server/credentials";

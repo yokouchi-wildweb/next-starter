@@ -124,7 +124,7 @@ test("凍結中: 素の execute と取引は読み取り専用の取引で流れ
 test("allowFrozenWrites: 凍結中も書け(記録 1 行)、凍結していなければ記録しない", async () => {
   const { db, queries } = makeDb();
   await runWithWriteFreeze({ strict: true }, () =>
-    allowFrozenWrites("switch-command", async () => {
+    allowFrozenWrites("manual-unlock", async () => {
       assert.equal(isWriteFrozen(), false);
       await db.insert(Posts).values({ id: 1 });
       await db.transaction(async (tx) => tx.execute(sql`update posts set title = 'x'`));
@@ -132,7 +132,7 @@ test("allowFrozenWrites: 凍結中も書け(記録 1 行)、凍結していな�
   );
   assert.ok(!queries.some((query) => /set transaction/i.test(query)));
   assert.deepEqual(warns.map((line) => JSON.parse(line)).filter((line) => line.event === "frozen write allowed"), [
-    { event: "frozen write allowed", lib: "drizzle", writer: "switch-command" },
+    { event: "frozen write allowed", lib: "drizzle", writer: "manual-unlock" },
   ]);
   warns = [];
   await allowFrozenWrites("always-route", async () => db.insert(Posts).values({ id: 2 }));
@@ -146,7 +146,7 @@ test("runLossyWrite: 凍結中は呼ばずに undefined と記録 1 行、ほか
   assert.equal(await runWithWriteFreeze({ strict: true }, () => runLossyWrite("device.lastSeen", write)), undefined);
   assert.equal(calls, 1);
   assert.deepEqual(JSON.parse(warns.at(-1)!), { event: "lossy write skipped", lib: "drizzle", label: "device.lastSeen" });
-  assert.equal(await runWithWriteFreeze({ strict: true }, () => allowFrozenWrites("maintenance-lift", () => runLossyWrite("x", write))), 2);
+  assert.equal(await runWithWriteFreeze({ strict: true }, () => allowFrozenWrites("always-route", () => runLossyWrite("x", write))), 2);
 });
 
 test("isFreezeStrict: 厳しい段の範囲の中は許す書き手の中でも true、範囲の外と strict false は false", () => {

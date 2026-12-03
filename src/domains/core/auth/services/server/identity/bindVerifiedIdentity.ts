@@ -10,7 +10,6 @@
 //   (../session/invalidationBoundary.ts の assertAuthenticatedAfterInvalidation)
 // - 状態の分岐はしない: セッションを出す establishSession が assertSessionStatus で行う(登録の流れは pending の利用者を結ぶ)
 // - 運ぶ値 = 照合した資格の時刻・手段・身元(iss と accountId)
-// - 切り替えを待つ守り(D103、./switchGate.ts): 切り替えの成功の記録が無く古い行が在る間は、引く前に 503 auth_switch_pending
 
 import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
@@ -20,7 +19,6 @@ import { assertAuthenticatedAfterInvalidation } from "../session/invalidationBou
 import { carriedOfVerifiedCredential } from "../session/sessionToken";
 import { makeBoundIdentity, type BoundIdentity } from "./boundIdentity";
 import { findIdentityWithUser } from "./findByIdentity";
-import { assertSwitchDone } from "./switchGate";
 
 /** 身元は在るが用途 login の許可が無い(D54 (5): セッションを出さず案内) */
 export class LoginGrantMissingError extends DomainError {
@@ -32,7 +30,6 @@ export class LoginGrantMissingError extends DomainError {
 
 /** 照合した資格を利用者に結び付ける。居なければ null、login の許可が無ければ 403、失効の境目より前の認証なら 401 */
 export async function bindVerifiedIdentity(verified: VerifiedCredential): Promise<BoundIdentity | null> {
-  await assertSwitchDone();
   // 秘匿カラムは findIdentityWithUser が null にして返す(createCrudService の戻り値と同じ形。ハッシュを結んだ身元に残さない)
   const found = await findIdentityWithUser({ issuer: verified.issuer, subject: verified.accountId });
   if (!found) return null;

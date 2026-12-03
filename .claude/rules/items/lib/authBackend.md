@@ -23,12 +23,12 @@ using:
 - via_adapter: callers use getAuthAdapter() / getAuthClientAdapter(), never a plugs item or the generated extensions file directly | tests swap with setAuthAdapterOverride / setAuthClientAdapterOverride
 - providers_via_registry: provider items are read only through connectionProviderRegistry from @/wiring/authBackend, by routes and wiring callers, which pass it to the auth domain | domains never read wiring
 - providers_independent: connectionProviders is not a selecting point | its items are listed whatever auth implementation is selected
-- has_password: whether an account can log in with email + password = AuthAccount.hasPassword (getAccount / findAccountByEmail) | never infer it from linkedProviders
+- has_password: whether an account can log in with email + password = AuthAccount.hasPassword (getAccount / findAccountByEmail)
 - facts_errors: the lib throws AuthAccountExistsError / AuthAccountNotFoundError / AuthCredentialRejectedError / AuthOperationUnsupportedError | the caller maps them to DomainError
 editing:
 - no_domains: the lib imports no @/domains and no @/config (district-no-domains)
 - unsupported_throws: an operation or credential kind an item does not provide throws AuthOperationUnsupportedError and is left out of its declaration.provides
-- providers_in_libs: a connectionProviders item lives only in a lib's plugs, holds no DB access and returns the verified identity, received info and keys only | binding, grants, key storage (encrypted), user creation and sessions stay in the auth domain | issuer = the id token's iss (or the item's declared stable string for oauth2), unique across items, one constant shared with the 02-4 backfill
+- providers_in_libs: a connectionProviders item lives only in a lib's plugs, holds no DB access and returns the verified identity, received info and keys only | binding, grants, key storage (encrypted), user creation and sessions stay in the auth domain | issuer = the id token's iss (or the item's declared stable string for oauth2), unique across items
 - providers_proof: an item with proof null never lists the use login (the knot throws at load) | oidc = id token through @/lib/oidcVerify, oauth2 = server code exchange + PKCE + state + user API
 - providers_configured: an item whose keys or secrets are missing answers isConfigured() false (the registry hides it: 404, no button) | it never throws at import or list
 - providers_webhook: a provider's webhook part only verifies the signature and decodes events (issuer, subject | null, eventId, kind, occurredAt, payload) | its own webhook.isConfigured, apart from login | recording, dispatch and replay stay in auth (/api/webhook/[provider], point connectionEvents)

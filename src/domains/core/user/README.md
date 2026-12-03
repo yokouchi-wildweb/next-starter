@@ -89,7 +89,7 @@ fork で親の持ち物（基準にある JSON。持ち主は所有の道具の 
 
 ### 退会済みのユーザーを物理削除する
 
-運用者が退会済みのユーザーの行を消す(切り替えの命令の確かめが止めた退会済みの重複の行など、auth の Internals.md「切り替えの命令」)。
+運用者が退会済みのユーザーの行を消す(同じ外部アカウントを指す退会済みの重複の行など)。
 
 - コマンド(運用者): `pnpm task user:hard-delete -- --users <id>[,<id>...] --reason "<理由>" [--dry-run]`
   - 中身は 1 人ずつ `userService.hardDelete`(監査 `user.hard_deleted`・節目 `hardDeleting`)。消すのは `withdrawn` の人だけで、ほかの状態の人が 1 人でも並びに居れば何も消さずに止める

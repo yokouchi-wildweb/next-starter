@@ -68,7 +68,7 @@ export function isTaskIncomplete(result: Record<string, unknown> | undefined | n
 
 /** バックアップの段の入力(呼び手のタスクが渡す) */
 export type TaskBackupInput = {
-  /** 呼び手の名前(誤りの文に出す。例 auth:switch) */
+  /** 呼び手の名前(誤りの文に出す。例 myDomain:rebuild) */
   label: string;
   /** 写す表(在る表だけ。呼び手が決める) */
   tables: readonly string[];

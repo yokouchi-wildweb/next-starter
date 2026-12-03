@@ -51,12 +51,12 @@ export const task: OneShotTask = {
 
 ### バックアップの段(差替点 taskBackup)
 
-書く前にバックアップを取るタスク(上流は切り替えの命令 `auth:switch`)は `taskBackup`(`@/lib/task/backup`)を呼ぶ。
+書く前にバックアップを取るタスクは `taskBackup`(`@/lib/task/backup`)を呼ぶ。上流の呼び手は今は無い(02-9 の切り替えの命令が使い、02-10 で命令と一緒に消えた。点は fork のタスクのために残す)。
 
 ```ts
 import { taskBackup } from "@/lib/task/backup";
 
-const input = { label: "auth:switch", tables: ["users", "auth_identities"], args };
+const input = { label: "myDomain:rebuild", tables: ["my_rows"], args };
 await taskBackup.check(input); // 何も書く前: 行き先・道具が無ければ TaskNotStartedError
 const backup = await taskBackup.run(input); // { method, location, ... } をタスクの結果に残す
 ```
@@ -103,7 +103,7 @@ const backup = await taskBackup.run(input); // { method, location, ... } をタ�
 `pnpm task` はどの本体(ドメインのタスク・移行・名指しの定期タスク・`--due` の定期タスク)も書き込みの凍結の範囲 `runWithWriteFreeze({ strict })`(`@/lib/drizzle`)で走らせる。段はランナー(`scripts/runner/task/run.ts` の `runInFreeze`)が 1 回読んで渡す(点 cronMaintenance の項目、上流は setting。この lib は段を読まない)。
 
 - 通常の段・期間の外: 今どおり書ける
-- 厳しい段: 本体の db の書き込みは SQL を送る前に `WriteFrozenError`(`write_frozen`)で止まる。通るのは定期タスクの `maintenance: "always"`(「いつも通す」経路、cron の口と同じ `allowFrozenWrites("always-route")`)と、切り替えの命令 `auth:switch`(本体が自分で `allowFrozenWrites("switch-command")` を開く)・段を手で下ろす命令 `setting:maintenance-unlock`(`allowFrozenWrites("manual-unlock")`)だけ。ほかのタスクは許しを開かない
+- 厳しい段: 本体の db の書き込みは SQL を送る前に `WriteFrozenError`(`write_frozen`)で止まる。通るのは定期タスクの `maintenance: "always"`(「いつも通す」経路、cron の口と同じ `allowFrozenWrites("always-route")`)と、段を手で下ろす命令 `setting:maintenance-unlock`(`allowFrozenWrites("manual-unlock")`)だけ。ほかのタスクは許しを開かない
 - 実行の記録(`task_runs`)は範囲の外で書く(厳しい段でも記録は残る)
 - `--due` は今までどおり、厳しい段では `"always"` でない定期タスクを飛ばす
 
