@@ -228,6 +228,19 @@ export async function writeInfos(
   return rows.length;
 }
 
+/** 利用者の身元の情報の入れ物の 1 項目(つないでいるアカウントの一覧の表示名など。メール・画像は入っていない) */
+export function listInfosOfUser(
+  userId: string,
+  item: string,
+  tx?: DbTransaction,
+): Promise<Array<{ identity_id: string; value: unknown; copied_at: Date }>> {
+  return executor(tx)
+    .select({ identity_id: AuthProviderInfoTable.identity_id, value: AuthProviderInfoTable.value, copied_at: AuthProviderInfoTable.copied_at })
+    .from(AuthProviderInfoTable)
+    .innerJoin(AuthIdentityTable, eq(AuthIdentityTable.id, AuthProviderInfoTable.identity_id))
+    .where(and(eq(AuthIdentityTable.user_id, userId), eq(AuthProviderInfoTable.item, item)));
+}
+
 /** 情報の入れ物のうち keep に無い項目を消す(用途を外した時、残る許可の理由の無くなった項目) */
 export async function deleteInfosExcept(identityId: string, keep: readonly string[], tx: DbTransaction): Promise<void> {
   const where =

@@ -137,6 +137,23 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 - やめた道: `POST /api/me/email/send-verification`・`POST /api/me/email/confirm`・`sendEmailChangeLink`・Firebase の同期 `confirmEmailChange`・`@/lib/firebase/client` の `applyEmailChange` / `getEmailChangeInfo`
 - ぶつかりの最後の守りは 02-10 の `users.email` の一意(それまで同時に使い切ると重なりうる)
 
+### 本人のパスワード・つないでいるアカウント・ログインしてつなぐ(auth.account、02-7)
+
+入口 `@/domains/core/auth/services/server/account`。どれもログイン中の本人だけ(createMeRoute)、本人確認のやり直しは無い(D112)。
+
+| 口 | 形 | 何をするか |
+| --- | --- | --- |
+| `setOwnPassword` | `({ userId, password })` | 外部ログインだけの人がパスワードを足す(D89 D101)。決まり `passwordRuleSchema` → 持つ人 409 `password_exists` → メールが無い 400 `email_required`(先に『メールを登録』)→ 資格の操作 1 つ(`attachPassword`: 自前 = 自前の身元 + login の許可 + 資格 / 提供元 = 持つアカウント・同じメールのアカウント(ほかの人の物は 409 `account_taken`、D111 (d))・新しく作る、の 3 段)→ `auth.loginAdded`(メールのある人)。セッションは触らない |
+| `changeOwnPassword` | `({ userId, currentPassword?, currentIdToken?, newPassword, cookies, ip? })` | 今のパスワード: 自前 = `currentPassword` をハッシュで / 提供元 = 画面が口 authClient で今のパスワードからログインし直したトークン `currentIdToken`(`verifyCredential`、持つアカウントと同じ・認証が 5 分以内)。違えば 400 `wrong_password`、持たない 400 `no_password` → `setAccountPassword`(全セッションを失効)→ 今の端末へ出し直す → `auth.passwordChanged` |
+| `accountConnectionsOf(providers).listConnections` | `(userId)` → `[{ provider, label, displayName?, copiedAt?, uses: [{ name, grantedAt }], removable }]` | 提供元の項目に当たる身元だけ(自前のパスワード・選んだ実装のアカウントは出ない)。表示名 = 情報の入れ物の `name` と写した時刻、設定 `connectionsDisplay.showNames` が false なら出さない(D59、メールは使わない)。`removable` false = 最後のログインの方法の身元 |
+| `accountConnectionsOf(providers).removeMyConnectionUse` | `({ userId, provider, use })` | 本人のその提供元の身元の用途を `removeConnectionUse`(理由 user)で外す。無い 404・最後のログイン 409 |
+| `claimTicketIdentity` | `({ userId, ticketToken, providers })` → `{ provider }` | 外部ログインが本登録済みのメールに当たった時の券(入口 login、提供元の身元)を本人に結ぶ(D91 (c))。`addConnectionUse` の login の組(ほかの人の身元 409 `held_by_other`・上限 409 `limit_reached`)→ 券を消す。無い・期限切れ 400 `ticket_invalid` |
+
+- `POST /api/me/password/set` `{ password }` → 200 `{ ok: true }`
+- `POST /api/me/password/change` `{ currentPassword?, currentIdToken?, newPassword }`(rateLimit `login`)→ 200 `{ ok: true }` + セッションの Cookie
+- `GET /api/me/connections` → 200 `{ connections }` / `DELETE /api/me/connections/[provider]/[use]` → 200 `{ ok: true }`
+- `POST /api/me/connections/claim-ticket`(券は Cookie `reg_ticket`)→ 200 `{ provider }` + Cookie を消す。外部ログインの戻りは already_registered の時に券を開いて Cookie を置いてから `/login?login_error=already_registered` へ送る
+
 ### 資格の要約(getCredentialSummary)
 
 画面がパスワードの項目や方法の出し分けを providerType で書かずに読む要約(D14・D15(a))。

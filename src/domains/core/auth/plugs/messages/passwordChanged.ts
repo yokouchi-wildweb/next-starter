@@ -1,6 +1,6 @@
 // src/domains/core/auth/plugs/messages/passwordChanged.ts
 //
-// パスワードが変更された知らせ(D80: 再設定の後)。送り手: services/server/reset(再設定の後に送りっぱなし。失敗はログだけ)。
+// パスワードが変更された知らせ(D80: 再設定の後・マイページでの変更の後、同じ文)。送り手: services/server/reset と services/server/account(送りっぱなし。失敗はログだけ)。
 // カテゴリー passwordReset(再設定の流れの 1 つの出来事、止められない連絡 required)。IP は個人の情報なので記録は meta。
 // レイアウト: alert(セキュリティの知らせ)。ラベルと値の値が空の行(IP が分からない)は描かない
 
@@ -22,14 +22,14 @@ export const message = defineMessage({
   }),
   varNames: {
     occurredAt: { alias: "変更時刻", description: "パスワードを変更した時刻(表示用の字)" },
-    ip: { alias: "アクセス元IP", description: "再設定をしたアクセス元の IP(分からなければ空)" },
+    ip: { alias: "アクセス元IP", description: "変更したアクセス元の IP(分からなければ空)" },
   },
   layout: "alert",
   values: {
     subject: "【重要】パスワードが変更されました",
     preheader: "パスワードが変更されました",
     heading: "パスワードが変更されました",
-    explanation: "ご利用のアカウントのパスワードが再設定により変更されました。ほかの端末のログインは解除されています。",
+    explanation: "パスワードが変更されました。ほかの端末のログインは解除されています。",
     details: [
       { key: "変更時刻", value: "{{occurredAt}}" },
       { key: "アクセス元 IP", value: "{{ip}}" },

@@ -105,6 +105,11 @@ export type AuthConfig = {
    */
   connections: Readonly<Record<string, Readonly<Record<string, ConnectionUseSetting>>>>;
   /**
+   * つないでいるアカウントの一覧の見せ方(D59)。showNames = 提供元の側でのその人の名前(LINE の表示名など、写した時刻つき)を出すか。
+   * false = 提供元と結んだ日だけ。読み手 services/server/account/connections.ts
+   */
+  connectionsDisplay: { showNames: boolean };
+  /**
    * アプリ内ブラウザ(LINE・Instagram などの埋め込みの webview)の案内(D64 (3)-(5))。見分けは lib inAppBrowser
    * - banner: ページ全体の案内の帯(根の常駐の項目 plugs/rootMounts/inAppBrowserBanner)を出すか
    * - texts.guide: 今のブラウザで使えない方法の上の案内(部品 InAppBrowserGuide)。{providers} = 使えない方法の名前(「、」区切り)
@@ -230,6 +235,7 @@ const defaults: AuthConfig = {
     x: { login: { enabled: false }, api: { enabled: true } },
     google: { login: { enabled: true } },
   },
+  connectionsDisplay: { showNames: true },
   inAppBrowser: {
     banner: false,
     texts: {
