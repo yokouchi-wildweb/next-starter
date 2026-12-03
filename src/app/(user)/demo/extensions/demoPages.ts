@@ -11,8 +11,6 @@ import { demo as demoPages_fade_slider } from "@/app/(user)/demo/fade-slider/_de
 import { demo as demoPages_field_layout } from "@/app/(user)/demo/field-layout/_demo";
 import { demo as demoPages_fingerprint } from "@/app/(user)/demo/fingerprint/_demo";
 import { demo as demoPages_form_components } from "@/app/(user)/demo/form-components/_demo";
-import { demo as demoPages_google_popup } from "@/app/(user)/demo/google-popup/_demo";
-import { demo as demoPages_google_redirect } from "@/app/(user)/demo/google-redirect/_demo";
 import { demo as demoPages_media_input } from "@/app/(user)/demo/media-input/_demo";
 import { demo as demoPages_overlay } from "@/app/(user)/demo/overlay/_demo";
 import { demo as demoPages_popover } from "@/app/(user)/demo/popover/_demo";
@@ -32,8 +30,6 @@ export const demoPages: DemoPage[] = [
   { ...demoPages_field_layout, folder: "field-layout" },
   { ...demoPages_fingerprint, folder: "fingerprint" },
   { ...demoPages_form_components, folder: "form-components" },
-  { ...demoPages_google_popup, folder: "google-popup" },
-  { ...demoPages_google_redirect, folder: "google-redirect" },
   { ...demoPages_media_input, folder: "media-input" },
   { ...demoPages_overlay, folder: "overlay" },
   { ...demoPages_popover, folder: "popover" },

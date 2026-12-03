@@ -81,8 +81,6 @@ edit src/app/(user)/demo/fade-slider/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/demo/field-layout/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/demo/fingerprint/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/demo/form-components/page.tsx  # 画面の 1 行スイッチ
-edit src/app/(user)/demo/google-popup/page.tsx  # 画面の 1 行スイッチ
-edit src/app/(user)/demo/google-redirect/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/demo/media-input/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/demo/overlay/page.tsx  # 画面の 1 行スイッチ
 edit src/app/(user)/demo/page.tsx  # 画面の 1 行スイッチ

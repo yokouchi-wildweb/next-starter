@@ -61,6 +61,7 @@ export type AuthConfig = {
      * - start*: 最初の画面 / sent*: リンクを送った後(同じ画面) / registered*: 本登録済みの人への案内(同じ画面、D86)
      * - continue*: リンクの着地(『続ける』、D65) / linkInvalid: 使えないリンク / register*: 本登録フォーム / rejoin*: 退会者の戻り(D63)
      * - welcome*: ようこそ(D41 D42) / entry*: 事前登録(/entry、D91 (e)) / entryWelcome*: /entry から来た人のようこそ(D91 (e))
+     * - step*: 本登録フォームの進み具合(showRegistrationSteps。どの入口も 本人確認 → 本登録フォーム → 完了 の 1 本)/ stepsRemaining の {count} = 残りの段の数
      */
     texts: {
       startEmailLabel: string;
@@ -91,6 +92,11 @@ export type AuthConfig = {
       entryWelcomeTitle: string;
       entryWelcomeBody: string;
       entryWelcomeLabel: string;
+      stepIdentityLabel: string;
+      stepFormLabel: string;
+      stepDoneLabel: string;
+      stepsRemaining: string;
+      stepsNavLabel: string;
     };
     /** Hide My Email 検知時のアクション */
     hideMyEmailAction: HideMyEmailAction;
@@ -323,6 +329,11 @@ const defaults: AuthConfig = {
       entryWelcomeTitle: "事前登録が完了しました",
       entryWelcomeBody: "事前登録ありがとうございます。始まりましたらお知らせします。",
       entryWelcomeLabel: "トップへ",
+      stepIdentityLabel: "アカウント認証",
+      stepFormLabel: "プロフィール入力",
+      stepDoneLabel: "登録完了",
+      stepsRemaining: "完了まで 残り{count}ステップ",
+      stepsNavLabel: "登録の進捗",
     },
     hideMyEmailAction: "challenge",
   },
