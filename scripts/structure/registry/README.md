@@ -30,6 +30,7 @@
 
 - 実行する SQL を必ず表示してから実行する（差分が無ければ何もしない）。
 - テーブル / 列の rename 判定は drizzle-kit の対話プロンプトがそのまま出る。TTY のない実行(エージェント・CI)では問いが出た時点で対象と改名元の候補を出して exit 1(答えは選ばない、DB は変えない。`pnpm db:push:check` と同じ見張り `scripts/operations/db/lib.promptStop.ts`)。
+- 答えを前もって渡せる: `pnpm db:push -- --hints '<json>'` か `--hints-file <path>`(どちらか 1 つ)。形は drizzle-kit 1.0 の hints と同じ JSON の配列 `{"type":"create","kind":"column","entity":["public","<表>","<列>"]}` / `{"type":"rename","kind":"column","from":["public","<表>","<旧>"],"to":["public","<表>","<新>"]}`(kind = schema・role は `[名前]`、table・view・enum・sequence は `[schema, 名前]`、column・policy は `[schema, 表, 名前]`)。答えのある問いは出ず、答えの無い問いは今どおり止まる。`confirm_data_loss` は受けない(データ消失は `--force`)。どの問いにも当たらなかった答えは終わった後に 1 行ずつ出す。部品: `scripts/operations/db/lib.hints.ts`(D504)。
 - データ消失を伴う文（DROP / truncate / 型変更）を含むときは y/N で確認する。`--force` で省略。TTY のない実行では問わずに中止し、SQL を読んでよければ `--force` を付けて打ち直す形を出す(exit 1、DB は変えない)。
 - `drizzle-kit push` を直接叩くとスキーマゲートを通らない（無効な機能のテーブルも作られる）。使わない。
 
@@ -52,7 +53,7 @@ pnpm db:push:check -- --allow-defaults      # SET/DROP DEFAULT 行だけ無視�
 - `pnpm db:push` と同じスキーマゲートを掛ける（無効な機能のテーブルは比較対象外）。
 - 出力は「push を実行すると実行される SQL」そのもの。差分ゼロなら exit 0。
 - **push 直後に実行して差分ゼロになること**が、index / default の書き方が正しいことの定義。差分が残る index は、本番でも push のたびに DROP + CREATE される（Internals「差分が残る index がなぜ問題か」）。
-- **改名の問い**: スキーマで改名した列・表などが DB に旧名のまま残っていると、drizzle-kit は「新しく作るのか、別のものからの改名か」を端末で問う。stdin が TTY でない実行（エージェント・CI・`< /dev/null`）では答えが来ないため、問いが出た時点で対象（`<表>.<列>` など）と改名元の候補、その名前を名指す `.notices/` の行（改名か作成かの答え）を出して exit 1 で終わる。答えは選ばない（読むだけ）。決めるのは人: 端末で `pnpm db:push` を実行して選び、その後 `pnpm db:push:check` で差分ゼロを確かめる。TTY があれば今まで通りその場で答えられる（答えても差分の計算だけで DB には書かない）。部品: `scripts/operations/db/lib.pendingPrompt.ts`
+- **改名の問い**: スキーマで改名した列・表などが DB に旧名のまま残っていると、drizzle-kit は「新しく作るのか、別のものからの改名か」を端末で問う。stdin が TTY でない実行（エージェント・CI・`< /dev/null`）では答えが来ないため、問いが出た時点で対象（`<表>.<列>` など）と改名元の候補、その名前を名指す `.notices/` の行（改名か作成かの答え）、`--hints` の書き方の例を出して exit 1 で終わる。答えは選ばない（読むだけ）。決めるのは人: 端末で `pnpm db:push` を実行して選ぶか、決めた答えを `pnpm db:push -- --hints '[…]'` で渡し、その後 `pnpm db:push:check` で差分ゼロを確かめる。TTY があれば今まで通りその場で答えられる（答えても差分の計算だけで DB には書かない）。部品: `scripts/operations/db/lib.pendingPrompt.ts`
 
 #### いつ実行するか
 
@@ -96,14 +97,16 @@ drizzle-kit 0.31.x は、特定の書き方の index と一部の列 default を
 
 ### drizzle-kit へのパッチ(patches/drizzle-kit@\<version\>.patch)
 
-`pnpm.patchedDependencies` で drizzle-kit に 4 点の修正を当てている。`pnpm install` で自動適用されるので fork 側の作業は不要。
+`pnpm.patchedDependencies` で drizzle-kit に 4 点の修正と 1 つの口を当てている。`pnpm install` で自動適用されるので fork 側の作業は不要。
 
 1. **`pushSchema`（api.js / api.mjs）のバインドパラメータ欠落**: 内部アダプタが `execute(sql.raw(query))` でパラメータを捨てるため、複合 PK を持つテーブルがあると introspection が失敗する（または誤った DROP CONSTRAINT を提案する）。`$client.unsafe(query, params)`（postgres-js）/ `$client.query(query, params)`（pg）に差し替え。`db:push` と `db:push:check` の前提。
 2. **空配列 default の誤正規化（api.js / api.mjs / bin.cjs）**: DB 側 `'{}'::text[]` を `'{""}'` に変換していたのを `'{}'` に。
 3. **jsonb default のキー順（api.js / api.mjs / bin.cjs）**: スキーマ側の `JSON.stringify` を PostgreSQL の jsonb 正規キー順（キー長 → UTF-8 バイト順、再帰）で出力。
 4. **複合 PK の列順（api.js / api.mjs / bin.cjs）**: DB から複合 PK の列を読むクエリ（information_schema の結合）が順序を保証せず、PostgreSQL 18 ではアルファベット順で返る。スキーマ側の列順と食い違い、正しい PK を push のたびに DROP CONSTRAINT + ADD CONSTRAINT していた（PK = ユニーク index の再構築 = テーブルロック）。PK 名を取るクエリで `pg_constraint.conkey` の順に列名も取り、その順を使う。PostgreSQL 17 以前は定義順で返っていたため顕在化していなかった。
 
-いずれも比較用の読み取り・正規化のみで、DB に書く default や PK の実効値は変わらない。`pnpm db:push` は api.js の `pushSchema` を使うので 1 の修正も前提になる。bin.cjs（drizzle-kit CLI）にも当てているため、CLI 経由でも無駄な SET DEFAULT は出ない。
+5. **`pushSchema` の答えの口（api.js / api.mjs と d.ts）**: 6 つ目の引数 `wrapResolver(kind, resolver)` を、applyPgSnapshotsDiff に渡す各 resolver に掛ける（無ければ今の resolver のまま）。`db:push --hints` が答えのある「作成か改名か」をここで決める。答えの突き合わせは `scripts/operations/db/lib.hints.ts` にだけある（D504）。1.0 では push の `--hints` / `--hints-file` が同じ形で本体にあるので、1.0 へ移るときは落とす。
+
+1〜4 は比較用の読み取り・正規化のみで、DB に書く default や PK の実効値は変わらない。`pnpm db:push` は api.js の `pushSchema` を使うので 1 の修正も前提になる。bin.cjs（drizzle-kit CLI）にも当てているため、CLI 経由でも無駄な SET DEFAULT は出ない。
 
 #### drizzle-kit を更新するとき
 

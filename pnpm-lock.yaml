@@ -9,7 +9,7 @@ overrides:
 
 patchedDependencies:
   drizzle-kit@0.31.8:
-    hash: fdfb6bf81e8941a9bb79bcd9ce016ab4dca7f651cc59d72df83d5b7ea1ce2c28
+    hash: 52d62fae7b35847f201803c33da81cba46e5e7d16d868bdf0ecbe14acf3e3350
     path: patches/drizzle-kit@0.31.8.patch
 
 importers:
@@ -259,7 +259,7 @@ importers:
         version: 3.14.0
       drizzle-kit:
         specifier: 0.31.8
-        version: 0.31.8(patch_hash=fdfb6bf81e8941a9bb79bcd9ce016ab4dca7f651cc59d72df83d5b7ea1ce2c28)
+        version: 0.31.8(patch_hash=52d62fae7b35847f201803c33da81cba46e5e7d16d868bdf0ecbe14acf3e3350)
       eslint:
         specifier: ^9
         version: 9.39.2(jiti@2.6.1)
@@ -10416,7 +10416,7 @@ snapshots:
       typescript: 5.9.3
       yargs: 17.7.2
 
-  drizzle-kit@0.31.8(patch_hash=fdfb6bf81e8941a9bb79bcd9ce016ab4dca7f651cc59d72df83d5b7ea1ce2c28):
+  drizzle-kit@0.31.8(patch_hash=52d62fae7b35847f201803c33da81cba46e5e7d16d868bdf0ecbe14acf3e3350):
     dependencies:
       '@drizzle-team/brocli': 0.10.2
       '@esbuild-kit/esm-loader': 2.6.5

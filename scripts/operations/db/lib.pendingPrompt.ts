@@ -4,9 +4,12 @@
 // drizzle-kit の pushSchema は、表・列などが「新しく作るのか、別のものからの改名か」決められないとき、
 // 端末で選ぶ問い(hanji の選択)を出して答えを待つ。TTY のない実行(エージェント・CI・< /dev/null)では
 // 答えが来ず終わらないので、check も push も問いの出力を見つけた時点で止まる。答えは決して選ばない(push は差分の計算の途中なので DB は変わらない)。
+// 前もって答えるのは人が渡した --hints だけ(lib.hints.ts、D504): 止まりの説明にその書き方の例を出す。
 // - parsePendingPrompt: 出力から問い(何の、どの名前の、どの表の、改名元の候補)を読む
 // - findNoticeAnswers: その名前を名指す .notices の行(改名か作成かの答え)を探す
-// - formatPendingPrompt: 人と機械が読む止まりの説明
+// - formatPendingPrompt: 人と機械が読む止まりの説明(--hints の例の 1 行つき)
+
+import { hintExample, type HintKind } from "./lib.hints";
 
 /** drizzle-kit が答えを待っている「作成か改名か」の問い */
 export type PendingPrompt = {
@@ -102,6 +105,8 @@ export const formatPendingPrompt = (prompt: PendingPrompt, answers: readonly Not
       : "TTY のない実行では答えられないため、反映はここで止めます(答えは選びません。DB は変更していません)。",
     "決め方: 端末で pnpm db:push を実行して作成か改名かを選ぶ(その後 pnpm db:push:check で差分ゼロを確かめる)。",
   ];
+  const example = pendingHintExample(prompt);
+  if (example) lines.push(example);
   if (answers.length > 0) {
     lines.push("この名前を名指す notice の答え:");
     for (const answer of answers) {
@@ -110,4 +115,19 @@ export const formatPendingPrompt = (prompt: PendingPrompt, answers: readonly Not
     }
   }
   return lines.join("\n");
+};
+
+/** 止まった問いの対象で作る --hints の例(1.0 と同じ entity の組。名前空間は public とみなす)。答えの種類に無い対象は出さない */
+const pendingHintExample = (prompt: PendingPrompt): string | null => {
+  const kind = prompt.entity as HintKind;
+  const tuple = (name: string): string[] | null => {
+    if (kind === "column" || kind === "policy") return prompt.table ? ["public", prompt.table, name] : null;
+    if (kind === "schema" || kind === "role") return [name];
+    if (kind === "table" || kind === "view" || kind === "enum" || kind === "sequence") return ["public", name];
+    return null;
+  };
+  const entity = tuple(prompt.name);
+  if (!entity) return null;
+  const from = prompt.renameFrom.length === 1 ? tuple(prompt.renameFrom[0]) ?? undefined : undefined;
+  return hintExample(kind, entity, from);
 };

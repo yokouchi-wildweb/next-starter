@@ -1,5 +1,31 @@
+diff --git a/api.d.mts b/api.d.mts
+index 81f7694f14d21a352f213e22740515ce27e3cc23..36a42d07996513ffd50479f4856dc897538c4414 100644
+--- a/api.d.mts
++++ b/api.d.mts
+@@ -3088,7 +3088,7 @@ type DrizzleMySQLSnapshotJSON = MySqlSchema;
+ type DrizzleSingleStoreSnapshotJSON = SingleStoreSchema;
+ declare const generateDrizzleJson: (imports: Record<string, unknown>, prevId?: string, schemaFilters?: string[], casing?: CasingType) => PgSchema;
+ declare const generateMigration: (prev: DrizzleSnapshotJSON, cur: DrizzleSnapshotJSON) => Promise<string[]>;
+-declare const pushSchema: (imports: Record<string, unknown>, drizzleInstance: PgDatabase<any>, schemaFilters?: string[], tablesFilter?: string[], extensionsFilters?: Config["extensionsFilters"]) => Promise<{
++declare const pushSchema: (imports: Record<string, unknown>, drizzleInstance: PgDatabase<any>, schemaFilters?: string[], tablesFilter?: string[], extensionsFilters?: Config["extensionsFilters"], wrapResolver?: (kind: string, resolver: (input: any) => Promise<any>) => (input: any) => Promise<any>) => Promise<{
+     hasDataLoss: boolean;
+     warnings: string[];
+     statementsToExecute: string[];
+diff --git a/api.d.ts b/api.d.ts
+index 81f7694f14d21a352f213e22740515ce27e3cc23..36a42d07996513ffd50479f4856dc897538c4414 100644
+--- a/api.d.ts
++++ b/api.d.ts
+@@ -3088,7 +3088,7 @@ type DrizzleMySQLSnapshotJSON = MySqlSchema;
+ type DrizzleSingleStoreSnapshotJSON = SingleStoreSchema;
+ declare const generateDrizzleJson: (imports: Record<string, unknown>, prevId?: string, schemaFilters?: string[], casing?: CasingType) => PgSchema;
+ declare const generateMigration: (prev: DrizzleSnapshotJSON, cur: DrizzleSnapshotJSON) => Promise<string[]>;
+-declare const pushSchema: (imports: Record<string, unknown>, drizzleInstance: PgDatabase<any>, schemaFilters?: string[], tablesFilter?: string[], extensionsFilters?: Config["extensionsFilters"]) => Promise<{
++declare const pushSchema: (imports: Record<string, unknown>, drizzleInstance: PgDatabase<any>, schemaFilters?: string[], tablesFilter?: string[], extensionsFilters?: Config["extensionsFilters"], wrapResolver?: (kind: string, resolver: (input: any) => Promise<any>) => (input: any) => Promise<any>) => Promise<{
+     hasDataLoss: boolean;
+     warnings: string[];
+     statementsToExecute: string[];
 diff --git a/api.js b/api.js
-index c536cc779e6fc18150707a4b236cab1c1945c7e6..6126bac1d65f3e7bbb56cd80632d81edaa000347 100644
+index c536cc779e6fc18150707a4b236cab1c1945c7e6..62106874ee2d19cc430d17ab02a82d3c5f50c6b3 100644
 --- a/api.js
 +++ b/api.js
 @@ -1,4 +1,24 @@
@@ -78,7 +104,19 @@ index c536cc779e6fc18150707a4b236cab1c1945c7e6..6126bac1d65f3e7bbb56cd80632d81ed
          return `'{${columnDefaultAsString.slice(2, -2).split(/\s*,\s*/g).map((value) => {
            if (["integer", "smallint", "bigint", "double precision", "real"].includes(column6.data_type.slice(0, -2))) {
              return value;
-@@ -75146,8 +75173,19 @@ var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, e
+@@ -75138,7 +75165,10 @@ var generateMigration = async (prev, cur) => {
+   );
+   return sqlStatements;
+ };
+-var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, extensionsFilters) => {
++var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, extensionsFilters, wrapResolver) => {
++  // [next-starter patch] 6 つ目の引数 wrapResolver(kind, resolver) => resolver: 作成か改名かの答えを前もって渡す口(D504、
++  // 答えの突き合わせは next-starter の scripts/operations/db/lib.hints.ts だけ)。無ければ今の resolver(端末の問い)のまま
++  const wrap = typeof wrapResolver === "function" ? wrapResolver : (_kind, resolver) => resolver;
+   const { applyPgSnapshotsDiff: applyPgSnapshotsDiff2 } = await Promise.resolve().then(() => (init_snapshotsDiffer(), snapshotsDiffer_exports));
+   const { sql } = require("drizzle-orm");
+   const filters = (tablesFilter ?? []).concat(
+@@ -75146,8 +75176,19 @@ var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, e
    );
    const db = {
      query: async (query, params) => {
@@ -99,8 +137,33 @@ index c536cc779e6fc18150707a4b236cab1c1945c7e6..6126bac1d65f3e7bbb56cd80632d81ed
      }
    };
    const cur = generateDrizzleJson(imports);
+@@ -75164,15 +75205,15 @@ var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, e
+   const { statements } = await applyPgSnapshotsDiff2(
+     squashedPrev,
+     squashedCur,
+-    schemasResolver,
+-    enumsResolver,
+-    sequencesResolver,
+-    policyResolver,
+-    indPolicyResolver,
+-    roleResolver,
+-    tablesResolver,
+-    columnsResolver,
+-    viewsResolver,
++    wrap("schema", schemasResolver),
++    wrap("enum", enumsResolver),
++    wrap("sequence", sequencesResolver),
++    wrap("policy", policyResolver),
++    wrap("ind_policy", indPolicyResolver),
++    wrap("role", roleResolver),
++    wrap("table", tablesResolver),
++    wrap("column", columnsResolver),
++    wrap("view", viewsResolver),
+     validatedPrev,
+     validatedCur,
+     "push"
 diff --git a/api.mjs b/api.mjs
-index 416b46c1ecaa0c414d050d57f90506c1d239403b..f245cc05bce2c6c7a566dd851ec0e23fa7485c65 100644
+index 416b46c1ecaa0c414d050d57f90506c1d239403b..b7b70a65e3981da535010c5ebe6cdf21f4a7fbb3 100644
 --- a/api.mjs
 +++ b/api.mjs
 @@ -1,4 +1,24 @@
@@ -179,7 +242,19 @@ index 416b46c1ecaa0c414d050d57f90506c1d239403b..f245cc05bce2c6c7a566dd851ec0e23f
          return `'{${columnDefaultAsString.slice(2, -2).split(/\s*,\s*/g).map((value) => {
            if (["integer", "smallint", "bigint", "double precision", "real"].includes(column6.data_type.slice(0, -2))) {
              return value;
-@@ -75179,8 +75206,19 @@ var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, e
+@@ -75171,7 +75198,10 @@ var generateMigration = async (prev, cur) => {
+   );
+   return sqlStatements;
+ };
+-var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, extensionsFilters) => {
++var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, extensionsFilters, wrapResolver) => {
++  // [next-starter patch] 6 つ目の引数 wrapResolver(kind, resolver) => resolver: 作成か改名かの答えを前もって渡す口(D504、
++  // 答えの突き合わせは next-starter の scripts/operations/db/lib.hints.ts だけ)。無ければ今の resolver(端末の問い)のまま
++  const wrap = typeof wrapResolver === "function" ? wrapResolver : (_kind, resolver) => resolver;
+   const { applyPgSnapshotsDiff: applyPgSnapshotsDiff2 } = await Promise.resolve().then(() => (init_snapshotsDiffer(), snapshotsDiffer_exports));
+   const { sql } = await import("drizzle-orm");
+   const filters = (tablesFilter ?? []).concat(
+@@ -75179,8 +75209,19 @@ var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, e
    );
    const db = {
      query: async (query, params) => {
@@ -200,6 +275,31 @@ index 416b46c1ecaa0c414d050d57f90506c1d239403b..f245cc05bce2c6c7a566dd851ec0e23f
      }
    };
    const cur = generateDrizzleJson(imports);
+@@ -75197,15 +75238,15 @@ var pushSchema = async (imports, drizzleInstance, schemaFilters, tablesFilter, e
+   const { statements } = await applyPgSnapshotsDiff2(
+     squashedPrev,
+     squashedCur,
+-    schemasResolver,
+-    enumsResolver,
+-    sequencesResolver,
+-    policyResolver,
+-    indPolicyResolver,
+-    roleResolver,
+-    tablesResolver,
+-    columnsResolver,
+-    viewsResolver,
++    wrap("schema", schemasResolver),
++    wrap("enum", enumsResolver),
++    wrap("sequence", sequencesResolver),
++    wrap("policy", policyResolver),
++    wrap("ind_policy", indPolicyResolver),
++    wrap("role", roleResolver),
++    wrap("table", tablesResolver),
++    wrap("column", columnsResolver),
++    wrap("view", viewsResolver),
+     validatedPrev,
+     validatedCur,
+     "push"
 diff --git a/bin.cjs b/bin.cjs
 index 289fd467b9b9334640e9211536d32ed0ab9cd45e..804afc25931147242579fb883f6b5c5e55f43841 100755
 --- a/bin.cjs
