@@ -155,13 +155,14 @@ test("リポジトリの本物の木: 置き方の誤りが無く、全部のタ
   }
 });
 
-test("上流の作業の試し走りの宣言: dryRun: true を持つのは --dry-run で書かない 6 つだけ(宣言を足す・外す時はこの表も)", async () => {
+test("上流の作業の試し走りの宣言: dryRun: true を持つのは --dry-run で書かない 7 つだけ(宣言を足す・外す時はこの表も)", async () => {
   const repo = path.join(import.meta.dirname, "../../..");
   const upstream = listOneShotTasks(repo).filter((t) => !t.local && t.file.startsWith("src/domains/core/"));
   const declared: string[] = [];
   for (const f of upstream) if ((await loadOneShotTask(repo, f)).dryRun === true) declared.push(f.name);
   assert.deepEqual(declared.sort(), [
     "user:bulk-change-status",
+    "user:hard-delete",
     "user:name-dedup",
     "wallet:bulk-grant",
     "wallet:lots-init-from-history",

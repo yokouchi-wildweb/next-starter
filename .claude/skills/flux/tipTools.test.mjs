@@ -13,10 +13,10 @@ const ROOT = resolve(HERE, "../../..");
 const EXTRACTED = ["scripts/", "src/lib/"];
 const CODE = /\.(mjs|js|cjs|mts|ts)$/;
 
-/** SKILL.md が名指す `node $TIP/<entry>` の entry(重なりは 1 つ) */
+/** SKILL.md が名指す `node $TIP/<entry>` の entry(重なりは 1 つ。書き方の見本 `node $TIP/<entry>` の <…> は道具でないので数えない) */
 function tipEntries() {
   const text = readFileSync(join(HERE, "SKILL.md"), "utf8");
-  return [...new Set([...text.matchAll(/node \$TIP\/([^\s`]+)/g)].map((m) => m[1]))];
+  return [...new Set([...text.matchAll(/node \$TIP\/([^\s`<][^\s`]*)/g)].map((m) => m[1]))];
 }
 
 /** 字面の相対の import / export from / import() の指定(コメントの中は数えない) */

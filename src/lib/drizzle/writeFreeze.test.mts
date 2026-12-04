@@ -136,7 +136,8 @@ test("allowFrozenWrites: 凍結中も書け(記録 1 行)、凍結していな�
   ]);
   warns = [];
   await allowFrozenWrites("always-route", async () => db.insert(Posts).values({ id: 2 }));
-  assert.deepEqual(warns, []);
+  // 凍結していなければ許しの記録は無い(書き込みの印 lib/cacheTags の「リクエストの外」の記録は別の物)
+  assert.deepEqual(warns.map((line) => JSON.parse(line)).filter((line) => line.event === "frozen write allowed"), []);
 });
 
 test("runLossyWrite: 凍結中は呼ばずに undefined と記録 1 行、ほかは答えを返す", async () => {

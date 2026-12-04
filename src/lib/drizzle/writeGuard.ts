@@ -14,7 +14,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { isDevelopment } from "@/lib/appEnv";
 import { cacheRulesNow, markCacheTags, markTablesWritten } from "@/lib/cacheTags/server";
 
-import { isReadOnlyTransactionError, isWriteFrozen, WriteFrozenError, type FrozenWriteOperation } from "./writeFreeze";
+import { isWriteFrozen, readOnlyTransactionErrorOf, WriteFrozenError, type FrozenWriteOperation } from "./writeFreeze";
 
 /** 組み立て型の書き込みの表を lib/cacheTags に渡す drizzle の cache(読みはキャッシュしない) */
 export class WriteMarkCache extends Cache {
@@ -194,7 +194,9 @@ async function frozenExecute(inner: Executor, scope: GuardScope, query: SQLWrapp
     if (scope === "tx" && isWriteAnswer(result)) throw new WriteFrozenError("execute");
     return result;
   } catch (error) {
-    if (isReadOnlyTransactionError(error)) throw new WriteFrozenError("execute", { cause: error });
+    // 原因は PostgreSQL の誤り(code 25006)そのもの(drizzle の包み "Failed query" でなく)
+    const readOnly = readOnlyTransactionErrorOf(error);
+    if (readOnly) throw new WriteFrozenError("execute", { cause: readOnly });
     throw error;
   }
 }

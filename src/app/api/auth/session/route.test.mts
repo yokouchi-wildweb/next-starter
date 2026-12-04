@@ -62,6 +62,7 @@ const baseUser = (): FakeDbUser => ({
   sessionsInvalidatedAt: null,
 });
 
+// 運ぶ値(auth_time・amr・idn、D105)は必須: 無いトークンは受け付けない(デモだけ idn を載せない)
 async function tokenFor(claims: Partial<FakeDbUser>, issuedAt?: Date): Promise<string> {
   const user = { ...baseUser(), ...claims };
   const { token } = await signUserToken({
@@ -71,6 +72,9 @@ async function tokenFor(claims: Partial<FakeDbUser>, issuedAt?: Date): Promise<s
       status: user.status,
       isDemo: user.isDemo,
       name: user.name,
+      auth_time: Math.floor((issuedAt ?? new Date()).getTime() / 1000),
+      amr: ["pwd"],
+      ...(user.isDemo ? {} : { idn: { iss: "local", sub: user.id } }),
     },
     options: issuedAt ? { issuedAt } : undefined,
   });

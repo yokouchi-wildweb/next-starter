@@ -78,6 +78,37 @@ const TODAY: Record<string, { from: string; table: string; where: string; order:
     order: `"retain_until"`,
     pii: true,
   },
+  // 新しい項目(認証の基底の作り直し、指令 42): 閉じた意図(30 日)・本登録の札・メールのリンク(期限)・処理済みの提供元の出来事(30 日)
+  "auth/authIntentsPrune": {
+    from: "auth_intents (closed, created_at + 30 days < now)",
+    table: "auth_intents",
+    where: `"created_at" < $1::timestamptz - make_interval(days => $2) AND (status <> 'pending')`,
+    order: `"created_at"`,
+    pii: true,
+    params: [NOW.toISOString(), 30],
+  },
+  "auth/registrationTicketsPrune": {
+    from: "auth_registration_tickets (expires_at < now)",
+    table: "auth_registration_tickets",
+    where: `"expires_at" < $1::timestamptz`,
+    order: `"expires_at"`,
+    pii: true,
+  },
+  "auth/verificationLinksPrune": {
+    from: "auth_verification_links (expires_at < now)",
+    table: "auth_verification_links",
+    where: `"expires_at" < $1::timestamptz`,
+    order: `"expires_at"`,
+    pii: true,
+  },
+  "providerEvent/processedReceipts": {
+    from: "provider_event_receipts (processed, processed_at + 30 days < now)",
+    table: "provider_event_receipts",
+    where: `"processed_at" < $1::timestamptz - make_interval(days => $2) AND (processed_at is not null)`,
+    order: `"processed_at"`,
+    pii: true,
+    params: [NOW.toISOString(), 30],
+  },
 };
 
 /** 移した削除でない上流の項目(消し方を項目が渡す remove の項目。中身の検査は各ドメインのテスト: demo/services/server/guestExpiry.test.ts) */
