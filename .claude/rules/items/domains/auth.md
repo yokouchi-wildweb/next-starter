@@ -13,7 +13,7 @@ change: counterpart = src/config/domains/auth.config.ts | screens: _components/ 
 rules:
 using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
-  - one email = one account across every users row (users_email_uq, D73) | the old users provider / password / lock columns stay declared (D121): read only by the switch and the D103 gate
+  - one email = one account across every users row (users_email_uq, D73) | the old users provider / password / lock columns stay declared (D121): read only by the switch, the D103 gate and providerAccountForCall (a provider call skips an account another users row still points at)
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind or a NOT_PROVIDER_HELD set
   - lock state of own passwords lives in auth_password_credentials (policy = user lockoutPolicy, fed the credential's counters, outcome mirrored back; admin unlock clears it via the sessionInvalidation item)
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (routes GET /api/auth/connections/[provider]/start, /callback + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only, D64)
