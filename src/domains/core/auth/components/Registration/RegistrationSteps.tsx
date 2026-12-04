@@ -1,6 +1,6 @@
 // src/domains/core/auth/components/Registration/RegistrationSteps.tsx
 // 本登録の進み具合(表示だけの部品)。段は どの入口も 本人確認 → 本登録フォーム → 完了 の 1 本、見出しと文言は設定 authConfig.signup.texts(step*)。
-// 残りの段の数は段の並びと currentStep(0 始まり、既定 1 = 本登録フォーム)から数える
+// 残りの段の文言は設定 stepsRemaining をそのまま出す(数えない、D127)。currentStep(0 始まり、既定 1 = 本登録フォーム)は印の位置だけ
 
 import { Block } from "@/components/Layout/Block";
 import { Flex } from "@/components/Layout/Flex";
@@ -21,13 +21,11 @@ type RegistrationStepsProps = {
 export function RegistrationSteps({ currentStep = 1 }: RegistrationStepsProps) {
   const { texts } = authConfig.signup;
   const steps: Step[] = [{ label: texts.stepIdentityLabel }, { label: texts.stepFormLabel }, { label: texts.stepDoneLabel }];
-  // 今の段から最後の段(完了)までの段の数
-  const remainingSteps = Math.max(steps.length - 1 - currentStep, 0);
 
   return (
     <Section as="nav" aria-label={texts.stepsNavLabel} className="flex flex-col gap-4">
       <Para size="sm" tone="muted" align="center" className="my-0">
-        {texts.stepsRemaining.replace("{count}", String(remainingSteps))}
+        {texts.stepsRemaining}
       </Para>
       <ol className="flex items-center justify-center gap-0">
         {steps.map((step, index) => {

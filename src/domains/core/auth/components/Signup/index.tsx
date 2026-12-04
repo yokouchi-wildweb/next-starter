@@ -31,7 +31,7 @@ export function Signup({ destination, loginEntries }: SignupProps) {
     <Section id="signup">
       <Stack gap="lg">
         <SignupEmailForm entry="signup" destination={destination} />
-        <LoginEntries entries={loginEntries} />
+        <LoginEntries entries={loginEntries} intent="signup" />
 
         <Para size="xs" tone="muted" align="center" className="my-0">
           <Link href="/terms" className="text-primary hover:underline">利用規約</Link>

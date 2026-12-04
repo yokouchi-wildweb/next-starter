@@ -1,5 +1,6 @@
 // src/domains/core/auth/components/WithdrawnRefusal/index.tsx
-// 退会者を断る案内の部品(設定 withdrawn: refuse、D63): リンクの着地・本登録フォーム・最初の画面で、サーバーが withdrawn_refused を返した時に
+// 断る案内の部品(退会者 withdrawn: refuse = withdrawn_refused D63・管理者が削除したメール email_unavailable D122): リンクの着地・本登録フォーム・最初の画面・
+// ログインの失敗(email_unavailable)で、サーバーが断った時に
 // その場に出す。文言はサーバーの応答(設定 withdrawnRefusal.message)、問い合わせの道があればリンク。値の props だけ
 
 import { Stack } from "@/components/Layout/Stack";

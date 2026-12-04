@@ -20,7 +20,7 @@ export type HideMyEmailAction = "disabled" | "block" | "challenge";
 
 /**
  * 退会した人が戻った時(D63、全入口に共通の 1 か所の判断。本人を確かめた後):
- * - rejoin: 同じ利用者(同じ users.id)に戻す。本登録フォーム(前の名前が初期値・規約の同意は取り直し・宣伝の同意は新しく聞く)を通る
+ * - rejoin: 同じ利用者(同じ users.id)に戻す。普通の本登録フォーム(名前の初期値も普通の登録と同じ・規約の同意は取り直し・宣伝の同意は新しく聞く、D124)を通る
  * - refuse: 断る(文言 withdrawnRefusal と問い合わせの道)
  */
 export type WithdrawnPolicy = "rejoin" | "refuse";
@@ -60,9 +60,9 @@ export type AuthConfig = {
      * 新規登録の画面の文言(D42 D63、fork の値)。{email} = 送った宛先 / {providers} = 外部の提供元の名前(「、」区切り)
      * - start*: 最初の画面 / sent*: リンクを送った後(同じ画面) / registered*: 本登録済みの人への案内(同じ画面、D86)
      * - emailUnavailable: 管理者が削除した(論理削除の)利用者のメールで登録しようとした時の断り(D122、問い合わせの道 = withdrawnRefusal.contactPath)
-     * - continue*: リンクの着地(『続ける』、D65) / linkInvalid: 使えないリンク / register*: 本登録フォーム / rejoin*: 退会者の戻り(D63)
+     * - continue*: リンクの着地(『続ける』、D65) / linkInvalid: 使えないリンク / register*: 本登録フォーム
      * - welcome*: ようこそ(D41 D42) / entry*: 事前登録(/entry、D91 (e)) / entryWelcome*: /entry から来た人のようこそ(D91 (e))
-     * - step*: 本登録フォームの進み具合(showRegistrationSteps。どの入口も 本人確認 → 本登録フォーム → 完了 の 1 本)/ stepsRemaining の {count} = 残りの段の数
+     * - step*: 本登録フォームの進み具合(showRegistrationSteps。どの入口も 本人確認 → 本登録フォーム → 完了 の 1 本)/ stepsRemaining = 残りの段の文言(数えずそのまま出す、D127)
      */
     texts: {
       startEmailLabel: string;
@@ -83,8 +83,6 @@ export type AuthConfig = {
       backToStartLabel: string;
       registerSubmitLabel: string;
       termsAgreement: string;
-      rejoinTitle: string;
-      rejoinBody: string;
       welcomeTitle: string;
       welcomeBody: string;
       welcomeLabel: string;
@@ -316,7 +314,7 @@ const defaults: AuthConfig = {
       startSubmitLabel: "メールアドレスで登録",
       sentTitle: "確認のメールを送りました",
       sentBody: "{email} に登録の続きのリンクを送りました。メールのリンクを開いて登録を続けてください。",
-      sentRetryLabel: "別のメールアドレスで登録する",
+      sentRetryLabel: "メールアドレスの入力に戻る",
       registeredPassword: "このメールアドレスは登録済みです。パスワードでログインしてください。",
       registeredProviders: "このメールアドレスは登録済みです。{providers}でログインしてください。",
       registeredNone: "このメールアドレスは使われています。お心当たりが無い場合はお問い合わせください。",
@@ -330,8 +328,6 @@ const defaults: AuthConfig = {
       backToStartLabel: "新規登録へ戻る",
       registerSubmitLabel: "登録を完了",
       termsAgreement: "利用規約とプライバシーポリシーに同意する",
-      rejoinTitle: "以前のアカウントで再開します",
-      rejoinBody: "退会した時に消えたものは戻りません:",
       welcomeTitle: "ようこそ",
       welcomeBody: "ご登録ありがとうございます。さっそくはじめましょう。",
       welcomeLabel: "はじめる",
@@ -344,7 +340,7 @@ const defaults: AuthConfig = {
       stepIdentityLabel: "アカウント認証",
       stepFormLabel: "プロフィール入力",
       stepDoneLabel: "登録完了",
-      stepsRemaining: "完了まで 残り{count}ステップ",
+      stepsRemaining: "完了まで 残り1ステップ",
       stepsNavLabel: "登録の進捗",
     },
     hideMyEmailAction: "challenge",
