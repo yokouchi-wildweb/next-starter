@@ -142,7 +142,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
 | `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(退会者・論理削除の行も = `users_email_uq` が数える行の全部、D91 (h) D73)が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
-| `confirmEmailChange` | `({ token, ip? })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が資格の操作の 3 段(意図 → 提供元のログインの名前 = パスワードを持つ人だけ → 本体の TX で `users.email` と意図を閉じる、D58 (1) D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
+| `confirmEmailChange` | `({ token })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が資格の操作の 3 段(意図 → 提供元のログインの名前 = パスワードを持つ人だけ → 本体の TX で `users.email` と意図を閉じる、D58 (1) D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
 
 - `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
 - `POST /api/auth/links/email-change` `{ token }`(公開・門番なし、rateLimit `signupEmail`): 着地の画面 `/auth/continue?k=email_change` の『続ける』だけが送る。セッションは要らない(リンクが本人を運ぶ)、出し直さない → 200 `{ next, email }` / 400 `link_invalid` / 409 `email_taken`

@@ -2,8 +2,8 @@
 //
 // メールアドレスが変更された知らせ(D81: 古いアドレスへ)。送り手: services/server/account(変更を使い切った後に送りっぱなし。失敗はログだけ)。
 // 初めての登録(前のアドレスが無い)には送らない。新しいアドレスは本文に出さない(古いアドレスの持ち主が別人でも漏らさない)。
-// カテゴリー emailChange(変更の流れの 1 つの出来事、止められない連絡 required)。IP は個人の情報なので記録は meta。
-// レイアウト: alert(セキュリティの知らせ)。ラベルと値の値が空の行(IP が分からない)は描かない
+// カテゴリー emailChange(変更の流れの 1 つの出来事、止められない連絡 required)。記録は meta。
+// レイアウト: alert(セキュリティの知らせ)。心当たりがない場合の文は固定(D129)+ お問い合わせ先(送り手が @/business の company.email を渡す。空なら行を出さない)
 
 import { z } from "zod";
 
@@ -18,12 +18,12 @@ export const message = defineMessage({
   vars: z.object({
     /** 変更した時刻(表示用の文字列) */
     occurredAt: z.string(),
-    /** アクセス元 IP(分からなければ空) */
-    ip: z.string(),
+    /** お問い合わせ先のメールアドレス(@/business の company.email。空なら本文の行を出さない) */
+    contactEmail: z.string(),
   }),
   varNames: {
     occurredAt: { alias: "変更時刻", description: "メールアドレスを変更した時刻(表示用の字)" },
-    ip: { alias: "アクセス元IP", description: "変更を確かめたアクセス元の IP(分からなければ空)" },
+    contactEmail: { alias: "お問い合わせ先", description: "お問い合わせ先のメールアドレス(運営会社のメール。空なら行を出さない)" },
   },
   layout: "alert",
   values: {
@@ -33,10 +33,8 @@ export const message = defineMessage({
     explanation: "ご利用のアカウントのメールアドレスが変更されました。今後のお知らせは新しいメールアドレスへ届きます。",
     details: [
       { key: "変更時刻", value: "{{occurredAt}}" },
-      { key: "アクセス元 IP", value: "{{ip}}" },
     ],
-    notYou: "お心当たりがない場合:\n第三者がメールアドレスを変更した可能性があります。すぐにサポートまでご連絡ください。",
-    ifYou: "お心当たりがある場合:\nこのメールへの対応は必要ありません。",
+    notYou: "お心当たりがない場合:\n第三者による不正な操作のおそれがあります。お手数ですが、下記のお問い合わせ先までご連絡ください。\nお問い合わせ先: {{contactEmail}}",
     footer: "このメールは自動送信されています。返信は受け付けておりません。",
   },
 });

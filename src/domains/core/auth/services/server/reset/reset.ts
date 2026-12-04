@@ -40,7 +40,7 @@ export type PasswordResetDeps<Bound, Established extends { requiresReactivation:
   bindVerifiedIdentity: (verified: VerifiedCredential) => Promise<Bound | null>;
   establishSession: (params: { cookies: ResponseCookies; identity: Bound; ip?: string }) => Promise<Established>;
   /** 『パスワードが変更されました』(送りっぱなし。失敗で再設定を止めない) */
-  notifyChanged: (userId: string, ip: string | undefined) => void;
+  notifyChanged: (userId: string) => void;
   /** 断った理由を audit_logs に残す(signupAudit の flow password_reset) */
   recordFailure: (reason: "user_not_found" | "invalid_input", email: string | null) => Promise<void>;
   now?: () => Date;
@@ -116,7 +116,7 @@ export function createPasswordReset<Bound, Established extends { requiresReactiv
     if (!bound) throw new AccountNotFoundError();
     const { requiresReactivation } = await deps.establishSession({ cookies: input.cookies, identity: bound, ip: input.ip });
 
-    deps.notifyChanged(holder.userId, input.ip);
+    deps.notifyChanged(holder.userId);
     return { destination: toDestination(link.context?.destination), requiresReactivation };
   }
 

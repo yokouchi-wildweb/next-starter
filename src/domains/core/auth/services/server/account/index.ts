@@ -21,6 +21,7 @@ import { findIdentityOfUser, listGrantsOfUser, listIdentitiesOfUser, listInfosOf
 import { bindVerifiedIdentity } from "../identity";
 import { holderOfUser } from "../reset";
 import { establishSession } from "../session/establishSession";
+import { securityNoticeContact } from "../securityNoticeContact";
 import { setAccountPassword } from "../setAccountPassword";
 import { consumeLink, issueLink } from "../verificationLinks";
 import { verifyCurrentUserPassword } from "../verifyCurrentUserPassword";
@@ -41,11 +42,11 @@ export const { requestEmailChange, confirmEmailChange } = createEmailChange({
   writeEmail: async (userId, email) => {
     await userService.update(userId, { email });
   },
-  notifyChanged: (oldEmail, ip) => {
+  notifyChanged: (oldEmail) => {
     messagingService
       .sendMessage(emailChangedMessage, {
         recipient: { channel: "email", address: oldEmail },
-        vars: { occurredAt: new Date().toLocaleString("ja-JP"), ip: ip ?? "" },
+        vars: { occurredAt: new Date().toLocaleString("ja-JP"), contactEmail: securityNoticeContact() },
       })
       .catch((error: unknown) => console.warn("[emailChange] failed to send the old-address notice", error));
   },
@@ -91,14 +92,14 @@ export const { setOwnPassword, changeOwnPassword } = createOwnPassword<ResponseC
       if (!user?.email) return;
       await messagingService.sendMessage(loginAddedMessage, {
         recipient: { userId },
-        vars: { provider: "メールアドレスとパスワード", occurredAt: new Date().toLocaleString("ja-JP") },
+        vars: { provider: "メールアドレスとパスワード", occurredAt: new Date().toLocaleString("ja-JP"), contactEmail: securityNoticeContact() },
       });
     }),
-  notifyPasswordChanged: (userId, ip) =>
+  notifyPasswordChanged: (userId) =>
     sendQuietly("the password-changed notice", () =>
       messagingService.sendMessage(passwordChangedMessage, {
         recipient: { userId },
-        vars: { occurredAt: new Date().toLocaleString("ja-JP"), ip: ip ?? "" },
+        vars: { occurredAt: new Date().toLocaleString("ja-JP"), contactEmail: securityNoticeContact() },
       }),
     ),
 });

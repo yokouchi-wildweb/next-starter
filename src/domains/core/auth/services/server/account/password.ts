@@ -41,7 +41,7 @@ export type OwnPasswordDeps<Cookies> = {
   /** 今の端末へセッションを出し直す */
   reissueSession: (input: { holder: PasswordHolder; email: string | null; cookies: Cookies; ip?: string }) => Promise<void>;
   notifyLoginAdded: (userId: string) => void;
-  notifyPasswordChanged: (userId: string, ip: string | undefined) => void;
+  notifyPasswordChanged: (userId: string) => void;
   now?: () => Date;
 };
 
@@ -91,7 +91,7 @@ export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
 
     await deps.setPassword(input.userId, newPassword);
     await deps.reissueSession({ holder, email: (await deps.emailOf(input.userId)) ?? null, cookies: input.cookies, ip: input.ip });
-    deps.notifyPasswordChanged(input.userId, input.ip);
+    deps.notifyPasswordChanged(input.userId);
   }
 
   return { setOwnPassword, changeOwnPassword };
