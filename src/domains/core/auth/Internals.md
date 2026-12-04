@@ -87,14 +87,15 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 メンテの道はただ 1 つ(D121): 先端を取り込む → 配備 → 足すだけの `db:push` 1 回 → `auth:switch` → 試しの一覧。先端は 02-9 の形の古い列・表と切り替えの道具を持つので、切り替えの前の DB(01 の前の形)へ先端から流す `db:push` は足すだけになる(身元の表・`users_email_uq` など。古い列・表は消さない、消すのは計画書 03)。
 
-前にすること:
+前にすること(この順。確かめと直しの道具は身元の表を読むので push の後):
 
-- 先端(守り = 成功の記録が無い間の 503、D103 の入った版)を全部の配備先に出し、`pnpm db:push` を 1 回(足すだけ)・`pnpm db:push:check` 0。その版は `/api/health` の `guards.authSwitch` に守りの番号(`identity/switchGuard.ts` の `AUTH_SWITCH_GUARD`)を出す
-- `users_email_uq` は保存した値そのままの一意なので、大文字小文字だけ違う 2 行は push を止めない。正規化した形の重なりは次の `auth:identity-check` の `emailCollisions` で見て直す(切り替えが成功の前にメールを正規化の形に書き直す、下の段 8)
-- `pnpm task auth:identity-check` でぶつかりを見て直す。管理者 × 一般の同じメールの組は管理者の側のメールを替える(D95)
-- 同じ外部アカウントを 2 行が指す組(確認の `heldByOther`、一覧の `reason` が `same_provider_uid_row` = 旧 separate の頃の重複): 退会済みの重複は `pnpm task user:hard-delete`(身元を持たない側を消す。提供元のアカウントは身元を持つ側が使うので消えない)、生きている重複は人が決める
-- `pg_dump` の無い機械では入れる(サーバーと同じ主版。sudo が無ければ公式の apt の pool の `postgresql-client-<版>` と `libpq5` を `dpkg -x` で手元に広げて `PATH` に置く)か、差し替えで Neon のブランチなどにする
-- バックアップの行き先を決める。上流の既定は `pg_dump`(PostgreSQL のクライアント、サーバー以上の版)で切り替えの表だけを写す。仮の行の利用者が他の表に行を持つ時は、DB 全体の写しを別に取るか差し替え(Neon のブランチなど、`src/lib/task/README.md`)を使う
+1. 先端(守り = 成功の記録が無い間の 503、D103 の入った版)を全部の配備先に出す。その版は `/api/health` の `guards.authSwitch` に守りの番号(`identity/switchGuard.ts` の `AUTH_SWITCH_GUARD`)を出す
+2. push の前: 保存した値がそのまま同じメールの行(大文字小文字も同じ)があると `users_email_uq` の作成で push が止まる。この時だけ片方のメールを書き換えて 0 にする(退会済みは `<local>+withdrawn-<id8>@<domain>`。ただし `+` 付きの gmail は spamGuard が使い捨てと見る)。大文字小文字だけ違う 2 行は push を止めない(切り替えの段 8 が正規化する前に、次の確かめの `emailCollisions` で直す)
+3. `pnpm db:push` を 1 回(足すだけ)・`pnpm db:push:check` 0
+4. `pnpm task auth:identity-check` でぶつかりを見て直す(push の前の DB では身元の表が無く `Failed query` で落ちる)。管理者 × 一般の同じメールの組は管理者の側のメールを替える(D95)
+5. 同じ外部アカウントを 2 行が指す組(確認の `heldByOther`、一覧の `reason` が `same_provider_uid_row` = 旧 separate の頃の重複): 退会済みの重複は `pnpm task user:hard-delete -- --users <id> --reason "<理由>"`(`--dry-run` で先に見る)、生きている重複は人が決める。消す側が身元を持っていても(止まった切り替えの埋め戻しが作った時)、もう一方の行が同じアカウントを指す間は提供元のアカウントの削除を積まない(`providerAccountForCall`、監査 `auth.provider_account.call_skipped` に両方の id)
+6. `pg_dump` の無い機械では入れる(サーバーと同じ主版。sudo が無ければ公式の apt の pool の `postgresql-client-<版>` と `libpq5` を `dpkg -x` で手元に広げて `PATH` に置く)か、差し替えで Neon のブランチなどにする
+7. バックアップの行き先を決める。上流の既定は `pg_dump`(PostgreSQL のクライアント、サーバー以上の版)で切り替えの表だけを写す。仮の行の利用者が他の表に行を持つ時は、DB 全体の写しを別に取るか差し替え(Neon のブランチなど、`src/lib/task/README.md`)を使う
 
 打つ: `pnpm task auth:switch -- --backup-to=<パス> [--app-url=<URL> …] [--budget-minutes=<分>]`(`--app-url` の省略 = `getAppBaseUrl()`、締切の省略 = 360 分)
 
@@ -119,6 +120,8 @@ auth の README の Internals を分けた文書。セッション・クレー�
 | check で止めた | failed(結果に一覧)/ 1 | 新しい表に写しただけ(古い版がそのまま動く)、仮の行は消していない、段は戻した | 一覧の行を直し、新しい行き先で打ち直す |
 | incomplete | incomplete / 2 | 締切で止めた、段は戻した | 同じ命令(新しい行き先)で始めから。写しは打ち直せる |
 | 途中の誤り | unknown / 1 | どこまで書いたか分からない、段は戻した(戻せなければ文に「厳しい段のまま」) | 確かめて `pnpm task --resolve <runId> failed` の後に打ち直す |
+
+結果が分からない(unknown)まま終わった実行は止める鍵を握ったまま残り、同じ鍵の次の実行を断る(「同じ止める鍵の実行が成功済み・結果不明・実行中です」): `auth:switch` の途中の誤りも、`auth:identity-check` の誤り(push の前の DB で流した `Failed query` など、鍵 `migration:20261203-151500-tables-backfill:auth:identity-check`)も同じ。確かめてから `pnpm task --resolve <runId> failed` で閉じ、打ち直す
 | 成功 | succeeded / 0 | 写し・確認 0 件・仮の行の削除・メールの正規化まで済んだ | 下の後にすること |
 
 段が戻らなかった時(文に「厳しい段のまま」・命令が段を戻す前に落ちた): `pnpm task setting:maintenance-unlock` で段を下ろしてメンテも切る(メンテを続けるなら `-- --keep-maintenance`)。下ろすまで管理画面の保存も 503。

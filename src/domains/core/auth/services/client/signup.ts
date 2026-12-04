@@ -10,6 +10,7 @@
 
 import axios from "axios";
 
+import type { RegistrationInviteCodeResult } from "@/domains/core/auth/entities/registration";
 import { isHttpError, normalizeHttpError } from "@/lib/errors";
 
 /** 本登録済みの人の手段(D86): password = ログイン・再設定へ / providers = その提供元で / none = 手段が無い */
@@ -68,10 +69,14 @@ export type SignupSubmitPayload = {
   inviteCode?: string;
 };
 
+/** POST /api/auth/signup/submit の 200(users の行は返らない) */
 export type SignupSubmitResult = {
+  userId: string;
   destination: string;
   requiresReactivation: boolean;
   rejoin: boolean;
+  /** 招待コードの適用の結果(無ければ null) */
+  inviteCode: RegistrationInviteCodeResult | null;
 };
 
 /** 誤りの本文の code と details(無ければ null) */
