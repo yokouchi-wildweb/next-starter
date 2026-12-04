@@ -1,8 +1,6 @@
 ---
 paths:
   - "src/domains/core/providerEvent/**"
-  - "src/app/api/webhook/**"
-  - "src/app/api/cron/provider-event-replay/**"
   - "src/**/plugs/providerEventProcessors/**"
 ---
 # domains/providerEvent
