@@ -52,8 +52,8 @@ export type SignupTicketView = {
   lostOnRejoin: string[];
   /** パスワードの欄を出すか(メールで登録する時だけ) */
   needsPassword: boolean;
-  /** 同意を取る文書と版 */
-  consents: Array<{ document: string; version: string }>;
+  /** 同意を取る文書と版と題名(題名 = 文書の題名、表示だけ) */
+  consents: Array<{ document: string; version: string; title: string }>;
   destination: string | null;
 };
 

@@ -22,11 +22,14 @@ export function consentVersionOf(document: { lastUpdatedAt?: string; enactedAt?:
   return document.lastUpdatedAt?.trim() || document.enactedAt?.trim() || UNVERSIONED;
 }
 
-/** 同意を取る文書と今の版(画面の表示と記録が同じ値) */
+/** 同意を取る文書と今の版(画面の表示と記録が同じ値)と文書の題名(画面の表示だけ、記録しない。sample = 例文の題名 / own = 上書きの題名) */
 export function currentConsentVersions(
-  read: (kind: ConsentLegalDocumentKind) => { lastUpdatedAt?: string; enactedAt?: string } = getLegalDocument,
-): Array<{ document: ConsentLegalDocumentKind; version: string }> {
-  return CONSENT_LEGAL_DOCUMENT_KINDS.map((kind) => ({ document: kind, version: consentVersionOf(read(kind)) }));
+  read: (kind: ConsentLegalDocumentKind) => { title: string; lastUpdatedAt?: string; enactedAt?: string } = getLegalDocument,
+): Array<{ document: ConsentLegalDocumentKind; version: string; title: string }> {
+  return CONSENT_LEGAL_DOCUMENT_KINDS.map((kind) => {
+    const document = read(kind);
+    return { document: kind, version: consentVersionOf(document), title: document.title };
+  });
 }
 
 /** 同意の行を足す(同意を取る文書ごとに 1 行、同じ時刻) */

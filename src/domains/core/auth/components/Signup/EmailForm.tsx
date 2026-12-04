@@ -59,7 +59,8 @@ export function SignupEmailForm({ entry, destination }: SignupEmailFormProps) {
 
   return (
     <Block>
-      <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-4" noValidate>
+      {/* 欄 1 つの form: Enter でもボタンと同じに送る(AppForm の既定は Enter の送信を止める) */}
+      <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} preventSubmitOnEnter={false} className="flex flex-col gap-4" noValidate>
         <ControlledField
           control={form.control}
           name="email"

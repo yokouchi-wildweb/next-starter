@@ -25,7 +25,8 @@ export type SignupFormView = {
   rejoin: boolean;
   lostOnRejoin: string[];
   needsPassword: boolean;
-  consents: Array<{ document: string; version: string }>;
+  /** 同意を取る文書・版・題名(題名は表示だけ) */
+  consents: Array<{ document: string; version: string; title: string }>;
   destination: string | null;
 };
 
