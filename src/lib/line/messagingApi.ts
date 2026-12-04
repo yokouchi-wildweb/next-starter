@@ -1,7 +1,7 @@
 // src/lib/line/messagingApi.ts
 
 import { LINE_API_BASE } from "./endpoints";
-import { getLineMessagingConfig } from "./env";
+import { getLineMessagingConfig } from "./channels";
 import { LINE_MULTICAST_MAX_RECIPIENTS } from "./constants";
 import { LineApiError } from "./errors";
 import type { LineMessage, LineSendMessageResponse, LineTextMessage } from "./types";

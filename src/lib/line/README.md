@@ -34,7 +34,8 @@ GET /api/auth/connections/line/callback?code=xxx&state=yyy
 ### 環境変数
 
 ```env
-# LINE Login チャネル（OAuth + LIFF。LINE ログインの項目も同じチャネル: src/config/lib/line.config.ts が読む）
+# どれも src/config/lib/line.config.ts(@lib-config/line)が呼んだ時に読む。lib の中では env を読まない
+# LINE Login チャネル（OAuth + LIFF。LINE ログインの項目も同じチャネル）
 LINE_LOGIN_CHANNEL_ID=your_channel_id
 LINE_LOGIN_CHANNEL_SECRET=your_channel_secret
 
@@ -55,14 +56,14 @@ LINE のアカウントでサインイン・サインアップする道(用途 l
 
 - ルート: `GET /api/auth/connections/line/start?use=<login | notify>&redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/connections/line/callback`
 - LINE Developers Console: LINE Login チャネルの「コールバックURL」は `https://<your-domain>/api/auth/connections/line/callback` だけ。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
-- 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret` / `providerId`(既定は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` / `LINE_PROVIDER_ID` を呼んだ時に読む関数)。どれかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
+- 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret` / `providerId`(上流の版は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` / `LINE_PROVIDER_ID` を呼んだ時に読む関数)。どれかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
 - 宣言: 証し `oidc`・用途 `login` と `notify`・鍵の枠なし(通知は公式アカウントから送る)・LINE の中のブラウザで使える(`inAppBrowserUsable` true)
 - 開始: 認可の URL に用途の範囲(login = `openid profile email`、notify = `openid profile` + 友だち追加の `bot_prompt`、既定 `aggressive`、作り手の `botPrompt` で変える)・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)。値は流れが作る
 - 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `LINE_TOKEN_ISSUER` = `https://access.line.me`・aud = チャネル ID・nonce・exp)
 - 身元: `issuer` = `lineIssuer()` = `https://access.line.me#provider=<提供者の ID>`(LINE の `sub` は提供者ごとに違うので範囲を字面に入れる、D97 D106)・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。`received` = `{ name }`(画像は取らない)、`keys` = `[]`
 - 友だちの状態(用途 notify の時だけ): 交換したアクセストークンで `GET https://api.line.me/friendship/v1/status` を読み、`received` に `LINE_FRIEND_RECEIVED_KEY`(`"line:friend"`、真偽)を足す。読めなければ足さない。messaging の用途 notify の項目がこれで許可の `provider_state` の `{ friend, changedAt }` を初めに置く
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
-- webhook(出来事の通知、作り手の `messaging` を渡した時だけ。差す物は env `LINE_MESSAGING_CHANNEL_SECRET` を渡す): ログインのチャネルとは別の設定で、Messaging API チャネルの秘密と提供者の ID が揃えば受ける(`webhook.isConfigured`、通知だけ使う fork もログインのチャネル無しで受けられる)
+- webhook(出来事の通知、作り手の `messaging` を渡した時だけ。差す物は設定の `messagingChannelSecret` を渡す): ログインのチャネルとは別の設定で、Messaging API チャネルの秘密と提供者の ID が揃えば受ける(`webhook.isConfigured`、通知だけ使う fork もログインのチャネル無しで受けられる)
   - `verify`: `x-line-signature` を本文の HMAC-SHA256(base64)と照らす(`verifySignatureWith`)
   - `decode`: 本文の `events` を 1 つずつ出来事に(`decodeWebhookBody`): `kind` = イベントの `type`(follow・unfollow・message・join …)・`eventId` = `webhookEventId`・`occurredAt` = `timestamp`・`subject` = `source.userId`(無ければ null: グループ・トークルームへの参加など)・`issuer` = `lineIssuer()`・`payload` = LINE のイベントそのまま
 - 作り手 `createLineConnectionProvider({ channel, endpoints?, botPrompt? })`(入口 `.`、窓口を差し替えてテストする)。発行元の関数 `lineIssuer()`(未設定は null)と純粋な `lineIssuerOf(提供者の ID)`(項目の身元の字面)。ID トークンの iss は `LINE_TOKEN_ISSUER`
@@ -242,13 +243,14 @@ import {
   isRetryableLineStatus, // 状態が送り直してよい物か（429・5xx・応答なし）
 
   // Webhook(受け口は auth の /api/webhook/[provider]。LINE の項目の webhook が使う)
-  verifySignature,      // env の Messaging の秘密で照らす
+  verifySignature,      // 設定の Messaging の秘密(messagingChannelSecret)で照らす
   verifySignatureWith,  // 秘密を渡して照らす
   decodeWebhookBody,    // 本文 → 提供元の出来事(ConnectionEvent)の並び
 
-  // Config
+  // チャネルの値(設定 src/config/lib/line.config.ts から読む。ログイン・Messaging は未設定なら投げる)
   getLineLoginConfig,
   getLineMessagingConfig,
+  getLineMessagingChannelSecret, // string | undefined(未設定は undefined)
   getLiffId,     // string | undefined（LIFF未使用時は undefined）
 
   // 定数
@@ -257,6 +259,15 @@ import {
 ```
 
 - 型: メッセージ(`LineMessage`・`LineTextMessage`・`LineFlexMessage` ほか)・Webhook の事象(`LineWebhookEvent` ほか)・応答・`PushMessageOptions`
+
+## Extension
+
+- 設定の上書きは `src/config/lib/line.config.ts`(@lib-config/line)の 1 ファイル。キーと既定は `config.ts`。どのキーも `() => string | undefined` の関数で、呼んだ時に読む(空・undefined = 未設定)
+  - `loginChannelId` / `loginChannelSecret`: LINE Login のチャネル(上流の版: `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET`)
+  - `providerId`: LINE の提供者の ID(上流の版: `LINE_PROVIDER_ID`)。無ければ LINE の項目は出ない
+  - `messagingChannelAccessToken` / `messagingChannelSecret`: Messaging API のチャネル(上流の版: `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN` / `LINE_MESSAGING_CHANNEL_SECRET`)。トークンが無ければ送ると投げる、秘密が無ければ webhook は受けない
+  - `liffId`: LIFF アプリの ID(任意、上流の版: `LIFF_ID`)
+- lib の中では env を読まない(読み口 `channels.ts` は設定だけを読む)
 
 ## Internals
 

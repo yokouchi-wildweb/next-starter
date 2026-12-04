@@ -7,7 +7,7 @@ import type { ConnectionProviderItem } from "@/lib/authBackend/points";
 
 import { lineConfig } from "../../config";
 import { createLineConnectionProvider } from "../../connectionProvider";
-import { getLineMessagingChannelSecret } from "../../env";
+import { getLineMessagingChannelSecret } from "../../channels";
 
 export const provider: ConnectionProviderItem = createLineConnectionProvider({
   channel: {

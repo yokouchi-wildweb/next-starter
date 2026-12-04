@@ -2,9 +2,9 @@
 //
 // LINE の設定(既定 + 上書き)。上書きは src/config/lib/line.config.ts(@lib-config/line)の 1 ファイル。
 // 置き方: src/lib/README.md「設定の届け方」。合成: @/lib/defineConfig
-// - LINE ログインのチャネル(提供元の項目 plugs/connectionProviders/line.ts が使う): ID と秘密・提供者の ID は呼んだ時に読む関数で受ける(読み込み時には読まない)
-// - lib の中では env を読まない(読むのは上書きのファイルだけ)。空・undefined = 未設定(ログインの項目は出ない)
-// - 連携の route・Messaging API の値は今は ./env.ts(process.env を直に読む古い形)
+// - 値はどれも呼んだ時に読む関数で受ける(読み込み時には読まない): LINE ログインのチャネル(提供元の項目 plugs/connectionProviders/line.ts が使う)の
+//   ID と秘密・提供者の ID、Messaging API のチャネルのアクセストークンと秘密、LIFF ID。読み口は ./channels.ts
+// - lib の中では env を読まない(読むのは上書きのファイルだけ)。空・undefined = 未設定
 
 import { defineConfig, type OverrideOf } from "@/lib/defineConfig";
 import override from "@lib-config/line";
@@ -19,12 +19,21 @@ export type LineConfig = {
    * LINE の利用者 ID(sub)は提供者ごとに違うので、身元の発行元の字面に入れて範囲を示す(D97 D106、lineIssuer)
    */
   providerId: () => string | undefined;
+  /** Messaging API のチャネルのアクセストークン(push・reply・multicast・broadcast)を返す。空・undefined = 未設定(送ると投げる) */
+  messagingChannelAccessToken: () => string | undefined;
+  /** Messaging API のチャネルの秘密(webhook の署名)を返す。空・undefined = 未設定(webhook は受けない) */
+  messagingChannelSecret: () => string | undefined;
+  /** LIFF アプリの ID を返す(任意)。空・undefined = 未設定 */
+  liffId: () => string | undefined;
 };
 
 const defaults: LineConfig = {
   loginChannelId: () => undefined,
   loginChannelSecret: () => undefined,
   providerId: () => undefined,
+  messagingChannelAccessToken: () => undefined,
+  messagingChannelSecret: () => undefined,
+  liffId: () => undefined,
 };
 
 export const lineConfigDef = defineConfig(defaults, { label: "line" });

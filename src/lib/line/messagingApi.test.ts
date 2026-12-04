@@ -8,7 +8,7 @@
 import { after, afterEach, before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
-mock.module("./env", {
+mock.module("./channels", {
   namedExports: { getLineMessagingConfig: () => ({ channelAccessToken: "token", channelSecret: "secret" }) },
 });
 
