@@ -41,6 +41,18 @@ test("メールの券: 居なければ新規、本登録済みは 409(当たっ�
   );
 });
 
+test("論理削除の行だけが持つアドレス: 券を開く時・本登録の送信の時に 409 already_registered(means none)、500 にしない・戻さない", async () => {
+  // 重複の確かめは論理削除の行だけのアドレスを registered・means none で返す(../duplicates/findAccountsByEmail.test.ts)
+  state.hit = { ...none, registered: true, userId: "u9" };
+  for (const ticketIdentity of [null, identity]) {
+    await assert.rejects(resolve({ email: "a@example.com", identity: ticketIdentity, providers }), (error: unknown) =>
+      codeOf("already_registered")(error) &&
+      (error as DomainError).status === 409 &&
+      JSON.stringify((error as DomainError).details) === JSON.stringify({ means: "none", providers: [] }),
+    );
+  }
+});
+
 test("メールの券: 退会者は戻す(前の名前)・refuse は 403、古い仮の行は断らずに戻す", async () => {
   state.hit = { ...none, withdrawn: true, userId: "u2", returning: { userId: "u2", status: "withdrawn" } };
   assert.deepEqual(await resolve({ email: "a@example.com", identity: null, providers }), { kind: "return", userId: "u2", status: "withdrawn", previousName: "前の名前" });
