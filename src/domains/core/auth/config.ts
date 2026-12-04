@@ -315,7 +315,7 @@ const defaults: AuthConfig = {
       sentRetryLabel: "別のメールアドレスで登録する",
       registeredPassword: "このメールアドレスは登録済みです。パスワードでログインしてください。",
       registeredProviders: "このメールアドレスは登録済みです。{providers}でログインしてください。",
-      registeredNone: "このメールアドレスは登録済みです。",
+      registeredNone: "このメールアドレスは使われています。お心当たりが無い場合はお問い合わせください。",
       registeredLoginLabel: "ログインへ",
       registeredForgotLabel: "パスワードを忘れた方",
       continueTitle: "登録を続けます",
