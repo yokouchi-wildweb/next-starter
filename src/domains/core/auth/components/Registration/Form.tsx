@@ -35,9 +35,6 @@ export type SignupRegistrationFormProps = {
   registration: ReturnType<typeof useSignupRegistrationForm>;
 };
 
-/** 同意を取る文書の表示名(legal の文書の名前 → 画面の名前。知らない名前はそのまま) */
-const DOCUMENT_LABELS: Readonly<Record<string, string>> = { terms: "利用規約", privacyPolicy: "プライバシーポリシー" };
-
 export function SignupRegistrationForm({ registration }: SignupRegistrationFormProps) {
   const showInviteCode = useGate().enabled("referral");
   const {
@@ -57,7 +54,7 @@ export function SignupRegistrationForm({ registration }: SignupRegistrationFormP
   const { texts } = authConfig.signup;
   if (!view) return null;
 
-  const versions = view.consents.map((consent) => `${DOCUMENT_LABELS[consent.document] ?? consent.document} ${consent.version}`).join("・");
+  const versions = view.consents.map((consent) => `${consent.title} ${consent.version}`).join("・");
 
   return (
     <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-4" noValidate>

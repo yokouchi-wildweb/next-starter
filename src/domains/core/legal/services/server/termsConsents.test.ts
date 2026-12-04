@@ -12,10 +12,12 @@ test("版 = lastUpdatedAt の文字列そのまま、無ければ enactedAt、�
   assert.equal(consentVersionOf({ lastUpdatedAt: "  " }), UNVERSIONED);
 });
 
-test("同意を取る文書は利用規約とプライバシーポリシー(特商法の表示は取らない)", () => {
-  const versions = currentConsentVersions((kind) => (kind === "terms" ? { lastUpdatedAt: "v-terms" } : { enactedAt: "v-privacy" }));
+test("同意を取る文書は利用規約とプライバシーポリシー(特商法の表示は取らない)、題名は文書の題名", () => {
+  const versions = currentConsentVersions((kind) =>
+    kind === "terms" ? { title: "利用規約", lastUpdatedAt: "v-terms" } : { title: "個人情報の取り扱い", enactedAt: "v-privacy" },
+  );
   assert.deepEqual(versions, [
-    { document: "terms", version: "v-terms" },
-    { document: "privacy", version: "v-privacy" },
+    { document: "terms", version: "v-terms", title: "利用規約" },
+    { document: "privacy", version: "v-privacy", title: "個人情報の取り扱い" },
   ]);
 });

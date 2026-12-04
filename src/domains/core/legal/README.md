@@ -41,7 +41,7 @@
 
 - 1 行 = 利用者がある文書(`document`)のある版(`version`)に同意した 1 回(`agreed_at`)。足すだけで書き換えない。利用者の物理削除で一緒に消える(FK cascade)
 - `version` は文書の `lastUpdatedAt` の文字列をそのまま(無ければ `enactedAt`、sample は `business.launchedAt`、どれも無ければ `-`)。日付の型にしない。表示と記録が同じ `getLegalDocument` を読む
-- 書き手 = `services/server` の `recordTermsConsents(userId, tx?)`: 同意を取る文書(`CONSENT_LEGAL_DOCUMENT_KINDS` = 利用規約・プライバシーポリシー)ごとに 1 行。auth の本登録フォームの送信と退会者の戻り(取り直し)が同じ取引で呼ぶ。`currentConsentVersions()` = 今の版(画面に出す値と同じ)
+- 書き手 = `services/server` の `recordTermsConsents(userId, tx?)`: 同意を取る文書(`CONSENT_LEGAL_DOCUMENT_KINDS` = 利用規約・プライバシーポリシー)ごとに 1 行。auth の本登録フォームの送信と退会者の戻り(取り直し)が同じ取引で呼ぶ。`currentConsentVersions()` = 今の版(画面に出す値と同じ)と文書の題名(`{ document, version, title }`、題名は画面の表示だけで記録しない)
 - legal は常設なので表はいつも作られる
 
 
