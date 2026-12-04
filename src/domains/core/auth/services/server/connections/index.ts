@@ -35,7 +35,7 @@ export {
   type ConnectionErrorCode,
   type LoginErrorCode,
 } from "./flow/errors";
-export { CONNECTION_FLOW_MAX_AGE_SECONDS } from "./flow/flowState";
+export { CONNECTION_FLOW_INTENTS, CONNECTION_FLOW_MAX_AGE_SECONDS, type ConnectionFlowIntent } from "./flow/flowState";
 export { removeConnectionUse, LAST_LOGIN_MESSAGE, type RemoveConnectionUseInput } from "./removeUse";
 export { receiveConnectionEvents, type ReceiveConnectionEventsResult } from "./events";
 export { withdrawConnections } from "./withdraw";

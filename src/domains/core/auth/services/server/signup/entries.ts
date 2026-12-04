@@ -7,7 +7,8 @@ import type { RegistrationTicket } from "../registrationTicket";
 
 /**
  * 入口: signup = 新規登録の画面(メール・外部ログイン)/ entry = 事前登録 /entry(同じ流れの値違い D91 (e))/
- * login = 退会者がパスワードのログインで戻った時(D63 (1))
+ * login = 外部の提供元のログインがメールの本登録済みの人に当たった時(身元を残し、ログインの後に claim-ticket が結ぶ D91 (c))。
+ * 退会者のログインは券を開かない(D124)
  */
 export const TICKET_ENTRIES = ["signup", "entry", "login"] as const;
 export type TicketEntry = (typeof TICKET_ENTRIES)[number];

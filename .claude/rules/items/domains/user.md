@@ -36,7 +36,6 @@ using:
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 - email_unique: emails are stored normalized (@/utils/normalizeEmail) and one email = one account across every row (users_email_uq, withdrawn and soft-deleted rows too; D73) | a writer checks with helpers/emailMatch assertEmailFree and wraps raw inserts / updates in withEmailUnique (same 409)
   - stored rows not yet normalized are rewritten once by auth:switch (userService.normalizeStoredEmails, after its collision check)
-- lost_on_rejoin: what a cleanup item deletes for good declares one line lostOnRejoin on the item (shown on the rejoin form)
 editing:
 - no_silent_password: newPassword with no password route → 400, never success
 read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createSignupUser → src/domains/core/user/API.md API | mypage, cleanup, lifecycle → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals

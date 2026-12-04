@@ -11,6 +11,7 @@ import { SessionUserSchema, carriedToClaims, type SessionCarried, type SessionUs
 import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS, signUserToken } from "@/lib/jwt";
+import { AccountUnavailableError } from "../signup/withdrawn";
 
 /** セッションを出す利用者(DB の現在値の行。古いトークンのクレームから組み立てない) */
 export type SessionSubject = {
@@ -49,8 +50,10 @@ export function assertSessionStatus(user: Pick<SessionSubject, "status">): { req
   if (user.status === "security_locked") {
     throw new DomainError("アカウントがロックされています。", { status: 403 });
   }
-  // pending, withdrawn は利用不可
-  if (user.status === "pending" || user.status === "withdrawn") {
+  // 退会者のログインは断る(D124: 403 account_unavailable、文言 authConfig.login.texts.accountUnavailable。戻るのは登録の道だけ)
+  if (user.status === "withdrawn") throw new AccountUnavailableError();
+  // pending は利用不可
+  if (user.status === "pending") {
     throw new DomainError("このアカウントは利用できません", { status: 403 });
   }
   return { requiresReactivation: user.status === "inactive" };

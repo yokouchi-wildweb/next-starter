@@ -2,7 +2,8 @@
 //
 // 提供元の流れ(GET /api/auth/connections/[provider]/start → 提供元 → /callback)の開始と戻りをつなぐ cookie。開始で作り、戻りで照らして消す。
 // - 中身: state(CSRF。認可の URL に載せ、戻りのクエリと照らす)・nonce(ID トークンの nonce)・codeVerifier(PKCE の S256 の元)・
-//   use(用途)・mode(login = ログイン / add = ログイン中の利用者に用途を足す)・startUserId(add の時に始めた利用者)・
+//   use(用途)・mode(login = ログイン / add = ログイン中の利用者に用途を足す)・intent(mode login の入口: login = ログインの画面 / signup = 登録の画面、D124)・
+//   startUserId(add の時に始めた利用者)・
 //   redirectAfter(サイト内のパスに限る)。どれも乱数か開始の時に決めた値で、httpOnly の cookie にだけ置く(画面の JS から読めない)
 // - 提供元ごとに cookie を分ける(2 つを並べて始めても互いを消さない)。path は /api/auth/connections/<名前> に絞る
 // - sameSite lax: 提供元からの戻り(トップの GET の移動)に cookie が付く
@@ -20,6 +21,18 @@ export const CONNECTION_FLOW_MAX_AGE_SECONDS = 600;
 /** 流れの種類: login = ログイン(セッションが無い時)/ add = ログイン中の利用者に用途を足す */
 export type ConnectionFlowMode = "login" | "add";
 
+/**
+ * mode login の入口(開始のクエリ intent、省略 = login): 退会者の身元に戻った時だけ分かれる(D124)。
+ * login = 断る(account_unavailable)/ signup = 登録の道(値 withdrawn で戻す・断る、同じ users.id)
+ */
+export const CONNECTION_FLOW_INTENTS = ["login", "signup"] as const;
+export type ConnectionFlowIntent = (typeof CONNECTION_FLOW_INTENTS)[number];
+
+/** クエリの値を入口に(知らない値・省略 = login) */
+export function connectionFlowIntentOf(value: unknown): ConnectionFlowIntent {
+  return value === "signup" ? "signup" : "login";
+}
+
 /** 開始と戻りをつなぐ値 */
 export type ConnectionFlowState = {
   state: string;
@@ -27,6 +40,8 @@ export type ConnectionFlowState = {
   codeVerifier: string;
   use: string;
   mode: ConnectionFlowMode;
+  /** mode login の入口(add は login) */
+  intent: ConnectionFlowIntent;
   /** add の時に始めた利用者の id(戻りでもその利用者のセッションであること) */
   startUserId: string | null;
   redirectAfter: string;
@@ -57,7 +72,7 @@ export function codeChallengeOf(codeVerifier: string): string {
 /** 開始: 値を作って応答の cookie に置く。redirectAfter はサイト内のパスでなければ "/" */
 export function issueConnectionFlowState(
   providerName: string,
-  input: { use: string; mode: ConnectionFlowMode; startUserId: string | null; redirectAfter: unknown },
+  input: { use: string; mode: ConnectionFlowMode; intent?: ConnectionFlowIntent; startUserId: string | null; redirectAfter: unknown },
   cookies: ResponseCookies,
 ): ConnectionFlowState {
   const flow: ConnectionFlowState = {
@@ -66,6 +81,7 @@ export function issueConnectionFlowState(
     codeVerifier: random(),
     use: input.use,
     mode: input.mode,
+    intent: input.mode === "login" ? (input.intent ?? "login") : "login",
     startUserId: input.startUserId,
     redirectAfter: sanitizeRedirectPath(input.redirectAfter),
   };
@@ -93,7 +109,7 @@ export function readConnectionFlowState(
   } catch {
     return null;
   }
-  const { state, nonce, codeVerifier, use, mode, startUserId, redirectAfter } = parsed ?? {};
+  const { state, nonce, codeVerifier, use, mode, intent, startUserId, redirectAfter } = parsed ?? {};
   if (typeof state !== "string" || typeof nonce !== "string" || typeof codeVerifier !== "string" || typeof use !== "string") return null;
   if (mode !== "login" && mode !== "add") return null;
   if (mode === "add" && typeof startUserId !== "string") return null;
@@ -104,6 +120,7 @@ export function readConnectionFlowState(
     codeVerifier,
     use,
     mode,
+    intent: mode === "login" ? connectionFlowIntentOf(intent) : "login",
     startUserId: mode === "add" ? (startUserId as string) : null,
     redirectAfter: sanitizeRedirectPath(redirectAfter),
   };

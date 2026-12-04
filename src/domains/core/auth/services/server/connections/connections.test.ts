@@ -3,8 +3,9 @@
 // 提供元のログイン・用途を足す・外す(completeConnectionLogin・addConnectionUse・removeConnectionUse)の検査
 // (DB・提供元なし。身元の表の口 store・身元の口・セッション・送り箱・監査・連絡は偽物)。
 // - ログイン: 居る身元はそのまま(認証の時刻と情報の入れ物、休会中は /reactivate)/ login の許可が無い = no_login_grant /
-//   居ない身元・退会者は作らず登録の券を開いて本登録フォームの道(メールが無い email_required・
-//   本登録済みのメール already_registered と手段のクエリ(身元は入口 login の券に残す)・退会者 refuse = withdrawn)
+//   居ない身元・入口 signup の退会者は作らず登録の券を開いて本登録フォームの道(メールが無い email_required・
+//   本登録済みのメール already_registered と手段のクエリ(身元は入口 login の券に残す)・退会者 refuse = withdrawn)/
+//   入口 login の退会者の身元 = account_unavailable(券もセッションも無し、D124)/ 管理者が削除した利用者の身元・メール = email_unavailable(D122)
 // - 足す: 別の利用者の身元は held_by_other / 上限 limit_reached / 許可・鍵(用途の枠だけ)・情報・granted・監査 / login を足したら知らせ
 // - 外す: 他人の身元は 404 / 最後のログインの方法は 409 / removed・残る許可の情報と鍵の枠だけ残す・鍵の取り消しを積む・空の身元を消す
 // 実行: pnpm test src/domains/core/auth/services/server/connections/connections.test.ts
@@ -76,10 +77,12 @@ class FakeAlreadyRegisteredError extends DomainError {
   }
 }
 class FakeWithdrawnRefusedError extends DomainError {}
+class FakeEmailUnavailableError extends DomainError {}
 mock.module("../signup/errors", { namedExports: { AlreadyRegisteredError: FakeAlreadyRegisteredError } });
 mock.module("../signup/withdrawn", {
   namedExports: {
     WithdrawnRefusedError: FakeWithdrawnRefusedError,
+    EmailUnavailableError: FakeEmailUnavailableError,
     assertWithdrawnMayReturn: () => {
       if (config.withdrawn === "refuse") throw new FakeWithdrawnRefusedError("refused", { status: 403 });
     },
@@ -266,6 +269,7 @@ const loginInput = (overrides: Record<string, unknown> = {}) => ({
   verified: verified(),
   exchangedAt: 1700000000,
   redirectAfter: "/mypage",
+  intent: "login",
   responseCookies: cookies,
   providers: [provider],
   ...overrides,
@@ -306,10 +310,37 @@ test("ログインの断り: メールが無い email_required・本登録済み
   state.bindError = null;
   state.user = { id: "u1", status: "withdrawn" };
   config.withdrawn = "refuse";
-  await assert.rejects(login.completeConnectionLogin(loginInput()), flowCode("withdrawn"));
+  await assert.rejects(login.completeConnectionLogin(loginInput({ intent: "signup" })), flowCode("withdrawn"));
   config.withdrawn = "rejoin";
-  assert.equal(await login.completeConnectionLogin(loginInput({ verified: verified({ email: "a@example.com" }) })), "/signup/register");
+  assert.equal(await login.completeConnectionLogin(loginInput({ intent: "signup", verified: verified({ email: "a@example.com" }) })), "/signup/register");
   assert.ok(!calls.includes("session"));
+});
+
+test("ログインの入口の退会者の身元は account_unavailable(値 rejoin でも、券もセッションも出さない、D124)", async () => {
+  db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
+  state.user = { id: "u1", status: "withdrawn" };
+  for (const value of ["rejoin", "refuse"]) {
+    config.withdrawn = value;
+    await assert.rejects(login.completeConnectionLogin(loginInput({ verified: verified({ email: "a@example.com" }) })), flowCode("account_unavailable"));
+  }
+  config.withdrawn = "rejoin";
+  assert.ok(!calls.some((call) => call === "session" || call.startsWith("ticket:") || call.startsWith("cookie:")));
+});
+
+test("管理者が削除した利用者: 身元に戻れば email_unavailable、新しい身元のメールがその人の物でも email_unavailable(D122、券なし)", async () => {
+  db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
+  state.user = { id: "u1", status: "active", deletedAt: new Date("2026-12-01T00:00:00Z") };
+  for (const intent of ["login", "signup"]) {
+    await assert.rejects(login.completeConnectionLogin(loginInput({ intent })), flowCode("email_unavailable"));
+  }
+  db.identities.length = 0;
+  state.user = null;
+  state.targetError = new FakeEmailUnavailableError("unavailable", { status: 403, code: "email_unavailable" });
+  await assert.rejects(
+    login.completeConnectionLogin(loginInput({ intent: "signup", verified: verified({ email: "deleted@example.com" }) })),
+    flowCode("email_unavailable"),
+  );
+  assert.ok(!calls.some((call) => call === "session" || call.startsWith("ticket:")));
 });
 
 test("足す: 新しい身元に許可・用途の枠の鍵だけ・情報・最終使用、granted と監査。2 回目は上書きで granted なし", async () => {

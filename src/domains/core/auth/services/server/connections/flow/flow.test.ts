@@ -33,8 +33,8 @@ mock.module("../index", {
 });
 mock.module("../login", {
   namedExports: {
-    completeConnectionLogin: async (input: { redirectAfter: string; pair: { use: string } }) => {
-      calls.push(`login:${input.pair.use}:${input.redirectAfter}`);
+    completeConnectionLogin: async (input: { redirectAfter: string; intent: string; pair: { use: string } }) => {
+      calls.push(`login:${input.pair.use}:${input.redirectAfter}${input.intent === "login" ? "" : `:${input.intent}`}`);
       if (state.loginError) throw state.loginError;
       return input.redirectAfter;
     },
@@ -119,12 +119,13 @@ const registry: ConnectionProviderRegistry = {
 };
 
 /** 開始して、戻りに使う cookie の読み手と state を返す */
-async function started(options: { use?: string | null; sessionUserId?: string | null; redirectAfter?: string | null } = {}) {
+async function started(options: { use?: string | null; intent?: string | null; sessionUserId?: string | null; redirectAfter?: string | null } = {}) {
   const res = responseCookies();
   const { authorizationUrl } = await start.startConnection({
     registry,
     providerName: "idp",
     use: options.use ?? null,
+    intent: options.intent ?? null,
     redirectAfter: options.redirectAfter ?? "/mypage",
     sessionUserId: options.sessionUserId ?? null,
     cookies: res.cookies,
@@ -165,6 +166,7 @@ test("開始: cookie(httpOnly・lax・path・600 秒)と認可の URL(戻り先�
   assert.equal(flow.url.searchParams.get("use"), "login");
   const stored = JSON.parse(Buffer.from(flow.cookie.value, "base64url").toString("utf-8"));
   assert.equal(stored.mode, "login");
+  assert.equal(stored.intent, "login", "intent の省略 = login");
   assert.equal(stored.startUserId, null);
   assert.equal(flow.url.searchParams.get("code_challenge"), createHash("sha256").update(stored.codeVerifier).digest("base64url"));
 });
@@ -231,4 +233,14 @@ test("戻りの断り(足す): 足す口の誤りのコードを戻り先に(hel
     }),
     (e: unknown) => e instanceof DomainError && e.status === 404,
   );
+});
+
+test("入口 intent: signup は流れの cookie が運んでログインの口へ渡す、知らない値・ログイン中の add は login(D124)", async () => {
+  const signupFlow = await started({ intent: "signup" });
+  assert.deepEqual(await callback(signupFlow, { state: signupFlow.state, code: "c1" }), { redirectTo: "/mypage", error: null });
+  assert.deepEqual(calls, ["login:login:/mypage:signup"]);
+  const odd = await started({ intent: "zzz" });
+  assert.equal(JSON.parse(Buffer.from(odd.cookie.value, "base64url").toString("utf-8")).intent, "login");
+  const add = await started({ use: "notify", intent: "signup", sessionUserId: "u1" });
+  assert.equal(JSON.parse(Buffer.from(add.cookie.value, "base64url").toString("utf-8")).intent, "login");
 });

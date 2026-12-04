@@ -3,6 +3,7 @@
 // 中身はサーバーの記録だけにあり、画面はコードごとの決まった文言を出す。コードが無ければ何も描かない
 
 import { Para } from "@/components/TextBlocks/Para";
+import { authConfig } from "@/domains/core/auth/config";
 import type { LoginErrorCode } from "@/domains/core/auth/services/server/connections/flow/errors";
 
 export type LoginErrorMessageProps = {
@@ -18,6 +19,8 @@ const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
   forbidden: "このアカウントではログインできません。",
   failed: "ログインに失敗しました。しばらくしてからお試しください。",
   withdrawn: "退会済みのアカウントのため、ログインできません。",
+  account_unavailable: authConfig.login.texts.accountUnavailable,
+  email_unavailable: authConfig.signup.texts.emailUnavailable,
   no_login_grant: "このアカウントはログインの方法に設定されていません。別の方法でログインしてから、設定でログインの方法として追加してください。",
   email_required: "ログイン先のサービスからメールアドレスを受け取れませんでした。メールアドレスの提供を許可するか、別の方法で登録してください。",
   already_registered: "このメールアドレスは登録済みです。登録した方法でログインすると、さきほどの外部のアカウントをつなげます。",

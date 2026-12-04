@@ -7,8 +7,8 @@
 //   trustSystemIdentity。失効の境目の比べを飛ばした利用者ではセッションを出せない、D13)。
 //   状態の分岐 → 最終ログインの更新(ip・ログインの記録)→ SessionUser → 署名 → cookie の順。
 //   cookie は分岐を通った後でしか出ないので、守りを迂回できない
-// - assertSessionStatus: 状態の分岐(上流の既定)。security_locked・pending・withdrawn は 403、inactive は復帰の印
-//   (退会者 withdrawn は 403 = 上流の既定。再登録は仮登録 → 本登録の道。さらに拒否を足すのは fork の呼び手)
+// - assertSessionStatus: 状態の分岐(上流の既定)。security_locked・pending は 403、withdrawn は 403 account_unavailable(D124)、inactive は復帰の印
+//   (退会者が戻るのは登録の道だけ。さらに拒否を足すのは fork の呼び手)
 // - issueBoundSessionToken: BoundIdentity からトークンを署名する(cookie は書かない。route が自分で cookie を書く上流の道
 //   firebaseSession・registration・localLogin・demoLogin が使う。状態の分岐・最終ログインは呼び手が持つ)。
 //   署名の部品 issueSessionToken を呼ぶのはここと出し直しの refreshSession(./token.ts)だけ
