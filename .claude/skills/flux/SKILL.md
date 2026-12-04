@@ -235,6 +235,8 @@ a fork starts by cloning the latest code, so **every notice already in the tree 
 ## TIP TOOLS (the upstream tip's version of a tool, run inside this fork)
 - the readers and writers the steps name (who, selfKeep, the stage runner, ledger, hotfixApply, the ownership check) run as the upstream tip's version, with cwd = this fork's repo (they read the repo they run in)
 - extract once per tip, reused across segments: `TIP=.flux/tip/$(git rev-parse <upstream>/<branch>)` | missing → `mkdir -p $TIP && git archive <upstream>/<branch> scripts src/lib | tar -x -C $TIP` (`.flux/` is git-ignored; their imports stay inside scripts and src/lib, bare names resolve from this fork's node_modules)
+  - always the whole extraction inside the repo: a tool file taken alone (`git show <tip>:<entry> > file`) loses its relative imports, an extraction outside the repo loses node_modules → ERR_MODULE_NOT_FOUND either way
+  - guarded by `tipTools.test.mjs` beside this file (every `node $TIP/<entry>` named here exists and imports only inside scripts and src/lib)
 - run: `node $TIP/<entry> <args>` | an old `.flux/tip/<sha>/` of an earlier tip may be deleted
 
 ## INCOMING TOOL (incoming.mjs)
@@ -430,7 +432,7 @@ merge and porting carry the fork's edits as they are | when the destination is u
      - fix the core side (make added props optional with an empty default again, restore deleted things from upstream); never edit the upstream Screen (CLAUDE.md CORE_FILES `fork_core_edit_compat`, `src/lib/screens/README.md` §7) | write what was restored in the ledger notes
 7. **record and commit** (run in a row without confirmation):
    a. append to own fork ledger `.notices/applied/<名前>.md` with the tip's ledger tool, the default writer (it creates the ledger with its header, writes `date:`, resolves `upstream:` to the full sha, skips an id the ledger already holds with a warning line; a hand-added line in the same form is read alike, `.notices/README.md`):
-      - `node $TIP/scripts/workflow/notices/ledger.mjs --upstream=<区間の merge 先> --id=<notice id> [--id=…] --commit=<short sha | -> [--relay=<none | relay notice id>] [--notes=<deviations from required_actions>]` (TIP TOOLS)
+      - `node $TIP/scripts/workflow/notices/ledger.mjs --upstream=<区間の merge 先> --id=<notice id> [--id=…] --commit=<short sha | -> [--relay=<none | relay notice id>] [--notes=<deviations from required_actions>]` (TIP TOOLS: the extracted folder, never the file alone)
       - **a tail segment with no notice** (merge only): `… -- --upstream=<区間の merge 先> --tail [--notes=…]` → one line `id:tail-<sha9>` with `upstream:` = the merge target
         - why: the deploy gate reads only the ledger's last `upstream:`, so it reads `at` when the parent's safe tag sits on that merge (a departure merge outside any segment)
         - it writes nothing when the ledger's last `upstream:` is already the merge target (a tail line written earlier, by hand too)

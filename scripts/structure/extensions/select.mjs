@@ -117,6 +117,24 @@ export function readReservedNames(repoRoot) {
 }
 
 /**
+ * 子の process の失敗の出力から原因を名指す行を拾う(stack の行・Node.js の版・ソースの抜き出し・^ の行は外す)。
+ * 名指す行(Error / Cannot find / ERR_ / error TS)が無ければ末の数行。例: 古い生成物 featureGate/extensions/rules.ts が消えた規則を
+ * import している時 = `Cannot find module '…/featureGate/rules/<規則>' imported from …/featureGate/extensions/rules.ts`
+ * @param {string} output
+ * @param {number} [max]
+ * @returns {string}
+ */
+export function failureReason(output, max = 6) {
+  const lines = output
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== "" && !/^\s+at\s/.test(line) && !/^Node\.js v\d/.test(line) && !/^\s*\^+\s*$/.test(line) && !/^node:internal\//.test(line) && !/^\s*(throw new |code: )/.test(line));
+  const causes = lines.filter((line) => /Error\b|Cannot find|ERR_[A-Z_]+|error TS\d+|SyntaxError|is not defined/.test(line));
+  const picked = (causes.length > 0 ? [...new Set(causes)] : lines.slice(-3)).slice(0, max).map((line) => line.trim());
+  return picked.join(" / ");
+}
+
+/**
  * 機能(門番の規則)の開閉。env GATES_FEATURES(JSON、テスト用)か、段階のランナーと同じ scripts/runner/phases/features.ts を tsx で
  * @param {string} repoRoot
  * @returns {{ states: Record<string, boolean> } | { problem: string }}
@@ -124,7 +142,7 @@ export function readReservedNames(repoRoot) {
 export function readFeatureStates(repoRoot) {
   if (process.env.GATES_FEATURES) return { states: JSON.parse(process.env.GATES_FEATURES) };
   const r = spawnSync("npx", ["tsx", "--import", "./scripts/runner/preload/serverOnly.mjs", "./scripts/runner/phases/features.ts"], { cwd: repoRoot, encoding: "utf8" });
-  if (r.status !== 0) return { problem: `機能の開閉が読めない(backendRequirements を開いているドメインだけ数えるため): ${(r.stderr || r.stdout).trim().split("\n").slice(-2).join(" / ")}` };
+  if (r.status !== 0) return { problem: `機能の開閉が読めない(backendRequirements を開いているドメインだけ数えるため): ${failureReason(r.stderr || r.stdout || "")}` };
   return { states: JSON.parse(r.stdout) };
 }
 

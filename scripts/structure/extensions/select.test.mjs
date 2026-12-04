@@ -8,6 +8,7 @@
 // - 生成: 選んだ 1 項目の adapter だけの re-export、none は createNoneAdapter。選ぶ点が 0 個なら選択表を読まない
 // - 起動時の知らせ: startup.ts の一覧に選ぶ点ごとの 1 行(持ち主の公開の入口の <点>BackendStatus を NEXT_RUNTIME が nodejs の時だけ読む、D49)
 // - 選択に問題がある時: ほかの一覧は書き、選ぶ点の生成物は残し、検査は古いと数えない(写しの通しの F2・F3)
+// - 機能の開閉が読めない時の理由: 子の出力から原因を名指す行だけを拾う(failureReason)
 // 実行: pnpm test scripts/structure/extensions/select.test.mjs
 
 import assert from "node:assert/strict";
@@ -19,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { readBackendDeclaration, readDeclaration } from "../../../src/lib/districtMap/index.mjs";
 import { headerFor, heldSelectionPaths, planExtensions, strayExtensionFiles, writeExtensions } from "./extensions.mjs";
-import { planSelection } from "./select.mjs";
+import { failureReason, planSelection } from "./select.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const RESERVED = readFileSync(join(repoRoot, "src/lib/backends/reserved.ts"), "utf8");
@@ -389,4 +390,28 @@ test("選んだ実装の requiresFeatures: 開なら通り、閉・知らない�
   const reads = [];
   assert.deepEqual(run('{ "mail": "alpha" }\n', { outbox: false }, { reads }), [], "選ばれていない beta の requiresFeatures は読まない");
   assert.equal(reads.length, 0, "要る所が無ければ機能の開閉を読まない");
+});
+
+test("failureReason: 古い生成物が消えた規則を import する時は、その module と取り込み元の行を出す(stack・Node.js の版・抜き出しは外す)", () => {
+  const output = [
+    "node:internal/modules/esm/resolve:275",
+    "    throw new ERR_MODULE_NOT_FOUND(",
+    "          ^",
+    "",
+    "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/r/src/featureGate/rules/oldRule.ts' imported from /r/src/featureGate/extensions/rules.ts",
+    "    at finalizeResolution (node:internal/modules/esm/resolve:275:11)",
+    "  code: 'ERR_MODULE_NOT_FOUND',",
+    "}",
+    "",
+    "Node.js v24.12.0",
+  ].join("\n");
+  assert.equal(
+    failureReason(output),
+    "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/r/src/featureGate/rules/oldRule.ts' imported from /r/src/featureGate/extensions/rules.ts",
+  );
+});
+
+test("failureReason: TS の誤りの行を拾い、名指す行が無ければ末の 3 行", () => {
+  assert.equal(failureReason("x\nsrc/a.ts(3,1): error TS2307: Cannot find module './b'\n    at y"), "src/a.ts(3,1): error TS2307: Cannot find module './b'");
+  assert.equal(failureReason("one\ntwo\nthree\nfour\n"), "two / three / four");
 });
