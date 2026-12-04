@@ -15,7 +15,7 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 
-import { FIREBASE_PROVIDER_TYPES } from "../issuerReading";
+import { FIREBASE_PROVIDER_TYPES } from "./issuerReading";
 import { providerAccountOf, type CredentialAccount } from "./identityReads";
 
 /** 提供元を呼ぶ送り箱の種類(監査に残す) */
