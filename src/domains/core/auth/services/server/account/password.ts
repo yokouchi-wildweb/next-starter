@@ -10,7 +10,7 @@
 //   今の端末へセッションを出し直す(bindVerifiedIdentity → establishSession)→ auth.passwordChanged(送りっぱなし)
 
 import { DomainError } from "@/lib/errors";
-import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHash";
 
 import type { PasswordHolder } from "../reset/holder";
 

@@ -4,7 +4,7 @@ paths:
 ---
 # lib/passwordHash
 what: scrypt password hashing and constant-time verification (hashPassword, verifyPassword) | entry @/lib/passwordHash/server
-- the one password rule (passwordRuleSchema: 8-128 chars, no leading / trailing whitespace) | entry @/lib/passwordHash/rule (client-safe)
+- the one password rule (passwordRuleSchema: 8-128 chars, no leading / trailing whitespace) | entry @/lib/passwordHash (client-safe)
 use: always
 change: none → /order <direct parent>
 rules:

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { createApiRoute } from "@/wiring/apiRoute";
 import { createDemoUser } from "@/domains/core/user/services/server/creation/console";
 import { USER_ROLES } from "@/domains/core/user/constants";
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 
 const CreateDemoUserPayloadSchema = z.object({
   name: z.string(),

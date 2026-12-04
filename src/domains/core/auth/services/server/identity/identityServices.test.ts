@@ -46,7 +46,6 @@ mock.module("../connections/store", {
     ensureLoginGrant: async (identityId: string) => void calls.push(`grant:login:${identityId}`),
     upsertPasswordCredential: async (identityId: string, hash: string, tx: { label?: string }) =>
       void calls.push(`credential:${identityId}:${hash}:${tx?.label ?? "-"}`),
-    LOGIN_USE: "login",
     userIdsWithIssuerSql: (issuer: string) => ({ issuer }),
     findIdentityOfUser: async (_userId: string, issuer: string) =>
       issuer === FIREBASE && state.accountSubject ? { id: "idn-acc", issuer, subject: state.accountSubject } : null,

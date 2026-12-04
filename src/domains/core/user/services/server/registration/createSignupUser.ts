@@ -138,16 +138,18 @@ async function returnUser(tx: DbTransaction, input: CreateSignupUserInput, userI
     ),
   );
   await recordStatusTransition({ userId, fromStatus: existing.status, toStatus: "active", trigger: "signup_activate", tx });
-  await auditLogger.record({
+  // action はリテラルで書く(audit/action-naming): 戻り(退会者の再登録)と本登録で 1 行ずつ
+  const audit = {
     targetType: "user",
     targetId: userId,
     subjectUserId: userId,
-    action: isRejoin ? "user.rejoined" : "user.registered",
     before: { status: existing.status },
     after: auditAfter(user),
     actorOverride: { actorType: "user", actorId: userId },
     tx,
-  });
+  } as const;
+  if (isRejoin) await auditLogger.record({ ...audit, action: "user.rejoined" });
+  else await auditLogger.record({ ...audit, action: "user.registered" });
   return { user, isNewUser: false, isRejoin };
 }
 

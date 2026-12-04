@@ -38,10 +38,10 @@ function setup(stored: MaintenanceValue, options: { codeValue?: boolean } = {}) 
 }
 
 test("厳しい段の中で下ろす: 許しの範囲で取引を開き、段 normal・メンテを切る(期間は今のまま)、監査 1 行", async () => {
-  const stored: MaintenanceValue = { ...strict, endAt: "2026-12-05T00:00:00.000Z" };
+  const stored: MaintenanceValue = { ...strict, endAt: new Date("2026-12-05T00:00:00.000Z") };
   const { unlock, calls, saved, audits } = setup(stored);
   const result = await runWithWriteFreeze({ strict: true }, () => unlock.unlockStrictMaintenance({ keepMaintenance: false }));
-  const after = { enabled: false, startAt: null, endAt: "2026-12-05T00:00:00.000Z", level: "normal" };
+  const after = { enabled: false, startAt: null, endAt: stored.endAt, level: "normal" };
   assert.deepEqual(result, { changed: true, before: stored, after });
   assert.deepEqual(saved, [after]);
   assert.deepEqual(calls, ["tx-open:frozen=false", "save:tx-1:frozen=false", "audit:tx-1", "memo-cleared"]);

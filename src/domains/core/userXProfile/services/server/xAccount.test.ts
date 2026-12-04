@@ -12,7 +12,7 @@ import { createXAccountService, X_NOT_CONNECTED_MESSAGE } from "./xAccount";
 function setup() {
   const saved: unknown[] = [];
   const service = createXAccountService({
-    useKey: async (userId) =>
+    readKey: async (userId) =>
       userId === "u1"
         ? {
             accessToken: "at-1",

@@ -165,7 +165,7 @@ import { Link } from "@/components/Navigation/Link";
 import { userXProfileService } from "@/domains/core/userXProfile/services/server/userXProfileService";
 import { postTweet } from "@/lib/x";
 
-// ユーザーの代わりに投稿（鍵の取り直しと書き戻しは auth の useKey）
+// ユーザーの代わりに投稿（鍵の取り直しと書き戻しは auth の readKey）
 const { client, account } = await userXProfileService.getValidClient(userId);
 await postTweet(client, "当選おめでとうございます！🎉");
 // account = { userId, xUserId, username, name }
@@ -400,8 +400,8 @@ import {
 
 | メソッド | 説明 |
 |---------|------|
-| `getValidClient(userId)` | `{ client, account }`。鍵は auth の `useKey`(期限切れは取り直し + 書き戻し済み)。用途 api でつないでいない = 400 |
-| `updateTokens(userId, { accessToken, refreshToken?, expiresAt })` | 呼び手が取り直した鍵を `useKey` の `save` で書き戻す(`expiresAt` = ミリ秒・Date・null) |
+| `getValidClient(userId)` | `{ client, account }`。鍵は auth の `readKey`(期限切れは取り直し + 書き戻し済み)。用途 api でつないでいない = 400 |
+| `updateTokens(userId, { accessToken, refreshToken?, expiresAt })` | 呼び手が取り直した鍵を `readKey` の `save` で書き戻す(`expiresAt` = ミリ秒・Date・null) |
 | `findByUserId(userId)` | `XAccount \| null`(X の身元が無ければ null) |
 | `findByXUserId(xUserId)` | `XAccount \| null`(持ち主が居なければ null) |
 

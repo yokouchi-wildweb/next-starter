@@ -59,7 +59,7 @@
 - src/lib/pageGuard — ページの守りの汎用版(範囲の Guard(守りの境界)・createLoader・guardMetadata・extend、親子 AND。利用者の解き方と access の評価を差し込む。値 import は src/wiring だけ、guard.ts は @/wiring/pageGuard)。閉じた lib(入口 ".")
 - src/lib/inAppBrowser — アプリ内ブラウザの見分け(名乗りの文字列からアプリと OS)と外のブラウザで開き直す手段(LINE の印・Android の intent・iPhone の文)・開き直しの印の付け外し。閉じた lib(入口 "."、純粋な関数)
 - src/lib/oidcVerify — OIDC の ID トークンの検証(リモートの JWKS を URI ごとに覚える・iss / aud / exp / nonce・拒んだ理由と届かないを分けた誤り)。閉じた lib(入口 "./server")
-- src/lib/passwordHash — パスワードの scrypt ハッシュ化と定数時間の照合(保存の形 salt:key、DB の値と互換)とパスワードの決まり(passwordRuleSchema)。閉じた lib(入口 "./server"・"./rule")
+- src/lib/passwordHash — パスワードの scrypt ハッシュ化と定数時間の照合(保存の形 salt:key、DB の値と互換)とパスワードの決まり(passwordRuleSchema)。閉じた lib(入口 "."・"./server")
 - src/lib/pathPattern — 住所のパターン照合(セグメント境界の前方一致と = の完全一致、ルートを覆うか)
 - src/lib/realtimeRoom — ホットパス・リアルタイム基盤の SDK(servers/room 接続、購読フック、サーバー dispatch)
 - src/lib/recaptcha — Google reCAPTCHA v3 / v2 ハイブリッドのボット対策(RecaptchaProvider は src/wiring/AppProviders が置く)。閉じた lib: 入口 "."(client の部品・フック・アクション名・サイトキー)・"./server"(検証・版ごとの設定)、キーは上書き src/config/lib/recaptcha.config.ts

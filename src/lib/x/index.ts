@@ -15,7 +15,7 @@ export {
   type XConnectionClient,
   type XConnectionEndpoints,
 } from "./connectionProvider";
-// 設定の値で作った X の提供元の項目(増設点に差す物そのもの)。ドメインは auth の読み口にこれを渡す(useKey の取り直しも項目の refresh)
+// 設定の値で作った X の提供元の項目(増設点に差す物そのもの)。ドメインは auth の読み口にこれを渡す(readKey の取り直しも項目の refresh)
 export { provider as xConnectionProvider } from "./plugs/connectionProviders/x";
 export { X_API_BASE, X_UPLOAD_BASE } from "./endpoints";
 

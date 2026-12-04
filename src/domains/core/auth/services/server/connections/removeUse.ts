@@ -48,7 +48,7 @@ export type RemoveConnectionUseInput = {
 /** 最後のログインの方法を外そうとした */
 export const LAST_LOGIN_MESSAGE = "最後のログインの方法は外せません。先にほかのログインの方法を足してください";
 
-function useItemOf(name: string): ConnectionUseItem | null {
+function findUseItem(name: string): ConnectionUseItem | null {
   return gate.plugs(connectionUses).find((entry) => entry.plug.name === name)?.plug ?? null;
 }
 
@@ -101,7 +101,7 @@ export async function removeGrantInTx(
   const { userId, identity, use, reason, providerName } = input;
   const identityId = identity.id;
   await deleteGrant(identityId, use, tx);
-  const item = useItemOf(use);
+  const item = findUseItem(use);
   if (item) await item.removed({ userId, provider: providerName ?? identity.issuer, issuer: identity.issuer, subject: identity.subject }, reason, tx);
 
   // 残る許可の理由で持つ物だけ残す
@@ -109,7 +109,7 @@ export async function removeGrantInTx(
   const keepInfo = new Set<string>();
   const keepSlots = new Set<string>();
   for (const grant of remaining) {
-    const remainingItem = useItemOf(grant.use);
+    const remainingItem = findUseItem(grant.use);
     for (const name of infoOf(providerName, grant.use, remainingItem)) keepInfo.add(name);
     if (remainingItem && remainingItem.keyStorage !== "none") for (const slot of remainingItem.keyStorage) keepSlots.add(slot);
   }

@@ -7,7 +7,7 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 import { createHash } from "@/utils/hash";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";

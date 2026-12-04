@@ -2,7 +2,7 @@
 //
 // X の API の用途(用途 api、plugs/connectionUses/api.ts)の本体: 利用者の X のアカウントと、その人として X の API を呼ぶクライアント。
 // 表は持たない(D55: 外部の ID は auth の身元の行だけ、鍵は auth の鍵の表)。読むのは auth の公開の口だけ:
-// - 鍵: useKey(利用者 × X の項目 × 用途 api)。期限切れは X の項目の refresh で取り直し、暗号にして書き戻すまで auth がする
+// - 鍵: readKey(利用者 × X の項目 × 用途 api)。期限切れは X の項目の refresh で取り直し、暗号にして書き戻すまで auth がする
 // - X のユーザー ID = 身元の subject(identityFor / findByIdentity)、ユーザー名・名前 = 情報の入れ物(readInfos の preferred_username・name)
 // 依存は createXAccountService に渡す(単体テストは偽物、本物の束は ./userXProfileService.ts)
 
@@ -33,7 +33,7 @@ type XKey = {
 
 export type XAccountDeps = {
   /** 用途 api の鍵(無い・許可が無い = null。期限切れは取り直し済み) */
-  useKey: (userId: string) => Promise<XKey | null>;
+  readKey: (userId: string) => Promise<XKey | null>;
   /** 利用者の X の身元の subject */
   subjectOf: (userId: string) => Promise<string | null>;
   /** X の身元の持ち主 */
@@ -65,10 +65,10 @@ export function createXAccountService(deps: XAccountDeps) {
 
   /**
    * その利用者として X の API を呼ぶクライアント(用途 api でつないでいない = 400『X 連携されていません』)。
-   * 鍵の取り直しと書き戻しは auth の useKey がする
+   * 鍵の取り直しと書き戻しは auth の readKey がする
    */
   async function getValidClient(userId: string): Promise<{ client: TwitterApi; account: XAccount }> {
-    const key = await deps.useKey(userId);
+    const key = await deps.readKey(userId);
     const xUserId = key ? await deps.subjectOf(userId) : null;
     if (!key || !xUserId) throw new DomainError(X_NOT_CONNECTED_MESSAGE, { status: 400 });
     return { client: deps.createClient(key.accessToken), account: await accountOf(userId, xUserId) };
@@ -76,7 +76,7 @@ export function createXAccountService(deps: XAccountDeps) {
 
   /** 呼び手が自分で取り直した鍵を書き戻す(暗号にするのは auth)。用途 api でつないでいない = 400 */
   async function updateTokens(userId: string, tokens: { accessToken: string; refreshToken?: string | null; expiresAt: number | Date | null }): Promise<void> {
-    const key = await deps.useKey(userId);
+    const key = await deps.readKey(userId);
     if (!key) throw new DomainError(X_NOT_CONNECTED_MESSAGE, { status: 400 });
     const expiresAt = tokens.expiresAt === null ? null : tokens.expiresAt instanceof Date ? tokens.expiresAt : new Date(tokens.expiresAt);
     if (!(await key.save({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken ?? null, expiresAt }))) {

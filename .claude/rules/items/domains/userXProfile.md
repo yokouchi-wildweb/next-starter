@@ -13,5 +13,5 @@ using:
 - connect_flow: connecting = auth's /api/auth/connections/x/start?use=api | removing = DELETE /api/me/connections/x/api | never a route of this domain
 editing:
 - no_table_service: no table service, generic API or route in this domain | identities, keys and infos stay in auth
-- keys_via_use_key: keys only through auth's useKey (read, refresh, save) | never decrypt, store or revoke a key here (auth revokes through the outbox)
+- keys_via_read_key: keys only through auth's readKey (read, refresh, save) | never decrypt, store or revoke a key here (auth revokes through the outbox)
 read: what it holds → Overview | connect, call the API → Usage | service shapes → API | how keys refresh → Internals

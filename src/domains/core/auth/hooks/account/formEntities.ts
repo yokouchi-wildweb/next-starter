@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 
 export const EmailFormSchema = z.object({
   email: z

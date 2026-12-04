@@ -11,7 +11,7 @@ import {
   type UserRoleType,
 } from "@/domains/core/user/constants";
 import { DomainError } from "@/lib/errors";
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 import { createHash } from "@/utils/hash";
