@@ -3,8 +3,9 @@
 // X の提供元の項目(増設点 connectionProviders、D106)を作る。差す物は ../plugs/connectionProviders/x.ts。
 // 証し oauth2: X は ID トークンを持たないので、サーバーでコードを交換し(PKCE の S256 + 呼び手の state)、利用者の API(GET /2/users/me)の id を subject にする。
 // - 発行元 X_ISSUER("https://x.com")= 項目が宣言する変わらない字面(X の API の用途 userXProfile も同じ定数で身元を引く)
-// - 用途 login(users.read tweet.read)と api(tweet.read tweet.write users.read offline.access)。鍵の枠 oauth2(api のトークン。暗号にして書くのは呼び手)
-// - 認証時刻は分からない(authTime null = 強さ不明)、メールは返さない(null)
+// - 用途 login(users.read tweet.read users.email)と api(tweet.read tweet.write users.read offline.access)。鍵の枠 oauth2(api のトークン。暗号にして書くのは呼び手)
+// - 認証時刻は分からない(authTime null = 強さ不明)
+// - メール: login だけ利用者の API に confirmed_email を求め、X の確かめたメールとして返す(返らなければ null)。X のアプリにメールの権限が要る(README)
 // - 取り消し revoke = POST /2/oauth2/revoke(在らないトークンも成功)。アプリ内ブラウザで使える
 // - 取り直し refresh = POST /2/oauth2/token(grant_type refresh_token、offline.access の鍵だけ。X のリフレッシュトークンは 1 回きりで新しい物が返る)
 // - 誤り: 交換・利用者の API の 4xx = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
@@ -51,7 +52,7 @@ export type CreateXConnectionProviderOptions = {
 function xRequest(use: string): ConnectionRequest {
   switch (use) {
     case "login":
-      return { scopes: ["users.read", "tweet.read"] };
+      return { scopes: ["users.read", "tweet.read", "users.email"] };
     case "api":
       return { scopes: ["tweet.read", "tweet.write", "users.read", "offline.access"] };
     default:
@@ -88,7 +89,12 @@ async function failure(response: Response, what: string): Promise<Error> {
 /** トークンの交換の応答のうち読む欄 */
 type XTokenResponse = { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown; scope?: unknown };
 /** 利用者の API の応答のうち読む欄 */
-type XMeResponse = { data?: { id?: unknown; name?: unknown; username?: unknown } };
+type XMeResponse = { data?: { id?: unknown; name?: unknown; username?: unknown; confirmed_email?: unknown } };
+
+/** 利用者の API に求める欄(メールは login だけ: api の範囲に users.email は無い) */
+function meFields(use: string): string {
+  return use === "login" ? "name,username,confirmed_email" : "name,username";
+}
 
 /** X の提供元の項目を作る */
 export function createXConnectionProvider(options: CreateXConnectionProviderOptions): ConnectionProviderItem {
@@ -140,7 +146,8 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
       }
       const accessToken = token.access_token;
 
-      const meResponse = await fetch(`${endpoints.me}?user.fields=name,username`, {
+      const use = input.use ?? "login";
+      const meResponse = await fetch(`${endpoints.me}?user.fields=${meFields(use)}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!meResponse.ok) throw await failure(meResponse, "利用者の API");
@@ -149,12 +156,13 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
       if (!subject) throw new AuthCredentialRejectedError({ cause: new Error("X の利用者の API の応答に id が無い") });
       const name = typeof me.data?.name === "string" && me.data.name ? me.data.name : null;
       const username = typeof me.data?.username === "string" && me.data.username ? me.data.username : null;
+      const email = typeof me.data?.confirmed_email === "string" && me.data.confirmed_email ? me.data.confirmed_email : null;
 
       const grantedScopes = typeof token.scope === "string" ? token.scope.split(" ").filter(Boolean) : null;
       const expiresAt = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000) : null;
       // 鍵は api の用途だけ持つ(login はトークンを使わない)
       const keys: ConnectionKey[] =
-        (input.use ?? "login") === "api"
+        use === "api"
           ? [
               {
                 slot: X_KEY_SLOT,
@@ -167,8 +175,8 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
       return {
         issuer: X_ISSUER,
         subject,
-        email: null,
-        emailVerified: false,
+        email,
+        emailVerified: email !== null,
         displayName: name,
         authTime: null,
         received: { ...(name ? { name } : {}), ...(username ? { preferred_username: username } : {}) },

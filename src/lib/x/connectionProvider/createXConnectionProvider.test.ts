@@ -1,6 +1,6 @@
 // src/lib/x/connectionProvider/createXConnectionProvider.test.ts
-// X の提供元の項目の検査(外部通信なし: fetch を偽物にする): 宣言・認可の URL(PKCE・用途ごとの範囲)・コードの交換と利用者の API で身元・
-// api の用途だけ鍵・断り(4xx)と障害(5xx)の分け方・取り消し・設定が無ければ出ない
+// X の提供元の項目の検査(外部通信なし: fetch を偽物にする。応答は X の文書の形): 宣言・認可の URL(PKCE・用途ごとの範囲)・コードの交換と利用者の API で身元・
+// login の confirmed_email(在る = 確かめたメール、無い = null)・api の用途だけ鍵・断り(4xx)と障害(5xx)の分け方・取り消し・設定が無ければ出ない
 // 実行: pnpm test src/lib/x/connectionProvider/createXConnectionProvider.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { afterEach, before, test } from "node:test";
@@ -52,35 +52,57 @@ test("認可の URL: 呼び手の state と PKCE の S256、範囲は用途ご�
   assert.equal(login.searchParams.get("state"), "st");
   assert.equal(login.searchParams.get("code_challenge"), "ch");
   assert.equal(login.searchParams.get("code_challenge_method"), "S256");
-  assert.equal(login.searchParams.get("scope"), "users.read tweet.read");
+  assert.equal(login.searchParams.get("scope"), "users.read tweet.read users.email");
   const api = new URL(await provider.start.authorizationUrl("st", "n", input.redirectUri, "ch", "api"));
   assert.equal(api.searchParams.get("scope"), "tweet.read tweet.write users.read offline.access");
 });
 
-test("確かめる: コードを交換し、利用者の API の id を subject に。鍵は api の用途だけ", async () => {
-  const responses = {
-    "https://api.x.com/2/oauth2/token": json({ access_token: "at", refresh_token: "rt", expires_in: 7200, scope: "tweet.read users.read" }),
-    "https://api.x.com/2/users/me": json({ data: { id: "123", name: "はなこ", username: "hanako" } }),
-  };
-  let calls = fakeFetch(responses);
+// X の文書の形: トークンの応答 {token_type, access_token, refresh_token, expires_in, scope}・利用者の API {data: {id, name, username, confirmed_email}}
+const tokenBody = (scope: string) => ({ token_type: "bearer", access_token: "at", refresh_token: "rt", expires_in: 7200, scope });
+const meBody = (confirmedEmail?: string) => ({
+  data: { id: "123", name: "はなこ", username: "hanako", ...(confirmedEmail === undefined ? {} : { confirmed_email: confirmedEmail }) },
+});
+
+test("確かめる: コードを交換し、利用者の API の id を subject に。login は confirmed_email を確かめたメールとして返す。鍵は api の用途だけ", async () => {
+  let calls = fakeFetch({
+    "https://api.x.com/2/oauth2/token": json(tokenBody("users.read tweet.read users.email")),
+    "https://api.x.com/2/users/me": json(meBody("hanako@example.com")),
+  });
   const login = await providerOf().verify(input);
   assert.equal(login.subject, "123");
   assert.equal(login.issuer, "https://x.com");
   assert.equal(login.authTime, null);
-  assert.equal(login.email, null);
+  assert.equal(login.email, "hanako@example.com");
+  assert.equal(login.emailVerified, true);
   assert.deepEqual(login.received, { name: "はなこ", preferred_username: "hanako" });
-  assert.deepEqual(login.grantedScopes, ["tweet.read", "users.read"]);
+  assert.deepEqual(login.grantedScopes, ["users.read", "tweet.read", "users.email"]);
   assert.deepEqual(login.keys, []);
   const body = new URLSearchParams(String(calls[0].init?.body));
   assert.equal(body.get("code_verifier"), "verifier-1");
   assert.match(String((calls[0].init?.headers as Record<string, string>).Authorization), /^Basic /);
-  calls = fakeFetch(responses);
+  assert.equal(new URL(calls[1].url).searchParams.get("user.fields"), "name,username,confirmed_email");
+  calls = fakeFetch({
+    "https://api.x.com/2/oauth2/token": json(tokenBody("tweet.read tweet.write users.read offline.access")),
+    "https://api.x.com/2/users/me": json(meBody()),
+  });
   const api = await providerOf().verify({ ...input, use: "api" });
+  assert.equal(new URL(calls[1].url).searchParams.get("user.fields"), "name,username");
+  assert.equal(api.email, null);
   assert.equal(api.keys.length, 1);
   assert.equal(api.keys[0].slot, "oauth2");
   assert.equal(api.keys[0].accessToken, "at");
   assert.equal(api.keys[0].refreshToken, "rt");
   assert.ok(api.keys[0].expiresAt instanceof Date);
+});
+
+test("メールが無い: X が confirmed_email を返さなければ email は null・確かめていない", async () => {
+  fakeFetch({
+    "https://api.x.com/2/oauth2/token": json(tokenBody("users.read tweet.read users.email")),
+    "https://api.x.com/2/users/me": json(meBody()),
+  });
+  const login = await providerOf().verify(input);
+  assert.equal(login.email, null);
+  assert.equal(login.emailVerified, false);
 });
 
 test("断る: 交換の 400・id の無い応答は AuthCredentialRejectedError、500 はそのまま", async () => {
