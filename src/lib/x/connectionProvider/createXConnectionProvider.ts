@@ -19,9 +19,6 @@ export const X_ISSUER = "https://x.com";
 /** X の鍵の枠(OAuth 2.0 のトークン) */
 export const X_KEY_SLOT = "oauth2";
 
-/** 提供元が表示名を返さない時の既定の名前 */
-export const X_DEFAULT_DISPLAY_NAME = "Xユーザー";
-
 /** X の窓口(テストは手元のサーバーに向ける) */
 export type XConnectionEndpoints = {
   authorize: string;
@@ -101,7 +98,6 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
   return {
     issuer: X_ISSUER,
     label: "X",
-    defaultDisplayName: X_DEFAULT_DISPLAY_NAME,
     isConfigured: () => clientValues(client) !== null,
     proof: { kind: "oauth2" },
     uses: ["login", "api"],

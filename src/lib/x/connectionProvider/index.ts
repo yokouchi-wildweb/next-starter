@@ -4,7 +4,6 @@
 export {
   createXConnectionProvider,
   X_CONNECTION_ENDPOINTS,
-  X_DEFAULT_DISPLAY_NAME,
   X_ISSUER,
   X_KEY_SLOT,
   type CreateXConnectionProviderOptions,

@@ -30,9 +30,6 @@ export function lineIssuerOf(providerId: string): string {
   return `${LINE_TOKEN_ISSUER}#provider=${providerId}`;
 }
 
-/** 提供元が表示名を返さない時の既定の名前 */
-export const LINE_LOGIN_DEFAULT_DISPLAY_NAME = "LINEユーザー";
-
 /** LINE ログインの窓口(テストは手元のサーバーに向ける) */
 export type LineLoginEndpoints = {
   authorize: string;
@@ -176,7 +173,6 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
       return channelValues(channel)?.issuer ?? LINE_TOKEN_ISSUER;
     },
     label: "LINE",
-    defaultDisplayName: LINE_LOGIN_DEFAULT_DISPLAY_NAME,
     isConfigured: () => channelValues(channel) !== null,
     proof: { kind: "oidc" },
     uses: ["login", "notify"],
