@@ -18,6 +18,7 @@ import type { ConnectionIdentity, ConnectionProvider } from "@/lib/authBackend/p
 
 import { message as loginAddedMessage } from "../../../plugs/messages/loginAdded";
 import type { ConnectionPair } from "./catalog";
+import { assertSwitchDone } from "../identity/switchGate";
 import { ConnectionFlowError } from "./flow/errors";
 import {
   countUseGrantsOfUser,
@@ -48,6 +49,8 @@ export type AddConnectionUseResult = {
 
 /** 用途の許可を足す。失敗は ConnectionFlowError(held_by_other・limit_reached)か各誤り */
 export async function addConnectionUse(input: AddConnectionUseInput): Promise<AddConnectionUseResult> {
+  // 切り替えを待つ間は身元・許可を書かない(D103: 503 auth_switch_pending)
+  await assertSwitchDone();
   const { userId, provider, pair, verified } = input;
   const key = { issuer: verified.issuer, subject: verified.subject };
   const useItem = pair.useItem;

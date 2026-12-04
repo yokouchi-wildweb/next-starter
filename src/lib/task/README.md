@@ -4,7 +4,7 @@
 
 `pnpm task <ドメイン>:<名前>` で走らせるドメインのタスク(繰り返しの運用コマンド・機能を有効にするたびの導入コマンド)と移行(notice が名指す 1 回きり)の定義の型。
 
-- 入口: `@/lib/task`(`src/lib/task/index.ts`)・バックアップの段 `@/lib/task/backup`(差替点 `taskBackup`)・点の約束の型 `@/lib/task/points`
+- 入口: `@/lib/task`(`src/lib/task/index.ts`)・バックアップの段 `@/lib/task/node`(`node.ts` が 1 行スイッチ `backup.ts` = 差替点 `taskBackup` を出す)・点の約束の型 `@/lib/task/points`
 - 依存: なし(features・棚・`@/wiring` を読まない。バックアップの既定は node の child_process で `pg_dump` を呼ぶ)
 - 使う側: タスクの定義 `src/domains/<ドメイン>/scripts/{tasks,migrations}/<名前>.ts` と、ランナー `scripts/runner/task/`(走査・読み込み・下準備・実行の流れ・記録)
 - 定期タスクの型は `src/lib/cron`(`CronTaskDefinition`)。定期タスクは `src/app/api/cron/<name>/task.ts` で平らな名前のまま
@@ -51,12 +51,12 @@ export const task: OneShotTask = {
 
 ### バックアップの段(差替点 taskBackup)
 
-書く前にバックアップを取るタスクは `taskBackup`(`@/lib/task/backup`)を呼ぶ。上流の呼び手は今は無い(02-9 の切り替えの命令が使い、02-10 で命令と一緒に消えた。点は fork のタスクのために残す)。
+書く前にバックアップを取るタスク(上流は切り替えの命令 `auth:switch`)は `taskBackup`(`@/lib/task/node`)を呼ぶ。
 
 ```ts
-import { taskBackup } from "@/lib/task/backup";
+import { taskBackup } from "@/lib/task/node";
 
-const input = { label: "myDomain:rebuild", tables: ["my_rows"], args };
+const input = { label: "auth:switch", tables: ["users", "auth_identities"], args };
 await taskBackup.check(input); // 何も書く前: 行き先・道具が無ければ TaskNotStartedError
 const backup = await taskBackup.run(input); // { method, location, ... } をタスクの結果に残す
 ```
@@ -71,7 +71,7 @@ const backup = await taskBackup.run(input); // { method, location, ... } をタ�
 - `class TaskNotStartedError` — 書き込み前に止まった印(記録は failed、止める鍵を取らない)
 - `taskIncomplete(result)`(返り値の型 `TaskIncompleteResult`)/ `isTaskIncomplete` — 予算で止まった印(記録は incomplete、終了コード 2)
 - `class TaskRerunnableError(message, result)` — 書いた後だが打ち直してよい失敗(記録は failed で `result` も残る)
-- `type TaskBackup = { check(input), run(input) }`(`TaskBackupInput = { label, tables, args }`・`TaskBackupResult = { method, location, … }`)— バックアップの段の約束。実装 `taskBackup` は `@/lib/task/backup`
+- `type TaskBackup = { check(input), run(input) }`(`TaskBackupInput = { label, tables, args }`・`TaskBackupResult = { method, location, … }`)— バックアップの段の約束。実装 `taskBackup` は `@/lib/task/node`
 
 ## Internals
 
@@ -103,7 +103,7 @@ const backup = await taskBackup.run(input); // { method, location, ... } をタ�
 `pnpm task` はどの本体(ドメインのタスク・移行・名指しの定期タスク・`--due` の定期タスク)も書き込みの凍結の範囲 `runWithWriteFreeze({ strict })`(`@/lib/drizzle`)で走らせる。段はランナー(`scripts/runner/task/run.ts` の `runInFreeze`)が 1 回読んで渡す(点 cronMaintenance の項目、上流は setting。この lib は段を読まない)。
 
 - 通常の段・期間の外: 今どおり書ける
-- 厳しい段: 本体の db の書き込みは SQL を送る前に `WriteFrozenError`(`write_frozen`)で止まる。通るのは定期タスクの `maintenance: "always"`(「いつも通す」経路、cron の口と同じ `allowFrozenWrites("always-route")`)と、段を手で下ろす命令 `setting:maintenance-unlock`(`allowFrozenWrites("manual-unlock")`)だけ。ほかのタスクは許しを開かない
+- 厳しい段: 本体の db の書き込みは SQL を送る前に `WriteFrozenError`(`write_frozen`)で止まる。通るのは定期タスクの `maintenance: "always"`(「いつも通す」経路、cron の口と同じ `allowFrozenWrites("always-route")`)と、切り替えの命令 `auth:switch`(本体が自分で `allowFrozenWrites("switch-command")` を開く)・段を手で下ろす命令 `setting:maintenance-unlock`(`allowFrozenWrites("manual-unlock")`)だけ。ほかのタスクは許しを開かない
 - 実行の記録(`task_runs`)は範囲の外で書く(厳しい段でも記録は残る)
 - `--due` は今までどおり、厳しい段では `"always"` でない定期タスクを飛ばす
 

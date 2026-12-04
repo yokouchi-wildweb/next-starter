@@ -1,11 +1,14 @@
 // src/domains/core/user/types/index.ts
 
 import {
+  USER_PROVIDER_TYPES,
   USER_ROLES,
   USER_STATUSES,
 } from "@/domains/core/user/constants";
 
 // 既存の型（constants からの派生型）
+/** 古い列 users.provider_type の値(読むのは auth の切り替えだけ、D121) */
+export type UserProviderType = (typeof USER_PROVIDER_TYPES)[number];
 export type UserRoleType = (typeof USER_ROLES)[number];
 export type UserStatus = (typeof USER_STATUSES)[number];
 

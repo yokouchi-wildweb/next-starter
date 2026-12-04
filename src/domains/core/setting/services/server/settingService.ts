@@ -4,12 +4,12 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import type { User } from "@/domains/core/user/entities";
 import { createAdmin } from "@/domains/core/user/services/server/creation/console";
 import { checkAdminUserExists } from "@/domains/core/user/services/server/finders/checkAdminUserExists";
-import { db, isDatabaseConfigured } from "@/lib/drizzle";
+import { allowFrozenWrites, db, isDatabaseConfigured } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
 
 import { settingConfig } from "../../config";
 import { fields } from "../../definitions";
-import { activeMaintenanceLevel, type MaintenanceLevel } from "../../utils/maintenanceWindow";
+import { activeMaintenanceLevel, type MaintenanceLevel, type MaintenanceValue } from "../../utils/maintenanceWindow";
 import type { AdminSetupInput } from "../types";
 import { codeValueKeys, codeValues, isCodeKey } from "./codeValues";
 import { createMaintenanceUnlock } from "./maintenanceUnlock";
@@ -86,7 +86,24 @@ async function isMaintenanceActive(): Promise<boolean> {
 }
 
 /**
- * 人が解く 1 つの命令(pnpm task setting:maintenance-unlock)が DB に残った厳しい段を normal に下ろす(./maintenanceUnlock.ts、"manual-unlock")
+ * 切り替えの命令(auth:switch、D61 (2))がメンテを厳しい段に上げる: 期間なし(今から終わりなし)の strict を書き、前の値を返す。
+ * visibleAfterMs = 走っている各インスタンスが新しい段を読むまでの時間(読みのメモの期限)。コードで持つキーなら 409(書いても読まれない)。
+ * 厳しい段の中では呼び手が書き込みの許し(切り替えの命令の allowFrozenWrites)を開いておく
+ */
+async function raiseStrictMaintenance(): Promise<{ previous: MaintenanceValue; visibleAfterMs: number }> {
+  const { maintenance: previous } = await readSettingKeys(["maintenance"]);
+  await updateFields({ maintenance: { enabled: true, startAt: null, endAt: null, level: "strict" } });
+  return { previous, visibleAfterMs: settingConfig.readMemoMs };
+}
+
+/** 切り替えの命令が段を戻す: 上げる前の値を書き戻す(メンテを解く書き込み = 厳しい段でも許す "maintenance-lift") */
+async function restoreMaintenance(previous: MaintenanceValue): Promise<void> {
+  await allowFrozenWrites("maintenance-lift", () => updateFields({ maintenance: previous }));
+}
+
+/**
+ * 人が解く 1 つの命令(pnpm task setting:maintenance-unlock)が厳しい段を normal に下ろす(./maintenanceUnlock.ts、"manual-unlock")。
+ * 切り替えの命令が段を戻せずに落ちた時だけ使う
  */
 const { unlockStrictMaintenance } = createMaintenanceUnlock({
   readMaintenance: async () => (await readSettingKeys(["maintenance"])).maintenance,
@@ -135,6 +152,8 @@ export const settingService = {
   getAdminListPerPage,
   getActiveMaintenanceLevel,
   isMaintenanceActive,
+  raiseStrictMaintenance,
+  restoreMaintenance,
   unlockStrictMaintenance,
   initializeAdminSetup,
   /** コードで持つキーの名前(config の codeValues) */

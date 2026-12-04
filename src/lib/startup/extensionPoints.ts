@@ -4,7 +4,7 @@
 
 export const extensionPoints = {
   // 起動時の処理: 差す側の <ドメイン>/plugs/startupTasks/<名前>.ts(lib は <lib>/plugs/…)の export const task。
-  // サーバーの起動ごとに 1 回(src/instrumentation.ts の register)。起動のときだけ読む(lazy)。上流の項目は lib の口の状態(authBackend・mail の backendStatus)だけ
+  // サーバーの起動ごとに 1 回(src/instrumentation.ts の register)。起動のときだけ読む(lazy)。上流の項目は auth の authSwitchPending だけ
   startupTasks: {
     change: "add",
     plugs: true,

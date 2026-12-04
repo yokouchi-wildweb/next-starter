@@ -13,7 +13,7 @@ change: counterpart = src/config/domains/auth.config.ts | screens: _components/ 
 rules:
 using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
-  - one email = one account across every users row (users_email_uq, D73) | users holds no identity, password or lock column
+  - one email = one account across every users row (users_email_uq, D73) | the old users provider / password / lock columns stay declared (D121): read only by the switch and the D103 gate
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind or a NOT_PROVIDER_HELD set
   - lock state of own passwords lives in auth_password_credentials (policy = user lockoutPolicy, fed the credential's counters, outcome mirrored back; admin unlock clears it via the sessionInvalidation item)
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (routes GET /api/auth/connections/[provider]/start, /callback + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only, D64)
@@ -38,6 +38,8 @@ using:
   - user writers use the userProviderAccount item (create / setPassword / setLoginEmail / setLoginPhone, then settle in their own lifecycle TX) | only credentials go to the provider (no display name) | stale intents → cron auth-intent-reconcile
 - identity_tables: auth_identities, auth_password_credentials, auth_use_grants, auth_provider_keys, auth_provider_infos, auth_registration_tickets, auth_verification_links (02-4) | expired tickets / links → expiryRules items
   - runtime reads / writes of identities, grants, keys and infos only through services/server/connections/store.ts | tokens and link values stored as hashes, provider tokens only through @/lib/crypto
+  - a running DB runs the 02-4 backfill before the 02-5 code (no identity row = not found at login)
+- switch_command: the cutover = `pnpm task auth:switch -- --backup-to=<path>` | until it succeeds, writes hit assertSwitchDone (503 auth_switch_pending) → Internals.md
 - verification_links: a mail link (signup / reset / email_change) = verificationLinks issueLink / consumeLink only (value stored hashed, single use, consumed only by the 『続ける』 POST, never on GET) | no codes, no magic-link login | never a provider's email link
 - email_change: users.email changes only via account requestEmailChange (link to the new address) → confirmEmailChange on the 『続ける』 POST (userService.update: provider login name first, then users.email, auth.emailChanged to the old address) | never a provider's email change
 - own_password: a user sets or changes their own password only through account setOwnPassword / changeOwnPassword (POST /api/me/password/set|change) | change checks the current password on the server (own hash, or a fresh provider idToken), never a client-only provider password change

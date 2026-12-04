@@ -18,7 +18,7 @@
 // 機能が閉じた定期タスク（住所 /api/cron/<name> を規則が閉じている。scripts/structure/cron/discover.ts の closedBy）は、--due でも名前指定でも飛ばす。
 // メンテナンスの期間(点 cronMaintenance の項目、上流は setting。route の src/wiring/cronRoute.ts と同じ読み方)は、--due は route と同じ skipsForMaintenance で飛ばす(通常の段は task.ts で maintenance: "pass" | "always"、厳しい段は "always" だけ走る)。名前指定は運用者の意図なので走らせる。
 // どの本体も書き込みの凍結の範囲で走る(runInFreeze、D61 (2)): 厳しい段では本体の書き込みが write_frozen で止まり、通るのは "always" の定期タスクと
-// 自分で許しを開く段を解く命令(setting:maintenance-unlock)だけ。task_runs の記録は範囲の外で書く。
+// 自分で許しを開く切り替えの命令(auth:switch)だけ。task_runs の記録は範囲の外で書く。
 // ワンショット・任意タスクはドメインの src/domains/<ドメイン>/scripts/tasks/<名前>.ts、1 回きりの移行は scripts/migrations/<名前>.ts を走査する
 // （名前 = <ドメイン>:<名前>、src/lib/task/README.md）。
 //
@@ -103,7 +103,7 @@ function activeMaintenanceLevel(): Promise<CronMaintenanceLevel | null> {
 /**
  * タスクの本体を書き込みの凍結の範囲で走らせる(D61 (2))。段は呼び手が 1 回読んで渡す。
  * 厳しい段: 本体の db の書き込みは WriteFrozenError(write_frozen)。凍結を抜けるのは、定期タスクの maintenance: "always"(「いつも通す」経路、cron の口と同じ)と、
- * 本体が自分で開く許し(段を解く命令 setting:maintenance-unlock の allowFrozenWrites("manual-unlock"))だけ。
+ * 本体が自分で開く許し(切り替えの命令 auth:switch の allowFrozenWrites("switch-command"))だけ。
  * 実行の記録(task_runs)の書き込みはこの範囲の外(executeTask が本体の前後で書く)
  */
 async function runInFreeze(level: CronMaintenanceLevel | null, declaration: CronMaintenanceDeclaration | undefined, task: TaskFn): Promise<Record<string, unknown>> {
@@ -197,7 +197,7 @@ async function runNamed(repoRoot: string, name: string, named: NamedTask, args: 
     return 2;
   }
   await requireDatabase("pnpm task");
-  // 段を 1 回読み、本体だけを凍結の範囲で走らせる(厳しい段で書くのは段を解く命令と "always" の定期タスクだけ)
+  // 段を 1 回読み、本体だけを凍結の範囲で走らせる(厳しい段で書くのは切り替えの命令と "always" の定期タスクだけ)
   const level = await activeMaintenanceLevel();
   const body = run;
   const meta = { ...collectRunMeta(repoRoot, file), ...(local ? { fileHash: local.fileHash } : {}) };

@@ -8,6 +8,7 @@ import { findIdentityUser } from "./finders/findIdentityUser";
 import { findLoginNameValues } from "./finders/findLoginNameValues";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { localCredentials } from "./localCredentials";
+import { normalizeStoredEmails } from "./normalizeStoredEmails";
 import { withdrawUser } from "./withdrawUser";
 import { pauseUser, reactivateUser } from "./pauseResume";
 import { invalidateSessionBoundary } from "./sessionBoundary";
@@ -83,6 +84,8 @@ export const userService = {
   findLoginNameValues,
   // 自前の資格の利用者の行のメール・電話(auth の credentialStore だけが書く。TX を受ける)
   localCredentials,
+  // 保存済みのメールを normalizeEmail の形に(auth の切り替えの命令 auth:switch だけが呼ぶ、D121)
+  normalizeStoredEmails,
   findSignupSummariesByIds,
   // wrappers
   updateLastAuthenticated,

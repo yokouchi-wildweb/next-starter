@@ -17,6 +17,10 @@ let currentUser: Record<string, unknown> | null = null;
 const accounts = { local: null as string | null, email: null as string | null };
 const TX = { tag: "tx" };
 
+// 切り替えを待つ守り(D103)は済んだものとする(守りの検査は identity/switchGate.test.ts)
+mock.module("./identity/switchGate", {
+  namedExports: { assertSwitchDone: async () => {}, isSwitchDone: async () => true, AuthSwitchPendingError: class extends Error {} },
+});
 mock.module("@/lib/drizzle", { namedExports: { db: { transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(TX) } } });
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {

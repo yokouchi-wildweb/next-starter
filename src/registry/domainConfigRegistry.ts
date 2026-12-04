@@ -78,9 +78,11 @@ import userGroupDefinitionConfig from "@/domains/core/userGroup/entities/userGro
 import userGroupMemberConfig from "@/domains/core/userGroup/entities/userGroupMember/entity.json";
 import userGroupVersionConfig from "@/domains/core/userGroup/entities/userGroupVersion/entity.json";
 import userGroupVersionMemberConfig from "@/domains/core/userGroup/entities/userGroupVersionMember/entity.json";
+import userLineProfileConfig from "@/domains/core/userLineProfile/entities/userLineProfile/entity.json";
 import userLoginEventConfig from "@/domains/core/userLoginEvent/entities/userLoginEvent/entity.json";
 import contributorProfileConfig from "@/domains/core/userProfile/entities/contributorProfile/entity.json";
 import userTagConfig from "@/domains/core/userTag/entities/userTag/entity.json";
+import userXProfileConfig from "@/domains/core/userXProfile/entities/userXProfile/entity.json";
 import walletConfig from "@/domains/core/wallet/entities/wallet/entity.json";
 import walletLotConfig from "@/domains/core/wallet/entities/walletLot/entity.json";
 import walletHistoryConfig from "@/domains/core/walletHistory/entities/walletHistory/entity.json";
@@ -162,9 +164,11 @@ export const domainConfigMap = {
   user_group_member: { ...userGroupMemberConfig, singular: "user_group_member", label: "userGroupMember", fields: [] },
   user_group_version: { ...userGroupVersionConfig, singular: "user_group_version", label: "userGroupVersion", fields: [] },
   user_group_version_member: { ...userGroupVersionMemberConfig, singular: "user_group_version_member", label: "userGroupVersionMember", fields: [] },
+  user_line_profile: userLineProfileConfig,
   user_login_event: { ...userLoginEventConfig, singular: "user_login_event", label: "ログインの記録", fields: [] },
   contributor_profile: contributorProfileConfig,
   user_tag: userTagConfig,
+  user_x_profile: { ...userXProfileConfig, singular: "user_x_profile", label: "X のプロフィール", fields: [] },
   wallet: { ...walletConfig, singular: "wallet", label: "財布", fields: [] },
   wallet_lot: { ...walletLotConfig, singular: "wallet_lot", label: "walletLot", fields: [] },
   wallet_history: { ...walletHistoryConfig, singular: "wallet_history", label: "財布の履歴", fields: [] },
@@ -248,9 +252,11 @@ export const coreRegistrations: readonly string[] = [
   "userGroupMember",
   "userGroupVersion",
   "userGroupVersionMember",
+  "userLineProfile",
   "userLoginEvent",
   "contributorProfile",
   "userTag",
+  "userXProfile",
   "wallet",
   "walletLot",
   "walletHistory",

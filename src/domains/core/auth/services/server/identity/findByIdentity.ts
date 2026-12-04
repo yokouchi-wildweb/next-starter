@@ -2,7 +2,7 @@
 //
 // 身元(D4 の issuer と subject)で利用者を引く auth の公開の口(D15(a))。状態は見ない(退会者を断る呼び手はこれで状態を見る)。
 // 身元の表 auth_identities(02-4)の (issuer, subject) の行 → その user_id の利用者(02-5、D29: 古い列 provider_* では引かない)。
-// 身元の行が無い = 居ない
+// 身元の行が無い = 居ない(埋め戻しの前の DB では既存の利用者も居ない = 埋め戻しを先に流す)
 
 import type { DbTransaction } from "@/lib/crud/server";
 import { userService } from "@/domains/core/user/services/server/userService";

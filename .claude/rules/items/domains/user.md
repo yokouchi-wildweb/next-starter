@@ -14,6 +14,7 @@ using:
 - identityless_create: a user with no login identity (demo, simulator rows without a password, admin-side records; the row id is the only handle) → userService.createIdentitylessUser (via demo | seed | admin) | never createWithIdentity or a raw insert for them
 - self_update: routes with user input → userService.updateSelf, not update
 - no_secrets_on_users: passwords, lock counts and login identities live in auth's tables (auth_password_credentials, auth_identities), never a users column
+  - the old provider_type / provider_uid / local_password / lock columns stay declared in the 02-9 shape (D121) with no writer and no reader but auth's switch and the D103 gate, dropped in sheet 03 | never read or write them
 - ip_search: IP lookups → userLoginEvent, not metadata
 - user_name: names from outside → sanitizeUserName, no own forbidden-char list
 - name_write (MANDATORY): every write path to users.name uses the shared schemas (entities/userName.ts) and withUserNameGuard, never name rules inline | uniqueness = an app-layer check, not a DB constraint
@@ -34,6 +35,7 @@ using:
 - identity_create: a creator of a login-capable user writes its identity in the same lifecycle TX through the userProviderAccount item: linkLocalAccount (own password: subject = a new random id, hash) or settle (provider account) | guest / seed demo users stay identity-less
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 - email_unique: emails are stored normalized (@/utils/normalizeEmail) and one email = one account across every row (users_email_uq, withdrawn and soft-deleted rows too; D73) | a writer checks with helpers/emailMatch assertEmailFree and wraps raw inserts / updates in withEmailUnique (same 409)
+  - stored rows not yet normalized are rewritten once by auth:switch (userService.normalizeStoredEmails, after its collision check)
 - lost_on_rejoin: what a cleanup item deletes for good declares one line lostOnRejoin on the item (shown on the rejoin form)
 editing:
 - no_silent_password: newPassword with no password route → 400, never success
