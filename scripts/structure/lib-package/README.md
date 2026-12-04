@@ -16,6 +16,8 @@ pnpm check lib-package -- help       # 使い方
 pnpm test scripts/structure/lib-package
 ```
 
+- 段階 ship の watch で選ばれた時(env `PHASE_RANGE`、`scripts/runner/phases/README.md`)は、範囲が全体の答えを変える物(`range.mjs` の `FULL`: tsconfig.json・package.json・pnpm-lock.yaml・この検査・lib の宣言の規則と各 lib の package.json / tsconfig.json)に当たらない時だけ、範囲で触れた lib・その上書きが範囲にある lib・それらを `libs` で読む lib(推移)・範囲にある棚を `peers` で読む lib だけを型検査ほかで見て、残りは「出荷の範囲の外」と数える。名前で呼んだ時・build の段階は全部(D505)
+
 - exit 0 = 宣言した lib に不備 0(package.json を持つ lib が 0 の時も)/ 1 = 不備あり(直す所を 1 行ずつ出す)/ 2 = 引数の誤り
 - `--` の後の最初の語が動き(action)。語が無ければ段階の検査(scripts/structure/routes の `-- show` と同じ形)。動きの exit はその動きの物
 
