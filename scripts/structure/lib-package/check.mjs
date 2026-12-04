@@ -26,14 +26,23 @@ import { fileURLToPath } from "node:url";
 
 import { listDeclaredLibs, listLibs, readLibPackage } from "../../../src/lib/libPackage/node.mjs";
 import { closedLibProblems, libStates, undeclaredProblem } from "./closed.mjs";
+import { libsInRange } from "./range.mjs";
 
-/** @returns {{ checked: string[], skipped: string[], undeclared: string[], problems: { lib: string, code: string, message: string }[] }} */
-export function checkLibs(root) {
+/**
+ * only = 検査する lib(出荷の範囲で絞った時、range.mjs)。無ければ全部。絞った時も宣言の無い lib の不備は全部を見る
+ * @returns {{ checked: string[], skipped: string[], outside: string[], undeclared: string[], problems: { lib: string, code: string, message: string }[] }}
+ */
+export function checkLibs(root, { only = null } = {}) {
   const checked = [];
   const skipped = [];
+  const outside = [];
   const problems = [];
   const declared = listDeclaredLibs(root);
   for (const lib of declared) {
+    if (only && !only.has(lib)) {
+      outside.push(lib);
+      continue;
+    }
     const shape = readLibPackage(root, lib).problems;
     if (shape.length > 0) {
       skipped.push(lib);
@@ -49,7 +58,7 @@ export function checkLibs(root) {
   }
   const undeclared = listLibs(root).filter((lib) => !declared.includes(lib));
   problems.push(...undeclared.map(undeclaredProblem));
-  return { checked, skipped, undeclared, problems };
+  return { checked, skipped, outside, undeclared, problems };
 }
 
 const STATE_ORDER = { gaps: 0, skipped: 1, closed: 2, undeclared: 3 };
@@ -137,10 +146,11 @@ async function main() {
     console.log(args.includes("--json") ? JSON.stringify(report, null, 2) : formatTable(report));
     return report.summary.problems > 0 || report.summary.skipped > 0 ? 1 : 0; // undeclared の行も不備 1 つを持つ
   }
-  const { checked, skipped, undeclared, problems } = checkLibs(root);
+  const declared = listDeclaredLibs(root);
+  const { checked, skipped, outside, undeclared, problems } = checkLibs(root, { only: libsInRange(root, declared) });
   for (const p of problems) console.log(`lib-package: ${p.message}`);
   console.log(
-    `lib-package: package.json を持つ lib ${checked.length + skipped.length}(検査 ${checked.length}・飛ばした ${skipped.length})・問題 ${problems.length}・宣言のない lib ${undeclared.length}(不備に入る。一覧: pnpm check lib-package -- --list)`,
+    `lib-package: package.json を持つ lib ${checked.length + skipped.length + outside.length}(検査 ${checked.length}・飛ばした ${skipped.length}${outside.length ? `・出荷の範囲の外 ${outside.length}(全部は pnpm check lib-package)` : ""})・問題 ${problems.length}・宣言のない lib ${undeclared.length}(不備に入る。一覧: pnpm check lib-package -- --list)`,
   );
   return problems.length > 0 ? 1 : 0;
 }
