@@ -3,7 +3,7 @@
 // 新規登録のリンクの着地(/auth/continue?t=…&k=signup)の公開 hook(auth.verificationLinks、D65)。
 // リンクは開いただけでは使わない: 『続ける』を押した時だけ POST /api/auth/links/continue で使い切り、ルートが登録の券の Cookie を置く。
 // 成功 = 本登録フォーム(応答の next、行き先は券が持つ)へ。失敗は同じ画面に出す:
-// invalid(期限切れ・使用済み)/ registered(本登録済み、手段の案内 D86)/ refused(退会者を断る、文言と問い合わせの道)
+// invalid(期限切れ・使用済み)/ registered(本登録済み、手段の案内 D86)/ refused(退会者を断る・管理者が削除したメール email_unavailable、文言と問い合わせの道)
 // 既定の部品 SignupContinue はこれを呼んで描くだけ。契約 → src/domains/core/auth/API.md「公開 hook」
 
 "use client";
@@ -36,7 +36,7 @@ export function useSignupLinkContinue(token: string | null) {
       const { code, details } = signupErrorOf(error);
       if (code === "link_invalid") setOutcome({ kind: "invalid" });
       else if (code === "already_registered") setOutcome({ kind: "registered", ...guidanceOf(details) });
-      else if (code === "withdrawn_refused") {
+      else if (code === "withdrawn_refused" || code === "email_unavailable") {
         setOutcome({
           kind: "refused",
           message: err(error, ""),

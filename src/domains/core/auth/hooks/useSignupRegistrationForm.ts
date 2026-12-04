@@ -2,11 +2,11 @@
 //
 // 本登録フォーム(/signup/register)の公開 hook(auth.signupFlow、D41 D63 D76 D77 D89 D109 D110)。
 // - 登録の券の値を読む(GET /api/auth/signup/ticket、読む間は isLoadingView): メールは表示だけ・名前の初期値・パスワードの要否・
-//   退会者の戻り(lostOnRejoin)・同意を取る文書の版
+//   同意を取る文書の版(退会者の戻りも普通の登録と同じ形、D124)
 // - form: name・password(+ 確認、double の時)・agreeToTerms・consents.<差し込みの名前>(既定 false)・role・profileData・inviteCode
 // - 送信: reCAPTCHA v3(REGISTER)/ v2 の再送 → POST /api/auth/signup/submit → refreshSession → ようこそ(/signup/complete?next=<行き先>、入口 entry は &entry=entry、signupWelcomeHref)へ読み直し
 //   (利用者が替わる)。429 は警告モーダル(silent は form の誤り)
-// - 券が使えない・本登録済み・退会者を断る は outcome で同じ画面に出す
+// - 券が使えない・本登録済み・断る(退会者 withdrawn_refused・管理者が削除したメール email_unavailable、D122)は outcome で同じ画面に出す
 // 既定の部品 Registration はこれを呼んで描くだけ。fork は同じ hook で自分の markup を描ける。契約 → src/domains/core/auth/API.md「公開 hook」
 
 "use client";
@@ -62,7 +62,7 @@ function outcomeOf(error: unknown): SignupRegistrationOutcome | null {
   const { code, details } = signupErrorOf(error);
   if (code === "ticket_invalid") return { kind: "ticketInvalid", message: err(error, REGISTRATION_FAILED_MESSAGE) };
   if (code === "already_registered") return { kind: "registered", ...guidanceOf(details) };
-  if (code === "withdrawn_refused") {
+  if (code === "withdrawn_refused" || code === "email_unavailable") {
     return { kind: "refused", message: err(error, ""), contactPath: typeof details?.contactPath === "string" ? details.contactPath : null };
   }
   return null;

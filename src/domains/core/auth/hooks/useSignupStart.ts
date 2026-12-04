@@ -2,7 +2,8 @@
 //
 // 新規登録の最初の画面(/signup)と事前登録(/entry)のメールの form の公開 hook(auth.signupFlow、D41 D86 D91 (e))。
 // useForm・reCAPTCHA v3 / v2 の再送・確かめのリンクの送信(POST /api/auth/links/signup)までを持つ。
-// 結果は同じ画面に出す: sent = 送った(宛先を見せる)/ registered = 本登録済み(手段: password = ログイン・再設定へ / providers = その提供元で)。
+// 結果は同じ画面に出す: sent = 送った(宛先を見せる)/ registered = 本登録済み(手段: password = ログイン・再設定へ / providers = その提供元で)/
+// refused = 管理者が削除したメール(403 email_unavailable、D122: 送らず、文言と問い合わせの道)。
 // 行き先(destination)はリンクの値が運び、案内から最初へ戻っても保つ(reset() は結果を消すだけ)。
 // 既定の部品 SignupEmailForm はこれを呼んで描くだけ。契約 → src/domains/core/auth/API.md「公開 hook」
 
@@ -12,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { sendSignupLink, type SignupGuidance, type SignupLinkEntry } from "@/domains/core/auth/services/client/signup";
+import { sendSignupLink, signupErrorOf, type SignupGuidance, type SignupLinkEntry } from "@/domains/core/auth/services/client/signup";
 import { err } from "@/lib/errors";
 import { getRecaptchaToken, isV2ChallengeRequired, RECAPTCHA_ACTIONS, useRecaptcha, useRecaptchaV2Challenge } from "@/lib/recaptcha";
 
@@ -28,7 +29,10 @@ export type UseSignupStartParams = {
 };
 
 /** 送った結果(同じ画面に出す) */
-export type SignupStartResult = { kind: "sent"; email: string } | ({ kind: "registered"; email: string } & SignupGuidance);
+export type SignupStartResult =
+  | { kind: "sent"; email: string }
+  | ({ kind: "registered"; email: string } & SignupGuidance)
+  | { kind: "refused"; email: string; message: string; contactPath: string | null };
 
 const SEND_FAILED_MESSAGE = "メールの送信に失敗しました";
 
@@ -56,6 +60,11 @@ export function useSignupStart({ entry, destination }: UseSignupStartParams) {
         handleV2ChallengeRequired(error);
         return;
       }
+      const { code, details } = signupErrorOf(error);
+      if (code === "email_unavailable") {
+        setResult({ kind: "refused", email, message: err(error, ""), contactPath: typeof details?.contactPath === "string" ? details.contactPath : null });
+        return;
+      }
       form.setError("root", { type: "server", message: err(error, SEND_FAILED_MESSAGE) });
     },
     [form, handleV2ChallengeRequired],
@@ -68,9 +77,9 @@ export function useSignupStart({ entry, destination }: UseSignupStartParams) {
     pendingEmailRef.current = null;
     setIsSubmitting(true);
     void send(email, { recaptchaV2Token: challengeState.v2Token ?? undefined })
-      .catch((error: unknown) => form.setError("root", { type: "server", message: err(error, SEND_FAILED_MESSAGE) }))
+      .catch((error: unknown) => fail(error, email))
       .finally(() => setIsSubmitting(false));
-  }, [hasV2Token, challengeState.v2Token, send, form]);
+  }, [hasV2Token, challengeState.v2Token, send, fail]);
 
   const onSubmit = useCallback(
     async ({ email }: FormValues) => {

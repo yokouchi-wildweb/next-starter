@@ -9,7 +9,6 @@
 
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
-import { Block } from "@/components/Layout/Block";
 import { Stack } from "@/components/Layout/Stack";
 import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
@@ -58,16 +57,6 @@ export function SignupRegistrationForm({ registration }: SignupRegistrationFormP
 
   return (
     <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-4" noValidate>
-      {view.rejoin && (
-        <Block className="rounded-md border border-muted-foreground/40" padding="md" data-slot="signup-rejoin">
-          <Stack gap="xs">
-            <Span size="sm" weight="medium">
-              {texts.rejoinTitle}
-            </Span>
-          </Stack>
-        </Block>
-      )}
-
       {authConfig.signup.showRoleSelection && (
         <RoleSelector
           control={form.control}
@@ -87,12 +76,6 @@ export function SignupRegistrationForm({ registration }: SignupRegistrationFormP
           <Input value={view.email} readOnly type="email" aria-label="メールアドレス" />
         </Stack>
       )}
-      {view.provider && (
-        <Para size="sm" tone="muted" className="my-0">
-          {view.provider.label}で登録します
-        </Para>
-      )}
-
       <ControlledField
         control={form.control}
         name="name"

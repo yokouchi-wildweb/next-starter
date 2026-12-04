@@ -1,6 +1,7 @@
 // src/domains/core/auth/components/Signup/EmailForm.tsx
 // 新規登録・事前登録のメールの form の部品(auth.signupFlow、D86 D91 (e))。処理は公開 hook useSignupStart、ここは描くだけ。
-// 送った結果は同じ画面に: sent = 宛先を入れた案内と『別のメールアドレスで登録する』/ registered = SignupGuidance(行き先は保つ)
+// 送った結果は同じ画面に: sent = 宛先を入れた案内と『メールアドレスの入力に戻る』/ registered = SignupGuidance(行き先は保つ)/
+// refused = 管理者が削除したメールを断る(WithdrawnRefusal、文言と問い合わせの道はサーバーの応答、D122)
 
 "use client";
 
@@ -13,6 +14,7 @@ import { Para } from "@/components/TextBlocks/Para";
 import { SecTitle } from "@/components/TextBlocks/SecTitle";
 import { Span } from "@/components/TextBlocks/Span";
 import { SignupGuidance } from "@/domains/core/auth/components/SignupGuidance";
+import { WithdrawnRefusal } from "@/domains/core/auth/components/WithdrawnRefusal";
 import { authConfig } from "@/domains/core/auth/config";
 import { useSignupStart } from "@/domains/core/auth/hooks/useSignupStart";
 import { AppForm, ControlledField, ControlledTextInput } from "@/lib/formSuite";
@@ -40,6 +42,17 @@ export function SignupEmailForm({ entry, destination }: SignupEmailFormProps) {
           {body.replace("{email}", result.email)}
         </Para>
         <Button type="button" variant="outline" onClick={reset}>
+          {texts.sentRetryLabel}
+        </Button>
+      </Stack>
+    );
+  }
+
+  if (result?.kind === "refused") {
+    return (
+      <Stack gap="md" data-slot="signup-refused">
+        <WithdrawnRefusal message={result.message} contactPath={result.contactPath} />
+        <Button type="button" variant="ghost" onClick={reset}>
           {texts.sentRetryLabel}
         </Button>
       </Stack>

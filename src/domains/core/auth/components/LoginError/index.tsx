@@ -1,8 +1,10 @@
 // src/domains/core/auth/components/LoginError/index.tsx
 // /login に戻った外部ログインの失敗(?login_error=<code>、auth の提供元の流れ completeConnection が付ける)の知らせの部品。
-// 中身はサーバーの記録だけにあり、画面はコードごとの決まった文言を出す。コードが無ければ何も描かない
+// 中身はサーバーの記録だけにあり、画面はコードごとの決まった文言を出す。コードが無ければ何も描かない。
+// email_unavailable(管理者が削除した利用者のメール・身元、D122)だけは問い合わせの道(設定 withdrawnRefusal.contactPath)も出す
 
 import { Para } from "@/components/TextBlocks/Para";
+import { WithdrawnRefusal } from "@/domains/core/auth/components/WithdrawnRefusal";
 import { authConfig } from "@/domains/core/auth/config";
 import type { LoginErrorCode } from "@/domains/core/auth/services/server/connections/flow/errors";
 
@@ -29,6 +31,7 @@ const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
 
 export function LoginErrorMessage({ code }: LoginErrorMessageProps) {
   if (!code) return null;
+  if (code === "email_unavailable") return <WithdrawnRefusal message={LOGIN_ERROR_MESSAGES[code]} />;
   return (
     <Para tone="destructive" size="sm" align="center" className="my-0" role="alert">
       {LOGIN_ERROR_MESSAGES[code]}

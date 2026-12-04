@@ -260,12 +260,12 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | `useSignupLinkContinue(token)` | `token`: リンクの値(無ければ null = 使えないリンク) | `{ continueLink, isContinuing, outcome }` |
 | `useSignupRegistrationForm({ consentSlots })` | `consentSlots`: 開いた同意の差し込み `[{ name, label }]`(loader の `signupConsentSlots()`) | `{ view, isLoadingView, outcome, form, onSubmit, isSubmitting, rootErrorMessage, passwordConfirmationRequired, consentSlots, selectedRole, profiles, inviteCodeState, recaptchaV2, rateLimitWarning }` |
 
-- `useSignupStart`: form の項目 `email`。reCAPTCHA v3(SEND_EMAIL_LINK)→ `POST /api/auth/links/signup`。結果は同じ画面に出す `result` = `{ kind: "sent", email }` \| `{ kind: "registered", email, means, providers }`(D86)。`reset()` は結果を消して入力へ戻る(行き先は保つ)。v2 の確かめの後は保留の宛先へ自動で送り直す
-- `useSignupLinkContinue`: 開いただけではリンクを使わない(D65)。`continueLink()` で `POST /api/auth/links/continue` → 応答の `next`(本登録フォーム)へ。`outcome` = `invalid`(期限切れ・使用済み)\| `registered`(`means`・`providers`)\| `refused`(`message`・`contactPath`)\| `error`
+- `useSignupStart`: form の項目 `email`。reCAPTCHA v3(SEND_EMAIL_LINK)→ `POST /api/auth/links/signup`。結果は同じ画面に出す `result` = `{ kind: "sent", email }` \| `{ kind: "registered", email, means, providers }`(D86)\| `{ kind: "refused", email, message, contactPath }`(403 `email_unavailable` = 管理者が削除した利用者のメール、送らない D122)。`reset()` は結果を消して入力へ戻る(行き先は保つ)。v2 の確かめの後は保留の宛先へ自動で送り直す
+- `useSignupLinkContinue`: 開いただけではリンクを使わない(D65)。`continueLink()` で `POST /api/auth/links/continue` → 応答の `next`(本登録フォーム)へ。`outcome` = `invalid`(期限切れ・使用済み)\| `registered`(`means`・`providers`)\| `refused`(`withdrawn_refused`・`email_unavailable`、`message`・`contactPath`)\| `error`
 - `useSignupRegistrationForm`: 券の値 `view`(`GET /api/auth/signup/ticket`、読む間は `isLoadingView`)で形が決まる。form の項目 `name`(初期値 = `view.initialName`)・`password` と `passwordConfirmation`(`view.needsPassword` の時だけ、確認は double モード)・`agreeToTerms`・`consents.<差し込みの名前>`(既定 false)・`role`・`profileData`・`inviteCode`。メールは `view.email` の表示だけ(書き換えない、D76)
   - `onSubmit`: 未適用の招待コードなら止める → reCAPTCHA v3(REGISTER)→ `POST /api/auth/signup/submit` → `refreshSession` → `/signup/complete?next=<行き先>` へページの読み直し(利用者が替わる、D139)。v2 の後は保留の内容で送り直す。429 は `rateLimitWarning`(silent は `rootErrorMessage`)
-  - `outcome` = `ticketInvalid`(券が無い・期限切れ)\| `registered` \| `refused`(退会者を断る)。券を読む時の誤りも同じ
-  - `view.rejoin` = 退会者の戻り(同じ users.id に戻す。フォームは普通の本登録フォーム、D123 D124)・`view.consents` = 同意を取る文書と版
+  - `outcome` = `ticketInvalid`(券が無い・期限切れ)\| `registered` \| `refused`(退会者を断る `withdrawn_refused`・管理者が削除したメール `email_unavailable`)。券を読む時の誤りも同じ
+  - `view.rejoin` = 退会者の戻り(同じ users.id に戻す。フォームは普通の本登録フォームと見た目も同じで、案内の枠は出さない、D123 D124)・`view.consents` = 同意を取る文書と版
 - 部品: `Signup`(最初の画面のセクションコンテナ、props `loginEntries`・`destination?`)・`SignupEmailForm`(入口 `@/domains/core/auth/components/Signup`、props `entry`・`destination?`。`/entry` もこれ)・`SignupContinue`(props `token`)・`Registration`(props `consentSlots`)・`SignupRegistrationForm`(props `registration` = hook の戻り値)・`SignupGuidance`(props `means`・`providers`。`none` は『ログインへ』を出さず `texts.registeredNone` を `WithdrawnRefusal` の形で、問い合わせの道 `withdrawnRefusal.contactPath` が在ればリンク)・`WithdrawnRefusal`(props `message?`・`contactPath?`)
 - 同意の差し込み: 増設点 `signupConsents` の項目が `label` を持ち、今記録する(`isActive()`、省略 = いつも。上流の `marketingConsent` = 門 `messagingPromotionEmail` が開)時だけ、上流のフォームがチェックを 1 つ出す(既定は外れ・規約とは別、D110)。記録しない間の項目は送信でも呼ばない(届いた値は知らない鍵と同じく読まない)。label = 項目が記録する文(上流 messaging の `marketingConsent` = 設定 `promotionConsent.label`、D234)
 
@@ -281,7 +281,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | 部品 | props | 描く物 |
 | --- | --- | --- |
 | `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム・入口の一覧・新規登録へのリンク |
-| `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]` | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `/api/auth/connections/<提供元>/start?use=login` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
+| `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`intent?: "login" \| "signup"`(`/signup`・`/entry` は `signup` = 開始の route に `&intent=signup`、D124) | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `/api/auth/connections/<提供元>/start?use=login` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
 | `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『外のブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
 | `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・withdrawn)。無ければ何も描かない |
 

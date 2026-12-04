@@ -1,6 +1,6 @@
 // src/domains/core/auth/components/LoginEntries/index.tsx
 // ログインの入口の一覧の部品(外部のログインの手段)。入口はサーバーの読み手 listLoginEntries が loader で作り、props で受ける。
-// - 入口 = 開始の route(/api/auth/connections/<提供元>/start?use=login)へ移るリンク(画面を移す方式だけ、D64 (1))
+// - 入口 = 開始の route(/api/auth/connections/<提供元>/start?use=login)へ移るリンク(画面を移す方式だけ、D64 (1))。登録の画面は intent="signup" で &intent=signup を足す(D124)
 // - アプリ内ブラウザで使えない入口がある時は、上に案内と『外のブラウザで開く』(InAppBrowserGuide、D64 (3))。ボタンは押せるまま
 // 入口が無ければ何も描かない
 
@@ -20,6 +20,8 @@ import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntrie
 export type LoginEntriesProps = {
   /** 画面に出す入口(loader が listLoginEntries で作る。並びはそのまま) */
   entries: readonly LoginEntry[];
+  /** 入口の意図(省略 = login。/signup・/entry の登録の画面は signup) */
+  intent?: "login" | "signup";
 };
 
 type EntryLook = { icon: React.ComponentType<{ className?: string }>; iconColor: string };
@@ -51,7 +53,11 @@ function EntryContent({ entry }: { entry: LoginEntry }) {
 
 const BUTTON_CLASS = "group w-full justify-center border-muted-foreground/50";
 
-export function LoginEntries({ entries }: LoginEntriesProps) {
+/** 開始の route に入口の意図を足す(signup = 登録の画面の入口。退会者の身元に戻った時だけ分かれる、D124) */
+const withIntent = (href: string, intent: LoginEntriesProps["intent"]) =>
+  intent === "signup" ? `${href}${href.includes("?") ? "&" : "?"}intent=signup` : href;
+
+export function LoginEntries({ entries, intent }: LoginEntriesProps) {
   if (entries.length === 0) {
     return null;
   }
@@ -69,7 +75,7 @@ export function LoginEntries({ entries }: LoginEntriesProps) {
           // 開始の route はサーバーが提供元へ移す: 画面の遷移でなく普通のリンクで移る(先読みしない)
           <Button key={entry.name} variant="outline" className={BUTTON_CLASS} asChild>
             {/* eslint-disable-next-line raw-elements/no-raw-element -- 開始の route は副作用のある GET(state の cookie を書き提供元へ移す)で、文書の遷移として 1 回だけ走らせる。Navigation/Link(next/link)は prefetch={false} でも hover で先読みし、押すと RSC の取得で移るので合わない */}
-            <a href={entry.href}>
+            <a href={withIntent(entry.href, intent)}>
               <EntryContent entry={entry} />
             </a>
           </Button>
