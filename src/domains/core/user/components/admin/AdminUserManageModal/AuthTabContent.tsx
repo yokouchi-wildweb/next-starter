@@ -38,7 +38,7 @@ function issuerLabel(issuer: string): string {
 }
 
 /** 発行元の並び → 表示(無ければ「なし」) */
-function loginMethodsLabel(issuers: readonly string[] | undefined): string {
+function loginIssuersLabel(issuers: readonly string[] | undefined): string {
   if (!issuers || issuers.length === 0) return "なし";
   return [...new Set(issuers.map(issuerLabel))].join("・");
 }
@@ -258,7 +258,7 @@ export function AuthTabContent({ user, onClose }: Props) {
       <UserInfoHeader
         user={user}
         infoLabel="認証方法"
-        infoValue={isCredentialsLoading ? "…" : loginMethodsLabel(credentials?.loginIssuers)}
+        infoValue={isCredentialsLoading ? "…" : loginIssuersLabel(credentials?.loginIssuers)}
       />
       <Stack gap="lg" className="mt-4">
         <EmailSection user={user} onSuccess={handleSuccess} />

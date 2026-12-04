@@ -28,7 +28,7 @@ GET /api/auth/connections/line/callback?code=xxx&state=yyy
    - **LINE Login チャネル** — OAuth + LIFF アプリ登録用
    - **Messaging API チャネル** — Push通知・Webhook・リッチメニュー用
 3. Console 上で2つのチャネルをリンク設定（`bot_prompt` 機能に必要）
-4. LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/connections/line/callback` を登録(ログイン・通知の用途とも。旧の `/api/auth/line/callback` は無いので外してよい)
+4. LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/connections/line/callback` を登録(ログイン・通知の用途とも。前のログインの道のコールバックURLは使われないので外してよい)
 5. Messaging API チャネルの「Webhook URL」に `https://<your-domain>/api/webhook/line` を登録(auth の汎用の受け口 `/api/webhook/[provider]` の line。`LINE_MESSAGING_CHANNEL_SECRET` と `LINE_PROVIDER_ID` が揃わないと 404)
 
 ### 環境変数

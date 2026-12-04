@@ -63,18 +63,46 @@ const escapeAttr = (value: string) => value.replace(/[&"<>]/g, (c) => ESCAPE[c])
 /** 印を消す(文字だけのプレビュー・タグの中・<head>) */
 export const stripPreviewMarkers = (text: string) => text.replace(new RegExp(`${OPEN}[^${SEP}]*${SEP}|${CLOSE}`, "g"), "");
 
-/** 描いた HTML の印を <span data-field> に置き換える(タグの中・<head> の印は消すだけ) */
+/** 中身を持たない要素(閉じタグが無い) */
+const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const MARKER_IN_TEXT = new RegExp(`${OPEN}([^${SEP}]*)${SEP}|${CLOSE}`, "g");
+
+/**
+ * 描いた HTML の印を <span data-field> に置き換える(タグの中・<head> の印は消すだけ)。
+ * span はいつも入れ子を守る: 描き方が欄を分けて描き(心当たりの段落の最初の行だけ <strong> など)、印が開いた後に開いた要素が
+ * 印の閉じより先に閉じる時は、その閉じタグの前で span を閉じ、後で同じ data-field の span を開き直す(枠は分かれた両方に付く)
+ */
 export function applyPreviewMarkers(html: string): string {
   const headEnd = html.search(/<\/head>/i);
   const head = headEnd >= 0 ? stripPreviewMarkers(html.slice(0, headEnd)) : "";
   const body = headEnd >= 0 ? html.slice(headEnd) : html;
+  // 開いている span(外から順)と、それぞれが開いた後に開いてまだ閉じていない要素の数
+  const open: Array<{ path: string; depth: number }> = [];
+  const openTag = (path: string) => `<span data-field="${escapeAttr(path)}">`;
   const converted = body
     .split(/(<[^>]*>)/)
     .map((token) => {
-      if (token.startsWith("<")) return stripPreviewMarkers(token);
-      return token
-        .replace(new RegExp(`${OPEN}([^${SEP}]*)${SEP}`, "g"), (_, path: string) => `<span data-field="${escapeAttr(path)}">`)
-        .replace(new RegExp(CLOSE, "g"), "</span>");
+      if (!token.startsWith("<")) {
+        return token.replace(MARKER_IN_TEXT, (_, path: string | undefined) => {
+          if (path !== undefined) {
+            open.push({ path, depth: 0 });
+            return openTag(path);
+          }
+          return open.pop() ? "</span>" : "";
+        });
+      }
+      const tag = stripPreviewMarkers(token);
+      const name = /^<\/?\s*([a-zA-Z][\w-]*)/.exec(tag)?.[1]?.toLowerCase();
+      if (!name || tag.startsWith("<!")) return tag;
+      if (!tag.startsWith("</")) {
+        if (!VOID_ELEMENTS.has(name) && !tag.endsWith("/>")) for (const span of open) span.depth += 1;
+        return tag;
+      }
+      // 閉じタグ: その要素の中で開いた span(depth 0、内側の物)を閉じ、タグの後で開き直す
+      const inside = open.filter((span) => span.depth === 0);
+      for (const span of open) if (span.depth > 0) span.depth -= 1;
+      if (inside.length === 0) return tag;
+      return `${"</span>".repeat(inside.length)}${tag}${inside.map((span) => openTag(span.path)).join("")}`;
     })
     .join("");
   return head + converted;
