@@ -269,7 +269,7 @@ const loginInput = (overrides: Record<string, unknown> = {}) => ({
   verified: verified(),
   exchangedAt: 1700000000,
   redirectAfter: "/mypage",
-  intent: "login",
+  intent: "login" as const,
   responseCookies: cookies,
   providers: [provider],
   ...overrides,

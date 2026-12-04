@@ -126,7 +126,7 @@ const NOT_YOU = "お心当たりがない場合: 第三者による不正な操�
 const FOOTER = "このメールは自動送信されています。返信は受け付けておりません。";
 
 test("セキュリティの知らせ 3 本: 心当たりがない場合 = 固定の文 + お問い合わせ先(D129)、ある場合の段落・IP は無い(D130 D131)", tier1Only, async () => {
-  const cases = [
+  const cases: Array<{ definition: typeof loginAdded | typeof passwordChanged | typeof emailChanged; vars: Record<string, string>; info: string }> = [
     { definition: loginAdded, vars: { provider: "LINE", occurredAt: "2026/12/04 9:00:00" }, info: "提供元 LINE 追加時刻 2026/12/04 9:00:00" },
     { definition: passwordChanged, vars: { occurredAt: "2026/12/04 9:00:00" }, info: "変更時刻 2026/12/04 9:00:00" },
     { definition: emailChanged, vars: { occurredAt: "2026/12/04 9:00:00" }, info: "変更時刻 2026/12/04 9:00:00" },
