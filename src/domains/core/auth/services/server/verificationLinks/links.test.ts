@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import { DomainError } from "@/lib/errors";
 
-import { createVerificationLinks, INVALID_LINK_CODE, LinkResendTooSoonError } from "./links";
+import { createVerificationLinks, INVALID_LINK_CODE } from "./links";
 import type { LinkRecord, VerificationLinkStore } from "./store";
 
 type Row = LinkRecord & { createdAt: Date; usedAt: Date | null };
@@ -17,10 +17,6 @@ function setup(options: { failSend?: boolean; emailAllowed?: boolean } = {}) {
   const sent: Array<{ kind: string; email: string; url: string; context: unknown }> = [];
   let tokenSeq = 0;
   const store: VerificationLinkStore = {
-    async newestCreatedAt(kind, email) {
-      const mine = rows.filter((r) => r.kind === kind && r.email === email).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      return mine[0]?.createdAt ?? null;
-    },
     async voidLive(kind, email, now) {
       for (const r of rows) if (r.kind === kind && r.email === email && !r.usedAt && r.expiresAt > now) r.usedAt = now;
     },
@@ -40,7 +36,7 @@ function setup(options: { failSend?: boolean; emailAllowed?: boolean } = {}) {
   };
   const links = createVerificationLinks({
     store,
-    config: () => ({ ttlMinutes: 60, resendGapSeconds: 60, perEmail: { windowSeconds: 3600, limit: 5 } }),
+    config: () => ({ ttlMinutes: 60, perEmail: { windowSeconds: 3600, limit: 5 } }),
     countEmail: async () => options.emailAllowed ?? true,
     send: async (input) => {
       if (options.failSend) throw new Error("smtp down");
@@ -71,15 +67,10 @@ test("送る: 宛先を正規化し、値はハッシュだけを書き、リン
   assert.equal(sent[0]?.email, "taro@example.com");
 });
 
-test("送り直し: 60 秒の内は 429(あと何秒)、過ぎれば送り前のリンクは使えない", async () => {
+test("送り直し: 間を置かずに送れ(送り直しの間は無い、D139)、送り前のリンクは使えない", async () => {
   const { links, advance } = setup();
   await links.issueLink({ kind: "signup", email: "a@example.com", context: signupContext });
-  advance(20);
-  await assert.rejects(
-    () => links.issueLink({ kind: "signup", email: "a@example.com", context: signupContext }),
-    (error: unknown) => error instanceof LinkResendTooSoonError && error.status === 429 && error.retryAfterSeconds === 40,
-  );
-  advance(41);
+  advance(1);
   await links.issueLink({ kind: "signup", email: "a@example.com", context: signupContext });
   await assert.rejects(() => links.consumeLink("tok1", "signup"), (e: unknown) => e instanceof DomainError && e.code === INVALID_LINK_CODE);
   const consumed = await links.consumeLink("tok2", "signup");

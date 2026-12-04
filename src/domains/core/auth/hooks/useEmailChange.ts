@@ -2,7 +2,7 @@
 //
 // マイページのメールの変更・登録の公開 hook(auth.account、D81 D91 (f))。useForm と確かめのリンクの送信(POST /api/me/email/change)を持つ。
 // 今のアドレスはリンクの『続ける』まで変わらない。メールの無い人の『メールを登録』も同じ道。結果 sent(送った宛先)は同じ画面に出す。
-// 誤り(今と同じ・ほかの人が使用中・送り直しが早い・宛先ごとの上限)は rootErrorMessage。既定の部品 EditEmail はこれを呼んで描くだけ
+// 誤り(今と同じ・ほかの人が使用中・宛先ごとの上限)は rootErrorMessage。既定の部品 EditEmail はこれを呼んで描くだけ
 
 "use client";
 
@@ -12,7 +12,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import { authConfig } from "@/domains/core/auth/config";
 import { requestEmailChange } from "@/domains/core/auth/services/client/account";
-import { retryAfterSecondsOf } from "@/domains/core/auth/services/client/passwordReset";
 import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
 import { err } from "@/lib/errors";
 
@@ -23,13 +22,12 @@ export type UseEmailChangeParams = {
   destination?: string | null;
 };
 
-/** 誤りの code ごとの文(設定 authConfig.account.texts、送り直しの秒は {seconds}) */
+/** 誤りの code ごとの文(設定 authConfig.account.texts) */
 const errorMessages = (): Readonly<Record<string, string>> => {
   const { texts } = authConfig.account;
   return {
     email_unchanged: texts.emailUnchanged,
     email_taken: texts.emailTaken,
-    link_resend_too_soon: texts.emailResendTooSoon,
     link_email_limited: texts.emailLimited,
   };
 };
@@ -50,10 +48,7 @@ export function useEmailChange({ destination }: UseEmailChangeParams = {}) {
         setSentTo(trimmed);
       } catch (error) {
         const { code } = signupErrorOf(error);
-        const template = code ? errorMessages()[code] : undefined;
-        const message = template
-          ? template.replace("{seconds}", String(retryAfterSecondsOf(error) ?? 60))
-          : err(error, authConfig.account.texts.emailSendFailed);
+        const message = (code ? errorMessages()[code] : undefined) ?? err(error, authConfig.account.texts.emailSendFailed);
         form.setError("root", { type: "server", message });
       } finally {
         setIsSubmitting(false);

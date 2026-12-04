@@ -67,7 +67,6 @@ export {
   INVALID_LINK_CODE,
   INVALID_LINK_MESSAGE,
   LINK_EMAIL_LIMIT_MESSAGE,
-  LinkResendTooSoonError,
   VERIFICATION_LINK_PATH,
 } from "./links";
 export {

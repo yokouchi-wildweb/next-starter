@@ -93,7 +93,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `registrationTicket` の Cookie の口 | `setTicketCookie` / `ticketTokenOf` / `clearTicketCookie` | Cookie `reg_ticket`: httpOnly・本番 secure・sameSite lax・path /・券の期限まで |
 | `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, unavailable, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。行は一意 `users_email_uq` が数える全部(論理削除の行も)を読み、論理削除の行(管理者の削除)だけが持つアドレスは `unavailable: true`(呼び手が 403 `email_unavailable` で断る、戻す行にしない、D122)。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
 
-- 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しは 60 秒あける(429 `link_resend_too_soon`・`retryAfterSeconds`)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
+- 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しの間は置かない(D139)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
 - `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、管理者が削除した(論理削除の)行だけが持つアドレスは 403 `{ message, code: "email_unavailable", details: { contactPath } }`(D122、送らない)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
 - `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切り、相手を決め直して(本登録済み 409 `already_registered`、リンクは使わない / 退会者を断る 403 `withdrawn_refused`)券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
 - 期限切れの行は expiryRules の項目 `verificationLinksPrune`・`registrationTicketsPrune` が消す
@@ -109,7 +109,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `completePasswordReset` | `({ body: { token, password }, cookies, ip? })` → `{ destination, requiresReactivation }` | 形(パスワードは本登録と同じ決まり)→ リンクを使い切る → `setAccountPassword`(資格を設定・ロックの数を戻す・全セッションを失効 = `sessions_invalidated_at`)→ `bindVerifiedIdentity`(認証時刻 = 今)→ `establishSession`(今の端末へ出し直す)→ `auth.passwordChanged`(D80 D91 (d)) |
 | `accountStatusOf` | `(email)` → `account_not_found \| wrong_password` | パスワードのログインを断られた理由(D82) |
 
-- `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
+- `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found` / 429 `link_email_limited`
 - `POST /api/auth/password/reset` `{ token, password }`(rateLimit `passwordReset`): 200 `{ destination, requiresReactivation }` + セッションの Cookie / 400 `link_invalid`・入力 / 404 `account_not_found` / 403 セッションを出せない状態。リンクは GET では使わない(着地の画面の『続ける』の後に新しいパスワードと送る)
 - `POST /api/auth/password/account-status` `{ email }`(rateLimit `signupEmail`): 200 `{ code, message }`。選んだ実装のパスワードをクライアントで確かめて断られた後に画面が聞く
 - ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す
@@ -144,7 +144,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(退会者・論理削除の行も = `users_email_uq` が数える行の全部、D91 (h) D73)が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
 | `confirmEmailChange` | `({ token })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が資格の操作の 3 段(意図 → 提供元のログインの名前 = パスワードを持つ人だけ → 本体の TX で `users.email` と意図を閉じる、D58 (1) D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
 
-- `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
+- `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_email_limited`
 - `POST /api/auth/links/email-change` `{ token }`(公開・門番なし、rateLimit `signupEmail`): 着地の画面 `/auth/continue?k=email_change` の『続ける』だけが送る。セッションは要らない(リンクが本人を運ぶ)、出し直さない → 200 `{ next, email }` / 400 `link_invalid` / 409 `email_taken`
 #### マイページの画面(`/mypage/account/email`・`/mypage/account/password`・`/auth/continue?k=email_change`)
 
@@ -294,7 +294,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | `useForgotPassword({ destination? })` | `destination?`: 再設定の後に戻すサイト内のパス(loader が `returnTo` を検めて渡す) | `{ form, onSubmit, isSubmitting, result, reset, rootErrorMessage }` |
 | `useResetPassword({ token })` | `token`: リンクの値(無ければ null = 使えないリンク) | `{ form, onSubmit, isSubmitting, linkInvalid, rootErrorMessage }` |
 
-- `useForgotPassword`: form の項目 `email` → `POST /api/auth/password/forgot`。`result` = `{ kind: "sent", email }` \| `{ kind: "notFound", email }`(アカウントが無い、その場で文と新規登録への道、D79)。送り直しが早い(`resendTooSoon`、`{seconds}`)・宛先ごとの上限(`emailLimited`)は `rootErrorMessage`
+- `useForgotPassword`: form の項目 `email` → `POST /api/auth/password/forgot`。`result` = `{ kind: "sent", email }` \| `{ kind: "notFound", email }`(アカウントが無い、その場で文と新規登録への道、D79)。宛先ごとの上限(`emailLimited`)は `rootErrorMessage`
 - `useResetPassword`: form の項目 `password`・`passwordConfirmation`(パスワードの決まりは本登録と同じ)→ `POST /api/auth/password/reset` → `refreshSession` → 行き先へページの読み直し(休会中は `/reactivate`、行き先が無ければ `/`。完了の画面は無い)。`link_invalid`・`account_not_found` は `linkInvalid`
 - 部品: `ForgotPassword`(props `destination?`)・`ResetPassword`(props `token`)。どちらも hook を呼んで描くだけ
 
