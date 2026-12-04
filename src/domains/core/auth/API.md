@@ -35,13 +35,13 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 ### つながりの公開の読み口と退会の後片付け(auth.connectionReads、02-8)
 
-ほかのドメインは写しを作らず、ここから一括で読む(D55 D60)。入口 `@/domains/core/auth/services/server/connectionReads`(読み口だけの軽い入口。`services/server/connections` の索引は流れ → user → messaging へ届くので、ほかのドメインは読まない: messaging の送信チャンネルから読むと import の輪で落ちる)。退会の後片付け `withdrawConnections` は `services/server/connections` の索引。提供元は項目そのもの(`issuer`、`useKey` は `refresh` も)を渡す: ドメインは wiring の読み手を読まないので、自分の使う lib の項目を import する(messaging → lib line、X の利用 → lib x)。
+ほかのドメインは写しを作らず、ここから一括で読む(D55 D60)。入口 `@/domains/core/auth/services/server/connectionReads`(読み口だけの軽い入口。`services/server/connections` の索引は流れ → user → messaging へ届くので、ほかのドメインは読まない: messaging の送信チャンネルから読むと import の輪で落ちる)。退会の後片付け `withdrawConnections` は `services/server/connections` の索引。提供元は項目そのもの(`issuer`、`readKey` は `refresh` も)を渡す: ドメインは wiring の読み手を読まないので、自分の使う lib の項目を import する(messaging → lib line、X の利用 → lib x)。
 
 | 口 | 形 | 中身 |
 | --- | --- | --- |
 | `listNotifyRecipients` | `(userIds, provider)` → `[{ userId, subject, providerState }]` | その提供元の通知の許可(用途 `notify`)が生きている身元。`providerState` = 許可の行の提供元の状態(LINE の友だちの状態など)。利用者は 500 人ずつ引く |
 | `readInfos` | `(userIds, provider)` → `Map<userId, { 項目: 値 }>` | 情報の入れ物(届いた項目だけ、メール・画像は無い)。届いていない利用者は鍵に無い |
-| `useKey` | `({ userId, provider, use })` → `{ accessToken, refreshToken, expiresAt, save(newKey) } \| null` | 用途の `keyStorage` の枠の鍵を復号して返す。許可・鍵が無い・使えない印 = null。期限の 60 秒前から、項目に `refresh` があれば行を押さえた取引で読み直して取り直し、暗号にして書き戻す(ほかが先に取り直していればそれを使う)。`save` = 呼び手が取り直した鍵を書き戻す(外された鍵は false) |
+| `readKey` | `({ userId, provider, use })` → `{ accessToken, refreshToken, expiresAt, save(newKey) } \| null` | 用途の `keyStorage` の枠の鍵を復号して返す。許可・鍵が無い・使えない印 = null。期限の 60 秒前から、項目に `refresh` があれば行を押さえた取引で読み直して取り直し、暗号にして書き戻す(ほかが先に取り直していればそれを使う)。`save` = 呼び手が取り直した鍵を書き戻す(外された鍵は false) |
 | `withdrawConnections` | `(userId, tx, enqueue)` → 外した数 | 退会の後片付け(D63 (7)、受け口 userLifecycle の auth の項目 `connections` が節目 cleanup の取引で呼ぶ): login 以外の許可を外し(用途の項目の removed は理由 `withdrawn`、提供元の名前の代わりに発行元)、使えなくした鍵を送り箱 `auth.revokeProviderKey` で取り消し、空の身元を消す。login の許可は戻りのために残す。項目の `lostOnRejoin` = ログイン以外の外部のつながり |
 
 ### 身元の公開の口(createWithIdentity・findByIdentity・listByIssuer)
@@ -217,7 +217,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
 |------|------|------|------|
-| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | パスワードの決まり(`@/lib/passwordHash/rule` の `passwordRuleSchema`: 8〜128 文字・先頭と末尾に空白なし、値は削らずに保存)に合わなければ 400(その文)・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
+| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | パスワードの決まり(`@/lib/passwordHash` の `passwordRuleSchema`: 8〜128 文字・先頭と末尾に空白なし、値は削らずに保存)に合わなければ 400(その文)・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
 | `POST /api/admin/user/[userId]/password` | route(管理者のみ) | body `{ password }` → `{ ok: true }` | 上と同じ |
 
 - 保存先は身元の表で振り分ける: 自前の身元 = 自前の資格(口 auth の local の操作がハッシュにし、資格の行に書く)+ 資格の行のロックアウトの数のリセットを 1 つの TX で | メールとパスワードのアカウント = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)| ほか 400。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効

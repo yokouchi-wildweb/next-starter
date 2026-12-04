@@ -4,7 +4,7 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import type { User } from "@/domains/core/user/entities";
 import { createAdmin } from "@/domains/core/user/services/server/creation/console";
 import { checkAdminUserExists } from "@/domains/core/user/services/server/finders/checkAdminUserExists";
-import { allowFrozenWrites, db, isDatabaseConfigured } from "@/lib/drizzle";
+import { allowFrozenWrites, db, isDatabaseConfigured, type TransactionClient } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
 
 import { settingConfig } from "../../config";
@@ -105,7 +105,7 @@ async function restoreMaintenance(previous: MaintenanceValue): Promise<void> {
  * 人が解く 1 つの命令(pnpm task setting:maintenance-unlock)が厳しい段を normal に下ろす(./maintenanceUnlock.ts、"manual-unlock")。
  * 切り替えの命令が段を戻せずに落ちた時だけ使う
  */
-const { unlockStrictMaintenance } = createMaintenanceUnlock({
+const { unlockStrictMaintenance } = createMaintenanceUnlock<TransactionClient>({
   readMaintenance: async () => (await readSettingKeys(["maintenance"])).maintenance,
   isCodeValue: () => isCodeKey("maintenance"),
   transaction: (fn) => db.transaction(fn),

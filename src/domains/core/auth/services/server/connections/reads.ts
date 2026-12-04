@@ -1,11 +1,11 @@
 // src/domains/core/auth/services/server/connections/reads.ts
 //
 // つながりの公開の読み口(auth.connectionReads、D55 D54 (4) D60)。使うドメインは写しを作らず、ここから一括で読む。
-// 提供元は項目そのもの(issuer、useKey は refresh も)で渡す: ドメインは wiring の読み手を読まないので、自分の lib の項目を import して渡す
+// 提供元は項目そのもの(issuer、readKey は refresh も)で渡す: ドメインは wiring の読み手を読まないので、自分の lib の項目を import して渡す
 // (messaging → lib line の provider、X の利用 → lib x の provider、Architect J83 Q3)。依存は createConnectionReads に渡す(単体テストは偽物、本物は下)。
 // - listNotifyRecipients: 利用者の束のうち、その提供元の通知の許可(用途 notify)が生きている身元の subject と提供元の状態(LINE の友だちの状態など)
 // - readInfos: 利用者の束 × 提供元の情報の入れ物(届いた項目だけ、D60)
-// - useKey: 利用者 × 提供元 × 用途の鍵(用途の keyStorage の枠)。許可・鍵が無い・使えない印 = null。期限切れ(60 秒の余裕)で項目が refresh を持てば、
+// - readKey: 利用者 × 提供元 × 用途の鍵(用途の keyStorage の枠)。許可・鍵が無い・使えない印 = null。期限切れ(60 秒の余裕)で項目が refresh を持てば、
 //   行を押さえた取引で読み直して(ほかが取り直していればそれを使う)取り直し、暗号にして書き戻す。save = 呼び手が取り直した鍵を書き戻す
 
 import { gate } from "@/featureGate";
@@ -45,7 +45,7 @@ export type ConnectionReadsDeps = {
   hasGrant: (identityId: string, use: string) => Promise<boolean>;
   findUsableKey: typeof findUsableKey;
   updateKeyTokens: typeof updateKeyTokens;
-  useItemOf: (use: string) => ConnectionUseItem | null;
+  findUseItem: (use: string) => ConnectionUseItem | null;
   transaction: <T>(fn: (tx: DbTransaction) => Promise<T>) => Promise<T>;
   now?: () => Date;
 };
@@ -95,12 +95,12 @@ export function createConnectionReads(deps: ConnectionReadsDeps) {
   }
 
   /** 用途の鍵(期限切れは項目の refresh で取り直して書き戻す) */
-  async function useKey(input: {
+  async function readKey(input: {
     userId: string;
     provider: Pick<ConnectionProvider, "issuer" | "refresh">;
     use: string;
   }): Promise<UsableKey | null> {
-    const item = deps.useItemOf(input.use);
+    const item = deps.findUseItem(input.use);
     const slot = item && item.keyStorage !== "none" ? item.keyStorage[0] : undefined;
     if (!slot) return null;
     const identity = await deps.findIdentityOfUser(input.userId, input.provider.issuer);
@@ -122,17 +122,17 @@ export function createConnectionReads(deps: ConnectionReadsDeps) {
     });
   }
 
-  return { listNotifyRecipients, readInfos, useKey };
+  return { listNotifyRecipients, readInfos, readKey };
 }
 
 /** 本物の束 */
-export const { listNotifyRecipients, readInfos, useKey } = createConnectionReads({
+export const { listNotifyRecipients, readInfos, readKey } = createConnectionReads({
   listGrantHolders,
   listInfosOfUsers,
   findIdentityOfUser: (userId, issuer) => findIdentityOfUser(userId, issuer),
   hasGrant: async (identityId, use) => (await findGrant(identityId, use)) !== null,
   findUsableKey,
   updateKeyTokens,
-  useItemOf: (use) => gate.plugs(connectionUses).find((entry) => entry.plug.name === use)?.plug ?? null,
+  findUseItem: (use) => gate.plugs(connectionUses).find((entry) => entry.plug.name === use)?.plug ?? null,
   transaction: (fn) => db.transaction((tx) => fn(tx as DbTransaction)),
 });

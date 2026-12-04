@@ -26,7 +26,7 @@ import { linkAccountIdentity, linkLoginIdentity } from "./linkLoginIdentity";
 
 /** 取引の外で用意したメールの登録のアカウント */
 export type PreparedSignupAccount =
-  | { kind: "created"; intentId: string; accountId: string }
+  | { kind: "created"; intentId: string | null; accountId: string }
   | { kind: "held"; intent: CredentialIntent; account: IdentityKey };
 
 export type CreateWithIdentityInput = {

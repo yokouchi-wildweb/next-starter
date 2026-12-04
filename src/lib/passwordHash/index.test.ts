@@ -1,9 +1,9 @@
-// パスワードの決まり(lib passwordHash の ./rule): 長さ・先頭と末尾の空白を断り、間の空白はそのまま
-// 実行: pnpm test src/lib/passwordHash/rule.test.ts
+// パスワードの決まり(lib passwordHash の入口 "."): 長さ・先頭と末尾の空白を断り、間の空白はそのまま
+// 実行: pnpm test src/lib/passwordHash/index.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { PASSWORD_SURROUNDING_SPACE_MESSAGE, passwordRuleSchema } from "./rule";
+import { PASSWORD_SURROUNDING_SPACE_MESSAGE, passwordRuleSchema } from "./index";
 
 test("先頭と末尾の空白(半角・全角・改行)は断る", () => {
   for (const value of [" password123", "password123 ", "　password123", "password123\n"]) {

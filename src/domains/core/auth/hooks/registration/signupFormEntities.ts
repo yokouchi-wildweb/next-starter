@@ -8,7 +8,7 @@ import { authConfig } from "@/domains/auth/config";
 import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
 import { RegistrationSchema } from "@/domains/core/auth/entities";
 import { createProfileDataValidator } from "@/domains/core/userProfile/utils";
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 
 import { REGISTRATION_PROFILES } from "./registrationProfiles";
 

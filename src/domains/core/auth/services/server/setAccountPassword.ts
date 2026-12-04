@@ -14,7 +14,7 @@ import { createLocalAuthOperations } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
-import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHash";
 
 import { rethrowIfNotConfigured } from "./authPort";
 import { clearPasswordLockStateOfUser } from "./connections/store";

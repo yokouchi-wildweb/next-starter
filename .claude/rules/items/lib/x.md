@@ -8,7 +8,7 @@ use: always
 change: none → /order <direct parent>
 rules:
 using:
-- x_user_client: acting as a connected user (use api) goes through userXProfileService.getValidClient (auth useKey refreshes and writes back) | keys are stored only by auth's connection flow, encrypted | linking = /api/auth/connections/x/start?use=api, removing = DELETE /api/me/connections/x/api
+- x_user_client: acting as a connected user (use api) goes through userXProfileService.getValidClient (auth readKey refreshes and writes back) | keys are stored only by auth's connection flow, encrypted | linking = /api/auth/connections/x/start?use=api, removing = DELETE /api/me/connections/x/api
 - x_no_profile_image: the X profile image is never fetched or stored (no login provider's image is kept)
 - x_media_oauth1: media upload needs an OAuth 1.0a client | an OAuth 2.0 client cannot upload
 - x_webhook_verified: a webhook POST is read through parseXWebhookRequest (signature checked) | GET answers the CRC with handleCrcChallenge

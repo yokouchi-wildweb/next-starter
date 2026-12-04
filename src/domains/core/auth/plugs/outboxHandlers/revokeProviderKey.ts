@@ -12,7 +12,7 @@ import { z } from "zod";
 import { deleteRevokedKey, findKey } from "@/domains/core/auth/services/server/connections/store";
 import { requireOutboxDep } from "@/domains/core/outbox/services/server";
 import type { OutboxHandler } from "@/domains/core/outbox/points";
-import type { ConnectionProviderRegistry } from "@/lib/authBackend/server";
+import type { ConnectionProviderRegistry } from "@/lib/authBackend/points";
 import { decrypt } from "@/lib/crypto";
 import { db } from "@/lib/drizzle";
 

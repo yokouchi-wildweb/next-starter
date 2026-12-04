@@ -40,7 +40,7 @@ async function ensureDevAdmin(): Promise<Record<string, unknown>> {
     const existing = (await findLocalUserByEmail(DEV_ADMIN_EMAIL))?.user ?? null;
     if (!existing) {
       const created = await userService.createAdmin({ name: DEV_ADMIN_NAME, email: DEV_ADMIN_EMAIL, password, role: "admin" });
-      return Date.now() - new Date(created.createdAt).getTime() > RESTORED_AGE_MS ? "restored" : "created";
+      return created.createdAt && Date.now() - new Date(created.createdAt).getTime() > RESTORED_AGE_MS ? "restored" : "created";
     }
     const notes: string[] = [];
     const credential = (await localCredentialOf(existing.id))?.credential ?? null;

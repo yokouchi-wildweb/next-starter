@@ -51,7 +51,7 @@ before(async () => {
       state.calls.push(`update:${keyId}:${key.accessToken}:${key.refreshToken}`);
       return true;
     }) as never,
-    useItemOf: (use) => (use === "api" ? ({ name: "api", keyStorage: ["oauth2"] } as never) : use === "notify" ? ({ name: "notify", keyStorage: "none" } as never) : null),
+    findUseItem: (use) => (use === "api" ? ({ name: "api", keyStorage: ["oauth2"] } as never) : use === "notify" ? ({ name: "notify", keyStorage: "none" } as never) : null),
     transaction: async (fn) => fn({} as never),
     now: () => NOW,
   });
@@ -71,13 +71,13 @@ test("情報の入れ物: 利用者 → 項目 → 値", async () => {
 });
 
 test("鍵: 期限内はそのまま、許可・身元・鍵の枠が無ければ null", async () => {
-  const key = await reads.useKey({ userId: "u1", provider, use: "api" });
+  const key = await reads.readKey({ userId: "u1", provider, use: "api" });
   assert.equal(key?.accessToken, "at");
   assert.deepEqual(state.calls, []);
-  assert.equal(await reads.useKey({ userId: "u2", provider, use: "api" }), null);
-  assert.equal(await reads.useKey({ userId: "u1", provider, use: "notify" }), null);
+  assert.equal(await reads.readKey({ userId: "u2", provider, use: "api" }), null);
+  assert.equal(await reads.readKey({ userId: "u1", provider, use: "notify" }), null);
   state.grant = false;
-  assert.equal(await reads.useKey({ userId: "u1", provider, use: "api" }), null);
+  assert.equal(await reads.readKey({ userId: "u1", provider, use: "api" }), null);
 });
 
 test("鍵: 期限切れは押さえて読み直し、項目の refresh で取り直して書き戻す", async () => {
@@ -86,7 +86,7 @@ test("鍵: 期限切れは押さえて読み直し、項目の refresh で取り
     ...provider,
     refresh: async (key: Key) => ({ ...key, accessToken: "at2", refreshToken: "rt2", expiresAt: new Date(NOW.getTime() + 7200_000) }),
   };
-  const key = await reads.useKey({ userId: "u1", provider: refreshing, use: "api" });
+  const key = await reads.readKey({ userId: "u1", provider: refreshing, use: "api" });
   assert.equal(key?.accessToken, "at2");
   assert.deepEqual(state.calls, ["lock", "update:key-1:at2:rt2"]);
 });
@@ -95,9 +95,9 @@ test("鍵: 押さえた時にほかが取り直し済みならそれを使う・
   state.key = { ...state.key!, expiresAt: new Date(NOW.getTime() - 1000) };
   state.lockedKey = { slot: "oauth2", accessToken: "at-other", refreshToken: "rt-other", expiresAt: new Date(NOW.getTime() + 7200_000) };
   const refreshing = { ...provider, refresh: async () => assert.fail("取り直し済みなら呼ばない") };
-  assert.equal((await reads.useKey({ userId: "u1", provider: refreshing, use: "api" }))?.accessToken, "at-other");
+  assert.equal((await reads.readKey({ userId: "u1", provider: refreshing, use: "api" }))?.accessToken, "at-other");
   state.calls = [];
-  const plain = await reads.useKey({ userId: "u1", provider, use: "api" });
+  const plain = await reads.readKey({ userId: "u1", provider, use: "api" });
   assert.equal(plain?.accessToken, "at");
   assert.equal(await plain?.save({ accessToken: "at3", expiresAt: null }), true);
   assert.deepEqual(state.calls, ["update:key-1:at3:rt"]);

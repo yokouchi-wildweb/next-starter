@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 
 import { UserNameFormSchema } from "@/domains/core/user/entities/userName";
 import {

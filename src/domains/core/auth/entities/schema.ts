@@ -1,7 +1,7 @@
 // src/domains/auth/entities/schema.ts
 
 import { UserNameSchema } from "@/domains/core/user/entities/userName";
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 import { z } from "zod";
 
 const IdTokenSchema = z

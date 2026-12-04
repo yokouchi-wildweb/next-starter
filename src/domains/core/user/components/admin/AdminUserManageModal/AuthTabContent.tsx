@@ -20,7 +20,7 @@ import { useSetAccountPassword } from "@/domains/core/auth/hooks/useSetAccountPa
 import { useAdminCredentialSummary } from "@/domains/core/auth/hooks/useAdminCredentialSummary";
 import { formatForDisplay, formatToE164 } from "@/domains/core/user/utils/phoneNumber";
 import { UserInfoHeader } from "./UserInfoHeader";
-import { passwordRuleSchema } from "@/lib/passwordHash/rule";
+import { passwordRuleSchema } from "@/lib/passwordHash";
 
 // --- 認証方法ラベル ---
 // ログインに使える身元の発行元(資格の要約の loginIssuers、auth の身元の表)を名前にする

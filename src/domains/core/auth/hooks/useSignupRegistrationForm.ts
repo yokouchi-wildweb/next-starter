@@ -92,10 +92,13 @@ export function useSignupRegistrationForm({ consentSlots }: UseSignupRegistratio
     form.reset(signupFormDefaults(view.initialName, slotNames));
   }, [view, form, slotNames]);
 
-  const [outcome, setOutcome] = useState<SignupRegistrationOutcome | null>(null);
-  useEffect(() => {
-    if (viewError) setOutcome(outcomeOf(viewError) ?? { kind: "ticketInvalid", message: err(viewError, REGISTRATION_FAILED_MESSAGE) });
-  }, [viewError]);
+  // 券を読めなかった時の outcome は viewError から作る(effect で state に写さない)。送信の outcome があればそれを見せる
+  const viewOutcome = useMemo<SignupRegistrationOutcome | null>(
+    () => (viewError ? (outcomeOf(viewError) ?? { kind: "ticketInvalid", message: err(viewError, REGISTRATION_FAILED_MESSAGE) }) : null),
+    [viewError],
+  );
+  const [submitOutcome, setOutcome] = useState<SignupRegistrationOutcome | null>(null);
+  const outcome = submitOutcome ?? viewOutcome;
 
   // 招待コード欄(適用の検証・招待リンクのプリフィル)
   const { state: inviteCodeState, assertInviteCodeSubmittable } = useInviteCodeValidation({ form });

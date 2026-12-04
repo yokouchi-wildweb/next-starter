@@ -137,7 +137,7 @@ mock.module("@/domains/core/user/services/server/userService", {
 
 const granted: string[] = [];
 const removed: string[] = [];
-const useItem = (name: string, extra: Record<string, unknown> = {}) => ({
+const makeUseItem = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
   infoAsked: ["name"],
   keyStorage: "none" as const,
@@ -150,9 +150,9 @@ const useItem = (name: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 const USES = {
-  login: useItem("login"),
-  notify: useItem("notify", { perPersonLimit: 1 }),
-  api: useItem("api", { keyStorage: ["oauth2"], infoAsked: ["name", "preferred_username"] }),
+  login: makeUseItem("login"),
+  notify: makeUseItem("notify", { perPersonLimit: 1 }),
+  api: makeUseItem("api", { keyStorage: ["oauth2"], infoAsked: ["name", "preferred_username"] }),
 };
 mock.module("@/featureGate", { namedExports: { gate: { plugs: (list: unknown[]) => list } } });
 mock.module("../../../extensions/connectionUses", {
@@ -410,7 +410,7 @@ test("退会: 使えなくした鍵は送り箱で取り消す(身元は取り�
   db.grants = [{ identity_id: "idn-2", use: "api" }];
   db.keyIdsToMark = ["key-9"];
   const enqueued: string[] = [];
-  await withdraw.withdrawConnections("u1", {} as never, async (input) => void enqueued.push(`${input.kind}:${(input.payload as { keyId: string }).keyId}`));
+  await withdraw.withdrawConnections("u1", {} as never, async (input) => void enqueued.push(`${input.kind}:${String(input.payload.keyId)}`));
   assert.deepEqual(enqueued, ["auth.revokeProviderKey:key-9"]);
 });
 
