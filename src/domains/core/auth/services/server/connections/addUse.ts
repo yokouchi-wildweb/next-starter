@@ -2,7 +2,7 @@
 //
 // ログイン中の利用者に、提供元 × 用途の許可を 1 つ足す(流れの mode add、auth.connectionFlows、D49 D54 (5) D112)。戻り(./flow/complete.ts)が呼ぶ。
 // 足す用途ごとに提供元の認証を 1 回通る(その認証がつなぐ操作そのもの。本人確認のやり直しの仕組みは無い、D112)。
-// 1 つの取引(送り箱の withOutbox)で:
+// 1 つの取引(送り箱の withOutbox、閉じていればふつうの取引: ../outboxScope.ts)で:
 //   - 戻った身元 (issuer, subject) は、始めた利用者の身元か、まだ誰の物でもない身元だけ(別の利用者の物 = held_by_other)
 //   - 1 人の上限(用途の perPersonLimit): この身元がまだその用途を持たず、利用者がその用途の許可を上限まで持っていれば limit_reached
 //   - 身元の行(無ければ作る)・用途の許可(範囲 = 提供元が許した範囲、最後の認証の時刻)・鍵(用途の keyStorage の枠だけ、暗号にして)・
@@ -12,11 +12,11 @@
 
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { messagingService } from "@/domains/core/messaging/services/server";
-import { withOutbox } from "@/domains/core/outbox/services/server";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { ConnectionIdentity, ConnectionProvider } from "@/lib/authBackend/points";
 
 import { message as loginAddedMessage } from "../../../plugs/messages/loginAdded";
+import { runWithOutbox } from "../outboxScope";
 import { securityNoticeContact } from "../securityNoticeContact";
 import type { ConnectionPair } from "./catalog";
 import { assertSwitchDone } from "../identity/switchGate";
@@ -56,7 +56,7 @@ export async function addConnectionUse(input: AddConnectionUseInput): Promise<Ad
   const key = { issuer: verified.issuer, subject: verified.subject };
   const useItem = pair.useItem;
 
-  const result = await withOutbox(async ({ tx }) => {
+  const result = await runWithOutbox(async ({ tx }) => {
     const existing = await findIdentity(key, tx);
     if (existing && existing.user_id !== userId) {
       throw new ConnectionFlowError("held_by_other", `${provider.name} の外部アカウントは別の利用者につながっている`);

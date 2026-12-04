@@ -13,7 +13,6 @@ import { randomUUID } from "node:crypto";
 
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import type { SessionInvalidationReason } from "@/domains/core/auth/services/server/sessionInvalidation";
-import { enqueueOutbox, kickOutbox } from "@/domains/core/outbox/services/server";
 // user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
 import { queueAfterCommit } from "@/domains/core/user/services/server/lifecycle/transaction";
 import { invalidateSessionBoundary } from "@/domains/core/user/services/server/sessionBoundary";
@@ -22,6 +21,7 @@ import type { DbTransaction } from "@/lib/crud/server";
 
 import { clearPasswordLockStateOfUser } from "../../services/server/connections/store";
 import { providerAccountForCall, type ProviderAccountCall } from "../../services/server/identity/sharedAccount";
+import { enqueueInTx, kickQueued } from "../../services/server/outboxScope";
 import type { DisableAccountPayload } from "../outboxHandlers/disableAccount";
 import type { RevokeSessionsPayload } from "../outboxHandlers/revokeSessions";
 
@@ -42,8 +42,8 @@ async function enqueueAndKick(
   input: { kind: "auth.revokeSessions"; payload: RevokeSessionsPayload } | { kind: "auth.disableAccount"; payload: DisableAccountPayload },
   userId: string,
 ): Promise<void> {
-  const { id, duplicate } = await enqueueOutbox(tx, { ...input, idempotencyKey: `${userId}:${randomUUID()}` });
-  if (!duplicate) queueAfterCommit({ label: `auth/sessionInvalidation ${input.kind} kick`, run: async () => kickOutbox([id]) });
+  const { id, duplicate } = await enqueueInTx(tx, { ...input, idempotencyKey: `${userId}:${randomUUID()}` });
+  if (!duplicate) queueAfterCommit({ label: `auth/sessionInvalidation ${input.kind} kick`, run: async () => kickQueued([id]) });
 }
 
 export const item: UserLifecycleItem = {

@@ -2,7 +2,7 @@
 //
 // 利用者の身元から用途の許可を 1 つ外す(auth.connectionFlows、D54 (5) D60 D112)。外すのはログイン中のセッションだけで足りる(本人確認のやり直しは無い)。
 // ルート DELETE /api/me/connections/[provider]/[use](../account/connections.ts の removeMyConnectionUse が呼ぶ)。呼び手は提供元の読み手を渡す(ドメインは wiring を読まない)。
-// 1 つの取引(送り箱の withOutbox)で(取引の中の本体 removeGrantInTx は退会の節目 ./withdraw.ts と共有):
+// 1 つの取引(送り箱の withOutbox、閉じていれば積むと止める: ../outboxScope.ts)で(取引の中の本体 removeGrantInTx は退会の節目 ./withdraw.ts と共有):
 //   - 自分の身元の許可だけ(無い・他人の物は 404)
 //   - 最後のログインの方法は外させない: login を外す時、ほかに login の許可を持つ身元が無ければ 409(自前のパスワードの身元も login の許可を持つ)
 //   - 許可の行を消し、用途の項目の removed(理由つき。外への副作用は enqueueOutbox だけ)・監査 auth.connection.removed
@@ -14,12 +14,13 @@ import { randomUUID } from "node:crypto";
 
 import { gate } from "@/featureGate";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
-import { type OutboxEnqueueInput, withOutbox } from "@/domains/core/outbox/services/server";
+import type { OutboxEnqueueInput } from "@/domains/core/outbox/services/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import type { ConnectionProviderRegistry } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 
 import { authConfig } from "../../../config";
+import { runWithOutbox } from "../outboxScope";
 import { connectionUses } from "../../../extensions/connectionUses";
 import type { ConnectionUseItem, ConnectionUseRemovedReason } from "../../../types";
 import type { RevokeProviderKeyPayload } from "../../../plugs/outboxHandlers/revokeProviderKey";
@@ -61,7 +62,7 @@ function infoOf(providerName: string | null, use: string, item: ConnectionUseIte
 /** 用途の許可を外す */
 export async function removeConnectionUse(input: RemoveConnectionUseInput): Promise<void> {
   const { userId, identityId, use, reason } = input;
-  await withOutbox(async ({ tx, enqueue }) => {
+  await runWithOutbox(async ({ tx, enqueue }) => {
     const identity = await findIdentityById(identityId, tx);
     if (!identity || identity.user_id !== userId || !(await findGrant(identityId, use, tx))) {
       throw new DomainError("この接続は見つかりません", { status: 404 });
