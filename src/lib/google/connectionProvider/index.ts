@@ -4,7 +4,6 @@
 export {
   createGoogleConnectionProvider,
   GOOGLE_CONNECTION_ENDPOINTS,
-  GOOGLE_DEFAULT_DISPLAY_NAME,
   GOOGLE_ISSUER,
   type CreateGoogleConnectionProviderOptions,
   type GoogleConnectionClient,

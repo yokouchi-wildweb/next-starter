@@ -146,7 +146,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 
 - 項目 `ConnectionProviderItem`(`<lib>/plugs/connectionProviders/<名前>.ts` の `export const provider`、型は `./points`)
   - `issuer`: 身元の発行者の字面(ID トークンの iss、証しが oauth2 の提供元は項目が宣言する変わらない字面、D4)。項目どうしで重ならない
-  - `label`・`defaultDisplayName`(任意、この提供元で新しく作った利用者の表示名の既定。ドメイン認証の設定の値が先に効く)
+  - `label`: 画面のボタンなどに出す名前
   - `isConfigured?()`: 鍵・秘密の値が揃っているか。false の項目は読み手の `list` / `find` / `findByIssuer` に出ない(開始・戻りは 404、画面にボタンが出ない)。省略 = いつも true
   - `proof`: 身元の証し方 `{ kind: "oidc" }`(ID トークンの検証、`@/lib/oidcVerify`)| `{ kind: "oauth2" }`(サーバーでコードの交換 + PKCE + state + 利用者の API で subject)| `null`(証しが無い)
   - `uses`: 出せる用途の名前(`login`・`notify`・`api` …)。証しが null の項目は `login` を並べられない(結び目が作る時に投げる = 起動・テストで止まる)

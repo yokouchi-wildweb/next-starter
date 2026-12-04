@@ -18,9 +18,6 @@ export const GOOGLE_ISSUER = "https://accounts.google.com";
 /** Google の ID トークンが名乗る iss の 2 つの書き方 */
 const GOOGLE_TOKEN_ISSUERS = [GOOGLE_ISSUER, "accounts.google.com"] as const;
 
-/** 提供元が表示名を返さない時の既定の名前 */
-export const GOOGLE_DEFAULT_DISPLAY_NAME = "Googleユーザー";
-
 /** Google の窓口(テストは手元のサーバーに向ける) */
 export type GoogleConnectionEndpoints = {
   authorize: string;
@@ -99,7 +96,6 @@ export function createGoogleConnectionProvider(options: CreateGoogleConnectionPr
   return {
     issuer: GOOGLE_ISSUER,
     label: "Google",
-    defaultDisplayName: GOOGLE_DEFAULT_DISPLAY_NAME,
     isConfigured: () => clientValues(client) !== null,
     proof: { kind: "oidc" },
     uses: ["login"],

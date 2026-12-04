@@ -101,8 +101,6 @@ export type ConnectionProviderItem = {
   issuer: string;
   /** 画面のボタンなどに出す名前 */
   label: string;
-  /** この提供元で新しく作った利用者の表示名の既定(省略 = 呼び手の既定。呼び手の設定の値が先に効く) */
-  defaultDisplayName?: string;
   /** 鍵・秘密の値が揃っているか。false の項目は読み手の list / find に出ない。省略 = いつも true */
   isConfigured?: () => boolean;
   /** 身元の証し方。null = 証しが無い(用途 login を並べられない) */

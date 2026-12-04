@@ -10,7 +10,6 @@ export { lineIssuer } from "./issuer";
 export {
   createLineConnectionProvider,
   LINE_FRIEND_RECEIVED_KEY,
-  LINE_LOGIN_DEFAULT_DISPLAY_NAME,
   LINE_LOGIN_ENDPOINTS,
   LINE_TOKEN_ISSUER,
   lineIssuerOf,

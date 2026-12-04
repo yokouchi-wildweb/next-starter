@@ -119,7 +119,6 @@ test("認可の URL: client_id・redirect_uri・state・nonce・scope・PKCE の
   const method = methodOf();
   assert.equal(method.issuer, "https://access.line.me#provider=1650000000");
   assert.equal(method.label, "LINE");
-  assert.equal(method.defaultDisplayName, "LINEユーザー");
   const url = new URL(await method.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1"));
   assert.equal(`${url.origin}${url.pathname}`, endpoints.authorize);
   assert.deepEqual(Object.fromEntries(url.searchParams), {

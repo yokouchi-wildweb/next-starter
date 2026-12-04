@@ -17,9 +17,9 @@
 - 宣言: 証し `oidc`・用途 `login` だけ(範囲 `openid email profile`)・鍵の枠なし・取り消しなし・アプリ内ブラウザでは使えない(`inAppBrowserUsable` false: Google は埋め込みのブラウザでのログインを断る、D64 (2))
 - 開始: 認可の URL(`https://accounts.google.com/o/oauth2/v2/auth`)に `client_id`・`redirect_uri`・範囲・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)
 - 確かめる: 認可コードを `code_verifier` と秘密つきでトークンに交換し(`https://oauth2.googleapis.com/token`)、ID トークンを Google の公開鍵(`https://www.googleapis.com/oauth2/v3/certs`)で検証する(`@/lib/oidcVerify`: iss は `https://accounts.google.com` か `accounts.google.com`・aud = クライアント ID・nonce・exp)
-- 身元: `issuer` = `GOOGLE_ISSUER`(`https://accounts.google.com`。トークンの iss の書き方に依らずそろえる。02-4 の埋め戻しが Firebase の providerData の rawId で作る Google の身元と同じ字面)・`subject` = `sub`・`email`・`emailVerified` = `email_verified`・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`・`received` = `{ name }`(画像は取らない)・`keys` = `[]`。既定の表示名 `Googleユーザー`
+- 身元: `issuer` = `GOOGLE_ISSUER`(`https://accounts.google.com`。トークンの iss の書き方に依らずそろえる。02-4 の埋め戻しが Firebase の providerData の rawId で作る Google の身元と同じ字面)・`subject` = `sub`・`email`・`emailVerified` = `email_verified`・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`・`received` = `{ name }`(画像は取らない)・`keys` = `[]`
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
-- 作り手 `createGoogleConnectionProvider({ client, endpoints? })`(入口 `.`、窓口を差し替えてテストする)・定数 `GOOGLE_ISSUER`・`GOOGLE_CONNECTION_ENDPOINTS`・`GOOGLE_DEFAULT_DISPLAY_NAME`、設定の型 `GoogleConfig` / `GoogleOverride`
+- 作り手 `createGoogleConnectionProvider({ client, endpoints? })`(入口 `.`、窓口を差し替えてテストする)・定数 `GOOGLE_ISSUER`・`GOOGLE_CONNECTION_ENDPOINTS`、設定の型 `GoogleConfig` / `GoogleOverride`
 
 ## Verification
 

@@ -247,7 +247,7 @@ beforeEach(() => {
   config.withdrawn = "rejoin";
 });
 
-const provider = { name: "idp", issuer: "https://idp.example", label: "IdP", defaultDisplayName: "IdPユーザー" } as unknown as ConnectionProvider;
+const provider = { name: "idp", issuer: "https://idp.example", label: "IdP" } as unknown as ConnectionProvider;
 const verified = (overrides: Record<string, unknown> = {}) =>
   ({
     issuer: "https://idp.example",
