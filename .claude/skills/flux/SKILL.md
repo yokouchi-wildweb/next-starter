@@ -1,6 +1,6 @@
 ---
 name: flux
-description: On the downstream (fork) side, take in upstream changes and follow up DOWNSTREAM NOTICEs - fetch → split unapplied notices into segments per checkpoint → overview of all segments + a detailed plan of only the next one (incl. the upstream change sweep and the fork's follow-up) → approval → that segment's merge, code fixes, DB, backfill, verification, ledger, commit, push → present the next segment's plan and stop | Approval per segment; n = n segments at a time, all = without stopping, to POSITION = end the sortie there, light = continue light segments without approval; a segment with a fix (fixes:) ahead stops and says so (a fix upstream marked pick: clean is cherry-picked right after its segment); tells this fork's follow-up state exactly whenever run; the pair of upstream's /sluice
+description: On the downstream (fork) side, take in upstream changes and follow up DOWNSTREAM NOTICEs - fetch → split unapplied notices into segments per checkpoint → overview of all segments + a detailed plan of only the next one (incl. the upstream change sweep and the fork's follow-up) → approval → that segment's merge, code fixes, DB, backfill, verification, ledger, commit, push → present the next plan and stop | Default = one batch up to the next HUMAN GO segment (one approval, one pre-push check); next = one segment; n = n segments at a time, all = without stopping, to POSITION = end the sortie there, light = continue light segments without approval; a segment with a fix (fixes:) ahead stops and says so (a fix upstream marked pick: clean is cherry-picked right after its segment); tells this fork's follow-up state exactly whenever run; the pair of upstream's /sluice
 argument-hint: "[steps:<呼び手の手順書>] [status | status --chain | [<n> | all] [to <checkpoint|commit>] [light] | notice id (省略で 1 区間ずつ止まりながら merge + 適用)]"
 disable-model-invocation: true
 ---
@@ -37,13 +37,13 @@ another session or machine may have pushed this fork's branch (a /flux of its ow
 
 ## PRINCIPLES
 - **derive state from files and history, not events**: "the set of live notices in the tree" − "the set of inherited notices (judged automatically from the fork's founding point, below)" − "the set recorded in own fork ledger" = unapplied | who merged and when does not matter (a manual merge / a merge on GitHub / this command's merge are all the same)
-- **plan in detail only the next segment, approve per segment** (default)
+- **plan in detail only the next batch, approve per batch** (default batch = the segments up to the next HUMAN GO SEGMENT; `next` = one segment; MODES)
   - the remaining segments stay a one-line overview each (material for the human to decide how far to go) | the notice's full text, upstream changes, conflict forecast, porting and fork follow-up spots are investigated and planned **only for the next segment**
-  - a width (`<n>`) given at launch → read "next segment" as "next batch" (consecutive segments advanced on one approval; BATCHES below)
+  - read "next segment" as "next batch" (consecutive segments advanced on one approval; BATCHES below) | the agent may cut a batch shorter (one line of reason in the work memo)
   - leave the material of later segments unread: it fills the context and mixes into the decision at hand, and later segments' details change with the earlier merges, so working them out ahead has little value
-- **stop at the end of a segment, present the next segment's plan and wait**
+- **stop at the end of a batch, present the next batch's plan and wait**
   - after approval, run that segment's merge, code fixes, DB operations, backfill, ledger, commit, then PRE-PUSH CHECKS and the push, with no confirmation in between; when the segment is done, report the result and **the next segment's detailed plan**; STOP: wait
-  - `go` to that report = approval of the next segment's plan (still one stop per segment)
+  - `go` to that report = approval of the next batch's plan (one stop per batch)
   - the replies a segment end reads are the 4: `go` / `go last` / `再計画` / `ここで終える` (the words a calling tool sends; a person's other wording is read for which of the 4 it means) (`go last` = advance the segment of the shown plan, then end this sortie without making the next plan; GO LAST below | `再計画` = advance nothing, rebuild the next segment's plan and ask again; REPLAN below)
   - how far to go is fixed by the launch arguments (the reconnaissance and the plan file are cut to that width; to widen, end with `ここで終える` and relaunch with a width)
   - going on without stopping only with `all`; then repeat "plan → execute" per segment (each plan is made after the previous merge, which changes it)
@@ -216,12 +216,12 @@ a fork starts by cloning the latest code, so **every notice already in the tree 
 - never delete inherited notice files (cleaning bodies is the shipping repo's job; deleting downstream may conflict with upstream's cleanup at merge; exclusion by the judgment formula is right)
 
 ## MODES ($ARGUMENTS)
-- **empty (default)**: FULL FLOW (below) | stop after each segment and wait for the instruction to continue (step 4)
+- **empty (default)**: FULL FLOW (below) by batches: the segments up to the next HUMAN GO SEGMENT (none → to the end; `to` → its end point), one approval, one PRE-PUSH CHECKS and one push (BATCHES below) | the agent may cut it shorter (one line of reason in the work memo)
 - **`all`**: same as FULL FLOW, but only the first segment's plan gets approval; then repeat "next segment's plan → execute" per segment without stopping to the end (stops at stop conditions and HUMAN GO SEGMENTS) | for when the app need not be checked between segments, or a calling tool takes the whole run
-- **`next`**: same as default (one segment at a time) | accepted as an alias of the old name
+- **`next`**: one segment at a time: stop after each segment and wait for the instruction to continue (step 4)
 - **`<n>`** (integer ≥ 2): width n | plan the next n segments in detail as a "batch", advance them on one approval and stop | the next plan shown on stopping is n segments too (BATCHES below)
 - **`to <checkpoint ラベル | commit>`** (end point; combinable with a width: `<n> to <位置>` / `all to <位置>`): end this sortie at the segment reaching that position (the first segment whose merge target contains the commit)
-  - the approval width stays as given (none → one segment at a time) | batches and `all` are cut at the end-point segment too
+  - the approval width stays as given (none → the default batch) | batches and `all` are cut at the end-point segment too
   - mark the end-point segment in the overview and write `今回の出撃の外` for the segments beyond
   - after the end-point segment, make no next plan; give the final report (step 8) and end (a `go` at the segment end does not go further; to continue, launch anew)
   - the position is not in upstream's history → say so; STOP: wait for the human's answer (never guess) | already taken in → report there is nothing to advance this time and end (nothing to take in)
@@ -302,8 +302,8 @@ merge and porting carry the fork's edits as they are | when the destination is u
    - c. **keep**: only those with a temporary permit line, or decided by the human with a reason | written in the form of "segment done" above (ledger `open:`, work memo `kept_old:`, in chat by role under `区間の結果`)
 3. nothing applies → one line `なし` in the work memo's script (not in chat) | something applies → include it under `fork の追従` | which one is decided by the go on the plan (unsure ones → list the options and ask)
 
-## BATCHES (launched with width `<n>`)
-- batch = consecutive segments advanced on one approval | width n = the next n segments (fewer if fewer remain; cut at the end-point segment when `to` is given) | cut before a HUMAN GO SEGMENT (it goes alone)
+## BATCHES (the default, or width `<n>`)
+- batch = consecutive segments advanced on one approval | default = up to the next HUMAN GO SEGMENT | width n = the next n segments (fewer if fewer remain; cut at the end-point segment when `to` is given) | cut before a HUMAN GO SEGMENT (it goes alone)
 - plan: for each segment of the batch, put step 2's detailed plan separately per segment (notices, application plan, conflict forecast, upstream changes, ownership review) | conflict forecast and uses for the 2nd segment on are computed read-only from the previous segment's merge target (start `git merge-tree` from the previous segment's merge target), with `前の区間の結果しだいで変わりうる`
 - approval: in plain text `区間 k〜m/N をこの計画で進めてよいですか?(go / go last / いいえ)`; STOP | go = approval of the plans of every segment of the batch (go last = advance every segment of the batch, then end)
 - execute: steps 5-7b per segment (merge, application, ledger, commit per segment) | at the batch's end PRE-PUSH CHECKS once over the batch, then 7c and one push
@@ -318,7 +318,9 @@ merge and porting carry the fork's edits as they are | when the destination is u
   2. `pnpm typecheck` (whole; not in the entry)
   3. `pnpm exec eslint <files>` narrowed to the files the carried range changed (`.ts` / `.tsx` / `.js` / `.mjs`, from the HEAD before its first segment) (not in the entry)
   - the ownership check runs separately in step 7c (not in the entry)
-  - failed → find the segment: the carried segment that last changed the failing file (`git log --format=%h -1 <the HEAD before the first segment>..HEAD -- <file>`) | the segment commits stay; fix it in an extra commit at the tip, its ledger notes name that segment, rerun the checks (in the origin's segment, failures at spots with a fix ahead are not fixed: FIXES above)
+  - failed → find the segment: rerun only the failed check (`pnpm check <対象>` / typecheck / eslint) on each carried segment commit, oldest first; the first that fails is that segment
+    - a shortcut when the failing file is known: the carried segment that last changed it (`git log --format=%h -1 <the HEAD before the first segment>..HEAD -- <file>`)
+    - the segment commits stay; fix it in an extra commit at the tip, its ledger notes name that segment, rerun the checks (in the origin's segment, failures at spots with a fix ahead are not fixed: FIXES above)
   - findings the fork had before the segment are not failures of the segment (when needed, run the same check on the HEAD before the first carried segment and compare; a target that failed in 1 → run `pnpm check <対象>` by name on the pre-merge HEAD: gate ship skips targets the range's changes do not hit, so running the gate on the unchanged pre-merge HEAD compares nothing)
   - but those among them in upstream-owned files (CLAUDE.md CORE_FILES, ancestor repos' libs) → FINDINGS FOR UPSTREAM (a) (which files, how many + the check's output; likely inherited by every fork)
   - the notices' `verify:` run on the tip (a segment that ported `moved:` also checks the new-path side → moved.md step 5)
@@ -355,7 +357,7 @@ merge and porting carry the fork's edits as they are | when the destination is u
    - zero unapplied and zero unmerged commits → end with `この fork の追随対応はすべて完了しています` | zero unapplied with unmerged commits only → a merge-only plan (one tail segment)
 3. **get approval** (on the next segment's plan; for a batch, BATCHES above) | in plain text `区間 k/N をこの計画で進めてよいですか?(go / go last / いいえ)`; STOP | `再計画 移行は別の依頼` is accepted too (step 4 REPLAN)
 4. **segment loop**: **complete** steps 5-7 for the approved segment | on failure, never paper over it, stop (the fork stays consistent at the previous checkpoint; rerunning continues from the remaining segments)
-   - **segment end** (default):
+   - **segment end** (`next`; the default and a width end at the batch's end: BATCHES):
      - first check the 4 of CONDITIONS TO MOVE ON above (missing → no next plan; settle it in that segment or stop as a stop condition)
      - all hold → ORIGIN SYNC above (step 4 caught up mid-sortie = another session moved this fork: rerun `incoming.mjs`, rebuild the next plan from the new HEAD and stop for approval even under `all` / `light` / a batch) → redo `git fetch <upstream>`, make step 2's detailed plan for the next segment (overview: only what changed since last time)
      - give step 8's segment report + the next segment's plan and ask in plain text `次の区間 k+1/N をこの計画で進めますか?(go / go last / 再計画 / ここで終える)`; STOP: **wait**
@@ -441,7 +443,7 @@ merge and porting carry the fork's edits as they are | when the destination is u
       - align ledger names with `repo_id` (a ledger with another name at an intermediate version cannot be walked → exit 2)
       - `--relay` only for forks with downstream (the tool asks for it there and refuses it on a leaf; a tail line is always `relay:none`) | covered-id lines and `relay:` values when recording a covers-side notice → relay.md LEDGER ADDITIONS
    b. commit the diff (application + ledger + relay notices drafted in this segment) (no push yet) | message: a one-line summary + blank line + `downstream-notice: <id>` (every notice id of the segment, one per line; a tail segment with no notice has none) + the Co-Authored-By trailer the environment specifies | branch handling follows this repo's policy
-   - the push point = before any stop that waits for the human (a segment end by default, a batch end, a HUMAN GO SEGMENT, a not-light segment, the final report) | not at a stop condition | elsewhere (mid-batch, `all`, `light`) → step 5 of the next segment
+   - the push point = before any stop that waits for the human (a batch end by default, a segment end with `next`, a HUMAN GO SEGMENT, a not-light segment, the final report) | not at a stop condition | elsewhere (mid-batch, `all`, `light`) → step 5 of the next segment
    c. **at the push point: PRE-PUSH CHECKS** (below), then the **ownership check** (only when the tip segment's merge target has `src/lib/forkOwnership/intake.txt`; none → skip): `node $TIP/scripts/workflow/ownership/check.mjs` (TIP TOOLS)
       - the tip's rules over this segment's tree: its intake from the base, the ledger and permits from HEAD | it looks only at the committed HEAD (cleanup too), so run it after b's commit, before push | middle Tiers with downstream too
       - 0 → d | its `[self-parent-lost]` lines (a self file whose own lines this take-in dropped; never a failure) → before d, ask per file: `親の版に従う` (nothing to do) / `自分の行を戻す` (restore them from `git show <the segment's merge>^1:<path>` in an extra commit of the segment, rerun the check)
