@@ -194,7 +194,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
         messagingService
           .sendMessage(accountLockedMessage, {
             recipient: { userId: user.id },
-            vars: { occurredAt: new Date().toLocaleString("ja-JP"), ip: ip ?? "" },
+            vars: { occurredAt: new Date().toLocaleString("ja-JP") },
           })
           .then((result) => {
             const delivery = result.deliveries.find((item) => item.channel === "email");

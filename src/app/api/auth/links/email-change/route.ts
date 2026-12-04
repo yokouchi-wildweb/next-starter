@@ -10,7 +10,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { confirmEmailChange } from "@/domains/core/auth/services/server/account";
-import { getClientIp } from "@/lib/request";
 import { createApiRoute } from "@/wiring/apiRoute";
 
 const RequestSchema = z.object({ token: z.string().min(1).max(512) });
@@ -28,7 +27,7 @@ export const POST = createApiRoute(
     if (!parsed.success) {
       return NextResponse.json({ message: "リンクが不正です", code: "link_invalid" }, { status: 400 });
     }
-    const { email, destination } = await confirmEmailChange({ token: parsed.data.token, ip: await getClientIp() });
+    const { email, destination } = await confirmEmailChange({ token: parsed.data.token });
     return { next: destination, email };
   },
 );

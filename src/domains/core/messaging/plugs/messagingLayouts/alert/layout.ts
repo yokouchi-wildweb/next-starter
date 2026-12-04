@@ -1,6 +1,7 @@
 // src/domains/core/messaging/plugs/messagingLayouts/alert/layout.ts
 // 上流のレイアウト「セキュリティの警告」(D122・D123): アカウントのロックなどの警告。定義連絡だけが使う(adminSelectable false)。
-// ラベルと値(発生時刻・アクセス元 IP など)は値が空の行を描かない。心当たりの段落は最初の行を太字で描く。
+// ラベルと値(発生時刻など)は値が空の行を描かない。心当たりの段落は最初の行を太字、残りは 1 行ずつ描く
+// (2 行目から先の「ラベル: 」で値が空の行 = 埋め込みが空のお問い合わせ先などは描かない)。
 // 件名はメールを送る時だけ必須(D211)。要約: 題 = 件名(無ければ本文の頭、summaryTitle)/ 本文 = 説明 / 短い本文 = プレビューの文
 
 import { defineMessageLayout, summaryTitle } from "@/lib/messaging";
@@ -34,8 +35,12 @@ export function visibleDetails(values: AlertValues): { key: string; value: strin
   return (values.details ?? []).filter((row) => row.value.trim() !== "");
 }
 
-/** 心当たりの段落を最初の行と残りに分ける */
+/** 「ラベル: 」で値が空の行(埋め込みが空) */
+const EMPTY_LABEL_LINE = /^[^:：]+[:：]\s*$/;
+
+/** 心当たりの段落を最初の行と残りに分ける(残りの「ラベル: 」で値が空の行は落とす。残りの行は改行で区切ったまま) */
 export function splitFirstLine(text: string): { first: string; rest: string | null } {
-  const [first, ...rest] = text.split("\n");
+  const [first, ...lines] = text.split("\n");
+  const rest = lines.filter((line) => !EMPTY_LABEL_LINE.test(line.trim()));
   return { first: first ?? "", rest: rest.length > 0 ? rest.join("\n") : null };
 }

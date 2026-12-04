@@ -14,7 +14,7 @@ const state = {
   issued: [] as unknown[],
   link: { kind: "email_change" as const, email: "new@example.com", userId: "u1" as string | null, context: { destination: null as string | null } },
   written: [] as Array<[string, string]>,
-  notified: [] as Array<[string, string | null]>,
+  notified: [] as string[],
 };
 
 beforeEach(() => {
@@ -37,8 +37,8 @@ const service = createEmailChange({
   writeEmail: async (userId, email) => {
     state.written.push([userId, email]);
   },
-  notifyChanged: (oldEmail, ip) => {
-    state.notified.push([oldEmail, ip]);
+  notifyChanged: (oldEmail) => {
+    state.notified.push(oldEmail);
   },
 });
 
@@ -67,9 +67,9 @@ test("送る: メールの無い利用者も送れる(登録)、外の行き先�
 });
 
 test("使う: 書き手でアドレスを書き、古いアドレスへ知らせ。行き先の既定はアカウント", async () => {
-  const result = await service.confirmEmailChange({ token: "t", ip: "203.0.113.1" });
+  const result = await service.confirmEmailChange({ token: "t" });
   assert.deepEqual(state.written, [["u1", "new@example.com"]]);
-  assert.deepEqual(state.notified, [["old@example.com", "203.0.113.1"]]);
+  assert.deepEqual(state.notified, ["old@example.com"]);
   assert.deepEqual(result, { email: "new@example.com", destination: "/mypage/account" });
 });
 

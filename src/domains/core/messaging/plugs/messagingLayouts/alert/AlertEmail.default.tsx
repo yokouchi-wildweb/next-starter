@@ -1,7 +1,9 @@
 // src/domains/core/messaging/plugs/messagingLayouts/alert/AlertEmail.default.tsx
 // レイアウト「セキュリティの警告」のメールの既定の見た目(前の auth の accountLocked の描き方と同じ部品の並び):
-//   見出し → 説明 → 情報の箱(値が空の行は出さない)→ 心当たりがない場合 → ある場合(最初の行を太字)→ 末尾の注意書き(→ 停止のリンク)
+//   見出し → 説明 → 情報の箱(値が空の行は出さない)→ 心当たりがない場合 → ある場合(最初の行を太字、残りは 1 行ずつ改行)→ 末尾の注意書き(→ 停止のリンク)
 // 値の無い欄は描かない
+
+import { Fragment } from "react";
 
 import {
   MailFooter,
@@ -32,12 +34,14 @@ function Notice({ text, theme }: { text: string; theme: MailTheme }) {
   return (
     <MailParagraph theme={theme}>
       <strong>{first}</strong>
-      {rest !== null ? (
-        <>
-          <br />
-          {rest}
-        </>
-      ) : null}
+      {rest === null
+        ? null
+        : rest.split("\n").map((line, index) => (
+            <Fragment key={index}>
+              <br />
+              {line}
+            </Fragment>
+          ))}
     </MailParagraph>
   );
 }

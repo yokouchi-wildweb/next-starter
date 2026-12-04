@@ -1,4 +1,4 @@
-// 上流のレイアウト「セキュリティの警告」: 宣言・要約・メール(前の accountLocked と同じ部品の並び、空の値の行は出さない)・お知らせ・生成の一覧に載る
+// 上流のレイアウト「セキュリティの警告」: 宣言・要約・メール(前の accountLocked と同じ部品の並び、空の値の行は出さない)・心当たりの段落の行・お知らせ・生成の一覧に載る
 // 実行: pnpm test src/domains/core/messaging/plugs/messagingLayouts/alert/alert.test.tsx
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -76,6 +76,19 @@ test("メール: 見出し → 説明 → 情報の箱(空の値の行は出さ�
     "このメールは自動送信です。",
   ]);
   assert.ok(!html.includes("アクセス元 IP"));
+});
+
+test("心当たりの段落: 2 行目から先は 1 行ずつ改行、「ラベル: 」で値が空の行は描かない、ある場合の段落が無ければ描かない", async () => {
+  const lines = { ...values, notYou: "お心当たりがない場合:\nご連絡ください。\nお問い合わせ先: help@example.com", ifYou: undefined };
+  const html = await render(createElement(AlertEmail, { values: lines, summary: layout.summary(lines), theme: MAIL_THEME_COLORS }));
+  assertOrder(html, ["<strong>お心当たりがない場合:</strong><br/>ご連絡ください。<br/>お問い合わせ先: help@example.com", "このメールは自動送信です。"]);
+  assert.ok(!html.includes("お心当たりがある場合"));
+  const blank = { ...lines, notYou: "お心当たりがない場合:\nご連絡ください。\nお問い合わせ先: " };
+  const blankHtml = await render(createElement(AlertEmail, { values: blank, summary: layout.summary(blank), theme: MAIL_THEME_COLORS }));
+  assert.ok(blankHtml.includes("<strong>お心当たりがない場合:</strong><br/>ご連絡ください。"));
+  assert.ok(!blankHtml.includes("お問い合わせ先"));
+  const markup = renderToStaticMarkup(createElement(AlertInApp, { values: blank, summary: layout.summary(blank) }));
+  assert.ok(markup.includes("ご連絡ください。") && !markup.includes("お問い合わせ先"));
 });
 
 test("お知らせ: 説明・項目と値(空の値は出さない)・心当たりの段落を components の部品で描く", () => {

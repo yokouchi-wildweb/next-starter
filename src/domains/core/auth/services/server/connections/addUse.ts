@@ -17,6 +17,7 @@ import { userService } from "@/domains/core/user/services/server/userService";
 import type { ConnectionIdentity, ConnectionProvider } from "@/lib/authBackend/points";
 
 import { message as loginAddedMessage } from "../../../plugs/messages/loginAdded";
+import { securityNoticeContact } from "../securityNoticeContact";
 import type { ConnectionPair } from "./catalog";
 import { assertSwitchDone } from "../identity/switchGate";
 import { ConnectionFlowError } from "./flow/errors";
@@ -119,7 +120,7 @@ function notifyLoginAdded(userId: string, providerLabel: string): void {
     if (!user?.email) return;
     await messagingService.sendMessage(loginAddedMessage, {
       recipient: { userId },
-      vars: { provider: providerLabel, occurredAt: new Date().toLocaleString("ja-JP") },
+      vars: { provider: providerLabel, occurredAt: new Date().toLocaleString("ja-JP"), contactEmail: securityNoticeContact() },
     });
   })().catch((error) => console.warn("[connections] failed to send the login-added notice", error));
 }

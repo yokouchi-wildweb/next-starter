@@ -2,7 +2,8 @@
 //
 // ログインの方法を足した知らせ(D54 (5) D112: login を足したらほかの届け先へ知らせ、取り消しの道を示す)。
 // 送り手: services/server/connections/addUse.ts(取引の後に送りっぱなし。失敗はログだけ、メールのある利用者だけ)。
-// カテゴリー loginAdded(種別 security、利用者は止められない)。レイアウト: alert
+// カテゴリー loginAdded(種別 security、利用者は止められない)。
+// レイアウト: alert。心当たりがない場合の文は固定(D129)+ お問い合わせ先(送り手が @/business の company.email を渡す。空なら行を出さない)
 
 import { z } from "zod";
 
@@ -18,10 +19,13 @@ export const message = defineMessage({
     provider: z.string(),
     /** 足した時刻(表示用の文字列) */
     occurredAt: z.string(),
+    /** お問い合わせ先のメールアドレス(@/business の company.email。空なら本文の行を出さない) */
+    contactEmail: z.string(),
   }),
   varNames: {
     provider: { alias: "提供元", description: "ログインの方法として足した外部のアカウントの提供元(LINE など)" },
     occurredAt: { alias: "追加時刻", description: "足した時刻(表示用の字)" },
+    contactEmail: { alias: "お問い合わせ先", description: "お問い合わせ先のメールアドレス(運営会社のメール。空なら行を出さない)" },
   },
   layout: "alert",
   values: {
@@ -33,8 +37,7 @@ export const message = defineMessage({
       { key: "提供元", value: "{{provider}}" },
       { key: "追加時刻", value: "{{occurredAt}}" },
     ],
-    notYou: "お心当たりがない場合:\nログインしてアカウントの設定からこの方法を外し、パスワードの変更をご検討ください。",
-    ifYou: "お心当たりがある場合:\nこのメールへの対応は必要ありません。",
+    notYou: "お心当たりがない場合:\n第三者による不正な操作のおそれがあります。お手数ですが、下記のお問い合わせ先までご連絡ください。\nお問い合わせ先: {{contactEmail}}",
     footer: "このメールは自動送信されています。返信は受け付けておりません。",
   },
 });

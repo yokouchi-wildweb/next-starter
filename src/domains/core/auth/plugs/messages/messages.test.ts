@@ -16,6 +16,9 @@ import { listSecretVarKeys } from "@/lib/messaging";
 import { message as accountLocked } from "./accountLocked";
 import { message as earlyRegistration } from "./earlyRegistration";
 import { message as emailChange } from "./emailChange";
+import { message as emailChanged } from "./emailChanged";
+import { message as loginAdded } from "./loginAdded";
+import { message as passwordChanged } from "./passwordChanged";
 import { message as passwordReset } from "./passwordReset";
 import { message as verification } from "./verification";
 import { messagingCategories } from "@/domains/core/messaging/extensions/messagingCategories";
@@ -111,14 +114,34 @@ test("emailChange: 件名と文面が前のテンプレートと同じ", tier1On
 const LOCKED_HEAD =
   "アカウントがセキュリティロックされました アカウントがセキュリティロックされました ご利用のアカウントで連続したログイン失敗が検知されたため、安全のためアカウントを一時的にロックしました。";
 const LOCKED_TAIL =
-  "お心当たりがない場合: 第三者によるログイン試行の可能性があります。サポートまでご連絡のうえ、パスワード変更をご検討ください。 お心当たりがある場合: ロックを解除するには管理者またはサポートまでご連絡ください。 このメールは自動送信されています。返信は受け付けておりません。";
+  "お心当たりがない場合: 第三者によるログイン試行の可能性があります。サポートまでご連絡のうえ、パスワード変更をご検討ください。 このメールは自動送信されています。返信は受け付けておりません。";
 
-test("accountLocked: 件名と文面が前のテンプレートと同じ(IP が空なら IP の行を出さない)", tier1Only, async () => {
-  const withIp = await draw(accountLocked, { occurredAt: "2026/11/11 9:00:00", ip: "203.0.113.1" });
-  assert.equal(withIp.subject, "【重要】アカウントがセキュリティロックされました");
-  assert.equal(withIp.text, `${LOCKED_HEAD} 発生時刻 2026/11/11 9:00:00 アクセス元 IP 203.0.113.1 ${LOCKED_TAIL}`);
-  const noIp = await draw(accountLocked, { occurredAt: "2026/11/11 9:00:00", ip: "" });
-  assert.equal(noIp.text, `${LOCKED_HEAD} 発生時刻 2026/11/11 9:00:00 ${LOCKED_TAIL}`);
+test("accountLocked: 件名と文面(アクセス元 IP の行・心当たりがある場合の段落は無い、D130 D131)", tier1Only, async () => {
+  const drawn = await draw(accountLocked, { occurredAt: "2026/11/11 9:00:00" });
+  assert.equal(drawn.subject, "【重要】アカウントがセキュリティロックされました");
+  assert.equal(drawn.text, `${LOCKED_HEAD} 発生時刻 2026/11/11 9:00:00 ${LOCKED_TAIL}`);
+});
+
+const NOT_YOU = "お心当たりがない場合: 第三者による不正な操作のおそれがあります。お手数ですが、下記のお問い合わせ先までご連絡ください。";
+const FOOTER = "このメールは自動送信されています。返信は受け付けておりません。";
+
+test("セキュリティの知らせ 3 本: 心当たりがない場合 = 固定の文 + お問い合わせ先(D129)、ある場合の段落・IP は無い(D130 D131)", tier1Only, async () => {
+  const cases = [
+    { definition: loginAdded, vars: { provider: "LINE", occurredAt: "2026/12/04 9:00:00" }, info: "提供元 LINE 追加時刻 2026/12/04 9:00:00" },
+    { definition: passwordChanged, vars: { occurredAt: "2026/12/04 9:00:00" }, info: "変更時刻 2026/12/04 9:00:00" },
+    { definition: emailChanged, vars: { occurredAt: "2026/12/04 9:00:00" }, info: "変更時刻 2026/12/04 9:00:00" },
+  ];
+  for (const { definition, vars, info } of cases) {
+    assert.equal("ip" in definition.vars.shape, false, definition.key);
+    assert.equal("ifYou" in definition.values, false, definition.key);
+    const withContact = await draw(definition, { ...vars, contactEmail: "support@example.com" });
+    assert.ok(withContact.text.endsWith(`${info} ${NOT_YOU} お問い合わせ先: support@example.com ${FOOTER}`), `${definition.key}: ${withContact.text}`);
+    // お問い合わせ先が空(business の company.email が未記入)なら行を出さない
+    const noContact = await draw(definition, { ...vars, contactEmail: "" });
+    assert.ok(noContact.text.endsWith(`${info} ${NOT_YOU} ${FOOTER}`), `${definition.key}: ${noContact.text}`);
+  }
+  assert.equal("ip" in accountLocked.vars.shape, false);
+  assert.equal("ifYou" in accountLocked.values, false);
 });
 
 test("秘密の印・required・記録・カテゴリー: リンクの 4 本は required で種別 functional のカテゴリー、ロックの知らせは種別 security のカテゴリー", () => {
