@@ -6,7 +6,7 @@
   - `auth`(サーバーの側): アカウントの作成・変更・照合(メールのリンクは auth ドメインの確かめのリンクが出す。口は出さない)
   - `authClient`(画面の側): ログイン・ログアウト・ログインの監視・トークン・確認のコード・パスワードの変更・電話番号の確認(メールリンクでのログインは無い、D67)
   - どちらも同じ口の点なので、選択表の `auth` 1 つが両方の点で同じ名前の実装(`local`・`firebase`)を選ぶ
-- 外部の提供元(LINE・X・Google 等)でのログインとつなぐ用途(通知・API)とその開始(OAuth)はこの口の物ではない。同じ lib の増設点 `connectionProviders` の項目だけを通る(D106。`loginMethods` を作り直した物)。Firebase・Supabase の中の外部ログインの機能は使わない
+- 外部の提供元(LINE・X・Google 等)でのログインとつなぐ用途(通知・API)とその開始(OAuth)はこの口の物ではない。同じ lib の増設点 `connectionProviders` の項目だけを通る(D106)。Firebase・Supabase の中の外部ログインの機能は使わない
   - `connectionProviders` は選ぶ点とは別: 選択表に依らず、どの実装を選んだリポでも項目を並べる。項目は提供元と話すだけで DB を持たない(身元・用途の許可・鍵の書き込み・利用者の作成・セッションはドメイン認証)。上流の項目は `line`(lib line)・`x`(lib x)・`google`(lib google)
 - ドメイン認証(`src/domains/core/auth`)とは別物: 身元と資格の表・ロック・監査・通知・状態の分岐・セッションはドメイン、提供元の操作だけがこの lib
 - `@/domains` も `@/config` も読まない。呼び手の物は bind で渡す: サーバーは自前の資格の読み書き `bind(store)`(lib は DB を持たない)、画面はアプリのセッションの操作 `bind(app)`(lib はアプリのルートを知らない)

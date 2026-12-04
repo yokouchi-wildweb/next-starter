@@ -109,7 +109,7 @@ export const POST = createApiRoute(
   - `"always"`: 切り替えの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）と、購入の状態の問い合わせ。それ以外に書かない（凍結の意味がなくなる）
 - 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みはいつも止まる（通常の段では管理者は通る）
 - Tier1 で `"always"` を書いているルート: `git grep -n 'maintenance: "always"' -- src/app`。`"pass"` / `{ write, display }`: `git grep -n -E 'maintenance: ("pass"|\{)' -- src/app`
-- 既定で止まる例: `wallet/purchase/initiate`・`auth/register`・`auth/pre-register`・`webhook/line`・`webhook/messaging/**`（provider は 503 を受けて自分の方針で再送する）・端末のルート
+- 既定で止まる例: `wallet/purchase/initiate`・`auth/links/signup`・`auth/signup/submit`・`webhook/messaging/**`（provider は 503 を受けて自分の方針で再送する）・端末のルート
 - クライアントは `isMaintenanceError(error)`（`@/lib/errors`）で見分け、文言は `err(error, fallback)` で出す
 - 期間の切り替わりは設定の読みのメモ（`readMemoMs`、既定 10 秒）だけ遅れる。止まったかの確かめ方は `src/domains/core/setting/README.md` の「メンテナンスで止まる物と確かめ方」
 

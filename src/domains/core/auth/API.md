@@ -164,7 +164,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 - `useChangeOwnPassword`: `currentPassword`・`newPassword`・`newPasswordConfirmation`。`own` = `currentPassword` を送る / `provider` = 口 authClient の `signInWithPassword` で今のパスワードからログインし直し `currentIdToken` を送る(local の実装で呼ぶとアプリのセッションを作るので own では呼ばない)。今のパスワードの誤りは項目 `currentPassword` の誤り。成功で `refreshSession` の後 `done`
 - `AccountDetails` のパスワードの項目: 持つ = 変更 / 持たずメールあり = 設定 / メールも無い = メールの画面へ(先に『メールを登録』)
 
-- やめた道: `POST /api/me/email/send-verification`・`POST /api/me/email/confirm`・`sendEmailChangeLink`・Firebase の同期 `confirmEmailChange`・`@/lib/firebase/client` の `applyEmailChange` / `getEmailChangeInfo` / `checkActionCodeValidity`・画面の `useEmailChangeVerification`・`/email/verify`・`useChangePassword`・口 authClient の `checkActionCode` / `applyActionCode` / `changePassword`
+- やめた道: 前のメールの確かめの送信・確定の route と hook、Firebase の同期のメールの変更、口 authClient の確かめの code の操作・パスワードの変更(名前の対応は告知 .notices/20261203-193000-account.md の 4)
 - ぶつかりの最後の守りは 02-10 の `users.email` の一意(それまで同時に使い切ると重なりうる)
 
 ### 本人のパスワード・つないでいるアカウント・ログインしてつなぐ(auth.account、02-7)

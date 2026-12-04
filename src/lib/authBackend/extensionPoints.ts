@@ -48,7 +48,7 @@ export const extensionPoints = {
       compat: { from: "fixed", value: "firebase" },
     },
   },
-  // 提供元の項目の増設点(D106・D54 (1)。loginMethods を作り直した物): 外部の提供元(LINE・X・Google …)でのログインとつなぐ用途はこの点の項目だけを通す。
+  // 提供元の項目の増設点(D106・D54 (1)): 外部の提供元(LINE・X・Google …)でのログインとつなぐ用途はこの点の項目だけを通す。
   // 口 auth の選ぶ点とは別で、どの実装を選んでも並ぶ。項目 = <lib>/plugs/connectionProviders/<名前>.ts の export const provider(lib の plugs にだけ置く。DB を持たない)。
   // 一覧と結び目は生成物 src/wiring/authBackend.ts(lib は一覧を読まない)。上流の項目は line・x・google
   connectionProviders: {
