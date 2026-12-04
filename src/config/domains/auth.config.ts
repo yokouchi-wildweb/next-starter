@@ -5,7 +5,7 @@
 // 退会した人が戻った時に断る: `export default { withdrawn: "refuse", withdrawnRefusal: { message: "退会済みのため利用できません。お問い合わせください。", contactPath: "/support" } } satisfies AuthOverride<Extra>;`
 // 外部の提供元のつながり(提供元 × 用途の入切と求める情報): `export default { connections: { x: { login: { enabled: true } }, line: { notify: { enabled: false } } } } satisfies AuthOverride<Extra>;`
 // つないでいるアカウントの一覧に提供元の側の名前を出さない(提供元と結んだ日だけ): `export default { connectionsDisplay: { showNames: false } } satisfies AuthOverride<Extra>;`
-// アプリ内ブラウザの案内の帯を出す・文言を変える: `export default { inAppBrowser: { banner: true, texts: { reopenLabel: "ブラウザで開く" } } } satisfies AuthOverride<Extra>;`
+// アプリ内ブラウザのログインの案内の文言を変える(ページ全体の帯は src/config/layout/root.config.ts): `export default { inAppBrowser: { texts: { reopenLabel: "ブラウザで開く" } } } satisfies AuthOverride<Extra>;`
 // ログインの失敗・ロックの文言を変える: `export default { login: { texts: { locked: "{minutes}分後にお試しください。" } } } satisfies AuthOverride<Extra>;`
 // マイページのアカウント・つないでいるアカウントの文言を変える: `export default { account: { texts: { emailSubmitLabel: "送信" } }, connectionsDisplay: { texts: { addLabel: "{provider}と連携" } } } satisfies AuthOverride<Extra>;`
 // /entry(事前登録)から来た人のようこその文言・行き先を変える: `export default { signup: { entryWelcomeDestination: "/news", texts: { entryWelcomeTitle: "事前登録ありがとうございます" } } } satisfies AuthOverride<Extra>;`

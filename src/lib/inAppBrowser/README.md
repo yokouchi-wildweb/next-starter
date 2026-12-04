@@ -2,8 +2,8 @@
 
 ## Overview
 
-- 名乗りの文字列(User-Agent)から、ページがアプリ内ブラウザ(LINE・Instagram・Facebook・X などの埋め込みの webview)の中で開かれているかを見分け、外のブラウザで開き直す手段を返す純粋な関数の lib。ドメインを知らない
-- 返すのは事実(どのアプリか・OS・開き直す手段)だけ。何を案内するか・どの方法を使えないとするかは呼び手が決める(auth の `InAppBrowserGuide` と帯の項目 `inAppBrowserBanner`、提供元の項目の `inAppBrowserUsable`)
+- 名乗りの文字列(User-Agent)から、ページがアプリ内ブラウザ(LINE・Instagram・Facebook・X などの埋め込みの webview)の中で開かれているかを見分け、通常のブラウザで開き直す手段を返す純粋な関数の lib。ドメインを知らない
+- 返すのは事実(どのアプリか・OS・開き直す手段)だけ。何を案内するか・どの方法を使えないとするかは呼び手が決める(auth の `InAppBrowserGuide`、根の枠の帯 `src/app/_layout/InAppBrowserBanner.tsx`、提供元の項目の `inAppBrowserUsable`)
 - 見分けは案内のためだけ: 名乗りは偽れるので、許す・断るの判断に使わない
 - 入口は `.` だけ(client と server のどちらでも読める)
 
@@ -16,7 +16,7 @@ const { app, os, reopen } = detectInAppBrowser(navigator.userAgent, { url: locat
 if (reopen?.kind === "url" || reopen?.kind === "intent") location.assign(reopen.value);
 // reopen.kind === "text": 移る手段が無い → 画面が手順の文と reopen.value(URL)を出す
 
-// 外のブラウザに移った後: 開き直しの印を URL から消す
+// 通常のブラウザに移った後: 開き直しの印を URL から消す
 const stripped = stripReopenMark(location.href);
 if (stripped) history.replaceState(history.state, "", stripped);
 ```
@@ -27,7 +27,7 @@ if (stripped) history.replaceState(history.state, "", stripped);
   - `app`: `"line"` | `"instagram"` | `"facebook"` | `"x"` | `"other"`(名前の分からない webview)| `null`(普通のブラウザ)
   - `os`: `"ios"` | `"android"` | `"other"`
   - `reopen`(`app` が null なら null): LINE = `{ kind: "url", value }`(`url` に `openExternalBrowser=1`、OS を問わない)/ ほかの Android = `{ kind: "intent", value }`(`intent://<host><path><query>#Intent;scheme=https;end`、ページの `#` は落とす)/ ほかの iPhone ほか = `{ kind: "text", value: url }`
-- `REOPEN_PARAM` = `"openExternalBrowser"`(LINE が外のブラウザで開き直す印)
+- `REOPEN_PARAM` = `"openExternalBrowser"`(LINE が通常のブラウザで開き直す印)
 - `withReopenMark(url)` → 印を付けた URL / `stripReopenMark(url)` → 印を外した URL、印が無ければ `null`
 
 ## Internals

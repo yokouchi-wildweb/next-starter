@@ -1,8 +1,8 @@
 // src/lib/inAppBrowser/reopenMark.ts
-// 開き直しの印: LINE の中のブラウザから外のブラウザで開き直す時に URL に付ける問い合わせ(openExternalBrowser=1)。
-// 外のブラウザに移った後は要らないので、戻ったページで消す(D64 (2))。消すのは呼び手(history.replaceState など)
+// 開き直しの印: LINE の中のブラウザから通常のブラウザで開き直す時に URL に付ける問い合わせ(openExternalBrowser=1)。
+// 通常のブラウザに移った後は要らないので、戻ったページで消す(D64 (2))。消すのは呼び手(history.replaceState など)
 
-/** LINE が外のブラウザで開き直す印の問い合わせの名前 */
+/** LINE が通常のブラウザで開き直す印の問い合わせの名前 */
 export const REOPEN_PARAM = "openExternalBrowser";
 
 /** url に開き直しの印を付けた URL(既にあれば 1 に揃える) */

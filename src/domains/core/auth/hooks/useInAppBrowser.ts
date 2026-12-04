@@ -1,8 +1,8 @@
 // src/domains/core/auth/hooks/useInAppBrowser.ts
-// アプリ内ブラウザの見分け(lib inAppBrowser)を画面で使う hook(D64)。
+// アプリ内ブラウザの見分け(lib inAppBrowser)を auth の画面(案内 InAppBrowserGuide)で使う hook(D64)。ページ全体の帯は根の枠が自分で見分ける。
 // - 見分けは navigator.userAgent と location.href で行う: サーバーの描画と hydration の最初の描画は null(ずれない)。
 //   今の URL は useSyncExternalStore で読む(サーバーの値 null → client の値。effect の中で state を書かない)
-// - reopen(): 手段が url / intent なら移る(アプリが外のブラウザで開く)。text は移る手段が無いので何もしない(画面が手順の文を出す)
+// - reopen(): 手段が url / intent なら移る(アプリが通常のブラウザで開く)。text は移る手段が無いので何もしない(画面が手順の文を出す)
 // 見分けは案内のためだけで、許す・断るに使わない(名乗りは偽れる)
 
 "use client";

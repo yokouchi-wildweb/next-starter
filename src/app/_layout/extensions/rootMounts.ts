@@ -3,10 +3,8 @@
 
 import type { RootMount } from "@/app/_layout/points";
 
-import { mount as rootMounts_auth_inAppBrowserBanner } from "@/domains/core/auth/plugs/rootMounts/inAppBrowserBanner";
 import { mount as rootMounts_phoneVerification_recaptchaSlot } from "@/domains/core/phoneVerification/plugs/rootMounts/recaptchaSlot";
 
 export const rootMounts: { domain: string | null; name: string; requires: readonly string[]; plug: RootMount }[] = [
-  { domain: "auth", name: "inAppBrowserBanner", requires: [], plug: rootMounts_auth_inAppBrowserBanner },
   { domain: "phoneVerification", name: "recaptchaSlot", requires: [], plug: rootMounts_phoneVerification_recaptchaSlot },
 ];

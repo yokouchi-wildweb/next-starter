@@ -121,7 +121,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 使える組でない名前(鍵が無い・設定で閉じた)は黙って出さない。項目でない名前は出さず、プロセスで 1 度だけ `console.warn`(打ち間違い)
   - 「〜でログインする」の文は画面が組み立てる(label はブランド名だけ)
 - 入り方は画面を移す方式だけ(開始の route → 提供元 → callback、D64 (1))
-- アプリ内ブラウザ(D64): 案内の部品 `InAppBrowserGuide`・hook `useInAppBrowser`・帯の項目 `plugs/rootMounts/inAppBrowserBanner`・設定 `inAppBrowser`(帯の入切 既定 false と文言)→ `API.md`「公開 hook」、見分けは lib `inAppBrowser`
+- アプリ内ブラウザ(D64): 案内の部品 `InAppBrowserGuide`・hook `useInAppBrowser`・設定 `inAppBrowser`(案内の文言)→ `API.md`「公開 hook」、見分けは lib `inAppBrowser`。ページ全体の帯は根の枠の部品と枠の設定(`src/app/_layout/`、既定は出さない、D133)
 - fork の移行(旧 `thirdPartyProviders` → 後継の提供元の項目の名前): `.notices/20261130-133000-fork-entry.login-entries.mjs`(区切り fork-entry の notice が名指す)
 
 ### 新しい認証手段(身元の確認 → createWithIdentity → bindVerifiedIdentity → establishSession)
