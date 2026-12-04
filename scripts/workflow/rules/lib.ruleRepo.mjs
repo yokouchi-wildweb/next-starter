@@ -3,11 +3,28 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readBaseFiles, CATALOG_FILE, catalogSectionNames, readForkIdentity } from "../../../src/lib/forkOwnership/node.mjs";
+import { changedFiles, globToRegExp } from "../../runner/phases/changed.mjs";
 
 export const CORE_DIR = ".claude/rules/core";
 export const ITEMS_DIR = ".claude/rules/items";
 export const SERVICE_DIR = ".claude/rules/service";
 export const CARD_CATEGORIES = ["lib", "domains", "components"];
+
+/** 決まりそのもの: 範囲にこれがあれば検査の答えが木の全部で変わりうるので、絞らずに全部を見る */
+export const RULE_SELF = ["CLAUDE.md", ".claude/rules/**", "scripts/workflow/rules/**", "src/lib/forkOwnership/intake.txt"];
+
+/**
+ * 段階 ship の watch で選ばれた時の範囲の変更したファイル(run.mjs が env PHASE_RANGE で渡す、D505)。全部を見る時は null:
+ * 名前で呼んだ・--all・範囲が決まらない・範囲に決まりそのもの(RULE_SELF)がある
+ */
+export function rangeFiles(root, env = process.env) {
+  const range = env.PHASE_RANGE;
+  if (range === undefined) return null;
+  const changes = changedFiles(root, range === "-" ? {} : { range });
+  if (!changes.files) return null;
+  const self = RULE_SELF.map(globToRegExp);
+  return changes.files.some((f) => self.some((re) => re.test(f))) ? null : changes.files;
+}
 
 /** dir の下の .md(リポ直下からのパス、並べ替え済み) */
 export function mdUnder(root, dir) {

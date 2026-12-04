@@ -14,7 +14,8 @@ import { everyRunPathsOf, planGenerateAll } from "../../structure/domain/pipelin
 import { buildAlphaRegistries } from "../../structure/registry/alpha/index.mjs";
 import { REGISTRY_FILE } from "../../structure/registry/serviceRegistry/discover.mjs";
 import { parsePaths } from "./lib.rulePaths.mjs";
-import { CORE_DIR } from "./lib.ruleRepo.mjs";
+import { CORE_DIR, rangeFiles } from "./lib.ruleRepo.mjs";
+import { globToRegExp } from "../../runner/phases/changed.mjs";
 
 const root = join(import.meta.dirname, "../../..");
 const read = (p) => readFileSync(join(root, p), "utf8");
@@ -22,6 +23,17 @@ const DISTRICT_MAP = "src/registry/district-map.jsonl";
 
 const scriptsDir = join(root, "scripts");
 const gates = scanTargets(scriptsDir, loadPhases(scriptsDir)).map((t) => ({ gate: `${t.kind}/${t.name}`, outputs: t.decl.outputs, upstream: t.upstream }));
+// 出荷の範囲で呼ばれ決まりそのものが変わっていない時、範囲が生成器・生成の宣言・生成物のどれにも当たらなければ飛ばす(答えが
+// 変わらない。重いのは下のドメインの生成の計画と登録表の計画: 2 コアで約 37 秒、D505)。当たれば全部を見る
+const GENERATED_INPUTS = ["scripts/structure/**", "scripts/**/phase.json", "src/domains/**/domain.json", "src/domains/**/entity.json", "src/domains/**/entity.override.ts", "src/registry/**"];
+const narrowed = rangeFiles(root);
+if (narrowed) {
+  const hits = [...GENERATED_INPUTS, ...gates.flatMap((g) => (g.outputs ?? []).map((o) => o.glob))].filter(Boolean).map(globToRegExp);
+  if (!narrowed.some((f) => hits.some((re) => re.test(f)))) {
+    console.log(`rules generated: 範囲の変更 ${narrowed.length} 本は生成器・生成の宣言・生成物に当たらないので飛ばした(全部は pnpm check rules)`);
+    process.exit(0);
+  }
+}
 const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).split("\0").filter(Boolean);
 // 作り直しの対象のドメイン = 宣言を持ち生成する登録のある物(地区の地図の domainJson・generate。false = 生成器が触らない)。
 // 生成の単位 = ドメインの中の登録 1 件(D336): 生成する登録ごとに 1 行(plural = その登録の entity.json。宣言の読み込みの部品 readDomain だけで読む)

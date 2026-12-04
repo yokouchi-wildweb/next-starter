@@ -126,6 +126,10 @@ export function run(argv, { repo = join(HERE, "../../.."), scriptsDir = join(rep
     }
     const offline = mode === "check" && (t.decl.phases ?? []).some((g) => offlinePhases.includes(g));
     const env = { ...process.env, PHASE: phaseList?.find((g) => (t.decl.phases ?? []).includes(g)) ?? "-" };
+    // watch で選んだ時だけ、その範囲を入口に渡す(PHASE_RANGE = --range の値か "-" = 既定の範囲。changed.mjs の changedFiles で
+    // 同じ一覧を読める)。名前で呼んだ時・--all・範囲が決まらない時は渡さない = 入口は全部を見る(D505)
+    delete env.PHASE_RANGE;
+    if (watched(t) && changes?.files) env.PHASE_RANGE = range ?? "-";
     if (offline) for (const k of Object.keys(env)) if (OFFLINE_ENV.test(k)) delete env[k];
     const [cmd, args] = command(repo, join(t.dir, t.decl[mode]), offline);
     const r = spawnSync(cmd, [...args, ...pass], { cwd: repo, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });

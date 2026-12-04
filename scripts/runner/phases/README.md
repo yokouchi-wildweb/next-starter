@@ -63,6 +63,7 @@ pnpm generate [<対象>] [--phase=<段階>] [--range=<前>...<先>] [-- <入口�
   - この時の phase.json は取り込む区間の木の宣言として読む: outputs の古い形(glob の文字列・kind や source の省略)もそろえて読み、止めない。このリポの宣言としては止める(`scan.mjs` の strict)
 - 回す: watch の無い対象・対象の名前で呼んだ時・`--all`・watch の段階でない時・範囲が決まらない時(理由を 1 行出す)
 - watch は「この対象の検査を落としうる変更」の glob。迷ったら広めに書く(足りないと壊れた変更が素通りする)
+- watch で選んで回す時だけ、入口に env `PHASE_RANGE`(`--range` の値、無ければ `-` = 既定の範囲)を渡す。入口は `changed.mjs` の `changedFiles(repo, { range })` で同じ一覧を読み、答えが変わらない部分を飛ばしてよい(例: `scripts/workflow/rules` は決まりそのものが範囲に無ければ、覆いは範囲のファイルだけ、生成物の検査は範囲が生成器・宣言・生成物に当たる時だけ。D505)。名前で呼んだ時・`--all`・範囲が決まらない時は渡さない = 全部を見る
 - 上流の対象は段階 ship に乗る物すべてが watch を持つ。structure の対象の範囲は `watchCoverage.test.mjs` が縛る: 検査の入口から dpdm で届くファイルと、入口が fs で読むデータ(表 READS)の全部が watch に当たらなければ落ちる。入口に読む物を足したら表と watch を一緒に直す
 - 共通に入れる物: `tsconfig.json`・`package.json`・`pnpm-lock.yaml`(依存と解決)・`scripts/runner/phases/**`・`scripts/runner/preload/**`(起動のしかた)。src 全体を読む検査(admin-menu・config・cron・cycles・extensions・proxies・registry・routes)は `src/**`
 
