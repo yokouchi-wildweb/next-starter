@@ -23,11 +23,12 @@ export const POST = createApiRoute(
   async (req) => {
     const body = await req.json().catch(() => ({}));
     const ip = await getClientIp();
-    const response = NextResponse.json({});
-    const result = await completePasswordReset({ body, cookies: response.cookies, ip: ip ?? undefined });
-    const answer = NextResponse.json({ destination: result.destination, requiresReactivation: result.requiresReactivation });
-    // セッションの Cookie(establishSession が置いた物)を本文の応答へ写す
-    for (const cookie of response.cookies.getAll()) answer.cookies.set(cookie);
-    return answer;
+    // establishSession が置くセッションの Cookie の運び手(本文の応答へヘッダーごと引き継ぐ。ここでは Cookie を書かない)
+    const cookieCarrier = new NextResponse(null);
+    const result = await completePasswordReset({ body, cookies: cookieCarrier.cookies, ip: ip ?? undefined });
+    return NextResponse.json(
+      { destination: result.destination, requiresReactivation: result.requiresReactivation },
+      { headers: cookieCarrier.headers },
+    );
   },
 );

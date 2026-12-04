@@ -44,27 +44,29 @@ export const POST = createApiRoute(
     // 招待リンク由来の保留コード(券の印が先)
     const pendingInviteCode = gate.enabled("referral") ? req.cookies.get(INVITE_LINK_COOKIE_NAME)?.value?.trim() || null : null;
 
-    const response = NextResponse.json({});
+    // establishSession が置くセッションの Cookie の運び手(本文の応答へヘッダーごと引き継ぐ。ここでは Cookie を書かない)
+    const cookieCarrier = new NextResponse(null);
     const result = await submitSignup({
       token: ticketTokenOf(req.cookies),
       form,
       providers: connectionProviderRegistry.list(),
-      responseCookies: response.cookies,
+      responseCookies: cookieCarrier.cookies,
       ip: ip ?? undefined,
       acquisition,
       pendingInviteCode,
     });
 
     // 応答は画面が使う物だけ(users の行は返さない: 古い列・状態の欄を外へ出さない)
-    const body = NextResponse.json({
-      userId: result.user.id,
-      destination: result.destination,
-      requiresReactivation: result.requiresReactivation,
-      rejoin: result.isRejoin,
-      inviteCode: result.inviteCode,
-    });
-    // セッションの Cookie(establishSession が置いた物)を本文の応答へ写す
-    for (const cookie of response.cookies.getAll()) body.cookies.set(cookie);
+    const body = NextResponse.json(
+      {
+        userId: result.user.id,
+        destination: result.destination,
+        requiresReactivation: result.requiresReactivation,
+        rejoin: result.isRejoin,
+        inviteCode: result.inviteCode,
+      },
+      { headers: cookieCarrier.headers },
+    );
     clearTicketCookie(body.cookies);
     if (cookieTouches.length > 0) body.cookies.delete(ACQUISITION_COOKIE_NAME);
     if (pendingInviteCode) body.cookies.delete(INVITE_LINK_COOKIE_NAME);

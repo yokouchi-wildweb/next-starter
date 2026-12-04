@@ -73,10 +73,10 @@ export async function runLossyWrite<T>(label: string, fn: () => Promise<T>): Pro
   return fn();
 }
 
-/** PostgreSQL の「読み取り専用の取引で書いた」(SQLSTATE 25006)か。drizzle の包み(DrizzleQueryError の cause)も見る */
-export function isReadOnlyTransactionError(error: unknown): boolean {
+/** PostgreSQL の「読み取り専用の取引で書いた」(SQLSTATE 25006)の誤りそのもの。drizzle の包み(DrizzleQueryError の cause)の中も見る。無ければ null */
+export function readOnlyTransactionErrorOf(error: unknown): Error | null {
   for (let current: unknown = error, depth = 0; current && depth < 3; current = (current as { cause?: unknown }).cause, depth++) {
-    if ((current as { code?: unknown }).code === "25006") return true;
+    if ((current as { code?: unknown }).code === "25006") return current as Error;
   }
-  return false;
+  return null;
 }
