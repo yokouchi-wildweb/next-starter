@@ -6,6 +6,7 @@
 // - 閉: 取引はふつうの db.transaction。積む物が無い道(ログインだけのつながり・自前の基底のセッションの失効)はそのまま動き、
 //   積もうとしたら OutboxClosedError(開く条件が破れた設定 = 鍵を保存する用途を閉じた送り箱で使った)。押す物は無い
 // 呼び手: connections/addUse・removeUse、sessionInvalidation、plugs/userLifecycle の 3 つの項目(項目は送り箱を直に読まない)
+// - enqueueInTxIfOpen: 開く条件(D58 (5))の外の副作用(物理削除のカスタムトークンのアカウントの削除)。閉なら積まずに null
 
 import { gate } from "@/featureGate";
 import { enqueueOutbox, kickOutbox, withOutbox, type OutboxEnqueueInput, type OutboxEnqueueResult } from "@/domains/core/outbox/services/server";
@@ -35,6 +36,12 @@ export function runWithOutbox<T>(fn: (scope: { tx: DbTransaction; enqueue: Outbo
 /** 呼び手の取引の中で 1 行積む(節目の項目)。閉なら OutboxClosedError */
 export function enqueueInTx(tx: DbTransaction, input: OutboxEnqueueInput): Promise<OutboxEnqueueResult> {
   if (!gate.enabled("outbox")) return refuse(input);
+  return enqueueOutbox(tx, input);
+}
+
+/** 呼び手の取引の中で 1 行積む。送り箱が閉なら積まずに null(開く条件の外の副作用: 呼び手が記録して先へ進む) */
+export function enqueueInTxIfOpen(tx: DbTransaction, input: OutboxEnqueueInput): Promise<OutboxEnqueueResult | null> {
+  if (!gate.enabled("outbox")) return Promise.resolve(null);
   return enqueueOutbox(tx, input);
 }
 

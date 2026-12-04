@@ -5,6 +5,8 @@
 // - 選んだ実装のアカウントは身元の表から(providerAccountOf の偽物)。持たない利用者(自前・デモ・外部ログインだけ): 積まない
 // - security_locked から戻すと自前の資格のロックの状態を同じ tx で消す
 // - providerAccount: hardDeleting で auth.deleteAccount(行が消える前に読んだ id)。メール・電話の写しは持たない
+//   Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)の auth.deleteCustomTokenAccount も積む(自前の実装でも)。
+//   鍵が無い(local だけ)= 積まない、送り箱が閉 = 積まずに警告 1 行(物理削除は止めない)
 // - ほかの利用者の行も同じアカウントを指す(古い列の provider_uid・身元の行、T106)時: 提供元へ積まず監査 auth.provider_account.call_skipped(両方の id)
 // - sessionInvalidation: banned / security_locked で境界・監査(同じ tx)・auth.revokeSessions、banned は auth.disableAccount(true)、
 //   banned → active は auth.disableAccount(false)、ほかの遷移は何もしない
@@ -19,6 +21,15 @@ const calls: string[] = [];
 let account: { issuer: string; subject: string } | null = null;
 /** 同じアカウントを指すほかの利用者(偽物の tx.execute が返す行) */
 let holders: string[] = [];
+/** Firebase の鍵がある(カスタムトークンのアカウントが作られうる) */
+let firebaseKeys = false;
+/** 送り箱が開いている */
+let outboxOpen = true;
+const warns: string[] = [];
+
+mock.module("../../services/server/createFirebaseToken", {
+  namedExports: { customTokenAccountsExist: () => firebaseKeys },
+});
 
 mock.module("../../services/server/identity/identityReads", {
   namedExports: { providerAccountOf: async () => account },
@@ -30,6 +41,12 @@ mock.module("@/lib/drizzle", { namedExports: { db: {} } });
 mock.module("../../services/server/outboxScope", {
   namedExports: {
     enqueueInTx: async (_tx: unknown, input: { kind: string; payload: Record<string, unknown> }) => {
+      const { v: _v, ...rest } = input.payload;
+      calls.push(`enqueue:${input.kind}:${JSON.stringify(rest)}`);
+      return { id: `job-${calls.length}`, duplicate: false };
+    },
+    enqueueInTxIfOpen: async (_tx: unknown, input: { kind: string; payload: Record<string, unknown> }) => {
+      if (!outboxOpen) return null;
       const { v: _v, ...rest } = input.payload;
       calls.push(`enqueue:${input.kind}:${JSON.stringify(rest)}`);
       return { id: `job-${calls.length}`, duplicate: false };
@@ -139,4 +156,41 @@ test("sessionInvalidation: 共有のアカウントは banned でも提供元へ
     "audit:auth.session.invalidated:status_ban:tx",
     "audit:auth.provider_account.call_skipped:u1:auth.revokeSessions+auth.disableAccount:heldBy=u2:tx",
   ]);
+});
+
+test("providerAccount: Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)も積み、1 回で押す", async () => {
+  firebaseKeys = true;
+  try {
+    account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
+    await providerAccount.hardDeleting?.tx?.(base, tx);
+    assert.deepEqual(calls, [
+      'enqueue:auth.deleteAccount:{"accountId":"fb-1"}',
+      'enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}',
+      "afterCommit:auth/providerAccount.hardDeleting kick",
+    ]);
+    // 自前の実装(選んだ実装のアカウントが無い)でも鍵があればカスタムトークンのアカウントは積む
+    calls.length = 0;
+    account = null;
+    await providerAccount.hardDeleting?.tx?.(base, tx);
+    assert.deepEqual(calls, ['enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}', "afterCommit:auth/providerAccount.hardDeleting kick"]);
+  } finally {
+    firebaseKeys = false;
+  }
+});
+
+test("providerAccount: 鍵があっても送り箱が閉なら積まずに警告 1 行、物理削除は止めない", async () => {
+  firebaseKeys = true;
+  outboxOpen = false;
+  const warn = mock.method(console, "warn", (line: string) => void warns.push(line));
+  try {
+    account = null;
+    await providerAccount.hardDeleting?.tx?.(base, tx);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(warns.map((line) => JSON.parse(line)), [{ event: "custom token account kept (outbox closed)", domain: "auth", userId: "u1" }]);
+  } finally {
+    warn.mock.restore();
+    firebaseKeys = false;
+    outboxOpen = true;
+    warns.length = 0;
+  }
 });

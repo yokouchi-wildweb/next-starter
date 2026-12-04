@@ -4,12 +4,14 @@
 import type { OutboxHandler } from "@/domains/core/outbox/points";
 
 import { handler as outboxHandlers_auth_deleteAccount } from "@/domains/core/auth/plugs/outboxHandlers/deleteAccount";
+import { handler as outboxHandlers_auth_deleteCustomTokenAccount } from "@/domains/core/auth/plugs/outboxHandlers/deleteCustomTokenAccount";
 import { handler as outboxHandlers_auth_disableAccount } from "@/domains/core/auth/plugs/outboxHandlers/disableAccount";
 import { handler as outboxHandlers_auth_revokeProviderKey } from "@/domains/core/auth/plugs/outboxHandlers/revokeProviderKey";
 import { handler as outboxHandlers_auth_revokeSessions } from "@/domains/core/auth/plugs/outboxHandlers/revokeSessions";
 
 export const outboxHandlers: { domain: string | null; name: string; requires: readonly string[]; plug: OutboxHandler }[] = [
   { domain: "auth", name: "deleteAccount", requires: [], plug: outboxHandlers_auth_deleteAccount },
+  { domain: "auth", name: "deleteCustomTokenAccount", requires: [], plug: outboxHandlers_auth_deleteCustomTokenAccount },
   { domain: "auth", name: "disableAccount", requires: [], plug: outboxHandlers_auth_disableAccount },
   { domain: "auth", name: "revokeProviderKey", requires: [], plug: outboxHandlers_auth_revokeProviderKey },
   { domain: "auth", name: "revokeSessions", requires: [], plug: outboxHandlers_auth_revokeSessions },
