@@ -1,5 +1,5 @@
 // src/domains/core/auth/services/server/duplicates/findAccountsByEmail.test.ts
-// 重複の確かめ(偽物の読み口、DB 不要)
+// 重複の確かめ(偽物の読み口、DB 不要): 当たり・手段・退会者・仮の行・論理削除の行だけのアドレス(リンクを送る時の答え)
 // 実行: pnpm test src/domains/core/auth/services/server/duplicates/findAccountsByEmail.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -60,6 +60,26 @@ test("退会済みだけ: 当たりにせず withdrawn。登録の途中(pending
 test("手段の無い登録済み(デモなど): registered で means none", async () => {
   const { find } = setup({ users: [{ id: "u5", status: "active" }] });
   assert.deepEqual(await find("a@example.com", { providers }), { registered: true, means: "none", providers: [], withdrawn: false, userId: "u5", returning: null });
+});
+
+test("論理削除の行(管理者の削除)だけが持つ: リンクを送る時に registered・means none(手段を読まない)・戻す行にしない", async () => {
+  const deletedAt = new Date("2026-12-01T00:00:00Z");
+  for (const status of ["active", "withdrawn", "pending"]) {
+    const { find } = setup({ users: [{ id: "u6", status, deletedAt }], passwords: ["u6"], issuers: { u6: [LINE] } });
+    assert.deepEqual(
+      await find("a@example.com", { providers }),
+      { registered: true, means: "none", providers: [], withdrawn: false, userId: "u6", returning: null },
+      status,
+    );
+  }
+});
+
+test("生きている行が在れば論理削除の行より先にそちらで答える", async () => {
+  const deletedAt = new Date("2026-12-01T00:00:00Z");
+  const { find } = setup({ users: [{ id: "u7", status: "active", deletedAt }, { id: "u8", status: "withdrawn" }] });
+  const result = await find("a@example.com", { providers });
+  assert.equal(result.registered, false);
+  assert.deepEqual(result.returning, { userId: "u8", status: "withdrawn" });
 });
 
 test("空のメールは引かない", async () => {

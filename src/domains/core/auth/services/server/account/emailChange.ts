@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/account/emailChange.ts
 //
 // メールアドレスの変更・登録(auth.account、D81 D90 D91 (f)(h) D58 (1) D65)。依存は createEmailChange に渡す(単体テストは偽物、本物の束は ./index.ts)。
-// - requestEmailChange: 新しいアドレスを正規化 → 今と同じ 400 email_unchanged → ほかの利用者(削除されていない行、退会者も)が持つ 409 email_taken →
+// - requestEmailChange: 新しいアドレスを正規化 → 今と同じ 400 email_unchanged → ほかの利用者(退会者・論理削除の行も = users_email_uq が数える行の全部)が持つ 409 email_taken →
 //   確かめのリンク(kind email_change、user_id = 本人、文脈 = 行き先)を新しいアドレスへ。古いアドレスは使う時まで触らない。
 //   メールの無い利用者も同じ道(『メールを登録』、D91 (f))
 // - confirmEmailChange: 『続ける』の POST だけが呼ぶ(セッションは要らない: リンクが本人を運ぶ)。リンクを使い切る → もう一度ぶつかりを確かめる →
@@ -31,7 +31,7 @@ export class EmailTakenError extends DomainError {
 export type EmailChangeDeps = {
   /** 本人の今のアドレス(利用者が居なければ undefined、アドレスが無ければ null) */
   currentEmailOf: (userId: string) => Promise<string | null | undefined>;
-  /** 正規化したアドレスを持つ、削除されていない利用者の id */
+  /** 正規化したアドレスを持つ利用者の id(論理削除の行も) */
   holdersOf: (normalizedEmail: string) => Promise<string[]>;
   issueLink: (input: IssueLinkInput<"email_change">) => Promise<{ expiresAt: Date }>;
   consumeLink: (token: string, kind: "email_change") => Promise<ConsumedLink<"email_change">>;

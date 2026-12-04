@@ -3,7 +3,9 @@
 // 同じメールの利用者が居るかと、居ればその人のログインの手段(D86 D91 (c)、auth.signupFlow の重複の確かめ)。
 // 確かめる所: 確かめのリンクを送る時(POST /api/auth/links/signup)・外部の提供元からの戻り(T69)・最後は DB の unique(02-10)。
 // - メールは正規化して比べる(normalizeEmail。users.email はこの形で保存する = 部分一意 users_email_uq なので、
-//   user の listActiveByNormalizedEmail は正規化した入力を保存した値とそのまま比べる)
+//   user の listByNormalizedEmail は正規化した入力を保存した値とそのまま比べる)。読む行は一意が数える行の全部(論理削除の行も、D73)
+// - 論理削除の行(管理者の削除)だけが持つアドレス = 当たり(registered)で手段 none(D86 の案内の形。ログインも再設定も通らないので
+//   手段は出さない)。戻す行にはしない(管理者の削除は本人の退会ではない = D63 の戻す・断るの外)。送信で一意にぶつかる 500 にしない
 // - 当たり = 本登録済みの状態(USER_REGISTERED_STATUSES)の利用者。退会済みだけの時は withdrawn: true(当たりにしない、
 //   戻すか断るかは身元を確かめた後の 1 つの判断 ../signup/withdrawn.ts)。登録の途中(pending)の古い行は当たりにせず、returning で返す
 //   (登録の送信が同じ users.id に戻す。仮の行は 02-9 の切り替えで消え、今は作られない = 古い行が残っている時だけ返る)
@@ -38,9 +40,10 @@ export type DuplicateCheckResult = {
 };
 
 /** 読む利用者の最小の形 */
-export type DuplicateUserRow = { id: string; status: string; createdAt?: Date | null };
+export type DuplicateUserRow = { id: string; status: string; createdAt?: Date | null; deletedAt?: Date | null };
 
 export type FindAccountsDeps = {
+  /** 正規化したメールの行の全部(論理削除の行も。deletedAt で見分ける) */
   listUsers: (normalizedEmail: string, tx?: DbTransaction) => Promise<DuplicateUserRow[]>;
   isRegistered: (status: string) => boolean;
   /** パスワードを持つか(自前の資格 または 選んだ実装のメールのアカウント) */
@@ -61,9 +64,12 @@ export function createFindAccountsByEmail(deps: FindAccountsDeps) {
   return async function findAccountsByEmail(email: string, options: FindAccountsOptions): Promise<DuplicateCheckResult> {
     const normalized = normalizeEmail(email);
     if (!normalized) return NONE;
-    const rows = await deps.listUsers(normalized, options.tx);
+    const all = await deps.listUsers(normalized, options.tx);
+    const rows = all.filter((row) => !row.deletedAt);
     const hit = rows.find((row) => deps.isRegistered(row.status));
     if (!hit) {
+      const deleted = rows.length === 0 ? all.find((row) => row.deletedAt) : undefined;
+      if (deleted) return { ...NONE, registered: true, userId: deleted.id };
       const withdrawn = rows.find((row) => row.status === "withdrawn");
       if (withdrawn) return { ...NONE, withdrawn: true, userId: withdrawn.id, returning: { userId: withdrawn.id, status: "withdrawn" } };
       const pending = rows.find((row) => row.status === "pending");

@@ -63,10 +63,15 @@ function extractAxiosMessage(data: unknown): string | undefined {
 
 const DEFAULT_FALLBACK_MESSAGE = "リクエストに失敗しました";
 
+/** routeFactory の認可の拒否が付ける code（src/lib/routeFactory/enforceAccess.ts accessDenialResponse） */
+const ACCESS_DENIAL_CODES: readonly string[] = ["unauthenticated", "forbidden"];
+
 /**
  * 開発中のブラウザに限り 401/403 をコンソールへ警告する。
  * 認可の拒否は SWR 経由で「データ 0 件」として描画され、気づかず壊れたままになりやすい。
  * サーバーがボディに載せる domain / operation があれば併記する（ドメインルートのみ）。
+ * ボディの code が認可の拒否のもの以外（withdrawn_refused など、サービスが理由を付けた断り）は期待どおりの断りとして info に出す
+ * （権限の設定の誤りと読ませない）。
  */
 function warnAuthDenialInDev(status: number, url: string | undefined, responseData: unknown): void {
   if (!isDevelopment()) return;
@@ -74,8 +79,12 @@ function warnAuthDenialInDev(status: number, url: string | undefined, responseDa
 
   const info =
     typeof responseData === "object" && responseData !== null
-      ? (responseData as { domain?: unknown; operation?: unknown })
+      ? (responseData as { domain?: unknown; operation?: unknown; code?: unknown })
       : {};
+  if (typeof info.code === "string" && !ACCESS_DENIAL_CODES.includes(info.code)) {
+    console.info(`[authz] ${status} ${info.code}: ${url ?? "(unknown url)"} — サーバーが理由を付けた断り(期待どおり。権限の設定の誤りではない)`);
+    return;
+  }
   const domain = typeof info.domain === "string" ? ` | domain: ${info.domain}` : "";
   const operation = typeof info.operation === "string" ? ` | operation: ${info.operation}` : "";
 

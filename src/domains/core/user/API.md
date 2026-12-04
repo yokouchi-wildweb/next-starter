@@ -13,7 +13,7 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 - `signupIp`: 登録時 IP（referral / 管理画面が参照）
 - `metadata`: JSONB。`loginHistory`（直近ログイン履歴）等を格納
 
-- 秘匿カラムは無い: パスワードのハッシュとロックの数は auth のパスワードの資格の表（`auth_password_credentials`、D97）。メールで引くのは `finders/listActiveByEmail.ts`（論理削除されていない行、auth の自前のログインが自前の身元を持つ行を選ぶ）・`finders/listActiveByNormalizedEmail.ts`（退会済みも返す。auth の重複の確かめが読む）。`localCredentials.ts` は口 auth の local の store が呼ぶ書き込みだけ（メール・電話を、自前の身元の利用者の id の行へ）。
+- 秘匿カラムは無い: パスワードのハッシュとロックの数は auth のパスワードの資格の表（`auth_password_credentials`、D97）。メールで引くのは `finders/listActiveByEmail.ts`（論理削除されていない行、auth の自前のログインが自前の身元を持つ行を選ぶ）・`finders/listActiveByNormalizedEmail.ts`（退会済みも返す、論理削除は飛ばす。auth のパスワードの再設定が読む）・`finders/listByNormalizedEmail.ts`（論理削除の行も = `users_email_uq` が数える行の全部。auth の重複・メールの変更の確かめが読む）。`localCredentials.ts` は口 auth の local の store が呼ぶ書き込みだけ（メール・電話を、自前の身元の利用者の id の行へ）。
 
 - メール（D73 D91 (a)）: 保存する形は `normalizeEmail`（前後の空白・NFC・小文字。スキーマの `email` が書く前にそろえる）。1 メール 1 アカウント = 部分一意 `users_email_uq`（メールの在る行の全部、退会・論理削除の行も。アドレスを空けるのは物理削除だけ）。書く前の確かめと書いた時のぶつかりは `helpers/emailMatch.ts`（`assertEmailFree`・`withEmailUnique`）で同じ 409「同じメールアドレスのユーザーが既に存在します」
 

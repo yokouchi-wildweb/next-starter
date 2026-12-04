@@ -90,10 +90,10 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `registrationTicket` の `openTicket` / `readTicket` / `closeTicket` | `(content, tx?)` → `{ token, ticket }` / `(token, tx?)` → 券 \| null / `(id, tx)` | 券の値はハッシュだけを `auth_registration_tickets` に。中身 = 確かめたメール・入口・外部の身元と受け取った情報・行き先(同じオリジンの相対パスだけ)・印(招待・流入)。フォームの取引の中で閉じる |
 | `registrationTicket` の `openTicketFromSignupLink` | `(token)` → `{ token, ticket }` | 新規登録のリンクを使い切り、同じ取引で券を開く |
 | `registrationTicket` の Cookie の口 | `setTicketCookie` / `ticketTokenOf` / `clearTicketCookie` | Cookie `reg_ticket`: httpOnly・本番 secure・sameSite lax・path /・券の期限まで |
-| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
+| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。行は一意 `users_email_uq` が数える全部(論理削除の行も)を読み、論理削除の行(管理者の削除)だけが持つアドレスは `registered: true`・`means: "none"`(手段を出さない、戻す行にしない)。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
 
 - 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しは 60 秒あける(429 `link_resend_too_soon`・`retryAfterSeconds`)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
-- `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
+- `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済み(論理削除の行だけが持つアドレスも、`means: "none"`)に当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
 - `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切り、相手を決め直して(本登録済み 409 `already_registered`、リンクは使わない / 退会者を断る 403 `withdrawn_refused`)券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
 - 期限切れの行は expiryRules の項目 `verificationLinksPrune`・`registrationTicketsPrune` が消す
 
@@ -140,7 +140,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
-| `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(削除されていない行、退会者も、D91 (h))が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
+| `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(退会者・論理削除の行も = `users_email_uq` が数える行の全部、D91 (h) D73)が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
 | `confirmEmailChange` | `({ token, ip? })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が資格の操作の 3 段(意図 → 提供元のログインの名前 = パスワードを持つ人だけ → 本体の TX で `users.email` と意図を閉じる、D58 (1) D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
 
 - `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_resend_too_soon`(`retryAfterSeconds`)・`link_email_limited`
