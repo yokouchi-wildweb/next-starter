@@ -35,8 +35,6 @@ export const RegistrationSchema = z.object({
   profileData: z.record(z.unknown()).optional(),
   /** 招待コード（任意） */
   inviteCode: z.string().trim().optional(),
-  /** 宣伝の同意（任意。false = 宣伝の種別まるごとの停止を書く、省略 = 何もしない。上流の画面は送らない、D88） */
-  marketingConsent: z.boolean().optional(),
 });
 
 
@@ -44,7 +42,7 @@ export const RegistrationSchema = z.object({
  * 本登録フォームの送信(POST /api/auth/signup/submit、auth.signupFlow)。誰かとメールは登録の券(httpOnly の Cookie)が持ち、フォームは送らない(D76)
  * - password: メールで登録する時(券に外部の身元が無い時)だけ必須。外部ログインで登録する人は持たない(D89)
  * - agreeToTerms: 規約(利用規約・プライバシーポリシー)への同意。true だけ通す(同意の記録は legal、D109)
- * - consents: 増設点 signupConsents の項目への値(鍵 = 項目の name。上流のフォームに欄は無く形は項目が確かめる、D110)
+ * - consents: 増設点 signupConsents の項目への値(鍵 = 項目の name。label を持ち今記録する項目だけ上流のフォームがチェックを 1 つ出す(既定は外れ・規約とは別)。形は項目が確かめる、D110)
  * - inviteCode: 省略 = 券の招待の印、"" = 招待を使わない
  */
 export const SignupSubmitSchema = z.object({

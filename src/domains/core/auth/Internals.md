@@ -132,7 +132,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 ### 宣伝の同意
 
-- 本登録フォームの宣伝の同意は受け口 `signupConsents` の messaging の項目 `marketingConsent`(Extension)。上流のフォームに欄は無く、欄を足した画面が `consents.marketingConsent` を送る。記録は messaging の宣伝のメールの同意(履歴のラベル = 設定の文、D110 D234)
+- 本登録フォームの宣伝の同意は受け口 `signupConsents` の messaging の項目 `marketingConsent`(Extension)。門 `messagingPromotionEmail` が開いている間だけ(項目の `isActive()`)上流のフォームがチェックを 1 つ出し(文 = 項目の `label`、既定は外れ・規約とは別)、`consents.marketingConsent` を送る。記録は messaging の宣伝のメールの同意(履歴のラベル = 設定の文、D110 D234)
 - 退会者の戻りは前の同意を引き継がず新しく聞く(D63 (3))
 
 ### ページの認可(proxy → 範囲の guard.ts → loader の access)
