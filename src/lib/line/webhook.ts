@@ -6,7 +6,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 import type { ConnectionEvent } from "@/lib/authBackend/points";
 
-import { getLineMessagingConfig } from "./env";
+import { getLineMessagingConfig } from "./channels";
 import type { LineWebhookBody } from "./types";
 
 /**

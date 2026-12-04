@@ -4,19 +4,23 @@
 // - 本文の HMAC-SHA256 (base64) と同じ署名は true
 // - 違う署名・長さが違う署名・空の署名・不正な base64 は例外を出さずに false
 // 実行: pnpm test src/lib/line/webhook.test.ts
-import { before, test } from "node:test";
+// (チャネルの値は ./channels を偽物に差し替える。tsx は CJS として読む → before() で import)
+import { before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "crypto";
-
-import { verifySignature } from "./webhook";
 
 const SECRET = "test-channel-secret";
 const BODY = JSON.stringify({ destination: "U0", events: [] });
 const sign = (body: string, secret = SECRET) => createHmac("SHA256", secret).update(body).digest("base64");
 
-before(() => {
-  process.env.LINE_MESSAGING_CHANNEL_SECRET = SECRET;
-  process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN = "test-token";
+mock.module("./channels", {
+  namedExports: { getLineMessagingConfig: () => ({ channelAccessToken: "test-token", channelSecret: SECRET }) },
+});
+
+let verifySignature: typeof import("./webhook").verifySignature;
+
+before(async () => {
+  ({ verifySignature } = await import("./webhook"));
 });
 
 test("正しい署名は true", () => {
