@@ -21,6 +21,7 @@ export { InviteCodeField } from "./InviteCodeField";
 export { RateLimitWarningModal } from "./RateLimitWarningModal";
 export { RateLimitWarningContent } from "./RateLimitWarningContent";
 export { RegistrationSteps } from "./RegistrationSteps";
+export { SignupConsentFields, type SignupConsentFieldsProps } from "./SignupConsentFields";
 export { SignupRegistrationForm } from "./Form";
 
 export type RegistrationProps = {

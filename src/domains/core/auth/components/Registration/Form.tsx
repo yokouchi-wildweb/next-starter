@@ -28,6 +28,7 @@ import { RecaptchaBadge, RecaptchaV2Challenge } from "@/lib/recaptcha";
 
 import { InviteCodeField } from "./InviteCodeField";
 import { RateLimitWarningModal } from "./RateLimitWarningModal";
+import { SignupConsentFields } from "./SignupConsentFields";
 
 export type SignupRegistrationFormProps = {
   /** useSignupRegistrationForm の戻り値(券の値を読み終えた後) */
@@ -122,14 +123,7 @@ export function SignupRegistrationForm({ registration }: SignupRegistrationFormP
         </Para>
       )}
 
-      {consentSlots.map((slot) => (
-        <ControlledField
-          key={slot.name}
-          control={form.control}
-          name={`consents.${slot.name}`}
-          renderInput={(field) => <ControlledSingleCardCheckbox field={field} label={slot.label} />}
-        />
-      ))}
+      <SignupConsentFields control={form.control} slots={consentSlots} />
 
       {rootErrorMessage ? (
         <Para tone="destructive" size="sm">
