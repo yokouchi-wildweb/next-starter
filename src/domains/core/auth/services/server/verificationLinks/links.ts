@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/verificationLinks/links.ts
 //
 // 確かめのリンクの本体(auth.verificationLinks、D8 D65-D67 D83)。依存は createVerificationLinks に渡す(単体テストは偽物、本物の束は ./index.ts)。
-// - issueLink: 宛先を正規化 → 送り直しの間(resendGapSeconds)→ 宛先ごとの回数(consumeRateLimit、IP ごとはルートの rateLimit)→
+// - issueLink: 宛先を正規化 → 宛先ごとの回数(consumeRateLimit、IP ごとはルートの rateLimit。送り直しの間は置かない、D139)→
 //   同じ種類 × 宛先の前のリンクを使えなくして新しい行(値はハッシュだけ)→ 取引の後にメール(送れなければ行を消して 500)
 // - consumeLink: 『続ける』の POST だけが呼ぶ(GET では使わない、D65)。種類が合い・未使用・期限内の時だけ 1 回通る。
 //   無い・使用済み・期限切れ・種類違いは同じ 1 つの誤り(どれかを教えない)
@@ -21,25 +21,11 @@ export const VERIFICATION_LINK_PATH = "/auth/continue";
 export const INVALID_LINK_MESSAGE = "このリンクは無効か、期限が切れています。もう一度やり直してください。";
 export const INVALID_LINK_CODE = "link_invalid";
 
-/** 送り直しが早すぎる(429、details.retryAfterSeconds = あと何秒) */
-export class LinkResendTooSoonError extends DomainError {
-  readonly retryAfterSeconds: number;
-  constructor(retryAfterSeconds: number) {
-    super(`メールを送ったばかりです。${retryAfterSeconds} 秒ほど待ってからもう一度お試しください。`, {
-      status: 429,
-      code: "link_resend_too_soon",
-      details: { retryAfterSeconds },
-    });
-    this.name = "LinkResendTooSoonError";
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
-
 export const LINK_EMAIL_LIMIT_MESSAGE = "このメールアドレスへの送信が多すぎます。しばらくしてからお試しください。";
 
 export type VerificationLinkDeps = {
   store: VerificationLinkStore;
-  config: () => { ttlMinutes: number; resendGapSeconds: number; perEmail: { windowSeconds: number; limit: number } };
+  config: () => { ttlMinutes: number; perEmail: { windowSeconds: number; limit: number } };
   /** 宛先ごとの回数を数える(true = 通す) */
   countEmail: (kind: VerificationLinkKind, email: string, rule: { windowSeconds: number; limit: number }) => Promise<boolean>;
   /** リンクのメールを送る(投げたら送れなかった) */
@@ -61,11 +47,6 @@ export function createVerificationLinks(deps: VerificationLinkDeps) {
     const config = deps.config();
     const at = now();
 
-    const newest = await deps.store.newestCreatedAt(input.kind, email);
-    if (newest) {
-      const elapsed = (at.getTime() - newest.getTime()) / 1000;
-      if (elapsed < config.resendGapSeconds) throw new LinkResendTooSoonError(Math.ceil(config.resendGapSeconds - elapsed));
-    }
     if (!(await deps.countEmail(input.kind, email, config.perEmail))) {
       throw new DomainError(LINK_EMAIL_LIMIT_MESSAGE, { status: 429, code: "link_email_limited" });
     }

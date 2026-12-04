@@ -2,7 +2,7 @@
 //
 // 『パスワードを忘れた』の画面の公開 hook(auth.reset、D79)。useForm・再設定のリンクの送信(POST /api/auth/password/forgot)までを持つ。
 // 結果は同じ画面に出す: sent = 送った(宛先を見せる)/ notFound = パスワードを持つアカウントが無い(その場で文と新規登録への道、D79)。
-// 送り直しが早い・宛先ごとの上限は form の誤り(文は authConfig.passwordReset.texts)。行き先(destination)はリンクの値が運ぶ(再設定の後にそこへ戻す)。
+// 宛先ごとの上限は form の誤り(文は authConfig.passwordReset.texts)。行き先(destination)はリンクの値が運ぶ(再設定の後にそこへ戻す)。
 // 既定の部品 ForgotPassword はこれを呼んで描くだけ。契約 → src/domains/core/auth/API.md「公開 hook」
 
 "use client";
@@ -12,7 +12,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { authConfig } from "@/domains/core/auth/config";
-import { retryAfterSecondsOf, sendPasswordResetLink } from "@/domains/core/auth/services/client/passwordReset";
+import { sendPasswordResetLink } from "@/domains/core/auth/services/client/passwordReset";
 import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
 import { err } from "@/lib/errors";
 
@@ -47,9 +47,6 @@ export function useForgotPassword({ destination }: UseForgotPasswordParams = {})
         const { texts } = authConfig.passwordReset;
         if (code === "account_not_found") {
           setResult({ kind: "notFound", email: trimmed });
-        } else if (code === "link_resend_too_soon") {
-          const seconds = retryAfterSecondsOf(error);
-          form.setError("root", { type: "server", message: texts.resendTooSoon.replace("{seconds}", String(seconds ?? 60)) });
         } else if (code === "link_email_limited") {
           form.setError("root", { type: "server", message: texts.emailLimited });
         } else {

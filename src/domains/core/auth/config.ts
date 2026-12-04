@@ -162,12 +162,11 @@ export type AuthConfig = {
   };
   /**
    * 確かめのリンク(auth.verificationLinks、D8 D83): 新規登録・パスワードの再設定(メールの変更は 02-7)。読み手 services/server/verificationLinks
-   * - ttlMinutes: リンクの寿命(分) / resendGapSeconds: 同じ宛先 × 種類の送り直しをあける秒
+   * - ttlMinutes: リンクの寿命(分)(送り直しの間は置かない、D139)
    * - perEmail: 宛先のメールごとの送る回数の制限(windowSeconds 秒に limit 回、種類ごと)。IP ごとの制限はルートの rateLimit(signupEmail・passwordReset)
    */
   links: {
     ttlMinutes: number;
-    resendGapSeconds: number;
     perEmail: { windowSeconds: number; limit: number };
   };
   /** 登録の券(auth.registrationTicket、D77 D91 (b) D83): ttlMinutes = 券と Cookie の寿命(分)。読み手 services/server/registrationTicket */
@@ -200,7 +199,7 @@ export type AuthConfig = {
     };
   };
   /**
-   * マイページのアカウントの画面の文言(02-7、fork の値)。{email} = 宛先・新しいアドレス / {seconds} = 送り直しまでの秒
+   * マイページのアカウントの画面の文言(02-7、fork の値)。{email} = 宛先・新しいアドレス
    * - details*: アカウント基本情報のメールとパスワードの項目(画面が部品 AccountDetails に値で渡す。タイトル・プロフィール・電話は user の account.texts)
    * - email*: メールの変更・登録(部品 EditEmail と hook useEmailChange の誤りの文)/ continue*: リンクの着地(部品 EmailChangeContinue)
    * - password*: パスワードの設定・変更(部品 EditPassword と hook useSetOwnPassword / useChangeOwnPassword の誤りの文)
@@ -228,7 +227,6 @@ export type AuthConfig = {
       emailRetryLabel: string;
       emailUnchanged: string;
       emailTaken: string;
-      emailResendTooSoon: string;
       emailLimited: string;
       emailSendFailed: string;
       continueTitle: string;
@@ -264,8 +262,8 @@ export type AuthConfig = {
     };
   };
   /**
-   * パスワードの再設定の画面の文言(D79 D80、fork の値)。{email} = 送った宛先 / {seconds} = 送り直しまでの秒
-   * - forgot*: 再設定のリンクを送る画面 / sent*: 送った後 / resendTooSoon: 送り直しが早い / emailLimited: 宛先ごとの回数の上限 /
+   * パスワードの再設定の画面の文言(D79 D80、fork の値)。{email} = 送った宛先
+   * - forgot*: 再設定のリンクを送る画面 / sent*: 送った後 / emailLimited: 宛先ごとの回数の上限 /
    *   notFoundSignupLabel: アカウントが無い時の新規登録への道
    * - reset*: リンクの着地(新しいパスワード、送ると今の端末でログインして行き先へ)/ linkInvalid: 使えないリンク / retryLabel: 送り直しへ
    */
@@ -276,7 +274,6 @@ export type AuthConfig = {
       forgotSubmitLabel: string;
       sentTitle: string;
       sentBody: string;
-      resendTooSoon: string;
       emailLimited: string;
       notFoundSignupLabel: string;
       backToLoginLabel: string;
@@ -396,7 +393,6 @@ const defaults: AuthConfig = {
   },
   links: {
     ttlMinutes: 60,
-    resendGapSeconds: 60,
     perEmail: { windowSeconds: 3600, limit: 5 },
   },
   registrationTicket: {
@@ -444,7 +440,6 @@ const defaults: AuthConfig = {
       emailRetryLabel: "別のメールアドレスにする",
       emailUnchanged: "今と同じメールアドレスです。",
       emailTaken: "このメールアドレスはほかのアカウントで使われています。",
-      emailResendTooSoon: "少し時間をおいてから({seconds}秒後)もう一度お試しください。",
       emailLimited: "このメールアドレスへの送信の回数が上限に達しました。しばらくしてからお試しください。",
       emailSendFailed: "確認のメールの送信に失敗しました",
       continueTitle: "メールアドレスを切り替えます",
@@ -486,7 +481,6 @@ const defaults: AuthConfig = {
       forgotSubmitLabel: "再設定のリンクを送る",
       sentTitle: "メールを送りました",
       sentBody: "{email} にパスワードの再設定のリンクを送りました。メールのリンクを開いて、新しいパスワードを設定してください。届かない時は迷惑メールのフォルダもご確認ください。",
-      resendTooSoon: "少し時間をおいてから({seconds}秒後)もう一度お試しください。",
       emailLimited: "このメールアドレスへの送信の回数が上限に達しました。しばらくしてからお試しください。",
       notFoundSignupLabel: "新規登録へ",
       backToLoginLabel: "ログイン画面に戻る",

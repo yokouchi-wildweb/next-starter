@@ -1,18 +1,18 @@
 // src/domains/core/auth/services/client/passwordReset.ts
 // パスワードの再設定とログインの失敗の理由の client サービス(auth.reset、D79 D80 D82)。
 // - sendPasswordResetLink: 再設定のリンクを送る(POST /api/auth/password/forgot)。パスワードを持つアカウントが無い = 404 code account_not_found・
-//   送り直しが早い = 429 code link_resend_too_soon(本文の retryAfterSeconds)・宛先ごとの上限 = 429 link_email_limited
+//   宛先ごとの上限 = 429 link_email_limited
 // - completePasswordReset: リンクの値と新しいパスワードで設定する(POST /api/auth/password/reset、リンクを使い切るのはこの POST だけ D65)。
 //   成功でセッションの Cookie が置かれ、行き先を返す。使えないリンク = 400 link_invalid
 // - fetchAccountStatus: 選んだ実装(Firebase など)のパスワードを断られた後に理由を聞く(POST /api/auth/password/account-status)
-// 誤りは normalizeHttpError を通した HttpError(本文の code は signupErrorOf、retryAfterSeconds は retryAfterSecondsOf で読む)
+// 誤りは normalizeHttpError を通した HttpError(本文の code は signupErrorOf で読む)
 
 "use client";
 
 import axios from "axios";
 
 import type { LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
-import { isHttpError, normalizeHttpError } from "@/lib/errors";
+import { normalizeHttpError } from "@/lib/errors";
 
 export type SendPasswordResetLinkInput = {
   email: string;
@@ -50,11 +50,4 @@ export async function fetchAccountStatus(email: string): Promise<LoginFailureCod
   } catch (error) {
     throw normalizeHttpError(error, "ログインに失敗しました");
   }
-}
-
-/** 429 link_resend_too_soon の本文の retryAfterSeconds(無ければ null) */
-export function retryAfterSecondsOf(error: unknown): number | null {
-  if (!isHttpError(error)) return null;
-  const value = (error.responseData as { retryAfterSeconds?: unknown } | undefined)?.retryAfterSeconds;
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }

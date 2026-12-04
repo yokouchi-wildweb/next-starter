@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/client/account.ts
 // 本人のアカウントの client サービス(auth.account、02-7、指令 32 のルート)。
 // - requestEmailChange: 新しいアドレスへ確かめのリンクを送る(POST /api/me/email/change。メールの無い人の『メールを登録』も同じ)。
-//   400 email_unchanged / 409 email_taken / 429 link_resend_too_soon(本文の retryAfterSeconds)・link_email_limited
+//   400 email_unchanged / 409 email_taken / 429 link_email_limited
 // - continueEmailChangeLink: リンクの着地の『続ける』(POST /api/auth/links/email-change。セッションは要らない)→ { next, email }。
 //   400 link_invalid / 409 email_taken
 // - setOwnPassword: パスワードを持たない人が足す(POST /api/me/password/set)。409 password_exists / 400 email_required・account_taken(409)
