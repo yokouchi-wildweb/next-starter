@@ -1,17 +1,31 @@
 // src/domains/core/auth/plugs/outboxHandlers の検査(提供元なし。口 auth は偽物): 積んだ中身で口を呼ぶ・何度届いても同じ・
 // 在らないアカウントの無効化は成功・schema が版と欄を確かめる
+// deleteCustomTokenAccount: カスタムトークンのアカウント(uid = users.id)を Firebase から消す。在らなくても成功(Admin SDK の Auth は偽物)
 // 実行: pnpm test src/domains/core/auth/plugs/outboxHandlers/handlers.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 const calls: string[] = [];
 let missing = false;
 
+// lib/firebase の deleteAuthUser の中身(在らない = 成功)ごと動かし、Admin SDK の Auth だけ偽物にする
+mock.module("@/lib/firebase/server/app", {
+  namedExports: {
+    getServerAuth: () => ({
+      deleteUser: async (uid: string) => {
+        if (missing) throw Object.assign(new Error("no user"), { code: "auth/user-not-found" });
+        calls.push(`firebaseDelete:${uid}`);
+      },
+    }),
+  },
+});
+
 let handlers: {
   deleteAccount: typeof import("./deleteAccount").handler;
   revokeSessions: typeof import("./revokeSessions").handler;
   disableAccount: typeof import("./disableAccount").handler;
+  deleteCustomTokenAccount: typeof import("./deleteCustomTokenAccount").handler;
 };
 before(async () => {
   const server = await import("@/lib/authBackend/server");
@@ -31,6 +45,7 @@ before(async () => {
     deleteAccount: (await import("./deleteAccount")).handler,
     revokeSessions: (await import("./revokeSessions")).handler,
     disableAccount: (await import("./disableAccount")).handler,
+    deleteCustomTokenAccount: (await import("./deleteCustomTokenAccount")).handler,
   };
 });
 
@@ -67,4 +82,15 @@ test("schema: 版 1 と欄を確かめる", () => {
   assert.equal(handlers.deleteAccount.schema.safeParse({ v: 2, accountId: "x" }).success, false);
   assert.equal(handlers.disableAccount.schema.safeParse({ v: 1, accountId: "x" }).success, false);
   assert.equal(handlers.revokeSessions.schema.safeParse({ v: 1, accountId: "" }).success, false);
+});
+
+test("deleteCustomTokenAccount: uid のアカウントを Firebase から消す、在らなくても成功、schema は版と uid", async () => {
+  assert.equal(handlers.deleteCustomTokenAccount.kind, "auth.deleteCustomTokenAccount");
+  await handlers.deleteCustomTokenAccount.handle({ v: 1, uid: "u1" }, ctx);
+  assert.deepEqual(calls, ["firebaseDelete:u1"]);
+  missing = true;
+  await handlers.deleteCustomTokenAccount.handle({ v: 1, uid: "u1" }, ctx);
+  assert.deepEqual(calls, ["firebaseDelete:u1"]);
+  assert.equal(handlers.deleteCustomTokenAccount.schema.safeParse({ v: 1, uid: "u1" }).success, true);
+  assert.equal(handlers.deleteCustomTokenAccount.schema.safeParse({ v: 1, uid: "" }).success, false);
 });

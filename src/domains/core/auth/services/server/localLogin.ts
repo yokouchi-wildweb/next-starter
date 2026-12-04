@@ -17,11 +17,12 @@ import {
 } from "@/domains/core/auth/constants/loginFailure";
 import { recordLoginFailure } from "./loginAudit";
 import { DomainError } from "@/lib/errors";
-import { getServerAuth, isFirebaseServerConfigured } from "@/lib/firebase/server";
+import { getServerAuth } from "@/lib/firebase/server";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 import type { User } from "@/domains/core/user/entities";
 import { getRoleCategory } from "@/domains/core/user/constants";
 import { authConfig } from "@/domains/auth/config";
+import { customTokenAccountsExist } from "./createFirebaseToken";
 import { bindVerifiedIdentity } from "./identity";
 import { writePasswordLockState, type PasswordCredentialRow } from "./connections/store";
 import { localCredentialOf } from "./identity/identityReads";
@@ -270,7 +271,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
 
   // Firebase Storage のセキュリティルールで認証を通すためのカスタムトークンを生成する。
   // Firebase のサーバー側が未設定なら作らない(ログインの前提にしない)。設定済みで失敗したときは今まで通り失敗させる(障害を隠さない)
-  const firebaseCustomToken = isFirebaseServerConfigured()
+  const firebaseCustomToken = customTokenAccountsExist()
     ? await getServerAuth().createCustomToken(sessionUser.userId, { admin: getRoleCategory(user.role) === "admin" })
     : null;
 
