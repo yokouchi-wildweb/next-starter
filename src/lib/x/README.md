@@ -25,6 +25,7 @@
    - **Type of App**: `Web App, Automated App or Bot`
    - **Callback URI**: `https://<your-domain>/api/auth/connections/x/callback`（ローカル開発: `http://localhost:3000/api/auth/connections/x/callback`）
    - **Website URL**: アプリの URL
+   - **Request email from users**(App permissions の下): オン。X でのログイン(用途 login)は範囲 `users.email` で確かめたメール(`confirmed_email`)を求める。オンにするには **Terms of service** と **Privacy policy** の URL が要る。オフのままの X の振る舞い(認可が範囲を断るか、メールが返らないか)は X の文書に無い。どちらでも X での新規登録は進まない(メールが無ければ email_required)
 5. 保存すると **Client ID** と **Client Secret** が表示される → `X_OAUTH2_CLIENT_ID` / `X_OAUTH2_CLIENT_SECRET`
 6. 「Keys and tokens」タブで以下を生成（メディアアップロード・公式アカウント投稿に必要な場合のみ）:
    - **API Key and Secret** → `X_API_KEY` / `X_API_SECRET`
@@ -133,9 +134,9 @@ await deleteTweet(client, "1234567890");
 
 lib authBackend の増設点 `connectionProviders` の X の項目 `x`(`plugs/connectionProviders/x.ts`、D106)。X のアカウントでログインする道と、API の用途でつなぐ道。項目は提供元と話して身元・鍵を返すだけで DB を持たない(身元・許可・暗号にした鍵の書き込みはドメイン認証)。
 
-- 宣言: 証し `oauth2`(X は ID トークンを持たない: サーバーでコードを交換し、`GET /2/users/me` の `id` を subject に)・用途 `login`(`users.read tweet.read`)と `api`(`tweet.read tweet.write users.read offline.access`)・鍵の枠 `oauth2`(api の用途だけ鍵を返す)・取り消し `revoke`(`POST /2/oauth2/revoke`、アクセスとリフレッシュを順に)・アプリ内ブラウザで使える
+- 宣言: 証し `oauth2`(X は ID トークンを持たない: サーバーでコードを交換し、`GET /2/users/me` の `id` を subject に)・用途 `login`(`users.read tweet.read users.email`)と `api`(`tweet.read tweet.write users.read offline.access`)・鍵の枠 `oauth2`(api の用途だけ鍵を返す)・取り消し `revoke`(`POST /2/oauth2/revoke`、アクセスとリフレッシュを順に)・アプリ内ブラウザで使える
 - 発行元 `X_ISSUER` = `https://x.com`(項目が宣言する変わらない字面。userXProfile も同じ定数で身元を引く)
-- 身元: `email` は null・`authTime` は null(強さが分からない)・`received` = `{ name, preferred_username }`(画像は取らない)・`grantedScopes` = 応答の `scope`
+- 身元: `email` = login の利用者の API の `confirmed_email`(X の確かめたメール、`emailVerified` true。返らない・用途 api なら null)・`authTime` は null(強さが分からない)・`received` = `{ name, preferred_username }`(画像は取らない)・`grantedScopes` = 応答の `scope`
 - 開始: 認可の URL(`https://x.com/i/oauth2/authorize`)に呼び手の `state` と PKCE(`code_challenge`、S256)。nonce は使わない
 - 誤り: 交換・利用者の API の 4xx・`access_token` や `id` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、5xx・届かない = そのまま投げる
 - 設定: `src/config/lib/x.config.ts` の `oauthClientId` / `oauthClientSecret`(既定は `X_OAUTH2_CLIENT_ID` / `X_OAUTH2_CLIENT_SECRET` を呼んだ時に読む関数)。どちらかが空なら項目は出ない。X Developer Portal のコールバック URL に `https://<your-domain>/api/auth/connections/x/callback` を足す

@@ -23,6 +23,8 @@ export const X_SCOPES = {
   TWEET_WRITE: "tweet.write",
   /** ユーザー情報の読み取り */
   USERS_READ: "users.read",
+  /** 利用者の確かめたメール(user.fields confirmed_email。X のアプリにメールの権限が要る) */
+  USERS_EMAIL: "users.email",
   /** フォロー操作 */
   FOLLOWS_READ: "follows.read",
   FOLLOWS_WRITE: "follows.write",
