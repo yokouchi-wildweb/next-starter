@@ -19,6 +19,15 @@ export type RootLayoutConfig = {
    * 端まで描かない(切り欠きの内側に収める)なら上書きに viewportFit: "auto" を明示する
    */
   viewport: Viewport;
+  /**
+   * アプリ内ブラウザ(LINE・Instagram などの埋め込みの webview)の帯(根の枠の部品 ./InAppBrowserBanner、D64 (2)(4) D133)。見分けは lib inAppBrowser
+   * - enabled: 帯を出すか(既定 false)。開き直しの印を URL から消すのは入切に関わらず行う
+   * - texts.body: 帯の文 / reopenLabel: 通常のブラウザで開き直すボタン / iosSteps: 移る手段の無い時(iPhone ほか)の手順の文 / closeLabel: 閉じるボタンの名前
+   */
+  inAppBrowserBanner: {
+    enabled: boolean;
+    texts: { body: string; reopenLabel: string; iosSteps: string; closeLabel: string };
+  };
 };
 
 const defaults: RootLayoutConfig = {
@@ -26,6 +35,15 @@ const defaults: RootLayoutConfig = {
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
+  },
+  inAppBrowserBanner: {
+    enabled: false,
+    texts: {
+      body: "アプリ内のブラウザで開いています。通常のブラウザで開くと、すべての機能を使えます。",
+      reopenLabel: "通常ブラウザで開く",
+      iosSteps: "画面のメニュー(「…」や共有のボタン)から「Safari で開く」/「ブラウザで開く」を選ぶか、このページの URL を写して Safari に貼り付けてください。",
+      closeLabel: "閉じる",
+    },
   },
 };
 

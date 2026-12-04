@@ -282,7 +282,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | --- | --- | --- |
 | `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム・入口の一覧・新規登録へのリンク |
 | `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`intent?: "login" \| "signup"`(`/signup`・`/entry` は `signup` = 開始の route に `&intent=signup`、D124) | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `/api/auth/connections/<提供元>/start?use=login` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
-| `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『外のブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
+| `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『通常ブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
 | `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・withdrawn)。無ければ何も描かない |
 
 #### パスワードの再設定(`/forgot-password`・`/password/reset`)
@@ -304,7 +304,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 #### アプリ内ブラウザ
 
 - `useInAppBrowser()`(`hooks/useInAppBrowser.ts`)→ `{ detection, inside, reopen() }`。見分け(lib `inAppBrowser` の `detectInAppBrowser`)は描いた後に行う(サーバーの描画と最初の描画は `detection` null・`inside` false)。`reopen()` は手段が url / intent なら移り、text なら何もしない。見分けは案内のためだけで、許す・断るに使わない
-- 根の常駐の項目 `plugs/rootMounts/inAppBrowserBanner`: どのページでも開き直しの印(`openExternalBrowser`)を URL から消し(印がある時だけ `replaceState`)、`authConfig.inAppBrowser.banner` が true(既定 false)でアプリ内ブラウザの中なら画面の下に帯(`texts.banner` と『外のブラウザで開く』、閉じられる)
+- ページ全体の帯と開き直しの印を消す働きは根の枠の部品と枠の設定(`src/app/_layout/`、D133)。auth に残るのはログイン・用途を足す画面の案内 `InAppBrowserGuide` だけ
 - 外部ログインの入り方は画面を移す方式だけ(D64 (1)): 提供元の項目の開始の route(`LoginEntries` のリンク、`/api/auth/connections/[provider]/start`)→ 提供元 → callback。小窓の方式は無い
 
 #### ログインの入口(サーバーの読み手)

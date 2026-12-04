@@ -1,7 +1,7 @@
 // src/domains/core/auth/components/LoginEntries/index.tsx
 // ログインの入口の一覧の部品(外部のログインの手段)。入口はサーバーの読み手 listLoginEntries が loader で作り、props で受ける。
 // - 入口 = 開始の route(/api/auth/connections/<提供元>/start?use=login)へ移るリンク(画面を移す方式だけ、D64 (1))。登録の画面は intent="signup" で &intent=signup を足す(D124)
-// - アプリ内ブラウザで使えない入口がある時は、上に案内と『外のブラウザで開く』(InAppBrowserGuide、D64 (3))。ボタンは押せるまま
+// - アプリ内ブラウザで使えない入口がある時は、上に案内と『通常ブラウザで開く』(InAppBrowserGuide、D64 (3))。ボタンは押せるまま
 // 入口が無ければ何も描かない
 
 "use client";

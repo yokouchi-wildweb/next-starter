@@ -1,5 +1,5 @@
 // src/lib/inAppBrowser/detect.ts
-// アプリ内ブラウザ(埋め込みの webview)の見分けと、外のブラウザで開き直す手段(D64 (2))。
+// アプリ内ブラウザ(埋め込みの webview)の見分けと、通常のブラウザで開き直す手段(D64 (2))。
 // 名乗りの文字列(User-Agent)だけで決める純粋な関数。見分けは案内のためだけで、許す・断るの判断には使わない(名乗りは偽れる)
 
 import { withReopenMark } from "./reopenMark";
@@ -10,8 +10,8 @@ export type InAppBrowserApp = "line" | "instagram" | "facebook" | "x" | "other";
 export type InAppBrowserOs = "ios" | "android" | "other";
 
 /**
- * 外のブラウザで開き直す手段
- * - url: この URL へ移ればアプリが外のブラウザで開く(LINE の openExternalBrowser=1)
+ * 通常のブラウザで開き直す手段
+ * - url: この URL へ移ればアプリが通常のブラウザで開く(LINE の openExternalBrowser=1)
  * - intent: Android の intent:// の URL(既定のブラウザで開く)
  * - text: 移る手段が無い(iPhone ほか)。画面が文で手順を案内し、value の URL を写してもらう
  */
@@ -61,7 +61,7 @@ const toIntentUrl = (url: string): string => {
 };
 
 /**
- * ua(User-Agent)からアプリ内ブラウザを見分け、url(開き直すページ)を外のブラウザで開く手段を返す
+ * ua(User-Agent)からアプリ内ブラウザを見分け、url(開き直すページ)を通常のブラウザで開く手段を返す
  * - LINE の中 = url(openExternalBrowser=1 を付けた URL、OS を問わない)
  * - ほかのアプリの中の Android = intent / iPhone ほか = text(value = url)
  */

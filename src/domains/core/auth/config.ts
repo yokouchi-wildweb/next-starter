@@ -149,15 +149,13 @@ export type AuthConfig = {
   };
   /**
    * アプリ内ブラウザ(LINE・Instagram などの埋め込みの webview)の案内(D64 (3)-(5))。見分けは lib inAppBrowser
-   * - banner: ページ全体の案内の帯(根の常駐の項目 plugs/rootMounts/inAppBrowserBanner)を出すか
    * - texts.guide: 今のブラウザで使えない方法の上の案内(部品 InAppBrowserGuide)。{providers} = 使えない方法の名前(「、」区切り)
-   * - texts.banner: 帯の文 / texts.reopenLabel: 『外のブラウザで開く』の文言 / texts.iosSteps: 移る手段の無い時(iPhone ほか)の手順の文
+   * - texts.reopenLabel: 『通常ブラウザで開く』の文言 / texts.iosSteps: 移る手段の無い時(iPhone ほか)の手順の文
+   * ページ全体の帯は根の枠の部品(設定 src/app/_layout/config.ts、D133)
    */
   inAppBrowser: {
-    banner: boolean;
     texts: {
       guide: string;
-      banner: string;
       reopenLabel: string;
       iosSteps: string;
     };
@@ -390,11 +388,9 @@ const defaults: AuthConfig = {
     },
   },
   inAppBrowser: {
-    banner: false,
     texts: {
-      guide: "アプリの中のブラウザでは{providers}でログインできません。外のブラウザで開いてください。",
-      banner: "アプリの中のブラウザで開いています。外のブラウザで開くと、すべての機能を使えます。",
-      reopenLabel: "外のブラウザで開く",
+      guide: "アプリ内のブラウザでは{providers}でログインできません。通常のブラウザで開いてください。",
+      reopenLabel: "通常ブラウザで開く",
       iosSteps: "画面のメニュー(「…」や共有のボタン)から「Safari で開く」/「ブラウザで開く」を選ぶか、このページの URL を写して Safari に貼り付けてください。",
     },
   },
