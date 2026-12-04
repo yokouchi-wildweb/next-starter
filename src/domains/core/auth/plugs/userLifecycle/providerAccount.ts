@@ -6,11 +6,11 @@
 // 物理削除・user:hard-delete・切り替えの仮の行の削除が全部ここを通る(退会はアカウントを消さない)。
 // メール・電話の提供元への写しはここに無い: 書き換える user の書き手が受け口 userProviderAccount の setLoginEmail / setLoginPhone を呼ぶ(資格の操作の 3 段)
 
-import { enqueueOutbox, kickOutbox } from "@/domains/core/outbox/services/server";
 import { queueAfterCommit } from "@/domains/core/user/services/server/lifecycle/transaction";
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 
 import { providerAccountForCall } from "../../services/server/identity/sharedAccount";
+import { enqueueInTx, kickQueued } from "../../services/server/outboxScope";
 
 import type { DeleteAccountPayload } from "../outboxHandlers/deleteAccount";
 
@@ -21,13 +21,13 @@ export const item: UserLifecycleItem = {
       const account = await providerAccountForCall(event.userId, ["auth.deleteAccount"], tx);
       if (!account) return;
       const payload: DeleteAccountPayload = { v: 1, accountId: account.subject };
-      const { id, duplicate } = await enqueueOutbox(tx, {
+      const { id, duplicate } = await enqueueInTx(tx, {
         kind: "auth.deleteAccount",
         payload,
         idempotencyKey: `${event.userId}:${account.subject}`,
       });
       // コミットの後に 1 回押す(保証は定期処理 outbox-dispatch)
-      if (!duplicate) queueAfterCommit({ label: "auth/providerAccount.hardDeleting kick", run: async () => kickOutbox([id]) });
+      if (!duplicate) queueAfterCommit({ label: "auth/providerAccount.hardDeleting kick", run: async () => kickQueued([id]) });
     },
   },
 };

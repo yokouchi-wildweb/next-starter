@@ -40,7 +40,7 @@ const outcome = await providerEventService.processReceipt(receipt.id, async (cla
 
 - `providerEventService.recordReceipt({ provider, eventId, payload }, tx?)` → `{ id, duplicate, processed }`: 1 行書く。同じ (provider, eventId) があれば書かずにその行(`duplicate: true`、`processed` = その行が処理済みか)。provider・eventId が空なら投げる
 - `providerEventService.markProcessed(id, tx?)`: 処理済みの印(`processed_at = now()`)
-- `providerEventService.processReceipt(id, process)` → `ProcessReceiptOutcome`: 1 行 = 1 つの取引(送り箱の `withOutbox`)
+- `providerEventService.processReceipt(id, process)` → `ProcessReceiptOutcome`: 1 行 = 1 つの取引(ふつうの取引。送り箱は閉じうる機能 outbox なのでこの入口は読まない: 外への副作用を積む処理の項目が自分で確かめて積む)
   - 行を押さえる(`claimUnprocessed`、`FOR UPDATE SKIP LOCKED`)→ `process(receipt, tx)` → 同じ取引で処理済みの印。処理済み・押さえられない行は `skipped`
   - `process` が投げたら取引ごと戻り、取引の外で `attempt_count + 1`・`last_error`(`failed`、`error`・`attempts`・`quarantined`)。投げない
 - `providerEventService.runProviderEventReplay({ budgetMs })` → 件数(`outcomes`・`unhandled`)と予算の結果: 項目の頭で始まる未処理の行を、受けて 1 分より前の物から古い順に(cron `provider-event-replay`、5 分ごと、メンテナンス `"pass"`)

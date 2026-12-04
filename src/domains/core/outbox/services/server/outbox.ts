@@ -5,7 +5,7 @@
 // - 1 行の処理: 取る → 門で絞った処理の項目を呼ぶ → 届けた / 失敗(指数の間隔で次の時刻、上限で隔離、消さない)
 //   処理が無い(閉じたドメインの kind)行は数えずに戻す、未設定の基底(BackendNotConfiguredError)と入口の道具が無い
 //   (OutboxHandlerDepsMissingError: 押す時は道具を渡さない)は数えずに次の時刻だけ延ばす(どちらも保留、D22・D23)
-// - 入口の道具(handlerDeps): ドメインが読めない物(@/wiring の一覧)を cron の task.ts が渡し、処理の文脈 ctx.deps に載る
+// - 入口の道具(handlerDeps): ドメインが読めない物(@/wiring の一覧)を cron の task.ts が渡し、処理の文脈 ctx.deps に載る(取るのは ctx.requireDep)
 // - 定期処理・監視・再処理は ./dispatch.ts(取った行はここの processClaimedRow を通る)
 // 依存は createOutbox に渡す(単体テストは偽物で回す)。本物の束は ./index.ts
 
@@ -120,7 +120,7 @@ export function createOutbox<Tx>(deps: OutboxDeps<Tx>) {
     const nextAt = () => new Date(now().getTime() + outboxBackoffSeconds(attempt, handler.backoff, deps.retry.backoff) * 1000);
     try {
       const payload = handler.schema.parse(row.payload);
-      await handler.handle(payload, { id: row.id, attempt, deps: handlerDeps });
+      await handler.handle(payload, { id: row.id, attempt, deps: handlerDeps, requireDep: (name) => requireOutboxDep(handlerDeps, name) });
       await deps.store.markDone(row.id, now());
       return "done";
     } catch (error) {

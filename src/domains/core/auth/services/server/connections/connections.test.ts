@@ -114,9 +114,9 @@ mock.module("../session/establishSession", {
     },
   },
 });
-mock.module("@/domains/core/outbox/services/server", {
+mock.module("../outboxScope", {
   namedExports: {
-    withOutbox: async (fn: (scope: { tx: unknown; enqueue: (input: { kind: string; payload: { keyId: string } }) => Promise<unknown> }) => Promise<unknown>) =>
+    runWithOutbox: async (fn: (scope: { tx: unknown; enqueue: (input: { kind: string; payload: { keyId: string } }) => Promise<unknown> }) => Promise<unknown>) =>
       fn({
         tx: TX,
         enqueue: async (input) => {

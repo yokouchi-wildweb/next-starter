@@ -77,7 +77,7 @@ pnpm task outbox:reprocess -- --all                      # 隔離の全部
   - 処理の項目のドメインが閉じている = 数えずに戻す(held)
   - 取れない(時が来ていない・他が取った・済み)= skipped
 - `runOutboxDispatch(report?, handlerDeps?)` → `{ locked, done, failed, quarantined, held, truncated, alerts }`: 定期処理 1 回(cron `outbox-dispatch` だけが呼ぶ)。`report` = 失敗の記録の書き手(task.ts が `@/wiring/serverErrorReport` を渡す)、`handlerDeps` = 処理の道具(task.ts が渡す。上流は `connectionProviders` = `@/wiring/authBackend` の提供元の読み手)
-- 入口の道具(`OutboxHandlerDeps`、名前 → 値): ドメインの処理が自分で読めない物(`@/wiring` の一覧)を、wiring を読める入口(cron の task.ts)が渡し、処理は `ctx.deps` から `requireOutboxDep(ctx.deps, name)` で取る。押す(`kickOutbox`)はドメインのコードの中なので道具を渡さない: 道具の要る処理は `OutboxHandlerDepsMissingError` を投げて保留になり、定期処理が届ける
+- 入口の道具(`OutboxHandlerDeps`、名前 → 値): ドメインの処理が自分で読めない物(`@/wiring` の一覧)を、wiring を読める入口(cron の task.ts)が渡し、処理は `ctx.requireDep(name)` で取る(差す側は送り箱の値を import しない: 閉じうるドメインの値の読みになる。中身は `requireOutboxDep(ctx.deps, name)`)。押す(`kickOutbox`)はドメインのコードの中なので道具を渡さない: 道具の要る処理は `OutboxHandlerDepsMissingError` を投げて保留になり、定期処理が届ける
 - `outboxStats()` → `[{ kind, pending, oldestWaitSeconds, quarantined, handler }]`: kind ごとの待ち(pending と running)・一番古い待ちの積んでからの秒・隔離の数・処理の項目の状態(`open` / `closed` = ドメインが閉じて保留 / `none` = 項目が無い)
 - `outboxThresholdHits(stats, thresholds)`: しきい値を超えた kind と指標(純関数、0 のしきい値は見ない)。記録の誤りは `OutboxThresholdExceededError`
 - `reprocessQuarantinedOutbox({ kinds?, ids? })` → `{ reprocessed }`: 隔離の行を待ちへ戻す(試行 0・今すぐ)。隔離でない行は触らない(何度流しても同じ)

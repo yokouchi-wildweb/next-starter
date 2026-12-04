@@ -20,9 +20,10 @@ mock.module("@/lib/drizzle", { namedExports: { db: { transaction: async (fn: (tx
 
 let handler: typeof import("./revokeProviderKey").handler;
 let DepsMissing: typeof import("@/domains/core/outbox/services/server").OutboxHandlerDepsMissingError;
+let requireDep: typeof import("@/domains/core/outbox/services/server").requireOutboxDep;
 before(async () => {
   handler = (await import("./revokeProviderKey")).handler;
-  DepsMissing = (await import("@/domains/core/outbox/services/server")).OutboxHandlerDepsMissingError;
+  ({ OutboxHandlerDepsMissingError: DepsMissing, requireOutboxDep: requireDep } = await import("@/domains/core/outbox/services/server"));
 });
 
 beforeEach(() => {
@@ -34,7 +35,7 @@ const withRevoke = {
   findByIssuer: (issuer: string) =>
     issuer === "https://x.com" ? { revoke: async (k: { accessToken: string; refreshToken: string | null }) => void calls.push(`revoke:${k.accessToken}:${k.refreshToken}`) } : null,
 };
-const ctx = (deps: Record<string, unknown>) => ({ id: "job-1", attempt: 1, deps });
+const ctx = (deps: Record<string, unknown>) => ({ id: "job-1", attempt: 1, deps, requireDep: <T>(name: string) => requireDep<T>(deps, name) });
 const payload = { v: 1 as const, keyId: "k1" };
 
 test("道具が無い(押す時)= 保留の誤り", async () => {

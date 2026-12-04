@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 
 import { gate } from "@/featureGate";
-import { withOutbox } from "@/domains/core/outbox/services/server";
+import { db } from "@/lib/drizzle";
 
 import { RECEIPT_MAX_ATTEMPTS } from "../../constants";
 import { providerEventProcessors } from "../../extensions/providerEventProcessors";
@@ -21,7 +21,7 @@ import { claimUnprocessed, drizzleReceiptStore, listUnprocessed, recordFailure }
 const receipts = createReceipts({ store: drizzleReceiptStore });
 
 const processReceipt = createProcessReceipt({
-  runInTx: (fn) => withOutbox(({ tx }) => fn(tx)),
+  runInTx: (fn) => db.transaction(fn),
   claimUnprocessed,
   markProcessed: (id, tx) => drizzleReceiptStore.markProcessed(id, tx),
   recordFailure,

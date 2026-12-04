@@ -23,6 +23,8 @@ export type OutboxHandlerContext = {
   attempt: number;
   /** 入口が渡した道具(押す時は空) */
   deps: OutboxHandlerDeps;
+  /** 道具を名前で取る。無ければ OutboxHandlerDepsMissingError を投げ、行は保留(差す側は送り箱の値を import せずにここから取る) */
+  requireDep<T>(name: string): T;
 };
 
 /** 再試行の間隔: 指数(baseSeconds × 2^(試行 − 1))、maxSeconds で頭打ち */

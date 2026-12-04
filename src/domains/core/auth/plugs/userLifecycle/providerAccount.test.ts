@@ -27,14 +27,14 @@ mock.module("../../services/server/connections/store", {
   namedExports: { clearPasswordLockStateOfUser: async (userId: string, tx: unknown) => void calls.push(`clearCredentialLock:${userId}:${tx ? "tx" : "-"}`) },
 });
 mock.module("@/lib/drizzle", { namedExports: { db: {} } });
-mock.module("@/domains/core/outbox/services/server", {
+mock.module("../../services/server/outboxScope", {
   namedExports: {
-    enqueueOutbox: async (_tx: unknown, input: { kind: string; payload: Record<string, unknown> }) => {
+    enqueueInTx: async (_tx: unknown, input: { kind: string; payload: Record<string, unknown> }) => {
       const { v: _v, ...rest } = input.payload;
       calls.push(`enqueue:${input.kind}:${JSON.stringify(rest)}`);
       return { id: `job-${calls.length}`, duplicate: false };
     },
-    kickOutbox: (ids: string[]) => void calls.push(`kick:${ids.join(",")}`),
+    kickQueued: (ids: string[]) => void calls.push(`kick:${ids.join(",")}`),
   },
 });
 mock.module("@/domains/core/user/services/server/lifecycle/transaction", {

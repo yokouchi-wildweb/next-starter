@@ -1,6 +1,6 @@
 // src/domains/core/providerEvent/services/server/process.ts
 // 受け取りの記録 1 行を処理する形(D61 (4))。受け口と後で流す側(./replay.ts)が同じこれを使う。
-// 1 行 = 1 つの取引(送り箱の withOutbox: 処理が積んだ外への副作用はコミットの後に押す):
+// 1 行 = 1 つの取引(ふつうの取引。処理が外への副作用を送り箱に積むなら、積む側が門番で確かめて押す。送り箱は閉じうる機能 outbox):
 //   行を押さえる(未処理だけ、FOR UPDATE SKIP LOCKED: 受け口と後で流す側が同じ行を 2 度処理しない)→ 処理 → 処理済みの印(同じ取引)
 // - 処理が投げたら取引ごと戻り、取引の外で失敗を数える(attempt_count・last_error)。上限(RECEIPT_MAX_ATTEMPTS)に達した時に 1 度だけ隔離を記録する
 // 部品は deps で受ける(本物 = ./index.ts、試しは偽物)

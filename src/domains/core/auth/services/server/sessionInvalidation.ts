@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/sessionInvalidation.ts
 //
-// 全セッションの失効(パスワード変更の後。呼び手 setAccountPassword)。1 つの取引(送り箱の withOutbox)で:
+// 全セッションの失効(パスワード変更の後。呼び手 setAccountPassword)。1 つの取引(送り箱の withOutbox、閉じていればふつうの取引: ./outboxScope.ts)で:
 //   1. 境界時刻 users.sessions_invalidated_at を今にする(user の invalidateSessionBoundary)
 //      → resolveSessionUser が次の検証で JWT.iat < sessions_invalidated_at を拒む
 //   2. 監査 auth.session.invalidated を同じ取引で記録する
@@ -11,9 +11,9 @@
 import { randomUUID } from "node:crypto";
 
 import { auditLogger } from "@/domains/core/auditLog/services/server";
-import { withOutbox } from "@/domains/core/outbox/services/server";
 // user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
 import { providerAccountOf } from "./identity/identityReads";
+import { runWithOutbox } from "./outboxScope";
 import { invalidateSessionBoundary } from "@/domains/core/user/services/server/sessionBoundary";
 
 import type { RevokeSessionsPayload } from "../../plugs/outboxHandlers/revokeSessions";
@@ -43,7 +43,7 @@ export type InvalidateSessionsForUserInput = {
 
 /** 対象ユーザーの全セッションを失効させる(境界時刻・監査・提供元の失効を積む、を 1 つの取引で) */
 export async function invalidateSessionsForUser({ userId, reason }: InvalidateSessionsForUserInput): Promise<void> {
-  await withOutbox(async ({ tx, enqueue }) => {
+  await runWithOutbox(async ({ tx, enqueue }) => {
     // 1. DB の境界時刻(users を書くのは user のサービスだけ)
     await invalidateSessionBoundary(userId, tx);
 

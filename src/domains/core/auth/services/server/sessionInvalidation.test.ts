@@ -15,10 +15,10 @@ let auditFails = false;
 
 const txTag = (tx: unknown) => (tx === TX ? "tx" : "-");
 
-mock.module("@/domains/core/outbox/services/server", {
+mock.module("./outboxScope", {
   namedExports: {
-    // 取引の中で fn を呼び、投げなければ積んだ行を押す(本物の withOutbox と同じ順)
-    withOutbox: async (fn: (scope: { tx: unknown; enqueue: (input: Record<string, unknown>) => Promise<unknown> }) => Promise<unknown>) => {
+    // 取引の中で fn を呼び、投げなければ積んだ行を押す(送り箱が開の時の本物 = withOutbox と同じ順)
+    runWithOutbox: async (fn: (scope: { tx: unknown; enqueue: (input: Record<string, unknown>) => Promise<unknown> }) => Promise<unknown>) => {
       const fresh: string[] = [];
       const value = await fn({
         tx: TX,

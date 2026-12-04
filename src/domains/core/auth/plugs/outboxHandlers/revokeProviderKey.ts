@@ -10,7 +10,6 @@
 import { z } from "zod";
 
 import { deleteRevokedKey, findKey } from "@/domains/core/auth/services/server/connections/store";
-import { requireOutboxDep } from "@/domains/core/outbox/services/server";
 import type { OutboxHandler } from "@/domains/core/outbox/points";
 import type { ConnectionProviderRegistry } from "@/lib/authBackend/points";
 import { decrypt } from "@/lib/crypto";
@@ -25,7 +24,7 @@ export const handler: OutboxHandler<RevokeProviderKeyPayload> = {
   kind: "auth.revokeProviderKey",
   schema: z.object({ v: z.literal(1), keyId: z.string().min(1) }),
   async handle(payload, ctx) {
-    const registry = requireOutboxDep<ConnectionProviderRegistry>(ctx.deps, CONNECTION_PROVIDERS_DEP);
+    const registry = ctx.requireDep<ConnectionProviderRegistry>(CONNECTION_PROVIDERS_DEP);
     const key = await findKey(payload.keyId);
     if (!key || !key.unusableAt) return;
     const provider = registry.findByIssuer(key.issuer);
