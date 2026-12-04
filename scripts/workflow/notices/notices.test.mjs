@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cronTaskNames, scanTasks, taskNamesIn } from "../../runner/task/scan.mjs";
 import { ledgerPickedIds } from "./hotfixApply.mjs";
-import { checkFields, fixesPointsBack, lastNoticeFields } from "./noticeFields.mjs";
+import { checkFields, fixesPointsBack, lastNoticeFields, noticeAddCommits } from "./noticeFields.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const NOTICES = ".notices";
@@ -70,10 +70,13 @@ function git(args) {
   return execFileSync("git", args, { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 }
 
-/** notice を追加した commit(done/ へ移したものは元のパスで追加した commit)。未コミットなら null */
+/**
+ * notice を追加した commit(いちばん古い add、done/ へ移したものは元のパスで追加した commit)。未コミットなら null。
+ * 表は noticeFields.mjs の noticeAddTable(.notices/ の履歴を 1 回だけ読み HEAD ごとに覚える): notice ごとに git log を
+ * 回さない(2 コアで約 2 秒、D505)
+ */
 function addCommit(id) {
-  const out = git(["log", "--diff-filter=A", "--format=%H", "--", `${NOTICES}/${id}.md`, `${DONE}/${id}.md`]).trim();
-  return out ? out.split("\n").at(-1) : null;
+  return noticeAddCommits(repoRoot, id).at(-1) ?? null;
 }
 
 function commitExists(sha) {
@@ -171,7 +174,7 @@ test("pick: は clean か - で、fixes: のある notice にだけ付く(本文
 
 test("本文の欄: uses: の実在と区切り・skip_checkpoint: の条件・covers: の参照先(本文の最後の版)", () => {
   const ids = new Set([...pending].map((p) => p.match(/(\d{8}-\d{6}-[^/]+)\.md$/)?.[1]).filter(Boolean));
-  const problems = checkFields(repoRoot, { pending: ids });
+  const problems = checkFields(repoRoot, { pending: ids, byId: shipped });
   assert.deepEqual(problems, [], problems.join("\n"));
 });
 

@@ -170,8 +170,8 @@ export function checkCovers({ id, fields }, byId) {
 }
 
 /** 本文の欄どうしの検査を全部(uses:・skip_checkpoint:・covers:)。pending = まだ commit していない notice の id。[理由] */
-export function checkFields(repo, { pending = new Set() } = {}) {
-  const byId = lastNoticeFields(repo);
+// byId = lastNoticeFields(repo) を呼び手が既に持っていれば渡す(履歴を読み直さない: 2 コアで約 1 秒、D505)
+export function checkFields(repo, { pending = new Set(), byId = lastNoticeFields(repo) } = {}) {
   const problems = [];
   for (const [id, fields] of byId) {
     let commit;
