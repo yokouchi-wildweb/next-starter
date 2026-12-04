@@ -13,7 +13,7 @@ import type { ConnectionProviderRegistry } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 import { getAppBaseUrl } from "@/lib/url";
 
-import { connectionCatalogOf } from "../index";
+import { connectionCatalogOf } from "../catalogOf";
 import { LOGIN_USE } from "../store";
 import { codeChallengeOf, connectionFlowIntentOf, connectionRedirectUri, issueConnectionFlowState } from "./flowState";
 

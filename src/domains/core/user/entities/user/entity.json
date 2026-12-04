@@ -184,8 +184,8 @@
     {
       "name": "users_provider_type_uid_idx",
       "fields": [
-        "provider_type",
-        "provider_uid"
+        "providerType",
+        "providerUid"
       ],
       "unique": true
     },
