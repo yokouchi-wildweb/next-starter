@@ -17,6 +17,8 @@ export const LOGIN_ERROR_CODES = [
   "email_required",
   /** 新しい身元のメールが本登録済みの利用者のもの(案内 = 当たった人の手段、クエリ means・provider、D86 D91 (c)) */
   "already_registered",
+  /** 切り替えを待つ間(D103: 認証の切り替えの命令の成功の記録が無い、メンテと同じ扱い) */
+  "auth_switch_pending",
   "failed",
 ] as const;
 export type LoginErrorCode = (typeof LOGIN_ERROR_CODES)[number];
@@ -33,6 +35,8 @@ export const CONNECTION_ERROR_CODES = [
   "limit_reached",
   /** この提供元 × 用途は使えない(設定で出していない・項目が無い) */
   "not_available",
+  /** 切り替えを待つ間(D103) */
+  "auth_switch_pending",
   "failed",
 ] as const;
 export type ConnectionErrorCode = (typeof CONNECTION_ERROR_CODES)[number];

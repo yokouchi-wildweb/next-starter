@@ -37,6 +37,7 @@ import { connectionCatalogOf } from "../connections";
 import { findIdentity, LOGIN_USE, setGrantProviderState, touchAuthenticated, writeInfos } from "../connections/store";
 import { bindVerifiedIdentity, createWithIdentity } from "../identity";
 import { discardSignupAccount, prepareSignupAccount, type PreparedSignupAccount } from "../identity/createWithIdentity";
+import { assertSwitchDone } from "../identity/switchGate";
 import { runPostRegistrationMilestones } from "../postRegistrationMilestones";
 import { closeTicket, readTicket, type RegistrationTicket } from "../registrationTicket";
 import { establishSession } from "../session/establishSession";
@@ -75,6 +76,8 @@ export type SubmitSignupResult = {
 };
 
 export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSignupResult> {
+  // 切り替えを待つ間は何も書かない(D103: 503 auth_switch_pending)
+  await assertSwitchDone();
   const ticket = await readTicket(input.token);
   if (!ticket) {
     await recordSignupFailure({ flow: "register", reason: "not_pre_registered", email: null });

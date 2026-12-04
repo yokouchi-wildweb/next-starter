@@ -23,6 +23,7 @@
 - 1 メール 1 アカウント(D73): 同じメールアドレスの `users` 行は 1 つだけ(正規化した形の部分一意 `users_email_uq`、退会・論理削除の行も)。別の登録経路は同じ利用者に身元を足す
 - 利用者の識別キーは身元 `(issuer, subject)`(身元の表 `auth_identities`、Internals「身元と用途の表」。ログインの道は 02-5 からここを引く)。メールアドレスは識別キーではない
 - 身元の種類(発行元): 選んだ口の実装のアカウント(Firebase = `https://securetoken.google.com/<projectId>`、subject = Firebase UID)・自前 `"local"`(管理画面で作るアカウント。Firebase に依存せず、身元 "local" のパスワードの資格 `auth_password_credentials` で認証。ロックの数も資格の行、D97)
+- 古い列 `(provider_type, provider_uid)`(`users_provider_type_uid_idx`)・`local_password`・ロックの列と表 `user_line_profiles` / `user_x_profiles` は 02-9 の形のまま宣言だけ残る(D121、消すのは計画書 03)。書き手は無く、読むのは切り替えの埋め戻し・確かめと D103 の守りだけ(Internals.md「切り替えの命令」)
   - 外部の提供元(LINE・Google・X): 提供元の項目(lib authBackend の connectionProviders)の入口 `/api/auth/connections/<提供元>/start` から画面を移して入る(身元は `auth_identities`、Usage「外部の提供元のつながり」)。出すかと順は `authConfig.loginEntries`(Usage「ログインの入口」)
 - 管理者と一般ユーザーは単一の `users` テーブル。区別は `role`(ロールカテゴリ admin / user)で、身元の種類とは独立
 - スキーマの分担: user ドメインがユーザー属性のスキーマを持ち、auth はそれを拡張して認証文脈の検証(パスワード確認・認証情報の整合性など)を加える(`entities/schema.ts`)
@@ -99,7 +100,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
   - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
   - 許可も鍵も残らない身元の行を消す
-- 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`no_login_grant`・`email_required`・`already_registered`・`failed`、始めた画面の行き先は `returnTo`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`failed`)。中身はサーバーの記録だけ
+- 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`no_login_grant`・`email_required`・`already_registered`・`auth_switch_pending`・`failed`、始めた画面の行き先は `returnTo`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`auth_switch_pending`・`failed`)。中身はサーバーの記録だけ
 
 ### 提供元の出来事(webhook、auth.connectionEvents、D54 (6) D61 (4))
 

@@ -2,7 +2,7 @@
 // src/lib/task の拡張点の宣言(リテラルだけ。読み手 = src/lib/districtMap/declarations.mjs)。書式: scripts/structure/extensions/README.md
 
 export const extensionPoints = {
-  // 差替点: 1 行スイッチ backup(タスクのバックアップの段。上流の呼び手は今は無い: 書く前に写しを取るタスクが呼ぶ)。上流の既定 = pg_dump で名指した表を
+  // 差替点: 1 行スイッチ backup(タスクのバックアップの段。呼び手 = 切り替えの命令 auth:switch)。上流の既定 = pg_dump で名指した表を
   // 運用者が渡すパス(--backup-to)へ。Neon などの fork は隣に backup.replace.ts(ブランチの写しなど)を作りスイッチを向け替える
   taskBackup: {
     change: "replace",

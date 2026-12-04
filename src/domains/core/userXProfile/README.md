@@ -2,7 +2,8 @@
 
 ## Overview
 
-- X の API の用途 `api`(本人の代わりに X の API を呼ぶ)の置き場。表は持たない: X のユーザー ID は auth の身元の行(`auth_identities` の subject)、鍵は auth の `auth_provider_keys`(暗号にして)、名前・ユーザー名は auth の `auth_provider_infos`
+- X の API の用途 `api`(本人の代わりに X の API を呼ぶ)の置き場。動いている間に読み書きする表は持たない: X のユーザー ID は auth の身元の行(`auth_identities` の subject)、鍵は auth の `auth_provider_keys`(暗号にして)、名前・ユーザー名は auth の `auth_provider_infos`
+- 古い表 `user_x_profiles` の宣言(`entities/**`、`registered: false`)だけは 02-9 の形のまま残る(D121)。読むのは auth の切り替えの埋め戻し・確かめだけ(行を身元・用途 api の許可・鍵・情報へ写す)。消すのは計画書 03
 - 入口 `userXProfileService`(`@/domains/core/userXProfile/services/server/userXProfileService`)。読むのは auth の公開の口(`useKey`・`readInfos`・`identityFor`・`findByIdentity`)と lib x の `xConnectionProvider`・クライアントだけ
 - 用途の項目 `plugs/connectionUses/api.ts`: 頼む情報 `name`・`preferred_username`、鍵の枠 `oauth2`、1 人 1 つ。`granted` / `removed` は何もしない(鍵の書き込み・取り消しと監査は auth)
 - 機能のルール `userXProfile`(`src/featureGate/rules/userXProfile.ts`): 住所は持たず、ドメイン(= 用途の項目 + サービス)を開ける。既定は閉。fork が開ける値は `src/config/featureGate/switches.config.ts`

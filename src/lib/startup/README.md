@@ -6,7 +6,7 @@
 - 一覧(増設点 `startupTasks` の項目)は知らない: 宣言 `./extensionPoints.ts`、一覧と結び目は生成物 `src/wiring/startup.ts`(`pnpm generate extensions`、D30・D31)。結び目は門番で閉じたドメインの項目を外して `wireStartup` に渡す。読み手は `src/instrumentation.ts` の `register` だけ
 - 失敗の記録の送り先(`@/lib/serverErrorReport` の `serverErrorReporters`)から起動時の登録を分けた物(段 3、注文 33)。送り先は失敗を受けるだけ
 - env を読まない(いまの runtime は結び目 `wire.ts` が Next の edge の目印 `globalThis.EdgeRuntime` で見る)
-- fork は入口を書き換えず、項目を自分のドメインか lib の `plugs/startupTasks/<名前>.ts` に 1 ファイル 1 項目で足す。上流の項目は lib の口の状態(`authBackendStatus`・`authClientBackendStatus`・`mailBackendStatus`)だけ
+- fork は入口を書き換えず、項目を自分のドメインか lib の `plugs/startupTasks/<名前>.ts` に 1 ファイル 1 項目で足す。上流の項目は auth の `authSwitchPending`(認証の切り替えを待つ間だけ 1 行出す、切り替えの守りと一緒に消える)
 
 ## Usage
 

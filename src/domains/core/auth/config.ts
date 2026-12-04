@@ -287,6 +287,13 @@ export type AuthConfig = {
       retryLabel: string;
     };
   };
+  /**
+   * 切り替えの命令 auth:switch(D61 (2)、services/server/identity/switchCommand.ts)。drainSeconds = 厳しい段に上げた後に待つ秒
+   * (配備先の要求の時間の上限 = 走っている要求を流し切る時間。Vercel の関数の最大の実行時間に合わせる。設定の読みのメモの期限は命令が足す)
+   */
+  switch: {
+    drainSeconds: number;
+  };
 };
 
 const defaults: AuthConfig = {
@@ -368,6 +375,7 @@ const defaults: AuthConfig = {
         held_by_other: "その外部のアカウントは、ほかの利用者につながっています。",
         limit_reached: "この使い方でつなげる数の上限に達しています。",
         not_available: "今はこの組み合わせではつなげません。",
+        auth_switch_pending: "ただいまメンテナンス中です。しばらくしてからもう一度お試しください。",
         failed: "つなげませんでした。しばらくしてからお試しください。",
       },
       claimTitle: "外部のアカウントをつなぐ",
@@ -490,6 +498,9 @@ const defaults: AuthConfig = {
       linkInvalid: "このリンクは使えません(期限切れか、使用済みです)。もう一度再設定のリンクを送ってください。",
       retryLabel: "再設定のリンクを送り直す",
     },
+  },
+  switch: {
+    drainSeconds: 300,
   },
 };
 

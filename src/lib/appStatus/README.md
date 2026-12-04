@@ -29,7 +29,7 @@ export function LongStayScreen() {
   - `intervalMs`(既定 = 設定の `intervalMs`)・`enabled`(既定 true)
   - `onMaintenance`: 止められた時。無ければ `window.location.assign(maintenancePath)`(全体の読み込みなので proxy のメンテナンスの門を通る)
   - `onNewDeploy`: 最初に読んだ buildId と変わった時。無ければ `window.location.reload()`
-- 型: `AppStatusResponse`(`/api/health` の応答。`buildId`・`maintenance { active, bypassed }`。route は `satisfies` で合わせる)・`UseAppStatusOptions`・`AppStatusEvent`・`AppStatusConfig`・`AppStatusOverride`
+- 型: `AppStatusResponse`(`/api/health` の応答。`buildId`・`maintenance { active, bypassed }`・任意の `guards`(守りの目印の名前 → 版の番号、外の道具が配備した版を確かめる。例 `authSwitch` = 認証の切り替えの命令の開始の確かめ)。route は `satisfies` で合わせる)・`UseAppStatusOptions`・`AppStatusEvent`・`AppStatusConfig`・`AppStatusOverride`
 - 止められる = `active && !bypassed`(bypass の判定は `/api/health` 側で proxy と同じ)。応答が ok でない・通信の失敗は何もしない
 
 ## Extension

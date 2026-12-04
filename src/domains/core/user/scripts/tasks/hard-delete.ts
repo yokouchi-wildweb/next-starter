@@ -3,7 +3,7 @@
 // 使い方: pnpm task user:hard-delete -- --users <id>[,<id>...] --reason "<理由>" [--dry-run]
 //   まず --dry-run で消す人と飛ばす人を確かめ、--dry-run を外して実行する
 // 消すのは status = withdrawn の人だけ(生きている人・休会・停止中は消さずに止める: 何も書かない)。
-// 用途の例: 同じ外部アカウントを指す退会済みの重複の行(02-9 の切り替えの確かめが止めた 2 行目の類)
+// 用途の例: 切り替えの命令の確かめが止めた退会済みの重複の行(同じ外部アカウントを指す 2 行目、auth の Internals.md「切り替えの命令」)
 // 止める鍵は無い: 打ち直すと消えた人は「見つからない」で飛ばすので、途中で落ちても同じ指定で打ち直せる
 
 import { idsOfFileText } from "./lib.bulkChangeStatusArgs";

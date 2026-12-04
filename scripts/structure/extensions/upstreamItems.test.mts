@@ -152,16 +152,17 @@ test("提供元の出来事 connectionEvents: 上流の項目は auth の lineFr
   if (isTier1) assert.deepEqual(connectionEvents.map((entry) => `${entry.domain}/${entry.name}`), ["auth/lineFriendStatus"]);
 });
 
-test("タスクの走査: 上流のドメインのタスク・移行 14 本、名前の一致と読み込み(置き方の誤りの形は scripts/runner/task/discover.test.ts)", async () => {
+test("タスクの走査: 上流のドメインのタスク・移行 15 本、名前の一致と読み込み(置き方の誤りの形は scripts/runner/task/discover.test.ts)", async () => {
   const tasks = listOneShotTasks(ROOT).filter((t) => t.file.startsWith("src/domains/core/"));
   assert.deepEqual(tasks.map((t) => t.name), [
     "analytics:rollup-backfill",
+    "auth:identity-backfill",
+    "auth:identity-check",
+    "auth:switch",
     "outbox:reprocess",
     "pairedDevice:pair",
     "purchaseQuota:cleanup",
-    "setting:maintenance-unlock",
     "user:bulk-change-status",
-    "user:hard-delete",
     "user:name-dedup",
     "user:status-history-backfill",
     "wallet:bulk-grant",

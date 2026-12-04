@@ -24,8 +24,8 @@
 - `isWriteAnswer(result)`: `execute` の答えが書き込みか(行のある INSERT・UPDATE・DELETE・MERGE、TRUNCATE・CALL・DO、複数の文)
 - `WriteMark`: `executeWrite` の `mark` の型
 - `DrizzleOverride`: 上書きのファイルの型
-- `runWithWriteFreeze({ strict }, fn)`: 段を渡して `fn` を流す(node の AsyncLocalStorage)。`strict: true` の間、`fn` の中の書き込みは断る。入口(routeFactory・cron の口・`pnpm task`)が段を 1 回読んで包む。包まない入口(起動時・scripts)は凍結しない
-- `allowFrozenWrites(writer, fn)`: 凍結中も書いてよい書き手の範囲で `fn` を流す(記録 1 行 `{"event":"frozen write allowed","lib":"drizzle","writer"}`)。`writer` = `"always-route"`(「いつも通す」経路)・`"manual-unlock"`(DB に残った厳しい段を人が解く命令)の 2 つだけ(`FrozenWriteAllowance`)
+- `runWithWriteFreeze({ strict }, fn)`: 段を渡して `fn` を流す(node の AsyncLocalStorage)。`strict: true` の間、`fn` の中の書き込みは断る。入口(routeFactory・cron の口)が段を 1 回読んで包む。包まない入口(今は `pnpm task`・起動時・scripts)は凍結しない = 今どおり(切り替えの命令の task の口がつなぐまで)
+- `allowFrozenWrites(writer, fn)`: 凍結中も書いてよい書き手の範囲で `fn` を流す(記録 1 行 `{"event":"frozen write allowed","lib":"drizzle","writer"}`)。`writer` = `"always-route"`(「いつも通す」経路)・`"switch-command"`(切り替えの命令)・`"maintenance-lift"`(メンテを解く書き込み)・`"manual-unlock"`(命令が落ちた時に人が解く命令)の 4 つだけ(`FrozenWriteAllowance`)
   - 取引の外側で包む: 凍結中に開いた取引は読み取り専用のままで、取引の中で包んでも書けない
 - `isWriteFrozen()`: いま凍結中か(厳しい段の範囲の中で、許す書き手の範囲の外)
 - `isFreezeStrict()`: いま厳しい段の範囲の中か(許す書き手の範囲の中でも true)。読むだけ。「いつも通す」webhook が厳しい段では受け取りの記録だけして処理を後に回す時に見る(providerEvent)

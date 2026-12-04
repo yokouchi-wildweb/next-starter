@@ -18,7 +18,7 @@ import { activeMaintenanceLevel } from "./maintenanceWindow";
 test("codeValues: キーの定義で検証し、書かない部分はキーの既定値、日時の文字列は Date", () => {
   const values = resolveCodeValues({ maintenance: { enabled: true, endAt: "2026-12-01T04:00:00+09:00" } }, fields);
   assert.deepEqual(values.maintenance, { enabled: true, startAt: null, endAt: new Date("2026-11-30T19:00:00Z"), level: "normal" });
-  // 段は書けば検証して持つ(strict は codeValues だけが立てる)
+  // 段は書けば検証して持つ(strict は切り替えの命令・codeValues だけが立てる)
   assert.deepEqual(resolveCodeValues({ maintenance: { enabled: true, level: "strict" } }, fields).maintenance, {
     enabled: true,
     startAt: null,

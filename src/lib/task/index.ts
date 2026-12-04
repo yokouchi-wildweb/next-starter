@@ -1,4 +1,4 @@
-// src/lib/task/index.ts — ドメインのタスク・移行の定義の型と、書き込み前に止まった印・バックアップの段の型(バックアップの実装の入口は ./backup)
+// src/lib/task/index.ts — ドメインのタスク・移行の定義の型と、書き込み前に止まった印・バックアップの段の型(バックアップの実装の入口は ./node = backup.ts の 1 行スイッチ)
 // 定義は src/domains/<ドメイン>/scripts/{tasks,migrations}/<名前>.ts の export const task(README.md)。
 // ランナーは scripts/runner/task(pnpm task、実行のたびに task_runs へ記録)。依存なし(features・棚を読まない)。
 
@@ -68,7 +68,7 @@ export function isTaskIncomplete(result: Record<string, unknown> | undefined | n
 
 /** バックアップの段の入力(呼び手のタスクが渡す) */
 export type TaskBackupInput = {
-  /** 呼び手の名前(誤りの文に出す。例 myDomain:rebuild) */
+  /** 呼び手の名前(誤りの文に出す。例 auth:switch) */
   label: string;
   /** 写す表(在る表だけ。呼び手が決める) */
   tables: readonly string[];

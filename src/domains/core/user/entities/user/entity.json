@@ -177,7 +177,18 @@
       "import": "none"
     }
   },
+  "hiddenColumns": [
+    "localPassword"
+  ],
   "indexes": [
+    {
+      "name": "users_provider_type_uid_idx",
+      "fields": [
+        "provider_type",
+        "provider_uid"
+      ],
+      "unique": true
+    },
     {
       "name": "users_email_uq",
       "fields": [
@@ -238,6 +249,24 @@
   "reason": "ユーザー所有データ（wallet / walletHistory / purchaseRequest）と同じく、汎用 API は admin 限定（本人用は /api/me/**）。 import は閉じる（entity.json の useImportExport: false。今までの挙動と同じ）。export / 全件削除は管理者",
   "enums": [
     {
+      "name": "user_provider_type",
+      "values": [
+        "email",
+        "local",
+        "google.com",
+        "yahoo.com",
+        "github",
+        "apple",
+        "microsoft",
+        "facebook.com",
+        "twitter.com",
+        "line",
+        "oidc",
+        "saml",
+        "custom"
+      ]
+    },
+    {
       "name": "user_role",
       "valuesFrom": {
         "file": "src/domains/core/user/constants/role.ts",
@@ -258,6 +287,24 @@
     }
   ],
   "columns": [
+    {
+      "name": "providerType",
+      "column": {
+        "enum": "user_provider_type"
+      }
+    },
+    {
+      "name": "providerUid",
+      "column": {
+        "type": "text"
+      }
+    },
+    {
+      "name": "localPassword",
+      "column": {
+        "type": "text"
+      }
+    },
     {
       "name": "phoneNumber",
       "column": {
@@ -281,6 +328,26 @@
       "name": "adminMemo",
       "column": {
         "type": "text"
+      }
+    },
+    {
+      "name": "failedLoginCount",
+      "column": {
+        "type": "integer",
+        "notNull": true,
+        "default": 0
+      }
+    },
+    {
+      "name": "lockedUntil",
+      "column": {
+        "type": "timestamp with time zone"
+      }
+    },
+    {
+      "name": "lastFailedLoginAt",
+      "column": {
+        "type": "timestamp with time zone"
       }
     },
     {
