@@ -6,19 +6,21 @@
 // 発行元 = 提供者の範囲を足した字面 lineIssuerOf(提供者の ID)= "https://access.line.me#provider=<ID>"(D97 D106: LINE の sub は提供者ごとに違う)。
 // ID トークンの iss(LINE_TOKEN_ISSUER)とは別の字面(設定から読む関数は ../issuer.ts の lineIssuer)
 // - 開始: 認可の URL(scope openid profile email・state・nonce・PKCE の S256 の code_challenge)
-// - 確かめる: 認可コードを code_verifier と秘密つきでトークンに交換し、ID トークンを LINE の公開鍵(JWKS、ES256)で検証する
-//   (src/lib/oidcVerify: iss LINE_TOKEN_ISSUER・aud = チャネル ID・nonce・exp)。Verify API は使わない
+// - 確かめる: 認可コードを code_verifier と秘密つきでトークンに交換し、ID トークンをチャネルシークレット(HS256)で検証する
+//   (ウェブの認可コードのフローの ID トークンは HS256 + チャネルシークレット。ES256 + JWKS は SDK・LIFF・ネイティブの物で、ここでは拒む。
+//   src/lib/oidcVerify の共有鍵の入口: iss LINE_TOKEN_ISSUER・aud = チャネル ID・nonce・exp / iat)。Verify API は使わない
 // - 身元: sub・email(チャネルにメールの権限がある時だけ)・emailVerified(LINE は email_verified を出さないので false)・name・
 //   認証時刻(auth_time、無ければ iat)。用途 notify の時は交換したアクセストークンで友だちの状態を読み、received "line:friend" で届ける
 //   (読めなければ届けない。用途の項目 notify が許可の提供元の状態の種にする)
-// - 誤り: トークンの交換を断られた・ID トークンが通らない = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
+// - 誤り: トークンの交換を断られた・ID トークンが通らない = AuthCredentialRejectedError(元は cause: 交換は状態と LINE の誤りのコードだけ、
+//   ID トークンは拒んだ理由。トークン・秘密・コードは載せない)、届かない・5xx = そのまま投げる
 // - webhook(出来事の通知、D54 (6)): Messaging API チャネルの秘密で x-line-signature を確かめ、本文を出来事に解く(../webhook.ts)。
 //   ログインのチャネルとは別の設定: 秘密と提供者の ID が揃えば受ける(通知だけ使う fork も、ログインのチャネル無しで受けられる)
 // - DB を持たない。チャネルの値と提供者の ID は lib の設定(../config.ts)の関数を呼んだ時に読む。揃わなければ isConfigured が false(項目は出ない)
 
 import type { ConnectionIdentity, ConnectionProviderItem, ConnectionRequest, ConnectionVerifyInput } from "@/lib/authBackend/points";
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
-import { OidcTokenRejectedError, verifyIdToken } from "@/lib/oidcVerify/server";
+import { OidcTokenRejectedError, verifyIdTokenWithSecret } from "@/lib/oidcVerify/server";
 
 import { decodeWebhookBody, verifySignatureWith } from "../webhook";
 
@@ -34,7 +36,6 @@ export function lineIssuerOf(providerId: string): string {
 export type LineLoginEndpoints = {
   authorize: string;
   token: string;
-  jwks: string;
   /** 友だちの状態(用途 notify の確かめで読む。省略 = 読まない) */
   friendship?: string;
 };
@@ -42,7 +43,6 @@ export type LineLoginEndpoints = {
 export const LINE_LOGIN_ENDPOINTS: LineLoginEndpoints = {
   authorize: "https://access.line.me/oauth2/v2.1/authorize",
   token: "https://api.line.me/oauth2/v2.1/token",
-  jwks: "https://api.line.me/oauth2/v2.1/certs",
   friendship: "https://api.line.me/friendship/v1/status",
 };
 
@@ -125,7 +125,12 @@ async function exchangeCode(
     }),
   });
   if (!response.ok) {
-    const detail = new Error(`LINE のトークンの交換に失敗しました: ${response.status} ${await response.text()}`);
+    // 原因に載せるのは状態と LINE の誤りのコード(応答の JSON の error)だけ(本文の全部・送った値は載せない)
+    const errorCode = await response
+      .json()
+      .then((body: unknown) => (body && typeof body === "object" && typeof (body as { error?: unknown }).error === "string" ? (body as { error: string }).error : null))
+      .catch(() => null);
+    const detail = new Error(`LINE のトークンの交換に失敗しました: ${response.status}${errorCode ? ` ${errorCode}` : ""}`);
     // 4xx = コード・verifier・戻り先が通らない(資格の拒否)。5xx = 提供元の障害(そのまま)
     if (response.status >= 400 && response.status < 500) throw new AuthCredentialRejectedError({ cause: detail });
     throw detail;
@@ -202,10 +207,10 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
       const { idToken, accessToken } = await exchangeCode(endpoints, values, input);
       let verified;
       try {
-        verified = await verifyIdToken(idToken, {
+        verified = await verifyIdTokenWithSecret(idToken, {
           issuer: LINE_TOKEN_ISSUER,
           audience: values.channelId,
-          jwksUri: endpoints.jwks,
+          sharedSecret: values.channelSecret,
           nonce: input.nonce,
         });
       } catch (error) {

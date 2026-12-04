@@ -16,7 +16,7 @@ using:
 - retry_key_stable: a resend reuses lineRetryKey(<a value stable across resends, e.g. the delivery id>) within 24 hours
 - webhook_handler_items: per-event work goes to an auth connectionEvents item <domain>/plugs/connectionEvents/<name>.ts with provider "line" (the LINE event = ctx.event.payload; pnpm generate extensions) | the receiver route is never edited
 editing:
-- verify_jwks: the item verifies id_token over LINE's JWKS with src/lib/oidcVerify (nonce checked) | never decode a token without verifying it
+- verify_id_token: the item verifies the web code flow's id_token with the channel secret (HS256, src/lib/oidcVerify verifyIdTokenWithSecret: iss, aud = channel id, nonce, exp) | an ES256 token (SDK, LIFF) is refused there | never decode a token without verifying it
 - friend_on_notify: for use notify the item reads the friendship status with the exchanged token and returns received line:friend (LINE_FRIEND_RECEIVED_KEY), omitted when unreadable | the connect never fails on it
 - signed_webhook: the item's webhook.verify checks x-line-signature (HMAC-SHA256) before anything is recorded or handled
 read: setup, connect / remove notify, push, webhook, flex → Usage | routes, public reads, library exports → API | config keys → Extension | security, notes → Internals

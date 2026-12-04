@@ -63,6 +63,18 @@ function errorCodeOf(error: unknown): LoginErrorCode | ConnectionErrorCode {
   return "failed";
 }
 
+/**
+ * 失敗の理由の連なり(error.cause を 5 段まで): "<名前>: <文> <- <名前>: <文> …"。文は拒んだ理由・状態・提供元の誤りのコードで、
+ * トークン・秘密・認可コードは載せない(提供元の項目と lib が原因にそれらを書かない)
+ */
+function reasonChainOf(error: unknown): string {
+  const parts: string[] = [];
+  for (let current: unknown = error, depth = 0; current && depth < 5; current = (current as { cause?: unknown }).cause, depth++) {
+    parts.push(current instanceof Error ? `${current.name}: ${current.message}` : String(current));
+  }
+  return parts.join(" <- ");
+}
+
 /** 戻り: ログインならセッションを出し、足すなら許可を書いて戻り先を返す。知らない提供元は 404 を投げる。ほかの失敗は戻り先のクエリで返す */
 export async function completeConnection(params: CompleteConnectionParams): Promise<CompleteConnectionResult> {
   const provider = params.registry.find(params.providerName);
@@ -116,7 +128,10 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
     return { redirectTo: flow.redirectAfter, error: null };
   } catch (error) {
     const code = errorCodeOf(error);
-    console.error(`[connections] ${provider.name} callback failed (${mode}, ${code})`, error);
+    // 断った理由を 1 行で(原因の連なり)。想定外の失敗(failed)だけ誤りの全体(stack)も出す
+    const line = `[connections] ${provider.name} callback failed (${mode}, ${code}): ${reasonChainOf(error)}`;
+    if (code === "failed") console.error(line, error);
+    else console.error(line);
     // 流れの種類に無いコードは failed にする(画面は自分の種類のコードだけを文にする)
     if (mode === "login" || !flow) {
       const loginCode: LoginErrorCode = (LOGIN_ERROR_CODES as readonly string[]).includes(code) ? (code as LoginErrorCode) : "failed";

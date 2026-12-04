@@ -5,6 +5,8 @@
 // - iss / aud の違い・期限切れ・nbf の未来(ずれの外は拒む、内は通す)・nonce の違い / 無い・別の鍵の署名・形の崩れ・古すぎる auth_time → 理由つきで拒む
 // - 鍵の一覧に届かない(時間切れ・通信の誤り)→ OidcJwksUnreachableError
 // - 同じ URI の鍵の一覧は同じ物(作るだけでは取りに行かない)
+// - 共有鍵の入口(verifyIdTokenWithSecret、HS256): 正しい・秘密の違い・aud の違い・nonce の違い・期限切れ、非対称のトークンは拒む、
+//   JWKS の入口は HS のトークンを拒む、空の秘密は投げる
 // 実行: pnpm test src/lib/oidcVerify/verifyIdToken.test.ts
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +14,7 @@ import assert from "node:assert/strict";
 import { createLocalJWKSet, errors, exportJWK, generateKeyPair, SignJWT, type JWTVerifyGetKey, type KeyLike } from "jose";
 
 import { OidcJwksUnreachableError, OidcTokenRejectedError } from "./errors";
-import { remoteKeySetFor, verifyWithKeySet } from "./verifyIdToken";
+import { remoteKeySetFor, verifyIdTokenWithSecret, verifyWithKeySet } from "./verifyIdToken";
 
 const ISSUER = "https://issuer.example";
 const AUDIENCE = "client-1";
@@ -101,4 +103,36 @@ test("同じ URI の鍵の一覧は同じ物、違う URI は別(作るだけで
   const a = remoteKeySetFor("https://issuer.example/jwks");
   assert.equal(remoteKeySetFor("https://issuer.example/jwks"), a);
   assert.notEqual(remoteKeySetFor("https://other.example/jwks"), a);
+});
+
+// ---- 共有鍵の入口(HS256、LINE ログインのウェブのフロー) ----
+
+const SECRET = "channel-secret-1";
+const secretOptions = { ...options, sharedSecret: SECRET };
+
+async function signHs(claims: Record<string, unknown> = {}, opts: { secret?: string; exp?: number; iat?: number } = {}) {
+  return new SignJWT({ nonce: "n1", ...claims })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer((claims.iss as string) ?? ISSUER)
+    .setAudience((claims.aud as string) ?? AUDIENCE)
+    .setSubject("user-1")
+    .setIssuedAt(opts.iat ?? now())
+    .setExpirationTime(opts.exp ?? now() + 300)
+    .sign(new TextEncoder().encode(opts.secret ?? SECRET));
+}
+
+test("共有鍵: 正しいトークン → 中身、秘密・aud・nonce の違いと期限切れは理由つきで拒む", async () => {
+  const result = await verifyIdTokenWithSecret(await signHs(), { ...secretOptions, nonce: "n1" });
+  assert.equal(result.sub, "user-1");
+  assert.equal(result.claims.iss, ISSUER);
+  await assert.rejects(verifyIdTokenWithSecret(await signHs({}, { secret: "other-secret" }), secretOptions), rejected("signature"));
+  await assert.rejects(verifyIdTokenWithSecret(await signHs({ aud: "client-2" }), secretOptions), rejected("audience"));
+  await assert.rejects(verifyIdTokenWithSecret(await signHs({ nonce: "n2" }), { ...secretOptions, nonce: "n1" }), rejected("nonce"));
+  await assert.rejects(verifyIdTokenWithSecret(await signHs({}, { iat: now() - 1000, exp: now() - 120 }), secretOptions), rejected("expired"));
+});
+
+test("入口は方式を混ぜない: 共有鍵の入口は非対称のトークンを、JWKS の入口は HS のトークンを拒む。空の秘密は投げる", async () => {
+  await assert.rejects(verifyIdTokenWithSecret(await sign(), secretOptions), rejected("signature"));
+  await assert.rejects(verifyWithKeySet(keySet, await signHs(), options), rejected("signature"));
+  assert.throws(() => verifyIdTokenWithSecret("x", { ...options, sharedSecret: "" }), /共有鍵が空/);
 });

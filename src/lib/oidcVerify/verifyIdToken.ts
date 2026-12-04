@@ -1,6 +1,8 @@
 // src/lib/oidcVerify/verifyIdToken.ts
 //
 // OIDC の ID トークンを提供元の公開鍵の一覧(リモートの JWKS)で検証する。ドメインを知らない(依存は npm の jose だけ)。
+// 共有鍵(HS256)で署名する提供元(LINE ログインのウェブの認可コードのフロー = チャネルシークレット)は、呼び手が秘密を渡す別の入口
+// verifyIdTokenWithSecret だけで受ける(JWKS の入口は非対称だけ。none はどちらでも受けない)。確かめるクレームと誤りは同じ芯
 // - 鍵の一覧: jose の createRemoteJWKSet を URI ごとに 1 つ作って覚える(取りに行くのは最初の検証の時。jose が中で鍵を覚え、
 //   知らない kid の時だけ間を空けて取り直す)
 // - 確かめる物: 署名(非対称の方式だけ)・iss・aud・exp / nbf / iat(許す時計のずれ clockTolerance)・sub・nonce(渡した時)・
@@ -11,8 +13,11 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload, type JWTVerifyG
 
 import { OidcJwksUnreachableError, OidcTokenRejectedError, type OidcRejectReason } from "./errors";
 
-/** 許す署名の方式(非対称だけ。none・共有鍵の HS は受けない) */
-const ALLOWED_ALGORITHMS = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"];
+/** JWKS の入口で許す署名の方式(非対称だけ。none・共有鍵の HS は受けない) */
+const ASYMMETRIC_ALGORITHMS = ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"];
+
+/** 共有鍵の入口で許す署名の方式(呼び手が秘密を渡した時だけ) */
+const SHARED_SECRET_ALGORITHMS = ["HS256"];
 
 /** 時計のずれの既定(秒) */
 const DEFAULT_CLOCK_TOLERANCE_SECONDS = 60;
@@ -30,6 +35,12 @@ export type VerifyIdTokenOptions = {
   clockTolerance?: number;
   /** 認証時刻(auth_time)の古さの上限(秒)。渡せば auth_time が要る */
   maxAgeSeconds?: number;
+};
+
+/** 共有鍵の入口の条件: jwksUri の代わりに呼び手が持つ秘密(LINE ならチャネルシークレット) */
+export type VerifyIdTokenWithSecretOptions = Omit<VerifyIdTokenOptions, "jwksUri"> & {
+  /** 署名の共有鍵(空は投げる) */
+  sharedSecret: string;
 };
 
 export type VerifiedIdToken = {
@@ -62,20 +73,40 @@ export function verifyIdToken(token: string, options: VerifyIdTokenOptions): Pro
   return verifyWithKeySet(remoteKeySetFor(options.jwksUri), token, options);
 }
 
+/**
+ * 共有鍵(HS256)で署名した ID トークンを、呼び手が渡す秘密で検証する(LINE ログインのウェブのフロー)。
+ * 非対称の方式のトークンは拒む(signature)。確かめるクレームと誤りは verifyIdToken と同じ
+ */
+export function verifyIdTokenWithSecret(token: string, options: VerifyIdTokenWithSecretOptions): Promise<VerifiedIdToken> {
+  const { sharedSecret, ...rest } = options;
+  if (!sharedSecret) throw new Error("verifyIdTokenWithSecret: 共有鍵が空(呼び手の設定の誤り)");
+  return verifyCore(new TextEncoder().encode(sharedSecret), SHARED_SECRET_ALGORITHMS, token, rest);
+}
+
 /** 鍵の一覧を受ける芯(テストは手元の鍵の一覧を渡す) */
-export async function verifyWithKeySet(
+export function verifyWithKeySet(
   keySet: JWTVerifyGetKey,
+  token: string,
+  options: Omit<VerifyIdTokenOptions, "jwksUri">,
+): Promise<VerifiedIdToken> {
+  return verifyCore(keySet, ASYMMETRIC_ALGORITHMS, token, options);
+}
+
+/** 鍵(一覧か共有鍵)と許す方式を受ける芯 */
+async function verifyCore(
+  key: JWTVerifyGetKey | Uint8Array,
+  algorithms: string[],
   token: string,
   options: Omit<VerifyIdTokenOptions, "jwksUri">,
 ): Promise<VerifiedIdToken> {
   const clockTolerance = options.clockTolerance ?? DEFAULT_CLOCK_TOLERANCE_SECONDS;
   let payload: JWTPayload;
   try {
-    ({ payload } = await jwtVerify(token, keySet, {
+    ({ payload } = await jwtVerify(token, key as JWTVerifyGetKey, {
       issuer: typeof options.issuer === "string" ? options.issuer : [...options.issuer],
       audience: options.audience,
       clockTolerance,
-      algorithms: ALLOWED_ALGORITHMS,
+      algorithms,
       requiredClaims: ["sub", "exp", "iat"],
     }));
   } catch (error) {

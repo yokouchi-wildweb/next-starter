@@ -15,7 +15,7 @@ GET /api/auth/connections/line/start?use=notify&redirect_after=/mypage
 LINE 認証画面（プロフィール許可 + 友だち追加の bot_prompt）
   ↓ ユーザーが許可
 GET /api/auth/connections/line/callback?code=xxx&state=yyy
-  ↓ state 照合 → code→token 交換 → ID トークン検証(JWKS) → 友だちの状態を読む → auth が身元・許可 notify を保存
+  ↓ state 照合 → code→token 交換 → ID トークン検証(HS256 + チャネルシークレット) → 友だちの状態を読む → auth が身元・許可 notify を保存
 リダイレクト → /mypage(失敗は ?connection_error=<code>)
 ```
 
@@ -59,7 +59,7 @@ LINE のアカウントでサインイン・サインアップする道(用途 l
 - 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret` / `providerId`(上流の版は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` / `LINE_PROVIDER_ID` を呼んだ時に読む関数)。どれかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
 - 宣言: 証し `oidc`・用途 `login` と `notify`・鍵の枠なし(通知は公式アカウントから送る)・LINE の中のブラウザで使える(`inAppBrowserUsable` true)
 - 開始: 認可の URL に用途の範囲(login = `openid profile email`、notify = `openid profile` + 友だち追加の `bot_prompt`、既定 `aggressive`、作り手の `botPrompt` で変える)・`state`・`nonce`・PKCE(`code_challenge`、`code_challenge_method=S256`)。値は流れが作る
-- 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンを LINE の公開鍵(`https://api.line.me/oauth2/v2.1/certs`、ES256)で検証する(`src/lib/oidcVerify`: iss `LINE_TOKEN_ISSUER` = `https://access.line.me`・aud = チャネル ID・nonce・exp)
+- 確かめる: 認可コードを `code_verifier` とチャネルシークレットつきでトークンに交換し、ID トークンをチャネルシークレット(HS256)で検証する(`src/lib/oidcVerify` の `verifyIdTokenWithSecret`: iss `LINE_TOKEN_ISSUER` = `https://access.line.me`・aud = チャネル ID・nonce・exp / iat)。ウェブの認可コードのフローの ID トークンは HS256 + チャネルシークレットで、ES256 + JWKS は SDK・LIFF・ネイティブの物(ここでは拒む)。交換の失敗の原因は状態と LINE の誤りのコードだけ(本文・送った値は載せない)
 - 身元: `issuer` = `lineIssuer()` = `https://access.line.me#provider=<提供者の ID>`(LINE の `sub` は提供者ごとに違うので範囲を字面に入れる、D97 D106)・`subject` = `sub`・`email`(権限がある時だけ)・`emailVerified` = いつも false(LINE は `email_verified` を出さない)・`displayName` = `name`・`authTime` = `auth_time`、無ければ `iat`。`received` = `{ name }`(画像は取らない)、`keys` = `[]`
 - 友だちの状態(用途 notify の時だけ): 交換したアクセストークンで `GET https://api.line.me/friendship/v1/status` を読み、`received` に `LINE_FRIEND_RECEIVED_KEY`(`"line:friend"`、真偽)を足す。読めなければ足さない。messaging の用途 notify の項目がこれで許可の `provider_state` の `{ friend, changedAt }` を初めに置く
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
@@ -271,7 +271,7 @@ import {
 
 ## Internals
 
-- **id_token 署名検証(項目 line、ログイン・通知)**: LINE の公開鍵(JWKS)で手元で検証する(`src/lib/oidcVerify`、鍵の一覧は URI ごとに覚える)。nonce を照らすため(Verify API は nonce を照らさず、認証時刻も返さない)
+- **id_token 署名検証(項目 line、ログイン・通知)**: チャネルシークレット(HS256)で手元で検証する(`src/lib/oidcVerify` の共有鍵の入口。ウェブのフローの LINE の署名がこの方式)。nonce を照らすため(Verify API は nonce を照らさず、認証時刻も返さない)
 - **CSRF 対策**: つながりの流れは auth の state cookie(提供元ごと)で照らす(auth README Usage「外部の提供元のつながり」)
 - **Webhook 署名検証**: LINE の項目の webhook が HMAC-SHA256 で x-line-signature ヘッダーを検証(通らなければ受け口は 401、記録も処理もしない)
 
@@ -283,4 +283,4 @@ import {
 ## Verification
 
 - `pnpm test src/lib/line`(Messaging・Webhook・LINE ログインの項目)
-- LINE の提供元の項目だけ: `pnpm test src/lib/line/connectionProvider/createLineConnectionProvider.test.ts`(手元の HTTP サーバーが ES256 の JWKS とトークンの窓口を出す)
+- LINE の提供元の項目だけ: `pnpm test src/lib/line/connectionProvider/createLineConnectionProvider.test.ts`(手元の HTTP サーバーがトークンの窓口を出し、ID トークンは HS256 + チャネルシークレットで作る。ES256 のトークンは拒む)

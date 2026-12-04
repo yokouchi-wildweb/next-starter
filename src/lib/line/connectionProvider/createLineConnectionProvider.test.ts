@@ -1,10 +1,11 @@
 // src/lib/line/connectionProvider/createLineConnectionProvider.test.ts
 //
-// LINE ログインの項目の検査(LINE には出ない)。手元の HTTP サーバー(127.0.0.1)が ES256 の公開鍵の一覧(JWKS)とトークンの窓口を出し、
-// 項目の窓口をそこへ向ける(ID トークンの検証は本物の src/lib/oidcVerify を通る)。
+// LINE ログインの項目の検査(LINE には出ない)。手元の HTTP サーバー(127.0.0.1)がトークンの窓口を出し、項目の窓口をそこへ向ける。
+// ID トークンはウェブのフローと同じ HS256 + チャネルシークレットで作り、検証は本物の src/lib/oidcVerify(共有鍵の入口)を通る。
 // - 認可の URL: client_id・redirect_uri・state・nonce・scope・PKCE の S256
 // - 確かめる: 交換に code・code_verifier・秘密を送る / 身元(sub・email・name・認証時刻 = auth_time、無ければ iat)
-// - 断る: aud・nonce・iss の違い、交換の 400、id_token の無い応答 = AuthCredentialRejectedError / 交換の 500 はそのまま
+// - 断る: aud・nonce・iss の違い・別の秘密の署名・ES256 のトークン(SDK・LIFF の方式)・期限切れ、交換の 400、id_token の無い応答
+//   = AuthCredentialRejectedError(交換の 400 の原因は状態と誤りのコードだけ)/ 交換の 500 はそのまま
 // - 設定: チャネルの ID か秘密が無ければ isConfigured が false
 // 実行: pnpm test src/lib/line/connectionProvider/createLineConnectionProvider.test.ts
 import { after, before, beforeEach, test } from "node:test";
@@ -12,7 +13,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from "jose";
+import { generateKeyPair, SignJWT, type KeyLike } from "jose";
 
 import { AuthCredentialRejectedError } from "@/lib/authBackend/server";
 
@@ -24,8 +25,8 @@ const PROVIDER_ID = "1650000000";
 
 let server: Server;
 let endpoints: LineLoginEndpoints;
-let privateKey: KeyLike;
-let jwks: { keys: unknown[] };
+/** ES256 の鍵(SDK・LIFF の方式のトークン = ウェブのフローでは拒む物) */
+let es256Key: KeyLike;
 
 /** トークンの窓口の次の応答と、受けた要求の本文 */
 const tokenEndpoint = {
@@ -36,7 +37,7 @@ const tokenEndpoint = {
 
 const now = () => Math.floor(Date.now() / 1000);
 
-async function idToken(overrides: Record<string, unknown> = {}): Promise<string> {
+async function idToken(overrides: Record<string, unknown> = {}, sign: { secret?: string; es256?: boolean } = {}): Promise<string> {
   const claims: Record<string, unknown> = {
     iss: LINE_TOKEN_ISSUER,
     sub: "U1234",
@@ -49,24 +50,18 @@ async function idToken(overrides: Record<string, unknown> = {}): Promise<string>
     ...overrides,
   };
   for (const key of Object.keys(claims)) if (claims[key] === undefined) delete claims[key];
-  return new SignJWT(claims).setProtectedHeader({ alg: "ES256", kid: "k1" }).sign(privateKey);
+  if (sign.es256) return new SignJWT(claims).setProtectedHeader({ alg: "ES256", kid: "k1" }).sign(es256Key);
+  return new SignJWT(claims).setProtectedHeader({ alg: "HS256" }).sign(new TextEncoder().encode(sign.secret ?? CHANNEL_SECRET));
 }
 
 before(async () => {
-  const pair = await generateKeyPair("ES256");
-  privateKey = pair.privateKey;
-  jwks = { keys: [{ ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "ES256", use: "sig" }] };
+  es256Key = (await generateKeyPair("ES256")).privateKey;
 
   server = createServer((req, res) => {
     if (req.url === "/friendship") {
       friendship.auth = req.headers.authorization ?? null;
       res.writeHead(friendship.status, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ friendFlag: friendship.flag }));
-      return;
-    }
-    if (req.url === "/certs") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(jwks));
       return;
     }
     if (req.url === "/token" && req.method === "POST") {
@@ -84,7 +79,7 @@ before(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  endpoints = { authorize: `${base}/authorize`, token: `${base}/token`, jwks: `${base}/certs`, friendship: `${base}/friendship` };
+  endpoints = { authorize: `${base}/authorize`, token: `${base}/token`, friendship: `${base}/friendship` };
 });
 
 after(async () => {
@@ -145,7 +140,7 @@ test("宣言: 証し oidc・用途 login と notify・鍵なし・LINE の中の
   assert.throws(() => provider.buildRequest("api"), /用途 api/);
 });
 
-test("確かめる: code・code_verifier・秘密で交換し、ID トークンを JWKS で検証して身元を返す(認証時刻は auth_time)", async () => {
+test("確かめる: code・code_verifier・秘密で交換し、ID トークンをチャネルシークレット(HS256)で検証して身元を返す(認証時刻は auth_time)", async () => {
   tokenEndpoint.body = { access_token: "a", id_token: await idToken({ auth_time: now() - 30 }) };
   const identity = await methodOf().verify(verifyInput);
   assert.deepEqual(Object.fromEntries(tokenEndpoint.received ?? []), {
@@ -175,17 +170,33 @@ test("確かめる: auth_time が無ければ iat、name・email が無ければ
   assert.equal(identity.email, null);
 });
 
-test("断る: aud・nonce・iss の違いは AuthCredentialRejectedError", async () => {
-  for (const overrides of [{ aud: "other-channel" }, { nonce: "other-nonce" }, { iss: "https://other.example" }]) {
+test("断る: aud・nonce・iss の違い・期限切れは AuthCredentialRejectedError(原因は拒んだ理由)", async () => {
+  const cases: Array<[Record<string, unknown>, string]> = [
+    [{ aud: "other-channel" }, "audience"],
+    [{ nonce: "other-nonce" }, "nonce"],
+    [{ iss: "https://other.example" }, "issuer"],
+    [{ iat: now() - 1000, exp: now() - 120 }, "expired"],
+  ];
+  for (const [overrides, reason] of cases) {
     tokenEndpoint.body = { id_token: await idToken(overrides) };
-    await assert.rejects(methodOf().verify(verifyInput), rejected, JSON.stringify(overrides));
+    await assert.rejects(methodOf().verify(verifyInput), (error: unknown) => rejected(error) && (error as Error & { cause?: { reason?: string } }).cause?.reason === reason, reason);
+  }
+});
+
+test("断る: 別の秘密の署名・ES256 のトークン(SDK・LIFF の方式)はウェブのフローでは通さない(signature)", async () => {
+  for (const sign of [{ secret: "other-secret" }, { es256: true }]) {
+    tokenEndpoint.body = { id_token: await idToken({}, sign) };
+    await assert.rejects(methodOf().verify(verifyInput), (error: unknown) => rejected(error) && (error as Error & { cause?: { reason?: string } }).cause?.reason === "signature", JSON.stringify(sign));
   }
 });
 
 test("断る: 交換の 400・id_token の無い応答は AuthCredentialRejectedError、500 はそのまま", async () => {
   tokenEndpoint.status = 400;
-  tokenEndpoint.body = { error: "invalid_grant" };
-  await assert.rejects(methodOf().verify(verifyInput), rejected);
+  tokenEndpoint.body = { error: "invalid_grant", error_description: "code is invalid" };
+  await assert.rejects(
+    methodOf().verify(verifyInput),
+    (error: unknown) => rejected(error) && String((error as Error & { cause?: Error }).cause?.message).endsWith(": 400 invalid_grant"),
+  );
 
   tokenEndpoint.status = 200;
   tokenEndpoint.body = { access_token: "a" };
