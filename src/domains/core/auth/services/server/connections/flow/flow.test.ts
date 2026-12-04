@@ -24,7 +24,7 @@ const state = {
   addError: null as unknown,
 };
 
-mock.module("../index", {
+mock.module("../catalogOf", {
   namedExports: {
     connectionCatalogOf: () => ({
       find: (provider: string, use: string) => (state.pairs.has(`${provider}:${use}`) ? { provider, use, info: [], useItem: {} } : null),

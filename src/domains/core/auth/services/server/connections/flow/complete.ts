@@ -15,7 +15,7 @@ import { DomainError } from "@/lib/errors";
 import { getAppBaseUrl } from "@/lib/url";
 
 import { addConnectionUse } from "../addUse";
-import { connectionCatalogOf } from "../index";
+import { connectionCatalogOf } from "../catalogOf";
 import { AuthSwitchPendingError } from "../../identity/switchGate";
 import { WithdrawnRefusedError } from "../../signup/withdrawn";
 import { completeConnectionLogin } from "../login";
