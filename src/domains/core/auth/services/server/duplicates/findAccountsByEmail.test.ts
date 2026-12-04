@@ -29,13 +29,13 @@ function setup(data: { users: DuplicateUserRow[]; passwords?: string[]; issuers?
 
 test("当たり無し: none。メールは正規化して引く", async () => {
   const { find, asked } = setup({ users: [] });
-  assert.deepEqual(await find(" A@Example.com ", { providers }), { registered: false, means: "none", providers: [], withdrawn: false, userId: null, returning: null });
+  assert.deepEqual(await find(" A@Example.com ", { providers }), { registered: false, means: "none", providers: [], withdrawn: false, unavailable: false, userId: null, returning: null });
   assert.deepEqual(asked, ["a@example.com"]);
 });
 
 test("パスワードを持つ人: password", async () => {
   const { find } = setup({ users: [{ id: "u1", status: "active" }], passwords: ["u1"], issuers: { u1: ["local", LINE] } });
-  assert.deepEqual(await find("a@example.com", { providers }), { registered: true, means: "password", providers: [], withdrawn: false, userId: "u1", returning: null });
+  assert.deepEqual(await find("a@example.com", { providers }), { registered: true, means: "password", providers: [], withdrawn: false, unavailable: false, userId: "u1", returning: null });
 });
 
 test("外部だけの人: 提供元の名前と表示名(local は除く、項目の無い発行元は字面)", async () => {
@@ -50,7 +50,7 @@ test("外部だけの人: 提供元の名前と表示名(local は除く、項�
 
 test("退会済みだけ: 当たりにせず withdrawn。登録の途中(pending)は当たりにせず戻す行", async () => {
   const withdrawn = setup({ users: [{ id: "u3", status: "withdrawn" }] });
-  assert.deepEqual(await withdrawn.find("a@example.com", { providers }), { registered: false, means: "none", providers: [], withdrawn: true, userId: "u3", returning: { userId: "u3", status: "withdrawn" } });
+  assert.deepEqual(await withdrawn.find("a@example.com", { providers }), { registered: false, means: "none", providers: [], withdrawn: true, unavailable: false, userId: "u3", returning: { userId: "u3", status: "withdrawn" } });
   const pending = setup({ users: [{ id: "u4", status: "pending" }] });
   const pendingResult = await pending.find("a@example.com", { providers });
   assert.equal(pendingResult.registered, false);
@@ -59,16 +59,16 @@ test("退会済みだけ: 当たりにせず withdrawn。登録の途中(pending
 
 test("手段の無い登録済み(デモなど): registered で means none", async () => {
   const { find } = setup({ users: [{ id: "u5", status: "active" }] });
-  assert.deepEqual(await find("a@example.com", { providers }), { registered: true, means: "none", providers: [], withdrawn: false, userId: "u5", returning: null });
+  assert.deepEqual(await find("a@example.com", { providers }), { registered: true, means: "none", providers: [], withdrawn: false, unavailable: false, userId: "u5", returning: null });
 });
 
-test("論理削除の行(管理者の削除)だけが持つ: リンクを送る時に registered・means none(手段を読まない)・戻す行にしない", async () => {
+test("論理削除の行(管理者の削除)だけが持つ: unavailable(D122: 呼び手が 403 email_unavailable で断る)・手段を読まない・戻す行にしない", async () => {
   const deletedAt = new Date("2026-12-01T00:00:00Z");
   for (const status of ["active", "withdrawn", "pending"]) {
     const { find } = setup({ users: [{ id: "u6", status, deletedAt }], passwords: ["u6"], issuers: { u6: [LINE] } });
     assert.deepEqual(
       await find("a@example.com", { providers }),
-      { registered: true, means: "none", providers: [], withdrawn: false, userId: "u6", returning: null },
+      { registered: false, means: "none", providers: [], withdrawn: false, unavailable: true, userId: "u6", returning: null },
       status,
     );
   }

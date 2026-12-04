@@ -56,9 +56,4 @@ export type UserLifecycleItem = {
   required?: boolean;
   /** 閉じたドメインの項目は false を返す(省略 = 常に走る。受け口は門番を掛けずに読む) */
   enabled?: () => boolean;
-  /**
-   * 退会の後片付け(cleanup)で消え、退会者が戻っても(D63 (3))戻らない物の 1 行(例「保有ポイント」)。
-   * 戻りの本登録フォームの頭に一覧で出す(user の listLostOnRejoin が開いた項目の分を並べる)。省略 = 出さない
-   */
-  lostOnRejoin?: string;
 } & { [M in UserLifecycleMilestone]?: UserLifecycleStage<UserLifecycleEvents[M]> };

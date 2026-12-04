@@ -25,7 +25,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 ### 外部の提供元の流れ(startConnection・completeConnection・removeConnectionUse)
 
-`@/domains/core/auth/services/server/connections`。開始と戻りはルート `GET /api/auth/connections/[provider]/start`・`/callback` だけが呼ぶ(提供元の読み手 `connectionProviderRegistry` はルートが `@/wiring/authBackend` から渡す)。流れの中身は `README.md` Usage「外部の提供元のつながり」。
+`@/domains/core/auth/services/server/connections`。開始と戻りはルート `GET /api/auth/connections/[provider]/start`(クエリ `use`・`intent` = `login` 既定 / `signup`(登録の画面の入口、退会者の身元を登録の道へ、D124)・`redirect_after`)・`/callback` だけが呼ぶ(提供元の読み手 `connectionProviderRegistry` はルートが `@/wiring/authBackend` から渡す)。流れの中身は `README.md` Usage「外部の提供元のつながり」。
 
 | 口 | 引数 → 戻り値 | 失敗時 |
 |------|------|------|
@@ -42,7 +42,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | `listNotifyRecipients` | `(userIds, provider)` → `[{ userId, subject, providerState }]` | その提供元の通知の許可(用途 `notify`)が生きている身元。`providerState` = 許可の行の提供元の状態(LINE の友だちの状態など)。利用者は 500 人ずつ引く |
 | `readInfos` | `(userIds, provider)` → `Map<userId, { 項目: 値 }>` | 情報の入れ物(届いた項目だけ、メール・画像は無い)。届いていない利用者は鍵に無い |
 | `readKey` | `({ userId, provider, use })` → `{ accessToken, refreshToken, expiresAt, save(newKey) } \| null` | 用途の `keyStorage` の枠の鍵を復号して返す。許可・鍵が無い・使えない印 = null。期限の 60 秒前から、項目に `refresh` があれば行を押さえた取引で読み直して取り直し、暗号にして書き戻す(ほかが先に取り直していればそれを使う)。`save` = 呼び手が取り直した鍵を書き戻す(外された鍵は false) |
-| `withdrawConnections` | `(userId, tx, enqueue)` → 外した数 | 退会の後片付け(D63 (7)、受け口 userLifecycle の auth の項目 `connections` が節目 cleanup の取引で呼ぶ): login 以外の許可を外し(用途の項目の removed は理由 `withdrawn`、提供元の名前の代わりに発行元)、使えなくした鍵を送り箱 `auth.revokeProviderKey` で取り消し、空の身元を消す。login の許可は戻りのために残す。項目の `lostOnRejoin` = ログイン以外の外部のつながり |
+| `withdrawConnections` | `(userId, tx, enqueue)` → 外した数 | 退会の後片付け(D63 (7)、受け口 userLifecycle の auth の項目 `connections` が節目 cleanup の取引で呼ぶ): login 以外の許可を外し(用途の項目の removed は理由 `withdrawn`、提供元の名前の代わりに発行元)、使えなくした鍵を送り箱 `auth.revokeProviderKey` で取り消し、空の身元を消す。login の許可は戻りのために残す |
 
 ### 身元の公開の口(createWithIdentity・findByIdentity・listByIssuer)
 
@@ -91,10 +91,10 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `registrationTicket` の `openTicket` / `readTicket` / `closeTicket` | `(content, tx?)` → `{ token, ticket }` / `(token, tx?)` → 券 \| null / `(id, tx)` | 券の値はハッシュだけを `auth_registration_tickets` に。中身 = 確かめたメール・入口・外部の身元と受け取った情報・行き先(同じオリジンの相対パスだけ)・印(招待・流入)。フォームの取引の中で閉じる |
 | `registrationTicket` の `openTicketFromSignupLink` | `(token)` → `{ token, ticket }` | 新規登録のリンクを使い切り、同じ取引で券を開く |
 | `registrationTicket` の Cookie の口 | `setTicketCookie` / `ticketTokenOf` / `clearTicketCookie` | Cookie `reg_ticket`: httpOnly・本番 secure・sameSite lax・path /・券の期限まで |
-| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。行は一意 `users_email_uq` が数える全部(論理削除の行も)を読み、論理削除の行(管理者の削除)だけが持つアドレスは `registered: true`・`means: "none"`(手段を出さない、戻す行にしない)。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
+| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, unavailable, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。行は一意 `users_email_uq` が数える全部(論理削除の行も)を読み、論理削除の行(管理者の削除)だけが持つアドレスは `unavailable: true`(呼び手が 403 `email_unavailable` で断る、戻す行にしない、D122)。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
 
 - 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しは 60 秒あける(429 `link_resend_too_soon`・`retryAfterSeconds`)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
-- `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済み(論理削除の行だけが持つアドレスも、`means: "none"`)に当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
+- `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、管理者が削除した(論理削除の)行だけが持つアドレスは 403 `{ message, code: "email_unavailable", details: { contactPath } }`(D122、送らない)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
 - `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切り、相手を決め直して(本登録済み 409 `already_registered`、リンクは使わない / 退会者を断る 403 `withdrawn_refused`)券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
 - 期限切れの行は expiryRules の項目 `verificationLinksPrune`・`registrationTicketsPrune` が消す
 
@@ -117,17 +117,17 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 
 ### 登録の流れ(auth.signupFlow、02-6)
 
-どの入口も 本人確認 → 登録の券 → 本登録フォーム → 送信で作る(D41 D77)。入口 = 券の `entry`(`signup` | `entry` | `login`)、方法 = `method`(`email` = 確かめのリンク / `password` = 退会者のパスワードのログイン / 提供元の項目の名前)。入口 `@/domains/core/auth/services/server/signup`。
+どの入口も 本人確認 → 登録の券 → 本登録フォーム → 送信で作る(D41 D77)。入口 = 券の `entry`(`signup` | `entry` | `login`)、方法 = `method`(`email` = 確かめのリンク / `password` = 自前の身元の券(今は開く道が無い、D124)/ 提供元の項目の名前)。入口 `@/domains/core/auth/services/server/signup`。
 
 | 口 | 引数 → 戻り値 | 中身 |
 |------|------|------|
-| `resolveSignupTarget` | `({ email, identity, providers, tx? })` → `{ kind: "new" }` \| `{ kind: "return", userId, status, previousName }` | 相手を決める(券を開く時・フォームを見せる時・送信の時に同じ判断)。本登録済み = 409 `already_registered`(`details: { means, providers }`)、退会者 = 1 か所の判断 |
+| `resolveSignupTarget` | `({ email, identity, providers, tx? })` → `{ kind: "new" }` \| `{ kind: "return", userId, status }` | 相手を決める(券を開く時・フォームを見せる時・送信の時に同じ判断)。管理者が削除した(論理削除の)利用者のメール・身元 = 403 `email_unavailable`(`EmailUnavailableError`、D122)。本登録済み = 409 `already_registered`(`details: { means, providers }`)、退会者 = 1 か所の判断 |
 | `assertWithdrawnMayReturn` | `()` | 設定 `withdrawn` が `refuse` なら 403 `withdrawn_refused`(`details: { contactPath }`、文言 `withdrawnRefusal.message`) |
 | `readSignupFormView` | `(token, { providers })` → フォームの値 | 下の `GET /api/auth/signup/ticket` |
 | `submitSignup` | `({ token, form, providers, responseCookies, ip?, acquisition?, pendingInviteCode? })` → `{ user, destination, requiresReactivation, inviteCode, isRejoin }` | 下の `POST /api/auth/signup/submit` |
 
-- 券を開く所: `POST /api/auth/links/continue`(メール)・外部の提供元の戻り(新しい身元・退会者・古い仮の行、`connections/login.ts`)・`POST /api/auth/local/login`(退会者 = 409 `{ code: "rejoin_required", next }` と券の Cookie、セッションは出さない)
-- `GET /api/auth/signup/ticket`(門番 signup): 200 `{ email(表示だけ D76), entry, method, provider: { name, label } | null, initialName(戻り = 前の名前 / 外部 = 提供元の表示名), rejoin, lostOnRejoin(退会の時に消えて戻らない物、user の受け口 userLifecycle の項目の宣言), needsPassword(メールの登録だけ), consents([{ document, version, title }] = 同意を取る文書と版と題名、題名は legal の文書の題名で表示だけ), destination }` / 400 `ticket_invalid` / 409 / 403。何も書かない
+- 券を開く所: `POST /api/auth/links/continue`(メール)・外部の提供元の戻り(新しい身元・入口 `intent=signup` の退会者・古い仮の行、`connections/login.ts`)。退会者のログイン(`POST /api/auth/local/login`・Firebase のログイン・外部の提供元の入口 login)は 403 `account_unavailable`(券もセッションも出さない、D124)
+- `GET /api/auth/signup/ticket`(門番 signup): 200 `{ email(表示だけ D76), entry, method, provider: { name, label } | null, initialName(外部 = 提供元の表示名、ほか空。退会者の戻りも同じ D124), rejoin, needsPassword(メールの登録だけ), consents([{ document, version, title }] = 同意を取る文書と版と題名、題名は legal の文書の題名で表示だけ), destination }` / 400 `ticket_invalid` / 409 / 403(`withdrawn_refused`・`email_unavailable`)。何も書かない
 - `POST /api/auth/signup/submit`(門番 signup、回数 signupRegister + signupSubnet、reCAPTCHA REGISTER): 本文 `SignupSubmitSchema` = `{ name, password?, agreeToTerms: true, consents?: { [項目の name]: 値 }, role?, profileData?, inviteCode? }`(誰かとメールは券が持つ)
   - 1 つの節目の取引: 券を消す(同じ券の 2 回目 = 400 `ticket_invalid`)→ `createWithIdentity` → 外部の身元は情報の入れ物と用途 login の `granted` → 規約の同意の行(legal `recordTermsConsents`: 利用規約・プライバシーポリシー、版 = `lastUpdatedAt` ?? `enactedAt`)→ 受け口 `signupConsents` の項目
   - コミットの後(失敗しても登録は止めない): プロフィール・流入経路・招待コード(フォームの値 → 券の印 → 招待リンクの Cookie)・milestone `user_registered`・登録完了のメール → `bindVerifiedIdentity`(認証時刻 = 券を開いた時)→ `establishSession`
@@ -265,7 +265,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 - `useSignupRegistrationForm`: 券の値 `view`(`GET /api/auth/signup/ticket`、読む間は `isLoadingView`)で形が決まる。form の項目 `name`(初期値 = `view.initialName`)・`password` と `passwordConfirmation`(`view.needsPassword` の時だけ、確認は double モード)・`agreeToTerms`・`consents.<差し込みの名前>`(既定 false)・`role`・`profileData`・`inviteCode`。メールは `view.email` の表示だけ(書き換えない、D76)
   - `onSubmit`: 未適用の招待コードなら止める → reCAPTCHA v3(REGISTER)→ `POST /api/auth/signup/submit` → `refreshSession` → `/signup/complete?next=<行き先>` へページの読み直し(利用者が替わる、D139)。v2 の後は保留の内容で送り直す。429 は `rateLimitWarning`(silent は `rootErrorMessage`)
   - `outcome` = `ticketInvalid`(券が無い・期限切れ)\| `registered` \| `refused`(退会者を断る)。券を読む時の誤りも同じ
-  - `view.rejoin` = 退会者の戻り(`view.lostOnRejoin` = 消えて戻らない物、フォームの頭に出す)・`view.consents` = 同意を取る文書と版
+  - `view.rejoin` = 退会者の戻り(同じ users.id に戻す。フォームは普通の本登録フォーム、D123 D124)・`view.consents` = 同意を取る文書と版
 - 部品: `Signup`(最初の画面のセクションコンテナ、props `loginEntries`・`destination?`)・`SignupEmailForm`(入口 `@/domains/core/auth/components/Signup`、props `entry`・`destination?`。`/entry` もこれ)・`SignupContinue`(props `token`)・`Registration`(props `consentSlots`)・`SignupRegistrationForm`(props `registration` = hook の戻り値)・`SignupGuidance`(props `means`・`providers`。`none` は『ログインへ』を出さず `texts.registeredNone` を `WithdrawnRefusal` の形で、問い合わせの道 `withdrawnRefusal.contactPath` が在ればリンク)・`WithdrawnRefusal`(props `message?`・`contactPath?`)
 - 同意の差し込み: 増設点 `signupConsents` の項目が `label` を持ち、今記録する(`isActive()`、省略 = いつも。上流の `marketingConsent` = 門 `messagingPromotionEmail` が開)時だけ、上流のフォームがチェックを 1 つ出す(既定は外れ・規約とは別、D110)。記録しない間の項目は送信でも呼ばない(届いた値は知らない鍵と同じく読まない)。label = 項目が記録する文(上流 messaging の `marketingConsent` = 設定 `promotionConsent.label`、D234)
 

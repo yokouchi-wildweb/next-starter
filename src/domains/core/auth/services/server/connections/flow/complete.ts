@@ -105,6 +105,7 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
         verified,
         exchangedAt,
         redirectAfter: flow.redirectAfter,
+        intent: flow.intent,
         responseCookies: params.responseCookies,
         providers: params.registry.list(),
         ip: params.ip,

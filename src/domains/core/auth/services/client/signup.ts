@@ -50,7 +50,6 @@ export type SignupTicketView = {
   /** 退会者の戻り */
   rejoin: boolean;
   /** 退会の時に消えて戻らない物 */
-  lostOnRejoin: string[];
   /** パスワードの欄を出すか(メールで登録する時だけ) */
   needsPassword: boolean;
   /** 同意を取る文書と版と題名(題名 = 文書の題名、表示だけ) */

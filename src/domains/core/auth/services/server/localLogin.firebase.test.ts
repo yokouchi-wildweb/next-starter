@@ -3,6 +3,7 @@
 // 管理者のローカルログイン(localLogin)は Firebase なしで完了する検査(DB・Firebase なし)。
 // - Firebase のサーバー側が未設定: カスタムトークンを作らず firebaseCustomToken: null、セッションは出る
 // - 設定済み: 今まで通りカスタムトークンを作る(uid = セッションの userId、claims { admin: true })
+// - 退会者: 403 account_unavailable(券もセッションも出さない、D124)
 // 実行: pnpm test src/domains/core/auth/services/server/localLogin.firebase.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -105,4 +106,22 @@ test("Firebase 設定済み: 今まで通りカスタムトークンを作る(ui
   const result = await localLogin({ email: "a@example.test", password: "pw" });
   assert.equal(result.firebaseCustomToken, "custom-u-admin");
   assert.deepEqual(customTokenCalls, [{ uid: "u-admin", claims: { admin: true } }]);
+});
+
+test("退会者のログインは 403 account_unavailable『このアカウントは利用できません』、セッション・カスタムトークンを出さない(D124)", async () => {
+  firebaseConfigured = true;
+  admin.status = "withdrawn";
+  try {
+    await assert.rejects(
+      localLogin({ email: "a@example.test", password: "pw" }),
+      (error: unknown) =>
+        error instanceof Error &&
+        (error as { status?: number }).status === 403 &&
+        (error as { code?: string }).code === "account_unavailable" &&
+        error.message === "このアカウントは利用できません",
+    );
+    assert.deepEqual(customTokenCalls, []);
+  } finally {
+    admin.status = "active";
+  }
 });

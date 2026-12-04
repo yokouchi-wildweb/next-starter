@@ -431,7 +431,6 @@ const SORT_OPTIONS = [...DEFAULT_USER_LIST_SORT_OPTIONS, { label: "保有コイ�
 
 - `pnpm test src/domains/core/user`(マイページのメニュー・アバター・一般ユーザー一覧・管理モーダル)
 - 表示名の判定: `pnpm test src/domains/core/user/services/server/helpers/nameAvailability.test.ts`(DB 不要な判定だけ。同時実行の直列化と SQL の判定スコープは対象外)
-- 退会者が戻っても戻らない物の一覧: `pnpm test src/domains/core/user/services/server/lifecycle/lostOnRejoin.test.ts`
 - 身元を持たない利用者の作り手: `pnpm test src/domains/core/user/services/server/creation/createIdentitylessUser.test.ts`
 - 登録の完了のメールの文面: `pnpm test src/domains/core/user/messages`
 

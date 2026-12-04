@@ -138,7 +138,7 @@ const { user, isNewUser, isRejoin } = await userService.createSignupUser({
 - 戻りの行は TX の中で `FOR UPDATE` で押さえて読む(同じ人の 2 つの送信は 1 つだけ通る)。メールのぶつかりは 409(`withEmailUnique`)
 - どちらも一番外のコミットの後にログインの記録 `signup`(queueAfterCommit)
 - 入れない物: 招待コード・流入の記録・プロフィール・登録完了のメール(auth の送信がコミットの後に。メールは `userService.sendRegistrationCompleteMail`)
-- 退会者を断るのは auth(`withdrawn` の 1 か所の判断)。戻らない物の一覧は受け口 userLifecycle の項目の `lostOnRejoin`(Extension.md)
+- 退会者を断るのは auth(`withdrawn` の 1 か所の判断)
 
 ### 身元を持たない利用者の作り手(createIdentitylessUser)
 

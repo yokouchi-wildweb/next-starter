@@ -33,10 +33,11 @@
 
 ### 登録の流れ(登録の券 → 本登録フォーム、auth.signupFlow)
 
-どの入口(メールの確かめのリンク・外部の提供元・事前登録 `/entry`・招待・退会者のパスワードのログイン)も同じ流れ: 本人確認 → 登録の券(httpOnly の Cookie、1 時間)→ 本登録フォーム → 送った時に初めて利用者を作る(仮の行 pending は作らない)。API・形・誤りのコードは [API.md](./API.md)「確かめのリンク・登録の券・メールの正規化・重複の確かめ」「登録の流れ」。
+どの入口(メールの確かめのリンク・外部の提供元・事前登録 `/entry`・招待)も同じ流れ: 本人確認 → 登録の券(httpOnly の Cookie、1 時間)→ 本登録フォーム → 送った時に初めて利用者を作る(仮の行 pending は作らない)。API・形・誤りのコードは [API.md](./API.md)「確かめのリンク・登録の券・メールの正規化・重複の確かめ」「登録の流れ」。
 
 - 重複は 3 つの時点で確かめる: リンクを送る時・外部の提供元から戻った時・送信の時(最後は DB の unique、02-10)。当たれば当たった人の手段で案内(D86)
-- 退会者は本人確認の後の 1 か所の判断(設定 `withdrawn`: `rejoin` = 同じ users.id に戻す / `refuse` = 断る)
+- 退会者が戻るのは登録の道だけ(D124): 本人確認の後の 1 か所の判断(設定 `withdrawn`: `rejoin` = 同じ users.id に戻す / `refuse` = 断る)。フォームは普通の本登録フォーム(名前の初期値も普通の登録と同じ、規約も取り直す)。退会者のログイン(メール + パスワード・外部の提供元の入口 login)は 403 `account_unavailable`「このアカウントは利用できません」(券もセッションも出さない)
+- 管理者が削除した(論理削除の)利用者のメール・身元の登録は断る(D122): 403 `email_unavailable`「このメールアドレスはご利用いただけません」+ 問い合わせの道(`withdrawnRefusal.contactPath`)。リンクを送る時・続ける時・外部の提供元の戻り・送信のどこでも。戻さず作り直さない
 - サインアップの入切は門番の規則 `src/featureGate/rules/signup.ts`(閉で画面・API とも `/signup-closed` へ)、mode は `user/config.ts` の `signupMode`(`earlyRegistration` では `/signup` → `/entry`、送る口は同じで入口 `entry`)
 - 管理画面からのユーザー作成は登録の流れを通らない(user ドメインの `services/server/creation/console/`)
 - 招待コード・流入経路・登録の後の処理(milestone `user_registered`)は送信のコミットの後(失敗しても登録は止めない)→ [referral README](../referral/README.md#サインアップフロー統合)・[userAcquisition README](../userAcquisition/README.md)・[milestone README](../milestone/README.md#user_registered)
@@ -86,7 +87,8 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 - 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/connections/<名前>/callback`(Host ヘッダからは作らない)
 - 戻りの順: state の照合 → 提供元の誤り・コード無し → 組が今も使えるか → 足す時は今のセッションが始めた利用者のままか → 項目の `verify`(用途つき)→ 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)
 - ログイン(`connections/login.ts`): 身元の表 `auth_identities` で (issuer, subject) を引く(Internals「身元と用途の表」)
-  - 居ない・退会者・古い仮の行: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`。身元は入口 login の券に残し、ログインの後に `POST /api/me/connections/claim-ticket` が結ぶ)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・行き先 = 開始の `redirect_after`
+  - 開始のクエリ `intent`(`login` 既定 | `signup` = 登録の画面の入口、流れの cookie が運ぶ): 退会者の身元に戻った時だけ分かれる。`login` = `account_unavailable`、`signup` = 登録の道。管理者が削除した利用者の身元・メール = `email_unavailable`
+  - 居ない・古い仮の行・入口 signup の退会者: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`。身元は入口 login の券に残し、ログインの後に `POST /api/me/connections/claim-ticket` が結ぶ)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・行き先 = 開始の `redirect_after`
   - `bindVerifiedIdentity`(手段 `oauth`): 身元に用途 login の許可が無ければセッションを出さず `no_login_grant`(D54 (5) D100)
   - 同じ取引で身元の最終使用・許可の最後の認証の時刻・情報の入れ物(届いた項目だけ)→ `establishSession`(新しい身元の用途 login の `granted` は本登録の送信の取引)
   - 認証時刻: 項目が返さなければコードを交換した時刻(提供元が今このブラウザにコードを出した = 利用者が今提供元を通った)
@@ -100,7 +102,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
   - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
   - 許可も鍵も残らない身元の行を消す
-- 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`no_login_grant`・`email_required`・`already_registered`・`auth_switch_pending`・`failed`、始めた画面の行き先は `returnTo`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`auth_switch_pending`・`failed`)。中身はサーバーの記録だけ
+- 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`account_unavailable`・`email_unavailable`・`no_login_grant`・`email_required`・`already_registered`・`auth_switch_pending`・`failed`、始めた画面の行き先は `returnTo`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`auth_switch_pending`・`failed`)。中身はサーバーの記録だけ
 
 ### 提供元の出来事(webhook、auth.connectionEvents、D54 (6) D61 (4))
 

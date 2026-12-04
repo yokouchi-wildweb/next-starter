@@ -59,6 +59,7 @@ export type AuthConfig = {
     /**
      * 新規登録の画面の文言(D42 D63、fork の値)。{email} = 送った宛先 / {providers} = 外部の提供元の名前(「、」区切り)
      * - start*: 最初の画面 / sent*: リンクを送った後(同じ画面) / registered*: 本登録済みの人への案内(同じ画面、D86)
+     * - emailUnavailable: 管理者が削除した(論理削除の)利用者のメールで登録しようとした時の断り(D122、問い合わせの道 = withdrawnRefusal.contactPath)
      * - continue*: リンクの着地(『続ける』、D65) / linkInvalid: 使えないリンク / register*: 本登録フォーム / rejoin*: 退会者の戻り(D63)
      * - welcome*: ようこそ(D41 D42) / entry*: 事前登録(/entry、D91 (e)) / entryWelcome*: /entry から来た人のようこそ(D91 (e))
      * - step*: 本登録フォームの進み具合(showRegistrationSteps。どの入口も 本人確認 → 本登録フォーム → 完了 の 1 本)/ stepsRemaining の {count} = 残りの段の数
@@ -72,6 +73,7 @@ export type AuthConfig = {
       registeredPassword: string;
       registeredProviders: string;
       registeredNone: string;
+      emailUnavailable: string;
       registeredLoginLabel: string;
       registeredForgotLabel: string;
       continueTitle: string;
@@ -187,6 +189,7 @@ export type AuthConfig = {
    * - locked: 一時のロック中({minutes} = 残りの分、切り上げ)/ lockedNoTime: 残りの分が分からないロック(選んだ実装の提供元のロック)/
    *   lockedPermanent: 永続のロック(security_locked、再設定では戻らない)。ロック中は wrong_password を出さない
    * - failed: 理由の分からない失敗 / forgotLabel: 再設定への道 / otherMeansHint: ほかの方法(外部のログインの入口)への案内
+   * - accountUnavailable: 退会した利用者のログイン(メール + パスワード・外部の提供元)を断る文(D124。券もセッションも出さない、戻るのは登録の道だけ)
    */
   login: {
     texts: {
@@ -197,6 +200,7 @@ export type AuthConfig = {
       failed: string;
       forgotLabel: string;
       otherMeansHint: string;
+      accountUnavailable: string;
     };
   };
   /**
@@ -316,6 +320,7 @@ const defaults: AuthConfig = {
       registeredPassword: "このメールアドレスは登録済みです。パスワードでログインしてください。",
       registeredProviders: "このメールアドレスは登録済みです。{providers}でログインしてください。",
       registeredNone: "このメールアドレスは使われています。お心当たりが無い場合はお問い合わせください。",
+      emailUnavailable: "このメールアドレスはご利用いただけません",
       registeredLoginLabel: "ログインへ",
       registeredForgotLabel: "パスワードを忘れた方",
       continueTitle: "登録を続けます",
@@ -421,6 +426,7 @@ const defaults: AuthConfig = {
       failed: "ログインに失敗しました。しばらくしてからもう一度お試しください。",
       forgotLabel: "パスワードを再設定する",
       otherMeansHint: "下のほかの方法でもログインできます。",
+      accountUnavailable: "このアカウントは利用できません",
     },
   },
   account: {

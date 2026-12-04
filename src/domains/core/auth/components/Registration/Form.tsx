@@ -1,6 +1,6 @@
 // src/domains/core/auth/components/Registration/Form.tsx
 // 本登録フォームの部品(登録の券の値で描く、D63 D76 D89 D109 D110)。入力・送信の処理は呼び手が渡す hook の戻り値(useSignupRegistrationForm)。
-// - 退会者の戻り: 頭に再開の案内と、消えて戻らない物(lostOnRejoin)
+// - 退会者の戻り: 頭に再開の案内
 // - メールは表示だけ(書き換えさせない)/ 名前 / パスワード(メールで登録する時だけ、double なら確認も)
 // - 規約の同意(同意を取る文書の版を添える)/ 同意の差し込み(開いた項目ごとに 1 つのチェック、既定は外れ、規約とは別)
 // 文言は設定 authConfig.signup.texts
@@ -64,18 +64,6 @@ export function SignupRegistrationForm({ registration }: SignupRegistrationFormP
             <Span size="sm" weight="medium">
               {texts.rejoinTitle}
             </Span>
-            {view.lostOnRejoin.length > 0 && (
-              <>
-                <Para size="sm" className="my-0">
-                  {texts.rejoinBody}
-                </Para>
-                {view.lostOnRejoin.map((item) => (
-                  <Para key={item} size="sm" className="my-0">
-                    ・{item}
-                  </Para>
-                ))}
-              </>
-            )}
           </Stack>
         </Block>
       )}

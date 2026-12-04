@@ -12,7 +12,6 @@ import { withdrawConnections } from "../../services/server/connections/withdraw"
 
 export const item: UserLifecycleItem = {
   required: true,
-  lostOnRejoin: "ログイン以外の外部のアカウントのつながり(LINE の通知・X の連携など)",
   cleanup: {
     tx: async (event, tx) => {
       const queued: string[] = [];
