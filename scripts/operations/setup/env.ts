@@ -63,12 +63,12 @@ for (const name of names) {
 console.log(`env の規則: .env.development と .env.production を必ず置き(リリース前でも)、開発と本番は別の DB にする。
 書く道具は既定で開発に向き、本番は --env production と確認(scripts/runner/guard/README.md)。
 この状態で pnpm dev が起動します (Firebase / DB 未接続)。
-足りない物は pnpm ops setup status が札ごとに出します(読むだけ・値は出さない)。主な物:
+足りない物は pnpm ops setup status がセットアップ定義ごとに出します(読むだけ・値は出さない)。主な物:
   - DATABASE_URL                 Neon 等の接続文字列 → pnpm db:push(本番は別の DB / ブランチ)
   - NEXT_PUBLIC_FIREBASE_*       Firebase Auth / Firestore
   - MY_SERVICE_ACCOUNT_KEY       Firebase Admin SDK
   - STORAGE_PUBLIC_BUCKET / STORAGE_PRIVATE_BUCKET
                                  ファイル保存のバケット → pnpm ops storage setup (scripts/operations/storage/README.md)
   - .env.production の APP_BASE_URL と秘密の値(CRON_SECRET を含む。ホスティング側に置くのを推奨)
-手順: docs/setup/services/ (札ごとのページ: firebase.md / gcpServiceAccount.md / gcs.md / neon.md ほか)
+手順: docs/setup/services/ (セットアップ定義ごとのページ: firebase.md / gcpServiceAccount.md / gcs.md / neon.md ほか)
 `);

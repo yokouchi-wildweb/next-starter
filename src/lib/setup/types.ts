@@ -1,7 +1,7 @@
 // src/lib/setup/types.ts
-// 外部サービスの準備の札(SetupCard)の型。札は字面だけで書き、道具が構文木で読む(実行しない)。値は持たない
+// 外部サービスのセットアップ定義(SetupService)の型。定義は字面だけで書き、道具が構文木で読む(実行しない)。値は持たない
 
-/** 札が出る条件。どれにも当たらない札は「使っていない」として出す(印なし) */
+/** 定義が出る条件。どれにも当たらない定義は「使っていない」として出す(印なし) */
 export type SetupNeed = {
   /** 選択表で選ばれていれば出す実装の名前 "<口>.<実装>"(例 "mail.resend") */
   backend?: readonly `${string}.${string}`[];
@@ -15,12 +15,12 @@ export type SetupNeed = {
 export type SetupEnvHow =
   /** 手元で作る値(乱数の鍵など) */
   | "generated"
-  /** 札の run の命令で取ってくる値 */
+  /** 定義の run の命令で取ってくる値 */
   | "run"
   /** サービスの管理画面で人が写す値 */
   | "console";
 
-/** 札が名指す環境変数 1 つ */
+/** 定義が名指す環境変数 1 つ */
 export type SetupEnvEntry = {
   /** 値の手に入れ方 */
   how: SetupEnvHow;
@@ -39,13 +39,13 @@ export type HumanOnlyScene =
   /** 規約などへの同意 */
   | "consent";
 
-/** 外部サービス 1 つの準備の札。札の名前 = 項目のファイル名(<持ち主>/plugs/setupCards/<サービス>.ts) */
-export type SetupCard = {
-  /** 札の見出し(1 行) */
+/** 外部サービス 1 つのセットアップ定義。定義の名前 = 項目のファイル名(<持ち主>/plugs/setupServices/<サービス>.ts) */
+export type SetupService = {
+  /** 定義の見出し(1 行) */
   title: string;
-  /** 札が出る条件 */
+  /** 定義が出る条件 */
   need: SetupNeed;
-  /** この札の前に済ませる札の名前 */
+  /** この定義の前に済ませる定義の名前 */
   after?: readonly string[];
   /** 準備で埋める環境変数: 名前 → 手に入れ方と秘密か */
   env: Readonly<Record<string, SetupEnvEntry>>;

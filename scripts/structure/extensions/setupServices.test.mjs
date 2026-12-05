@@ -1,0 +1,98 @@
+// scripts/structure/extensions/setupServices.test.mjs
+// セットアップ定義の検査(./setupServices.mjs、D20)の回帰テスト。セットアップ定義と実装は字面の文字列で渡す(作り物、実物のリポは読まない)
+// - 結び: 実装の env.required を need.backend のセットアップ定義か need.always のセットアップ定義が持てば通る。欠けは上流の実装なら失敗、fork の実装なら警告だけ
+// - セットアップ定義の形: after の無いセットアップ定義・guide の住所の違い・need.backend の在らない実装・字面でないセットアップ定義
+// - 上流の見分け: src/lib/CATALOG.md の最初の節の lib と src/domains/core/ が上流
+// 実行: pnpm test scripts/structure/extensions/setupServices.test.mjs
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { checkSetupServices, upstreamJudge } from "./setupServices.mjs";
+
+/** セットアップ定義の項目(ファイル名 = セットアップ定義の名前) */
+const service = (owner, name, body) => ({ name, path: `${owner}/plugs/setupServices/${name}.ts`, text: `import type { SetupService } from "@/lib/setup/points";\n\nexport const service: SetupService = ${body};\n` });
+const body = ({ need = "{}", env = "{}", after, guide }) =>
+  `{ title: "t", need: ${need}, ${after ? `after: ${after}, ` : ""}env: ${env}, humanOnly: [], guide: ${JSON.stringify(guide)} }`;
+
+const mailService = service("src/lib/mail", "resend", body({ need: `{ backend: ["mail.resend"] }`, env: `{ RESEND_API_KEY: { how: "console", secret: true } }`, guide: "docs/setup/services/resend.md" }));
+const keyService = service("src/lib/firebase", "gcpKey", body({ need: "{ always: true }", env: `{ SA_KEY: { how: "console", secret: true } }`, guide: "docs/setup/services/gcpKey.md#鍵" }));
+const resend = { key: "mail.resend", path: "src/lib/mail/plugs/mail/resend.ts", envRequired: ["RESEND_API_KEY"] };
+const upstream = (path) => path.startsWith("src/lib/mail/") || path.startsWith("src/lib/firebase/") || path.startsWith("src/lib/authBackend/");
+
+test("need.backend のセットアップ定義と need.always のセットアップ定義が env.required を持てば通る", () => {
+  const auth = { key: "auth.firebase", path: "src/lib/authBackend/plugs/auth/firebase.ts", envRequired: ["SA_KEY"] };
+  const local = { key: "auth.local", path: "src/lib/authBackend/plugs/auth/local.ts", envRequired: [] };
+  assert.deepEqual(checkSetupServices({ implementations: [resend, auth, local], services: [mailService, keyService], isUpstream: upstream }), { problems: [], warnings: [] });
+});
+
+test("上流の実装の env.required を持つセットアップ定義が無ければ失敗", () => {
+  const { problems, warnings } = checkSetupServices({ implementations: [resend], services: [keyService], isUpstream: upstream });
+  assert.equal(warnings.length, 0);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /src\/lib\/mail\/plugs\/mail\/resend\.ts: env\.required の RESEND_API_KEY を持つセットアップ定義が無い/);
+});
+
+test("セットアップ定義の env に名前が足りなければ足りない名前だけを名指す", () => {
+  const impl = { ...resend, envRequired: ["RESEND_API_KEY", "RESEND_REGION"] };
+  const { problems } = checkSetupServices({ implementations: [impl], services: [mailService], isUpstream: upstream });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /env\.required の RESEND_REGION を持つセットアップ定義が無い/);
+});
+
+test("fork の実装にセットアップ定義が無ければ警告だけ(失敗にしない)", () => {
+  const fax = { key: "mail.fax", path: "src/lib/acmeFax/plugs/mail/fax.ts", envRequired: ["FAX_TOKEN"] };
+  const { problems, warnings } = checkSetupServices({ implementations: [resend, fax], services: [mailService], isUpstream: upstream });
+  assert.deepEqual(problems, []);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /src\/lib\/acmeFax\/plugs\/mail\/fax\.ts: env\.required の FAX_TOKEN を持つセットアップ定義が無い/);
+});
+
+test("after が無いセットアップ定義を指せば失敗", () => {
+  const bad = service("src/lib/google", "google", body({ after: `["appBaseUrl"]`, guide: "docs/setup/services/google.md" }));
+  const { problems } = checkSetupServices({ implementations: [], services: [bad], isUpstream: upstream });
+  assert.deepEqual(problems.length, 1);
+  assert.match(problems[0], /after の appBaseUrl は無いセットアップ定義/);
+});
+
+test("guide が docs/setup/services/<セットアップ定義の名前>.md でなければ失敗", () => {
+  const wrongName = service("src/lib/google", "google", body({ guide: "docs/setup/services/gmail.md" }));
+  const wrongDir = service("src/lib/line", "line", body({ guide: "docs/setup/line.md" }));
+  const notString = service("src/lib/x", "x", "{ title: \"t\", need: {}, env: {}, humanOnly: [], guide: 1 }");
+  const { problems } = checkSetupServices({ implementations: [], services: [wrongName, wrongDir, notString], isUpstream: upstream });
+  assert.equal(problems.length, 3);
+  for (const p of problems) assert.match(p, /guide は docs\/setup\/services\/(google|line|x)\.md/);
+});
+
+test("need.backend が在る実装を指さなければ失敗", () => {
+  const bad = service("src/lib/firebase", "firebase", body({ need: `{ backend: ["authClient.firebase"] }`, guide: "docs/setup/services/firebase.md" }));
+  const { problems } = checkSetupServices({ implementations: [resend], services: [mailService, bad], isUpstream: upstream });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /need\.backend の authClient\.firebase は在る実装でない/);
+});
+
+test("字面でないセットアップ定義は失敗", () => {
+  const bad = { name: "neon", path: "src/lib/drizzle/plugs/setupServices/neon.ts", text: "const base = {};\nexport const service = { ...base };\n" };
+  const { problems } = checkSetupServices({ implementations: [], services: [bad], isUpstream: upstream });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /neon\.ts: service:/);
+});
+
+test("上流の見分け: CATALOG の最初の節の lib と src/domains/core/ が上流、後の節の lib は上流でない", () => {
+  const root = mkdtempSync(join(tmpdir(), "setup-services-"));
+  try {
+    mkdirSync(join(root, "src/lib"), { recursive: true });
+    writeFileSync(join(root, "src/lib/CATALOG.md"), "# 目録\n\n## next-starter\n- src/lib/mail — メール\n\n## acme\n- src/lib/acmeFax — FAX\n");
+    const isUpstream = upstreamJudge(root);
+    assert.equal(isUpstream("src/lib/mail/plugs/mail/resend.ts"), true);
+    assert.equal(isUpstream("src/domains/core/messaging/plugs/setupServices/unsubscribe.ts"), true);
+    assert.equal(isUpstream("src/lib/acmeFax/plugs/mail/fax.ts"), false);
+    assert.equal(isUpstream("src/lib/mailer/plugs/mail/x.ts"), false, "名前の前方一致で取り違えない");
+    assert.equal(isUpstream("src/domains/acme/plugs/setupServices/fax.ts"), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

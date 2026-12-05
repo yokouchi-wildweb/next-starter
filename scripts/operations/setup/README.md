@@ -2,19 +2,19 @@
 
 ## Overview
 
-- 外部サービスの準備の道具。`pnpm ops setup env` = env ファイルを作り手元で作れる秘密を埋める、`pnpm ops setup status` = 準備の札ごとに何が足りないかを見る(読むだけ)
-- 準備の札 = `src/lib/setup` の増設点 `setupCards` の項目(サービス 1 つに 1 枚、`<持ち主>/plugs/setupCards/<名前>.ts`)。手順のページは `docs/setup/services/<名前>.md`([docs/setup/README.md](../../../docs/setup/README.md))
+- 外部サービスの準備の道具。`pnpm ops setup env` = env ファイルを作り手元で作れる秘密を埋める、`pnpm ops setup status` = セットアップ定義ごとに何が足りないかを見る(読むだけ)
+- セットアップ定義 = `src/lib/setup` の増設点 `setupServices` の項目(サービス 1 つに 1 つ、`<持ち主>/plugs/setupServices/<名前>.ts`)。手順のページは `docs/setup/services/<名前>.md`([docs/setup/README.md](../../../docs/setup/README.md))
 - どちらも値を画面に出さない(名前と状態だけ)
 
 ## Usage
 
 ```bash
 pnpm ops setup env [ファイル名]   # 引数なし = .env.development と .env.production。在れば上書きせず、足りない秘密の鍵だけ足す
-pnpm ops setup status [--json]    # 札ごと・env ファイルごとに 済 / 足りない(足りない名前)/ 使わない
+pnpm ops setup status [--json]    # セットアップ定義ごと・env ファイルごとに 済 / 足りない(足りない名前)/ 使わない
 ```
 
-- 立ち上げ・上流の取り込みの後: `env` を打ってから `status` で残りを見る。足りない札は行の末尾のページの手順で埋め、もう一度 `status`
-- 札の並びは after の順(先に済ませる札が上)
+- 立ち上げ・上流の取り込みの後: `env` を打ってから `status` で残りを見る。足りないセットアップ定義は行の末尾のページの手順で埋め、もう一度 `status`
+- セットアップ定義の並びは after の順(先に済ませるセットアップ定義が上)
 
 ## API
 
@@ -27,18 +27,18 @@ pnpm ops setup status [--json]    # 札ごと・env ファイルごとに 済 / 
 
 ### status
 
-- 読む物: 札(生成器と同じ探し方 `planExtensions` と札の読み手 `readSetupCard`、`scripts/structure/extensions/`)・`backend-selection.json`・機能の開閉(`@/featureGate/node` の規則の `enabled()`)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)
-- 札が出るか(どれか 1 つで出る):
+- 読む物: セットアップ定義(生成器と同じ探し方 `planExtensions` とセットアップ定義の読み手 `readSetupService`、`scripts/structure/extensions/`)・`backend-selection.json`・機能の開閉(`@/featureGate/node` の規則の `enabled()`)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)
+- セットアップ定義が出るか(どれか 1 つで出る):
   - `need.always`
   - `need.backend` の `"<口>.<実装>"` が `backend-selection.json` の選んだ実装
   - `need.feature` の機能が開いている
 - ファイルごとの状態(入っている = 値が空でない):
-  - 出る札: env が全部入っている = 済、欠け = 足りない(欠けた名前)
-  - 出ない札: 使わない
-  - need が空の札(任意。外部ログインなど): どれも無い = 使わない、全部 = 済、一部 = 足りない
-- 出力: 札ごとに `<名前>  <題>  (after: … / 人: …)  <手順のページ>` と、ファイルごとの 1 行
+  - 出るセットアップ定義: env が全部入っている = 済、欠け = 足りない(欠けた名前)
+  - 出ないセットアップ定義: 使わない
+  - need が空のセットアップ定義(任意。外部ログインなど): どれも無い = 使わない、全部 = 済、一部 = 足りない
+- 出力: セットアップ定義ごとに `<名前>  <題>  (after: … / 人: …)  <手順のページ>` と、ファイルごとの 1 行
 - `--json`: `[{ name, title, guide, after, humanOnly, need: "always" | "matched" | "unmatched" | "optional", files: { "<ファイル>": { state: "done" | "missing" | "unused", missing: [名前] } } }]`
-- 終了コード: いつも 0(読むだけ)。読めない札は標準エラーに警告を出して飛ばす(`pnpm check extensions` が同じ物を止める)
+- 終了コード: いつも 0(読むだけ)。読めないセットアップ定義は標準エラーに警告を出して飛ばす(`pnpm check extensions` が同じ物を止める)
 
 ## Internals
 
@@ -51,6 +51,6 @@ pnpm ops setup status [--json]    # 札ごと・env ファイルごとに 済 / 
 
 ## Related
 
-- `src/lib/setup/README.md` — 札の型と増設点
-- `docs/setup/README.md` — 札ごとの手順のページの一覧
+- `src/lib/setup/README.md` — セットアップ定義の型と増設点
+- `docs/setup/README.md` — セットアップ定義ごとの手順のページの一覧
 - `scripts/workflow/backend-selection/README.md` — 選ぶ実装の表(`status` の `need.backend` が照らす先)

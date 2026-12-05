@@ -76,7 +76,7 @@
 - `backends.ts`（生成物）: データに届くか = いいえ（上流の項目は 0。項目は字面だけ）
   - 能力の語の一覧 `backendCapabilities`（宣言 `src/lib/backends/extensionPoints.ts`。結び目なし、実行時に読む所は無い。生成器と検査は項目を構文木で読む、`src/lib/backends/README.md`）
 - `setup.ts`（生成物）: データに届くか = いいえ（項目は字面だけ）
-  - 準備の札の一覧 `setupCards`（宣言 `src/lib/setup/extensionPoints.ts`。結び目なし、実行時に読む所は無い。`pnpm check extensions` と `pnpm ops setup status` が札を構文木で読む、`src/lib/setup/README.md`）
+  - セットアップ定義の一覧 `setupServices`（宣言 `src/lib/setup/extensionPoints.ts`。結び目なし、実行時に読む所は無い。`pnpm check extensions` と `pnpm ops setup status` が定義を構文木で読む、`src/lib/setup/README.md`）
 - `dbAgent.ts`（生成物）: データに届くか = いいえ（上流の項目は 0）
 - `startup.ts`（生成物）: データに届くか = 届く（上流の項目 auth の `authSwitchPending` が切り替えの印を DB で読む `services/server/identity/switchGate` へ遅延 import で届く。ほかの上流の行は選ぶ点ごとの起動時の知らせ = 持ち主の公開の入口の `<点>BackendStatus`。import してよいのは `src/instrumentation.ts` だけ）
   - 起動時の処理の一覧 `startupTasks`（lazy）+ `lib/startup` の `wireStartup` → `startup`（`register`。宣言 `src/lib/startup/extensionPoints.ts`、書き方は `src/lib/startup/README.md`。読み手は `src/instrumentation.ts` だけ）
@@ -111,7 +111,7 @@ lib の拡張点は lib 自身の `extensionPoints.ts` が宣言し、項目は�
 - `routeFactory.ts`: 一覧 `routeFactoryUser`・`routeFactoryRateLimit`・`routeFactoryDevice`（結び目なし。`apiRoute.ts` が門番で絞り、型は `<点>Map` から取り出す）
 - `backends.ts`: 一覧 `backendCapabilities`（結び目なし。読む所は無く、口の語は生成器と検査が項目の字面から読む）
 - `authBackend.ts`: 提供元の項目の一覧 `connectionProviders` と結び目 `connectionProviderRegistry`（route・loader・outbox-dispatch の task.ts が読み、ドメインへ渡す。ドメインは wiring を読まない）
-- `setup.ts`: 一覧 `setupCards`（結び目なし。読む所は無く、札は検査と `pnpm ops setup status` が字面から読む）
+- `setup.ts`: 一覧 `setupServices`（結び目なし。読む所は無く、定義は検査と `pnpm ops setup status` が字面から読む）
 
 ## Internals
 

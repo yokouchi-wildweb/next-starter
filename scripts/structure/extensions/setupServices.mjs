@@ -1,0 +1,107 @@
+// scripts/structure/extensions/setupServices.mjs
+// セットアップ定義(lib setup の増設点 setupServices)の検査: 実装の宣言の env.required とセットアップ定義の結びと、セットアップ定義そのものの形(D20)。
+// セットアップ定義も宣言も構文木で読む(実行しない)。読み手は planExtensions(./extensions.mjs)で、pnpm check extensions と pnpm generate extensions が走らせる。
+// - 選ぶ点の実装 "<口>.<実装>" の env.required の名前は、出るセットアップ定義(need.backend にその名前 か need.always)の env のどれかが持つ。
+//   欠け = 上流の実装(Tier1 の lib か src/domains/core/ の項目)は失敗、それ以外(fork の実装)は警告
+// - セットアップ定義: 字面で読める・after は在るセットアップ定義の名前・guide は docs/setup/services/<セットアップ定義の名前>.md(#見出し 可)・need.backend は在る実装の名前
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { exportedInitializer, literalOf } from "../../../src/lib/districtMap/index.mjs";
+import { parseCatalog } from "../../../src/lib/folderCatalog/node.mjs";
+
+/** 点の持ち主と名前・項目の export */
+export const SETUP_SERVICES_OWNER = "src/lib/setup";
+export const SETUP_SERVICES_POINT = "setupServices";
+const SERVICE_EXPORT = "service";
+/** セットアップ定義の手順の文書の置き場(セットアップ定義の名前 = ページ名、guild D7) */
+const GUIDE_DIR = "docs/setup/services";
+
+/**
+ * 項目の path が上流(Tier1)の物か: src/lib/CATALOG.md の最初の節(Tier1 の節)の lib の中か、src/domains/core/ の中
+ * @param {string} repoRoot
+ * @returns {(path: string) => boolean}
+ */
+export function upstreamJudge(repoRoot) {
+  let libs = [];
+  try {
+    const { sections } = parseCatalog(readFileSync(join(repoRoot, "src/lib/CATALOG.md"), "utf8"));
+    libs = (sections[0]?.entries ?? []).map((e) => `${e.path.replace(/\/+$/, "")}/`);
+  } catch {
+    libs = [];
+  }
+  return (path) => path.startsWith("src/domains/core/") || libs.some((dir) => path.startsWith(dir));
+}
+
+/**
+ * @typedef {{ title: string, need: { backend: string[], feature: string[], always: boolean }, after: string[], env: string[], humanOnly: string[], guide: unknown }} SetupServiceRead
+ */
+
+/**
+ * セットアップ定義の字面を読む(この検査と pnpm ops setup status が使う。title・guide 以外の欠けは空として読む)
+ * @param {{ name: string, path: string, text: string }} item
+ * @returns {{ service: SetupServiceRead } | { problem: string }}
+ */
+export function readSetupService(item) {
+  const initializer = exportedInitializer(item.path, item.text, SERVICE_EXPORT);
+  if (!initializer) return { problem: `${item.path}: export const ${SERVICE_EXPORT} が無い(セットアップ定義は SetupService の字面)` };
+  const read = literalOf(initializer);
+  if (read.problem !== undefined) return { problem: `${item.path}: ${SERVICE_EXPORT}: ${read.problem}` };
+  const v = read.value;
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return { problem: `${item.path}: ${SERVICE_EXPORT} は SetupService の object` };
+  const need = typeof v.need === "object" && v.need !== null && !Array.isArray(v.need) ? v.need : {};
+  const strings = (/** @type {unknown} */ list) => (Array.isArray(list) ? list.filter((x) => typeof x === "string") : []);
+  const env = typeof v.env === "object" && v.env !== null && !Array.isArray(v.env) ? Object.keys(v.env) : [];
+  return {
+    service: {
+      title: typeof v.title === "string" ? v.title : "",
+      need: { backend: strings(need.backend), feature: strings(need.feature), always: need.always === true },
+      after: strings(v.after),
+      env,
+      humanOnly: strings(v.humanOnly),
+      guide: v.guide,
+    },
+  };
+}
+
+/**
+ * セットアップ定義と実装の宣言を照らす
+ * @param {{
+ *   implementations: { key: string, path: string, envRequired: readonly string[] }[],
+ *   services: { name: string, path: string, text: string }[],
+ *   isUpstream: (path: string) => boolean,
+ * }} input implementations = 選ぶ点の項目(key = "<口>.<実装>")、services = 点 setupServices の項目
+ * @returns {{ problems: string[], warnings: string[] }}
+ */
+export function checkSetupServices({ implementations, services, isUpstream }) {
+  /** @type {string[]} */
+  const problems = [];
+  /** @type {string[]} */
+  const warnings = [];
+  /** @type {Map<string, { path: string, service: SetupServiceRead }>} */
+  const read = new Map();
+  for (const item of services) {
+    const r = readSetupService(item);
+    if ("problem" in r) problems.push(r.problem);
+    else read.set(item.name, { path: item.path, service: r.service });
+  }
+  const keys = new Set(implementations.map((i) => i.key));
+  const guide = (/** @type {string} */ name) => new RegExp(`^${GUIDE_DIR}/${name}\\.md(#[^#\\s]+)?$`);
+  for (const [name, { path, service }] of read) {
+    for (const after of service.after) if (!read.has(after)) problems.push(`${path}: after の ${after} は無いセットアップ定義(セットアップ定義の名前 = <持ち主>/plugs/setupServices/<名前>.ts のファイル名)`);
+    if (typeof service.guide !== "string" || !guide(name).test(service.guide)) problems.push(`${path}: guide は ${GUIDE_DIR}/${name}.md(#見出し 可。セットアップ定義の名前 = ページ名)`);
+    for (const key of service.need.backend) if (!keys.has(key)) problems.push(`${path}: need.backend の ${key} は在る実装でない("<口>.<実装>" = 選ぶ点の select.port と項目の名前。在る実装: ${[...keys].sort().join(", ")})`);
+  }
+  for (const impl of implementations) {
+    if (impl.envRequired.length === 0) continue;
+    const covering = [...read.values()].filter(({ service }) => service.need.always || service.need.backend.includes(impl.key));
+    const held = new Set(covering.flatMap(({ service }) => service.env));
+    const missing = impl.envRequired.filter((env) => !held.has(env));
+    if (missing.length === 0) continue;
+    const message = `${impl.path}: env.required の ${missing.join(", ")} を持つセットアップ定義が無い(need.backend に "${impl.key}" か need.always のセットアップ定義の env に書く。lib setup の増設点 setupServices)`;
+    if (isUpstream(impl.path)) problems.push(message);
+    else warnings.push(message);
+  }
+  return { problems, warnings };
+}
