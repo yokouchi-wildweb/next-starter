@@ -70,7 +70,9 @@ test("env-production の前半は断る時に何も書かない: ファイルな
 });
 
 test("env-production.ts の順: 前半(断る時は許可を使わない)→ guardDeploy(種類 env_production)→ 書く", () => {
-  const src = readFileSync(path.join(import.meta.dirname, "env-production.ts"), "utf8");
+  // 頭のコメントも同じ名を書くので、本体(function main から)だけを見る
+  const whole = readFileSync(path.join(import.meta.dirname, "env-production.ts"), "utf8");
+  const src = whole.slice(whole.indexOf("function main"));
   const at = (re) => src.search(re);
   assert.ok(at(/prepareEnvProduction\(/) >= 0 && at(/prepareEnvProduction\(/) < at(/guardDeploy\(/), "前半が守りより先");
   assert.match(src, /guardDeploy\("[^"]+", true, "env_production"\)/);
