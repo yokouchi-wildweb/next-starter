@@ -1,7 +1,7 @@
 // src/domains/core/auth/components/ResetPassword/index.tsx
 // 再設定のリンクの着地(/password/reset?t=<値>)のセクションコンテナ(auth.reset、D80 D65)。処理は公開 hook useResetPassword、ここは描くだけ。
 // 新しいパスワードと確認を入れて『続ける』= リンクを使い切る POST(GET では使わない)。成功で今の端末にログインし、リンクが運んだ行き先へ移る(完了の画面は無い)。
-// 使えないリンクは案内と送り直しへの道。文言は authConfig.passwordReset.texts
+// 使えないリンクは案内と送り直しへの道(送り直しの /forgot-password は設定 userEmailPassword が true の時だけ、D141)。文言は authConfig.passwordReset.texts
 
 "use client";
 
@@ -40,9 +40,11 @@ export function ResetPassword({ token }: ResetPasswordProps) {
           <Para align="center" size="sm" tone="muted">
             {texts.linkInvalid}
           </Para>
-          <Button variant="outline" asChild className="w-full">
-            <Link href="/forgot-password">{texts.retryLabel}</Link>
-          </Button>
+          {authConfig.userEmailPassword && (
+            <Button variant="outline" asChild className="w-full">
+              <Link href="/forgot-password">{texts.retryLabel}</Link>
+            </Button>
+          )}
         </Stack>
       </Section>
     );

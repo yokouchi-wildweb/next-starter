@@ -1,7 +1,7 @@
 // src/domains/core/user/components/AccountDetails.tsx
 // セクションコンテナ(アカウント基本情報)。下流が複製したら部品の import は入口へ向ける(CLAUDE.md core_ui)
 // メールの項目: あれば変更、無ければ『メールを登録』(同じ画面)。パスワードの項目は資格の要約で分ける(資格の置き場で分けない):
-// 持つ(selfPasswordChange)= 変更 / 持たずメールがある = 設定 / 持たずメールも無い = 先にメールを登録(メールの画面へ)
+// 持つ(selfPasswordChange)= 変更 / 持たずメールがある = 設定 / 持たずメールも無い = 先にメールを登録(メールの画面へ)。props passwordOpen が false(メール + パスワードを止めた一般の利用者)ならパスワードの項目を出さない
 // 文言: タイトル・プロフィール・電話 = userConfig.account.texts / メールとパスワードの項目 = props credentialTexts(画面が auth の account.texts から渡す)
 
 import { Link } from "@/components/Navigation/Link";
@@ -29,6 +29,8 @@ export type AccountDetailsProps = {
   credentialSummary: CredentialSummary;
   /** メールとパスワードの項目の文(画面が auth の設定 account.texts から渡す) */
   credentialTexts: AccountCredentialTexts;
+  /** パスワードの項目を出すか(画面が auth の判断 emailPasswordOpenFor から渡す。省略 = 出す。false = メール + パスワードを止めた一般の利用者、D141) */
+  passwordOpen?: boolean;
 };
 
 /** メールとパスワードの項目の文 */
@@ -77,7 +79,7 @@ function passwordRow(user: User, summary: CredentialSummary, texts: AccountCrede
   return { href: "/mypage/account/email", value: texts.passwordNeedsEmail };
 }
 
-export function AccountDetails({ user, credentialSummary, credentialTexts }: AccountDetailsProps) {
+export function AccountDetails({ user, credentialSummary, credentialTexts, passwordOpen = true }: AccountDetailsProps) {
   const { texts } = userConfig.account;
   const password = passwordRow(user, credentialSummary, credentialTexts);
   return (
@@ -134,7 +136,7 @@ export function AccountDetails({ user, credentialSummary, credentialTexts }: Acc
               }
             />
           )}
-          {isAccountItemEditable("password") && (
+          {passwordOpen && isAccountItemEditable("password") && (
             <AccountDetailItem
               href={password.href}
               icon={LockIcon}

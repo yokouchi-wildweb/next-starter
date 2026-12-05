@@ -26,10 +26,10 @@ const credentialTexts = () => {
 
 export const { Screen: MyPageAccountScreen, generateMetadata } = createScreen({
   load: loadMyPageAccountScreen,
-  render: ({ user, credentialSummary }) => (
+  render: ({ user, credentialSummary, passwordOpen }) => (
     <>
       <UserPageTitle srOnly>{userConfig.account.texts.title}</UserPageTitle>
-      <AccountDetails user={user} credentialSummary={credentialSummary} credentialTexts={credentialTexts()} />
+      <AccountDetails user={user} credentialSummary={credentialSummary} credentialTexts={credentialTexts()} passwordOpen={passwordOpen} />
     </>
   ),
 });

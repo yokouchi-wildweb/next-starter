@@ -266,7 +266,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
   - `onSubmit`: 未適用の招待コードなら止める → reCAPTCHA v3(REGISTER)→ `POST /api/auth/signup/submit` → `refreshSession` → `/signup/complete?next=<行き先>` へページの読み直し(利用者が替わる、D139)。v2 の後は保留の内容で送り直す。429 は `rateLimitWarning`(silent は `rootErrorMessage`)
   - `outcome` = `ticketInvalid`(券が無い・期限切れ)\| `registered` \| `refused`(退会者を断る `withdrawn_refused`・管理者が削除したメール `email_unavailable`)。券を読む時の誤りも同じ
   - `view.rejoin` = 退会者の戻り(同じ users.id に戻す。フォームは普通の本登録フォームと見た目も同じで、案内の枠は出さない、D123 D124)・`view.consents` = 同意を取る文書と版
-- 部品: `Signup`(最初の画面のセクションコンテナ、props `loginEntries`・`destination?`)・`SignupEmailForm`(入口 `@/domains/core/auth/components/Signup`、props `entry`・`destination?`。`/entry` もこれ)・`SignupContinue`(props `token`)・`Registration`(props `consentSlots`)・`SignupRegistrationForm`(props `registration` = hook の戻り値)・`SignupConsentFields`(入口 `@/domains/core/auth/components/Registration`、props `control`・`slots` = hook の `form.control`・`consentSlots`。開いた差し込みを 1 つずつ `consents.<name>` のチェックに結ぶ。上流のフォームが使い、写したフォームも規約の欄の後・送信ボタンの近くに 1 行で置く)・`SignupGuidance`(props `means`・`providers`。`none` は『ログインへ』を出さず `texts.registeredNone` を `WithdrawnRefusal` の形で、問い合わせの道 `withdrawnRefusal.contactPath` が在ればリンク)・`WithdrawnRefusal`(props `message?`・`contactPath?`)
+- 部品: `Signup`(最初の画面のセクションコンテナ、props `loginEntries`・`destination?`。メールの form はスイッチ `userEmailPassword` が入の時だけ、`/entry` も同じ)・`SignupEmailForm`(入口 `@/domains/core/auth/components/Signup`、props `entry`・`destination?`。`/entry` もこれ)・`SignupContinue`(props `token`)・`Registration`(props `consentSlots`)・`SignupRegistrationForm`(props `registration` = hook の戻り値)・`SignupConsentFields`(入口 `@/domains/core/auth/components/Registration`、props `control`・`slots` = hook の `form.control`・`consentSlots`。開いた差し込みを 1 つずつ `consents.<name>` のチェックに結ぶ。上流のフォームが使い、写したフォームも規約の欄の後・送信ボタンの近くに 1 行で置く)・`SignupGuidance`(props `means`・`providers`。スイッチ `userEmailPassword` が切の `password` は `none` と同じ。`none` は『ログインへ』を出さず `texts.registeredNone` を `WithdrawnRefusal` の形で、問い合わせの道 `withdrawnRefusal.contactPath` が在ればリンク)・`WithdrawnRefusal`(props `message?`・`contactPath?`)
 - 同意の差し込み: 増設点 `signupConsents` の項目が `label` を持ち、今記録する(`isActive()`、省略 = いつも。上流の `marketingConsent` = 門 `messagingPromotionEmail` が開)時だけ、上流のフォームがチェックを 1 つ出す(既定は外れ・規約とは別、D110)。記録しない間の項目は送信でも呼ばない(届いた値は知らない鍵と同じく読まない)。label = 項目が記録する文(上流 messaging の `marketingConsent` = 設定 `promotionConsent.label`、D234)
 
 #### ログイン form(`/login`)
@@ -280,14 +280,14 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 - `UserLoginEmailForm` は入力の状態・送信(二重の送信を止める)・休会中の利用者の `/reactivate` への移動を自分で持ち、文は hook の `failure`。既定の `UserLogin` は `hasOtherMeans` = 入口があるか で描く
 | 部品 | props | 描く物 |
 | --- | --- | --- |
-| `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム・入口の一覧・新規登録へのリンク |
+| `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム(スイッチ `userEmailPassword` が入の時だけ)・入口の一覧・新規登録へのリンク |
 | `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`intent?: "login" \| "signup"`(`/signup`・`/entry` は `signup` = 開始の route に `&intent=signup`、D124) | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `/api/auth/connections/<提供元>/start?use=login` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
 | `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『通常ブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
 | `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・withdrawn)。無ければ何も描かない |
 
 #### パスワードの再設定(`/forgot-password`・`/password/reset`)
 
-送る → メールのリンク(`/auth/continue?k=reset` が `/password/reset?t=<値>` へ移す)→ 新しいパスワードで『続ける』(リンクを使い切るのはこの POST だけ、D65)→ 今の端末でログインしてリンクが運んだ行き先へ(D80)。文言は `authConfig.passwordReset.texts`。client サービス `services/client/passwordReset.ts`
+送る → メールのリンク(`/auth/continue?k=reset` が `/password/reset?t=<値>` へ移す)→ 新しいパスワードで『続ける』(リンクを使い切るのはこの POST だけ、D65)→ 今の端末でログインしてリンクが運んだ行き先へ(D80)。文言は `authConfig.passwordReset.texts`。client サービス `services/client/passwordReset.ts`。スイッチ `userEmailPassword` が切なら `/forgot-password` は notFound、`ResetPassword` の送り直しのリンクも出さない(`/password/reset` は開けたまま、D141)
 
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |

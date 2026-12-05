@@ -1,6 +1,7 @@
 // /mypage/account/password の loader の行き先の検査(挙動の固定。guard・next/navigation・項目の判定・userService は偽物)。
 // - 項目 password が一覧に無い → /mypage/account(レコードの取得より前)/ メール無し → /mypage/account /
-//   持つ + メール有り → { mode change, holder, email } / 持たない + メール有り → { mode set } / レコード取得の行き先は /login
+//   持つ + メール有り → { mode change, holder, email } / 持たない + メール有り → { mode set } / レコード取得の行き先は /login /
+//   メール + パスワードを使えない人(auth の判断 emailPasswordOpenFor が false、D141)→ notFound(ロールを判断に渡す)
 // 実行: pnpm test "src/app/(user)/(protected)/mypage/account/password/_screen/loader.test.ts"
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -75,6 +76,18 @@ mock.module("@/domains/core/auth/services/server/credentialSummary", {
   },
 });
 
+// メール + パスワードの判断(auth)は偽物: 開くかを test ごとに差し替え、渡されたロールを記録する
+let passwordOpen = true;
+const judgedRoles: unknown[] = [];
+mock.module("@/domains/core/auth/services/server/emailPassword", {
+  namedExports: {
+    emailPasswordOpenFor: (role: unknown) => {
+      judgedRoles.push(role);
+      return passwordOpen;
+    },
+  },
+});
+
 let load: typeof import("./loader").loadMyPageAccountPasswordScreen;
 before(async () => {
   ({ loadMyPageAccountPasswordScreen: load } = await import("./loader"));
@@ -85,6 +98,8 @@ beforeEach(() => {
   editable.clear();
   editable.add("password");
   holder = "provider";
+  passwordOpen = true;
+  judgedRoles.length = 0;
 });
 const run = () => outcome(() => load({} as never));
 
@@ -112,4 +127,11 @@ test("パスワードを持つ + メール有り → mode change と持ち方。
   holder = "own";
   assert.deepEqual(await run(), { value: { mode: "change", holder: "own", email: "a@example.test" } });
   assert.deepEqual(recordRedirects, ["/login", "/login"]);
+});
+
+test("メール + パスワードを使えない人 → notFound(メールの有無より前、判断にロールを渡す)", async () => {
+  passwordOpen = false;
+  record = { id: "u1", email: null, role: "user" };
+  assert.deepEqual(await run(), { notFound: true });
+  assert.deepEqual(judgedRoles, ["user"]);
 });

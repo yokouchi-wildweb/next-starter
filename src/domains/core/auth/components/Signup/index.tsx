@@ -2,11 +2,13 @@
 // 新規登録の最初の画面のセクションコンテナ(auth.signupFlow、D41 D86): メールの form(送った・登録済みの案内は同じ画面)・
 // 外部の提供元の入口(LoginEntries、アプリ内ブラウザの案内つき)・規約の一言・ログインへのリンク。
 // Server Component として描き、メールの form(SignupEmailForm)だけが client
+// メールの form は設定 userEmailPassword が true の時だけ(false = 一般の利用者のメール + パスワードを止める、D141)
 
 import { Link } from "@/components/Navigation/Link";
 
 import { SignupEmailForm } from "./EmailForm";
 import { LoginEntries } from "@/domains/core/auth/components/LoginEntries";
+import { authConfig } from "@/domains/core/auth/config";
 import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
 
 import { Button } from "@/components/Button/Button";
@@ -30,7 +32,7 @@ export function Signup({ destination, loginEntries }: SignupProps) {
   return (
     <Section id="signup">
       <Stack gap="lg">
-        <SignupEmailForm entry="signup" destination={destination} />
+        {authConfig.userEmailPassword && <SignupEmailForm entry="signup" destination={destination} />}
         <LoginEntries entries={loginEntries} intent="signup" />
 
         <Para size="xs" tone="muted" align="center" className="my-0">

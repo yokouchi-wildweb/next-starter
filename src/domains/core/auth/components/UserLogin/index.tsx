@@ -2,6 +2,7 @@
 
 // ログイン画面のセクションコンテナ。外部ログインの失敗の知らせ(LoginErrorMessage)・メールのフォーム(UserLoginEmailForm)・
 // 外部のログインの手段(LoginEntries。入口は loader が listLoginEntries で作って渡す)を並べる。
+// メールのフォームは設定 userEmailPassword が true の時だけ(false = 一般の利用者のメール + パスワードを止める、D141。外部の入口と新規登録の道は残る)。
 // 並べ方を変える fork は自分の Screen(_components/)で UserLoginEmailForm と自分の手段を並べる
 
 "use client";
@@ -16,6 +17,7 @@ import { Span } from "@/components/TextBlocks/Span";
 
 import { LoginEntries } from "@/domains/core/auth/components/LoginEntries";
 import { LoginErrorMessage } from "@/domains/core/auth/components/LoginError";
+import { authConfig } from "@/domains/core/auth/config";
 import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
 import type { LoginErrorCode } from "@/domains/core/auth/services/server/connections/flow/errors";
 
@@ -39,7 +41,7 @@ export function UserLogin({ redirectTo = DEFAULT_REDIRECT_PATH, loginEntries, lo
       <Stack gap="xl">
 
         <LoginErrorMessage code={loginError} />
-        <UserLoginEmailForm redirectTo={redirectTo} hasOtherMeans={loginEntries.length > 0} />
+        {authConfig.userEmailPassword && <UserLoginEmailForm redirectTo={redirectTo} hasOtherMeans={loginEntries.length > 0} />}
         <LoginEntries entries={loginEntries} />
         <Block className="mt-8">
           <Button variant="outline" asChild className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground">

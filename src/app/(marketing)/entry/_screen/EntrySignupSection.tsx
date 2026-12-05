@@ -1,5 +1,6 @@
 // src/app/(marketing)/entry/_screen/EntrySignupSection.tsx
 // 事前登録フォームセクション(新規登録と同じ流れ、入口 entry: D91 (e))。送った・登録済みの案内は同じ画面(SignupEmailForm)。文言は設定 authConfig.signup.texts
+// メールの form は設定 userEmailPassword が true の時だけ(D141。外部の入口は残る)
 
 import { Link } from "@/components/Navigation/Link";
 
@@ -25,7 +26,7 @@ export function EntrySignupSection({ loginEntries }: EntrySignupSectionProps) {
         </SecTitle>
 
         <Stack gap="lg">
-          <SignupEmailForm entry="entry" />
+          {authConfig.userEmailPassword && <SignupEmailForm entry="entry" />}
           <LoginEntries entries={loginEntries} intent="signup" />
 
           <Para size="xs" tone="muted" align="center" className="my-0">

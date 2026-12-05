@@ -6,6 +6,7 @@
 // 本人のユーザーレコードと資格の要約を返す(レコードが無ければ /login)。
 // セクションコンテナ(AccountDetails)の契約が user: User なので DTO も User のまま渡す(秘匿列はサービス側で null 化済み)。
 // 資格の要約(auth の getCredentialSummary)はパスワードの項目の出し分けに使う(資格の置き場で分けない)。
+// passwordOpen = この人がメール + パスワードを使えるか(auth の判断 emailPasswordOpenFor、D141)。false ならパスワードの項目を出さない。
 
 import "server-only";
 
@@ -13,11 +14,12 @@ import { redirect } from "next/navigation";
 
 import type { CredentialSummary } from "@/domains/core/auth/services/server/credentialSummary";
 import { getCredentialSummary } from "@/domains/core/auth/services/server/credentialSummary";
+import { emailPasswordOpenFor } from "@/domains/core/auth/services/server/emailPassword";
 import type { User } from "@/domains/core/user/entities";
 import { requireUserRecord } from "@/domains/core/user/services/server/userService";
 import { createLoader } from "@/app/(user)/(protected)/guard";
 
-export type MyPageAccountScreenData = { user: User; credentialSummary: CredentialSummary };
+export type MyPageAccountScreenData = { user: User; credentialSummary: CredentialSummary; passwordOpen: boolean };
 
 export const loadMyPageAccountScreen = createLoader({
   access: "authenticated",
@@ -27,6 +29,6 @@ export const loadMyPageAccountScreen = createLoader({
     const credentialSummary = await getCredentialSummary(record.id);
     // レコードを読んだ直後に消えた時だけ(レコードが無い時と同じ行き先)
     if (!credentialSummary) redirect("/login");
-    return { user: record, credentialSummary };
+    return { user: record, credentialSummary, passwordOpen: emailPasswordOpenFor(record.role) };
   },
 });
