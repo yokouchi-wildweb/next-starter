@@ -1,15 +1,19 @@
 // src/lib/firebase/plugs/setupCards/firebase.ts
-// 増設点 setupCards(lib setup)の札 firebase: Firebase(認証のクライアント)。選択表で auth か authClient に firebase を選んだ時に出る。手順: docs/setup/services/firebase.md
+// 増設点 setupCards(lib setup)の札 firebase: Firebase(認証のクライアント)。選択表の口 auth で firebase を選んだ時に出る(server の auth と画面の authClient の両方の実装)。手順: docs/setup/services/firebase.md
 
 import type { SetupCard } from "@/lib/setup/points";
 
 export const card: SetupCard = {
   title: "Firebase(認証のクライアント)",
-  need: { backend: ["auth.firebase", "authClient.firebase"] },
+  need: { backend: ["auth.firebase"] },
   after: ["gcpServiceAccount"],
   env: {
     NEXT_PUBLIC_FIREBASE_API_KEY: { how: "console", secret: false },
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: { how: "console", secret: false },
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: { how: "console", secret: false },
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: { how: "console", secret: false },
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: { how: "console", secret: false },
+    NEXT_PUBLIC_FIREBASE_APP_ID: { how: "console", secret: false },
   },
   console: "https://console.firebase.google.com",
   humanOnly: ["login", "consent"],

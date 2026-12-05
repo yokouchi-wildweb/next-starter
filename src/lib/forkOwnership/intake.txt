@@ -263,6 +263,7 @@ generated src/wiring/googleTag.ts  # 生成器 extensions の出力
 generated src/wiring/pageGuard.ts  # 生成器 extensions の出力
 generated src/wiring/routeFactory.ts  # 生成器 extensions の出力
 generated src/wiring/serverErrorReport.ts  # 生成器 extensions の出力
+generated src/wiring/setup.ts  # 生成器 extensions の出力
 generated src/wiring/startup.ts  # 生成器 extensions の出力
 generated src/**/extensions/**  # 生成器 extensions の出力
 generated src/app/route-map.jsonl  # 生成器 routes の出力
