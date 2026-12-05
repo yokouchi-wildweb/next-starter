@@ -18,11 +18,12 @@
 
 ## 手順
 
-1. 乱数の値を手元で作る(今は `pnpm ops setup env` が作らない。`.env.example` にも行が無い): 例 `openssl rand -base64 32`
-2. ホスティング側の環境変数に置く。Vercel なら `pnpm ops vercel env-add CRON_SECRET production`(値は標準入力)。preview でも cron を動かすなら preview にも置く
+1. `pnpm ops setup env` を打つ。`.env.development` と `.env.production` に、ファイルごとに別の乱数(32 バイトの base64url)を書く
+   - 既にファイルがあれば上書きしない。この鍵が無いか空の時だけ足す(前に作った env ファイルにも、打てば足りない鍵が入る)
+   - 作った値は画面に出さない
+2. 本番: `.env.production` の値をホスティング側の環境変数に置く。Vercel なら `pnpm ops vercel env-add CRON_SECRET production`(値は標準入力)。preview でも cron を動かすなら preview にも置く
 3. 次のデプロイから効く(置いただけでは今動いているデプロイは変わらない)
 4. `vercel.json` の `crons` を生成してコミットする: `pnpm generate cron -- --plan hobby` か `--plan pro`(プランを省けば repo.json の `vercel.plan`。新しい fork は `/fork-init` が済ませる)
-5. 手元で本番の env を揃えるなら `.env.production` にも `CRON_SECRET=<値>` を書く(`env-add` の本番は `.env.production` にも書く)
 
 ## 人にしかできない場面
 
@@ -32,7 +33,7 @@
 
 - デプロイの後、Vercel の Cron Jobs の画面にタスクごとの行が出て、そこからの手動実行が成功する(画面の文言は 要確認)
 - ヘッダ無しで本番の `/api/cron/<名前>` を開くと 401 になる(秘密が効いている)
-- `pnpm ops vercel env-ls production` に `CRON_SECRET` の名前が出る(値は出ない)
+- `pnpm ops setup status` の `cron` の行が 済(手元の env ファイル)、`pnpm ops vercel env-ls production` に `CRON_SECRET` の名前が出る(どちらも値は出ない)
 
 ## 落とし穴
 

@@ -43,6 +43,8 @@ export const GENERATED_SECRETS: readonly { key: string; generate: () => string }
   { key: "ENCRYPTION_KEY", generate: () => randomBytes(32).toString("hex") },
   // ワンクリックの配信停止の署名の鍵(messaging の unsubscribe)
   { key: "MESSAGING_UNSUBSCRIBE_SECRET", generate: () => randomBytes(32).toString("base64url") },
+  // 定期処理の呼び出しの秘密(lib cron。Vercel Cron が Authorization: Bearer に付ける。development 以外で要る)
+  { key: "CRON_SECRET", generate: () => randomBytes(32).toString("base64url") },
 ];
 
 export type EnvFileResult =
