@@ -14,9 +14,9 @@
 
 ## 手順
 
-1. https://resend.com でアカウントを作る(人がログインする)
+1. https://resend.com でアカウントを作る(人がログインする)。チームが既にあれば作らずにそのチームを使う
 2. 管理画面の Domains で送信元のドメインを足す。表示される DNS レコード(DKIM・SPF など)をドメインの DNS に足し、「Verify」で認証する
-3. 管理画面の API Keys(https://resend.com/api-keys)で API キーを作り、`RESEND_API_KEY` として `.env.development` / `.env.production` に入れる(キーは作った時に 1 度だけ表示される、要確認)
+3. 管理画面の API Keys(https://resend.com/api-keys)で API キーを作り、`RESEND_API_KEY` として `.env.development` / `.env.production` に入れる。作成のダイアログの権限は Full access / Sending access の 2 つで、送るだけなら Sending access で足りる。キーは Add の後に 1 度だけ表示される: その場で env に入れる(チャットに出さない)
 4. 送信元を設定 `src/config/lib/mail.config.ts` の `defaultFrom` / `defaultFromName` で確かめる(2 で認証したドメインのアドレスにする)
 5. 任意: 配達の事件(届いた・跳ね返った・苦情)を受けるなら、Webhooks に `https://<your-domain>/api/webhook/messaging/email/resend` を足し、表示される署名の秘密(`whsec_` で始まる)を `RESEND_WEBHOOK_SECRET` に入れる。無くても送信はできる(受け口が 503 を返すだけ)
 
@@ -31,9 +31,11 @@
 
 - `pnpm ops mail test-send`(対話式。対話なし: `pnpm ops mail test-send -- --to=<アドレス> --message=simple`)で 1 通送り、受信箱に届くかを見る
 - 管理画面の Domains で送信元のドメインが Verified になっているか、Emails に送った 1 通が出ているか
+- 受信箱を見ずに確かめる: Emails の 1 通の詳細に送った本文(HTML)が出る。会員登録のメールのリンクもここから辿れる(エージェントが確かめる時の道。リンクは使い捨ての秘密なので記録に写さない)
 
 ## 落とし穴
 
+- ドメインを認証する前は送信元を Resend の試しのアドレス `onboarding@resend.dev` にすれば送れる。ただし届くのは Resend のアカウントのアドレスだけ(他の宛先は断られる)。会員登録の試しもそのアドレスでしかできない
 - DNS の伝播に 24〜48 時間かかることがあり、直後は Verified と Pending を行き来する
 - 届かない時: ドメインが Verified か・迷惑メールのフォルダ・管理画面の Emails の誤りを見る
 - env `MAIL_PROVIDER` が残っていて選択表と食い違うと、送る前に `MailProviderMismatchError` で止まる。選ぶのは選択表だけ(`pnpm workflow backend-selection set mail resend`)

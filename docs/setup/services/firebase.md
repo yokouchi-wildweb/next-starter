@@ -33,10 +33,12 @@
 
 ### 1. プロジェクトと Web アプリ
 
-1. [Firebase コンソール](https://console.firebase.google.com) でプロジェクトを作る（既にある GCP プロジェクトに Firebase を足してもよい）。Google アナリティクスは後から有効にできる（要確認: 作成画面の選択肢）
+1. [Firebase コンソール](https://console.firebase.google.com) でプロジェクトを作る。既にある GCP プロジェクト（[gcpServiceAccount](gcpServiceAccount.md) で作った物）には「Add Firebase to Google Cloud project」で足す（2026-12 実地。新しく作る時の Google アナリティクスの選択肢は 要確認、後から有効にできる）
+   - 請求先つきのプロジェクトに足すと「Confirm Firebase pricing plan」で Blaze（従量）の確認が出る（人の手 payment）。この流れでは Analytics の画面は出なかった
+   - サービスアカウントに `roles/firebaseauth.admin` を足す（[gcpServiceAccount](gcpServiceAccount.md) 手順 3。Firebase を足しても自動では付かない）
 2. プロジェクトの概要から「アプリを追加」→ Web（`</>`）を選ぶ
 3. アプリのニックネームを入れる。「Firebase Hosting も設定する」は付けない
-4. 「アプリを登録」で SDK の設定が出る。ここでは写さず、次の 2 で写す
+4. 「アプリを登録」で SDK の設定（`const firebaseConfig = { ... }`）がそのまま出る。ここで写してもよい（後からは次の 2 で見られる）
 
 ### 2. 6 つの値を写す
 
@@ -46,12 +48,13 @@
 
 ### 3. Authentication
 
-1. 「Authentication」を開始し、「ログイン方法」（Sign-in method）で使うプロバイダを有効にする
-   - メール / パスワード: 有効にする。テンプレートメールの送信者名・返信先は「テンプレート」で決める（要確認: 画面の名前）
+1. 「Authentication」の Get started で開始し、「ログイン方法」（Sign-in method）で使うプロバイダを有効にする
+   - メール / パスワード: Email/Password → Enable → Save。テンプレートメールの送信者名・返信先は「テンプレート」で決める（要確認: 画面の名前）
    - Google・X など外部のログイン: 各サービスのページ（[google](google.md)・[x](x.md)）に従う。Firebase の承認済みリダイレクト URI は `https://<project-id>.firebaseapp.com/__/auth/handler`
-2. 「設定」→「承認済みドメイン」に、アプリを開くドメイン（本番の独自ドメイン、プレビューのドメイン）を足す。`localhost` は最初から入っている（要確認）
+2. 「設定」→「承認済みドメイン」に、アプリを開くドメイン（本番の独自ドメイン、プレビューのドメイン）を足す。既定で `localhost`・`<project-id>.firebaseapp.com`・`<project-id>.web.app` が入っている
 3. 独自ドメインに切り替えたら、外部ログインのプロバイダ側の許可リダイレクト URI も独自ドメイン版へ直す。ドメインの追加そのものは Vercel（[新規プロジェクトの立ち上げ](../新規プロジェクトの立ち上げ_フォークからデプロイまで.md)「Vercel へのデプロイ」）
 4. 本番の前にテストのユーザーで 1 度ログインし、「Users」に想定どおり出ることを見る
+   - メールで登録した人はメールの行で出る。外部ログイン（Google・LINE）や管理者のセッションでも、アプリが `/api/auth/firebase-token` でカスタムトークンのアカウントを作るので、識別子が `-` の行が増える（uid = アプリの `users.id`）。退会と hard-delete の後始末（outbox）でこの行も消える
 
 `/__/*` は `next.config` が `https://<NEXT_PUBLIC_FIREBASE_PROJECT_ID>.web.app/__/*` へ流す（プロジェクト ID が空なら流さない）。
 

@@ -7,7 +7,7 @@
 - コールバックの URL = `APP_BASE_URL` + `/api/auth/connections/google/callback`(末尾の `/` は落とす)。開始と交換の両方で同じ式で作るので、`APP_BASE_URL` を先に決める(セットアップ定義の after: appBaseUrl)
 - 流れ: `GET /api/auth/connections/google/start?use=login&redirect_after=<サイト内のパス>` → Google の同意の画面 → 戻り → コードを PKCE つきで交換し、ID トークンを Google の公開鍵で検証
 - Google はアプリ内ブラウザ(LINE や X の中のブラウザ)でのログインを断るので、その中ではボタンを出さない
-- 無料。同意の画面が「テスト中」の間は登録したテストユーザー(100 人まで)だけがログインできる(2026-11 時点の調べ、要確認)
+- 無料。同意の画面が「テスト中」の間は登録したテストユーザー(100 人まで)だけがログインできる(2026-11 時点の調べ)。テスト中のままでも、テストユーザーは登録 → ログアウト → 再ログインまで通る(2 回目からは同意の画面なしで戻る、2026-12 実地)
 
 ## 持ち帰る値
 
@@ -17,12 +17,14 @@
 ## 手順
 
 1. Google Cloud Console にログインし、プロジェクトを選ぶか作る(Firebase や GCS と同じプロジェクトでよい)
-2. 「Google Auth Platform」(旧「OAuth 同意画面」)でアプリ名・サポートのメール・対象(外部)を決める。テスト中のうちはテストユーザーに自分のアドレスを足す(画面の名前は要確認)
-3. 認証情報(https://console.cloud.google.com/apis/credentials)で「OAuth クライアント ID」を作る。種類は「ウェブ アプリケーション」
+2. 「Google Auth Platform」(旧「OAuth 同意画面」)を開く。左の Branding / Audience / Clients の 3 つで決める
+   - Branding: アプリ名・サポートのメール(画面の選択肢 = ログインしているアカウントから選ぶ)・連絡先のメール
+   - Audience: User type は External、公開の状態は Testing のまま。Test users にログインを試すアカウントを足す
+3. Clients(または認証情報 https://console.cloud.google.com/apis/credentials)で OAuth クライアント ID を作る。種類は「ウェブ アプリケーション」(Web application)
 4. 「承認済みのリダイレクト URI」に足す:
    - 本番: `https://<your-domain>/api/auth/connections/google/callback`
    - ローカル開発: `http://localhost:3000/api/auth/connections/google/callback`
-5. 作成後に出るクライアント ID とシークレットを `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` として `.env.development` / `.env.production` に入れる(シークレットは作成の時にしか全文を見られないことがある、要確認)
+5. 作成後に出るクライアント ID とシークレットを `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` として `.env.development` / `.env.production` に入れる。シークレットは作成のダイアログでしか全文を見られない(閉じた後は伏せ字): ダイアログの JSON のダウンロードか、その場で env に入れる
 6. 誰でもログインできるようにする時は、同意の画面を「本番」に公開する
 
 - API・CLI では作れない(gcloud の oauth-clients は別物): ブラウザで行う
@@ -42,4 +44,5 @@
 
 - `redirect_uri_mismatch`: リダイレクト URI が `APP_BASE_URL` から作る値と 1 字でも違う(http / https、ポート、末尾)。`APP_BASE_URL` が見本の値のままでも起きる
 - テスト中はテストユーザー以外ログインできない
+- 開始から戻りまでの流れの cookie は 10 分で切れる。同意の画面を人に渡して 10 分を過ぎると戻りで `invalid_state` になる: 人の準備ができてから開始の住所を開く
 - アプリ内ブラウザ(LINE・X の中)ではボタンが出ないのは仕様

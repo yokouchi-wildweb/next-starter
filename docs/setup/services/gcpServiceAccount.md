@@ -10,7 +10,7 @@
   - サービスアカウント: プロジェクトの中の「サーバー用の利用者」。人ではなくアプリが名乗る。IAM のロールを付けて、できることを決める
   - 鍵: サービスアカウントとして名乗るための JSON（`project_id`・`client_email`・`private_key` など）。これが持ち帰る値
 - 値の読み手: lib `src/lib/firebase` のサーバー側だけ（上書き `src/config/lib/firebase.config.ts` の `serviceAccountKey`、Admin を使う時に毎回読む）。Firebase Admin SDK の初期化に使い、ストレージ（GCS）の読み書きも Admin SDK を通る
-- 選択表で `auth` に `local` を選び、Firebase の画面側を使う機能（chatRoom・phoneVerification など）を閉じたリポでも、ストレージにこの鍵が要る。その場合、Firebase を足していない素の GCP プロジェクトのサービスアカウントでも、コードの上では動く（要確認: 実地で未確認）
+- 選択表で `auth` に `local` を選び、Firebase の画面側を使う機能（chatRoom・phoneVerification など）を閉じたリポでも、ストレージにこの鍵が要る。その場合、Firebase を足していない素の GCP プロジェクトのサービスアカウントで動く（2026-12 の試しのフォークで、アップロード・確定・読み取り・削除まで鍵 1 つで通った）
 - 未設定なら Admin を使う所で `FirebaseNotConfiguredError("server")`、ストレージの経路は 500（`backend_not_configured`）。起動はする
 
 ## 持ち帰る値
@@ -26,28 +26,33 @@
 
 ### 1. プロジェクトと課金
 
-1. [GCP コンソール](https://console.cloud.google.com) でプロジェクトを作る。Firebase を使うなら [firebase](firebase.md) の手順 1 で作るプロジェクトをそのまま使う（同じ物）
-2. 「お支払い」で請求先アカウントを作り、プロジェクトに紐付ける（ファイルの置き場に要る。後で紐付けても Firebase の既定バケット名などは変わらない）
+1. [GCP コンソール](https://console.cloud.google.com) でプロジェクトを作る（New Project）。Firebase を使うなら同じプロジェクトに後から Firebase を足す（[firebase](firebase.md) 手順 1）
+   - 組織に属するアカウントでは New Project の画面に Billing account の欄があり、そこで請求先を選ぶ（必須の欄。別の「お支払い」の手順は無い）。この選択が人の手（payment）
+   - 請求先アカウントがまだ無ければ「お支払い」で作り、カードを登録する（人の手）。後で紐付けても Firebase の既定バケット名などは変わらない
+   - プロジェクト ID は後から変えられない。バケット名（`<project-id>-pub` / `-priv`、[gcs](gcs.md)）にも使う
 
 ### 2. サービスアカウントと鍵
 
 1. [サービスアカウントのページ](https://console.cloud.google.com/iam-admin/serviceaccounts) を開く
    - Firebase を足したプロジェクトなら、Firebase が用意した管理用のサービスアカウント（`firebase-adminsdk-…@<project-id>.iam.gserviceaccount.com`）を使ってよい。Firebase コンソールの「プロジェクトの設定」→「サービスアカウント」→「新しい秘密鍵の生成」でも同じ鍵が出る
-   - 素の GCP プロジェクトなら「サービスアカウントを作成」で 1 つ作る
-2. サービスアカウントを選び、「鍵」→「鍵を追加」→「新しい鍵を作成」→ JSON（要確認: タブとボタンの名前）
+   - 素の GCP プロジェクトなら「サービスアカウントを作成」で 1 つ作る。英語の画面: Create service account → 名前 → Create and continue → 2 段目の Select a role でロールを付ける（手順 3 の表。gcloud は要らない）→ Continue → Done
+2. サービスアカウントを選び、Keys タブ → Add key → Create new key → JSON → Create（日本語の画面: 「鍵」→「鍵を追加」→「新しい鍵を作成」）。鍵の JSON がダウンロードされる
+   - 「Service account key creation is disabled」のダイアログで止まったら、組織のポリシーが鍵の作成を禁じている（落とし穴）
 3. ダウンロードされた JSON を持ち帰る値の形で env に入れる。ファイルはリポの外に安全に保管するか、入れた後に消す
 
 ### 3. IAM のロールを付ける
 
 2024 年 5 月以降の新しいプロジェクトでは、既定のサービスアカウントにロールが自動では付かない。手で付ける。
 
-最初に付けるロール（開発の初期はこの 3 つ。本番の前に絞り込むのが現実的）:
+最初に付けるロール（2026-12 の試しのフォークで通した組み合わせ。本番の前に絞り込むのが現実的）:
 
-| ロール | 要る理由 |
-|---|---|
-| Service Usage ユーザー（`roles/serviceusage.serviceUsageConsumer`） | プロジェクトの Google API（Identity Toolkit など）を呼ぶ前提の権限 |
-| Firebase 管理者（`roles/firebase.admin`） | Admin SDK の認証ユーザーの操作・Firestore の読み書き（Firebase を使うリポ） |
-| Storage 管理者（`roles/storage.admin`） | `pnpm ops storage setup` のバケットの作成・IAM・公開アクセス防止・CORS の設定と、アプリのオブジェクトの読み書き（[gcs](gcs.md)） |
+| ロール | 要る時 | 要る理由 |
+|---|---|---|
+| Service Usage ユーザー（`roles/serviceusage.serviceUsageConsumer`） | いつも | プロジェクトの Google API（Identity Toolkit など）を呼ぶ前提の権限 |
+| Storage 管理者（`roles/storage.admin`） | いつも | `pnpm ops storage setup` のバケットの作成・IAM・公開アクセス防止・CORS の設定と、アプリのオブジェクトの読み書き（[gcs](gcs.md)） |
+| Firebase Authentication 管理者（`roles/firebaseauth.admin`） | 選択表の `auth` が `firebase` | Admin SDK の認証ユーザーの操作。無いと退会の後始末（outbox の `auth.deleteCustomTokenAccount`）が insufficient permission で落ちる。請求先つきのプロジェクトでも自動では付かない |
+
+- Firestore・Firebase のルールを使う機能を開くリポは、下の表のロールも足す（広く 1 つで済ませるなら Firebase 管理者 `roles/firebase.admin`）
 
 - 付け方: GCP コンソールの「IAM と管理」→「IAM」でサービスアカウントのメールに付ける。または プロジェクトのオーナーの資格で:
 
@@ -70,8 +75,9 @@
 
 ## 人にしかできない場面
 
-- login: GCP コンソール（Google アカウント）へのログイン、プロジェクトの作成、`gcloud auth login`（ロールの付与はオーナーの資格で行う）
-- payment: 請求先アカウントの作成とカードの登録
+- login: GCP コンソール（Google アカウント）へのログイン、`gcloud auth login`（ロールの付与はオーナーの資格で行う）。ログインした画面の上で、プロジェクト・サービスアカウント・ロール・鍵の作成はエージェントが代われる
+- payment: New Project の Billing account の選択、請求先アカウントの作成とカードの登録
+- 組織のポリシーの上書き（落とし穴）をするかの判断は組織の管理者
 
 ## 確かめ方
 
@@ -85,4 +91,8 @@
 - 鍵をリポにコミットしない。チャットにも貼らない（共有はパスワード管理の道具や Secret Manager など安全な経路で）
 - 鍵は自動では入れ替わらない。権限の変更やメンバーの離脱の時は発行し直し、古い鍵を無効にする
 - サービスアカウントは自分にロールを付けられない。付与はプロジェクトのオーナーが行う
-- 組織に属するプロジェクトでは、組織のポリシーで鍵の作成が禁じられていることがある（要確認: `iam.disableServiceAccountKeyCreation`、組織の管理者に相談）
+- 組織に属するプロジェクトでは、組織のポリシー `iam.disableServiceAccountKeyCreation` が鍵の作成を禁じていることがある（Secure by Default の後に作った組織は既定で強制）。上書きはこのプロジェクトだけにする（組織全体を緩めない）。組織の管理者の判断で:
+  1. IAM & Admin → Organization Policies で、プロジェクトを選んだまま「Disable service account key creation」（Legacy）を開く
+  2. Manage policy → Override parent's policy → Add a rule → Enforcement Off → Done → Set policy
+  3. 1 分ほど待って鍵の作成からやり直す（新しい形の `iam.managed.disableServiceAccountKeyCreation` は Not enforced のままでよかった）
+  - 組織の管理者（Organization Administrator）のアカウントなら、Organization Policy Administrator を足さずに設定できた

@@ -35,13 +35,15 @@ LINE の準備は箱が多く、名前が似ている。上から順に入れ子
 
 ## 手順
 
-1. https://developers.line.biz/console/ に LINE ビジネス ID でログインする(初回は開発者の登録として名前とメールを入れる、要確認)
-2. プロバイダーを作る(既にサービスのプロバイダーがあればそれを使う。「どの単位で分けるか」)。プロバイダーの設定の画面にあるプロバイダーの ID を `LINE_PROVIDER_ID` に入れる(画面の場所は要確認)
-3. プロバイダーの中に「LINE Login」のチャネルを作る(アプリの種類はウェブアプリ)
-4. チャネルの LINE Login の設定で「コールバック URL」に足す:
+1. https://developers.line.biz/console/ に LINE ビジネス ID でログインする(初回は開発者の登録として名前とメールを入れる、要確認。登録の済んだアカウントでは登録の画面は出ない)
+2. プロバイダーを作る(既にサービスのプロバイダーがあればそれを使う。「どの単位で分けるか」)。プロバイダーの ID を `LINE_PROVIDER_ID` に入れる(プロバイダーの画面の URL `/console/provider/<ID>` の数字、設定の画面にも出る)
+3. プロバイダーの中に「LINE Login」のチャネルを作る。必須の欄: 会社・個人の国(Not set から選ぶ)・チャネル名(20 字まで)・説明・App types(Web app)・メール(既定でログインしている人のアドレス)・LINE Developers Agreement への同意(人の手)。Require two-factor authentication は既定の ON のまま
+4. チャネルの LINE Login タブの Callback URL の Edit で足す:
    - 本番: `https://<your-domain>/api/auth/connections/line/callback`
    - ローカル開発: `http://localhost:3000/api/auth/connections/line/callback`(http のまま受け付けられた、2026-12-04 実地)
-5. Basic settings の OpenID Connect の「Email address permission」で Apply する: 同意 2 つ + 取得と用途を示す画面のスクショ 1 枚。サイトの `/privacy-policy` の外部ログインの節のスクショで通り、Submit の直後に Applied になった(待ちなし、開発中のチャネル、2026-12-04 実地)
+5. Basic settings の OpenID Connect の「Email address permission」で Apply する: 同意 2 つ + 取得と用途を示す画面のスクショ 1 枚。Submit の直後に Applied になり、Permissions に `OC_EMAIL` が出た(待ちなし、開発中のチャネル、2026-12 実地)。**この申請をせずにチャネルを使うと新規登録が `email_required` で止まる**
+   - スクショ: サイトの `/privacy-policy` の「取得する情報の種類」「情報の利用目的」の節(メールを取ることと目的が読める所)で通った。外部ログイン専用の節は無くてよかった
+   - エージェントがブラウザ(Playwright の Chromium など)で撮る時、日本語のフォントが無いと文字が豆腐になる。撮る時だけ Noto Sans JP などを読み込ませる
 6. Basic settings のチャネル ID とチャネルシークレットを `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` として `.env.development` / `.env.production` に入れる
 7. 開発中のチャネルにログインさせたい人がいれば Roles で Tester に招待する(開発中は Admin / Tester だけがログインできる)
 8. 誰でもログインできるようにする時は、チャネルを「Published」にする(画面のボタンだけ、審査の記載なし。開発中には戻せない)
@@ -65,8 +67,10 @@ LINE の準備は箱が多く、名前が似ている。上から順に入れ子
 ## 落とし穴
 
 - メールの権限が無いと `email` が返らず、LINE での新規登録は進まない(`email_required`)。LINE は `email_verified` を出さないので、メールは確かめ済みとして扱われない
-- 同じメールの利用者が論理削除のまま DB に残っていると、新規登録が `email_unavailable` で止まる。開発の DB なら `pnpm task user:hard-delete` で消す。その時の外部の後始末(outbox)は道具からは押せず警告が出るだけなので、ローカルでは `pnpm task outbox-dispatch` で流す(本番は毎分の定期処理が流す)
+- 同じメールの利用者が論理削除のまま DB に残っていると、新規登録が `email_unavailable` で止まる。開発の DB なら `pnpm task user:hard-delete` で消す(退会していない利用者は hard-delete も状態の一括変更も断るので、先に本人が /mypage/withdraw で退会する)。その時の外部の後始末(outbox)は道具からは押せず警告が出るだけなので、ローカルでは `pnpm task outbox-dispatch` で流す(本番は毎分の定期処理が流す)
 - `LINE_PROVIDER_ID` を入れ忘れると、チャネルの値がそろっていてもボタンが出ない
 - プロバイダーを後から替えると利用者の ID が変わり、前につないだ人と結ばれない。最初に「どの単位で分けるか」を決める
 - 開発中のチャネルは Admin / Tester 以外ログインできない。Published にすると開発中には戻せない
 - コールバックの URL が `APP_BASE_URL` から作る値と違うと LINE の画面で断られる
+- 開始から戻りまでの流れの cookie は 10 分で切れる。LINE の同意やログインを人に渡して 10 分を過ぎると戻りで `invalid_state` になる: 人の準備ができてから開始の住所を開く
+- 再ログインは LINE 側のセッションが残っていれば「Log in」のボタン 1 つで戻る(資格の入力なし)

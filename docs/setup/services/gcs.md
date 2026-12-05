@@ -20,21 +20,23 @@
 | `STORAGE_PUBLIC_BUCKET` | run | いいえ |
 | `STORAGE_PRIVATE_BUCKET` | run | いいえ |
 
-- 値はバケットの名前（`gs://` は付けない）。手順 2 で自分で決めた名前
+- 値はバケットの名前（`gs://` は付けない）。既定は `<project-id>-pub` / `<project-id>-priv`（手順 2）。手順 3 の命令はバケットを作るだけで env は書かない: 作った名前を env に入れる
 - 置き場: `.env.development`・`.env.production` と、Vercel の環境変数
 
 ## 手順
 
 1. 課金: プロジェクトに請求先アカウントが紐付いていること（[gcpServiceAccount](gcpServiceAccount.md) 手順 1）。課金を有効にしないと自前のバケットは作れない（無料枠を使う時も課金アカウントは必須）
-2. 名前を決める: GCS 全体で一意。プロジェクト ID を含めると衝突しにくい（例 `<project-id>-pub` / `<project-id>-priv`）。旧バケットと同じ名前は使えない
+2. 名前を決める: 既定は `<project-id>-pub` / `<project-id>-priv`（GCS 全体で一意。プロジェクト ID を含めると衝突しにくい）。取られていれば別の名前にする。旧バケットと同じ名前は使えない
 3. `pnpm ops storage setup` で 2 つを用意する（UBLA・公開側の allUsers の読み取り・非公開側の公開アクセス防止・CORS まで冪等に設定する）
 
    ```bash
    # 予定だけを表示（何も変えない）
    pnpm ops storage setup -- --pub <公開バケット> --priv <非公開バケット> --origin https://app.example.com --dry-run
-   # 実行（--origin はブラウザから直にアップロードする Origin をすべて。本番・プレビュー・ローカル）
-   pnpm ops storage setup -- --pub <公開バケット> --priv <非公開バケット> --origin https://app.example.com --origin http://localhost:3000 [--location asia-northeast1]
+   # 実行（定義の run と同じ 1 行。--origin はブラウザから直にアップロードする Origin をすべて。本番・プレビュー・ローカル）
+   pnpm ops storage setup -- --pub <project-id>-pub --priv <project-id>-priv --origin <アプリの公開 URL> --origin http://localhost:3000 [--location asia-northeast1]
    ```
+
+   - 初回の出力: 公開側は作成・UBLA・allUsers の読み取り（legacyObjectReader）・CORS、非公開側は作成・UBLA・公開アクセス防止の強制・CORS
 
    前提（サービスアカウントに Storage 管理者）・location の選び方・止まった時の読み方は [scripts/operations/storage/README.md](../../../scripts/operations/storage/README.md)
 4. env を置く: 持ち帰る 2 つに加えて、次も置く
@@ -49,12 +51,12 @@
 
 ## 確かめ方
 
-- 同じ `pnpm ops storage setup` をもう一度実行し、全項目が「変更なし」になる
-- アプリで画像を 1 つアップロードし、表示・削除できる
+- 定義の check: `pnpm ops storage setup -- --origin <アプリの公開 URL> --origin http://localhost:3000 --dry-run`（バケット名は env から読む）で全項目が「変更なし」になる
+- アプリで画像を 1 つアップロードし、表示・削除できる。上流の既定では画像を上げる入口が閉じていることがある（利用者のアバターは user の設定 `avatarEnabled` が既定で off（値は `src/config/domains/user.config.ts` で上書きする）、管理画面の画像の欄は閉じた機能の中）。確かめの間だけアバターを開けて、マイページの /mypage/account でアップロード・表示・削除を見て、終わったら戻す
 
 ## 落とし穴
 
-- 組織に属するプロジェクトで、組織のポリシー（`storage.publicAccessPrevention`・`iam.allowedPolicyMemberDomains`）が強制されていると、公開バケットに allUsers を付けられず止まる。公開を保留して組織の管理者に例外を相談する。個別の ACL や `makePublic` で回避しない
+- 組織に属するプロジェクトで、組織のポリシー（`storage.publicAccessPrevention`・`iam.allowedPolicyMemberDomains`）が強制されていると、公開バケットに allUsers を付けられず止まる。公開を保留して組織の管理者に例外を相談する。個別の ACL や `makePublic` で回避しない（ポリシーの無い組織では allUsers がそのまま付いた）
 - 既存のバケットの設定が食い違うと、スクリプトは上書きせず差分を表示して止まる。差分を手で直す
 - `--origin` に `*` は使えない。末尾の `/` も付けない
 - `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL` を変えても再ビルドしないと、公開画像が古い配信元のまま / 許可リストで弾かれる
