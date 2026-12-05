@@ -1,9 +1,10 @@
 // scripts/operations/setup/status.test.ts — pnpm test scripts/operations/setup
 // pnpm ops setup status の判定(./lib.status.ts): 出るセットアップ定義(always・選んだ実装・開いた機能)・出ないセットアップ定義・任意のセットアップ定義(need が空)・一部だけの欠け・after の順・値を出さない形。
+// 選択表に鍵の無い口(選択表に無い + fill の行)・env の項目の印(optionalIn の注意・publicUrlIn の手元の URL)・本番の足りないで Vercel の 1 行。
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { serviceStatuses, judgeFile, needOf, orderByAfter, renderStatus, type EnvPresence, type StatusService } from "./lib.status";
+import { judgeFile, missingPorts, needOf, orderByAfter, renderStatus, selectionLines, serviceStatuses, vercelLines, type EnvPresence, type StatusService } from "./lib.status";
 
 const service = (name: string, over: Partial<StatusService> = {}): StatusService => ({
   name,
@@ -60,4 +61,45 @@ test("ファイルごとの行と --json の形。値は出ない(受け取っ�
   assert.match(text, /^ {2}\.env\.production: 足りない DATABASE_URL$/m);
   assert.match(text, /^x {2}x のセットアップ定義 {2}\(after: neon\)/m);
   assert.doesNotMatch(text + JSON.stringify(statuses), /secret-value/);
+});
+
+test("選択表に鍵の無い口: その口の need.backend の定義は「選択表に無い」(使わないと数えない)、口ごとに fill の 1 行", () => {
+  const partial = { selection: { mail: "sendgrid" }, features: {}, ports: ["auth", "authClient", "mail"] };
+  assert.deepEqual(missingPorts(partial), ["auth", "authClient"]);
+  const firebase = service("firebase", { need: { backend: ["auth.firebase"], feature: [], always: false }, env: ["NEXT_PUBLIC_FIREBASE_API_KEY"] });
+  assert.equal(needOf(firebase, partial), "unselected");
+  assert.equal(needOf(service("resend", { need: { backend: ["mail.resend"], feature: [], always: false } }), partial), "unmatched");
+  assert.deepEqual(judgeFile(firebase, "unselected", env(".env.development", { NEXT_PUBLIC_FIREBASE_API_KEY: "k" })), { state: "unselected", missing: [] });
+  const lines = selectionLines(partial);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^選択表に口 auth が無い → pnpm workflow backend-selection fill/);
+  assert.match(renderStatus(serviceStatuses([firebase], partial, [env(".env.development", {})])).join("\n"), /^ {2}\.env\.development: 選択表に無い$/m);
+  assert.deepEqual(selectionLines(facts), []);
+});
+
+test("印 optionalIn: その段では無くても 済 で注意を持つ、他の段では足りない。印 publicUrlIn: その段で手元の URL は足りない(値は渡さない)", () => {
+  const url = service("appBaseUrl", {
+    need: { backend: [], feature: [], always: true },
+    env: ["APP_BASE_URL"],
+    envMarks: { APP_BASE_URL: { optionalIn: ["production"], publicUrlIn: ["production"], fallback: "設定の baseUrl に落ちる" } },
+  });
+  const local = (file: string, values: Record<string, string>, locals: string[]): EnvPresence => ({ ...env(file, values), isLocalUrl: (name) => locals.includes(name) });
+  assert.deepEqual(judgeFile(url, "always", local(".env.production", {}, [])), { state: "done", missing: [], fallback: ["APP_BASE_URL: 設定の baseUrl に落ちる"] });
+  assert.deepEqual(judgeFile(url, "always", local(".env.development", {}, [])), { state: "missing", missing: ["APP_BASE_URL"] });
+  assert.deepEqual(judgeFile(url, "always", local(".env.production", { APP_BASE_URL: "v" }, ["APP_BASE_URL"])), { state: "missing", missing: ["APP_BASE_URL"], localUrl: ["APP_BASE_URL"] });
+  assert.deepEqual(judgeFile(url, "always", local(".env.development", { APP_BASE_URL: "v" }, ["APP_BASE_URL"])), { state: "done", missing: [] });
+  assert.deepEqual(judgeFile(url, "always", local(".env.production", { APP_BASE_URL: "v" }, [])), { state: "done", missing: [] });
+  const text = renderStatus(serviceStatuses([url], facts, [local(".env.development", { APP_BASE_URL: "v" }, ["APP_BASE_URL"]), local(".env.production", { APP_BASE_URL: "v" }, ["APP_BASE_URL"])])).join("\n");
+  assert.match(text, /^ {2}\.env\.production: 足りない APP_BASE_URL\(手元の URL\)$/m);
+  const none = renderStatus(serviceStatuses([url], facts, [local(".env.production", {}, [])])).join("\n");
+  assert.match(none, /^ {2}\.env\.production: 済\n {4}注意: APP_BASE_URL: 設定の baseUrl に落ちる$/m);
+});
+
+test("本番のファイルに足りない物があれば Vercel の確かめ方 1 行、無ければ出さない", () => {
+  const neon = service("neon", { need: { backend: [], feature: [], always: true }, env: ["DATABASE_URL"] });
+  const short = serviceStatuses([neon], facts, [env(".env.development", { DATABASE_URL: "d" }), env(".env.production", {})]);
+  assert.equal(vercelLines(short).length, 1);
+  assert.match(vercelLines(short)[0], /pnpm ops vercel env-ls production/);
+  const full = serviceStatuses([neon], facts, [env(".env.development", {}), env(".env.production", { DATABASE_URL: "p" })]);
+  assert.deepEqual(vercelLines(full), []);
 });

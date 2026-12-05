@@ -12,7 +12,7 @@ out_of_scope: production env and deploy (the dangerous kinds: /allow evp, /verce
 
 ## STEPS
 1. **files**: `.env.development` / `.env.production` missing (status prints `無いファイル`) → offer `pnpm ops setup env` (copies .env.example, fills the generated secrets) | STOP: wait for yes, run it once
-2. **status**: `pnpm ops setup status` → show its lines as printed | read `pnpm ops setup status --json` for yourself (need, after, humanOnly, missing names per file)
+2. **status**: `pnpm ops setup status` → show its lines as printed | read `pnpm ops setup status --json` for yourself (missingPorts, then per service need, after, humanOnly, missing names per file) | a port missing from the selection table → `pnpm workflow backend-selection fill` first
    - none `足りない` → report done (template in step 7) and stop
 3. **order**: the setup services with a `missing` file, in the printed order (after first; a service whose after-service is still missing waits for it)
    - show the list once, then one service per message:

@@ -1,7 +1,7 @@
 // scripts/structure/extensions/setupServices.test.mjs
 // セットアップ定義の検査(./setupServices.mjs、D20)の回帰テスト。セットアップ定義と実装は字面の文字列で渡す(作り物、実物のリポは読まない)
 // - 結び: 実装の env.required を need.backend のセットアップ定義か need.always のセットアップ定義が持てば通る。欠けは上流の実装なら失敗、fork の実装なら警告だけ
-// - セットアップ定義の形: after の無いセットアップ定義・guide の住所の違い・need.backend の在らない実装・字面でないセットアップ定義
+// - セットアップ定義の形: after の無いセットアップ定義・guide の住所の違い・need.backend の在らない実装・字面でないセットアップ定義・env の項目の印(optionalIn・publicUrlIn・fallback)
 // - 上流の見分け: src/lib/CATALOG.md の最初の節の lib と src/domains/core/ が上流
 // 実行: pnpm test scripts/structure/extensions/setupServices.test.mjs
 
@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { checkSetupServices, upstreamJudge } from "./setupServices.mjs";
+import { checkSetupServices, readSetupService, upstreamJudge } from "./setupServices.mjs";
 
 /** セットアップ定義の項目(ファイル名 = セットアップ定義の名前) */
 const service = (owner, name, body) => ({ name, path: `${owner}/plugs/setupServices/${name}.ts`, text: `import type { SetupService } from "@/lib/setup/points";\n\nexport const service: SetupService = ${body};\n` });
@@ -79,6 +79,24 @@ test("字面でないセットアップ定義は失敗", () => {
   const { problems } = checkSetupServices({ implementations: [], services: [bad], isUpstream: upstream });
   assert.equal(problems.length, 1);
   assert.match(problems[0], /neon\.ts: service:/);
+});
+
+test("env の項目の印: 段の配列と fallback を読み、印の無い名前は envMarks に出さない", () => {
+  const url = service("src/lib/url", "appBaseUrl", body({ need: "{ always: true }", env: `{ APP_BASE_URL: { how: "generated", secret: false, optionalIn: ["production"], publicUrlIn: ["production"], fallback: "設定の baseUrl に落ちる" }, OTHER: { how: "console", secret: false } }`, guide: "docs/setup/services/appBaseUrl.md" }));
+  const read = readSetupService(url);
+  assert.ok("service" in read);
+  assert.deepEqual(read.service.env, ["APP_BASE_URL", "OTHER"]);
+  assert.deepEqual(read.service.envMarks, { APP_BASE_URL: { optionalIn: ["production"], publicUrlIn: ["production"], fallback: "設定の baseUrl に落ちる" } });
+  assert.deepEqual(checkSetupServices({ implementations: [], services: [url], isUpstream: upstream }).problems, []);
+});
+
+test("env の項目の印の形の誤り(知らない段・配列でない・optionalIn の無い fallback)は失敗", () => {
+  const bad = service("src/lib/url", "appBaseUrl", body({ env: `{ A: { how: "console", secret: false, optionalIn: ["staging"] }, B: { how: "console", secret: false, publicUrlIn: "production" }, C: { how: "console", secret: false, fallback: "x" } }`, guide: "docs/setup/services/appBaseUrl.md" }));
+  const { problems } = checkSetupServices({ implementations: [], services: [bad], isUpstream: upstream });
+  assert.equal(problems.length, 3);
+  assert.match(problems[0], /env\.A: optionalIn は段の配列/);
+  assert.match(problems[1], /env\.B: publicUrlIn は段の配列/);
+  assert.match(problems[2], /env\.C: fallback は optionalIn がある時だけ/);
 });
 
 test("上流の見分け: CATALOG の最初の節の lib と src/domains/core/ が上流、後の節の lib は上流でない", () => {

@@ -26,7 +26,16 @@ export type SetupEnvEntry = {
   how: SetupEnvHow;
   /** 秘密の値か(true = 画面やログに出さない) */
   secret: boolean;
+  /** この段の env ファイルでは値が無くても足りないとしない(無ければ別の値に落ちる物)。落ち先は fallback に書く */
+  optionalIn?: readonly SetupEnvStage[];
+  /** この段の env ファイルで手元の URL(localhost・127.0.0.1 など)を指す値は足りないとする(公開の URL が要る物) */
+  publicUrlIn?: readonly SetupEnvStage[];
+  /** optionalIn の段で値が無い時に出す注意 1 行(何に落ちるか) */
+  fallback?: string;
 };
+
+/** env ファイルの段: .env.development = development、.env.production = production */
+export type SetupEnvStage = "development" | "production";
 
 /** 人にしかできない場面(エージェントが代われない所) */
 export type HumanOnlyScene =

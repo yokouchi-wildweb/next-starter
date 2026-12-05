@@ -15,6 +15,7 @@
 ## 持ち帰る値
 
 - `APP_BASE_URL` — 手元で作る(how: generated)・秘密でない(secret: false)
+  - 本番(`.env.production`)は印 `optionalIn`・`publicUrlIn`: 無くても `pnpm ops setup status` は足りないとせず「無ければ VERCEL_URL → 設定の baseUrl に落ちる」の注意を出す。localhost などの手元の URL が入っていると 足りない(手元の URL)
 
 ## 手順
 
@@ -30,12 +31,14 @@
 
 ## 確かめ方
 
+- `pnpm ops setup status` の `appBaseUrl` の行: 開発が 済、本番が 済(値が公開の URL)か 済 + 注意(値なし = 落ち先で動く)。本番が 足りない APP_BASE_URL(手元の URL)なら手順 2 で直す
+
 - 本番のサイトから届くメールのリンク(配信停止・パスワード再設定など)が正式な URL を指す
 - 外部ログインの戻り先(各提供元の管理画面に登録した callback)と `APP_BASE_URL` のオリジンが一致する
 
 ## 落とし穴
 
-- `.env.example` の `APP_BASE_URL=http://localhost:3000` は `pnpm ops setup env` が `.env.production` にも写す。本番の値に書き換えないと、本番のメールのリンクが localhost になる
+- `.env.example` の `APP_BASE_URL=http://localhost:3000` は `pnpm ops setup env` が `.env.production` にも写す。本番の値に書き換えないと、本番のメールのリンクが localhost になる(`pnpm ops setup status` が本番の 足りない APP_BASE_URL(手元の URL)で知らせる)
 - `APP_BASE_URL` を置かず事業の素性の url も見本のままだと、メールのリンクや OAuth の戻り先を作る所で投げる
 - preview に本番の `APP_BASE_URL` を置くと、preview から本番の住所へリンクが飛ぶ(preview の環境には置かない)
 - 外部ログインの callback は提供元に登録した URL と完全一致が要る。URL を変えたら各提供元の登録も直す([google](google.md)・[line](line.md)・[x](x.md))

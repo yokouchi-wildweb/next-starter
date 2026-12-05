@@ -10,7 +10,7 @@
 
 ```bash
 pnpm ops setup env [ファイル名]   # 引数なし = .env.development と .env.production。在れば上書きせず、足りない秘密の鍵だけ足す
-pnpm ops setup status [--json]    # セットアップ定義ごと・env ファイルごとに 済 / 足りない(足りない名前)/ 使わない
+pnpm ops setup status [--json]    # セットアップ定義ごと・env ファイルごとに 済 / 足りない(足りない名前)/ 使わない / 選択表に無い
 ```
 
 - 立ち上げ・上流の取り込みの後: `env` を打ってから `status` で残りを見る。足りないセットアップ定義は行の末尾のページの手順で埋め、もう一度 `status`
@@ -27,27 +27,32 @@ pnpm ops setup status [--json]    # セットアップ定義ごと・env ファ�
 
 ### status
 
-- 読む物: セットアップ定義(生成器と同じ探し方 `planExtensions` とセットアップ定義の読み手 `readSetupService`、`scripts/structure/extensions/`)・`backend-selection.json`・機能の開閉(`@/featureGate/node` の規則の `enabled()`)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)
+- 読む物: セットアップ定義(生成器と同じ探し方 `planExtensions` とセットアップ定義の読み手 `readSetupService`、`scripts/structure/extensions/`)・選ぶ点の口(`select.port`)・`backend-selection.json`・機能の開閉(`@/featureGate/node` の規則の `enabled()`)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)
 - セットアップ定義が出るか(どれか 1 つで出る):
   - `need.always`
   - `need.backend` の `"<口>.<実装>"` が `backend-selection.json` の選んだ実装
   - `need.feature` の機能が開いている
+- 選択表に鍵の無い口: 一覧の前に口ごとに 1 行(`pnpm workflow backend-selection fill` で今の env から書く)。その口を `need.backend` に持つセットアップ定義は、使わないと数えず「選択表に無い」
 - ファイルごとの状態(入っている = 値が空でない):
   - 出るセットアップ定義: env が全部入っている = 済、欠け = 足りない(欠けた名前)
   - 出ないセットアップ定義: 使わない
   - need が空のセットアップ定義(任意。外部ログインなど): どれも無い = 使わない、全部 = 済、一部 = 足りない
-- 出力: セットアップ定義ごとに `<名前>  <題>  (after: … / 人: …)  <手順のページ>` と、ファイルごとの 1 行
-- `--json`: `[{ name, title, guide, after, humanOnly, need: "always" | "matched" | "unmatched" | "optional", files: { "<ファイル>": { state: "done" | "missing" | "unused", missing: [名前] } } }]`
+  - env の項目の印(lib setup の `SetupEnvEntry`): `optionalIn` の段のファイルでは無くても足りないとせず、`fallback` の注意を 1 行出す / `publicUrlIn` の段のファイルで手元の URL(localhost・127.0.0.1・0.0.0.0・[::1]・*.localhost)を指す値は足りない(`(手元の URL)`)
+  - 段 = ファイル名の `.env.` の後(`.env.development` = development、`.env.production` = production)
+- 本番のファイルに足りない物が 1 つでもあれば末尾に 1 行: 本番の値を Vercel にだけ置くなら `pnpm ops vercel env-ls production` で確かめる(status はネットを読まない)
+- 出力: セットアップ定義ごとに `<名前>  <題>  (after: … / 人: …)  <手順のページ>` と、ファイルごとの 1 行(`fallback` の注意はその下に `注意:`)
+- `--json`: `{ missingPorts: [口], services: [{ name, title, guide, after, humanOnly, need: "always" | "matched" | "unmatched" | "unselected" | "optional", files: { "<ファイル>": { state: "done" | "missing" | "unused" | "unselected", missing: [名前], localUrl?: [名前], fallback?: [注意] } } }] }`
 - 終了コード: いつも 0(読むだけ)。読めないセットアップ定義は標準エラーに警告を出して飛ばす(`pnpm check extensions` が同じ物を止める)
 
 ## Internals
 
-- `lib.status.ts` = 判定と出力の純関数。値は受け取らず、ファイルごとに「名前に値が入っているか」だけを受ける
+- `lib.status.ts` = 判定と出力の純関数。値は受け取らず、ファイルごとに「名前に値が入っているか」「手元の URL を指すか」の判定の関数だけを受ける(値から判定するのは `status.ts` の中だけ)
+- 特定の env の名前を道具が特別扱いする所は無い: 段ごとの扱いはセットアップ定義の env の項目の印で書く
 - env ファイルの読み方は `scripts/workflow/backend-selection/lib.mjs` の `parseEnvFile`(`#` の行・`export`・引用符を読む)
 
 ## Verification
 
-- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない)
+- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行)
 
 ## Related
 
