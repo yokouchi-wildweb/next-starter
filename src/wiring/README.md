@@ -75,6 +75,8 @@
   - 提供元の項目の一覧 `connectionProviders` + `lib/authBackend` の `wireConnectionProviders` → `connectionProviderRegistry`（`list` / `find` / `findByIssuer`。宣言 `src/lib/authBackend/extensionPoints.ts`、書き方は `src/lib/authBackend/README.md`。読み手は route・loader と cron の outbox-dispatch の task.ts で、ドメイン認証と送り箱の処理へ引数・道具で渡す）
 - `backends.ts`（生成物）: データに届くか = いいえ（上流の項目は 0。項目は字面だけ）
   - 能力の語の一覧 `backendCapabilities`（宣言 `src/lib/backends/extensionPoints.ts`。結び目なし、実行時に読む所は無い。生成器と検査は項目を構文木で読む、`src/lib/backends/README.md`）
+- `setup.ts`（生成物）: データに届くか = いいえ（項目は字面だけ）
+  - 準備の札の一覧 `setupCards`（宣言 `src/lib/setup/extensionPoints.ts`。結び目なし、実行時に読む所は無い。`pnpm check extensions` と `pnpm ops setup status` が札を構文木で読む、`src/lib/setup/README.md`）
 - `dbAgent.ts`（生成物）: データに届くか = いいえ（上流の項目は 0）
 - `startup.ts`（生成物）: データに届くか = 届く（上流の項目 auth の `authSwitchPending` が切り替えの印を DB で読む `services/server/identity/switchGate` へ遅延 import で届く。ほかの上流の行は選ぶ点ごとの起動時の知らせ = 持ち主の公開の入口の `<点>BackendStatus`。import してよいのは `src/instrumentation.ts` だけ）
   - 起動時の処理の一覧 `startupTasks`（lazy）+ `lib/startup` の `wireStartup` → `startup`（`register`。宣言 `src/lib/startup/extensionPoints.ts`、書き方は `src/lib/startup/README.md`。読み手は `src/instrumentation.ts` だけ）
@@ -98,7 +100,7 @@
 - 上流の wiring のファイルを置き換える口（`<対象>.override.ts`）は無い。上流の結び方を変えたいときは `/order <upstream>`
 - API の Factory に差し込む束は lib/routeFactory の点の項目（`<ドメイン>/plugs/routeFactoryUser|routeFactoryRateLimit|routeFactoryDevice/<名前>.ts`）。利用者・レート制限はちょうど 1 つで、fork は上流の項目の 1 行スイッチを `<名前>.replace.ts` に向けて替える（足して 2 つにしない、D53）
 
-### lib の点の一覧と結び目（formSuite・serverErrorReport・startup・dbAgent・routeFactory・backends・authBackend）
+### lib の点の一覧と結び目（formSuite・serverErrorReport・startup・dbAgent・routeFactory・backends・authBackend・setup）
 
 lib の拡張点は lib 自身の `extensionPoints.ts` が宣言し、項目は差す側の `<ドメイン か lib>/plugs/<点>/<名前>.ts`（D31・D38）。生成器（`pnpm generate extensions`）が一覧を `src/wiring/<lib>.ts` に書き、lib が `export const wire` を宣言していれば結び目も同じファイルに書く（一覧を門番で絞って lib の作り手に渡す）。
 
@@ -109,6 +111,7 @@ lib の拡張点は lib 自身の `extensionPoints.ts` が宣言し、項目は�
 - `routeFactory.ts`: 一覧 `routeFactoryUser`・`routeFactoryRateLimit`・`routeFactoryDevice`（結び目なし。`apiRoute.ts` が門番で絞り、型は `<点>Map` から取り出す）
 - `backends.ts`: 一覧 `backendCapabilities`（結び目なし。読む所は無く、口の語は生成器と検査が項目の字面から読む）
 - `authBackend.ts`: 提供元の項目の一覧 `connectionProviders` と結び目 `connectionProviderRegistry`（route・loader・outbox-dispatch の task.ts が読み、ドメインへ渡す。ドメインは wiring を読まない）
+- `setup.ts`: 一覧 `setupCards`（結び目なし。読む所は無く、札は検査と `pnpm ops setup status` が字面から読む）
 
 ## Internals
 

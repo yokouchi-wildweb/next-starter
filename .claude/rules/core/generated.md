@@ -6,7 +6,7 @@ paths:
   - "src/domains/*/plugs/adminBulkActions/**"
   - "src/domains/core/userProfile/services/server/*ProfileBase.ts"
   - "src/{registry/**,**/extensions/**,**/*.generated.ts,lib/*/generated/**}"
-  - "src/wiring/{authBackend,backends,cron,dbAgent,formSuite,googleTag,pageGuard,routeFactory,serverErrorReport,startup}.ts"
+  - "src/wiring/{authBackend,backends,cron,dbAgent,formSuite,googleTag,pageGuard,routeFactory,serverErrorReport,setup,startup}.ts"
   - "scripts/structure/domain/**"
   - "src/app/admin/**"
   - "src/app/route-map.jsonl"
