@@ -1,4 +1,4 @@
-// scripts/workflow/fork-init/fork-init.test.ts — fork の初期化の命令(一時の作り物の親を clone したリポだけに書く。子の処理の命令は記録だけ)
+// scripts/workflow/init/init.test.ts — fork の初期化の命令(一時の作り物の親を clone したリポだけに書く。子の処理の命令は記録だけ)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { ForkInitError, TEMPLATE_FILE, applySteps, buildSteps, loadAnswers, planRows, type Runner } from "./lib";
+import { InitError, TEMPLATE_FILE, applySteps, buildSteps, loadAnswers, planRows, type Runner } from "./lib";
 
-const tmp = mkdtempSync(path.join(tmpdir(), "fork-init-"));
+const tmp = mkdtempSync(path.join(tmpdir(), "init-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 // 命令の git(commit)も同じ名で走らせる(手元の git の設定に寄らない)
@@ -130,7 +130,7 @@ test("答えの誤りは何も書かず理由を全部出す", () => {
   assert.throws(
     () => loadAnswers(fork, JSON.stringify(bad), recorder().runner),
     (error: unknown) => {
-      assert.ok(error instanceof ForkInitError);
+      assert.ok(error instanceof InitError);
       for (const part of ["repo_id", "tier", "origin", "overview", "vercel_plan", "agent の鍵", "機能 nothere", "business.nope"]) assert.match(error.message, new RegExp(part));
       return true;
     },

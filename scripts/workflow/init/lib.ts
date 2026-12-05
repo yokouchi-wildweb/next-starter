@@ -1,9 +1,9 @@
-// scripts/workflow/fork-init/lib.ts
+// scripts/workflow/init/lib.ts
 //
-// pnpm workflow fork-init plan|apply の部品。fork した直後のリポを、答えのファイル 1 つから確認なしで初期化する(D154)。
-// 聞くのはスキル /fork-init、この命令は聞かない。手順ごとに「済みか」を今のリポから判定するので、何度走らせても同じ結果。
+// pnpm workflow init plan|apply の部品。fork した直後のリポを、答えのファイル 1 つから確認なしで初期化する(D154)。
+// 聞くのはスキル /settle、この命令は聞かない。手順ごとに「済みか」を今のリポから判定するので、何度走らせても同じ結果。
 // 子の処理で呼ぶ今の命令(repo-json 以外)は Runner を通す(テストは差し替える)。
-// 規則と使い方: scripts/workflow/fork-init/README.md
+// 規則と使い方: scripts/workflow/init/README.md
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -15,10 +15,10 @@ import { CATALOG_FILE, LEDGER_DIR, PROJECT_RULES_FILE, REPO_JSON_FILE, FORK_ID_P
 import { readValues, setValue } from "../repo-json/lib.mjs";
 import { BUSINESS_FILE, ownFileText } from "../../operations/business/lib";
 
-export class ForkInitError extends Error {
+export class InitError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "ForkInitError";
+    this.name = "InitError";
   }
 }
 
@@ -28,7 +28,7 @@ export const ENV_FILE = ".env.development";
 export const FORK_TIERS = ["leaf", "middle"] as const;
 export const VERCEL_PLANS = ["hobby", "pro"] as const;
 
-/** 答えのファイル(スキル /fork-init が会話から書く) */
+/** 答えのファイル(スキル /settle が会話から書く) */
 export type Answers = {
   repo_id: string;
   tier: (typeof FORK_TIERS)[number];
@@ -55,9 +55,9 @@ export function parseOptions(args: string[]): Options {
     if (arg.startsWith("--answers=")) options.answersPath = arg.slice("--answers=".length);
     else if (arg === "--no-push") options.push = false;
     else if (arg === "--json") options.json = true;
-    else throw new ForkInitError(`不明な引数: ${arg}(--answers=<path> [--no-push] [--json])`);
+    else throw new InitError(`不明な引数: ${arg}(--answers=<path> [--no-push] [--json])`);
   }
-  if (!options.answersPath) throw new ForkInitError("--answers=<答えの JSON のパス> が要る(書くのはスキル /fork-init)");
+  if (!options.answersPath) throw new InitError("--answers=<答えの JSON のパス> が要る(書くのはスキル /settle)");
   return options;
 }
 
@@ -98,13 +98,13 @@ function mergeBusiness(base: unknown, patch: unknown, at: string, errors: string
   return patch;
 }
 
-/** 答えを読んで確かめる。外れたら何も書かず ForkInitError(理由を全部) */
+/** 答えを読んで確かめる。外れたら何も書かず InitError(理由を全部) */
 export function loadAnswers(root: string, text: string, runner: Runner): { answers: Answers; parent: string | null; business: BusinessValues | null } {
   let raw: Answers;
   try {
     raw = JSON.parse(text);
   } catch (error) {
-    throw new ForkInitError(`答えの JSON が読めない: ${(error as Error).message}`);
+    throw new InitError(`答えの JSON が読めない: ${(error as Error).message}`);
   }
   const errors: string[] = [];
   const id = raw.repo_id;
@@ -146,12 +146,12 @@ export function loadAnswers(root: string, text: string, runner: Runner): { answe
 
   const business = raw.business === undefined ? null : (mergeBusiness(EXAMPLE_BUSINESS, raw.business, "", errors) as BusinessValues);
 
-  if (errors.length) throw new ForkInitError(`答えに誤りがある(何も書いていない):\n- ${errors.join("\n- ")}`);
+  if (errors.length) throw new InitError(`答えに誤りがある(何も書いていない):\n- ${errors.join("\n- ")}`);
   if (!initialized) {
     try {
       runner("node", [".claude/skills/order/mailbox.mjs", "name-check", id], root);
     } catch {
-      throw new ForkInitError(`repo_id ${id} は手元のリポか受信箱の名と重なる(node .claude/skills/order/mailbox.mjs name-check ${id})`);
+      throw new InitError(`repo_id ${id} は手元のリポか受信箱の名と重なる(node .claude/skills/order/mailbox.mjs name-check ${id})`);
     }
   }
   return { answers: raw, parent, business };
@@ -193,7 +193,7 @@ export function buildSteps(root: string, input: { answers: Answers; parent: stri
       apply: (r) => {
         const remotes = (tryGit(r, ["remote"]) ?? "").split("\n");
         if (!remotes.includes("upstream")) {
-          if (!remotes.includes("origin")) throw new ForkInitError("origin(fork 元)が無い: clone した直後のリポで走らせる");
+          if (!remotes.includes("origin")) throw new InitError("origin(fork 元)が無い: clone した直後のリポで走らせる");
           git(r, ["remote", "rename", "origin", "upstream"]);
         }
         if ((tryGit(r, ["remote"]) ?? "").split("\n").includes("origin")) git(r, ["remote", "set-url", "origin", answers.origin]);
@@ -236,7 +236,7 @@ export function buildSteps(root: string, input: { answers: Answers; parent: stri
       state: (r) => (JSON.parse(read(r, "package.json") ?? "{}").name === pkgName ? "done" : "write"),
       apply: (r) => {
         const text = read(r, "package.json");
-        if (text === null) throw new ForkInitError("package.json が無い");
+        if (text === null) throw new InitError("package.json が無い");
         writeFile(r, "package.json", text.replace(/("name"\s*:\s*)"[^"]*"/, `$1"${pkgName}"`));
       },
     },
@@ -302,7 +302,7 @@ export function buildSteps(root: string, input: { answers: Answers; parent: stri
         const existing = commitPaths.filter((p) => existsSync(path.join(r, p)));
         git(r, ["add", "--", ...existing]);
         if (tryGit(r, ["diff", "--cached", "--quiet"]) !== null) return;
-        git(r, ["commit", "-q", "-m", `chore: ${id} フォーク初期設定`, "-m", `fork 元: ${parent ?? "-"} | pnpm workflow fork-init apply が書いた物: ${existing.join(", ")}`]);
+        git(r, ["commit", "-q", "-m", `chore: ${id} フォーク初期設定`, "-m", `fork 元: ${parent ?? "-"} | pnpm workflow init apply が書いた物: ${existing.join(", ")}`]);
       },
     },
   );
@@ -352,7 +352,7 @@ export function formatPlan(rows: PlanRow[]): string {
 /** 答えのファイルを読み、手順の表まで作る(plan と apply の共通) */
 export function prepare(root: string, options: Options, runner: Runner = pnpmRunner) {
   const text = existsSync(options.answersPath) ? readFileSync(options.answersPath, "utf8") : null;
-  if (text === null) throw new ForkInitError(`答えのファイル ${options.answersPath} が無い`);
+  if (text === null) throw new InitError(`答えのファイル ${options.answersPath} が無い`);
   const input = loadAnswers(root, text, runner);
   return buildSteps(root, input, runner, { push: options.push });
 }
@@ -361,8 +361,8 @@ export const runAction = (fn: (args: string[]) => void) => {
   try {
     fn(process.argv.slice(2));
   } catch (error) {
-    if (error instanceof ForkInitError) {
-      console.error(`fork-init: ${error.message}`);
+    if (error instanceof InitError) {
+      console.error(`init: ${error.message}`);
       process.exit(1);
     }
     throw error;
