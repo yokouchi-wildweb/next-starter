@@ -490,7 +490,7 @@ function CustomChatScreen({ roomId, uid }: { roomId: string; uid: string }) {
 #### セキュリティルールの方針
 
 - 例を `src/domains/core/chatRoom/firestore.rules.example` に同梱。fork が自分の `firestore.rules` に足してデプロイする
-- ブラウザが `chat_rooms` と `messages` を直接読み書きするので、ルールが唯一の守り。手順は docs/setup/Neon_Firebaseなど各種バックエンドサービスの設定方法.md §6.2
+- ブラウザが `chat_rooms` と `messages` を直接読み書きするので、ルールが唯一の守り。手順は docs/setup/services/firebase.md「手順」の 4. Firestore
 - 例は `request.auth.uid` == `users.id`（participants・senderId・readAt のキー）を前提にする。chatRoom のクライアントはどのログイン方法でもこれを満たす（「chatRoom 専用の Firebase アプリ」）
 - 例は chatRoom のクライアントが書くフィールドと type（direct / group）だけを通す。独自フィールド・独自の type を使う fork は、自分の `firestore.rules` に足す
 
@@ -541,4 +541,4 @@ function CustomChatScreen({ roomId, uid }: { roomId: string; uid: string }) {
 
 - `hooks/firestore/README.md`: Firestore のフック(統合 Hook・個別 Hook)のリファレンス
 - `services/client/README.md`: ルーム・メッセージ・一斉送信のクライアント関数
-- ルール例: `firestore.rules.example`、手順: docs/setup/Neon_Firebaseなど各種バックエンドサービスの設定方法.md §6.2
+- ルール例: `firestore.rules.example`、手順: docs/setup/services/firebase.md「手順」の 4. Firestore

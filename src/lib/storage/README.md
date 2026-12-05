@@ -216,7 +216,7 @@ ref・表示の関数・配信規則・StoragePort・保存先と env・旧 URL�
 
 ### 準備の札
 
-- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/gcs.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/gcs.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`。手順のページ: docs/setup/services/gcs.md
 
 ## Internals
 
