@@ -59,5 +59,5 @@ export const service: SetupService = {
 ## Related
 
 - `pnpm ops setup status` — セットアップ定義ごと・env ファイルごとに 済 / 足りない / 使わない / 選択表に無い を出す(読むだけ)。`pnpm ops setup env` と合わせて [scripts/operations/setup/README.md](../../../scripts/operations/setup/README.md)
-- `/splice`(`.claude/skills/splice/SKILL.md`) — status を出し、足りないセットアップ定義を after の順に 1 つずつ進める
+- `/splice`(`.claude/skills/splice/SKILL.md`) — status を出し、足りないセットアップ定義を after の順に 1 つずつ進める。`/splice select` = 選択表を選び直してから、`/splice <定義の名前>` = その定義だけ。進め方「エージェントがやる」は定義の `run` → 管理画面の代行 → `humanOnly` の場面を人に渡す → `check` の順に使う
 - [docs/setup/README.md](../../../docs/setup/README.md) — セットアップ定義ごとの手順のページ(`guide` の先)の一覧

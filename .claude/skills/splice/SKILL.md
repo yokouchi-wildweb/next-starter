@@ -1,14 +1,37 @@
 ---
 name: splice
-description: Walk this repo's external-service setup - show pnpm ops setup status (every setup service done, missing or unused per env file), then take the missing services one at a time in after-order, asking per service whether to give only the guide, let the agent do it or take the value from the user, and hand every human-only scene back | When the user asks to set up or finish the external services or env values, after /settle or a take-in, or asks what is still missing
-argument-hint: "[select | <セットアップ定義の名前>](骨組みでは引数なしだけ)"
+description: Walk the setup from pnpm ops setup status, one missing setup service at a time (guide only / agent does it in its own browser, human scenes handed back / value given); select = choose the backends again first, a service name = that service only | When asked to set up or finish external services or env values, to choose a backend again, after /settle or a take-in, or what is missing
+argument-hint: "[select | <セットアップ定義の名前>]"
 ---
 
 role: guide the setup services (src/lib/setup point setupServices) from the read-only status to done, one service at a time, with the user choosing how each service is done
-source_of_truth: service rules, status states, output = scripts/operations/setup/README.md | service fields = src/lib/setup/README.md | screen steps = each service's guide page docs/setup/services/\<service\>.md (index docs/setup/README.md) | the processing stays in the commands
-args: $ARGUMENTS
-skeleton: `select` (choose the backends again, then set up) and `<service>` (that service only) are the next sheet's work → with either arg, say so in one line and offer the no-arg flow | no browser delegation | no value-receiving command yet
+source_of_truth: service rules, status states, output = scripts/operations/setup/README.md | service fields (run, check, humanOnly, env how / secret) = src/lib/setup/README.md | screen steps = each service's guide page docs/setup/services/\<service\>.md (index docs/setup/README.md) | the selection table = scripts/workflow/backend-selection/README.md | the processing stays in the commands
+args: $ARGUMENTS | none → STEPS 1-7 | `select` → SELECT, then STEPS | a setup service name → ONE SERVICE
 out_of_scope: production env and deploy (the dangerous kinds: /allow evp, /vercel) | running the app to check (/devcheck) | changing a setup service or a guide page (a gap → tell the user, file it as the owner's work)
+
+## RULES (secrets — every step)
+- a value never appears in a command argument, your own lines, a record or a commit | a secret (`secret: true`) not even masked in part
+- a value read from a screen goes into a file in the scratchpad (never printed) → `pnpm workflow devcheck run env-add <name>` reads it on stdin → delete the file at once
+- a value typed into a page reaches it from a file or a local one-shot source, never as a typed tool argument (tool calls are echoed)
+- before any tool call, close every page whose title or URL holds a secret, a one-time link (signup, password reset) or a recipient address (the browser tool lists open tabs with titles and URLs)
+- never write the user's own address (a test mail's recipient) anywhere | never read a DB column that may hold it
+- login and two-step verification: the user types them, the agent never does
+
+## SELECT (`select`: choose the backends again, then set up)
+1. `pnpm workflow backend-selection show` → show each port: chosen implementation and the names it may take (`none` on an optional port)
+2. say once: choosing again changes which setup services show | `pnpm ops setup status --json` names the services each choice needs (e.g. auth firebase → firebase after gcpServiceAccount)
+3. one port per message, the current choice as the default: `(<k>/<n>) 口 <口>: 今 <名前> | 選べる: <名前, …> — このまま / <名前>` | STOP: wait
+4. each changed port → `pnpm workflow backend-selection set <口> <名前>` (it writes the table and regenerates; a refusal is printed — show it and ask again)
+5. nothing changed → say so | then STEPS from step 1 (the newly shown services come up as missing)
+
+## ONE SERVICE (`<name>`: that setup service only)
+1. `pnpm ops setup status --json` → find the service by name
+   - unknown name → list the service names from the output and stop
+   - `使わない` → say why (its need: a backend not chosen, a feature closed, no condition) and offer `/splice select` or the feature's switch | stop
+   - `選択表に無い` → `pnpm workflow backend-selection fill` first | stop
+   - an after-service still missing → name it and offer `/splice <it>` first | stop
+2. `済` in every file → say so | the service has `check` → offer to run it | STOP
+3. otherwise STEPS 4-6 for this service only, then report it in one line (step 7 shape, this service only)
 
 ## STEPS
 1. **files**: `.env.development` / `.env.production` missing (status prints `無いファイル`) → offer `pnpm ops setup env` (copies .env.example, fills the generated secrets) | STOP: wait for yes, run it once
@@ -20,7 +43,7 @@ out_of_scope: production env and deploy (the dangerous kinds: /allow evp, /verce
    足りないセットアップ定義: <n> 件（上から順に進めます）
    - <名前>  <題>  足りない: <名前, …>（<ファイル>）
    ```
-4. **per service**: read the service file (`<owner>/plugs/setupServices/<service>.ts`) and its guide page, then ask once, every service anew (never carry the last answer over):
+4. **per service**: read the service file (`<owner>/plugs/setupServices/<service>.ts`: run, check, console, humanOnly, env how) and its guide page, then ask once, every service anew (never carry the last answer over):
    ```
    (<k>/<n>) <名前> — <題>
    足りない: <名前, …>（<ファイル>）
@@ -28,18 +51,21 @@ out_of_scope: production env and deploy (the dangerous kinds: /allow evp, /verce
    手順: <guide のページ>
    進め方を選んでください:
    1. 案内だけ（手順の要点を示し、ボスが進めて値を入れる）
-   2. エージェントがやる（人の場面はボスに戻す）
+   2. エージェントがやる（管理画面もエージェントが操作し、人の場面だけボスに渡す）
    3. 値を渡す（ボスが値をくれて、エージェントが env に書く）
    ```
    STOP: wait for the choice
 5. **do the chosen way**:
    - 1 guide only: give the guide page's `## 手順` as short bullets and the env names to bring back | STOP: wait for the user's `済`
-   - 2 agent does it: run only the guide page's commands that need no human scene (e.g. `pnpm ops storage setup`, `pnpm ops setup env` for generated secrets), one at a time, each shown before it runs
-     - a humanOnly scene of the service (login, identity, payment, consent) or any screen of a console → hand it back in one line (what to do, where, what to bring back) | STOP: wait, never act in the user's browser
+   - 2 agent does it, in this order:
+     - the service's `run` (and the guide's commands that need no human scene): fill its `<…>` from status and the env names, show the full line, then run it | one command at a time
+     - a console screen: the agent works it in its own browser (Playwright), following the guide page | ask the user to log in there first (`console` of the service)
+     - a humanOnly scene (login, identity, payment, consent), a choice that bills, or a decision the guide gives to an admin → stop at it, say in one line what to do on the open screen and what comes back | STOP: wait for the user's `済`, then go on
+     - a value shown once (an API key, a client secret, a service account key file) → take it into a file at that moment (RULES)
+     - a sign-in flow handed to the user expires (the connection flow is 10 minutes) → open it only when the user is ready
    - 3 the user gives the value: ask for the names this service misses | STOP: wait for the values
    - writing a value (ways 2 and 3): only after the user's yes for this service | `.env.development` → `pnpm workflow devcheck run env-add <name>` with the value on stdin (the command never prints it) | `.env.production` and the hosting env → the user's part (/allow evp, /vercel), never by you
-   - a value never appears in your own lines, a secret (`secret: true`) not even masked in part
-6. **re-check**: `pnpm ops setup status` → the service `済` in the files it needed → next service (step 4) | still `足りない` → name the missing names and ask again how to go on
+6. **re-check**: `pnpm ops setup status` → the service `済` in the files it needed → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `足りない` → name the missing names and ask again how to go on
 7. **report** once at the end (or when the user stops):
    ```
    準備: 済 <a> / 足りない <b> / 使わない <c>（<ファイル>）
