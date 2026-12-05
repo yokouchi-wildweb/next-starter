@@ -98,8 +98,45 @@ function mergeBusiness(base: unknown, patch: unknown, at: string, errors: string
   return patch;
 }
 
+/** 答えにある値から導く鍵(答えに無い時だけ書く)。路は "a.b" の形。導く表はここ 1 か所 */
+export const DERIVED_BUSINESS: readonly { key: string; from: string; derive: (value: string) => string }[] = [
+  { key: "serviceNameShort", from: "serviceName", derive: (v) => v },
+  { key: "mail.defaultFromName", from: "serviceName", derive: (v) => v },
+  { key: "url", from: "domain", derive: (v) => `https://${v}` },
+  { key: "mail.defaultFrom", from: "domain", derive: (v) => `noreply@${v}` },
+];
+
+const pathOf = (key: string) => key.split(".");
+const getAt = (obj: unknown, key: string): unknown =>
+  pathOf(key).reduce<unknown>((at, part) => (at && typeof at === "object" ? (at as Record<string, unknown>)[part] : undefined), obj);
+const setAt = (obj: Record<string, unknown>, key: string, value: unknown): void => {
+  const parts = pathOf(key);
+  const last = parts.pop() as string;
+  let at = obj;
+  for (const part of parts) {
+    at[part] = { ...((at[part] as Record<string, unknown>) ?? {}) };
+    at = at[part] as Record<string, unknown>;
+  }
+  at[last] = value;
+};
+
+/** 合成した値に、答え(patch)に無い鍵だけ導いた値を入れる。答えに書いた鍵は導かない。導いた鍵の名前を返す */
+export function deriveBusiness(merged: BusinessValues, patch: Record<string, unknown>): { business: BusinessValues; derived: string[] } {
+  const out = structuredClone(merged) as unknown as Record<string, unknown>;
+  const derived: string[] = [];
+  for (const rule of DERIVED_BUSINESS) {
+    const source = getAt(patch, rule.from);
+    if (typeof source !== "string" || !source.trim() || getAt(patch, rule.key) !== undefined) continue;
+    setAt(out, rule.key, rule.derive(source.trim()));
+    derived.push(rule.key);
+  }
+  return { business: out as unknown as BusinessValues, derived };
+}
+
 /** 答えを読んで確かめる。外れたら何も書かず InitError(理由を全部) */
-export function loadAnswers(root: string, text: string, runner: Runner): { answers: Answers; parent: string | null; business: BusinessValues | null } {
+export type LoadedAnswers = { answers: Answers; parent: string | null; business: BusinessValues | null; derived: string[] };
+
+export function loadAnswers(root: string, text: string, runner: Runner): LoadedAnswers {
   let raw: Answers;
   try {
     raw = JSON.parse(text);
@@ -144,7 +181,7 @@ export function loadAnswers(root: string, text: string, runner: Runner): { answe
     if (typeof raw.features![name] !== "boolean") errors.push(`機能 ${name} の値は true | false`);
   }
 
-  const business = raw.business === undefined ? null : (mergeBusiness(EXAMPLE_BUSINESS, raw.business, "", errors) as BusinessValues);
+  const merged = raw.business === undefined ? null : (mergeBusiness(EXAMPLE_BUSINESS, raw.business, "", errors) as BusinessValues);
 
   if (errors.length) throw new InitError(`答えに誤りがある(何も書いていない):\n- ${errors.join("\n- ")}`);
   if (!initialized) {
@@ -154,7 +191,8 @@ export function loadAnswers(root: string, text: string, runner: Runner): { answe
       throw new InitError(`repo_id ${id} は手元のリポか受信箱の名と重なる(node .claude/skills/order/mailbox.mjs name-check ${id})`);
     }
   }
-  return { answers: raw, parent, business };
+  const { business, derived } = merged ? deriveBusiness(merged, raw.business ?? {}) : { business: null, derived: [] };
+  return { answers: raw, parent, business, derived };
 }
 
 /** project.md の雛形を埋める(埋まらない所は TBD のまま) */
@@ -170,11 +208,14 @@ export type Step = {
   apply: (root: string) => void;
 };
 
-const upstreamRef = (root: string) => ["upstream/HEAD", "upstream/main", "upstream/master"].find((ref) => tryGit(root, ["rev-parse", "--verify", "-q", ref]) !== null) ?? null;
+const remoteRef = (root: string, remote: string) => [`${remote}/HEAD`, `${remote}/main`, `${remote}/master`].find((ref) => tryGit(root, ["rev-parse", "--verify", "-q", ref]) !== null) ?? null;
+const upstreamRef = (root: string) => remoteRef(root, "upstream");
+/** 親の版を読む ref: upstream の remote、まだ無ければ(remotes の手順の前 = 生まれたての clone)origin = まだ fork 元 */
+const parentRef = (root: string) => (tryGit(root, ["remote", "get-url", "upstream"]) !== null ? upstreamRef(root) : remoteRef(root, "origin"));
 
 /** 手順の表(この順に走る) */
-export function buildSteps(root: string, input: { answers: Answers; parent: string | null; business: BusinessValues | null }, runner: Runner, options: { push: boolean }): Step[] {
-  const { answers, parent, business } = input;
+export function buildSteps(root: string, input: LoadedAnswers, runner: Runner, options: { push: boolean }): Step[] {
+  const { answers, parent, business, derived } = input;
   const id = answers.repo_id;
   const pkgName = answers.package_name ?? id;
   const agentValues = Object.fromEntries(Object.entries(answers.agent ?? {}).map(([kind, value]) => [`agent.${kind}`, value]));
@@ -245,7 +286,7 @@ export function buildSteps(root: string, input: { answers: Answers; parent: stri
   if (business) {
     steps.push({
       id: "business",
-      what: `${BUSINESS_FILE}(例の値 + 答えの値、source: own)`,
+      what: `${BUSINESS_FILE}(例の値 + 答えの値、source: own)${derived.length ? `。導いた値: ${derived.join(", ")}` : ""}`,
       // 既に own なら書かない(後で書き換えた値を消さない)
       state: (r) => (/\bsource\s*:\s*["']own["']/.test(read(r, BUSINESS_FILE) ?? "") ? "done" : "write"),
       apply: (r) => writeFile(r, BUSINESS_FILE, ownFileText(business)),
@@ -277,7 +318,7 @@ export function buildSteps(root: string, input: { answers: Answers; parent: stri
       what: `${PROJECT_RULES_FILE} を雛形から(behavior.md は親の版のまま)`,
       // 親の版のままなら書く。自分の版(雛形から書いた後に直した物も)は触らない
       state: (r) => {
-        const ref = upstreamRef(r);
+        const ref = parentRef(r);
         const parentText = ref ? tryGit(r, ["show", `${ref}:${PROJECT_RULES_FILE}`]) : null;
         const now = read(r, PROJECT_RULES_FILE);
         return now === null || (parentText !== null && now.trim() === parentText.trim()) ? "write" : "done";

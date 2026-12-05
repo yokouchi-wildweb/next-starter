@@ -26,6 +26,8 @@ pnpm workflow init apply --answers=<答えの JSON> [--no-push] [--json]   # 済
 - `agent`: repo.json の `agent.<種類>` の上書き(例 `{ "db_push": "off" }`、鍵と値は repo.json の読み手の決まり)
 - `features`: `{ "<規則名>": true | false }`(`src/featureGate/rules/<名>.ts` がある物だけ)
 - `business`: 事業の素性の値の一部(例の値 `src/lib/business/examples/business.ts` にある鍵だけ。残りは例の値)
+  - 答えにある値から、答えに無い鍵だけを導く(表 `DERIVED_BUSINESS`、`lib.ts`): `serviceName` → `serviceNameShort`・`mail.defaultFromName`(差出人の名前)、`domain` → `url`(`https://<domain>`)・`mail.defaultFrom`(`noreply@<domain>`)。答えに書いた鍵は導いた値で上書きしない。plan の business の行に導いた鍵の名前が出る
+  - 導けない値(`launchedAt`・会社の値・ロゴ・SEO)は例の値のまま: スキルが聞くか、後で `src/business/business.ts` を直す
 - `vercel_plan`: `hobby` | `pro`(省略 = hobby)
 
 書く物(この順。済みの手順は飛ばす):
@@ -37,11 +39,11 @@ pnpm workflow init apply --answers=<答えの JSON> [--no-push] [--json]   # 済
 | ledger | `.notices/applied/<名>.md` の始めの行(`upstream:` = 親の取り込んだ版) | ファイルがある |
 | catalog | `src/lib/CATALOG.md` の末尾に `## <名>` | 節がある |
 | package-json | `name` | 同じ |
-| business | `src/business/business.ts`(例の値 + 答え、`source: "own"`) | 既に own(後で直した値を消さない) |
+| business | `src/business/business.ts`(例の値 + 答え + 導いた値、`source: "own"`) | 既に own(後で直した値を消さない) |
 | feature:<名> | `pnpm ops features set <名> on|off` | 命令が同じ値なら書かない |
 | env | `.env.development`(`pnpm ops setup env`、コミットに入れない) | ファイルがある |
 | vercel | `pnpm generate cron -- --plan <plan>` | 命令が同じ中身なら書かない |
-| project-md | `.claude/rules/project.md` を雛形 `project.template.md` から(見出し overview / tier_only / maker の 3 つ、埋まらない所は TBD) | 親の版でない(自分の版は触らない) |
+| project-md | `.claude/rules/project.md` を雛形 `project.template.md` から(見出し overview / tier_only / maker の 3 つ、埋まらない所は TBD) | 親の版でない(自分の版は触らない)。親の版は upstream の remote の ref、まだ無ければ(生まれたての clone の plan)origin の ref = fork 元から読む |
 | commit | `chore: <名> フォーク初期設定`(上の物だけ、`.env.*` は入れない) | 上の物に差が無い |
 | push | `git push -u origin HEAD` | 追う先が HEAD と同じ |
 

@@ -124,6 +124,34 @@ test("自分の版に書き直した project.md は 2 回目に触らない", ()
   assert.match(read(fork, ".claude/rules/project.md"), /edited by hand/);
 });
 
+test("生まれたての clone の plan: upstream が無くても project-md は書く(origin = fork 元の版と比べる)", () => {
+  const { fork } = clonedFork();
+  const { runner } = recorder();
+  const steps = buildSteps(fork, loadAnswers(fork, JSON.stringify(ANSWERS), runner), runner, { push: false });
+  const rows = planRows(fork, steps);
+  assert.equal(rows.find((row) => row.id === "project-md")?.state, "write");
+  assert.equal(rows.find((row) => row.id === "remotes")?.state, "write");
+});
+
+test("事業の素性: 答えに無い鍵だけ導き、答えに書いた鍵は導いた値で上書きしない", () => {
+  const { fork } = clonedFork();
+  const { runner } = recorder();
+  const derivedOnly = loadAnswers(fork, JSON.stringify({ ...ANSWERS, business: { serviceName: "Acme Shop", domain: "acme.example" } }), runner);
+  assert.deepEqual(derivedOnly.derived, ["serviceNameShort", "mail.defaultFromName", "url", "mail.defaultFrom"]);
+  assert.equal(derivedOnly.business?.serviceNameShort, "Acme Shop");
+  assert.equal(derivedOnly.business?.mail.defaultFromName, "Acme Shop");
+  assert.equal(derivedOnly.business?.url, "https://acme.example");
+  assert.equal(derivedOnly.business?.mail.defaultFrom, "noreply@acme.example");
+  const steps = buildSteps(fork, derivedOnly, runner, { push: false });
+  assert.match(steps.find((step) => step.id === "business")?.what ?? "", /導いた値: serviceNameShort, mail\.defaultFromName, url, mail\.defaultFrom/);
+
+  const answered = loadAnswers(fork, JSON.stringify({ ...ANSWERS, business: { serviceName: "Acme Shop", serviceNameShort: "Acme", mail: { defaultFromName: "Acme 事務局" } } }), runner);
+  assert.deepEqual(answered.derived, []);
+  assert.equal(answered.business?.serviceNameShort, "Acme");
+  assert.equal(answered.business?.mail.defaultFromName, "Acme 事務局");
+  assert.equal(answered.business?.mail.defaultFrom, "noreply@example.com");
+});
+
 test("答えの誤りは何も書かず理由を全部出す", () => {
   const { fork } = clonedFork();
   const bad = { repo_id: "Next_Starter", tier: "root", origin: "", overview: " ", agent: { "Bad Key": "x" }, features: { nothere: true }, business: { nope: 1 }, vercel_plan: "free" };
