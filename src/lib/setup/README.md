@@ -51,3 +51,9 @@ export const card: SetupCard = {
 - 検査(`pnpm check extensions`、`scripts/structure/extensions/setupCards.mjs`): 選ぶ点の実装の宣言の `env.required` の名前は、出る札(`need.backend` に `"<口>.<実装>"`、か `need.always`)の `env` のどれかが持つ
   - 欠けは上流(Tier1)の実装なら失敗、fork が足した実装なら警告だけ
   - 札の形も見る: `after` は在る札の名前、`guide` は `docs/setup/services/<札の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前
+
+## Related
+
+- `pnpm ops setup status` — 札ごと・env ファイルごとに 済 / 足りない / 使わない を出す(読むだけ)。`pnpm ops setup env` と合わせて [scripts/operations/setup/README.md](../../../scripts/operations/setup/README.md)
+- `/setup`(`.claude/skills/setup/SKILL.md`、仮の名前) — status を出し、足りない札を after の順に 1 枚ずつ進める
+- [docs/setup/README.md](../../../docs/setup/README.md) — 札ごとの手順のページ(`guide` の先)の一覧
