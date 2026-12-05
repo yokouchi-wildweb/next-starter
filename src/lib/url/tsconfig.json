@@ -6,6 +6,8 @@
       "@/lib/defineConfig/*": ["../defineConfig/*"],
       "@/lib/plainObject": ["../plainObject"],
       "@/lib/plainObject/*": ["../plainObject/*"],
+      "@/lib/setup": ["../setup"],
+      "@/lib/setup/*": ["../setup/*"],
       "@lib-config/url": ["../../config/lib/url.config.ts"]
     }
   },

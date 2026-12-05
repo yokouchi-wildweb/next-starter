@@ -204,6 +204,10 @@ env `MAIL_PROVIDER` は食い違いの守りだけ: 在れば選ぶ点の compat
 
 - fork は全メールの枠を `frame/MailFrame.replace.tsx` で丸ごと替え、1 行スイッチ `frame/MailFrame.tsx` の向け先を替える(同じ export: `MAIL_FONT_FAMILY`・`MailFrame`・`MailFrameProps`)
 
+### 準備の札
+
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/resend.ts`・`plugs/setupCards/sendgrid.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+
 ## Verification
 
 - `pnpm test src/lib/mail/send.test.ts`(外部通信なし。SDK を偽物に差し替え、選択の生成物を本物の項目の片方へ向けて両方の経路・食い違いの止め・鍵の欠けを確かめる)

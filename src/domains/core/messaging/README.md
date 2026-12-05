@@ -278,6 +278,10 @@ HTTP の口と返す形は口のフォルダの README:
 - 画面は fork が `_components/` の Screen で公開の入れ物・部品・hook を組む（CLAUDE.md core_ui）
 - `constants/sources.ts` の `MESSAGING_SOURCES`: 送り元の識別子（wallet の失効の知らせが使う。`USER_HUB_DETAIL_SEND` / `SHIPPING_REQUEST_BULK` は fork の送り元として残す）
 
+### 準備の札
+
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/unsubscribe.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+
 ## Internals
 
 部品ごとの形と背景（レイアウト・描き方の 3 段・定義・テンプレート・埋め込み情報・テキストの編集・送信の記録・秘密・受け取り箱・enrichers）は [Internals.md](Internals.md)。仕組みの詳細は各フォルダの README:

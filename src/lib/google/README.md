@@ -21,6 +21,10 @@
 - 誤り: 交換の 4xx・ID トークンが通らない・`id_token` の無い応答 = `AuthCredentialRejectedError`(元は `cause`)、交換の 5xx・公開鍵に届かない = そのまま投げる
 - 作り手 `createGoogleConnectionProvider({ client, endpoints? })`(入口 `.`、窓口を差し替えてテストする)・定数 `GOOGLE_ISSUER`・`GOOGLE_CONNECTION_ENDPOINTS`、設定の型 `GoogleConfig` / `GoogleOverride`
 
+## Extension
+
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/google.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+
 ## Verification
 
 - `pnpm test src/lib/google/connectionProvider/createGoogleConnectionProvider.test.ts`(宣言・認可の URL・交換の断りと障害・設定)。ID トークンの検証は `src/lib/oidcVerify` と LINE の項目の検査が持つ

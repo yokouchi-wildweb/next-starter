@@ -73,6 +73,10 @@ v1:iv:authTag:ciphertext
 - `authTag`: 認証タグ(16バイト、hex)— データの改ざん検知
 - `ciphertext`: 暗号化データ(hex)
 
+## Extension
+
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/encryption.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+
 ## Internals
 
 - AES-256-GCM: 認証付き暗号化(機密性 + 完全性を保証)

@@ -32,6 +32,12 @@
       "@/lib/plainObject/*": [
         "../plainObject/*"
       ],
+      "@/lib/setup": [
+        "../setup"
+      ],
+      "@/lib/setup/*": [
+        "../setup/*"
+      ],
       "@lib-config/firebase": [
         "../../config/lib/firebase.config.ts"
       ]

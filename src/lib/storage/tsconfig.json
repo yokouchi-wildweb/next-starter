@@ -44,6 +44,12 @@
       "@/lib/plainObject/*": [
         "../plainObject/*"
       ],
+      "@/lib/setup": [
+        "../setup"
+      ],
+      "@/lib/setup/*": [
+        "../setup/*"
+      ],
       "@lib-config/storage": [
         "../../config/lib/storage.config.ts"
       ]

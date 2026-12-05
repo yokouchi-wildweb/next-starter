@@ -116,6 +116,12 @@
       "@/lib/requestMemo/*": [
         "../requestMemo/*"
       ],
+      "@/lib/setup": [
+        "../setup"
+      ],
+      "@/lib/setup/*": [
+        "../setup/*"
+      ],
       "@/lib/sortableList": [
         "../sortableList"
       ],

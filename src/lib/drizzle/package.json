@@ -2,5 +2,5 @@
   "exports": {
     ".": "./index.ts"
   },
-  "libs": ["appEnv", "cacheTags", "defineConfig", "errors"]
+  "libs": ["appEnv", "cacheTags", "defineConfig", "errors", "setup"]
 }
