@@ -1,6 +1,6 @@
 # Neon(PostgreSQL のデータベース)
 
-準備の札 `neon`(`src/lib/drizzle/plugs/setupCards/neon.ts`、常に出る)の手順。アプリの業務データを置く PostgreSQL を Neon に用意し、接続文字列を env に写す。
+セットアップ定義 `neon`(`src/lib/drizzle/plugs/setupServices/neon.ts`、常に出る)の手順。アプリの業務データを置く PostgreSQL を Neon に用意し、接続文字列を env に写す。
 
 ## 仕組み
 

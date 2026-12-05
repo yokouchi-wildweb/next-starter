@@ -4,18 +4,18 @@
 
 外部サービス(DB・認証・メール・ファイルの置き場・外部ログインなど)を使えるようにする手順の置き場。人が管理画面で行う設定と、env に持ち帰る値を書く。
 
-- `services/` = 準備の札 1 枚に 1 ページ。ページ名 = 札の名前(`<持ち主>/plugs/setupCards/<名前>.ts` のファイル名)= 札の `guide`(`docs/setup/services/<名前>.md`)
-- 上の段 = サービスをまたぐ文書(1 枚の札に収まらない設定、立ち上げの通し手順)
-- 札(`src/lib/setup` の増設点 `setupCards`)はページを指すだけで、画面の手順はページが持つ
+- `services/` = セットアップ定義 1 つに 1 ページ。ページ名 = 定義の名前(`<持ち主>/plugs/setupServices/<名前>.ts` のファイル名)= 定義の `guide`(`docs/setup/services/<名前>.md`)
+- 上の段 = サービスをまたぐ文書(1 つの定義に収まらない設定、立ち上げの通し手順)
+- セットアップ定義(`src/lib/setup` の増設点 `setupServices`)はページを指すだけで、画面の手順はページが持つ
 
 ## Usage
 
 ### サービスのページ(services/)
 
 見出しは 6 つで、この順に固定(書くことが無い見出しは「なし」):
-`## 仕組み` / `## 持ち帰る値`(札の env の名前と how・secret をそのまま)/ `## 手順` / `## 人にしかできない場面` / `## 確かめ方` / `## 落とし穴`
+`## 仕組み` / `## 持ち帰る値`(定義の env の名前と how・secret をそのまま)/ `## 手順` / `## 人にしかできない場面` / `## 確かめ方` / `## 落とし穴`
 
-常に出る札:
+常に出るセットアップ定義:
 
 - [neon](services/neon.md) — Neon(PostgreSQL のデータベース)
 - [jwt](services/jwt.md) — JWT の署名の秘密(ログインの session)
@@ -26,7 +26,7 @@
 - [gcpServiceAccount](services/gcpServiceAccount.md) — GCP のサービスアカウントの鍵
 - [gcs](services/gcs.md) — Google Cloud Storage(ファイルの置き場)
 
-選んだ実装で出る札(firebase・resend・sendgrid)と、使うと決めた時の札(google・line・x、外部ログイン):
+選んだ実装で出る定義(firebase・resend・sendgrid)と、使うと決めた時の定義(google・line・x、外部ログイン):
 
 - [firebase](services/firebase.md) — Firebase(認証のクライアント)
 - [resend](services/resend.md) — Resend(メールの送信)
@@ -43,10 +43,10 @@
 
 ## Extension
 
-- fork が足した札のページは同じ `services/<札の名前>.md` に置き、この README の一覧に 1 行足す
-- 札の `guide` はこの置き場と名前に合わないと `pnpm check extensions` が止める(`scripts/structure/extensions/setupCards.mjs`)
+- fork が足したセットアップ定義のページは同じ `services/<定義の名前>.md` に置き、この README の一覧に 1 行足す
+- 定義の `guide` はこの置き場と名前に合わないと `pnpm check extensions` が止める(`scripts/structure/extensions/setupServices.mjs`)
 
 ## Related
 
-- `src/lib/setup/README.md` — 準備の札の型と増設点
+- `src/lib/setup/README.md` — セットアップ定義の型と増設点
 - `scripts/operations/setup/` — `pnpm ops setup env`(env ファイルを作り、手元で作る秘密を埋める)

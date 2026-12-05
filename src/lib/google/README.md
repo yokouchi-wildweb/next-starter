@@ -23,7 +23,7 @@
 
 ## Extension
 
-- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/google.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+- 外部サービスのセットアップ定義(lib setup の増設点 `setupServices`): `plugs/setupServices/google.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
 
 ## Verification
 

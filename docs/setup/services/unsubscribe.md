@@ -1,6 +1,6 @@
 # 配信停止のリンクの署名の秘密
 
-準備の札 `unsubscribe`(`src/domains/core/messaging/plugs/setupCards/unsubscribe.ts`、常に出る)の手順。メールの配信停止のリンクに署名する秘密を env に置く。
+セットアップ定義 `unsubscribe`(`src/domains/core/messaging/plugs/setupServices/unsubscribe.ts`、常に出る)の手順。メールの配信停止のリンクに署名する秘密を env に置く。
 
 ## 仕組み
 

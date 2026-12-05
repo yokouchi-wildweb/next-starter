@@ -255,9 +255,9 @@ export const cronOverride: CronTaskOverride = {
 - 個人情報を含むデータの期限の削除は増設点 expiryRules の項目(`pii: true`)で、タスクの上書きでは外せない。項目の上書き `enabled: false` も生成と検査が止める(札 pii_prune_kept)
 - `pnpm task --list` に上書きの状態（`(task.override.ts)` / `[off: task.override.ts]`）と、機能が閉じたタスクの `[closed: <規則>]` が出る
 
-### 準備の札
+### セットアップ定義
 
-- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/cron.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+- 外部サービスのセットアップ定義(lib setup の増設点 `setupServices`): `plugs/setupServices/cron.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
 
 ## Internals
 

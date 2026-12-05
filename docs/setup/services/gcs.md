@@ -1,6 +1,6 @@
 # Google Cloud Storage（ファイルの置き場）
 
-札: `src/lib/storage/plugs/setupCards/gcs.ts`。ストレージは常に開いているので、どのリポにも出る。先に済ませる札: [gcpServiceAccount](gcpServiceAccount.md)。
+セットアップ定義: `src/lib/storage/plugs/setupServices/gcs.ts`。ストレージは常に開いているので、どのリポにも出る。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
 
 ## 仕組み
 

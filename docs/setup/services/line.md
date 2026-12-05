@@ -21,9 +21,9 @@ LINE の準備は箱が多く、名前が似ている。上から順に入れ子
 ### アプリの側
 
 - lib authBackend の増設点 `connectionProviders` の項目 `line`(`src/lib/line`)。用途 `login`(サインイン・サインアップ、範囲 `openid profile email`)と `notify`(ログイン中の利用者に LINE の通知をつなぐ、友だち追加の `bot_prompt` つき)
-- スイッチは無い: `LINE_LOGIN_CHANNEL_ID`・`LINE_LOGIN_CHANNEL_SECRET`・`LINE_PROVIDER_ID` の 3 つがそろった時だけ項目が出る。どれかが空ならボタンが出ず、開始・戻りの住所は 404。使うかは任意(札の出る条件は空)
+- スイッチは無い: `LINE_LOGIN_CHANNEL_ID`・`LINE_LOGIN_CHANNEL_SECRET`・`LINE_PROVIDER_ID` の 3 つがそろった時だけ項目が出る。どれかが空ならボタンが出ず、開始・戻りの住所は 404。使うかは任意(セットアップ定義の出る条件は空)
 - 身元の発行元は `https://access.line.me#provider=<LINE_PROVIDER_ID>`: プロバイダーごとに `sub` が違うので、プロバイダーの ID を身元の字面に入れる。**後からプロバイダーを替えると、前のプロバイダーでつないだ人とは結ばれない**
-- コールバックの URL = `APP_BASE_URL` + `/api/auth/connections/line/callback`(用途 login・notify とも同じ)。開始と交換の両方で同じ式で作るので、`APP_BASE_URL` を先に決める(札の after: appBaseUrl)
+- コールバックの URL = `APP_BASE_URL` + `/api/auth/connections/line/callback`(用途 login・notify とも同じ)。開始と交換の両方で同じ式で作るので、`APP_BASE_URL` を先に決める(セットアップ定義の after: appBaseUrl)
 - ID トークンはチャネルシークレットで HS256 として検証する(ウェブの認可コードのフローの ID トークンは HS256。ES256 + JWKS は SDK・LIFF・ネイティブ用)。上流で直し済み(0f159d073 で HS256 に)
 - LINE Login は無料
 

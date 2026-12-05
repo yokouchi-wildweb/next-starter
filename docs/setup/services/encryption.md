@@ -1,6 +1,6 @@
 # 暗号化の鍵(連携の鍵などを DB に暗号化して保存)
 
-準備の札 `encryption`(`src/lib/crypto/plugs/setupCards/encryption.ts`、常に出る)の手順。DB に暗号にして書く値の鍵を env に置く。
+セットアップ定義 `encryption`(`src/lib/crypto/plugs/setupServices/encryption.ts`、常に出る)の手順。DB に暗号にして書く値の鍵を env に置く。
 
 ## 仕組み
 

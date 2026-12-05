@@ -1,6 +1,6 @@
 # 定期処理の呼び出しの秘密(CRON_SECRET)
 
-準備の札 `cron`(`src/lib/cron/plugs/setupCards/cron.ts`、常に出る)の手順。定期処理の API(`/api/cron/<名前>`)を呼べる者を絞る秘密を env に置く。
+セットアップ定義 `cron`(`src/lib/cron/plugs/setupServices/cron.ts`、常に出る)の手順。定期処理の API(`/api/cron/<名前>`)を呼べる者を絞る秘密を env に置く。
 
 ## 仕組み
 

@@ -1,6 +1,6 @@
 # GCP のサービスアカウントの鍵
 
-札: `src/lib/firebase/plugs/setupCards/gcpServiceAccount.ts`。ファイルの置き場（ストレージ）が常に開いているので、どのリポにも出る。この札を先に済ませてから [firebase](firebase.md)・[gcs](gcs.md) へ進む。
+セットアップ定義: `src/lib/firebase/plugs/setupServices/gcpServiceAccount.ts`。ファイルの置き場（ストレージ）が常に開いているので、どのリポにも出る。この定義を先に済ませてから [firebase](firebase.md)・[gcs](gcs.md) へ進む。
 
 ## 仕組み
 
