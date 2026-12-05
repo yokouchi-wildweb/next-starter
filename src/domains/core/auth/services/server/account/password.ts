@@ -8,10 +8,12 @@
 // - changeOwnPassword: 今のパスワードを確かめる(自前 = currentPassword をハッシュで / 提供元 = 画面が今のパスワードでログインし直したトークン currentIdToken を
 //   verifyCredential で、アカウントが持つ物と同じ・認証が 5 分以内)→ setAccountPassword(決まり・ロックの数を戻す・全セッションを失効)→
 //   今の端末へセッションを出し直す(bindVerifiedIdentity → establishSession)→ auth.passwordChanged(送りっぱなし)
+// - どちらも先にスイッチ userEmailPassword(../emailPassword.ts): 切で一般の利用者なら 403 email_password_closed。管理者はいつも通る
 
 import { DomainError } from "@/lib/errors";
 import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHash";
 
+import { EmailPasswordClosedError } from "../emailPassword";
 import type { PasswordHolder } from "../reset/holder";
 
 /** 提供元のトークンの認証が新しいとみなす秒(画面がログインし直した直後だけ通す) */
@@ -30,6 +32,8 @@ export type ChangeOwnPasswordInput = {
 
 export type OwnPasswordDeps<Cookies> = {
   holderOfUser: (userId: string) => Promise<PasswordHolder | null>;
+  /** この利用者がメール + パスワードを使えるか(管理者はいつも、一般の利用者はスイッチ userEmailPassword が入の時) */
+  passwordOpenFor: (userId: string) => Promise<boolean>;
   emailOf: (userId: string) => Promise<string | null | undefined>;
   /** 資格の操作 1 つでパスワードを足す(保存先は選んだ実装) */
   attachPassword: (input: { userId: string; email: string; password: string }) => Promise<void>;
@@ -60,6 +64,7 @@ export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
 
   /** 外部ログインだけの人がパスワードを足す */
   async function setOwnPassword(input: { userId: string; password: string }): Promise<void> {
+    if (!(await deps.passwordOpenFor(input.userId))) throw new EmailPasswordClosedError();
     const password = checkRule(input.password);
     if (await deps.holderOfUser(input.userId)) {
       throw new DomainError("パスワードは設定済みです。変更はパスワードの変更から行ってください", { status: 409, code: "password_exists" });
@@ -75,6 +80,7 @@ export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
 
   /** 今のパスワードを確かめて変える(今の端末はログインのまま) */
   async function changeOwnPassword(input: ChangeOwnPasswordInput & { cookies: Cookies; ip?: string }): Promise<void> {
+    if (!(await deps.passwordOpenFor(input.userId))) throw new EmailPasswordClosedError();
     const newPassword = checkRule(input.newPassword);
     const holder = await deps.holderOfUser(input.userId);
     if (!holder) throw new DomainError("パスワードが設定されていません", { status: 400, code: "no_password" });

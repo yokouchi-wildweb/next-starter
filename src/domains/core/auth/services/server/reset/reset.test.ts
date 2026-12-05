@@ -1,5 +1,5 @@
 // src/domains/core/auth/services/server/reset/reset.test.ts
-// パスワードを持つ人とパスワードの再設定(偽物の依存、DB・メール・提供元は不要)
+// パスワードを持つ人とパスワードの再設定(偽物の依存、DB・メール・提供元は不要)。スイッチ userEmailPassword が切の一般の利用者は持たない人と同じ答え
 // 実行: pnpm test src/domains/core/auth/services/server/reset/reset.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -34,9 +34,12 @@ function setup() {
   const issued: unknown[] = [];
   let linkUser: string | null = "u-local";
   let destination: string | null = "/mypage";
+  // メール + パスワードを使えない利用者(スイッチが切の一般の利用者。管理者は入れない)
+  const closed = new Set<string>();
   const reset = createPasswordReset({
     passwordHolderOf: holders.passwordHolderOf,
     holderOfUser: holders.holderOfUser,
+    passwordOpenFor: async (userId) => !closed.has(userId),
     issueLink: async (input) => {
       issued.push(input);
       return { expiresAt: new Date() };
@@ -68,6 +71,7 @@ function setup() {
     calls,
     issued,
     providerReads,
+    closed,
     setLink: (userId: string | null, dest: string | null) => {
       linkUser = userId;
       destination = dest;
@@ -127,6 +131,21 @@ test("再設定: 短いパスワードはリンクを使わずに 400、無効�
   setLink("u-line", "/x");
   await assert.rejects(reset.completePasswordReset({ body: { token: "ok", password: "newpassword" }, cookies }), (e: unknown) => e instanceof AccountNotFoundError);
   assert.equal(calls.some((c) => c.startsWith("set:")), false);
+});
+
+test("スイッチが切の一般の利用者: 忘れたは送らずに持たない人と同じ 404、再設定も 404 で設定しない。使える人(管理者)は通る", async () => {
+  const { reset, issued, calls, closed, setLink } = setup();
+  closed.add("u-fb");
+  closed.add("u-local");
+  await assert.rejects(reset.requestPasswordReset({ email: "fb@example.com" }), (e: unknown) => e instanceof AccountNotFoundError && e.code === "account_not_found");
+  assert.deepEqual(issued, []);
+  assert.deepEqual(calls, ["fail:user_not_found"]);
+  await assert.rejects(reset.completePasswordReset({ body: { token: "ok", password: "newpassword" }, cookies }), (e: unknown) => e instanceof AccountNotFoundError);
+  assert.equal(calls.some((c) => c.startsWith("set:")), false);
+  closed.delete("u-local");
+  setLink("u-local", null);
+  await reset.completePasswordReset({ body: { token: "ok", password: "newpassword" }, cookies });
+  assert.ok(calls.includes("set:u-local:newpassword"));
 });
 
 test("ログインを断られた理由: 持つ人は wrong_password、持たない人は account_not_found", async () => {

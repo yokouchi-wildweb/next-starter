@@ -135,6 +135,14 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 本登録フォームの宣伝の同意は受け口 `signupConsents` の messaging の項目 `marketingConsent`(Extension)。門 `messagingPromotionEmail` が開いている間だけ(項目の `isActive()`)上流のフォームがチェックを 1 つ出し(文 = 項目の `label`、既定は外れ・規約とは別)、`consents.marketingConsent` を送る。記録は messaging の宣伝のメールの同意(履歴のラベル = 設定の文、D110 D234)
 - 退会者の戻りは前の同意を引き継がず新しく聞く(D63 (3))
 
+### メール + パスワードの入切(D141 D142)
+
+- 判断は `services/server/emailPassword.ts` の 1 か所: `emailPasswordOpenFor(role)` = 区分 admin か、スイッチ `authConfig.userEmailPassword` が入 / `ownPasswordOpenFor(role)` = 区分 admin か、口 auth が local でスイッチが入 / `emailSignupOpen()` = スイッチだけ(新規登録は一般の利用者を作る)
+- パスワードの置き場は選んだ口 auth の実装(`authBackendStatus.selected`): local = 全ての区分が自前の資格(`POST /api/auth/local/login`)、firebase = 管理者だけ自前、一般の利用者は Firebase のパスワード(`POST /api/auth/firebase/login` の手段 pwd)
+- 切の時に断る所: 自前のログイン(今までの 403、監査の理由 `not_admin_role`)・Firebase のログインの手段 pwd(状態の判断の後、何も書かずに 403 `email_password_closed`)・`POST /api/auth/links/signup` と券の見せ方・送信のメールの券(403 `email_password_closed`、設定の断りなので登録の失敗の監査に数えない)・忘れた / 再設定(持たない人と同じ 404 `account_not_found`、送らない。区分を明かさない)・本人のパスワードの設定 / 変更(403 `email_password_closed`)
+- 変えない所: `POST /api/auth/password/account-status`・管理者が利用者のパスワードを決める `setAccountPassword`
+- 利用者の引きは user の末端の finder `findUserById`(集約 userService を読むと reset から auth ↔ user の値の輪になる)
+
 ### ページの認可(proxy → 範囲の guard.ts → loader の access)
 
 ```

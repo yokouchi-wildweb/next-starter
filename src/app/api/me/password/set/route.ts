@@ -1,7 +1,7 @@
 // src/app/api/me/password/set/route.ts
 //
 // 外部ログインだけの人がパスワードを足す(auth.account の setOwnPassword、D89 D101 D111 (d))。本人確認のやり直しは無い(D112)。
-// 本文 { password }。応答 200 { ok: true } / 400 入力・email_required(先にメールを登録)/ 409 password_exists・account_taken。
+// 本文 { password }。応答 200 { ok: true } / 400 入力・email_required(先にメールを登録)/ 403 email_password_closed(スイッチ authConfig.userEmailPassword が切の一般の利用者、管理者は通る)/ 409 password_exists・account_taken。
 // 足したら auth.loginAdded(メールのある人へ)。セッションは触らない
 
 import { NextResponse } from "next/server";

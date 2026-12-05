@@ -5,6 +5,7 @@
 // (戻す / 断るは身元を確かめた後の判断)。応答:
 // - 200 { status: "sent" } | { status: "registered", means: "password" | "providers" | "none", providers: [{ name, label }] }(none = 手段を持たない利用者、登録済みだけを出す)
 // - 403 { message, code: "email_unavailable", details: { contactPath } }(管理者が削除した(論理削除の)利用者のメール、D122。メールを送らない。断りの形は退会者の断り D63 と同じ)
+// - 403 { message, code: "email_password_closed" }(スイッチ authConfig.userEmailPassword が切: メールでの新規登録を受けない。送らない、D141)
 // - 宛先ごとの回数は 429 { message, code: "link_email_limited" }(送り直しの間は無い、D139)
 // IP ごとの回数はルートの rateLimit signupEmail。使い捨てのメール・Hide My Email(block)は送らずに sent を返し、記録だけ残す(今までと同じ)
 
@@ -13,6 +14,7 @@ import { z } from "zod";
 
 import { authConfig } from "@/domains/auth/config";
 import { findAccountsByEmail } from "@/domains/core/auth/services/server/duplicates";
+import { EmailPasswordClosedError, emailSignupOpen } from "@/domains/core/auth/services/server/emailPassword";
 import { EmailUnavailableError } from "@/domains/core/auth/services/server/signup";
 import { recordSignupFailure, signupRejectionRecorder } from "@/domains/core/auth/services/server/signupAudit";
 import { issueLink, SIGNUP_ENTRIES } from "@/domains/core/auth/services/server/verificationLinks";
@@ -42,6 +44,11 @@ export const POST = createApiRoute(
     onRejected: signupRejectionRecorder("email_link"),
   },
   async (req) => {
+    // メールでの新規登録を一般の利用者に開いていない(設定の断り。監査の失敗には数えない)
+    if (!emailSignupOpen()) {
+      const refusal = new EmailPasswordClosedError();
+      return NextResponse.json({ message: refusal.message, code: refusal.code }, { status: refusal.status });
+    }
     const parsed = RequestSchema.safeParse(await req.json().catch(() => ({})));
     if (!parsed.success) {
       await recordSignupFailure({ flow: "email_link", reason: "invalid_email", email: null });

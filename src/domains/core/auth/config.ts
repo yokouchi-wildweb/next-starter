@@ -7,7 +7,6 @@
 import override, { type Extra } from "@/config/domains/auth.config";
 import type { LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
 import type { ConnectionErrorCode } from "@/domains/core/auth/services/server/connections/flow/errors";
-import type { RoleCategory } from "@/domains/core/user/constants";
 import { defineConfig, type OverrideOf, type WithExtra } from "@/lib/defineConfig";
 
 /**
@@ -102,10 +101,12 @@ export type AuthConfig = {
     hideMyEmailAction: HideMyEmailAction;
   };
   /**
-   * 自前のパスワード(local の資格、POST /api/auth/local/login)で入れるロールの区分。
-   * 既定は管理者の区分だけ。["admin", "user"] で一般の利用者も入れる(ロック・状態・パスワードの確かめは同じ)
+   * 一般の利用者(ロールの区分が admin でない人)がメール + パスワードを使えるか(既定 true)。使う所: メール + パスワードのログイン・
+   * メールでの新規登録(/signup・/entry)・パスワードを忘れた / 再設定・マイページのパスワードの設定 / 変更。false = どれもサーバーが断る。
+   * 管理者(区分 admin)はいつも使える。local と firebase で同じ意味。パスワードの置き場は選んだ口 auth の実装
+   * (local = 全ての区分が自前、firebase = 管理者だけ自前・一般の利用者は Firebase)。判断: services/server/emailPassword.ts
    */
-  ownPasswordRoleCategories: readonly RoleCategory[];
+  userEmailPassword: boolean;
   /** 退会した人が戻った時の扱い(全入口: メールのリンク・外部ログイン・パスワードのログイン) */
   withdrawn: WithdrawnPolicy;
   /** withdrawn refuse の時に出す文言(message)と問い合わせの道(contactPath、サイト内のパス。null = 出さない) */
@@ -340,7 +341,7 @@ const defaults: AuthConfig = {
     },
     hideMyEmailAction: "challenge",
   },
-  ownPasswordRoleCategories: ["admin"],
+  userEmailPassword: true,
   withdrawn: "rejoin",
   withdrawnRefusal: { message: "退会済みのため利用できません。", contactPath: null },
   // 鍵の揃わない提供元は項目の isConfigured が隠す(ここで閉じなくてよい)

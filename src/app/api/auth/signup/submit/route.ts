@@ -3,7 +3,7 @@
 // 本登録フォームの送信(auth の submitSignup、auth.signupFlow)。利用者を作るのはここだけ。登録の券は Cookie reg_ticket(フォームは誰かもメールも送らない)。
 // 本文 { name, password?(メールで登録する時), agreeToTerms: true, consents?, role?, profileData?, inviteCode? }
 // 200 { userId, destination, requiresReactivation, rejoin, inviteCode }(users の行は返さない、T106)+ セッションの Cookie、券の Cookie・流入と招待の Cookie を消す /
-// 400 ticket_invalid・入力の誤り / 409 already_registered { details: { means, providers } }・名前の重複 / 403 withdrawn_refused・email_unavailable(D122)
+// 400 ticket_invalid・入力の誤り / 409 already_registered { details: { means, providers } }・名前の重複 / 403 withdrawn_refused・email_unavailable(D122)・email_password_closed(メールの券でスイッチ authConfig.userEmailPassword が切)
 // 流入経路は proxy が貯めた Cookie をここで復元して渡す(クライアントの申告値ではない)
 
 import { NextResponse } from "next/server";

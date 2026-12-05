@@ -2,7 +2,8 @@
 //
 // 本登録フォームの送信(POST /api/auth/signup/submit、auth.signupFlow、D41 D77 D100)。利用者を作るのはここだけ(仮の行は作らない)。
 // 順:
-// 1. 登録の券(Cookie)を読む(無い・期限切れ → 400 ticket_invalid)→ フォームの形(SignupSubmitSchema)→ ロール
+// 1. 登録の券(Cookie)を読む(無い・期限切れ → 400 ticket_invalid)→ メールの券はスイッチ userEmailPassword(切 → 403 email_password_closed、
+//    ../emailPassword.ts。設定による断りなので監査の失敗に数えない)→ フォームの形(SignupSubmitSchema)→ ロール
 // 2. 相手をもう一度決める(./target.ts: 本登録済み → 409 already_registered / 退会者は 1 か所の判断 / 戻す・新規)
 // 3. メールで登録する時だけパスワード(D89): 取引の外で提供元のアカウントを用意(資格の操作の ①②)
 // 4. 1 つの節目の取引: 券を消す(同じ券の 2 回目 → 400)→ 利用者を作る・戻す + 身元 + login の許可(+ 意図を閉じる)→
@@ -35,6 +36,7 @@ import { DomainError } from "@/lib/errors";
 
 import { connectionCatalogOf } from "../connections";
 import { findIdentity, LOGIN_USE, setGrantProviderState, touchAuthenticated, writeInfos } from "../connections/store";
+import { EmailPasswordClosedError, emailSignupOpen } from "../emailPassword";
 import { bindVerifiedIdentity, createWithIdentity } from "../identity";
 import { discardSignupAccount, prepareSignupAccount, type PreparedSignupAccount } from "../identity/createWithIdentity";
 import { assertSwitchDone } from "../identity/switchGate";
@@ -83,6 +85,7 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
     await recordSignupFailure({ flow: "register", reason: "not_pre_registered", email: null });
     throw new TicketInvalidError();
   }
+  if (!ticket.identity && !emailSignupOpen()) throw new EmailPasswordClosedError();
   const fail = async (reason: Parameters<typeof recordSignupFailure>[0]["reason"], error: unknown) => {
     await recordSignupFailure({ flow: "register", reason, email: ticket.email });
     return error;

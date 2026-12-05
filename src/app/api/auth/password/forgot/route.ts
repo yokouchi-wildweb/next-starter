@@ -2,7 +2,7 @@
 //
 // 『パスワードを忘れた』: 再設定のリンクを送る(auth.reset の requestPasswordReset、D79)。本文 { email, destination? }。応答:
 // - 200 { status: "sent" }
-// - 404 { message: 『このメールアドレスのアカウントはありません』, code: "account_not_found" }(パスワードを持つアカウントが無い。外部ログインだけの人も同じ)
+// - 404 { message: 『このメールアドレスのアカウントはありません』, code: "account_not_found" }(パスワードを持つアカウントが無い。外部ログインだけの人も、スイッチ authConfig.userEmailPassword が切の一般の利用者も同じ: 送らない)
 // - 宛先ごとの回数は 429 { message, code: "link_email_limited" }(送り直しの間は無い、D139)
 // 回数の制限は新規登録と同じ(IP ごと = ルートの rateLimit signupEmail、宛先ごと = リンクの perEmail)
 

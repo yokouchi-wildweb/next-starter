@@ -8,6 +8,7 @@
 //   GET では使わない D65)→ 今もパスワードを持つ人か → パスワードを設定(setAccountPassword: 自前の資格 / 資格の操作の 3 段 + ロックの数の
 //   リセット + 全セッションの失効 = sessions_invalidated_at)→ 確かめた身元 → 利用者の 1 関数(bindVerifiedIdentity、認証時刻 = 今)→
 //   establishSession(今の端末にセッションを出し直す。退会・停止中の判断もここ)→『パスワードが変更されました』のメール(送りっぱなし)
+// - スイッチ userEmailPassword が切で一般の利用者(../emailPassword.ts)= パスワードを持つ人が居ないのと同じ答え(404 account_not_found、送らない。区分を明かさない)。管理者はいつも通る
 // - accountStatusOf(POST /api/auth/password/account-status): 選んだ実装のパスワードをクライアントで確かめて断られた後、理由を分ける(D82)
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
@@ -33,6 +34,8 @@ export class AccountNotFoundError extends DomainError {
 export type PasswordResetDeps<Bound, Established extends { requiresReactivation: boolean }> = {
   passwordHolderOf: (email: string) => Promise<PasswordHolder | null>;
   holderOfUser: (userId: string) => Promise<PasswordHolder | null>;
+  /** この利用者がメール + パスワードを使えるか(管理者はいつも、一般の利用者はスイッチ userEmailPassword が入の時) */
+  passwordOpenFor: (userId: string) => Promise<boolean>;
   issueLink: (input: IssueLinkInput<"reset">) => Promise<{ expiresAt: Date }>;
   consumeLink: (token: string, kind: "reset") => Promise<ConsumedLink<"reset">>;
   /** 新しいパスワードを設定し、全セッションを失効させる(setAccountPassword) */
@@ -75,7 +78,7 @@ export function createPasswordReset<Bound, Established extends { requiresReactiv
   /** 再設定のリンクを送る(持つ人が居なければ AccountNotFoundError) */
   async function requestPasswordReset(input: { email: string; destination?: string | null }): Promise<{ expiresAt: Date }> {
     const holder = await deps.passwordHolderOf(input.email);
-    if (!holder) {
+    if (!holder || !(await deps.passwordOpenFor(holder.userId))) {
       await deps.recordFailure("user_not_found", input.email);
       throw new AccountNotFoundError();
     }
@@ -97,7 +100,7 @@ export function createPasswordReset<Bound, Established extends { requiresReactiv
     const link = await deps.consumeLink(parsed.data.token, "reset");
     // リンクを送った後にパスワードを外した・退会した人は使えない(無効のリンクと同じ答え)
     const holder = link.userId ? await deps.holderOfUser(link.userId) : null;
-    if (!holder) {
+    if (!holder || !(await deps.passwordOpenFor(holder.userId))) {
       await deps.recordFailure("user_not_found", link.email);
       throw new AccountNotFoundError();
     }

@@ -23,6 +23,7 @@ import type { User } from "@/domains/core/user/entities";
 import { getRoleCategory } from "@/domains/core/user/constants";
 import { authConfig } from "@/domains/auth/config";
 import { customTokenAccountsExist } from "./createFirebaseToken";
+import { ownPasswordOpenFor } from "./emailPassword";
 import { bindVerifiedIdentity } from "./identity";
 import { writePasswordLockState, type PasswordCredentialRow } from "./connections/store";
 import { localCredentialOf } from "./identity/identityReads";
@@ -86,11 +87,10 @@ export type LocalLoginResult = {
   firebaseCustomToken: string | null;
 };
 
-// 自前のパスワードで入れるロールの区分(authConfig.ownPasswordRoleCategories、既定 admin だけ)であることを確認し、ほかの区分のログインを遮断する。
-// 違反時は recordLoginFailure で監査ログを残してから throw する(理由の語は監査の語彙のため not_admin_role のまま)。
+// 自前のパスワードで入れる人か(./emailPassword.ts: 管理者はいつも、一般の利用者は口 auth が local でスイッチ userEmailPassword が入の時)を確かめ、
+// ほかはログインを遮断する。違反時は recordLoginFailure で監査ログを残してから throw する(理由の語は監査の語彙のため not_admin_role のまま)。
 async function assertOwnPasswordRole(user: User, email: string): Promise<void> {
-  const category = getRoleCategory(user.role);
-  if (!category || !authConfig.ownPasswordRoleCategories.includes(category)) {
+  if (!ownPasswordOpenFor(user.role)) {
     await recordLoginFailure({ user, email, reason: "not_admin_role" });
     throw new DomainError("このアカウントではログインできません", { status: 403 });
   }
