@@ -27,7 +27,7 @@ export function EntrySignupSection({ loginEntries }: EntrySignupSectionProps) {
 
         <Stack gap="lg">
           {authConfig.userEmailPassword && <SignupEmailForm entry="entry" />}
-          <LoginEntries entries={loginEntries} intent="signup" />
+          <LoginEntries entries={loginEntries} intent="signup" divider={authConfig.userEmailPassword} />
 
           <Para size="xs" tone="muted" align="center" className="my-0">
             <Link href="/terms" className="text-primary hover:underline">利用規約</Link>

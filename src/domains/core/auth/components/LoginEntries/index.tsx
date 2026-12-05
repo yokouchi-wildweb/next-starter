@@ -22,6 +22,8 @@ export type LoginEntriesProps = {
   entries: readonly LoginEntry[];
   /** 入口の意図(省略 = login。/signup・/entry の登録の画面は signup) */
   intent?: "login" | "signup";
+  /** 上の「または」の区切りを描くか(省略 = 描く。上に何も無い時 = メール + パスワードを止めた画面は false、D141) */
+  divider?: boolean;
 };
 
 type EntryLook = { icon: React.ComponentType<{ className?: string }>; iconColor: string };
@@ -57,18 +59,20 @@ const BUTTON_CLASS = "group w-full justify-center border-muted-foreground/50";
 const withIntent = (href: string, intent: LoginEntriesProps["intent"]) =>
   intent === "signup" ? `${href}${href.includes("?") ? "&" : "?"}intent=signup` : href;
 
-export function LoginEntries({ entries, intent }: LoginEntriesProps) {
+export function LoginEntries({ entries, intent, divider = true }: LoginEntriesProps) {
   if (entries.length === 0) {
     return null;
   }
 
   return (
     <Block>
-      <Flex align="center" gap="md">
-        <Block className="flex-1 border-t border-muted-foreground" />
-        <Span size="sm" tone="muted">または</Span>
-        <Block className="flex-1 border-t border-muted-foreground" />
-      </Flex>
+      {divider && (
+        <Flex align="center" gap="md">
+          <Block className="flex-1 border-t border-muted-foreground" />
+          <Span size="sm" tone="muted">または</Span>
+          <Block className="flex-1 border-t border-muted-foreground" />
+        </Flex>
+      )}
       <Stack gap="sm">
         <InAppBrowserGuide providers={entries} />
         {entries.map((entry) => (
