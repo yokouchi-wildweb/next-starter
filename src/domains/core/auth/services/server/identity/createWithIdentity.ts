@@ -6,7 +6,8 @@
 // - account: メールで登録するパスワード。資格の操作の 3 段(../credentials、D58 (1)): prepareSignupAccount(取引の外: 意図 → 提供元)→
 //   createWithIdentity(呼び手の取引の中: 行の作成と意図を閉じる)→ 失敗したら discardSignupAccount(作ったアカウントを消す)。
 //   選んだ口の実装に提供元のアカウントを作る(同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500、未設定はそのまま)。
-//   戻る利用者(existingUserId)が選んだ実装のアカウントを持つなら、作らずにパスワードを替える
+//   戻る利用者(existingUserId)が選んだ実装のアカウントを持つなら、作らずにパスワードを替える。
+//   自前(local)の実装では ② は何も書かず(id とハッシュだけ)、行と同じ TX で自前の身元・login の許可・パスワードの資格を書く(linkCreatedAccount)
 // どちらの枝も、行と同じ TX で身元の行(auth_identities)と用途 login の許可を書く(./linkLoginIdentity.ts)。
 // 行を書くのは user の書き手 userService.createSignupUser(新規 = 節目 created via signup / 戻り = 同じ users.id を active に)。
 // 退会者を断るかは呼び手が先に決める(../signup/withdrawn.ts)。身元の無い利用者(デモ・シミュレーター・管理画面)はここを通らない
@@ -22,11 +23,11 @@ import { credentialOps, type CredentialIntent } from "../credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import type { IdentityKey } from "./findByIdentity";
 import { providerAccountOf } from "./identityReads";
-import { linkAccountIdentity, linkLoginIdentity } from "./linkLoginIdentity";
+import { linkCreatedAccount, linkLoginIdentity } from "./linkLoginIdentity";
 
 /** 取引の外で用意したメールの登録のアカウント */
 export type PreparedSignupAccount =
-  | { kind: "created"; intentId: string | null; accountId: string }
+  | { kind: "created"; intentId: string | null; accountId: string; localPasswordHash?: string }
   | { kind: "held"; intent: CredentialIntent; account: IdentityKey };
 
 export type CreateWithIdentityInput = {
@@ -64,8 +65,8 @@ export async function prepareSignupAccount(input: { email: string; password: str
     const intent = await credentialOps.setPassword({ userId: input.existingUserId, account: held, password: input.password });
     return { kind: "held", intent, account: held };
   }
-  const { intentId, accountId } = await createProviderAccount({ email: input.email, password: input.password });
-  return { kind: "created", intentId, accountId };
+  const created = await createProviderAccount({ email: input.email, password: input.password });
+  return { kind: "created", ...created };
 }
 
 /** 用意したアカウントを片づける(行の作成が失敗した時。作ったアカウントは消す、替えたパスワードは意図の照らし合わせに任せる) */
@@ -99,7 +100,10 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
       return { ...result, identity: prepared.account };
     }
     const result = await userService.createSignupUser({ ...common, tx });
-    const linked = await linkAccountIdentity({ userId: result.user.id, subject: prepared.accountId }, tx);
+    const linked = await linkCreatedAccount(
+      { userId: result.user.id, accountId: prepared.accountId, localPasswordHash: prepared.localPasswordHash },
+      tx,
+    );
     await credentialOps.settle({ intentId: prepared.intentId }, { userId: result.user.id, tx });
     if (!linked) throw new Error("createWithIdentity: 選んだ口の発行元が無い(アカウントの身元を結べない)");
     return { ...result, identity: { issuer: linked.issuer, subject: linked.subject } };

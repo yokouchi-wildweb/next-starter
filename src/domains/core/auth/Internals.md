@@ -43,6 +43,8 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 ### 資格の操作の照合
 
+- 自前(local)の実装は意図を積まない: 作る時は ② で何も書かず(id とハッシュだけ)、③ の取引が自前の身元・login の許可・パスワードの資格を書く。② と ③ の間で止まっても何も残らないので照合の相手は無い
+
 - ②と③の間で止まった意図(`pending` のまま 15 分)は cron `auth-intent-reconcile`(15 分ごと、締切つきの束 `runBudgetedBatches`)が提供元と DB を見比べて閉じる。DB が正(`services/server/credentials/reconcile.ts`)
 - `create_account`: その id を持つ users の行が在れば `done`、無ければ提供元のアカウントを消して `compensated`(id を足す前に止まった意図は目標のメールで提供元を引く)
 - `set_login_email` / `set_login_phone`: 提供元をその利用者の DB の値にして `done`(行が無ければ `failed`)| `set_password`: DB に見比べる値が無いので `failed`

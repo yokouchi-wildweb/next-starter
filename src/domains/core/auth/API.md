@@ -230,7 +230,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | 口 | 引数 → 戻り値 | 提供元へ |
 |------|------|------|
-| `createAccount` | `({ email, password }, tx?)` → `{ accountId, intentId }` | 選んだ実装のアカウントを作る(同じメールは `AuthAccountExistsError`)。作った id を意図に足す |
+| `createAccount` | `({ email, password }, tx?)` → `{ accountId, intentId, localPasswordHash? }` | 選んだ実装のアカウントを作る(同じメールは `AuthAccountExistsError`)。作った id を意図に足す。自前(local)の実装は意図も書き込みも無く、id(新しい UUID)とハッシュ `localPasswordHash` を返す(③ の `linkCreatedAccount` が自前の身元・login の許可・資格を書く) |
 | `compensateAccount` | `({ issuer, subject, intentId }, tx?)` → `void` | 作ったアカウントを消し、意図を `compensated` で閉じる(消す失敗は記録だけ) |
 | `createdAccountOf` | `({ intentId }, tx?)` → `string \| null` | (提供元を呼ばない)作成の意図が作ったアカウントの id。③ の取引で身元を書く呼び手が読む |
 | `setPassword` | `({ userId, account, password })` → `{ intentId }` | パスワードにする |

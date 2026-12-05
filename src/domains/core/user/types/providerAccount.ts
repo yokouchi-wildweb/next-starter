@@ -16,8 +16,11 @@ export type UserProviderAccountRef = {
  */
 export type UserProviderAccountIntent = { intentId: string | null };
 
-/** 作ったアカウント + 意図 */
-export type UserProviderAccountHandle = UserProviderAccountRef & UserProviderAccountIntent;
+/**
+ * 作ったアカウント + 意図。localPasswordHash = 自前(local)の実装が作ったアカウントのパスワードのハッシュ(② では何も書かないので、
+ * ③ の settle が身元と一緒に資格の行へ書く。提供元の実装では無い)
+ */
+export type UserProviderAccountHandle = UserProviderAccountRef & UserProviderAccountIntent & { localPasswordHash?: string };
 
 /**
  * 受け口の項目。提供元へ資格を書く操作は 3 段: ①② = 項目の create / setPassword / setLoginEmail / setLoginPhone(取引の外で呼ぶ)、
@@ -41,8 +44,11 @@ export type UserProviderAccountItem = {
   setLoginEmail(input: { userId: string; email: string }): Promise<UserProviderAccountIntent>;
   /** ログインの電話を提供元に書く(null = 外す)。提供元がアカウントを持たない行は何もしない。ぶつかりは 409、ほか 500 */
   setLoginPhone(input: { userId: string; phoneNumber: string | null }): Promise<UserProviderAccountIntent>;
-  /** ③ 本体の取引(tx)で意図を閉じ、作ったアカウントの身元と用途 login の許可を書く(intentId null は何もしない) */
-  settle(intent: UserProviderAccountIntent, userId: string, tx: DbTransaction): Promise<void>;
+  /**
+   * ③ 本体の取引(tx)で意図を閉じ、作ったアカウントの身元と用途 login の許可を書く(intentId null は何もしない)。
+   * create の手がかり(UserProviderAccountHandle)を渡せば、自前の実装のアカウント(localPasswordHash)の身元とパスワードの資格も書く
+   */
+  settle(intent: UserProviderAccountIntent | UserProviderAccountHandle, userId: string, tx: DbTransaction): Promise<void>;
   /**
    * 自前の資格の利用者(管理者・自前のパスワードの一般利用者・デモの一般利用者)の身元を、行と同じ取引で書く:
    * 自前の身元(発行元 local、subject = 作り手が決める値)・用途 login の許可・パスワードの資格(passwordHash = ハッシュ)。在れば揃える
