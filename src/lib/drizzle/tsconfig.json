@@ -32,6 +32,12 @@
       "@/lib/plainObject/*": [
         "../plainObject/*"
       ],
+      "@/lib/setup": [
+        "../setup"
+      ],
+      "@/lib/setup/*": [
+        "../setup/*"
+      ],
       "@lib-config/drizzle": [
         "../../config/lib/drizzle.config.ts"
       ]

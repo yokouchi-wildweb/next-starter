@@ -5,5 +5,5 @@
     "./points": "./points.ts",
     "./server": "./server.ts"
   },
-  "libs": ["appEnv", "audit", "cacheTags", "districtMap", "drizzle"]
+  "libs": ["appEnv", "audit", "cacheTags", "districtMap", "drizzle", "setup"]
 }

@@ -38,6 +38,12 @@
       "@/lib/plainObject/*": [
         "../plainObject/*"
       ],
+      "@/lib/setup": [
+        "../setup"
+      ],
+      "@/lib/setup/*": [
+        "../setup/*"
+      ],
       "@/lib/templateVariables": [
         "../templateVariables"
       ],

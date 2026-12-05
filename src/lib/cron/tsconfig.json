@@ -24,6 +24,8 @@
       "@/lib/libPackage/*": ["../libPackage/*"],
       "@/lib/plainObject": ["../plainObject"],
       "@/lib/plainObject/*": ["../plainObject/*"],
+      "@/lib/setup": ["../setup"],
+      "@/lib/setup/*": ["../setup/*"],
       "@/lib/stringCase": ["../stringCase"],
       "@/lib/stringCase/*": ["../stringCase/*"]
     }

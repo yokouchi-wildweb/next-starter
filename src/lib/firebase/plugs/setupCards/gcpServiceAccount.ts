@@ -1,0 +1,15 @@
+// src/lib/firebase/plugs/setupCards/gcpServiceAccount.ts
+// 増設点 setupCards(lib setup)の札 gcpServiceAccount: GCP のサービスアカウントの鍵。鍵を読むのは lib/firebase だけ(src/config/lib/firebase.config.ts)。ストレージが常に開いているので常に出る。手順: docs/setup/services/gcpServiceAccount.md
+
+import type { SetupCard } from "@/lib/setup/points";
+
+export const card: SetupCard = {
+  title: "GCP のサービスアカウントの鍵",
+  need: { always: true },
+  env: {
+    MY_SERVICE_ACCOUNT_KEY: { how: "console", secret: true },
+  },
+  console: "https://console.cloud.google.com/iam-admin/serviceaccounts",
+  humanOnly: ["login", "payment"],
+  guide: "docs/setup/services/gcpServiceAccount.md",
+};

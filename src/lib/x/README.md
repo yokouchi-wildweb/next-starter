@@ -430,6 +430,10 @@ X の route はこのライブラリに無い。どれも auth の汎用の rout
 | GET | `/api/auth/connections/x/callback` | X からの戻り（直接呼び出さない） |
 | DELETE | `/api/me/connections/x/api` | 本人の用途 api を外す(鍵は送り箱で取り消し) |
 
+## Extension
+
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/x.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+
 ## Internals
 
 ### セキュリティ

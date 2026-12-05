@@ -3,5 +3,5 @@
     ".": "./index.ts",
     "./points": "./points.ts"
   },
-  "libs": ["backends", "defineConfig", "errors", "messaging"]
+  "libs": ["backends", "defineConfig", "errors", "messaging", "setup"]
 }

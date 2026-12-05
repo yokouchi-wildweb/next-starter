@@ -6,6 +6,8 @@
       "@/lib/defineConfig/*": ["../defineConfig/*"],
       "@/lib/plainObject": ["../plainObject"],
       "@/lib/plainObject/*": ["../plainObject/*"],
+      "@/lib/setup": ["../setup"],
+      "@/lib/setup/*": ["../setup/*"],
       "@lib-config/jwt": ["../../config/lib/jwt.config.ts"]
     }
   },

@@ -90,6 +90,7 @@ if (result) {
 ## Extension
 
 - 上書き `src/config/lib/jwt.config.ts`(`@lib-config/jwt`): `cookieName`(既定 `"__session"`)・`defaultMaxAgeSeconds`(既定 7 日)。キーと既定は `config.ts`
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/jwt.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
 
 ## Related
 

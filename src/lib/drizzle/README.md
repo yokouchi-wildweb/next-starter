@@ -50,6 +50,8 @@ import type { DrizzleOverride } from "@/lib/drizzle";
 export default { max: 50, idleTimeout: 20, connectTimeout: 10 } satisfies DrizzleOverride;
 ```
 
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/neon.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+
 ## Internals
 
 - 組み立て型の書き込みの印: db は drizzle の公式の cache の口に `onMutate` だけの cache を持つ(strategy explicit・get は無し・put は何もしない = 読みはキャッシュしない、`$withCache` は使わない)。insert・update・delete が書いた表の名前を lib/cacheTags の `markTablesWritten` に渡し、表 → 登録で登録と登録の全部の行を積む。createCrudService の書き込みの間はその登録の分を止める(crud は行の id で積む)

@@ -214,6 +214,10 @@ ref・表示の関数・配信規則・StoragePort・保存先と env・旧 URL�
 - `defaultMaxBytesByPreset`（maxSizeBytes の無いメディア項目の既定）/ 掃除 cron の予算
 - アップロード権の発行のレート制限は `src/domains/core/rateLimit/config.ts` の `storageIssue`
 
+### 準備の札
+
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/gcs.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+
 ## Internals
 
 描き直し・非公開の動画・音声の復帰・未設定のとき・Firebase Storage のルールは [Internals.md](./Internals.md)。

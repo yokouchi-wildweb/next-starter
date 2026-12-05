@@ -4,6 +4,7 @@
   },
   "libs": [
     "authBackend",
-    "defineConfig"
+    "defineConfig",
+    "setup"
   ]
 }

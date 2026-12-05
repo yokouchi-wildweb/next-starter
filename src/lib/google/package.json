@@ -5,6 +5,7 @@
   "libs": [
     "authBackend",
     "defineConfig",
-    "oidcVerify"
+    "oidcVerify",
+    "setup"
   ]
 }

@@ -59,6 +59,12 @@
       "@/lib/plainObject/*": [
         "../plainObject/*"
       ],
+      "@/lib/setup": [
+        "../setup"
+      ],
+      "@/lib/setup/*": [
+        "../setup/*"
+      ],
       "@/lib/storage": [
         "../storage"
       ],
