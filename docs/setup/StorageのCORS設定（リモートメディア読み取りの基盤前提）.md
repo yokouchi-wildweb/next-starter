@@ -52,7 +52,7 @@ canvas に取り込んで画像として書き出したりすると、バケッ�
 - `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`: 対象バケット名（`xxxx.appspot.com` / `xxxx.firebasestorage.app` 形式）
 - `MY_SERVICE_ACCOUNT_KEY`: Firebase Admin 用サービスアカウント JSON（`storage.buckets.update` 権限が必要）
 
-> サービスアカウント鍵の取得手順は [Neon Firebase など各種バックエンドサービスの設定方法](Neon_Firebaseなど各種バックエンドサービスの設定方法.md) の「サーバー側 SDK 用サービスアカウントの取得」を参照。
+> サービスアカウント鍵の取得手順は [GCP のサービスアカウントの鍵](services/gcpServiceAccount.md) を参照。
 
 ```bash
 # origin "*"（検証用）。まず疎通確認したいときはこれ

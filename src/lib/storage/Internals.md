@@ -62,5 +62,5 @@
 ### Firebase Storage のルール（全拒否）
 
 - リポ直下の `storage.rules` と `firebase.json` を upstream が同梱する。業務のポリシーは一切持たない（判定はアプリのサーバーだけ）
-- 配備: `firebase deploy --only storage --project <project-id>`。既存のプロジェクトでは、アプリの配備 → 新しい経路の確認 → ルールの配備 → 旧 URL の確認、の順（docs/setup/Neon_Firebaseなど各種バックエンドサービスの設定方法.md §6.1）
+- 配備: `firebase deploy --only storage --project <project-id>`。既存のプロジェクトでは、アプリの配備 → 新しい経路の確認 → ルールの配備 → 旧 URL の確認、の順（docs/setup/services/firebase.md「手順」の 5. 旧バケットの全拒否ルール）
 - 旧 URL（ダウンロードトークン付き URL・公開 URL）はルールを通らないので、配備後も読める

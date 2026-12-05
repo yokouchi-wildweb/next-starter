@@ -69,5 +69,5 @@ console.log(`env の規則: .env.development と .env.production を必ず置き
   - STORAGE_PUBLIC_BUCKET / STORAGE_PRIVATE_BUCKET
                                  ファイル保存のバケット → pnpm ops storage setup (scripts/operations/storage/README.md)
   - .env.production の APP_BASE_URL と秘密の値(ホスティング側に置くのを推奨)
-手順: docs/setup/Neon_Firebaseなど各種バックエンドサービスの設定方法.md
+手順: docs/setup/services/ (札ごとのページ: firebase.md / gcpServiceAccount.md / gcs.md / neon.md ほか)
 `);

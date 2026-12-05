@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Firestore のルールの雛形（全拒否）。upstream が同梱する見本で、配備はしない。
-// 使い方（fork ごと。手順の全体は docs/setup/Neon_Firebaseなど各種バックエンドサービスの設定方法.md §6.2）:
+// 使い方（fork ごと。手順の全体は docs/setup/services/firebase.md「手順」の 4. Firestore）:
 //   1. このファイルを firestore.rules にコピーする（firestore.rules は fork が持ち、fork のリポでコミットする。upstream は同梱しない）
 //   2. 使う機能のルール例を、下の documents の中へ足す（chatRoom = src/domains/core/chatRoom/firestore.rules.example）
 //   3. firebase.json に "firestore": { "rules": "firestore.rules" } を足す（fork が書いてよい場所。src/lib/forkOwnership/intake.txt）

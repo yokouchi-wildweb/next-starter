@@ -1,0 +1,60 @@
+# Google Cloud Storage（ファイルの置き場）
+
+札: `src/lib/storage/plugs/setupCards/gcs.ts`。ストレージは常に開いているので、どのリポにも出る。先に済ませる札: [gcpServiceAccount](gcpServiceAccount.md)。
+
+## 仕組み
+
+- アップロードされたファイルは GCS のバケットに置く。ブラウザはアプリのサーバーが出す署名付き URL で GCS へ直に送り、保存・読み取り・削除の判定はアプリのサーバーだけが行う（[src/lib/storage/README.md](../../../src/lib/storage/README.md)）
+- 箱の関係
+  - バケット: GCS の入れ物。名前は GCS 全体で一意。プロジェクト（[gcpServiceAccount](gcpServiceAccount.md)）の中に作る
+  - 公開バケット（pub）: 誰でも URL で取得できる（オブジェクトの get だけ、一覧は不可）。公開のファイル（画像など）を置く
+  - 非公開バケット（priv）: 公開アクセス防止を強制。署名付き URL でだけ読める
+- 2 つは Firebase に登録しない（Firebase のクライアント SDK からの経路を作らない）。Firebase の既定バケット（旧バケット、`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`）とは別物で、旧バケットは過去の URL の読み取りにだけ使う（[firebase](firebase.md)）
+- 値の読み手: lib `src/lib/storage` の上書き（`stores.pub` / `stores.priv` の `bucket`）。GCS へは Firebase Admin SDK を通り、鍵 `MY_SERVICE_ACCOUNT_KEY` で名乗る
+- 未設定でも起動はする。アップロードなどファイルの経路を使った時点で `StorageNotConfiguredError` になる（旧バケットへの読み替えはしない）
+
+## 持ち帰る値
+
+| 名前 | 手に入れ方 | 秘密 |
+|---|---|---|
+| `STORAGE_PUBLIC_BUCKET` | console | いいえ |
+| `STORAGE_PRIVATE_BUCKET` | console | いいえ |
+
+- 値はバケットの名前（`gs://` は付けない）。手順 2 で自分で決めた名前
+- 置き場: `.env.development`・`.env.production` と、Vercel の環境変数
+
+## 手順
+
+1. 課金: プロジェクトに請求先アカウントが紐付いていること（[gcpServiceAccount](gcpServiceAccount.md) 手順 1）。課金を有効にしないと自前のバケットは作れない（無料枠を使う時も課金アカウントは必須）
+2. 名前を決める: GCS 全体で一意。プロジェクト ID を含めると衝突しにくい（例 `<project-id>-pub` / `<project-id>-priv`）。旧バケットと同じ名前は使えない
+3. `pnpm ops storage setup` で 2 つを用意する（UBLA・公開側の allUsers の読み取り・非公開側の公開アクセス防止・CORS まで冪等に設定する）
+
+   ```bash
+   # 予定だけを表示（何も変えない）
+   pnpm ops storage setup -- --pub <公開バケット> --priv <非公開バケット> --origin https://app.example.com --dry-run
+   # 実行（--origin はブラウザから直にアップロードする Origin をすべて。本番・プレビュー・ローカル）
+   pnpm ops storage setup -- --pub <公開バケット> --priv <非公開バケット> --origin https://app.example.com --origin http://localhost:3000 [--location asia-northeast1]
+   ```
+
+   前提（サービスアカウントに Storage 管理者）・location の選び方・止まった時の読み方は [scripts/operations/storage/README.md](../../../scripts/operations/storage/README.md)
+4. env を置く: 持ち帰る 2 つに加えて、次も置く
+   - `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL`: 公開ファイルの配信元（例 `https://storage.googleapis.com/<公開バケット>`、接頭辞を使うならそれも含める）。ビルド時に埋め込まれ、`next.config` の画像の許可リストでも読むので、変えたら再ビルド / 開発サーバーの再起動
+   - 任意: `STORAGE_PUBLIC_PREFIX` / `STORAGE_PRIVATE_PREFIX`（バケットの中の置き場の接頭辞）
+5. CORS: 新しい 2 バケットは手順 3 が設定する（追加の作業なし）。旧バケットの CORS が要るかの判定は [Storage の CORS 設定](../StorageのCORS設定（リモートメディア読み取りの基盤前提）.md)
+6. 旧バケットの全拒否ルールの配備は Firebase のプロジェクトの作業: [firebase](firebase.md) 手順 5
+
+## 人にしかできない場面
+
+- payment: 請求先アカウントの作成とカードの登録（バケットの作成に必須）
+
+## 確かめ方
+
+- 同じ `pnpm ops storage setup` をもう一度実行し、全項目が「変更なし」になる
+- アプリで画像を 1 つアップロードし、表示・削除できる
+
+## 落とし穴
+
+- 組織に属するプロジェクトで、組織のポリシー（`storage.publicAccessPrevention`・`iam.allowedPolicyMemberDomains`）が強制されていると、公開バケットに allUsers を付けられず止まる。公開を保留して組織の管理者に例外を相談する。個別の ACL や `makePublic` で回避しない
+- 既存のバケットの設定が食い違うと、スクリプトは上書きせず差分を表示して止まる。差分を手で直す
+- `--origin` に `*` は使えない。末尾の `/` も付けない
+- `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL` を変えても再ビルドしないと、公開画像が古い配信元のまま / 許可リストで弾かれる

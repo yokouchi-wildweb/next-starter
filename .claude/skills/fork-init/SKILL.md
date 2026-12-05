@@ -49,6 +49,6 @@ STOP: one approval
   - register `CRON_SECRET` before deploying to Vercel (unset → every scheduled task stops with 401): a required next task
   - project.md has TBD lines (phase, direction, backend_status, domains, maker): fill them when decided
   - tmux not installed → `! sudo apt install tmux` / `! brew install tmux`, then `pnpm workflow tmux-launch setup`
-- backends later: `docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md` section `機能別に必要なバックエンド` and `docs/setup/Neon_Firebaseなど各種バックエンドサービスの設定方法.md`
+- backends later: `docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md` section `機能別に必要なバックエンド` and `docs/setup/services/` (one page per setup card)
 
 language: reply Japanese | the answers file and project.md English

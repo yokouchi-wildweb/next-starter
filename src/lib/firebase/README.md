@@ -226,7 +226,7 @@ Google Analytics 4 では以下の推奨イベントを使用すると、自動�
 
 ## Extension
 
-- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/firebase.ts`・`plugs/setupCards/gcpServiceAccount.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/firebase.ts`・`plugs/setupCards/gcpServiceAccount.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`。手順のページ: docs/setup/services/firebase.md・docs/setup/services/gcpServiceAccount.md
 
 ## Internals
 
