@@ -236,7 +236,7 @@ Google Analytics 4 では以下の推奨イベントを使用すると、自動�
 
 | 層 | 判定関数 | 未設定時の挙動 |
 |---|---|---|
-| client (`client/app.ts`) | `isFirebaseClientConfigured()`（`client/configured.ts`。設定の apiKey と projectId が非空。空白だけは空） | `app` は従来どおり生成（空設定でも throw しない）。`auth` と `fstore` は初期化せず、触れた瞬間に `FirebaseNotConfiguredError("client")` を投げる Proxy になる（`import { auth, fstore }` の形状は不変。`collection(fstore, …)` などの SDK 関数も同じエラーで即座に止まる） |
+| client (`client/app.ts`) | `isFirebaseClientConfigured()`（`client/configured.ts`。設定の要る 6 つ apiKey・authDomain・projectId・storageBucket・messagingSenderId・appId が非空。空白だけは空。空の鍵は `firebaseClientMissing()`） | `app` は従来どおり生成（空設定でも throw しない）。`auth` と `fstore` は初期化せず、触れた瞬間に `FirebaseNotConfiguredError("client")` を投げる Proxy になる（`import { auth, fstore }` の形状は不変。`collection(fstore, …)` などの SDK 関数も同じエラーで即座に止まる） |
 | server (`server/app.ts`) | `isFirebaseServerConfigured()`（`serviceAccountKey()` が非空。呼ぶたびに読む） | `getServerApp / getServerAuth / getServerFirestore / getServerStorage` が `FirebaseNotConfiguredError("server")` を投げる（遅延初期化なので import だけでは失敗しない） |
 
 - 判定は「未設定」だけ。設定済みで初期化・接続に失敗した場合は理由付きの Error / Firebase SDK のエラーになる（`DatabaseNotConfiguredError` と同じ線引き）

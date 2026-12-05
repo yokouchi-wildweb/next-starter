@@ -86,6 +86,10 @@ routeFactoryDevice: { change: "add", plugs: true, export: "plug", type: { from: 
 - 選ぶ点が 0 個なら選択表を読まず、何も書かず、止めない
 - 選択(選択表・選ぶ点の項目)に問題がある時: `pnpm generate extensions` は選ぶ点でない一覧(`src/wiring/startup.ts` ほか)と可変域の区画を書き、選ぶ点の生成物(`<持ち主>/extensions/<点>.ts`)は今のまま残して、問題を出して止まる(取り込みの直後の `{}` でも生成物の衝突を作り直せる。起動時の知らせの行は一覧に残る)。選ぶ点でない問題があれば今どおり何も書かない。`pnpm check extensions` は問題で落ち、その間は選ぶ点の生成物を「宣言の無い古い一覧」に数えない
 
+- 準備の札(D20): 点 `setupCards`(`src/lib/setup`)が在れば、選ぶ点の実装ごとに宣言の `env.required` の名前を、出る札(`need.backend` に `"<select.port>.<項目の名前>"` を持つ札か `need.always` の札)の `env` のどれかが持つかを見る(`setupCards.mjs`)
+  - 欠け: 上流の実装(`src/lib/CATALOG.md` の最初の節 = Tier1 の節の lib か `src/domains/core/` の項目)は止める、それ以外(fork の実装)は `warn:` だけ
+  - 札の形も止める: 字面で読めない・`after` が在らない札の名前・`guide` が `docs/setup/services/<札の名前>.md`(`#見出し` 可)でない・`need.backend` が在る実装の名前でない
+
 ### 項目
 
 受け口(`dir`)の直下に、次の 2 形のどちらかで置く。名前は英字始まりの英数字で、上流の項目も fork の項目も印なし。並び = ファイル名の順(Tier の順は使わない)。
@@ -247,8 +251,8 @@ fork が上流(親の Tier)の物を変える方法はこの 4 つだけ。印�
 - `extensions.mjs` 項目の走査・一覧の組み立て・ずれと手で置いたファイルの検出 / `plugs.mjs` plugs の点の項目の走査(差す側の plugs/、上限・順位・鍵の一意)/ `intake.mjs` 受け口の一覧の生成区画の入力(行は `src/lib/districtMap/intakeRows.mjs`)/ `frames.mjs`・`framesMove.mjs` 枠の表・名前の移し替え
 - `derive/featureTables.mjs`・`derive/gateSettingPaths.mjs` 規則の features → tables・domainApiPaths・settingSections / `derive/gateDependsOn.mjs` dependsOn の字面の読みと検査 / `derive/gateWhen.mjs` when の読みと検査・whenInputs の生成・規則の値の import の検査 / `derive/gateRequires.mjs` requires の被覆の検査(機能のドメインの requires の先が自分・依存先・常設のどれか)/ `derive/settingRoles.mjs` setting の上書きは権限を絞るだけ
 - `derive/messageGuards.mjs` 止められない連絡(required)の守り: 連絡の定義と上書きを字面で読み、enabled:false・email の除外・adminEditableOnly・throttle を止める(点 = lib/messaging の messages)
-- `pureImports.mjs` 値 import の推移の検査と override のキーの読み取り / `switches.mjs`・`overrides.mjs` 1 行スイッチの形・上流の override / `orphans.mjs`・`overrideKeys.mjs` 孤立・宣言に無い鍵 / `generate.mjs`・`check.mjs` 入口
+- `setupCards.mjs` 準備の札と実装の宣言の結び・札の形(D20) / `pureImports.mjs` 値 import の推移の検査と override のキーの読み取り / `switches.mjs`・`overrides.mjs` 1 行スイッチの形・上流の override / `orphans.mjs`・`overrideKeys.mjs` 孤立・宣言に無い鍵 / `generate.mjs`・`check.mjs` 入口
 
 ## Verification
 
-- `pnpm test scripts/structure/extensions/`(生成器の回帰テスト(fixture)と実リポの一致。選ぶ点は `select.test.mjs`)
+- `pnpm test scripts/structure/extensions/`(生成器の回帰テスト(fixture)と実リポの一致。選ぶ点は `select.test.mjs`、準備の札は `setupCards.test.mjs`)

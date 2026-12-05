@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
 
-import { classifyDottedName, oldMarkerProblem, DECLARATION_NAME, EXTENSIONS_DIR_NAME, PLUGS_DIR_NAME, SEARCH_ROOT, WIRE_NAME, isListPoint, isPlugsPoint, isSelectPoint } from "../../../src/lib/districtMap/index.mjs";
+import { classifyDottedName, oldMarkerProblem, DECLARATION_NAME, EXTENSIONS_DIR_NAME, PLUGS_DIR_NAME, SEARCH_ROOT, WIRE_NAME, isListPoint, isPlugsPoint, isSelectPoint, readBackendDeclaration } from "../../../src/lib/districtMap/index.mjs";
 import { readForkIdentity } from "../../../src/lib/forkOwnership/node.mjs";
 
 import { collectPoints } from "../../../src/lib/districtMap/node.mjs";
@@ -25,6 +25,7 @@ import { planFrames } from "./frames.mjs";
 import { planIntake } from "./intake.mjs";
 import { discoverPlugs } from "./plugs.mjs";
 import { STATUS_POINT, planSelection } from "./select.mjs";
+import { SETUP_CARDS_OWNER, SETUP_CARDS_POINT, checkSetupCards, upstreamJudge } from "./setupCards.mjs";
 import { checkSwitches } from "./switches.mjs";
 
 export const COMMAND = "pnpm generate extensions";
@@ -605,6 +606,23 @@ export function planExtensions(repoRoot) {
   const gatePoint = listPoints.find((p) => p.spec.derive === "featureTables");
   const selection = planSelection({ repoRoot, points: declared, itemsByPoint, alwaysOpen, backendRequirements, gateDomains: gatePoint?.gateTables?.domains ?? [], headerFor });
   problems.push(...selection.problems);
+  // 準備の札(lib setup の点 setupCards、D20): 選ぶ点の実装の env.required を札が持つか・札の形(./setupCards.mjs)
+  const cardsPoint = listPoints.find((p) => p.owner === SETUP_CARDS_OWNER && p.name === SETUP_CARDS_POINT && isPlugsPoint(p.spec));
+  /** @type {string[]} */
+  const setupWarnings = [];
+  if (cardsPoint) {
+    const implementations = declared
+      .filter((p) => isSelectPoint(p.spec))
+      .flatMap((p) =>
+        (itemsByPoint.get(p) ?? []).flatMap((item) => {
+          const read = readBackendDeclaration(item.path, item.text);
+          return read.declaration ? [{ key: `${p.spec.select.port}.${item.name}`, path: item.path, envRequired: read.declaration.env.required }] : [];
+        }),
+      );
+    const cardCheck = checkSetupCards({ implementations, cards: itemsByPoint.get(cardsPoint) ?? [], isUpstream: upstreamJudge(repoRoot) });
+    problems.push(...cardCheck.problems);
+    setupWarnings.push(...cardCheck.warnings);
+  }
   // 選ぶ点の起動時の知らせの行(項目のファイルは無い、D49)は点 startupTasks の一覧に足す(差す側 backends、lib の行なので門番は外さない)
   const statusPoint = listPoints.find((p) => isPlugsPoint(p.spec) && p.name === STATUS_POINT);
   if (statusPoint && selection.statusEntries.length > 0) {
@@ -645,7 +663,7 @@ export function planExtensions(repoRoot) {
   problems.push(...framePlan.problems);
   Object.assign(outputs, framePlan.outputs);
   const frames = { tables: Object.keys(framePlan.outputs).length, declarations: framePlan.declarations };
-  return { points: declared, itemsByPoint, outputs, intake, switches: switchCheck.switches, overrides: overrideCheck.overrides, frames, warnings: [...framePlan.warnings, ...selection.warnings], selection: { problems: selection.problems, paths: selection.paths }, problems };
+  return { points: declared, itemsByPoint, outputs, intake, switches: switchCheck.switches, overrides: overrideCheck.overrides, frames, warnings: [...framePlan.warnings, ...selection.warnings, ...setupWarnings], selection: { problems: selection.problems, paths: selection.paths }, problems };
 }
 
 /** 点の項目(テスト・検査用): 持ち主のフォルダと点の名前で引く */

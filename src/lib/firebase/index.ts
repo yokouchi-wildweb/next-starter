@@ -6,6 +6,7 @@ export {
   getFirebasePhoneAuthErrorMessage,
   hasFirebaseErrorCode,
 } from "./errors";
-export { isFirebaseClientConfigured } from "./client/configured";
+export { firebaseClientMissing, isFirebaseClientConfigured } from "./client/configured";
+export type { FirebaseClientRequiredKey } from "./client/options";
 export { normalizeJsonString } from "./serviceAccountKey";
 export type { FirebaseConfig, FirebaseOverride, FirebasePublicConfig, FirebaseServerConfig } from "./config";

@@ -13,5 +13,6 @@ writing:
 - literal_only: a card is a literal only (no value import; the tools read it by AST, never run it) | the generated list src/wiring/setup.ts has no runtime reader
 - need_match: a card shows when need matches (backend "<port>.<impl>" selected, a feature open, or always) | an empty match shows it as unused, never an error
 - names_not_values: env holds names with how (generated | run | console) and secret, never a value
-- guide_path: guide = docs/setup/services/<service>.md (optionally #anchor)
+- guide_path: guide = docs/setup/services/<card name>.md (optionally #anchor) | after = existing card names | need.backend = existing "<port>.<impl>" (port = the select point's select.port)
+- env_link: every env.required name of a selectable implementation's declaration is in the env of a card shown for it (need.backend has "<port>.<impl>", or need.always) | missing: an upstream (Tier1) implementation fails pnpm check extensions, a fork's own implementation only warns (D20)
 read: fields → API | a card example → Usage | the point → Extension

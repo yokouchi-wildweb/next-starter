@@ -48,3 +48,6 @@ export const card: SetupCard = {
 - 増設点 `setupCards`(change add): 差す側の `<ドメイン か lib>/plugs/setupCards/<サービス>.ts` に `export const card`(字面だけ、値の import をしない)
   - 上流のサービスの札は上流の項目、フォークが足すサービスの札はフォークの自分のドメインか lib の項目
   - 一覧は生成物 `src/wiring/setup.ts`(`pnpm generate extensions`)。実行時に読む所は無い
+- 検査(`pnpm check extensions`、`scripts/structure/extensions/setupCards.mjs`): 選ぶ点の実装の宣言の `env.required` の名前は、出る札(`need.backend` に `"<口>.<実装>"`、か `need.always`)の `env` のどれかが持つ
+  - 欠けは上流(Tier1)の実装なら失敗、fork が足した実装なら警告だけ
+  - 札の形も見る: `after` は在る札の名前、`guide` は `docs/setup/services/<札の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前
