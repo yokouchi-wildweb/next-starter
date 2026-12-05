@@ -16,7 +16,7 @@
   - 載せたフック: `useEmailPasswordLogin`・`useLogout`・`useChangeOwnPassword`(提供元が持つパスワードの確かめ直し)
   - 文言の表は提供元の誤りの名前で引く: 口の誤りは元の誤りを `cause` に持つので `providerErrorCode(error)` で読む。画面に出す HttpError は `toAuthHttpError`(cause のサーバーの文言を優先)
   - 直に呼ぶまま残す所(口の外): chatRoom の Firestore 用の Firebase の写し(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)、電話番号の確認(core/phoneVerification、別に載せる)
-  - local の store = 自前の身元とパスワードの資格(`credentialStore.ts`、API.md「利用者のアカウントの読み口」)。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)
+  - local の store = 自前の身元とパスワードの資格(`credentialStore.ts`、API.md「利用者のアカウントの読み口」)。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)。自前のアカウントを作るのは資格の操作 `credentialOps.createAccount`: 同じメールは 409、何も書かずに id(新しい UUID = 自前の身元の subject)とパスワードのハッシュを返し、呼び手(本登録の送信・管理画面の作成)が利用者の行と同じ取引で自前の身元・用途 login の許可・パスワードの資格を書く(`identity/linkLoginIdentity.ts` の `linkCreatedAccount`。最初の管理者 `/admin/setup` も同じ形)
   - 口の誤りは各サービスが今までの DomainError(同じ文言・状態コード)に写す。未設定(`BackendNotConfiguredError` の子)は写さず素通し(`rethrowIfNotConfigured`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
 

@@ -108,7 +108,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 
 - `AuthAdapter` = `BackendAdapter & { bind(store: LocalCredentialStore): AuthOperations }`: 実装の形(`plugs/auth/<名前>.ts` の `export const adapter`)。`bind` が呼び手から資格の読み書きを受け取るただ 1 つの道
 - `AuthOperations`(語 = 能力の名前 `auth.<語>`)
-  - `createAccount({ email, password, displayName? })` → `{ accountId }`(同じメールは `AuthAccountExistsError`)
+  - `createAccount({ email, password, displayName? })` → `{ accountId }`(同じメールは `AuthAccountExistsError`。local は store の `create` に頼る: ドメイン認証の store は身元の行に利用者の行が要るので作らず、自前のアカウントは資格の操作が id とハッシュを返し呼び手の取引が書く)
   - `updateAccount(accountId, { email?, password?, displayName?, phoneNumber?, disabled? })`(渡した欄だけ変える。`phoneNumber: null` = 外す。在らなければ `AuthAccountNotFoundError`)
   - `deleteAccount(accountId)`(在らなくても成功)
   - `getAccount(accountId)` / `findAccountByEmail(email)` → `AuthAccount | null`

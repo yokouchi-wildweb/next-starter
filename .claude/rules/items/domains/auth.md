@@ -16,7 +16,7 @@ using:
   - one email = one account across every users row (users_email_uq) | the old users provider / password / lock columns stay declared: read only by the switch, its gate and providerAccountForCall
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind or a NOT_PROVIDER_HELD set
   - lock state of own passwords lives in auth_password_credentials (policy = user lockoutPolicy, fed the credential's counters, outcome mirrored back; admin unlock clears it via the sessionInvalidation item)
-- connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (routes GET /api/auth/connections/[provider]/start, /callback + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only, D64)
+- connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (start / callback routes + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only)
   - login screen entries = listLoginEntries (the live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in an in-app browser, InAppBrowserGuide over the providers whose inAppBrowserUsable is false (lib inAppBrowser)
   - login needs a login grant on the identity (none → no session, no_login_grant) | an added use = that provider auth itself, no re-auth | the last login means is never removed | keys are revoked only via the outbox (auth.revokeProviderKey)
 - identity_work: work when an identity gets or loses a use = that use item's granted / removed (connectionUses, same TX) | provider-side events = a connectionEvents item | no identity milestone point
@@ -24,7 +24,7 @@ using:
   - withdrawn users return only via signup: assertWithdrawnMayReturn (config withdrawn) | rejoin = same users.id, normal form | their login = 403 account_unavailable (start intent=signup = the signup path)
   - a soft-deleted user's email / identity = 403 email_unavailable, never restored
   - form consents beyond terms = a signupConsents item in the record owner's domain (messaging marketingConsent) | terms consent rows = legal recordTermsConsents in the submit TX
-- issuers: callers pass D4 issuer strings (verified iss as is / the item's declared string / "local"), never a short kind name
+- issuers: callers pass issuer strings (verified iss as is / the item's declared string / "local"), never a short kind name
 - extra_reject: extra refusals → caller, before createWithIdentity (read the state with findByIdentity)
 - after_signup: post-registration work → a user_registered milestone, never edit signup/submit.ts
 - screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup
@@ -35,7 +35,7 @@ using:
   - reset screens = useForgotPassword (/forgot-password) → useResetPassword (/password/reset?t=, the POST consumes the link, then the destination) | login failures = useEmailPasswordLogin failure (locked = minutes + reset, never wrong_password) | wording = authConfig.login / passwordReset texts
 - ui_session: UI shows the user from useAuthSession only
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
-- credential_ops: a credential write to the provider (create account, password, login-name email / phone) = credentialOps (services/server/credentials): intent → provider outside any TX → the caller's TX settles it | never getAuthOperations().createAccount / updateAccount from a writer
+- credential_ops: a credential write to the provider (create account, password, login-name email / phone) = credentialOps (services/server/credentials): intent → provider outside any TX → the caller's TX settles it (local: the TX writes identity + credential) | never getAuthOperations().createAccount / updateAccount from a writer
   - user writers use the userProviderAccount item (create / setPassword / setLoginEmail / setLoginPhone, then settle in their own lifecycle TX) | only credentials go to the provider (no display name) | stale intents → cron auth-intent-reconcile
 - identity_tables: auth_identities, auth_password_credentials, auth_use_grants, auth_provider_keys, auth_provider_infos, auth_registration_tickets, auth_verification_links | expired tickets / links → expiryRules items
   - runtime reads / writes of identities, grants, keys and infos only through services/server/connections/store.ts | tokens and link values stored as hashes, provider tokens only through @/lib/crypto

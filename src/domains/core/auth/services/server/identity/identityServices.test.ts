@@ -6,6 +6,7 @@
 // - createWithIdentity: identity → 書き手 createSignupUser へ、同じ TX で身元の行と login の許可 /
 //   account → prepareSignupAccount(取引の外: 意図 → 口でアカウント。同じメールは 409)→ 行と身元(選んだ口の発行元)と意図を閉じる同じ TX /
 //   戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える / discardSignupAccount は作ったアカウントを消す
+// - 口 auth が local: 作る時は何も書かず(意図なし・口の createAccount を呼ばない)id とハッシュを返し、行と同じ TX で自前の身元・login の許可・資格。同じメールは 409
 // 実行: pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -25,6 +26,10 @@ const state = {
   accountSubject: "acc-1" as string | null,
   /** 提供元のアカウントにつながる外部の提供元(空 = メールとパスワードのアカウント) */
   hasPassword: true,
+  /** 選んだ実装の発行元(local の検査は "local") */
+  issuer: "" as string,
+  /** 口の findAccountByEmail が見つける(同じメールのアカウント) */
+  existing: false,
 };
 
 const LINE = "https://access.line.me#provider=P1";
@@ -130,7 +135,11 @@ before(async () => {
         deleteAccount: async (accountId: string) => {
           calls.push(`deleteAccount:${accountId}`);
         },
-        accountIssuer: () => FIREBASE,
+        accountIssuer: () => state.issuer || FIREBASE,
+        findAccountByEmail: async (email: string) => {
+          calls.push(`findAccountByEmail:${email}`);
+          return state.existing ? { accountId: "other", email, phoneNumber: null, disabled: false, hasPassword: true } : null;
+        },
         getAccount: async (accountId: string) => ({ accountId, email: null, phoneNumber: null, disabled: false, hasPassword: state.hasPassword }),
         updateAccount: async (accountId: string, input: { password?: string }) => {
           calls.push(`updateAccount:${accountId}:${input.password}`);
@@ -155,6 +164,8 @@ beforeEach(() => {
   state.isNewUser = true;
   state.accountSubject = "acc-1";
   state.hasPassword = true;
+  state.issuer = "";
+  state.existing = false;
   intentSeq = 0;
   createdAccounts.clear();
   mock.method(console, "error", () => {});
@@ -306,4 +317,65 @@ test("userProviderAccount の auth の項目: ログインの名前(メールは
   // Google がつながったままパスワードを足したアカウント: メールはログインの名前なので提供元へ書く
   assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: "i1" });
   assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:undefined"]);
+});
+
+/** 口 auth の選んだ実装を local にして fn を回す(選択の名前は生成物の値なので、検査の間だけ差し替える) */
+async function underLocal(fn: () => Promise<void>): Promise<void> {
+  const { authBackendStatus } = await import("@/lib/authBackend/server");
+  const status = authBackendStatus as { selected: string };
+  const before = status.selected;
+  status.selected = "local";
+  state.issuer = "local";
+  try {
+    await fn();
+  } finally {
+    status.selected = before;
+  }
+}
+
+const HASH = /^[0-9a-f]{32}:[0-9a-f]{128}$/;
+
+test("口 auth が local の本登録(account の枝): 意図も口の createAccount も無く、行と同じ TX で自前の身元・login の許可・パスワードの資格", async () => {
+  await underLocal(async () => {
+    const { prepareSignupAccount } = await import("./createWithIdentity");
+    const prepared = await prepareSignupAccount({ email: "a@example.com", password: "pw-123456" });
+    assert.equal(prepared.kind, "created");
+    if (prepared.kind !== "created") return;
+    assert.equal(prepared.intentId, null);
+    assert.match(prepared.localPasswordHash ?? "", HASH);
+    const { verifyPassword } = await import("@/lib/passwordHash/server");
+    assert.equal(await verifyPassword("pw-123456", prepared.localPasswordHash), true);
+    await m.createWithIdentity({ ...base, account: prepared, role: "user" });
+    assert.deepEqual(calls, [
+      "findAccountByEmail:a@example.com",
+      "createSignupUser:new",
+      `link:new:local:${prepared.accountId}:lifecycle-tx`,
+      "grant:login:idn-1",
+      `credential:idn-1:${prepared.localPasswordHash}:lifecycle-tx`,
+    ]);
+    // 同じメールのアカウントが在れば 409(何も書かない)
+    calls.length = 0;
+    state.existing = true;
+    await assert.rejects(prepareSignupAccount({ email: "a@example.com", password: "pw-123456" }), isStatus(409));
+    assert.deepEqual(calls, ["findAccountByEmail:a@example.com"]);
+  });
+});
+
+test("口 auth が local の管理画面の作成(userProviderAccount の項目): create は何も書かず、settle が同じ TX で自前の身元・login の許可・資格", async () => {
+  await underLocal(async () => {
+    const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
+    const account = await item.create({ email: "b@example.com", password: "pw-123456" });
+    assert.equal(account.intentId, null);
+    assert.match(account.localPasswordHash ?? "", HASH);
+    await item.settle(account, "u9", { label: "main-tx" } as never);
+    assert.deepEqual(calls, [
+      "findAccountByEmail:b@example.com",
+      `link:u9:local:${account.accountId}:main-tx`,
+      "grant:login:idn-1",
+      `credential:idn-1:${account.localPasswordHash}:main-tx`,
+    ]);
+    calls.length = 0;
+    state.existing = true;
+    await assert.rejects(item.create({ email: "b@example.com", password: "pw-123456" }), isStatus(409));
+  });
 });

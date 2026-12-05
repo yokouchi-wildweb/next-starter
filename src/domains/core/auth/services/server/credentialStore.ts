@@ -8,7 +8,8 @@
 // - ハッシュを書く = 資格の行だけ。利用者の行のメール・電話は user の localCredentials が書く(身元の利用者の id で指す)
 // - disabled = 論理削除済み。状態(ban・ロック等)でのログインの可否はドメインの判定(localLogin)で、口では書かない
 // - 名前は書かない(users.name は withUserNameGuard の道だけ)。displayName の変更は無視する
-// - 行を作る・消すのは user の方針(作成の名前の守り・状態の履歴・監査)なので、口からは扱わない
+// - 行を作る・消すのは user の方針(作成の名前の守り・状態の履歴・監査)なので、口からは扱わない。自前のアカウントを作るのは資格の操作
+//   (credentials/ops.ts の createAccount が id とハッシュを返し、呼び手の取引が身元と資格を書く。身元の行は利用者の行が要る)
 
 import type { LocalCredentialRecord, LocalCredentialStore } from "@/lib/authBackend/server";
 import { AuthOperationUnsupportedError, LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
@@ -70,7 +71,7 @@ export function createCredentialStore(tx?: DbTransaction): LocalCredentialStore 
       return user ? recordOf(user, identity, tx) : null;
     },
     async create() {
-      throw new AuthOperationUnsupportedError("local", "createAccount (local accounts are created through userService)");
+      throw new AuthOperationUnsupportedError("local", "createAccount (local accounts are created by credentialOps.createAccount; the caller's TX writes the identity and the credential)");
     },
     async update(accountId, patch) {
       const identity = await findIdentity({ issuer: LOCAL_AUTH_ISSUER, subject: accountId }, tx);

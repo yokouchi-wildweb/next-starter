@@ -7,11 +7,17 @@
 // ②と③の間で落ちた意図は照合(./reconcile.ts、cron auth-intent-reconcile)が閉じる(作ったアカウントは消す)。
 // 操作は繰り返してよい形: 「この値にする」(update)・「無ければ成功」(delete)。
 // 提供元に写すのは資格だけ(D58 (3)): メール・パスワード・ログインの電話。表示名は写さない。
-// 自前(local)の実装は提供元が自分の DB なので意図を積まない(intentId null。呼び手の取引の中で今の通り書く)
+// 自前(local)の実装は提供元が自分の DB なので意図を積まない(intentId null。呼び手の取引の中で今の通り書く)。
+// 作る時は ② で何も書かない: 同じメールを確かめ(口の findAccountByEmail = 自前の身元)、アカウントの id(新しい UUID = 自前の身元の subject)と
+// パスワードのハッシュ(口 local と同じ @/lib/passwordHash)を返す。③ の呼び手が行と同じ取引で自前の身元・login の許可・資格を書く
+// (../identity/linkLoginIdentity.ts の linkCreatedAccount。身元の行は利用者の行が要るので口の store.create では作れない)
 // 切り替えを待つ間(D103、../identity/switchGate.ts)は始める操作(作る・パスワード・メール・電話)を 503 で断る。始めた物を閉じる settle・compensate は通す
 
-import { authBackendStatus, type AuthOperations } from "@/lib/authBackend/server";
+import { randomUUID } from "crypto";
+
+import { AuthAccountExistsError, authBackendStatus, type AuthOperations } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
+import { hashPassword } from "@/lib/passwordHash/server";
 
 import { getAuthOperations } from "../authPort";
 import { assertSwitchDone } from "../identity/switchGate";
@@ -19,6 +25,9 @@ import { describeIntentError, intentStore, type IntentStore } from "./intentStor
 
 /** 意図の手がかり(local の実装では null = 積んでいない) */
 export type CredentialIntent = { intentId: string | null };
+
+/** 作ったアカウント(localPasswordHash = 自前の実装のアカウントのハッシュ。③ が資格の行へ書く) */
+export type CreatedCredentialAccount = { accountId: string; localPasswordHash?: string } & CredentialIntent;
 
 /** 意図の相手のアカウント = 身元(D4: 発行元の字面と subject = 提供元のアカウントの id、02-6) */
 export type CredentialAccount = { issuer: string; subject: string };
@@ -71,16 +80,13 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
   return {
     /**
      * 提供元のアカウントを作る(メールとパスワードだけを写す)。作ったら意図にアカウントの id を足す。
-     * local の実装は今の通り口を呼ぶだけ(意図なし)。同じメールは AuthAccountExistsError のまま投げる
+     * local の実装は何も書かずに id とハッシュを返す(意図なし。③ が身元と資格を書く)。同じメールは AuthAccountExistsError のまま投げる
      */
-    async createAccount(
-      input: { email: string; password: string },
-      tx?: DbTransaction,
-    ): Promise<{ accountId: string } & CredentialIntent> {
+    async createAccount(input: { email: string; password: string }, tx?: DbTransaction): Promise<CreatedCredentialAccount> {
       await ready();
       if (deps.isLocal()) {
-        const { accountId } = await deps.operations(tx).createAccount({ email: input.email, password: input.password });
-        return { accountId, intentId: null };
+        if (await deps.operations(tx).findAccountByEmail(input.email)) throw new AuthAccountExistsError("email");
+        return { accountId: randomUUID(), intentId: null, localPasswordHash: await hashPassword(input.password) };
       }
       const { result, intentId } = await run(
         { operation: "create_account", target: input.email },

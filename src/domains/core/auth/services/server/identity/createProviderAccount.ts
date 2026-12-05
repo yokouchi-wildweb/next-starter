@@ -5,8 +5,9 @@
 // 資格の操作の 3 段(../credentials、D58 (1)): ここは ①② まで。③ は呼び手が本体の取引で credentialOps.settle(intent, { userId, tx })。
 // 提供元に写すのはメールとパスワードだけ(表示名は写さない、D58 (3))。
 // 同じメールは 409(管理画面の作成と同じ文言)、ほかの提供元の誤りはそのまま(500)、未設定は素通し。
-// 返すのはアカウントの id(身元の subject)と意図。
-// 身元(選んだ実装の発行元 × アカウントの id)は settle と同じ取引で呼び手(createWithIdentity・userProviderAccount の項目)が書く
+// 返すのはアカウントの id(身元の subject)と意図、自前(local)の実装ならパスワードのハッシュ(localPasswordHash。② では何も書かない)。
+// 身元(選んだ実装の発行元 × アカウントの id。local は自前の資格も)は settle と同じ取引で呼び手(createWithIdentity・userProviderAccount の項目)が
+// ./linkLoginIdentity.ts の linkCreatedAccount で書く
 
 import type { UserProviderAccountHandle } from "@/domains/core/user/types";
 import { AuthAccountExistsError } from "@/lib/authBackend/server";
@@ -25,8 +26,8 @@ export async function createProviderAccount(
   tx?: DbTransaction,
 ): Promise<UserProviderAccountHandle> {
   try {
-    const { accountId, intentId } = await credentialOps.createAccount({ email: input.email, password: input.password }, tx);
-    return { accountId, intentId };
+    const { accountId, intentId, localPasswordHash } = await credentialOps.createAccount({ email: input.email, password: input.password }, tx);
+    return localPasswordHash ? { accountId, intentId, localPasswordHash } : { accountId, intentId };
   } catch (error) {
     rethrowIfNotConfigured(error);
     if (error instanceof AuthAccountExistsError) {

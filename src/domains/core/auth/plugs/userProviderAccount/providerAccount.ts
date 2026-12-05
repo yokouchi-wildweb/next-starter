@@ -6,6 +6,7 @@
 // 作成の同じメール 409・ほか 500、復元のパスワードの書き込みの失敗 500、メール・電話のぶつかり 409・ほか 500
 // 相手のアカウントは身元の表から引く(providerAccountOf: 選んだ実装の発行元の身元、02-6)。身元の無い利用者(自前・デモ・外部ログインだけ)は提供元を呼ばない
 // settle(③)は同じ取引で、作成の意図が作ったアカウントの身元(auth_identities)と用途 login の許可を書く(在れば何もしない)。
+// 自前(local)の実装の create は何も書かずに id とハッシュ(localPasswordHash)を返し、settle がその手がかりで自前の身元・login の許可・資格を書く。
 // 自前の資格の作り手(管理者・自前の一般利用者・デモの一般利用者・復元)は linkLocalAccount で自前の身元・login の許可・パスワードの資格を
 // 行と同じ取引で書く(subject = 作り手が決める値、ハッシュ = パスワードの資格の値)。
 // ゲスト・シードのデモ利用者は身元を持たない(D97)。読み: localAccountOf・loginIssuersOf(user は auth を読まない)
@@ -15,7 +16,7 @@ import { credentialOps } from "@/domains/core/auth/services/server/credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "@/domains/core/auth/services/server/identity/createProviderAccount";
 import { passwordAccountOf } from "@/domains/core/auth/services/server/identity/passwordAccount";
 import { identityFor, loginIssuersOf, providerAccountOf } from "@/domains/core/auth/services/server/identity/identityReads";
-import { linkAccountIdentity, linkLoginIdentity } from "@/domains/core/auth/services/server/identity/linkLoginIdentity";
+import { linkAccountIdentity, linkCreatedAccount, linkLoginIdentity } from "@/domains/core/auth/services/server/identity/linkLoginIdentity";
 import { upsertPasswordCredential } from "@/domains/core/auth/services/server/connections/store";
 import type { UserProviderAccountIntent, UserProviderAccountItem } from "@/domains/core/user/types";
 import { AuthAccountExistsError, LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
@@ -72,6 +73,11 @@ export const item: UserProviderAccountItem = {
       (account) => credentialOps.setLoginPhone({ userId, account, phoneNumber }),
     ),
   async settle(intent, userId, tx) {
+    // 自前の実装が作ったアカウント(意図なし): 手がかりの id とハッシュで身元と資格を書く
+    if ("localPasswordHash" in intent && intent.localPasswordHash) {
+      await linkCreatedAccount({ userId, accountId: intent.accountId, localPasswordHash: intent.localPasswordHash }, tx);
+      return;
+    }
     const createdAccount = await credentialOps.createdAccountOf(intent, tx);
     await credentialOps.settle(intent, { userId, tx });
     if (createdAccount) await linkAccountIdentity({ userId, subject: createdAccount }, tx);

@@ -6,12 +6,13 @@
 // - 在れば何もしない(同じ利用者の身元)。別の利用者が持つ身元は 409(connections/store.ts の linkIdentity)
 // - 作った提供元のアカウントの身元: 選んだ口の発行元(accountIssuer、Firebase の iss)× アカウントの id(linkAccountIdentity)
 // - 自前の作り手の身元と資格は user の作り手が受け口 userProviderAccount の linkLocalAccount で渡す(auth の項目がここを呼ぶ)
+// - 資格の操作が作ったアカウントの ③(linkCreatedAccount): 身元(linkAccountIdentity)+ 自前の実装のアカウントならパスワードの資格
 
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 
 import { selectedAccountIssuer } from "../authPort";
-import { ensureLoginGrant, linkIdentity, type IdentityRow } from "../connections/store";
+import { ensureLoginGrant, linkIdentity, upsertPasswordCredential, type IdentityRow } from "../connections/store";
 
 /** 身元を結び、用途 login の許可を足す(呼び手の取引の中で) */
 export async function linkLoginIdentity(input: { userId: string; issuer: string; subject: string }, tx: DbTransaction): Promise<IdentityRow> {
@@ -33,4 +34,17 @@ export async function linkAccountIdentity(account: { userId: string; subject: st
   const issuer = selectedAccountIssuer();
   if (!issuer) return null;
   return linkLoginIdentity({ userId: account.userId, issuer, subject: account.subject }, tx);
+}
+
+/**
+ * 資格の操作(credentialOps.createAccount)が作ったアカウントの ③: 身元と login の許可(linkAccountIdentity)、
+ * 自前の実装のアカウント(localPasswordHash)ならパスワードの資格も同じ取引で書く。口の発行元が未設定なら null
+ */
+export async function linkCreatedAccount(
+  account: { userId: string; accountId: string; localPasswordHash?: string },
+  tx: DbTransaction,
+): Promise<IdentityRow | null> {
+  const identity = await linkAccountIdentity({ userId: account.userId, subject: account.accountId }, tx);
+  if (identity && account.localPasswordHash) await upsertPasswordCredential(identity.id, account.localPasswordHash, tx);
+  return identity;
 }
