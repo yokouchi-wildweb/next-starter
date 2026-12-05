@@ -49,7 +49,7 @@ notice: an upstream change that needs downstream follow-up ships .notices/\<id\>
 orders: /order \<to\> files a one-off order into that repo's inbox | a parent's code (missing intake point, its lib, an upstream bug) → the direct parent + a temporary permit meanwhile
 - to: a contract change or gap (CLAUDE.md, a core file, a Tier1 card, an approval item) → next-starter, straight from any tier | a middle tier's own rule → that repo | inbox place and steps → core/notices.md orders
 - contract_gap: while waiting, a provisional rule in your own rules (outside core) ending with `(order: <id>)`
-fork_bootstrap: /fork-init right after clone | spec: docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md
+fork_bootstrap: /settle right after clone | spec: docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md
 
 ## RULES_FILES (.claude/rules/ | core/\<name\>.md = .claude/rules/core/\<name\>.md, items/… = .claude/rules/items/… | each place → core/design.md)
 core/: upstream architecture canon, one file per kind of file being written, loaded by its paths (a new file after its first Write) | only Tier1 writes | map and authoring ladder: core/design.md

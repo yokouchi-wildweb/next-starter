@@ -20,7 +20,7 @@ role: file an **ORDER** (write a one-off "do this / check this" into a named rep
   - `file` = write one order into a repo's inbox (the default writer: /order step 4 and the tools call it; options: mailbox.mjs head comment) | a hand-written order keeps the same form (e.g. /inbox's hand-off)
   - `from` = the `from:` line of the order being filed | `me` = your own name as written for an owner
   - `route <order> --to=<owner name>` = route (an opaque string, matched exactly to the taker's `me` name or `--as`) | `take <order> [--as=]` = take | `release <order>` = let go | routing again changes a route; a taken order is the taker's: route it again with `--force=<reason>` (the taker is cleared, the log keeps it)
-  - `name-check` = may this name become this repo's repo_id (no clash with the repos list `--repos-file=` / env `DOWNSTREAM_REPOS_FILE`, local repos, existing inboxes; used by /fork-init)
+  - `name-check` = may this name become this repo's repo_id (no clash with the repos list `--repos-file=` / env `DOWNSTREAM_REPOS_FILE`, local repos, existing inboxes; used by /settle)
   - `resolve` = answer an order: append the RESOLUTION and move to done/ | env `ORDER_RESOLVED_HOOK` (path of an executable) set → after answering it is called with the done/ order's path (unset → nothing; a calling tool uses it, e.g. to notify the sender)
   - `inbox --kind=<値>` = only the orders whose head `kind:` is that value | steps: `.claude/skills/inbox/SKILL.md` step 4
   - `check <add | file | attach | run | result | show>` = the check sheet (BROWSER CHECK ORDER below; options: mailbox.mjs head comment)

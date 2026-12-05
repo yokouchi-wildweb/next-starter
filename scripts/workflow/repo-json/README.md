@@ -46,7 +46,7 @@ repo.json の形:
   - 段: `downstream: none` = `leaf` / `yes` = 自分の名前が `src/lib/CATALOG.md` の先頭の節なら `root`、ほかは `middle`
   - `downstream:` が無い・読めない = 止める(exit 2)。段を人が決めて `--tier` を付けてもう一度
   - 今の `repo.json` のほかの鍵は残す
-- 書くのはこの命令と、それを使う道具(`/fork-init`)だけ
+- 書くのはこの命令と、それを使う道具(`/settle`)だけ
 - 部品 `lib.mjs`(読む・書く・消す・移す)と動作 `show.mjs`・`get.mjs`・`set.mjs`・`unset.mjs`・`migrate.mjs`
 
 ## Verification

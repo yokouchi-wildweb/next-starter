@@ -55,5 +55,5 @@ export const service: SetupService = {
 ## Related
 
 - `pnpm ops setup status` — セットアップ定義ごと・env ファイルごとに 済 / 足りない / 使わない を出す(読むだけ)。`pnpm ops setup env` と合わせて [scripts/operations/setup/README.md](../../../scripts/operations/setup/README.md)
-- `/setup`(`.claude/skills/setup/SKILL.md`、仮の名前) — status を出し、足りないセットアップ定義を after の順に 1 つずつ進める
+- `/splice`(`.claude/skills/splice/SKILL.md`) — status を出し、足りないセットアップ定義を after の順に 1 つずつ進める
 - [docs/setup/README.md](../../../docs/setup/README.md) — セットアップ定義ごとの手順のページ(`guide` の先)の一覧
