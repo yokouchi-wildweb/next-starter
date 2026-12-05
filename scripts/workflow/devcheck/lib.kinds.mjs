@@ -51,10 +51,12 @@ export const POLICY_VALUES = ["auto", "manual", "off"];
  * 危険な 3 つ(D115・D116)。値は off | manual だけ(auto・知らない値は off とみなす)、書いていなければ manual(D265)。
  * 入口の命令(repo.json の agent.entries.<種類>、entryKeyOf)は fork が差し替えられる。"-" = 上流の入口なし(fork が自分の命令を書く)
  * - db_push = 開発の DB の反映だけ / env_production = 本番の env を書く / deploy = 本番へ出す(本番の DB の反映も、agent.entries.deploy_db)
+ * - env_production の入口は checkout の .env.production に 1 つ書く(<名前> はエージェントが埋め、値は標準入力か --value-file)。
+ *   Vercel の本番の env は入口に数えず pnpm ops vercel env-* が自分で方針と許可を読む(env-add の本番は .env.production にも書く)
  */
 export const DANGER_KINDS = {
   db_push: { what: "開発の DB にスキーマを反映する", entries: { entry: "pnpm db:push" } },
-  env_production: { what: "本番の env(.env.production)を書く", entries: { entry: "-" } },
+  env_production: { what: "本番の env(.env.production)を書く", entries: { entry: "pnpm ops setup env-production <名前>" } },
   deploy: { what: "本番へ出す(本番の DB の反映を含む)", entries: { entry: "pnpm live", db_entry: "pnpm db:push -- --env production" } },
 };
 export const DANGER_NAMES = Object.keys(DANGER_KINDS);

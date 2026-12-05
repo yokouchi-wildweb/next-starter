@@ -18,7 +18,9 @@ never (the permit is the user's decision): run `pnpm workflow devcheck allow` wi
    - dangerous (dbp / evp / dep): `pnpm workflow devcheck danger <switch>` → run the printed command(s) exactly, in that order (dep: the production DB push line only when this change needs the schema on production) | exit 4 → show its line; stop for that kind
    - normal manual kinds: the check it was for, `pnpm workflow devcheck run <kind> … --manual-go`
    - itv: the typing it was for, through /intervene (`pnpm workflow agent-terminal type <target> -- <text>`; it uses the permit itself)
-   - evp with agent.entries.env_production `-` (the default; danger says no upstream entry): the Vercel env work it was for, through /vercel (`pnpm ops vercel env-add|env-rm|env-pull …`; it uses the permit itself)
+   - evp: a value for the checkout's `.env.production` → the printed `pnpm ops setup env-production <名前>`, the name filled in, the value on stdin or `--value-file` (never an argument)
+     - Vercel env work (a Vercel-linked checkout, or remove / pull) → /vercel instead (`pnpm ops vercel env-add|env-rm|env-pull …`; it uses the permit itself; env-add production writes `.env.production` too)
+     - danger says no upstream entry (a fork wrote `-`) → only the Vercel route, or the user writes the file
 4. **report** once, then STOP:
    ```
    1 回分の許可: <スイッチ名>（<言葉 | /allow>）

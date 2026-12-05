@@ -78,13 +78,13 @@ test("方針: repo.json の agent.* から。無い鍵は既定(全部 manual、
   assert.equal(policyOfValues({ "agent.deploy": "yes" }).deploy, "off");
 });
 
-test("方針の入口: 危険な 3 つの入口の既定(db_push = pnpm db:push、deploy = pnpm live と本番の DB の反映、env_production = なし)、fork が差し替える", async () => {
+test("方針の入口: 危険な 3 つの入口の既定(db_push = pnpm db:push、deploy = pnpm live と本番の DB の反映、env_production = pnpm ops setup env-production)、fork が差し替える", async () => {
   const dir = temp("devcheck-policy-");
   assert.deepEqual(await loadPolicy(dir), policyOfValues({}));
   const { entries } = await readAgentPolicy(dir);
   assert.deepEqual(entries, {
     db_push: { entry: "pnpm db:push" },
-    env_production: { entry: "-" },
+    env_production: { entry: "pnpm ops setup env-production <名前>" },
     deploy: { entry: "pnpm live", db_entry: "pnpm db:push -- --env production" },
   });
   writeFileSync(path.join(dir, "repo.json"), '{"repo_id": "x", "agent": {"deploy": "manual", "entries": {"deploy": "pnpm deploy:vercel"}}}\n');

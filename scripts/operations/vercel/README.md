@@ -31,7 +31,7 @@ pnpm ops vercel env-pull <環境> <書く先>                  # env をファ�
 
 ### 本番の鍵の揃え(D462)
 
-- env-add の本番: vercel に足せた後、同じ値を checkout の根の `.env.production` に書く(同じ名の行は置き換え、無ければ末尾。空白・`#`・引用符を含む値は引用符で囲む)。env-rm・env-pull は `.env.production` に触らない
+- env-add の本番: vercel に足せた後、同じ値を checkout の根の `.env.production` に書く(同じ名の行は置き換え、無ければ末尾。空白・`#`・引用符を含む値は引用符で囲む。書き手は `scripts/operations/setup/lib.envFile.mjs`、Vercel につないでいない checkout の本番の値は `pnpm ops setup env-production`)。env-rm・env-pull は `.env.production` に触らない
 - 本番のデプロイの前(`syncProductionEnv`、`scripts/operations/deploy` の `syncEnv` が守りの後で呼ぶ): `.env.production` の空でない鍵のうち `vercel env ls production` に無い名(`VERCEL_` で始まる名を除く)をその値で足し、足した名を 1 行ずつ出す
   - 足すだけ(上書き・消しはしない)。デプロイの許可(dep)の中なので evp は見ない。足すのに失敗した・名前が読めない → デプロイせず止める
   - プレビューのデプロイでは何もしない
@@ -47,11 +47,11 @@ pnpm ops vercel env-pull <環境> <書く先>                  # env をファ�
 
 ## Internals
 
-- `lib.vercel.mjs`: 動作の表(`ACTIONS`)・引数 → vercel の引数(`planOf`)・前半(`prepareVercel`: 使い方・値・前提(vercel の見るだけの命令))・後半(`executeVercel`: vercel → env-add の本番は `.env.production` へ)。本番の方針と許可はその間の `guardDeploy`・本番の鍵の揃え(`syncProductionEnv`・`writeEnvValue`・`vercelEnvNames`)
+- `lib.vercel.mjs`: 動作の表(`ACTIONS`)・引数 → vercel の引数(`planOf`)・前半(`prepareVercel`: 使い方・値・前提(vercel の見るだけの命令))・後半(`executeVercel`: vercel → env-add の本番は `.env.production` へ)。本番の方針と許可はその間の `guardDeploy`・本番の鍵の揃え(`syncProductionEnv`・`vercelEnvNames`。値の受け取りと `.env.production` の書き手は `scripts/operations/setup/lib.envFile.mjs`)
 - 見る動作は `.mjs`(`main`)、書く動作は `.ts`(前半 → `guardDeploy` → 後半)
 
 ## Verification
 
 - `scripts/runner/guard/guard.test.ts` の入口の一覧: 書く 3 動作が `guardDeploy` を呼ぶ
-- `lib.vercel.test.mjs`: 前半は本番でも方針と許可を読まず、前提が無ければ 3・env-add の本番の `.env.production`・揃えが無い名だけを足す(偽の vercel)
+- `lib.vercel.test.mjs`: 前半は本番でも方針と許可を読まず、前提が無ければ 3・env-add の本番の `.env.production`・揃えが無い名だけを足す(偽の vercel。書き手そのものは `scripts/operations/setup/envFile.test.mjs`)
 - `scripts/runner/entries/readme.test.mjs`: `scripts/README.md` の `pnpm ops vercel` の動作が実在する

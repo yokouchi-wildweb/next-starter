@@ -64,7 +64,7 @@ test("allow: manual だけ書く。off は人に頼む 1 行、auto は要らな
   assert.equal(mixed.lines.length, 2);
 });
 
-test("danger: off の 1 行 / 許可なしは /allow が要る / 許可ありは打つ命令 / 上流の入口なし", () => {
+test("danger: off の 1 行 / 許可なしは /allow が要る / 許可ありは打つ命令(evp は本番の env のファイルの入口)/ fork が - と書けば上流の入口なし", () => {
   const root = tmp();
   const off = runDanger(root, "dbp", agentPolicyOf({ "agent.db_push": "off" }), KINDS_API);
   assert.equal(off.code, 4);
@@ -76,7 +76,9 @@ test("danger: off の 1 行 / 許可なしは /allow が要る / 許可ありは
   const dep = runDanger(root, "dep", manual, KINDS_API);
   assert.equal(dep.code, 0);
   assert.match(dep.lines.join("\n"), /pnpm db:push -- --env production\n {2}pnpm live$/);
-  const evp = runDanger(root, "evp", manual, KINDS_API);
+  assert.deepEqual(runDanger(root, "evp", manual, KINDS_API), { code: 0, lines: ["env_production: 1 回分の許可あり。打つ命令(この順、1 回だけ):", "  pnpm ops setup env-production <名前>"] });
+  const noEntry = agentPolicyOf({ "agent.env_production": "manual", "agent.entries.env_production": "-" });
+  const evp = runDanger(root, "evp", noEntry, KINDS_API);
   assert.equal(evp.code, 4);
   assert.match(evp.lines[0], /上流の入口なし/);
   assert.equal(runDanger(root, "dw", manual, KINDS_API).code, 2);

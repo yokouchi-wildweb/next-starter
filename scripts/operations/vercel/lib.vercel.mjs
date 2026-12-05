@@ -10,16 +10,18 @@
 //   本番へ出す操作は入れない(agent.deploy の入口 pnpm live)
 // 値: env-add の値は標準入力か --value-file=<道> で受け、vercel にも標準入力で渡す(引数・画面・記録に出さない)。末尾の改行 1 つは外す
 //   env-add の本番は、足せた後に同じ値を checkout の .env.production にも書く(同じ名の行は置き換え、無ければ末尾。D462 (1))
+//   値の受け取りと env のファイルの書き手は ../setup/lib.envFile.mjs(pnpm ops setup env-production と 1 つ)
 // デプロイの前の揃え(syncProductionEnv、pnpm live が本番に出す時に守りの後で呼ぶ、D462 (2)): .env.production の空でない鍵のうち
 //   Vercel の本番に無い名を、その値で足す(足すだけ・上書きしない・足した名を画面に。VERCEL_ で始まる名は Vercel のもの)
 // 終了コード: 0 = した / 1 = 使い方の誤り・守りが止めた(本番の方針 off・許可なし・確認なし)/ 3 = 前提なし(CLI・ログイン・リンク)/ 5 = vercel が失敗
 // 説明: scripts/operations/vercel/README.md
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { parseEnvFile } from "../../workflow/backend-selection/lib.mjs";
+import { ENV_PRODUCTION, readStdin, readValueInput, writeEnvValue } from "../setup/lib.envFile.mjs";
 export const ENVIRONMENTS = ["production", "preview", "development"];
 
 /** 動作 → { usage, write } */
@@ -70,18 +72,6 @@ export function planOf(action, args) {
   }
 }
 
-/** 値の末尾の改行 1 つを外す */
-const trimValue = (s) => s.replace(/\r?\n$/, "");
-
-const readStdin = () => {
-  if (process.stdin.isTTY) return null;
-  try {
-    return readFileSync(0, "utf8");
-  } catch {
-    return null;
-  }
-};
-
 /**
  * 前半: 使い方・値・前提(CLI・ログイン・リンク)を確かめる(vercel の見るだけの命令のほか何も呼ばない、許可も読まない)。
  * 本番の方針と許可は書く 3 動作の入口の守り guardDeploy が確かめる。→ { code }(止める)| { prepared }(後半へ。production = 向き先が本番)
@@ -97,17 +87,12 @@ export async function prepareVercel(action, args, { print = console.log, cwd = p
   const root = checkoutRoot(cwd);
   let value = null;
   if (plan.needsValue) {
-    if (plan.valueFile) {
-      const file = path.resolve(cwd, plan.valueFile);
-      if (!existsSync(file)) {
-        print(`vercel: --value-file の ${plan.valueFile} がありません。呼んでいません`);
-        return { code: 1 };
-      }
-      value = trimValue(readFileSync(file, "utf8"));
-    } else {
-      const s = stdin();
-      value = s === null ? null : trimValue(s);
+    const input = readValueInput({ valueFile: plan.valueFile, cwd, stdin });
+    if ("missing" in input) {
+      print(`vercel: --value-file の ${input.missing} がありません。呼んでいません`);
+      return { code: 1 };
     }
+    value = input.value;
     if (!value) {
       print(`vercel: 値がありません(標準入力か --value-file=<道> で渡す。引数には書かない)。呼んでいません`);
       return { code: 1 };
@@ -162,30 +147,6 @@ export function executeVercel({ action, spec, plan, root, value, production }, {
     print(`vercel: ${ENV_PRODUCTION} にも ${plan.argv[0][2]} を書きました(同じ値)`);
   }
   return 0;
-}
-
-/** 本番の値のファイル(checkout の根) */
-export const ENV_PRODUCTION = ".env.production";
-
-/** env のファイルの 1 行の値(空白・#・引用符・改行を含む値は引用符で囲む。改行は \n) @param {string} value */
-export function envValueText(value) {
-  if (value.includes("\n")) return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
-  if (!/[\s#"'`]/.test(value)) return value;
-  return value.includes('"') ? `'${value}'` : `"${value}"`;
-}
-
-/**
- * env のファイルに 名前=値 を書く: 同じ名の行(コメントでない、export 付きも)を置き換え、無ければ末尾に足す。ファイルが無ければ作る
- * @param {string} file @param {string} name @param {string} value
- */
-export function writeEnvValue(file, name, value) {
-  const line = `${name}=${envValueText(value)}`;
-  const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-  const lines = text === "" ? [] : text.replace(/\n$/, "").split("\n");
-  const at = lines.findIndex((l) => new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=`).test(l));
-  if (at >= 0) lines[at] = line;
-  else lines.push(line);
-  writeFileSync(file, `${lines.join("\n")}\n`);
 }
 
 /** vercel env ls の出力 → 名前(表の行 = 最初の語が名前で、後ろの列に環境の名がある行。見出し・CLI の版の行は数えない) @param {string} text */

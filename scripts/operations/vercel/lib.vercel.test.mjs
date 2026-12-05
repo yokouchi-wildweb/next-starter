@@ -9,8 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { parseEnvFile } from "../../workflow/backend-selection/lib.mjs";
-import { ACTIONS, envValueText, executeVercel, planOf, prepareVercel, syncProductionEnv, vercelEnvNames, vercelLinkFiles, writeEnvValue } from "./lib.vercel.mjs";
+import { ACTIONS, executeVercel, planOf, prepareVercel, syncProductionEnv, vercelEnvNames, vercelLinkFiles } from "./lib.vercel.mjs";
 
 /** 一時のチェックアウト(git の木 + リンク)と、呼ばれた引数と標準入力を記録する偽の vercel */
 function checkout(t) {
@@ -55,16 +54,6 @@ test("env-add の本番: vercel に足せた後、.env.production の同じ名�
   assert.equal(add("DEV_ONLY", "development", "d"), 0);
   assert.equal(readFileSync(path.join(root, ".env.production"), "utf8"), '# c\nAPP_ENV=production\nFOO="new value"\nBAR=b\n');
   assert.match(readFileSync(log, "utf8"), /env add FOO production <new value>/);
-});
-
-test("envValueText・writeEnvValue: 読み手 parseEnvFile で同じ値に戻る(空白・# ・引用符)。ファイルが無ければ作る", (t) => {
-  const { root } = checkout(t);
-  const file = path.join(root, ".env.production");
-  const values = { A: "plain", B: "with space", C: "a#b", D: 'say "hi"', E: "x=y" };
-  for (const [k, v] of Object.entries(values)) writeEnvValue(file, k, v);
-  const back = parseEnvFile(readFileSync(file, "utf8"));
-  for (const [k, v] of Object.entries(values)) assert.equal(back.get(k), v, k);
-  assert.equal(envValueText("a\nb"), '"a\\nb"');
 });
 
 test("syncProductionEnv: .env.production の空でない鍵のうち Vercel の本番に無い名だけを足す(VERCEL_ は除く)。足すのに失敗したら ok: false", (t) => {

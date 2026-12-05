@@ -7,7 +7,7 @@ argument-hint: "[select | <セットアップ定義の名前>]"
 role: guide the setup services (src/lib/setup point setupServices) from the read-only status to done, one service at a time, with the user choosing how each service is done
 source_of_truth: service rules, status states, output = scripts/operations/setup/README.md | service fields (run, check, humanOnly, env how / secret) = src/lib/setup/README.md | screen steps = each service's guide page docs/setup/services/\<service\>.md (index docs/setup/README.md) | the selection table = scripts/workflow/backend-selection/README.md | the processing stays in the commands
 args: $ARGUMENTS | none → STEPS 1-7 | `select` → SELECT, then STEPS | a setup service name → ONE SERVICE
-out_of_scope: production env and deploy (the dangerous kinds: /allow evp, /vercel) | running the app to check (/devcheck) | changing a setup service or a guide page (a gap → tell the user, file it as the owner's work)
+out_of_scope: deploy (pnpm live) | a production value without the user's evp permit (step 5) | running the app to check (/devcheck) | changing a setup service or a guide page (a gap → tell the user, file it as the owner's work)
 
 ## RULES (secrets — every step)
 - a value never appears in a command argument, your own lines, a record or a commit | a secret (`secret: true`) not even masked in part
@@ -64,7 +64,10 @@ out_of_scope: production env and deploy (the dangerous kinds: /allow evp, /verce
      - a value shown once (an API key, a client secret, a service account key file) → take it into a file at that moment (RULES)
      - a sign-in flow handed to the user expires (the connection flow is 10 minutes) → open it only when the user is ready
    - 3 the user gives the value: ask for the names this service misses | STOP: wait for the values
-   - writing a value (ways 2 and 3): only after the user's yes for this service | `.env.development` → `pnpm workflow devcheck run env-add <name>` with the value on stdin (the command never prints it) | `.env.production` and the hosting env → the user's part (/allow evp, /vercel), never by you
+   - writing a value (ways 2 and 3): only after the user's yes for this service
+     - `.env.development` → `pnpm workflow devcheck run env-add <name>` with the value on stdin (the command never prints it)
+     - `.env.production` → only on the user's own `/allow evp` (or their words relayed): `pnpm workflow devcheck danger evp` → its `pnpm ops setup env-production <name>`, value on stdin
+     - a Vercel-linked checkout → /vercel `env-add <name> production` instead (writes Vercel and the file)
 6. **re-check**: `pnpm ops setup status` → the service `済` in the files it needed → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `足りない` → name the missing names and ask again how to go on
 7. **report** once at the end (or when the user stops):
    ```
