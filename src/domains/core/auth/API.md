@@ -94,7 +94,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, unavailable, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。行は一意 `users_email_uq` が数える全部(論理削除の行も)を読み、論理削除の行(管理者の削除)だけが持つアドレスは `unavailable: true`(呼び手が 403 `email_unavailable` で断る、戻す行にしない、D122)。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
 
 - 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しの間は置かない(D139)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
-- `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、管理者が削除した(論理削除の)行だけが持つアドレスは 403 `{ message, code: "email_unavailable", details: { contactPath } }`(D122、送らない)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。招待の保留コードはリンクの値が運ぶ
+- `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、管理者が削除した(論理削除の)行だけが持つアドレスは 403 `{ message, code: "email_unavailable", details: { contactPath } }`(D122、送らない)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。スイッチ `authConfig.userEmailPassword` が切なら何より先に 403 `{ message, code: "email_password_closed" }`(送らない)。招待の保留コードはリンクの値が運ぶ
 - `POST /api/auth/links/continue` `{ token }`(門番 signup): 新規登録のリンクを使い切り、相手を決め直して(本登録済み 409 `already_registered`、リンクは使わない / 退会者を断る 403 `withdrawn_refused`)券を開き Cookie を置く → 200 `{ next: authConfig.signup.afterVerificationPath, destination }`。再設定のリンクはここでは使わない
 - 期限切れの行は expiryRules の項目 `verificationLinksPrune`・`registrationTicketsPrune` が消す
 
@@ -109,10 +109,10 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `completePasswordReset` | `({ body: { token, password }, cookies, ip? })` → `{ destination, requiresReactivation }` | 形(パスワードは本登録と同じ決まり)→ リンクを使い切る → `setAccountPassword`(資格を設定・ロックの数を戻す・全セッションを失効 = `sessions_invalidated_at`)→ `bindVerifiedIdentity`(認証時刻 = 今)→ `establishSession`(今の端末へ出し直す)→ `auth.passwordChanged`(D80 D91 (d)) |
 | `accountStatusOf` | `(email)` → `account_not_found \| wrong_password` | パスワードのログインを断られた理由(D82) |
 
-- `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found` / 429 `link_email_limited`
+- `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found`(スイッチ `userEmailPassword` が切の一般の利用者も同じ答えで送らない。`POST /api/auth/password/reset` も 404)/ 429 `link_email_limited`
 - `POST /api/auth/password/reset` `{ token, password }`(rateLimit `passwordReset`): 200 `{ destination, requiresReactivation }` + セッションの Cookie / 400 `link_invalid`・入力 / 404 `account_not_found` / 403 セッションを出せない状態。リンクは GET では使わない(着地の画面の『続ける』の後に新しいパスワードと送る)
 - `POST /api/auth/password/account-status` `{ email }`(rateLimit `signupEmail`): 200 `{ code, message }`。選んだ実装のパスワードをクライアントで確かめて断られた後に画面が聞く
-- ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す
+- ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す。メール + パスワードを使えない人(スイッチ `userEmailPassword`、`services/server/emailPassword.ts`)は、自前のログインが 403『このアカウントではログインできません』、Firebase のログインの手段 pwd が 403 `email_password_closed`
 - ロック中(D87): 自前のログインは 403 `{ code: "account_locked", details: { permanent, minutesLeft, lockedUntil } }`(`LOGIN_LOCKED_CODE`・`LoginLockedDetails`。message は user のロックの決まりの文のまま = 管理者のログインが出す)。利用者の画面は `authConfig.login.texts` の `locked`(`{minutes}`)/ `lockedPermanent` を出し、ロック中に wrong_password は出さない
 
 ### 登録の流れ(auth.signupFlow、02-6)
@@ -127,7 +127,7 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `submitSignup` | `({ token, form, providers, responseCookies, ip?, acquisition?, pendingInviteCode? })` → `{ user, destination, requiresReactivation, inviteCode, isRejoin }` | 下の `POST /api/auth/signup/submit` |
 
 - 券を開く所: `POST /api/auth/links/continue`(メール)・外部の提供元の戻り(新しい身元・入口 `intent=signup` の退会者・古い仮の行、`connections/login.ts`)。退会者のログイン(`POST /api/auth/local/login`・Firebase のログイン・外部の提供元の入口 login)は 403 `account_unavailable`(券もセッションも出さない、D124)
-- `GET /api/auth/signup/ticket`(門番 signup): 200 `{ email(表示だけ D76), entry, method, provider: { name, label } | null, initialName(外部 = 提供元の表示名、ほか空。退会者の戻りも同じ D124), rejoin, needsPassword(メールの登録だけ), consents([{ document, version, title }] = 同意を取る文書と版と題名、題名は legal の文書の題名で表示だけ), destination }` / 400 `ticket_invalid` / 409 / 403(`withdrawn_refused`・`email_unavailable`)。何も書かない
+- `GET /api/auth/signup/ticket`(門番 signup): 200 `{ email(表示だけ D76), entry, method, provider: { name, label } | null, initialName(外部 = 提供元の表示名、ほか空。退会者の戻りも同じ D124), rejoin, needsPassword(メールの登録だけ), consents([{ document, version, title }] = 同意を取る文書と版と題名、題名は legal の文書の題名で表示だけ), destination }` / 400 `ticket_invalid` / 409 / 403(`withdrawn_refused`・`email_unavailable`・`email_password_closed` = メールの券でスイッチ `userEmailPassword` が切、submit も同じ)。何も書かない
 - `POST /api/auth/signup/submit`(門番 signup、回数 signupRegister + signupSubnet、reCAPTCHA REGISTER): 本文 `SignupSubmitSchema` = `{ name, password?, agreeToTerms: true, consents?: { [項目の name]: 値 }, role?, profileData?, inviteCode? }`(誰かとメールは券が持つ)
   - 1 つの節目の取引: 券を消す(同じ券の 2 回目 = 400 `ticket_invalid`)→ `createWithIdentity` → 外部の身元は情報の入れ物と用途 login の `granted` → 規約の同意の行(legal `recordTermsConsents`: 利用規約・プライバシーポリシー、版 = `lastUpdatedAt` ?? `enactedAt`)→ 受け口 `signupConsents` の項目
   - コミットの後(失敗しても登録は止めない): プロフィール・流入経路・招待コード(フォームの値 → 券の印 → 招待リンクの Cookie)・milestone `user_registered`・登録完了のメール → `bindVerifiedIdentity`(認証時刻 = 券を開いた時)→ `establishSession`
@@ -179,7 +179,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | `accountConnectionsOf(providers).removeMyConnectionUse` | `({ userId, provider, use })` | 本人のその提供元の身元の用途を `removeConnectionUse`(理由 user)で外す。無い 404・最後のログイン 409 |
 | `claimTicketIdentity` | `({ userId, ticketToken, providers })` → `{ provider }` | 外部ログインが本登録済みのメールに当たった時の券(入口 login、提供元の身元)を本人に結ぶ(D91 (c))。`addConnectionUse` の login の組(ほかの人の身元 409 `held_by_other`・上限 409 `limit_reached`)→ 券を消す。無い・期限切れ 400 `ticket_invalid` |
 
-- `POST /api/me/password/set` `{ password }` → 200 `{ ok: true }`
+- `POST /api/me/password/set` `{ password }` → 200 `{ ok: true }`(set・change とも、スイッチ `userEmailPassword` が切の一般の利用者は 403 `email_password_closed`、管理者は通る)
 - `POST /api/me/password/change` `{ currentPassword?, currentIdToken?, newPassword }`(rateLimit `login`)→ 200 `{ ok: true }` + セッションの Cookie
 - `GET /api/me/connections` → 200 `{ connections }` / `DELETE /api/me/connections/[provider]/[use]` → 200 `{ ok: true }`
 - `POST /api/me/connections/claim-ticket`(券は Cookie `reg_ticket`)→ 200 `{ provider }` + Cookie を消す。外部ログインの戻りは already_registered の時に券を開いて Cookie を置いてから `/login?login_error=already_registered` へ送る

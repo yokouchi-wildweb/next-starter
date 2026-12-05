@@ -18,6 +18,7 @@ import { message as passwordChangedMessage } from "../../../plugs/messages/passw
 import { getAuthOperations } from "../authPort";
 import { removeConnectionUse } from "../connections/removeUse";
 import { findIdentityOfUser, listGrantsOfUser, listIdentitiesOfUser, listInfosOfUser, loginIdentityIdsOfUser } from "../connections/store";
+import { emailPasswordOpenForUser } from "../emailPassword";
 import { bindVerifiedIdentity } from "../identity";
 import { holderOfUser } from "../reset";
 import { establishSession } from "../session/establishSession";
@@ -59,6 +60,7 @@ function sendQuietly(label: string, send: () => Promise<unknown>): void {
 
 export const { setOwnPassword, changeOwnPassword } = createOwnPassword<ResponseCookies>({
   holderOfUser: (userId) => holderOfUser(userId),
+  passwordOpenFor: emailPasswordOpenForUser,
   emailOf: async (userId) => {
     const user = await userService.get(userId);
     return user ? (user.email ?? null) : undefined;

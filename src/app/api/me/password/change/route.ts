@@ -4,7 +4,7 @@
 // 自前のパスワードの人は currentPassword、選んだ実装(Firebase など)のパスワードの人は画面が今のパスワードで口 authClient からログインし直したトークン
 // currentIdToken(5 分以内の認証、持つアカウントと同じ)。新しいパスワードは決まり(passwordRuleSchema)。
 // 全セッションを失効させ、今の端末に出し直し、auth.passwordChanged を送る。
-// 応答 200 { ok: true } + セッションの Cookie / 400 入力・wrong_password・no_password。IP ごとの回数はログインと同じ rateLimit login(今のパスワードの当て推量)
+// 応答 200 { ok: true } + セッションの Cookie / 400 入力・wrong_password・no_password / 403 email_password_closed(スイッチ authConfig.userEmailPassword が切の一般の利用者、管理者は通る)。IP ごとの回数はログインと同じ rateLimit login(今のパスワードの当て推量)
 
 import { NextResponse } from "next/server";
 import { z } from "zod";

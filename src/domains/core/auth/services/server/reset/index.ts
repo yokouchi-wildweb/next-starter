@@ -8,6 +8,7 @@ import { listActiveByNormalizedEmail } from "@/domains/core/user/services/server
 import { USER_REGISTERED_STATUSES } from "@/domains/core/user/constants";
 
 import { message as passwordChangedMessage } from "../../../plugs/messages/passwordChanged";
+import { emailPasswordOpenForUser } from "../emailPassword";
 import { bindVerifiedIdentity } from "../identity";
 import { passwordAccountOf } from "../identity/passwordAccount";
 import { localCredentialOf } from "../identity/identityReads";
@@ -29,6 +30,7 @@ export const { holderOfUser, passwordHolderOf } = createPasswordHolders({
 export const { requestPasswordReset, completePasswordReset, accountStatusOf } = createPasswordReset({
   passwordHolderOf: (email) => passwordHolderOf(email),
   holderOfUser: (userId) => holderOfUser(userId),
+  passwordOpenFor: emailPasswordOpenForUser,
   issueLink: (input) => issueLink(input),
   consumeLink: (token, kind) => consumeLink(token, kind),
   setPassword: setAccountPassword,

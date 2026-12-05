@@ -2,7 +2,7 @@
 //
 // メール / OAuth のログイン(createFirebaseSession)の最終ログインの更新の検査(DB・Firebase なし。口 auth は差し替え口で偽物)。
 // 他のログインと同じ userService.updateLastAuthenticated(ip)を使う(user_login_events の記録・ロックアウトの数の解除)。
-// 拒否(403)なら呼ばない。トークンは通常の maxAge
+// 拒否(403)なら呼ばない。トークンは通常の maxAge。手段 pwd はメール + パスワードの判断(./emailPassword.ts、偽物)が断れば 403 email_password_closed
 // 実行: pnpm test src/domains/core/auth/services/server/firebaseSession.lastAuth.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -10,6 +10,16 @@ import assert from "node:assert/strict";
 
 const calls: string[] = [];
 let currentUser: Record<string, unknown> | null = null;
+let method: string | null = "pwd";
+// メール + パスワードの判断の偽物(判断そのものは emailPassword.test.ts): 管理者はいつも、ほかはスイッチ
+let switchOn = true;
+class FakeClosedError extends Error {
+  readonly status = 403;
+  readonly code = "email_password_closed";
+}
+mock.module("./emailPassword", {
+  namedExports: { emailPasswordOpenFor: (role: string) => role === "admin" || switchOn, EmailPasswordClosedError: FakeClosedError },
+});
 
 // 利用者は確かめた身元を結ぶ bindVerifiedIdentity が身元の表(偽物)→ userService.findIdentityUser で引く → currentUser
 // 身元の表は偽物(身元の行が在れば login の許可も在る)
@@ -53,7 +63,7 @@ before(async () => {
     isConfigured: () => ({ configured: true }),
     bind: () =>
       ({
-        verifyCredential: async () => ({ accountId: "provider-uid", email: null, phoneNumber: null, authTime: null, issuer: "https://securetoken.google.com/test", method: "pwd" }),
+        verifyCredential: async () => ({ accountId: "provider-uid", email: null, phoneNumber: null, authTime: null, issuer: "https://securetoken.google.com/test", method }),
       }) as unknown as import("@/lib/authBackend/server").AuthOperations,
   });
 });
@@ -65,6 +75,8 @@ after(async () => {
 
 beforeEach(() => {
   calls.length = 0;
+  method = "pwd";
+  switchOn = true;
   mock.method(console, "error", () => {});
 });
 
@@ -93,4 +105,17 @@ test("拒否(withdrawn・security_locked)は最終ログインを更新しない
     await assert.rejects(createFirebaseSession(input));
   }
   assert.deepEqual(calls, []);
+});
+
+test("スイッチが切: 一般の利用者の手段 pwd は 403 email_password_closed で最終ログインを更新しない。外部の手段・管理者は通る", async () => {
+  switchOn = false;
+  currentUser = row("active");
+  await assert.rejects(createFirebaseSession(input), (error: unknown) => error instanceof FakeClosedError);
+  assert.deepEqual(calls, []);
+  method = "oauth";
+  await createFirebaseSession(input);
+  method = "pwd";
+  currentUser = { ...row("active"), role: "admin" };
+  await createFirebaseSession(input);
+  assert.equal(calls.length, 2);
 });

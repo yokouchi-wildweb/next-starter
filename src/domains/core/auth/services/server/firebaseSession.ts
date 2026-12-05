@@ -10,6 +10,7 @@ import { DomainError } from "@/lib/errors";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 
 import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
+import { EmailPasswordClosedError, emailPasswordOpenFor } from "./emailPassword";
 import { bindVerifiedIdentity } from "./identity";
 import { issueBoundSessionToken } from "./session/establishSession";
 import { assertSessionStatus } from "./session/sessionToken";
@@ -73,6 +74,9 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   // 状態の分岐(security_locked・pending・withdrawn は 403。inactive は復帰フラグを立ててセッション発行、
   // suspended・banned はセッション発行後に /restricted へ誘導)。establishSession と同じ部品
   const { requiresReactivation } = assertSessionStatus(user);
+
+  // メール + パスワード(手段 pwd)は一般の利用者にスイッチ userEmailPassword が入の時だけ(管理者はいつも。./emailPassword.ts)。断る時は何も書かない
+  if (verified.method === "pwd" && !emailPasswordOpenFor(user.role)) throw new EmailPasswordClosedError();
 
   // 最終ログインを更新する(ログインの記録 user_login_events と、成功によるロックアウトの数の解除も。他のログインと同じ)
   await userService.updateLastAuthenticated(user.id, { ip });

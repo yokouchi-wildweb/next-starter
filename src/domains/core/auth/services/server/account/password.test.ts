@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/account/password.test.ts
 // 本人のパスワード(偽物の依存、DB 不要): 足す = 持つ人 409・メール無し 400・足して loginAdded / 変える = 自前は今のパスワード・提供元はトークン(同じアカウント・5 分以内)、
-// 通れば設定 → セッションの出し直し → passwordChanged
+// 通れば設定 → セッションの出し直し → passwordChanged / スイッチ userEmailPassword が切の一般の利用者はどちらも 403 email_password_closed
 // 実行: pnpm test src/domains/core/auth/services/server/account/password.test.ts
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,6 +20,7 @@ const state = {
   email: "a@example.com" as string | null | undefined,
   localOk: true,
   token: null as { accountId: string; issuer: string; authTime: number | null } | null,
+  open: true,
   calls: [] as string[],
 };
 
@@ -28,11 +29,13 @@ beforeEach(() => {
   state.email = "a@example.com";
   state.localOk = true;
   state.token = null;
+  state.open = true;
   state.calls = [];
 });
 
 const service = createOwnPassword<string>({
   holderOfUser: async () => state.holder,
+  passwordOpenFor: async () => state.open,
   emailOf: async () => state.email,
   attachPassword: async ({ email, password }) => void state.calls.push(`attach:${email}:${password}`),
   verifyLocalPassword: async () => state.localOk,
@@ -86,4 +89,12 @@ test("変える(提供元): トークンは同じアカウント・5 分以内�
 
 test("変える: パスワードを持たない人は 400 no_password", async () => {
   await assert.rejects(service.changeOwnPassword({ userId: "u1", currentPassword: "x", newPassword: "new-pass-123", cookies: "c" }), codeOf("no_password"));
+});
+
+test("スイッチが切の一般の利用者: 足す・変えるとも 403 email_password_closed で何もしない", async () => {
+  state.open = false;
+  await assert.rejects(service.setOwnPassword({ userId: "u1", password: "password123" }), (error: unknown) => codeOf("email_password_closed")(error) && (error as DomainError).status === 403);
+  state.holder = localHolder;
+  await assert.rejects(service.changeOwnPassword({ userId: "u1", currentPassword: "old-pass-1", newPassword: "new-pass-123", cookies: "c" }), codeOf("email_password_closed"));
+  assert.deepEqual(state.calls, []);
 });

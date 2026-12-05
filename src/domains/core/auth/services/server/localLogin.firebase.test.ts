@@ -4,6 +4,7 @@
 // - Firebase のサーバー側が未設定: カスタムトークンを作らず firebaseCustomToken: null、セッションは出る
 // - 設定済み: 今まで通りカスタムトークンを作る(uid = セッションの userId、claims { admin: true })
 // - 退会者: 403 account_unavailable(券もセッションも出さない、D124)
+// - 一般の利用者: 口 auth が firebase(backend-selection.json)なら自前のパスワードでは入れない 403(./emailPassword.ts の ownPasswordOpenFor。区分の表は emailPassword.test.ts)
 // 実行: pnpm test src/domains/core/auth/services/server/localLogin.firebase.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -123,5 +124,19 @@ test("退会者のログインは 403 account_unavailable『このアカウン�
     assert.deepEqual(customTokenCalls, []);
   } finally {
     admin.status = "active";
+  }
+});
+
+test("一般の利用者: 口 auth が firebase なら自前のパスワードのログインは 403『このアカウントではログインできません』、セッションを出さない", async () => {
+  firebaseConfigured = true;
+  admin.role = "user";
+  try {
+    await assert.rejects(
+      localLogin({ email: "a@example.test", password: "pw" }),
+      (error: unknown) => error instanceof Error && (error as { status?: number }).status === 403 && error.message === "このアカウントではログインできません",
+    );
+    assert.deepEqual(customTokenCalls, []);
+  } finally {
+    admin.role = "admin";
   }
 });
