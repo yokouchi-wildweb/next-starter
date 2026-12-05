@@ -93,6 +93,7 @@ firebase deploy --only storage --project <project-id>
 
 - login: Firebase コンソール（Google アカウント）へのログイン、プロジェクトの作成
 - consent: プロジェクト作成時の Firebase の規約への同意
+- payment: 請求先つきの GCP プロジェクトに Firebase を足すと出る Blaze（従量）の料金プランの確認
 - `firebase deploy` は `firebase login`（ブラウザ）を済ませた端末で動く。CLI は `npx firebase-tools@latest <命令>` でも動く（要確認: ログインの共有）
 
 ## 確かめ方

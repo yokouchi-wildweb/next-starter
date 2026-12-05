@@ -1,5 +1,5 @@
 // src/lib/line/plugs/setupServices/line.ts
-// 増設点 setupServices(lib setup)のセットアップ定義 line: LINE のログイン。スイッチは無く、値が揃えばログインに出る。出る条件は空(使うかは任意)。手順: docs/setup/services/line.md
+// 増設点 setupServices(lib setup)のセットアップ定義 line: LINE のログイン。スイッチは無く、値が揃えばログインに出る。出る条件は空(使うかは任意)。人の手: ログイン・開発者の登録・LINE Developers Agreement とメール権限の申請の同意。手順: docs/setup/services/line.md
 
 import type { SetupService } from "@/lib/setup/points";
 
@@ -13,6 +13,6 @@ export const service: SetupService = {
     LINE_PROVIDER_ID: { how: "console", secret: false },
   },
   console: "https://developers.line.biz/console/",
-  humanOnly: ["login", "identity"],
+  humanOnly: ["login", "identity", "consent"],
   guide: "docs/setup/services/line.md",
 };

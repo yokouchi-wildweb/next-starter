@@ -17,8 +17,8 @@
 
 | 名前 | 手に入れ方 | 秘密 |
 |---|---|---|
-| `STORAGE_PUBLIC_BUCKET` | console | いいえ |
-| `STORAGE_PRIVATE_BUCKET` | console | いいえ |
+| `STORAGE_PUBLIC_BUCKET` | run | いいえ |
+| `STORAGE_PRIVATE_BUCKET` | run | いいえ |
 
 - 値はバケットの名前（`gs://` は付けない）。手順 2 で自分で決めた名前
 - 置き場: `.env.development`・`.env.production` と、Vercel の環境変数
@@ -45,7 +45,7 @@
 
 ## 人にしかできない場面
 
-- payment: 請求先アカウントの作成とカードの登録（バケットの作成に必須）
+- 無し: バケットは手順 3 の命令がサービスアカウントの鍵で作る。請求先アカウント（カードの登録）はプロジェクトの作成の時に選ぶ = [gcpServiceAccount](gcpServiceAccount.md) の payment
 
 ## 確かめ方
 

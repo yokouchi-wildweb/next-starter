@@ -52,7 +52,8 @@ LINE の準備は箱が多く、名前が似ている。上から順に入れ子
 ## 人にしかできない場面
 
 - login: LINE ビジネス ID の作成と LINE Developers Console へのログイン
-- identity: 開発者の登録・メールの権限の申請(同意とスクショ)
+- identity: 開発者の登録・メールの権限の申請のスクショ
+- consent: チャネル作成の LINE Developers Agreement と、メールの権限の申請の同意 2 つ
 - チャネルの公開(Published への切り替え、戻せない)の判断
 
 ## 確かめ方
