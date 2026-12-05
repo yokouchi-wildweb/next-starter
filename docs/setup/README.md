@@ -1,0 +1,52 @@
+# docs/setup
+
+## Overview
+
+外部サービス(DB・認証・メール・ファイルの置き場・外部ログインなど)を使えるようにする手順の置き場。人が管理画面で行う設定と、env に持ち帰る値を書く。
+
+- `services/` = 準備の札 1 枚に 1 ページ。ページ名 = 札の名前(`<持ち主>/plugs/setupCards/<名前>.ts` のファイル名)= 札の `guide`(`docs/setup/services/<名前>.md`)
+- 上の段 = サービスをまたぐ文書(1 枚の札に収まらない設定、立ち上げの通し手順)
+- 札(`src/lib/setup` の増設点 `setupCards`)はページを指すだけで、画面の手順はページが持つ
+
+## Usage
+
+### サービスのページ(services/)
+
+見出しは 6 つで、この順に固定(書くことが無い見出しは「なし」):
+`## 仕組み` / `## 持ち帰る値`(札の env の名前と how・secret をそのまま)/ `## 手順` / `## 人にしかできない場面` / `## 確かめ方` / `## 落とし穴`
+
+常に出る札:
+
+- [neon](services/neon.md) — Neon(PostgreSQL のデータベース)
+- [jwt](services/jwt.md) — JWT の署名の秘密(ログインの session)
+- [encryption](services/encryption.md) — 暗号化の鍵(連携の鍵などを DB に暗号化して保存)
+- [unsubscribe](services/unsubscribe.md) — 配信停止のリンクの署名の秘密
+- [appBaseUrl](services/appBaseUrl.md) — アプリの公開 URL(APP_BASE_URL)
+- [cron](services/cron.md) — 定期処理の呼び出しの秘密(CRON_SECRET)
+- [gcpServiceAccount](services/gcpServiceAccount.md) — GCP のサービスアカウントの鍵
+- [gcs](services/gcs.md) — Google Cloud Storage(ファイルの置き場)
+
+選んだ実装で出る札(firebase・resend・sendgrid)と、使うと決めた時の札(google・line・x、外部ログイン):
+
+- [firebase](services/firebase.md) — Firebase(認証のクライアント)
+- [resend](services/resend.md) — Resend(メールの送信)
+- [sendgrid](services/sendgrid.md) — SendGrid(メールの送信)
+- [google](services/google.md) — Google のログイン(OAuth)
+- [line](services/line.md) — LINE のログイン
+- [x](services/x.md) — X のログイン(OAuth 2.0)
+
+### サービスをまたぐ文書(上の段)
+
+- [新規プロジェクトの立ち上げ_フォークからデプロイまで](新規プロジェクトの立ち上げ_フォークからデプロイまで.md) — fork の立ち上げの通し手順
+- [SMS認証（電話番号認証）のセットアップ方法](SMS認証（電話番号認証）のセットアップ方法.md) — 電話番号の確かめ(phoneVerification・Firebase Phone Auth)
+- [StorageのCORS設定（リモートメディア読み取りの基盤前提）](StorageのCORS設定（リモートメディア読み取りの基盤前提）.md) — バケットの CORS(storage・storageCors・seamlessVideo)
+
+## Extension
+
+- fork が足した札のページは同じ `services/<札の名前>.md` に置き、この README の一覧に 1 行足す
+- 札の `guide` はこの置き場と名前に合わないと `pnpm check extensions` が止める(`scripts/structure/extensions/setupCards.mjs`)
+
+## Related
+
+- `src/lib/setup/README.md` — 準備の札の型と増設点
+- `scripts/operations/setup/` — `pnpm ops setup env`(env ファイルを作り、手元で作る秘密を埋める)
