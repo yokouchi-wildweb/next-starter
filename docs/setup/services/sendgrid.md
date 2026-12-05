@@ -2,7 +2,7 @@
 
 ## 仕組み
 
-- メールの口(選ぶ点 `mail`)の実装の 1 つ。根の選択表 `backend-selection.json` の `mail` を `sendgrid` にした時に使われ、札もその時に出る(Tier1 の版は `resend`)
+- メールの口(選ぶ点 `mail`)の実装の 1 つ。根の選択表 `backend-selection.json` の `mail` を `sendgrid` にした時に使われ、セットアップ定義もその時に出る(Tier1 の版は `resend`)
 - 選ぶ: `pnpm workflow backend-selection set mail sendgrid`。`send()` は選んだ 1 つの実装だけを呼び、選ばない実装の SDK は読まない
 - 送信元のアドレスと名前は環境変数でなく設定 `src/config/lib/mail.config.ts` の `defaultFrom` / `defaultFromName`(上流は `@/business` の `mail` を写す)。SendGrid の側でその送信元を認証しておく
 - 鍵が無いと送る時に `MailNotConfiguredError` を投げる(起動は止まらず、起動時の知らせに 1 行出る)。会員登録・パスワード再設定など必須の連絡は送れないと 500 になる

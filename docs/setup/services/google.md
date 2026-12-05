@@ -3,8 +3,8 @@
 ## 仕組み
 
 - lib authBackend の増設点 `connectionProviders` の項目 `google`(`src/lib/google`)。Google のアカウントでのサインイン・サインアップ(用途 login だけ、範囲 `openid email profile`)。身元の結び付け・利用者の作成・セッションはドメイン認証の流れ
-- スイッチは無い: `GOOGLE_OAUTH_CLIENT_ID` と `GOOGLE_OAUTH_CLIENT_SECRET` が両方そろった時だけ項目が出る。どちらかが空なら開始・戻りの住所は 404、画面にボタンが出ない。使うかは任意(札の出る条件は空)
-- コールバックの URL = `APP_BASE_URL` + `/api/auth/connections/google/callback`(末尾の `/` は落とす)。開始と交換の両方で同じ式で作るので、`APP_BASE_URL` を先に決める(札の after: appBaseUrl)
+- スイッチは無い: `GOOGLE_OAUTH_CLIENT_ID` と `GOOGLE_OAUTH_CLIENT_SECRET` が両方そろった時だけ項目が出る。どちらかが空なら開始・戻りの住所は 404、画面にボタンが出ない。使うかは任意(セットアップ定義の出る条件は空)
+- コールバックの URL = `APP_BASE_URL` + `/api/auth/connections/google/callback`(末尾の `/` は落とす)。開始と交換の両方で同じ式で作るので、`APP_BASE_URL` を先に決める(セットアップ定義の after: appBaseUrl)
 - 流れ: `GET /api/auth/connections/google/start?use=login&redirect_after=<サイト内のパス>` → Google の同意の画面 → 戻り → コードを PKCE つきで交換し、ID トークンを Google の公開鍵で検証
 - Google はアプリ内ブラウザ(LINE や X の中のブラウザ)でのログインを断るので、その中ではボタンを出さない
 - 無料。同意の画面が「テスト中」の間は登録したテストユーザー(100 人まで)だけがログインできる(2026-11 時点の調べ、要確認)

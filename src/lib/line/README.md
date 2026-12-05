@@ -268,7 +268,7 @@ import {
   - `messagingChannelAccessToken` / `messagingChannelSecret`: Messaging API のチャネル(上流の版: `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN` / `LINE_MESSAGING_CHANNEL_SECRET`)。トークンが無ければ送ると投げる、秘密が無ければ webhook は受けない
   - `liffId`: LIFF アプリの ID(任意、上流の版: `LIFF_ID`)
 - lib の中では env を読まない(読み口 `channels.ts` は設定だけを読む)
-- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/line.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+- 外部サービスのセットアップ定義(lib setup の増設点 `setupServices`): `plugs/setupServices/line.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
 
 ## Internals
 

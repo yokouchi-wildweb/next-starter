@@ -50,7 +50,7 @@ import type { DrizzleOverride } from "@/lib/drizzle";
 export default { max: 50, idleTimeout: 20, connectTimeout: 10 } satisfies DrizzleOverride;
 ```
 
-- 外部サービスの準備の札(lib setup の増設点 `setupCards`): `plugs/setupCards/neon.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
+- 外部サービスのセットアップ定義(lib setup の増設点 `setupServices`): `plugs/setupServices/neon.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
 
 ## Internals
 

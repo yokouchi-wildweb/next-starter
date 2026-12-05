@@ -1,6 +1,6 @@
 # JWT の署名の秘密(ログインの session)
 
-準備の札 `jwt`(`src/lib/jwt/plugs/setupCards/jwt.ts`、常に出る)の手順。ログインの session のトークンに署名する秘密を env に置く。
+セットアップ定義 `jwt`(`src/lib/jwt/plugs/setupServices/jwt.ts`、常に出る)の手順。ログインの session のトークンに署名する秘密を env に置く。
 
 ## 仕組み
 

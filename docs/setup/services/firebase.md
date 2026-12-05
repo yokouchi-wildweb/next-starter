@@ -1,6 +1,6 @@
 # Firebase（認証のクライアント）
 
-札: `src/lib/firebase/plugs/setupCards/firebase.ts`。選択表（`backend-selection.json`）の口 `auth` で `firebase` を選んだ時に出る（サーバーの `auth` と画面の `authClient` の両方）。先に済ませる札: [gcpServiceAccount](gcpServiceAccount.md)。
+セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `auth` で `firebase` を選んだ時に出る（サーバーの `auth` と画面の `authClient` の両方）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
 
 ## 仕組み
 
@@ -13,7 +13,7 @@
   - 6 つのどれかが空なら、画面側の Firebase は「未設定」として動く（`isFirebaseClientConfigured()`。`auth` と `fstore` に触れると `FirebaseNotConfiguredError`）。全部空でもアプリは起動する
 - このテンプレートが Firebase で使うのは、認証・Firestore（リアルタイム配信だけ）・旧バケットの読み取りだけ。Hosting は使わない（ホスティングは Vercel）。Cloud Functions も使わない
 - 旧バケット（`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`）: 新しいファイルは置かず、過去の URL の読み取りと、サーバー内部の旧位置（import・複製のコピー元など）にだけ使う。新しいファイルの置き場は [gcs](gcs.md) の 2 バケット
-- 選択表で `auth` に `local` を選んだリポはこの札が出ない。チャット（chatRoom）・電話番号認証（phoneVerification）など Firebase の画面側を直に使う機能を開くなら、この値が要る
+- 選択表で `auth` に `local` を選んだリポはこのセットアップ定義が出ない。チャット（chatRoom）・電話番号認証（phoneVerification）など Firebase の画面側を直に使う機能を開くなら、この値が要る
 
 ## 持ち帰る値
 

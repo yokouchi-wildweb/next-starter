@@ -1,6 +1,6 @@
 # アプリの公開 URL(APP_BASE_URL)
 
-準備の札 `appBaseUrl`(`src/lib/url/plugs/setupCards/appBaseUrl.ts`、常に出る)の手順。アプリが外に見せる自分のオリジン(メールのリンク・決済の戻り先・外部ログインの戻り先)を env に置く。
+セットアップ定義 `appBaseUrl`(`src/lib/url/plugs/setupServices/appBaseUrl.ts`、常に出る)の手順。アプリが外に見せる自分のオリジン(メールのリンク・決済の戻り先・外部ログインの戻り先)を env に置く。
 
 ## 仕組み
 
