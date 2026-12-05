@@ -33,7 +33,7 @@ export function Signup({ destination, loginEntries }: SignupProps) {
     <Section id="signup">
       <Stack gap="lg">
         {authConfig.userEmailPassword && <SignupEmailForm entry="signup" destination={destination} />}
-        <LoginEntries entries={loginEntries} intent="signup" />
+        <LoginEntries entries={loginEntries} intent="signup" divider={authConfig.userEmailPassword} />
 
         <Para size="xs" tone="muted" align="center" className="my-0">
           <Link href="/terms" className="text-primary hover:underline">利用規約</Link>

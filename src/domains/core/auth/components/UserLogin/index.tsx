@@ -42,7 +42,7 @@ export function UserLogin({ redirectTo = DEFAULT_REDIRECT_PATH, loginEntries, lo
 
         <LoginErrorMessage code={loginError} />
         {authConfig.userEmailPassword && <UserLoginEmailForm redirectTo={redirectTo} hasOtherMeans={loginEntries.length > 0} />}
-        <LoginEntries entries={loginEntries} />
+        <LoginEntries entries={loginEntries} divider={authConfig.userEmailPassword} />
         <Block className="mt-8">
           <Button variant="outline" asChild className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground">
             <Link href="/signup">
