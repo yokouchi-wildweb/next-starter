@@ -1,0 +1,42 @@
+# 定期処理の呼び出しの秘密(CRON_SECRET)
+
+準備の札 `cron`(`src/lib/cron/plugs/setupCards/cron.ts`、常に出る)の手順。定期処理の API(`/api/cron/<名前>`)を呼べる者を絞る秘密を env に置く。
+
+## 仕組み
+
+- 定期処理は 1 本ごとに `src/app/api/cron/<名前>/`(task.ts + route.ts)。Vercel Cron が `vercel.json` の `crons` に従って呼ぶ(`pnpm generate cron` が書く)
+- Vercel Cron は呼ぶ時に `Authorization: Bearer ${CRON_SECRET}` を自動で付ける。route は `verifyCronRequest`(`src/lib/cron/auth.ts`)で照らす:
+  - 段が development: 確かめずに通す(手元の動作確認用)
+  - それ以外(本番・preview・staging): ヘッダが `Bearer <CRON_SECRET>` と一致する時だけ通す
+  - `CRON_SECRET` が空: 拒む(401、fail-closed)
+- Vercel 以外で動かす時は、スケジューラから `pnpm task --due` を毎分呼ぶ。API を通らないので `CRON_SECRET` は要らない(DB などの env は要る)
+- 上流の定期処理(送り箱の配達・期限の削除・メッセージの送信など)はこの秘密が無いと本番で 1 本も動かない
+
+## 持ち帰る値
+
+- `CRON_SECRET` — 手元で作る(how: generated)・秘密(secret: true)
+
+## 手順
+
+1. 乱数の値を手元で作る(今は `pnpm ops setup env` が作らない。`.env.example` にも行が無い): 例 `openssl rand -base64 32`
+2. ホスティング側の環境変数に置く。Vercel なら `pnpm ops vercel env-add CRON_SECRET production`(値は標準入力)。preview でも cron を動かすなら preview にも置く
+3. 次のデプロイから効く(置いただけでは今動いているデプロイは変わらない)
+4. `vercel.json` の `crons` を生成してコミットする: `pnpm generate cron -- --plan hobby` か `--plan pro`(プランを省けば repo.json の `vercel.plan`。新しい fork は `/fork-init` が済ませる)
+5. 手元で本番の env を揃えるなら `.env.production` にも `CRON_SECRET=<値>` を書く(`env-add` の本番は `.env.production` にも書く)
+
+## 人にしかできない場面
+
+なし(Vercel への初回ログインはホスティング側の手順)
+
+## 確かめ方
+
+- デプロイの後、Vercel の Cron Jobs の画面にタスクごとの行が出て、そこからの手動実行が成功する(画面の文言は 要確認)
+- ヘッダ無しで本番の `/api/cron/<名前>` を開くと 401 になる(秘密が効いている)
+- `pnpm ops vercel env-ls production` に `CRON_SECRET` の名前が出る(値は出ない)
+
+## 落とし穴
+
+- 置き忘れても画面には何も出ない: 定期処理が全部 401 で黙って止まる(送り箱が配達されない、期限の行が消えない)。本番のログの `[cron] CRON_SECRET が未設定のためリクエストを拒否します` で気づける
+- 手元(development)では確かめを飛ばすので、手元で動いても本番で通る保証にならない
+- Vercel Hobby の cron は 1 日 1 回まで。より細かい式はデプロイで失敗する(`--plan hobby` は 1 日 1 回に寄せて生成する。困るなら Pro)
+- 値を変えたら次のデプロイまで新旧が食い違う。入れ替えは環境変数を変えてすぐデプロイし直す
