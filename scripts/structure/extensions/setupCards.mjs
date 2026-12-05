@@ -35,11 +35,15 @@ export function upstreamJudge(repoRoot) {
 }
 
 /**
- * 札の字面を読む
- * @param {{ name: string, path: string, text: string }} item
- * @returns {{ card: { need: { backend: string[], always: boolean }, after: string[], env: string[], guide: unknown } } | { problem: string }}
+ * @typedef {{ title: string, need: { backend: string[], feature: string[], always: boolean }, after: string[], env: string[], humanOnly: string[], guide: unknown }} SetupCardRead
  */
-function readCard(item) {
+
+/**
+ * 札の字面を読む(この検査と pnpm ops setup status が使う。title・guide 以外の欠けは空として読む)
+ * @param {{ name: string, path: string, text: string }} item
+ * @returns {{ card: SetupCardRead } | { problem: string }}
+ */
+export function readSetupCard(item) {
   const initializer = exportedInitializer(item.path, item.text, CARD_EXPORT);
   if (!initializer) return { problem: `${item.path}: export const ${CARD_EXPORT} が無い(札は SetupCard の字面)` };
   const read = literalOf(initializer);
@@ -49,7 +53,16 @@ function readCard(item) {
   const need = typeof v.need === "object" && v.need !== null && !Array.isArray(v.need) ? v.need : {};
   const strings = (/** @type {unknown} */ list) => (Array.isArray(list) ? list.filter((x) => typeof x === "string") : []);
   const env = typeof v.env === "object" && v.env !== null && !Array.isArray(v.env) ? Object.keys(v.env) : [];
-  return { card: { need: { backend: strings(need.backend), always: need.always === true }, after: strings(v.after), env, guide: v.guide } };
+  return {
+    card: {
+      title: typeof v.title === "string" ? v.title : "",
+      need: { backend: strings(need.backend), feature: strings(need.feature), always: need.always === true },
+      after: strings(v.after),
+      env,
+      humanOnly: strings(v.humanOnly),
+      guide: v.guide,
+    },
+  };
 }
 
 /**
@@ -66,10 +79,10 @@ export function checkSetupCards({ implementations, cards, isUpstream }) {
   const problems = [];
   /** @type {string[]} */
   const warnings = [];
-  /** @type {Map<string, { path: string, card: { need: { backend: string[], always: boolean }, after: string[], env: string[], guide: unknown } }>} */
+  /** @type {Map<string, { path: string, card: SetupCardRead }>} */
   const read = new Map();
   for (const item of cards) {
-    const r = readCard(item);
+    const r = readSetupCard(item);
     if ("problem" in r) problems.push(r.problem);
     else read.set(item.name, { path: item.path, card: r.card });
   }

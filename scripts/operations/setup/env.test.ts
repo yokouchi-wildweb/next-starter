@@ -42,7 +42,7 @@ test("作った秘密の鍵を置く(配信停止の鍵もファイルごとに�
     assert.match(dev, /^[A-Za-z0-9_-]{43}$/);
     assert.deepEqual(
       GENERATED_SECRETS.map((secret) => secret.key),
-      ["AUTH_JWT_SECRET", "ENCRYPTION_KEY", "MESSAGING_UNSUBSCRIBE_SECRET"],
+      ["AUTH_JWT_SECRET", "ENCRYPTION_KEY", "MESSAGING_UNSUBSCRIBE_SECRET", "CRON_SECRET"],
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -56,7 +56,7 @@ test("既にあるファイルは上書きせず、無いか空の秘密の鍵�
     const existing = "APP_ENV=production\nAPP_BASE_URL=\nAUTH_JWT_SECRET=keep-me\nENCRYPTION_KEY=\n# memo\nKEEP=1\n";
     writeFileSync(path.join(root, ".env.production"), existing);
     const result = createEnvFile(root, ".env.production");
-    assert.deepEqual(result, { name: ".env.production", created: false, added: ["ENCRYPTION_KEY", "MESSAGING_UNSUBSCRIBE_SECRET"] });
+    assert.deepEqual(result, { name: ".env.production", created: false, added: ["ENCRYPTION_KEY", "MESSAGING_UNSUBSCRIBE_SECRET", "CRON_SECRET"] });
     const text = readFileSync(path.join(root, ".env.production"), "utf8");
     assert.match(text, /^AUTH_JWT_SECRET=keep-me$/m);
     assert.match(text, /^APP_BASE_URL=$/m);

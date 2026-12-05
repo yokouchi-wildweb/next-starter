@@ -1,7 +1,7 @@
 // scripts/operations/setup/env.ts
 //
 // env ファイルの初期生成 (pnpm ops setup env [ファイル名])。引数なし = .env.development と .env.production の 2 つ(env の規則)。
-// 冪等: 対象ファイルが既に存在すれば上書きしない。作った秘密の鍵 (下の 3) のうち、無いか空の鍵だけを足す
+// 冪等: 対象ファイルが既に存在すれば上書きしない。作った秘密の鍵 (下の 4) のうち、無いか空の鍵だけを足す
 //       (値の入った鍵・APP_BASE_URL・ほかの行は触らない。新しい鍵が増えた後の取り込みで打てば足りない鍵が入る)。
 //
 // やること:
@@ -12,8 +12,9 @@
 //      - AUTH_JWT_SECRET  = ランダム 32 バイト (base64)
 //      - ENCRYPTION_KEY   = ランダム 32 バイト (hex 64 文字)
 //      - MESSAGING_UNSUBSCRIBE_SECRET = ランダム 32 バイト (base64url。ワンクリックの配信停止の署名)
+//      - CRON_SECRET      = ランダム 32 バイト (base64url。定期処理の呼び出しの Bearer。本番はホスティング側の環境変数にも置く)
 //      .env.example 側で既に値が入っている行は触らない (空の行だけ埋める)
-//   4. 残りの任意設定 (Firebase / DB 等) のチェックリスト表示
+//   4. 残りの設定の案内 (足りない物の一覧は pnpm ops setup status)
 //
 // 生成した秘密値は表示しない (ターミナルログに残さないため)。
 
@@ -62,12 +63,12 @@ for (const name of names) {
 console.log(`env の規則: .env.development と .env.production を必ず置き(リリース前でも)、開発と本番は別の DB にする。
 書く道具は既定で開発に向き、本番は --env production と確認(scripts/runner/guard/README.md)。
 この状態で pnpm dev が起動します (Firebase / DB 未接続)。
-必要になったら以下を設定してください:
+足りない物は pnpm ops setup status が札ごとに出します(読むだけ・値は出さない)。主な物:
   - DATABASE_URL                 Neon 等の接続文字列 → pnpm db:push(本番は別の DB / ブランチ)
   - NEXT_PUBLIC_FIREBASE_*       Firebase Auth / Firestore
   - MY_SERVICE_ACCOUNT_KEY       Firebase Admin SDK
   - STORAGE_PUBLIC_BUCKET / STORAGE_PRIVATE_BUCKET
                                  ファイル保存のバケット → pnpm ops storage setup (scripts/operations/storage/README.md)
-  - .env.production の APP_BASE_URL と秘密の値(ホスティング側に置くのを推奨)
+  - .env.production の APP_BASE_URL と秘密の値(CRON_SECRET を含む。ホスティング側に置くのを推奨)
 手順: docs/setup/services/ (札ごとのページ: firebase.md / gcpServiceAccount.md / gcs.md / neon.md ほか)
 `);

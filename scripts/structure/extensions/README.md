@@ -251,7 +251,7 @@ fork が上流(親の Tier)の物を変える方法はこの 4 つだけ。印�
 - `extensions.mjs` 項目の走査・一覧の組み立て・ずれと手で置いたファイルの検出 / `plugs.mjs` plugs の点の項目の走査(差す側の plugs/、上限・順位・鍵の一意)/ `intake.mjs` 受け口の一覧の生成区画の入力(行は `src/lib/districtMap/intakeRows.mjs`)/ `frames.mjs`・`framesMove.mjs` 枠の表・名前の移し替え
 - `derive/featureTables.mjs`・`derive/gateSettingPaths.mjs` 規則の features → tables・domainApiPaths・settingSections / `derive/gateDependsOn.mjs` dependsOn の字面の読みと検査 / `derive/gateWhen.mjs` when の読みと検査・whenInputs の生成・規則の値の import の検査 / `derive/gateRequires.mjs` requires の被覆の検査(機能のドメインの requires の先が自分・依存先・常設のどれか)/ `derive/settingRoles.mjs` setting の上書きは権限を絞るだけ
 - `derive/messageGuards.mjs` 止められない連絡(required)の守り: 連絡の定義と上書きを字面で読み、enabled:false・email の除外・adminEditableOnly・throttle を止める(点 = lib/messaging の messages)
-- `setupCards.mjs` 準備の札と実装の宣言の結び・札の形(D20) / `pureImports.mjs` 値 import の推移の検査と override のキーの読み取り / `switches.mjs`・`overrides.mjs` 1 行スイッチの形・上流の override / `orphans.mjs`・`overrideKeys.mjs` 孤立・宣言に無い鍵 / `generate.mjs`・`check.mjs` 入口
+- `setupCards.mjs` 準備の札と実装の宣言の結び・札の形(D20)。札の読み手 `readSetupCard` は `pnpm ops setup status` も使う / `pureImports.mjs` 値 import の推移の検査と override のキーの読み取り / `switches.mjs`・`overrides.mjs` 1 行スイッチの形・上流の override / `orphans.mjs`・`overrideKeys.mjs` 孤立・宣言に無い鍵 / `generate.mjs`・`check.mjs` 入口
 
 ## Verification
 
