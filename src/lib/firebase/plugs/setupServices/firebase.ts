@@ -1,9 +1,9 @@
-// src/lib/firebase/plugs/setupCards/firebase.ts
-// 増設点 setupCards(lib setup)の札 firebase: Firebase(認証のクライアント)。選択表の口 auth で firebase を選んだ時に出る(server の auth と画面の authClient の両方の実装)。手順: docs/setup/services/firebase.md
+// src/lib/firebase/plugs/setupServices/firebase.ts
+// 増設点 setupServices(lib setup)のセットアップ定義 firebase: Firebase(認証のクライアント)。選択表の口 auth で firebase を選んだ時に出る(server の auth と画面の authClient の両方の実装)。手順: docs/setup/services/firebase.md
 
-import type { SetupCard } from "@/lib/setup/points";
+import type { SetupService } from "@/lib/setup/points";
 
-export const card: SetupCard = {
+export const service: SetupService = {
   title: "Firebase(認証のクライアント)",
   need: { backend: ["auth.firebase"] },
   after: ["gcpServiceAccount"],

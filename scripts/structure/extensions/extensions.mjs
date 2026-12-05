@@ -25,7 +25,7 @@ import { planFrames } from "./frames.mjs";
 import { planIntake } from "./intake.mjs";
 import { discoverPlugs } from "./plugs.mjs";
 import { STATUS_POINT, planSelection } from "./select.mjs";
-import { SETUP_CARDS_OWNER, SETUP_CARDS_POINT, checkSetupCards, upstreamJudge } from "./setupCards.mjs";
+import { SETUP_SERVICES_OWNER, SETUP_SERVICES_POINT, checkSetupServices, upstreamJudge } from "./setupServices.mjs";
 import { checkSwitches } from "./switches.mjs";
 
 export const COMMAND = "pnpm generate extensions";
@@ -606,11 +606,11 @@ export function planExtensions(repoRoot) {
   const gatePoint = listPoints.find((p) => p.spec.derive === "featureTables");
   const selection = planSelection({ repoRoot, points: declared, itemsByPoint, alwaysOpen, backendRequirements, gateDomains: gatePoint?.gateTables?.domains ?? [], headerFor });
   problems.push(...selection.problems);
-  // 準備の札(lib setup の点 setupCards、D20): 選ぶ点の実装の env.required を札が持つか・札の形(./setupCards.mjs)
-  const cardsPoint = listPoints.find((p) => p.owner === SETUP_CARDS_OWNER && p.name === SETUP_CARDS_POINT && isPlugsPoint(p.spec));
+  // セットアップ定義(lib setup の点 setupServices、D20): 選ぶ点の実装の env.required をセットアップ定義が持つか・定義の形(./setupServices.mjs)
+  const servicesPoint = listPoints.find((p) => p.owner === SETUP_SERVICES_OWNER && p.name === SETUP_SERVICES_POINT && isPlugsPoint(p.spec));
   /** @type {string[]} */
   const setupWarnings = [];
-  if (cardsPoint) {
+  if (servicesPoint) {
     const implementations = declared
       .filter((p) => isSelectPoint(p.spec))
       .flatMap((p) =>
@@ -619,9 +619,9 @@ export function planExtensions(repoRoot) {
           return read.declaration ? [{ key: `${p.spec.select.port}.${item.name}`, path: item.path, envRequired: read.declaration.env.required }] : [];
         }),
       );
-    const cardCheck = checkSetupCards({ implementations, cards: itemsByPoint.get(cardsPoint) ?? [], isUpstream: upstreamJudge(repoRoot) });
-    problems.push(...cardCheck.problems);
-    setupWarnings.push(...cardCheck.warnings);
+    const serviceCheck = checkSetupServices({ implementations, services: itemsByPoint.get(servicesPoint) ?? [], isUpstream: upstreamJudge(repoRoot) });
+    problems.push(...serviceCheck.problems);
+    setupWarnings.push(...serviceCheck.warnings);
   }
   // 選ぶ点の起動時の知らせの行(項目のファイルは無い、D49)は点 startupTasks の一覧に足す(差す側 backends、lib の行なので門番は外さない)
   const statusPoint = listPoints.find((p) => isPlugsPoint(p.spec) && p.name === STATUS_POINT);

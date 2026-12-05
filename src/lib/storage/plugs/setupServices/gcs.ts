@@ -1,9 +1,9 @@
-// src/lib/storage/plugs/setupCards/gcs.ts
-// 増設点 setupCards(lib setup)の札 gcs: Google Cloud Storage(ファイルの置き場)。バケットの名前。手順: docs/setup/services/gcs.md
+// src/lib/storage/plugs/setupServices/gcs.ts
+// 増設点 setupServices(lib setup)のセットアップ定義 gcs: Google Cloud Storage(ファイルの置き場)。バケットの名前。手順: docs/setup/services/gcs.md
 
-import type { SetupCard } from "@/lib/setup/points";
+import type { SetupService } from "@/lib/setup/points";
 
-export const card: SetupCard = {
+export const service: SetupService = {
   title: "Google Cloud Storage(ファイルの置き場)",
   need: { always: true },
   after: ["gcpServiceAccount"],
