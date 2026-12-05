@@ -1,0 +1,17 @@
+---
+paths:
+  - "src/lib/setup/**"
+  - "src/**/plugs/setupCards/**"
+---
+# lib/setup
+what: the setup card of one external service: the type SetupCard (when it shows, the env names and how each value is obtained, the fetch / confirm commands, the admin console, the steps only a human can take, the guide doc) and the point setupCards | entries @/lib/setup (types), @/lib/setup/points (item type)
+use: always
+change: add → <your domain or lib>/plugs/setupCards/<service>.ts `export const card = { … }` (declared in src/lib/setup/extensionPoints.ts, pnpm generate extensions)
+rules:
+writing:
+- one_card_one_service: a card = one external service | its name = the plug file name, never a field
+- literal_only: a card is a literal only (no value import; the tools read it by AST, never run it) | the generated list src/wiring/setup.ts has no runtime reader
+- need_match: a card shows when need matches (backend "<port>.<impl>" selected, a feature open, or always) | an empty match shows it as unused, never an error
+- names_not_values: env holds names with how (generated | run | console) and secret, never a value
+- guide_path: guide = docs/setup/services/<service>.md (optionally #anchor)
+read: fields → API | a card example → Usage | the point → Extension
