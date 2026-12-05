@@ -8,14 +8,16 @@
 // - パスワードを持つ(selfPasswordChange)+ メール有り → mode change と持ち方 holder(own = 今のパスワードを送る / provider = 口 authClient でログインし直す)
 // - 持たない + メール有り → mode set(外部ログインだけの人がパスワードを足す)
 // - メール無し → ACCOUNT_PATH(先に『メールを登録』。設定のルートもメールを要る)
+// - メール + パスワードを使えない人(auth の判断 emailPasswordOpenFor: 設定 userEmailPassword が false の一般の利用者、D141)→ notFound(管理者はいつも開)
 // 行き先は下の名前付きの定数(export しない)。fork が変える口は持たない: 別の行き先が要る fork は同じ guard の
 // createLoader で自分の loader を書く(src/lib/screens/README.md §3)
 
 import "server-only";
 
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { getCredentialSummary, type PasswordHolderKind } from "@/domains/core/auth/services/server/credentialSummary";
+import { emailPasswordOpenFor } from "@/domains/core/auth/services/server/emailPassword";
 import { isAccountItemEditable } from "@/domains/core/user/utils/accountItems";
 import { requireUserRecord } from "@/domains/core/user/services/server/userService";
 import { createLoader } from "@/app/(user)/(protected)/guard";
@@ -43,6 +45,9 @@ export const loadMyPageAccountPasswordScreen = createLoader({
       redirect(ACCOUNT_PATH);
     }
     const record = await requireUserRecord(user, LOGIN_PATH);
+    if (!emailPasswordOpenFor(record.role)) {
+      notFound();
+    }
     if (!record.email) {
       redirect(ACCOUNT_PATH);
     }
