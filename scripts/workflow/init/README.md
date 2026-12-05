@@ -1,14 +1,14 @@
-# scripts/workflow/fork-init(pnpm workflow fork-init)
+# scripts/workflow/init(pnpm workflow init)
 
 ## Overview
 
-fork した直後のリポを、答えのファイル 1 つから確認なしで初期化する命令。聞くのと承認を取るのはスキル `/fork-init`(会話と入口)で、この命令は聞かない。手順ごとに「済みか」を今のリポから判定するので、何度走らせても同じ結果になり、途中で止まっても走らせ直せば残りから書く。
+fork した直後のリポを、答えのファイル 1 つから確認なしで初期化する命令。聞くのと承認を取るのはスキル `/settle`(会話と入口)で、この命令は聞かない。手順ごとに「済みか」を今のリポから判定するので、何度走らせても同じ結果になり、途中で止まっても走らせ直せば残りから書く。
 
 ## Usage
 
 ```bash
-pnpm workflow fork-init plan  --answers=<答えの JSON> [--no-push] [--json]   # 書く物を手順ごとに見せる(何も書かない)
-pnpm workflow fork-init apply --answers=<答えの JSON> [--no-push] [--json]   # 済みでない手順を順に書く(commit と push まで)
+pnpm workflow init plan  --answers=<答えの JSON> [--no-push] [--json]   # 書く物を手順ごとに見せる(何も書かない)
+pnpm workflow init apply --answers=<答えの JSON> [--no-push] [--json]   # 済みでない手順を順に書く(commit と push まで)
 ```
 
 - 終了コード: 0 = 見せた・書いた(書く物が無かった時も)/ 1 = 答えの誤り・前提の不足(何も書かない、理由を全部出す)/ ほか = 途中の手順の失敗(走らせ直すと残りから)
@@ -16,7 +16,7 @@ pnpm workflow fork-init apply --answers=<答えの JSON> [--no-push] [--json]   
 
 ## API
 
-答えの JSON(スキル `/fork-init` が会話から書く):
+答えの JSON(スキル `/settle` が会話から書く):
 
 - `repo_id`(必須): 小文字・数字・ハイフン。今の repo.json の名(fork 元)・`src/lib/CATALOG.md` の節・`.notices/applied/` の台帳の名・手元のリポと受信箱の名(`mailbox.mjs name-check`)と重ならないこと
 - `tier`(必須): `leaf` | `middle`(下流の fork を持つ・予定なら middle)
@@ -55,9 +55,9 @@ pnpm workflow fork-init apply --answers=<答えの JSON> [--no-push] [--json]   
 
 ## Verification
 
-- `pnpm test scripts/workflow/fork-init`(作り物の親を clone したリポで: 書く物・2 回目は書く物 0・途中で止めた後は残りだけ・自分の project.md を触らない・答えの誤り)
+- `pnpm test scripts/workflow/init`(作り物の親を clone したリポで: 書く物・2 回目は書く物 0・途中で止めた後は残りだけ・自分の project.md を触らない・答えの誤り)
 
 ## Related
 
-- スキル `/fork-init`(聞く・計画を見せる・承認 1 回・この命令・`/local-settings`・報告)
+- スキル `/settle`(聞く・計画を見せる・承認 1 回・この命令・`/local-settings`・報告)
 - `scripts/workflow/repo-json/README.md`・`src/lib/business/README.md`・`src/featureGate/README.md`

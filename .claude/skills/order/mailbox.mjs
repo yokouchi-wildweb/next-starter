@@ -18,7 +18,7 @@
 //   node mailbox.mjs release <指令> [--as=<id>] [--force=<理由>]   手放す: taken → 取る前の状態（取った者だけ）
 //   node mailbox.mjs name-check <名前> [--repos-file=<path>]   その名前を自リポの fork_id: にしてよいか（形・リポの一覧
 //                            （--repos-file か env DOWNSTREAM_REPOS_FILE: `<名前> <パス>` の行）・手元のリポ・既存の受信箱と
-//                            重ならないか。/fork-init が名前を決めるときに使う。重なれば理由を出して exit 1）
+//                            重ならないか。/settle が名前を決めるときに使う。重なれば理由を出して exit 1）
 //   node mailbox.mjs resolve <指令ファイル> --status=<done|partial|relayed|rejected|withdrawn> --body=<ファイル>
 //                            [--commit=<sha|->] [--pushed=<yes|no|...>] [--branch=<名前>] [--as=<id>] [--force=<理由>]
 //                            指令に答える: RESOLUTION を末尾に追記し、先頭の status: をその status に書き換えて done/ へ移す。
