@@ -7,7 +7,7 @@ argument-hint: "[key value]"
 role: change the keys of repo.json through `pnpm workflow repo-json set|unset`, after one yes
 source_of_truth: the file form, keys and groups = scripts/workflow/repo-json/README.md | agent keys, values, defaults = scripts/workflow/devcheck/README.md (section `方針`) | the processing stays in the commands
 args: $ARGUMENTS
-tool: repo.json is written by `pnpm workflow repo-json set|unset` (it checks the form; settings.json permissions.deny stops Edit / Write of repo.json) | `repo_id`, `tier`: shown only by default (/fork-init and `pnpm workflow repo-json migrate` set them)
+tool: repo.json is written by `pnpm workflow repo-json set|unset` (it checks the form; settings.json permissions.deny stops Edit / Write of repo.json) | `repo_id`, `tier`: shown only by default (/settle and `pnpm workflow repo-json migrate` set them)
 never: change a key the user did not ask for (their decision) | a dangerous kind as `auto` is read as off: offer `manual`
 
 ## STEPS

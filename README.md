@@ -39,7 +39,7 @@ AIの速さを、よりよい設計に使います。その場しのぎを積み
 
 1. GitHub に空の private リポジトリを作り、description 欄にプロジェクト名と一言説明を入れる
 2. このリポジトリを全履歴ごと clone し、`origin` を新リポ、`upstream` をフォーク元に設定する
-3. `claude` を起動して `/fork-init <name>` を実行する(repo.json / 追随台帳 / src/lib/CATALOG.md / package 名 / src/business/business.ts / 機能のスイッチ src/config/featureGate/switches.config.ts / vercel.json / project.md の書き換えから初期コミット・push まで承認1回で完走。.env.development も作るがコミットには入れない)
+3. `claude` を起動して `/settle <name>` を実行する(repo.json / 追随台帳 / src/lib/CATALOG.md / package 名 / src/business/business.ts / 機能のスイッチ src/config/featureGate/switches.config.ts / vercel.json / project.md の書き換えから初期コミット・push まで承認1回で完走。.env.development も作るがコミットには入れない)
 
 詳細と手動で進める場合の手順:
 
