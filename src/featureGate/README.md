@@ -37,6 +37,7 @@ src 直下の 1 地区(地区の種類 featureGate、src/lib/districtMap/kinds.m
 ```ts
 // 1. 単体のドメインの機能: 1 つのドメインと、その画面・API
 export const rule: FeatureGateRule = {
+  label: "マイルストーン",
   pathPatterns: ["/admin/milestones", "/api/me/milestones"],
   domains: ["core/milestone"],
   defaultEnabled: false,
@@ -44,6 +45,7 @@ export const rule: FeatureGateRule = {
 
 // 2. 複数のドメインを組む機能: 部品のドメインを並べ、使う機能に依存する
 export const rule: FeatureGateRule = {
+  label: "決済",
   dependsOn: ["wallet"], // 購入は残高に積む(purchaseRequest の requires と外部キーも覆う)
   pathPatterns: ["/api/webhook/payment", "/api/wallet/purchase"],
   domains: ["core/purchaseRequest", "core/bankTransferReview", "core/purchaseQuota"],
@@ -52,6 +54,7 @@ export const rule: FeatureGateRule = {
 
 // 3. 画面だけの機能: ドメインを持たず、住所だけを閉じる(=/ は完全一致で fork が下に足したページを巻き込まない)
 export const rule: FeatureGateRule = {
+  label: "マイページ: メールアドレス",
   dependsOn: ["pageMypage"], // マイページの画面の一部
   pathPatterns: ["=/mypage/account/email"],
   defaultEnabled: true,
@@ -60,6 +63,7 @@ export const rule: FeatureGateRule = {
 // 4. fork が上流の機能の住所の一部を閉じる機能: 上流の住所の下に住所を持つので上流の機能に dependsOn する(住所の検査が求める)
 // src/featureGate/rules/friendCouponAdmin.ts(fork の名前)
 export const rule: FeatureGateRule = {
+  label: "友達クーポンの管理",
   dependsOn: ["coupon"],
   pathPatterns: ["/admin/coupons/friend-coupon"],
   defaultEnabled: false,
@@ -83,7 +87,7 @@ export const rule: FeatureGateRule = {
 
 道具は門番の `node.ts`（`readFeatureReport`・`planFeatureSet`、`node/describe.ts`・`node/setEnabled.ts`）。scripts はそれを呼ぶだけ（`scripts/operations/features/`）。
 
-- `pnpm ops features list [--name <規則名>] [--json]`: 規則ごとに開閉(規則の値 = switches ?? 既定 && 条件)・必須（`required/`）・住所（手書き / 汎用 API の導出 / 設定の節の導出）・機能のフォルダ・表・依存（閉じられるフォルダを外から値で読むファイルと、許された形。依存の検査の走査そのもの。許されていない依存は「未」と出る）・名前の呼び出し箇所（`gate.enabled` / `gate.assert` / `useGate.enabled` の字面の `"<名前>"`
+- `pnpm ops features list [--name <規則名>] [--json]`: 規則ごとに人の言葉の名前(`label`、表の 2 列目「表の名前」)・開閉(規則の値 = switches ?? 既定 && 条件)・必須（`required/`）・住所（手書き / 汎用 API の導出 / 設定の節の導出）・機能のフォルダ・表・依存（閉じられるフォルダを外から値で読むファイルと、許された形。依存の検査の走査そのもの。許されていない依存は「未」と出る）・名前の呼び出し箇所（`gate.enabled` / `gate.assert` / `useGate.enabled` の字面の `"<名前>"`
   - 変数で渡す名前は見えない）・機能どうしの依存(依存先 `dependsOn` とその推移 `dependsOnAll`・どれか `anyOf`・依存元(推移的)`dependedOnBy`・閉の理由 `closedBy` = 自分の値 / 閉じた依存先の名前。表の開閉は「閉(依存先 <名前> が閉)」と出す)・全開スイッチの名前指定の足りない名前(`switchMissing`)。どれも `--json` に載る(依存のファイルの欄 `dependents` とは別)。読むだけ
 - `pnpm ops features set <規則名> on|off`: 書き先は Tier で決まる: fork = `src/config/featureGate/switches.config.ts` の `export default { … }` の直下の `<名前>: true|false`、Tier1 = 規則のファイルの `defaultEnabled`(どちらも無ければ足す。値はいつも `true|false` を書き、既定と同じでも消さない)。リテラルでない値などは何も書かず理由を出して exit 2(手で直す)。必須の機能を off にしようとすると何も書かずに exit 1。必須の機能が `dependsOn` で推移的に依存する機能の off も何も書かずに exit 1(必須の機能からの依存の連鎖を出す)
   - on にした機能の依存先が規則の値で閉なら、値は書いた上で「依存先 <名前> が閉なので閉のまま」と出す

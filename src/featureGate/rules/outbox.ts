@@ -7,6 +7,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "外部連携の送信キュー",
   pathPatterns: [],
   domains: [
     "core/outbox",

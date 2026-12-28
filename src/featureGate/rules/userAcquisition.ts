@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "流入経路の計測",
   pathPatterns: [],
   domains: [
     "core/userAcquisition",

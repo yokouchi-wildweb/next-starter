@@ -5,6 +5,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "利用回数の計測",
   pathPatterns: [],
   domains: [
     "core/userCounter",

@@ -12,6 +12,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "一斉配信",
   dependsOn: ["messagingDispatches"],
   pathPatterns: [
     "/api/admin/messaging/send",

@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "決済の統計",
   dependsOn: ["analytics", "payment"],
   pathPatterns: [
     "/api/admin/analytics/purchase",

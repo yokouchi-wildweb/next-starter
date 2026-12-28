@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "特設ページ",
   pathPatterns: ["=/entry"],
   defaultEnabled: false,
 };

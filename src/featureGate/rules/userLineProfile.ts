@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "LINE プロフィール連携",
   pathPatterns: [],
   domains: [
     "core/userLineProfile",

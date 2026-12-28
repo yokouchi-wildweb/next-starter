@@ -8,6 +8,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "配信テンプレート",
   dependsOn: ["messagingDispatches"],
   pathPatterns: [
     "/admin/messaging/templates",

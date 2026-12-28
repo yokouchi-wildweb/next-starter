@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "マイページ: 退会",
   dependsOn: ["pageMypage", "withdraw"],
   pathPatterns: [
     "/mypage/withdraw",

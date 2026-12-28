@@ -17,6 +17,11 @@ export type { FeatureName };
  */
 export type FeatureGateRule = {
   /**
+   * 人の言葉の短い名前(必須。例 "決済"・"マイページ: 休会")。pnpm ops features list と pnpm ops setup status の表に出す見せる言葉だけで、
+   * 照合・依存・スイッチには使わない(機能の名前の正は規則のファイル名)
+   */
+  label: string;
+  /**
    * ブロック対象のパス。"/demo" = セグメント境界の前方一致("/demo-login" は含まない)、
    * "=/mypage" = そのパスちょうど(fork が同じ URL の下に足したページを巻き込まない)。照合: src/lib/pathPattern
    */

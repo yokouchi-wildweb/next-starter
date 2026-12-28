@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "マイページ: 友達招待",
   dependsOn: ["pageMypage", "referral"],
   pathPatterns: [
     "/mypage/invite",

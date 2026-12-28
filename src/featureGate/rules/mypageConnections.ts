@@ -5,6 +5,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "マイページ: 外部アカウント連携",
   dependsOn: ["pageMypage"],
   pathPatterns: [
     "/mypage/connections",

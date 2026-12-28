@@ -7,6 +7,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "お知らせ受信箱",
   pathPatterns: [
     "/messages",
   ],

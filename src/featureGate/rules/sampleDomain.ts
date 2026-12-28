@@ -5,6 +5,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "サンプル機能",
   pathPatterns: [
     "/admin/samples",
     "/admin/sample-categories",

@@ -5,6 +5,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "行動計測",
   pathPatterns: [
     "/api/interactions",
     "/api/admin/interactions",

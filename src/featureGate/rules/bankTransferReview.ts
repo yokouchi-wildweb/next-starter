@@ -7,6 +7,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "銀行振込の確認",
   dependsOn: ["payment"],
   pathPatterns: [
     "/admin/bank-transfer-reviews",

@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "デモ: 決済",
   dependsOn: ["demoPages", "payment"],
   pathPatterns: [
     "/demo/dummy-payment",

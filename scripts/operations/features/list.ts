@@ -1,6 +1,6 @@
 // scripts/operations/features/list.ts(pnpm ops features list [--name <規則名>] [--json])
-// 機能を閉じる規則ごとの開閉(全開スイッチで開いていれば「閉 → 開(スイッチ)」、依存先で閉じていれば「閉(依存先 <名前> が閉)」、
-// --json は configEnabled / ownEnabled / openedBySwitch / dependsOn / anyOf / dependsOnAll / dependedOnBy / closedBy / switchMissing / sharedDomainsOpen)・必須・住所・表・依存・名前の呼び出し箇所を出す(読むだけ)。
+// 機能を閉じる規則ごとの人の言葉の名前(label)・開閉(全開スイッチで開いていれば「閉 → 開(スイッチ)」、依存先で閉じていれば「閉(依存先 <名前> が閉)」、
+// --json は label / configEnabled / ownEnabled / openedBySwitch / dependsOn / anyOf / dependsOnAll / dependedOnBy / closedBy / switchMissing / sharedDomainsOpen)・必須・住所・表・依存・名前の呼び出し箇所を出す(読むだけ)。
 // switches.config.ts に規則の無い名前(上流が消した機能の古い行)があれば「古い行」と出す(--json の時は標準エラーに 1 行、JSON の形は変えない)。
 // 中身は門番の道具 @/featureGate/node の readFeatureReport。詳細: src/featureGate/README.md「pnpm ops features list / pnpm ops features set」
 
@@ -32,7 +32,7 @@ function state(d: FeatureDescription): string {
 
 function detail(d: FeatureDescription): string[] {
   const lines = [
-    `${d.name}  ${state(d)}${d.required !== null ? `  必須(${d.required})` : ""}`,
+    `${d.name}(${d.label})  ${state(d)}${d.required !== null ? `  必須(${d.required})` : ""}`,
     `  住所(手書き): ${d.paths.handWritten.join(", ") || "-"}`,
     `  住所(汎用 API の導出): ${d.paths.domainApi.join(", ") || "-"}`,
     `  住所(設定の節の導出): ${d.paths.setting.join(", ") || "-"}`,
@@ -72,11 +72,11 @@ async function main() {
     console.log(detail(picked[0]).join("\n"));
     return;
   }
-  console.log("名前 | 開閉 | 必須 | 依存先 | 住所 | 表 | 依存(うち未) | 呼び出し");
+  console.log("名前 | 表の名前 | 開閉 | 必須 | 依存先 | 住所 | 表 | 依存(うち未) | 呼び出し");
   for (const d of picked) {
     const paths = d.paths.handWritten.length + d.paths.domainApi.length + d.paths.setting.length + d.paths.cron.length;
     const open = d.dependents.filter((dep) => dep.allowedBy === null).length;
-    console.log(`${d.name} | ${state(d)} | ${d.required !== null ? "必須" : "-"} | ${d.dependsOn.join(",") || "-"} | ${paths} | ${d.tables.length} | ${d.dependents.length}(${open}) | ${d.callSites.length}`);
+    console.log(`${d.name} | ${d.label} | ${state(d)} | ${d.required !== null ? "必須" : "-"} | ${d.dependsOn.join(",") || "-"} | ${paths} | ${d.tables.length} | ${d.dependents.length}(${open}) | ${d.callSites.length}`);
   }
   const bySwitch = picked.filter((d) => d.enabled && d.openedBySwitch && !d.configEnabled).length;
   console.log(`\n${picked.length} 規則(閉 ${picked.filter((d) => !d.enabled).length}${bySwitch > 0 ? `・スイッチで開 ${bySwitch}(FEATURE_GATE_OPEN)` : ""})。詳細: pnpm ops features list --name <名前>`);

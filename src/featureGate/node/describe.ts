@@ -32,6 +32,8 @@ export type FeatureClosedBy = { self: boolean; dependencies: string[] };
 
 export type FeatureDescription = {
   name: string;
+  /** 規則の label(人の言葉の短い名前) */
+  label: string;
   /** 今の開閉(全開スイッチと依存先を通した値。門番の口と同じ答え) */
   enabled: boolean;
   /** 規則の値(config。スイッチを通さず、依存先は通す) */
@@ -94,6 +96,7 @@ export function describeFeatures(rules: readonly GatedFeatureRule[], facts: Feat
     const closedDeps = [...dependsOn.filter((dep) => enabledOf.get(dep) === false), ...anyOfClosed];
     return {
       name: rule.name,
+      label: rule.label,
       enabled,
       configEnabled: config,
       ownEnabled: own,

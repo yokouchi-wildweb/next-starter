@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "友達紹介",
   dependsOn: ["coupon"],
   pathPatterns: [
     // /api/referral(と自前の /api/referral/**)・/api/referralReward は domains から導く

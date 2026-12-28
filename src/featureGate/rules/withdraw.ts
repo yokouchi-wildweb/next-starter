@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "退会",
   pathPatterns: [
     "/api/account-lifecycle/withdraw",
   ],

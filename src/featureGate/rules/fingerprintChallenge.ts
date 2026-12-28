@@ -7,6 +7,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "端末識別の確認",
   dependsOn: ["deviceFingerprint"],
   defaultEnabled: false,
   pathPatterns: [

@@ -9,6 +9,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "プロモーションメール",
   pathPatterns: [],
   domains: [],
   defaultEnabled: false,

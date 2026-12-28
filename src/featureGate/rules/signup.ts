@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "会員登録",
   pathPatterns: [
     "/signup",
     "/api/auth/links/signup",

@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "開封・クリック計測",
   pathPatterns: [],
   domains: [],
   defaultEnabled: false,

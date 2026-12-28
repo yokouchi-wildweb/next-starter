@@ -7,6 +7,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "配信文面の上書き",
   dependsOn: ["messagingDispatches"],
   pathPatterns: [
     "/admin/messaging/overrides",

@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "決済",
   dependsOn: ["wallet"],
   pathPatterns: [
     // 通貨ごとの購入画面(/wallet/<通貨の slug>/purchase)。規則はドメインの値を読まず、slug は * で受ける(D23)

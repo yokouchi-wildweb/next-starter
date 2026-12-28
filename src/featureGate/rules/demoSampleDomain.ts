@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "デモ: サンプル",
   dependsOn: ["demoPages", "sampleDomain"],
   pathPatterns: [
     "/demo/async-picker-modal",

@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "クーポン紹介報酬",
   dependsOn: ["wallet"],
   pathPatterns: [
     "/api/me/coupon-attribution-rewards",

@@ -83,12 +83,14 @@ gate.plugs(items);               // server の gate.plugs と同じ判定(閉じ
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "ウォレット", // 人の言葉の短い名前(必須)。pnpm ops features list と pnpm ops setup status の表に出す見せる言葉だけ
   pathPatterns: ["/wallet", "/api/me/wallet"], // 汎用 API の /api/wallet・/api/walletHistory は書かない(domains から導く)
   domains: ["core/wallet", "core/walletHistory"], // この機能が使うドメインのフォルダ
   defaultEnabled: true, // 入切の上流の既定(必須、true か false)。fork の値は src/config/featureGate/switches.config.ts
 };
 ```
 
+- `label` = 人の言葉の短い名前(必須、型 `FeatureGateRule` で必須。fork が足す規則も書く)。`pnpm ops features list` の「表の名前」と `pnpm ops setup status` の表の利用機能に出す見せる言葉だけで、照合・依存・スイッチには使わない(機能の名前の正は規則のファイル名)
 - `pathPatterns` はセグメント境界の前方一致（`/demo` は `/demo-login` を含まない）。`=` を付けると完全一致（`=/mypage` は `/mypage` だけで、fork が `/mypage/<自分のページ>` を足しても巻き込まない）。照合は `src/lib/pathPattern`（門番の判定・ルート地図・pnpm test src/featureGate scripts/structure/proxies が共有）。動的セグメントは書けないので、値が config で決まるなら展開して書く（例: 通貨 slug ごとの `/wallet/<slug>/purchase`）
 - **閉じた住所の下の画面・API は一緒に閉じる**（前方一致）。上流の規則の接頭の下に fork が足した画面も閉じる
 - `domains` = 規則が閉じるドメインのフォルダ（`src/domains` からの相対で `core/<名前>` か `<名前>`、文字列リテラルの配列）。domains の地区（`src/lib/districtMap` が見つけるドメイン）でない書き方（無いフォルダ・`core/wallet/entities` のような深い場所・`core` そのもの・`_` で始まる雛形）は生成器が止める。表名は書かない: `pnpm generate extensions`（宣言の `derive: "featureTables"`）が地区の下の全 `pgTable` から導く（地区の地図の読み手 `src/lib/districtMap`、字面・コメントの中は見ない）。fork が上流のフォルダに足した表も上流の規則が拾う
@@ -113,6 +115,7 @@ export const rule: FeatureGateRule = {
 ```ts
 // 紹介の報酬はウォレットを使う: ウォレットが閉なら報酬も閉(自分の値が開でも)
 export const rule: FeatureGateRule = {
+  label: "クーポン紹介報酬",
   pathPatterns: ["/mypage/invite/rewards"],
   dependsOn: ["wallet"],
   enabled:  => REWARD_CONFIG.enabled, // 例。省略すれば「自分は開、依存先しだい」

@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "デモユーザー管理",
   dependsOn: ["demoLogin"],
   pathPatterns: ["/admin/users/demo"],
   defaultEnabled: true,

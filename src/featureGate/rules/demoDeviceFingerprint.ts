@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "デモ: 端末識別",
   dependsOn: ["demoPages", "deviceFingerprintPageIngest"],
   pathPatterns: [
     "/demo/fingerprint",

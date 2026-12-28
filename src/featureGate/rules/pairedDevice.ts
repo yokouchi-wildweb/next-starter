@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "登録端末",
   pathPatterns: [
     "/api/paired-device",
     "/api/paired-devices",

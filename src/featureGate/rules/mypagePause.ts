@@ -6,6 +6,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "マイページ: 休会",
   dependsOn: ["pageMypage", "pause"],
   pathPatterns: [
     "/mypage/pause",

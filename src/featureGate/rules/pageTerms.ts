@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "利用規約",
   pathPatterns: ["=/terms"],
   defaultEnabled: true,
 };

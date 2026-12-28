@@ -4,6 +4,7 @@
 import type { FeatureGateRule } from "@/featureGate";
 
 export const rule: FeatureGateRule = {
+  label: "ウォレット",
   pathPatterns: [
     "/wallet",
     "/api/me/wallet",
