@@ -45,7 +45,8 @@ export function createLineChannel(deps: LineChannelDeps): MessageChannel {
     enabled: deps.enabled,
     ...(deps.connectHref ? { connectHref: deps.connectHref } : {}),
     unreachable: {
-      findUserIds: async (userIds) => (await deps.findRecipients(userIds)).filter((recipient) => recipient.friend === false).map((recipient) => recipient.userId),
+      findUserIds: async (userIds) =>
+        (await deps.findRecipients(userIds)).flatMap((recipient) => (recipient.friend === false && recipient.userId !== null ? [recipient.userId] : [])),
       ...(deps.friendAddUrl ? { href: deps.friendAddUrl } : {}),
     },
     resolveAddresses: async (userIds) =>

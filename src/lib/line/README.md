@@ -265,12 +265,12 @@ import {
 
 ## Extension
 
-- 設定の上書きは `src/config/lib/line.config.ts`(@lib-config/line)の 1 ファイル。キーと既定は `config.ts`。どのキーも `() => string | undefined` の関数で、呼んだ時に読む(空・undefined = 未設定)
+- 設定の上書きは `src/config/lib/line.config.ts`(@lib-config/line)の 1 ファイル。キーと既定は `config.ts`。`friendAddUrl` のほかのキーは `() => string | undefined` の関数で、呼んだ時に読む(空・undefined = 未設定)
   - `loginChannelId` / `loginChannelSecret`: LINE Login のチャネル(上流の版: `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET`)
   - `providerId`: LINE の提供者の ID(上流の版: `LINE_PROVIDER_ID`)。無ければ LINE の項目は出ない
   - `messagingChannelAccessToken` / `messagingChannelSecret`: Messaging API のチャネル(上流の版: `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN` / `LINE_MESSAGING_CHANNEL_SECRET`)。トークンが無ければ送ると投げる、秘密が無ければ webhook は受けない
   - `liffId`: LIFF アプリの ID(任意、上流の版: `LIFF_ID`)
-  - `friendAddUrl`: 公式アカウントの友だち追加の URL(任意、秘密ではないのでリテラル。上流の版は未設定)。messaging の LINE の送信チャンネルが `unreachable.href` に使う(友だちでない・ブロックの人の［友だち追加・ブロック解除］)
+  - `friendAddUrl`: 公式アカウントの友だち追加の URL(任意、秘密ではないので関数でなく値 `string | undefined`。上流の版は `undefined`)。messaging の LINE の送信チャンネルが `unreachable.href` に使う(友だちでない・ブロックの人の［友だち追加・ブロック解除］)
 - lib の中では env を読まない(読み口 `channels.ts` は設定だけを読む)
 - 外部サービスのセットアップ定義(lib setup の増設点 `setupServices`): `plugs/setupServices/line.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
 
