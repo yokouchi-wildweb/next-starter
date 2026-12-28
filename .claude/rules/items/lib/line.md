@@ -6,7 +6,7 @@ paths:
 # lib/line
 what: LINE integration: the LINE item of connectionProviders (plugs/connectionProviders/line.ts, entry lineConnectionProvider: uses login + notify), Messaging API push / reply / multicast / broadcast, webhook parsing and signature check | entry @/lib/line | the LINE userId lives only in auth's identity rows
 use: always | the item: listed while its channel is configured | its webhook part: received by auth's /api/webhook/[provider] (line) while the Messaging secret + provider id are set
-change: counterpart = src/config/lib/line.config.ts (login channel, provider id, Messaging API channel, LIFF id; the lib reads no env)
+change: counterpart = src/config/lib/line.config.ts (login channel, provider id, Messaging API channel, LIFF id, friendAddUrl literal; the lib reads no env)
 rules:
 using:
 - one_flow: signing in (use login) and connecting for notifications (use notify) go only through the item line and auth's /api/auth/connections/line/* | never a fork's own LINE sign-in or link route

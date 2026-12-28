@@ -30,6 +30,7 @@ GET /api/auth/connections/line/callback?code=xxx&state=yyy
 3. Console 上で2つのチャネルをリンク設定（`bot_prompt` 機能に必要）
 4. LINE Login チャネルの「コールバックURL」に `https://<your-domain>/api/auth/connections/line/callback` を登録(ログイン・通知の用途とも。前のログインの道のコールバックURLは使われないので外してよい)
 5. Messaging API チャネルの「Webhook URL」に `https://<your-domain>/api/webhook/line` を登録(auth の汎用の受け口 `/api/webhook/[provider]` の line。`LINE_MESSAGING_CHANNEL_SECRET` と `LINE_PROVIDER_ID` が揃わないと 404)
+6. 通知設定の LINE の欄の［友だち追加・ブロック解除］を出すなら、LINE Official Account Manager の「友だち追加ガイド」(ホーム → 友だちを増やす)にある公式アカウントの URL(`https://line.me/R/ti/p/@<ベーシック ID>`)を `src/config/lib/line.config.ts` の `friendAddUrl` にリテラルで書く(秘密ではない。無ければ案内の文だけ)
 
 ### 環境変数
 
@@ -253,6 +254,7 @@ import {
   getLineMessagingConfig,
   getLineMessagingChannelSecret, // string | undefined(未設定は undefined)
   getLiffId,     // string | undefined（LIFF未使用時は undefined）
+  getLineFriendAddUrl, // string | undefined(公式アカウントの友だち追加の URL、未設定は undefined)
 
   // 定数
   LINE_MULTICAST_MAX_RECIPIENTS, // multicast の 1 回の上限（500）
@@ -268,6 +270,7 @@ import {
   - `providerId`: LINE の提供者の ID(上流の版: `LINE_PROVIDER_ID`)。無ければ LINE の項目は出ない
   - `messagingChannelAccessToken` / `messagingChannelSecret`: Messaging API のチャネル(上流の版: `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN` / `LINE_MESSAGING_CHANNEL_SECRET`)。トークンが無ければ送ると投げる、秘密が無ければ webhook は受けない
   - `liffId`: LIFF アプリの ID(任意、上流の版: `LIFF_ID`)
+  - `friendAddUrl`: 公式アカウントの友だち追加の URL(任意、秘密ではないのでリテラル。上流の版は未設定)。messaging の LINE の送信チャンネルが `unreachable.href` に使う(友だちでない・ブロックの人の［友だち追加・ブロック解除］)
 - lib の中では env を読まない(読み口 `channels.ts` は設定だけを読む)
 - 外部サービスのセットアップ定義(lib setup の増設点 `setupServices`): `plugs/setupServices/line.ts`。字面だけ、一覧は生成物 `src/wiring/setup.ts`
 

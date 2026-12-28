@@ -9,6 +9,7 @@ import axios from "axios";
 import { normalizeHttpError } from "@/lib/errors";
 
 import type {
+  MessagePreferenceAddress,
   MessagePreferenceCategoryDto,
   MessagePreferenceCategoryStopDto,
   MessagePreferenceChannelDto,
@@ -24,6 +25,7 @@ import type {
 import { MESSAGE_PREFERENCES_API_PATH } from "../../constants/preferences";
 
 export type {
+  MessagePreferenceAddress,
   MessagePreferenceCategoryDto,
   MessagePreferenceCategoryStopDto,
   MessagePreferenceChannelDto,

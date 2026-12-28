@@ -9,11 +9,12 @@
 
 ## API
 
-- `GET /api/me/messaging/preferences` → `MessagePreferencesDto`（`dto.ts`）= `{ allOptedOut, categories[{ key, optedOut }], kinds[{ kind, optedOut }], groups[{ key, label, kind, optedOut }], channels[{ key, label, hasAddress, connectHref, optedOut, kinds[{ kind, groups[{ key, label, optedOut, categories[{ key, label, description, optedOut, via }] }] }] }] }`
+- `GET /api/me/messaging/preferences` → `MessagePreferencesDto`（`dto.ts`）= `{ allOptedOut, categories[{ key, optedOut }], kinds[{ kind, optedOut }], groups[{ key, label, kind, optedOut }], channels[{ key, label, address, connectHref, reachHref, optedOut, kinds[{ kind, groups[{ key, label, optedOut, categories[{ key, label, description, optedOut, via }] }] }] }] }`
   - 形 = 送信チャンネル（有効な送信チャンネル）> 種別の枠（`userStoppable` の種別、`MESSAGE_KINDS` の順）> グループ（点 `messagingCategoryGroups`。グループの無いカテゴリーは `key` null で先、見出しは `order` の順）> カテゴリー。送信チャンネルに出るカテゴリー = カテゴリーの送信チャンネルにその送信チャンネルがある。カテゴリーの無い送信チャンネルは `kinds` が空
   - 広い停止の状態: `allOptedOut`（全部）・`categories[].optedOut`（カテゴリーまるごと）・`channels[].optedOut`（送信チャンネルまるごと）・`kinds[].optedOut`（種別まるごと）・`groups[].optedOut`（グループまるごと、全送信チャンネル `"*"`。利用者が止められるカテゴリーを持つ見出しのグループごと）・`channels[].kinds[].groups[].optedOut`（グループ × その送信チャンネル）。全部の停止はほかの行の値を書き換えない（画面が `allOptedOut` から見せ方を決める）
   - `via`（`cell` / `category` / `group` / `kind` / `channel` / `all` / null）= どの行で止まっているか（この順で先に当たった物）
-  - `hasAddress` = 送信チャンネルの `resolveAddresses`、無ければ端末の帳簿の有効な行（送る側の展開と同じ）/ `connectHref` = 送信チャンネルの項目の宣言（サイト内の住所は門で閉じていれば null。上流は line だけ: `/api/auth/connections/line/start?use=notify&redirect_after=<好みのページ>`）
+  - `address`（`ready` / `missing` / `unreachable`）: `ready` = 送信チャンネルの `resolveAddresses`、無ければ端末の帳簿の有効な行に本人がいる（送る側の展開と同じ）/ `unreachable` = 届く宛先は無いが送信チャンネルの `unreachable.findUserIds` が本人を挙げる（上流は line: 公式アカウントの友だちでない・ブロック）/ `missing` = どちらでもない
+  - `connectHref` = 送信チャンネルの項目の宣言（`missing` の案内先。サイト内の住所は門で閉じていれば null。上流は line だけ: auth の `connectionStartUrl("line", { redirectAfter: <好みのページ> })`）/ `reachHref` = 項目の `unreachable.href`（`unreachable` の案内先、同じく門で見る。上流は line の友だち追加の URL = lib line の `friendAddUrl`、未設定は null）
 - `PATCH` → 変えた後の表。止め方は 6 つ: 1 マス `{ category, channel, optedOut }`・カテゴリーまるごと `{ category, channel: "*" }`・送信チャンネルまるごと `{ category: "*", channel }`・全部 `{ category: "*", channel: "*" }`・種別まるごと `{ kind, optedOut }`・グループまるごと `{ group, channel?, optedOut }`（`channel` 省略か `"*"` = 全送信チャンネル、D123）。知らないカテゴリー・知らないグループ（利用者が止められるカテゴリーの無いグループも）・止められないカテゴリー・開いていない送信チャンネルは 400。止める = 行を足す（あれば何もしない）、再開 = 行を消す
 - `setMessagePreference(userId, input, { source? })`: `source` = 書いた入口（既定 `user`、会員登録の同意なし = `PREFERENCE_SIGNUP_SOURCE` `signup`）。サーバーの呼び手だけが渡す
 

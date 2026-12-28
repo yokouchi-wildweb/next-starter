@@ -1,6 +1,7 @@
 // LINE の送信チャンネルの項目の検査(push は偽物)
 // - 既定は切(messaging の config の値 = enabled false)
 // - 宛先は通知の許可が生きている LINE の身元の subject(友だちでないと分かっている宛先は外し、分からない宛先は送る)、本文はテキスト
+// - 届かない人(unreachable) = 友だちでないと分かっている利用者、href = 友だち追加の URL
 // - lib/line の LineApiError の retryable → transient(429・5xx・応答なし)/ 他 → permanent / LineApiError でない例外 → unknown
 // - push に X-Line-Retry-Key の鍵 = lineRetryKey(冪等の鍵)を渡す(宛先ごとに違い、送り直しで同じ)
 // 実行: pnpm test src/domains/core/messaging/plugs/messagingChannels/line
@@ -89,4 +90,17 @@ test("宛先: 友だちでないと分かっている(friend false)宛先は外�
     { userId: "u1", address: "L-1" },
     { userId: "u3", address: "L-3" },
   ]);
+});
+
+test("届かない人: 友だちでないと分かっている(friend false)利用者だけ。友だち追加の URL があれば href(無ければ持たない)", async () => {
+  const findRecipients = async () => [
+    { userId: "u1", address: "L-1", friend: true },
+    { userId: "u2", address: "L-2", friend: false },
+    { userId: "u3", address: "L-3", friend: null },
+  ];
+  const withUrl = createLineChannel({ enabled: true, findRecipients, push: async () => ({}), friendAddUrl: "https://line.me/R/ti/p/@x" });
+  assert.deepEqual(await withUrl.unreachable!.findUserIds(["u1", "u2", "u3"]), ["u2"]);
+  assert.equal(withUrl.unreachable!.href, "https://line.me/R/ti/p/@x");
+  const withoutUrl = createLineChannel({ enabled: true, findRecipients, push: async () => ({}) });
+  assert.equal(withoutUrl.unreachable!.href, undefined);
 });

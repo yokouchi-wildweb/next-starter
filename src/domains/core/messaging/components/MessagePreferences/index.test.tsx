@@ -41,7 +41,10 @@ mock.module("@/domains/core/messaging/hooks/useMessagePreferences", {
 });
 mock.module("@/lib/toast", { namedExports: { useToast: () => ({ showToast: () => {} }) } });
 mock.module("@/components/Navigation/Link", {
-  namedExports: { Link: ({ href, children, className }: { href: string; children: unknown; className?: string }) => createElement("a", { href, className }, children as never) },
+  namedExports: {
+    Link: ({ href, children, className, target, rel }: { href: string; children: unknown; className?: string; target?: string; rel?: string }) =>
+      createElement("a", { href, className, target, rel }, children as never),
+  },
 });
 
 let act: typeof import("react").act;
@@ -54,6 +57,8 @@ before(async () => {
 });
 after(() => dom.window.close());
 
+const LINE_START = "/api/auth/connections/line/start?redirect_after=%2Fmypage%2Faccount%2Fnotifications";
+const lineChannel = () => (preferences as { channels: Record<string, unknown>[] }).channels[1];
 const cat = (key: string, label: string, optedOut = false, via: string | null = null) => ({ key, label, description: null, optedOut, via });
 beforeEach(() => {
   calls.length = 0;
@@ -66,7 +71,7 @@ beforeEach(() => {
     kinds: [{ kind: "promotion", optedOut: true }],
     channels: [
       {
-        key: "email", label: "メール", hasAddress: true, connectHref: null, optedOut: false,
+        key: "email", label: "メール", address: "ready", connectHref: null, reachHref: null, optedOut: false,
         kinds: [
           { kind: "activity", groups: [
             { key: null, label: null, categories: [cat("likes", "いいね")] },
@@ -76,7 +81,7 @@ beforeEach(() => {
         ],
       },
       {
-        key: "line", label: "LINE", hasAddress: false, connectHref: "/api/auth/connections/line/start?use=notify", optedOut: false,
+        key: "line", label: "LINE", address: "missing", connectHref: LINE_START, reachHref: null, optedOut: false,
         kinds: [{ kind: "promotion", groups: [{ key: null, label: null, categories: [cat("campaign", "キャンペーン")] }] }],
       },
     ],
@@ -130,13 +135,52 @@ test("カテゴリーまるごとはカテゴリーが最初に出る送信チ�
   await view.unmount();
 });
 
-test("送信チャンネルまるごと: 送信チャンネルの枠の切り替え → setChannelWide。宛先の無い送信チャンネルは連携の案内", async () => {
+test("送信チャンネルまるごと: 送信チャンネルの枠の切り替え → setChannelWide", async () => {
   const view = await mount();
   await act(async () => byLabel(view.container, "メールで受け取る")!.click());
   assert.deepEqual(calls, [["channel", "email", true]]);
-  assert.match(text(view.container), /宛先が登録されていません/);
-  assert.equal(view.container.querySelector('a[href="/api/auth/connections/line/start?use=notify"]')?.textContent, "連携する");
   await view.unmount();
+});
+
+test("未連携(宛先が無く連携の入口がある): スイッチと中身を出さず、連携が必要の文 +［LINEと連携する］", async () => {
+  const view = await mount();
+  assert.match(text(view.container), /LINEで受け取るには連携が必要です/);
+  assert.equal(view.container.querySelector(`a[href="${LINE_START}"]`)?.textContent, "LINEと連携する");
+  assert.equal(byLabel(view.container, "LINEで受け取る"), null, "送信チャンネルのスイッチは無い");
+  assert.equal(byLabel(view.container, "キャンペーンをLINEで受け取る"), null, "カテゴリーのスイッチも無い");
+  assert.doesNotMatch(text(view.container), /宛先が登録されていません/);
+  await view.unmount();
+});
+
+test("届かない(友だちでない・ブロック): スイッチを出さず案内の文 +［友だち追加・ブロック解除］(案内先が無ければ文だけ)", async () => {
+  Object.assign(lineChannel(), { address: "unreachable", reachHref: "https://line.me/R/ti/p/@x" });
+  const view = await mount();
+  assert.match(text(view.container), /公式アカウントの友だち追加またはブロック解除をすると届きます/);
+  const link = view.container.querySelector('a[href="https://line.me/R/ti/p/@x"]');
+  assert.equal(link?.textContent, "友だち追加・ブロック解除");
+  assert.equal(link?.getAttribute("target"), "_blank");
+  assert.equal(byLabel(view.container, "LINEで受け取る"), null);
+  await view.unmount();
+
+  Object.assign(lineChannel(), { reachHref: null });
+  const bare = await mount();
+  assert.match(text(bare.container), /公式アカウントの友だち追加またはブロック解除をすると届きます/);
+  assert.equal(bare.container.querySelector('a[href^="https://line.me"]'), null);
+  await bare.unmount();
+});
+
+test("連携中で届く(友だち・分からない): 今のスイッチ。宛先が無く入口も無い送信チャンネルは注記 + スイッチ", async () => {
+  Object.assign(lineChannel(), { address: "ready" });
+  const view = await mount();
+  assert.ok(byLabel(view.container, "LINEで受け取る"));
+  assert.ok(byLabel(view.container, "キャンペーンをLINEで受け取る"));
+  await view.unmount();
+
+  Object.assign(lineChannel(), { address: "missing", connectHref: null });
+  const noEntry = await mount();
+  assert.match(text(noEntry.container), /宛先が登録されていません/);
+  assert.ok(byLabel(noEntry.container, "LINEで受け取る"));
+  await noEntry.unmount();
 });
 
 test("全部: setAll。全部の停止の間は送信チャンネル・カテゴリーまるごと・全部の下のマスは押せない", async () => {
@@ -154,7 +198,7 @@ test("全部: setAll。全部の停止の間は送信チャンネル・カテゴ
   assert.match(text(locked.container), /すべての通知を受け取らない設定になっています/);
   // C17: 送信チャンネルの行は止めていないが、全部に従って切で見せる。カテゴリーまるごとは入(止まっている)
   assert.equal(byLabel(locked.container, "メールで受け取る")!.checked, false);
-  assert.equal(byLabel(locked.container, "LINEで受け取る")!.checked, false);
+  assert.equal(byLabel(locked.container, "LINEで受け取る"), null, "未連携の LINE はスイッチを出さない");
   assert.equal(byLabel(locked.container, "いいねをすべての通知方法で受け取らない")!.checked, true);
   assert.ok(byLabel(locked.container, "いいねをすべての通知方法で受け取らない")!.disabled);
   await locked.unmount();

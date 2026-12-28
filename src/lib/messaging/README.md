@@ -190,6 +190,7 @@ export const messageOverride = {
   - `preview?`(管理の送信のプレビュー。送る時と同じ組み立ての中身を送る時と同じ描き方で描く。email = HTML。無い送信チャンネルは中身をそのまま見せる)
   - `remove?`(届けた物の取り下げ `({ dispatchId }) => { removed }`。管理の削除が呼ぶ。持つ送信チャンネル = 消せる送信チャンネル。何度呼んでも同じ結果に書く)
   - `connectHref?`(宛先の無い利用者を案内する先 = サイト内のパスか URL。好みの表が宛先の無い送信チャンネルに出す。連携の画面が無い送信チャンネルは持たない)
+  - `unreachable?`(`{ findUserIds, href? }` = 宛先はあるのに今は届かない人と届くようにする先。例 line = 友だちでない・ブロック → 友だち追加の URL。好みの表が `unreachable` で出し、`href` があれば案内のボタン。送る側の外し方は `resolveAddresses` のまま)
   - `send(宛先の束)`(宛先 `ChannelSendTarget` = `userId`・`address`・`messageKey`(連絡の鍵)・`idempotencyKey`・`content`(組んだ中身: `MessageLayoutContent` か送信チャンネルが描いた物)、好みに従う連絡だけ `category`(配信停止のカテゴリー)と送る側が付ける `headers`(List-Unsubscribe など))→ 宛先ごとの `ChannelSendResult`(`sent` か `transient` / `permanent` / `unknown`。宛先の失効が確定したときだけ `addressInvalid`)
   - `webhooks?`(provider → `{ verify, normalize }`。事件の形は lib/mail の webhook と同じ + 送る時にタグで渡した配達の id `deliveryId?`)
 - `MessageEnricher`(値): `key`・`target`(当て先 = `{ messages?: 連絡の鍵[], categories?: カテゴリーの鍵[], kinds?: 種別[], all?: true }`、どれかに当たれば当てる。判定 `enricherTargets(target, { key, category, kind })`。使える鍵の検査と実行の両方がこれで選ぶ)・`provides`(足す変数の zod)・`resolve(文脈)`

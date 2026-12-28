@@ -40,13 +40,18 @@ export type MessagePreferenceKindFrameDto = {
   groups: MessagePreferenceGroupDto[];
 };
 
+/** 送信チャンネルの宛先の状態(好みの表の見せ方を分ける) */
+export type MessagePreferenceAddress = "ready" | "missing" | "unreachable";
+
 export type MessagePreferenceChannelDto = {
   key: string;
   label: string;
-  /** 本人がこの送信チャンネルの宛先を持つか(無ければ止めていなくても届かない) */
-  hasAddress: boolean;
+  /** 本人の宛先の状態: ready = 届く / missing = 宛先が無い(connectHref へ案内)/ unreachable = 宛先はあるが今は届かない(reachHref へ案内)。ready 以外は止めていなくても届かない */
+  address: MessagePreferenceAddress;
   /** 宛先の無い利用者を案内する先(送信チャンネルの項目の connectHref。門で閉じた住所は null) */
   connectHref: string | null;
+  /** 届かない利用者を案内する先(送信チャンネルの項目の unreachable.href。無い・門で閉じた住所は null) */
+  reachHref: string | null;
   /** 送信チャンネルまるごとの停止('*', この送信チャンネル の行)がある */
   optedOut: boolean;
   kinds: MessagePreferenceKindFrameDto[];

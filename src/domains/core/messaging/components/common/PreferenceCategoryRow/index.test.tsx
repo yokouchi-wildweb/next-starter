@@ -73,25 +73,49 @@ test("PreferenceCategoryRow: 入 = 受け取る、押すと onChange(!今)。広
   }
 });
 
-test("PreferenceChannelSection: 題・送信チャンネルまるごと(入 = 受け取る)・宛先が無ければ連携の案内・children", async () => {
+test("PreferenceChannelSection: 題・送信チャンネルまるごと(入 = 受け取る)・children(届く宛先がある)", async () => {
   const stops: boolean[] = [];
   const view = await render(
     createElement(
       parts.section.PreferenceChannelSection,
-      { channel: { key: "line", label: "LINE", hasAddress: false, connectHref: "/link", optedOut: false }, onChannelWideChange: (v: boolean) => stops.push(v) },
+      { channel: { key: "line", label: "LINE", address: "ready", connectHref: "/link", reachHref: null, optedOut: false }, onChannelWideChange: (v: boolean) => stops.push(v) },
       createElement("p", null, "CHILD"),
     ),
   );
   assert.match(view.container.textContent ?? "", /LINE/);
   assert.match(view.container.textContent ?? "", /CHILD/);
-  assert.equal(view.container.querySelector('a[href="/link"]')?.textContent, "連携する");
+  assert.equal(view.container.querySelector('a[href="/link"]'), null, "届く時は連携の案内を出さない");
   await act(async () => input(view.container, "LINEで受け取る").click());
   assert.deepEqual(stops, [true]);
   await view.unmount();
 });
 
+test("PreferenceChannelSection: 宛先が無く入口がある = 文 + 連携のボタン(スイッチ・children 無し)/ 届かない = 文 + 案内先のボタン", async () => {
+  const missing = await render(
+    createElement(
+      parts.section.PreferenceChannelSection,
+      { channel: { key: "line", label: "LINE", address: "missing", connectHref: "/link", reachHref: null, optedOut: false }, onChannelWideChange: () => {} },
+      createElement("p", null, "CHILD"),
+    ),
+  );
+  assert.match(missing.container.textContent ?? "", /LINEで受け取るには連携が必要です/);
+  assert.equal(missing.container.querySelector('a[href="/link"]')?.textContent, "LINEと連携する");
+  assert.doesNotMatch(missing.container.textContent ?? "", /CHILD/);
+  assert.equal(missing.container.querySelector('[aria-label="LINEで受け取る"]'), null);
+  await missing.unmount();
+  const unreachable = await render(
+    createElement(parts.section.PreferenceChannelSection, {
+      channel: { key: "line", label: "LINE", address: "unreachable", connectHref: "/link", reachHref: "https://line.me/R/ti/p/@x", optedOut: false },
+      onChannelWideChange: () => {},
+    }),
+  );
+  assert.match(unreachable.container.textContent ?? "", /公式アカウントの友だち追加またはブロック解除をすると届きます/);
+  assert.equal(unreachable.container.querySelector('a[href="https://line.me/R/ti/p/@x"]')?.textContent, "友だち追加・ブロック解除");
+  await unreachable.unmount();
+});
+
 test("PreferenceChannelSection: 全部の停止の間(stoppedByAll)は送信チャンネルの行によらず切・押せない・理由を出す", async () => {
-  const channel = { key: "email", label: "メール", hasAddress: true, connectHref: null, optedOut: false };
+  const channel = { key: "email", label: "メール", address: "ready" as const, connectHref: null, reachHref: null, optedOut: false };
   const free = await render(createElement(parts.section.PreferenceChannelSection, { channel, onChannelWideChange: () => {} }));
   assert.equal(input(free.container, "メールで受け取る").checked, true);
   assert.equal(input(free.container, "メールで受け取る").disabled, false);

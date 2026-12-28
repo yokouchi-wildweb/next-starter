@@ -114,6 +114,16 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
    */
   connectHref?: string;
   /**
+   * 宛先はあるのに今は届かない人と、届くようにする先(例 line = 公式アカウントの友だちでない・ブロック → 友だち追加の URL)。
+   * findUserIds = 渡した利用者のうち届かない人。好みの表はその送信チャンネルを unreachable で出し、href があれば案内のボタンにする。
+   * 送る側は resolveAddresses が届かない宛先を外す(この欄は見せ方だけ)。持たない送信チャンネルは宛先があれば届く扱い
+   */
+  unreachable?: {
+    findUserIds: (userIds: readonly string[]) => Promise<string[]>;
+    /** 届くようにする先(サイト内のパスか URL)。無ければ案内の文だけ */
+    href?: string;
+  };
+  /**
    * 描いたプレビュー(管理の送信の確認)。content = 送る時と同じ組み立ての中身(ChannelSendTarget.content と同じ)。送る時と同じ描き方で描く(例 email = HTML)。
    * 無い送信チャンネルはプレビューで欄をそのまま見せる
    */
