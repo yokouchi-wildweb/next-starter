@@ -10,6 +10,9 @@ export const layout = defineMessageLayout({
   label: "シンプル",
   description: "件名・画像・見出し・本文・ボタン・項目と値の表を使う、基本の形",
   adminSelectable: true,
+  // 版 2(D241): ボタンの欄の鍵を link → button に変えた。版 1 で保存したテンプレート・送信・書き換え・受け取り箱の行は revisions で読み替える
+  version: 2,
+  revisions: { 1: { link: "button" } },
   fields: {
     subject: { type: "line", label: "件名", placeholder: "例: 新しい機能のお知らせ", requiredFor: ["email"] },
     image: { type: "image", label: "画像" },

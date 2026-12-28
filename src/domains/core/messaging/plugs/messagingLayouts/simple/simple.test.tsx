@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { layoutValuesSchema } from "@/lib/messaging";
+import { layoutValuesSchema, upgradeLayoutValues } from "@/lib/messaging";
 
 import { render } from "@react-email/render";
 
@@ -61,4 +61,11 @@ test("メール: 見出し(空なら件名)→ 本文 → 表 → ボタン(押�
   assert.ok(order.every((at, i) => at >= 0 && (i === 0 || order[i - 1] < at)), html);
   const plain = await render(<SimpleEmail values={values} summary={layout.summary(values)} theme={MAIL_THEME_COLORS} />);
   assert.ok(plain.includes(values.subject) && !plain.includes("ボタンが押せない場合"));
+});
+
+test("版 2(D241): 版 1 の link はボタン(button)として読む", () => {
+  assert.equal(layout.version, 2);
+  assert.deepEqual(upgradeLayoutValues(layout, { body: "本文", link: { label: "見る", url: "/x" } }, 1), {
+    values: { body: "本文", button: { label: "見る", url: "/x" } },
+  });
 });

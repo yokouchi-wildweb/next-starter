@@ -18,6 +18,7 @@
 - 見た目の差し替え: 送信チャンネルごとの描き方は 1 行スイッチ（`NoticeEmail.tsx` → `.default.tsx`、fork は `.replace.tsx`）。全メールの枠（ロゴ・色・末尾）は lib/mail の `MailFrame` のスイッチで一度に替える
 - 生成の一覧は 3 つ: レイアウト（`extensions/messagingLayouts.ts`）・メールの描き方（server、`layoutEmails`）・お知らせの描き方（client、`layoutInApps`）
 - 改版: 欄の鍵を変える時は `version` を上げ、`revisions[前の版]` に「前の欄の鍵 → 新しい鍵か null（捨てる）」を書く。保存した中身（テンプレートの版・テキストの編集・送信の中身）は読む時に `upgradeLayoutValues` で今の版へ読み替え、読めなければ止める
+- 形を替えた連絡（別の形へ移った・形が消えた）の保存済みのテキストの編集は改版では読み替えられない: 1 回きりの移行で新しい欄の行へ移す。上流の例 = `scripts/migrations/overrides-to-simple.ts`（D241: 上流の連絡 14 本を simple へ。書く前に `taskBackup` で写す、`--dry-run` で行き先を出す、新しいコードの出荷の後に流す）
 
 背景:
 
