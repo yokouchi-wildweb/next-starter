@@ -17,6 +17,7 @@ never: production env without the guard of `pnpm ops vercel` (a bare `vercel env
    1. the permit (`production` only): the user's own words in this tab that allow it → `pnpm workflow devcheck allow evp --words "<their words, as given>"` (or the user's own `/allow evp`) | no such words → STOP: ask the user, run nothing
       - exit 4 → the policy is off: show its line (the user runs the bare vercel line themselves, or changes agent.env_production with /repo-config); STOP
    2. the value (env-add): from a file the user named → `--value-file=<道>` | a value the user gave in chat → write it to a file in your scratchpad, pass `--value-file`, delete the file after (the command takes no value argument)
+      - several names in one run (`env-add <名前>... <環境>`): the file holds `NAME=value` lines, exactly those names | one service's production keys go in one run: one permit is one run
    3. run `pnpm ops vercel <動作> <引数>` in this same turn (the permit ends at the user's next message; the command uses it once)
 3. read the result:
    - exit 0 → REPORT

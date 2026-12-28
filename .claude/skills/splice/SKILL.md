@@ -71,8 +71,9 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
      - `hosting.vercel` `unread` → stop before the production part and say why (it may already be on Vercel)
    - writing a value (ways 2 and 3): only after the user's yes for this service
      - `.env.development` → `pnpm workflow devcheck run env-add <name>` with the value on stdin (the command never prints it)
-     - `.env.production` → only on the user's own `/allow evp` (or their words relayed): `pnpm workflow devcheck danger evp` → its `pnpm ops setup env-production <name>`, value on stdin
-     - a Vercel-linked checkout → /vercel `env-add <name> production` instead (writes Vercel and the file)
+     - `.env.production` → only on the user's own `/allow evp` (or their words relayed): `pnpm workflow devcheck danger evp` → its `pnpm ops setup env-production <name>...`
+     - a Vercel-linked checkout → /vercel `env-add <name>... production` instead (writes Vercel and the file)
+     - production: all of this service's production names in one run (one permit is one run) | one name = the value on stdin | two or more = a scratchpad file of `NAME=value` lines passed by `--value-file`, deleted right after
 6. **re-check**: `pnpm ops setup status` → show it | the service's files it needed `state` `done` in `--json` (its row `設定済み`) → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `missing` (`未設定`) → name the missing names and ask again how to go on
 7. **report** once at the end (or when the user stops):
    ```

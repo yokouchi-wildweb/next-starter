@@ -84,7 +84,7 @@ test("方針の入口: 危険な 3 つの入口の既定(db_push = pnpm db:push�
   const { entries } = await readAgentPolicy(dir);
   assert.deepEqual(entries, {
     db_push: { entry: "pnpm db:push" },
-    env_production: { entry: "pnpm ops setup env-production <名前>" },
+    env_production: { entry: "pnpm ops setup env-production <名前>..." },
     deploy: { entry: "pnpm live", db_entry: "pnpm db:push -- --env production" },
   });
   writeFileSync(path.join(dir, "repo.json"), '{"repo_id": "x", "agent": {"deploy": "manual", "entries": {"deploy": "pnpm deploy:vercel"}}}\n');

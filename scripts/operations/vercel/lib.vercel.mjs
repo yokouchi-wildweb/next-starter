@@ -9,8 +9,10 @@
 //     前提(CLI・ログイン・リンク)は守りの前に確かめる: 揃わない時は許可を使わない。--confirm= は引数に書けない(使い方の誤り)
 //   本番へ出す操作は入れない(agent.deploy の入口 pnpm live)
 // 値: env-add の値は標準入力か --value-file=<道> で受け、vercel にも標準入力で渡す(引数・画面・記録に出さない)。末尾の改行 1 つは外す
-//   env-add の本番は、足せた後に同じ値を checkout の .env.production にも書く(同じ名の行は置き換え、無ければ末尾。D462 (1))
-//   値の受け取りと env のファイルの書き手は ../setup/lib.envFile.mjs(pnpm ops setup env-production と 1 つ)
+//   名前は 1 つ以上(D53): 1 つ = 中身がそのまま値、2 つ以上 = 中身が NAME=値 の行で名前と同じ組。1 回の実行 = 守り 1 回 = 許可 1 回分。
+//   vercel env add は名前ごとに呼び、途中で失敗したら止めて足せた名前を出す
+//   env-add の本番は、足せた名前ごとに同じ値を checkout の .env.production にも書く(同じ名の行は置き換え、無ければ末尾。D462 (1))
+//   値の受け取り(readValuesInput)と env のファイルの書き手は ../setup/lib.envFile.mjs(pnpm ops setup env-production と 1 つ)
 // デプロイの前の揃え(syncProductionEnv、pnpm live が本番に出す時に守りの後で呼ぶ、D462 (2)): .env.production の空でない鍵のうち
 //   Vercel の本番に無い名を、その値で足す(足すだけ・上書きしない・足した名を画面に。VERCEL_ で始まる名は Vercel のもの)
 // 終了コード: 0 = した / 1 = 使い方の誤り・守りが止めた(本番の方針 off・許可なし・確認なし)/ 3 = 前提なし(CLI・ログイン・リンク)/ 5 = vercel が失敗
@@ -21,14 +23,14 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { parseEnvFile } from "../../workflow/backend-selection/lib.mjs";
-import { ENV_PRODUCTION, readStdin, readValueInput, writeEnvValue } from "../setup/lib.envFile.mjs";
+import { ENV_PRODUCTION, readStdin, readValuesInput, writeEnvValue } from "../setup/lib.envFile.mjs";
 export const ENVIRONMENTS = ["production", "preview", "development"];
 
 /** 動作 → { usage, write } */
 export const ACTIONS = {
   status: { usage: "pnpm ops vercel status", write: false },
   "env-ls": { usage: "pnpm ops vercel env-ls [production|preview|development]", write: false },
-  "env-add": { usage: "pnpm ops vercel env-add <名前> <production|preview|development> [--value-file=<道>](値は標準入力か --value-file)", write: true },
+  "env-add": { usage: "pnpm ops vercel env-add <名前>... <production|preview|development> [--value-file=<道>](値は標準入力か --value-file。名前 1 つ = 中身がそのまま値、2 つ以上 = NAME=値 の行)", write: true },
   "env-rm": { usage: "pnpm ops vercel env-rm <名前> <production|preview|development>", write: true },
   "env-pull": { usage: "pnpm ops vercel env-pull <production|preview|development> <書く先>", write: true },
 };
@@ -43,7 +45,7 @@ const isEnv = (v) => ENVIRONMENTS.includes(v);
 const isName = (v) => typeof v === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(v);
 
 /**
- * 引数 → { argv(vercel へ), environment, valueFile, needsValue } | null(使い方の誤り)
+ * 引数 → { argv(vercel へ), environment, valueFile, needsValue, names } | null(使い方の誤り。env-add は名前 1 つ以上・重ならない・最後が環境、argv は名前ごと)
  * @param {string} action @param {string[]} args
  */
 export function planOf(action, args) {
@@ -58,9 +60,12 @@ export function planOf(action, args) {
     case "env-ls":
       if (pos.length > 1 || (pos.length === 1 && !isEnv(pos[0]))) return null;
       return { argv: [["env", "ls", ...pos]] };
-    case "env-add":
-      if (pos.length !== 2 || !isName(pos[0]) || !isEnv(pos[1]) || valueFile === "") return null;
-      return { environment: pos[1], argv: [["env", "add", pos[0], pos[1]]], valueFile, needsValue: true };
+    case "env-add": {
+      const names = pos.slice(0, -1);
+      const environment = pos[pos.length - 1];
+      if (names.length === 0 || !names.every(isName) || new Set(names).size !== names.length || !isEnv(environment) || valueFile === "") return null;
+      return { environment, argv: names.map((name) => ["env", "add", name, environment]), valueFile, needsValue: true, names };
+    }
     case "env-rm":
       if (pos.length !== 2 || !isName(pos[0]) || !isEnv(pos[1])) return null;
       return { environment: pos[1], argv: [["env", "rm", pos[0], pos[1], "--yes"]] };
@@ -85,25 +90,26 @@ export async function prepareVercel(action, args, { print = console.log, cwd = p
     return { code: 1 };
   }
   const root = checkoutRoot(cwd);
-  let value = null;
+  /** @type {Map<string, string> | null} 名前 → 値(env-add だけ) */
+  let values = null;
   if (plan.needsValue) {
-    const input = readValueInput({ valueFile: plan.valueFile, cwd, stdin });
+    const input = readValuesInput({ names: plan.names, valueFile: plan.valueFile, cwd, stdin });
     if ("missing" in input) {
       print(`vercel: --value-file の ${input.missing} がありません。呼んでいません`);
       return { code: 1 };
     }
-    value = input.value;
-    if (!value) {
-      print(`vercel: 値がありません(標準入力か --value-file=<道> で渡す。引数には書かない)。呼んでいません`);
+    if ("problem" in input) {
+      print(`vercel: ${input.problem}。呼んでいません`);
       return { code: 1 };
     }
+    values = input.values;
   }
   const missing = vercelMissing(root, env);
   if (missing) {
     print(`vercel: ${missing}。呼んでいません`);
     return { code: 3 };
   }
-  return { prepared: { action, spec, plan, root, value, production: plan.environment === "production" } };
+  return { prepared: { action, spec, plan, root, values, production: plan.environment === "production" } };
 }
 
 /**
@@ -129,23 +135,30 @@ function vercelMissing(root, env) {
 }
 
 /**
- * 後半: vercel を呼ぶ(前提は前半、本番の確認は守りが済ませた後)。終了コードを返す
+ * 後半: vercel を呼ぶ(前提は前半、本番の確認は守りが済ませた後)。終了コードを返す。
+ * env-add は名前ごとに vercel env add(値は標準入力)、本番は足せた名前ごとに .env.production へ。途中の失敗は止めて足せた名前を出す
  * @param {Awaited<ReturnType<typeof prepareVercel>>["prepared"]} prepared
  */
-export function executeVercel({ action, spec, plan, root, value, production }, { print = console.log, env = process.env } = {}) {
+export function executeVercel({ action, spec, plan, root, values = null, production }, { print = console.log, env = process.env } = {}) {
   const run = (argv, opts = {}) => spawnSync("vercel", argv, { cwd: root, env, encoding: "utf8", ...opts });
+  const added = [];
   for (const argv of plan.argv) {
+    const value = action === "env-add" ? (values?.get(argv[2]) ?? null) : null;
     const r = run(argv, value === null ? { stdio: ["ignore", "inherit", "inherit"] } : { input: value, stdio: ["pipe", "inherit", "inherit"] });
     if (r.status !== 0) {
-      print(`vercel: vercel ${argv.slice(0, 2).join(" ")} が失敗しました(exit ${r.status ?? "?"})`);
+      print(`vercel: vercel ${argv.slice(0, 2).join(" ")}${action === "env-add" ? ` ${argv[2]}` : ""} が失敗しました(exit ${r.status ?? "?"})`);
+      if (action === "env-add") print(`vercel: 足せた名前: ${added.join(", ") || "なし"}(残りは足していない)`);
       return 5;
     }
+    if (action === "env-add") {
+      added.push(argv[2]);
+      if (production && value !== null) {
+        writeEnvValue(path.join(root, ENV_PRODUCTION), argv[2], value);
+        print(`vercel: ${ENV_PRODUCTION} にも ${argv[2]} を書きました(同じ値)`);
+      }
+    }
   }
-  if (spec.write) print(`vercel: ${plan.argv[0].slice(0, 2).join(" ")} をしました`);
-  if (action === "env-add" && production) {
-    writeEnvValue(path.join(root, ENV_PRODUCTION), plan.argv[0][2], value);
-    print(`vercel: ${ENV_PRODUCTION} にも ${plan.argv[0][2]} を書きました(同じ値)`);
-  }
+  if (spec.write) print(`vercel: ${plan.argv[0].slice(0, 2).join(" ")} をしました${action === "env-add" ? `(${added.join(", ")})` : ""}`);
   return 0;
 }
 

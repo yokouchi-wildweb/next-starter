@@ -76,7 +76,7 @@ test("danger: off の 1 行 / 許可なしは /allow が要る / 許可ありは
   const dep = runDanger(root, "dep", manual, KINDS_API);
   assert.equal(dep.code, 0);
   assert.match(dep.lines.join("\n"), /pnpm db:push -- --env production\n {2}pnpm live$/);
-  assert.deepEqual(runDanger(root, "evp", manual, KINDS_API), { code: 0, lines: ["env_production: 1 回分の許可あり。打つ命令(この順、1 回だけ):", "  pnpm ops setup env-production <名前>"] });
+  assert.deepEqual(runDanger(root, "evp", manual, KINDS_API), { code: 0, lines: ["env_production: 1 回分の許可あり。打つ命令(この順、1 回だけ):", "  pnpm ops setup env-production <名前>..."] });
   const noEntry = agentPolicyOf({ "agent.env_production": "manual", "agent.entries.env_production": "-" });
   const evp = runDanger(root, "evp", noEntry, KINDS_API);
   assert.equal(evp.code, 4);

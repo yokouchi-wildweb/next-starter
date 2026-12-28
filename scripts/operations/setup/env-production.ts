@@ -1,5 +1,5 @@
-// scripts/operations/setup/env-production.ts — pnpm ops setup env-production <名前> [--value-file=<道>](値は標準入力か --value-file)
-// 本番の env のファイル(.env.production)に 1 つの値を書く入口 = 危険な種類 env_production の上流の入口(agent.entries.env_production の既定)。
+// scripts/operations/setup/env-production.ts — pnpm ops setup env-production <名前>... [--value-file=<道>](値は標準入力か --value-file)
+// 本番の env のファイル(.env.production)に値を書く入口(名前 1 つ = 中身がそのまま値、2 つ以上 = NAME=値 の行。1 回の実行 = 守り 1 回 = 許可 1 回分) = 危険な種類 env_production の上流の入口(agent.entries.env_production の既定)。
 // 順: 前半(lib.envFile.mjs prepareEnvProduction: 使い方・ファイル・値。断る時は許可を使わない)→ 共通の守り guardDeploy(種類 env_production:
 //   端末の人は production と打つ・非対話は agent.env_production manual + 人の /allow evp の 1 回分の許可、許可を消す。off・許可なしは止める)→ 書く。
 // 値は前半で読む: 端末の人の確認は守りが聞くので、値の標準入力と取り合わない(pnpm ops vercel env-add と同じ順)。値は出さない。

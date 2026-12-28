@@ -27,10 +27,29 @@ test("envValueText・writeEnvValue: 読み手 parseEnvFile で同じ値に戻る
   assert.equal(envValueText("a\nb"), '"a\\nb"');
 });
 
-test("parseEnvProductionArgs: 名前 1 つ(英大文字・数字・_)と --value-file。--confirm= は守りの旗なので読み飛ばす。ほかは使い方の誤り", () => {
-  assert.deepEqual(parseEnvProductionArgs(["DATABASE_URL"]), { name: "DATABASE_URL", valueFile: null });
-  assert.deepEqual(parseEnvProductionArgs(["KEY", "--value-file=v.txt", "--confirm=production"]), { name: "KEY", valueFile: "v.txt" });
-  for (const bad of [[], ["a_lower"], ["1KEY"], ["A", "B"], ["A", "--value-file="], ["A", "--other"], ["A", "value"]]) assert.equal(parseEnvProductionArgs(bad), null, bad.join(" "));
+test("parseEnvProductionArgs: 名前 1 つ以上(英大文字・数字・_、重ならない)と --value-file。--confirm= は守りの旗なので読み飛ばす。ほかは使い方の誤り", () => {
+  assert.deepEqual(parseEnvProductionArgs(["DATABASE_URL"]), { names: ["DATABASE_URL"], valueFile: null });
+  assert.deepEqual(parseEnvProductionArgs(["KEY", "--value-file=v.txt", "--confirm=production"]), { names: ["KEY"], valueFile: "v.txt" });
+  assert.deepEqual(parseEnvProductionArgs(["A", "B"]), { names: ["A", "B"], valueFile: null });
+  for (const bad of [[], ["a_lower"], ["1KEY"], ["A", "A"], ["A", "--value-file="], ["A", "--other"], ["A", "value"]]) assert.equal(parseEnvProductionArgs(bad), null, bad.join(" "));
+});
+
+test("env-production の名前 2 つ以上: 中身は NAME=値 の行で名前と同じ組、全部を書き名前ごとに 1 行。欠け・空・余分は何も書かず値を出さない", (t) => {
+  const root = tempRoot(t);
+  const file = path.join(root, ENV_PRODUCTION);
+  writeFileSync(file, "APP_ENV=production\nGOOGLE_ID=old\n");
+  const r = prepareEnvProduction(["GOOGLE_ID", "GOOGLE_SECRET"], { root, stdin: () => "GOOGLE_ID=new-id\nGOOGLE_SECRET='s3 cret'\n" });
+  assert.ok(r.prepared);
+  const lines = executeEnvProduction(r.prepared);
+  assert.equal(readFileSync(file, "utf8"), 'APP_ENV=production\nGOOGLE_ID=new-id\nGOOGLE_SECRET="s3 cret"\n');
+  assert.match(lines, /^env-production: GOOGLE_ID を \.env\.production で置き換えました/m);
+  assert.match(lines, /^env-production: GOOGLE_SECRET を \.env\.production に足しました/m);
+  assert.doesNotMatch(lines, /new-id|s3 cret/);
+  for (const input of ["GOOGLE_ID=x\n", "GOOGLE_ID=x\nGOOGLE_SECRET=\n", "GOOGLE_ID=x\nGOOGLE_SECRET=y\nOTHER=z\n"]) {
+    const refused = prepareEnvProduction(["GOOGLE_ID", "GOOGLE_SECRET"], { root, stdin: () => input });
+    assert.equal(refused.code, 1, input);
+    assert.doesNotMatch(refused.line, /=x|=y|=z/);
+  }
 });
 
 test("env-production: 同じ名の行を置き換え、無ければ末尾。報告は名前だけで値を出さない", (t) => {

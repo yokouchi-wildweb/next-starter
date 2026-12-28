@@ -2,7 +2,7 @@
 
 ## Overview
 
-- 外部サービスの準備の道具。`pnpm ops setup env` = env ファイルを作り手元で作れる秘密を埋める、`pnpm ops setup status` = 区分ごとの箱の表と未設定の内訳で何が足りないかを見る(読むだけ)、`pnpm ops setup env-production` = 本番の env のファイルに値を 1 つ書く(危険な種類 `env_production` の入口)
+- 外部サービスの準備の道具。`pnpm ops setup env` = env ファイルを作り手元で作れる秘密を埋める、`pnpm ops setup status` = 区分ごとの箱の表と未設定の内訳で何が足りないかを見る(読むだけ)、`pnpm ops setup env-production` = 本番の env のファイルに値を書く(名前 1 つ以上、危険な種類 `env_production` の入口)
 - セットアップ定義 = `src/lib/setup` の増設点 `setupServices` の項目(サービス 1 つに 1 つ、`<持ち主>/plugs/setupServices/<名前>.ts`)。手順のページは `docs/setup/services/<名前>.md`([docs/setup/README.md](../../../docs/setup/README.md))
 - どちらも値を画面に出さない(名前と状態だけ)
 - Vercel にリンクした checkout(`.vercel/project.json` か `.vercel/repo.json`)では、`status` と `env` の本番の段が Vercel の本番の環境変数の名前を読む(`vercel env ls production` 1 回、名前だけ・値は読まない。`scripts/operations/vercel/lib.vercel.mjs` の `readVercelProductionNames`)。`--offline` = 読まない
@@ -12,12 +12,12 @@
 ```bash
 pnpm ops setup env [ファイル名] [--offline]     # 引数なし = .env.development と .env.production。在れば上書きせず、足りない秘密の鍵だけ足す(本番は Vercel にある名前を作らない)
 pnpm ops setup status [--json] [--offline]      # 区分ごとの箱の表(設定済み / 設定済み（Vercel）/ 未設定 / 対象外)+ ホスティングの行、表の下に未設定の内訳
-pnpm ops setup env-production <名前> [--value-file=<道>]   # .env.production に 1 つ書く。値は標準入力か --value-file(引数に書かない)
+pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.production に書く。値は標準入力か --value-file(名前 2 つ以上は NAME=値 の行。引数に書かない)
 ```
 
 - 立ち上げ・上流の取り込みの後: `env` を打ってから `status` で残りを見る。未設定の内訳の行の末尾のページの手順で埋め、もう一度 `status`
 - 未設定の内訳の並びは after の順(先に済ませるセットアップ定義が上)
-- 本番の値: Vercel につないだ checkout は `pnpm ops vercel env-add <名前> production`(Vercel と `.env.production` の両方へ)、つないでいない checkout は `env-production`(ファイルだけ)。開発の値は `pnpm workflow devcheck run env-add <名前>`
+- 本番の値: Vercel につないだ checkout は `pnpm ops vercel env-add <名前>... production`(Vercel と `.env.production` の両方へ)、つないでいない checkout は `env-production`(ファイルだけ)。1 つのサービスの鍵は 1 回の実行で全部(許可 `/allow evp` は 1 回の実行に 1 回分)。開発の値は `pnpm workflow devcheck run env-add <名前>`
 
 ## API
 
@@ -63,12 +63,14 @@ pnpm ops setup env-production <名前> [--value-file=<道>]   # .env.production 
 
 ### env-production
 
-- 危険な種類 `env_production` の上流の入口(`agent.entries.env_production` の既定。`pnpm workflow devcheck danger evp` が許可の後にこの行を出し、`<名前>` はエージェントが埋める)
+- 危険な種類 `env_production` の上流の入口(`agent.entries.env_production` の既定。`pnpm workflow devcheck danger evp` が許可の後にこの行を出し、`<名前>...` はエージェントが埋める)
 - 順: 前半(使い方・`.env.production` があるか・値)→ 守り `guardDeploy`(種類 `env_production`)→ 書く。断る時は守りの前に止まるので許可を使わない
   - 守り: 端末の人は `production` と打つ / 非対話は `agent.env_production` が `manual` で人の `/allow evp` の 1 回分の許可がある時だけ通し、許可を消す(`off`・許可なしは止める)
   - 値を守りより先に読む: 端末の人の確認を守りが聞くので、値の標準入力と取り合わない(`pnpm ops vercel env-add` と同じ順)
+- 値の受け取り(`lib.envFile.mjs` の `readValuesInput`、`pnpm ops vercel env-add` と 1 つ): 標準入力か `--value-file=<道>`。名前 1 つ = 中身がそのまま値(末尾の改行 1 つは外す)/ 2 つ以上 = 中身が env の形(`NAME=値` の行、読み手 `parseEnvFile`)で、名前と同じ組だけ(欠け・空・余分は断り、何も書かない)。名前は重ならない
+- 1 回の実行 = 守り 1 回 = 許可 1 回分(1 つのサービスの鍵を全部 1 回で書く)
 - 書き方: 同じ名の行(`export` 付きも)を置き換え、無ければ末尾。空白・`#`・引用符を含む値は引用符で囲む。名前は英大文字・数字・`_`(先頭は英大文字)、値は 1 行で空でない
-- 値は出さない(報告は名前と「置き換えた / 足した」だけ)。`.env.production` が無ければ `pnpm ops setup env .env.production` を案内して止める
+- 値は出さない(報告は名前ごとに「置き換えた / 足した」の 1 行だけ)。`.env.production` が無ければ `pnpm ops setup env .env.production` を案内して止める
 - 終了コード: 0 = 書いた / 1 = 使い方の誤り・ファイルや値が無い・守りが止めた
 
 ## Internals
@@ -76,11 +78,11 @@ pnpm ops setup env-production <名前> [--value-file=<道>]   # .env.production 
 - `lib.status.ts` = 判定と出力の純関数(罫線は `scripts/workflow/init/lib.grid.ts` の `renderGrid`)。値は受け取らず、ファイルごとに「名前に値が入っているか」「手元の URL を指すか」の判定の関数だけを受ける(値から判定するのは `status.ts` の中だけ)
 - 特定の env の名前を道具が特別扱いする所は無い: 段ごとの扱いはセットアップ定義の env の項目の印で書く
 - env ファイルの読み方は `scripts/workflow/backend-selection/lib.mjs` の `parseEnvFile`(`#` の行・`export`・引用符を読む)
-- env ファイルの書き手は 1 つ: `lib.envFile.mjs`(値の受け取り `readValueInput`・`writeEnvValue`・`envValueText`)。`pnpm ops vercel env-add` の本番の `.env.production` もここで書く
+- env ファイルの書き手は 1 つ: `lib.envFile.mjs`(値の受け取り `readValueInput`・`readValuesInput`・`writeEnvValue`・`envValueText`)。`pnpm ops vercel env-add` の本番の `.env.production` もここで書く
 
 ## Verification
 
-- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値・skip の鍵(Vercel にある名前)は作らない、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・need.connection(開いた用途で出る・利用機能は用途の名前・どれも閉なら対象外)・Vercel の本番の名前(手元に無い・手元の URL を満たして 設定済み（Vercel）・読めない時の 1 行・読んだ時は確かめ方の行なし)・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・断る形で何も書かない・値を出さない・守りは前半の後で書く前)
+- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値・skip の鍵(Vercel にある名前)は作らない、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・need.connection(開いた用途で出る・利用機能は用途の名前・どれも閉なら対象外)・Vercel の本番の名前(手元に無い・手元の URL を満たして 設定済み（Vercel）・読めない時の 1 行・読んだ時は確かめ方の行なし)・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・名前 2 つ以上の受け取り・断る形で何も書かない・値を出さない・守りは前半の後で書く前)
 
 ## Related
 
