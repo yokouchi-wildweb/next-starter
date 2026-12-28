@@ -7,7 +7,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 import { InitError } from "./lib";
-import { collectAnswers, collectFacts, collectView, displayWidth, parseStatusOptions, renderRoad, renderStatus, renderTable, type Fact, type Probes } from "./lib.status";
+import { displayWidth } from "./lib.grid";
+import { collectAnswers, collectFacts, collectView, parseStatusOptions, renderRoad, renderStatus, renderTable, type Fact, type Probes } from "./lib.status";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "init-status-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));

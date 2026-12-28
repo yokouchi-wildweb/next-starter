@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "Firebase(認証のクライアント)",
+  label: "Firebase",
   category: "auth",
   need: { backend: ["auth.firebase"] },
   after: ["gcpServiceAccount"],

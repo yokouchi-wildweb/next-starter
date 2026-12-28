@@ -1,14 +1,32 @@
 // scripts/operations/setup/status.test.ts — pnpm test scripts/operations/setup
 // pnpm ops setup status の判定(./lib.status.ts): 出るセットアップ定義(always・選んだ実装・開いた機能)・出ないセットアップ定義・任意のセットアップ定義(need が空)・一部だけの欠け・after の順・値を出さない形。
 // 選択表に鍵の無い口(選択表に無い + fill の行)・env の項目の印(optionalIn の注意・publicUrlIn の手元の URL)・本番の足りないで Vercel の 1 行。
+// 箱の表: 区分の順・rows one / each・自動生成(N 件)・利用機能(全機能 / 機能の名前と(無効)/ 任意)・状態の言葉・ホスティングの行・未設定の内訳。
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { judgeFile, missingPorts, needOf, orderByAfter, renderStatus, selectionLines, serviceStatuses, vercelLines, type EnvPresence, type StatusService } from "./lib.status";
+import { displayWidth } from "../../workflow/init/lib.grid";
+import {
+  featuresOf,
+  judgeFile,
+  missingPorts,
+  needOf,
+  orderByAfter,
+  renderStatus,
+  selectionLines,
+  serviceStatuses,
+  tableRows,
+  vercelLines,
+  type EnvPresence,
+  type StatusCategory,
+  type StatusService,
+} from "./lib.status";
 
 const service = (name: string, over: Partial<StatusService> = {}): StatusService => ({
   name,
   title: `${name} のセットアップ定義`,
+  label: name.toUpperCase(),
+  category: "database",
   need: { backend: [], feature: [], always: false },
   after: [],
   env: [],
@@ -17,7 +35,15 @@ const service = (name: string, over: Partial<StatusService> = {}): StatusService
   ...over,
 });
 const env = (file: string, values: Record<string, string>): EnvPresence => ({ file, isSet: (name) => (values[name] ?? "").trim() !== "" });
-const facts = { selection: { auth: "firebase", mail: "resend" }, features: { mypageConnections: true, payment: false } };
+const facts = { selection: { auth: "firebase", mail: "resend" }, features: { mypageConnections: true, payment: false }, featureLabels: { mypageConnections: "マイページ: 外部アカウント連携", payment: "決済" } };
+const CATEGORIES: StatusCategory[] = [
+  { id: "database", label: "データベース", rows: "one" },
+  { id: "mail", label: "メール配信", rows: "one" },
+  { id: "login", label: "ログイン", rows: "each" },
+  { id: "secret", label: "秘密鍵", rows: "one", summary: "generated" },
+];
+const FILES = [".env.development", ".env.production"];
+const linked = { service: "Vercel", linked: true };
 
 test("出るセットアップ定義: always・選んだ実装・開いた機能。どれか 1 つで出る(OR)。合わなければ出ない", () => {
   assert.equal(needOf(service("neon", { need: { backend: [], feature: [], always: true } }), facts), "always");
@@ -56,10 +82,10 @@ test("ファイルごとの行と --json の形。値は出ない(受け取っ�
   const statuses = serviceStatuses(services, facts, [env(".env.development", { DATABASE_URL: "postgresql://secret-value" }), env(".env.production", {})]);
   assert.deepEqual(statuses[0].files, { ".env.development": { state: "done", missing: [] }, ".env.production": { state: "missing", missing: ["DATABASE_URL"] } });
   assert.deepEqual(statuses[1].files[".env.development"], { state: "unused", missing: [] });
-  const text = renderStatus(statuses).join("\n");
-  assert.match(text, /^neon {2}neon のセットアップ定義 {2}\(人: login\) {2}docs\/setup\/services\/neon\.md$/m);
-  assert.match(text, /^ {2}\.env\.production: 足りない DATABASE_URL$/m);
-  assert.match(text, /^x {2}x のセットアップ定義 {2}\(after: neon\)/m);
+  const text = renderStatus(statuses, CATEGORIES, linked, FILES).join("\n");
+  assert.match(text, /^- データベース NEON\(neon: neon のセットアップ定義\) {2}\(人: login\) {2}docs\/setup\/services\/neon\.md$/m);
+  assert.match(text, /^ {2}\.env\.production: 未設定 DATABASE_URL$/m);
+  assert.doesNotMatch(text, /^- データベース X/m);
   assert.doesNotMatch(text + JSON.stringify(statuses), /secret-value/);
 });
 
@@ -73,7 +99,7 @@ test("選択表に鍵の無い口: その口の need.backend の定義は「選�
   const lines = selectionLines(partial);
   assert.equal(lines.length, 2);
   assert.match(lines[0], /^選択表に口 auth が無い → pnpm workflow backend-selection fill/);
-  assert.match(renderStatus(serviceStatuses([firebase], partial, [env(".env.development", {})])).join("\n"), /^ {2}\.env\.development: 選択表に無い$/m);
+  assert.match(renderStatus(serviceStatuses([firebase], partial, [env(".env.development", {})]), CATEGORIES, linked, [".env.development"]).join("\n"), /^ {2}\.env\.development: 未設定\(選択表に口が無い\)$/m);
   assert.deepEqual(selectionLines(facts), []);
 });
 
@@ -89,10 +115,10 @@ test("印 optionalIn: その段では無くても 済 で注意を持つ、他�
   assert.deepEqual(judgeFile(url, "always", local(".env.production", { APP_BASE_URL: "v" }, ["APP_BASE_URL"])), { state: "missing", missing: ["APP_BASE_URL"], localUrl: ["APP_BASE_URL"] });
   assert.deepEqual(judgeFile(url, "always", local(".env.development", { APP_BASE_URL: "v" }, ["APP_BASE_URL"])), { state: "done", missing: [] });
   assert.deepEqual(judgeFile(url, "always", local(".env.production", { APP_BASE_URL: "v" }, [])), { state: "done", missing: [] });
-  const text = renderStatus(serviceStatuses([url], facts, [local(".env.development", { APP_BASE_URL: "v" }, ["APP_BASE_URL"]), local(".env.production", { APP_BASE_URL: "v" }, ["APP_BASE_URL"])])).join("\n");
-  assert.match(text, /^ {2}\.env\.production: 足りない APP_BASE_URL\(手元の URL\)$/m);
-  const none = renderStatus(serviceStatuses([url], facts, [local(".env.production", {}, [])])).join("\n");
-  assert.match(none, /^ {2}\.env\.production: 済\n {4}注意: APP_BASE_URL: 設定の baseUrl に落ちる$/m);
+  const text = renderStatus(serviceStatuses([url], facts, [local(".env.development", { APP_BASE_URL: "v" }, ["APP_BASE_URL"]), local(".env.production", { APP_BASE_URL: "v" }, ["APP_BASE_URL"])]), CATEGORIES, linked, FILES).join("\n");
+  assert.match(text, /^ {2}\.env\.production: 未設定 APP_BASE_URL\(手元の URL\)$/m);
+  const none = renderStatus(serviceStatuses([url], facts, [local(".env.production", {}, [])]), CATEGORIES, linked, [".env.production"]).join("\n");
+  assert.match(none, /^ {2}\.env\.production: 注意: APP_BASE_URL: 設定の baseUrl に落ちる$/m);
 });
 
 test("本番のファイルに足りない物があれば Vercel の確かめ方 1 行、無ければ出さない", () => {
@@ -102,4 +128,56 @@ test("本番のファイルに足りない物があれば Vercel の確かめ方
   assert.match(vercelLines(short)[0], /pnpm ops vercel env-ls production/);
   const full = serviceStatuses([neon], facts, [env(".env.development", {}), env(".env.production", { DATABASE_URL: "p" })]);
   assert.deepEqual(vercelLines(full), []);
+});
+
+test("利用機能: always・選んだ実装 = 全機能、need.feature = 規則の名前(閉じた物は(無効))、need が空 = 任意、合わない実装だけ = -", () => {
+  assert.equal(featuresOf(service("neon", { need: { backend: [], feature: [], always: true } }), facts), "全機能");
+  assert.equal(featuresOf(service("resend", { need: { backend: ["mail.resend"], feature: [], always: false } }), facts), "全機能");
+  assert.equal(featuresOf(service("google", { need: { backend: [], feature: ["mypageConnections", "payment"], always: false } }), facts), "マイページ: 外部アカウント連携・決済(無効)");
+  assert.equal(featuresOf(service("line"), facts), "任意");
+  assert.equal(featuresOf(service("sendgrid", { need: { backend: ["mail.sendgrid"], feature: [], always: false } }), facts), "-");
+});
+
+test("箱の表: 区分の順、rows one は使われている定義を 1 行に(自動生成は件数)、rows each は定義ごと。状態の言葉とホスティングの行", () => {
+  const always = { backend: [], feature: [], always: true };
+  const services = [
+    service("jwt", { category: "secret", label: "JWT 署名鍵", need: always, env: ["AUTH_JWT_SECRET"] }),
+    service("cron", { category: "secret", label: "定期処理キー", need: always, env: ["CRON_SECRET"] }),
+    service("resend", { category: "mail", label: "Resend", need: { backend: ["mail.resend"], feature: [], always: false }, env: ["RESEND_API_KEY"] }),
+    service("sendgrid", { category: "mail", label: "SendGrid", need: { backend: ["mail.sendgrid"], feature: [], always: false }, env: ["SENDGRID_API_KEY"] }),
+    service("google", { category: "login", label: "Google", env: ["GOOGLE_ID"] }),
+    service("line", { category: "login", label: "LINE", env: ["LINE_ID"] }),
+    service("neon", { category: "database", label: "Neon", need: always, env: ["DATABASE_URL"] }),
+  ];
+  const files = [env(".env.development", { AUTH_JWT_SECRET: "a", CRON_SECRET: "b", RESEND_API_KEY: "r", DATABASE_URL: "d", LINE_ID: "l" }), env(".env.production", { AUTH_JWT_SECRET: "a" })];
+  const statuses = serviceStatuses(services, facts, files);
+  const rows = tableRows(statuses, CATEGORIES, FILES);
+  assert.deepEqual(
+    rows.map((r) => [r.categoryLabel, r.service, r.features, r.cells[".env.development"], r.cells[".env.production"]]),
+    [
+      ["データベース", "Neon", "全機能", "設定済み", "未設定"],
+      ["メール配信", "Resend", "全機能", "設定済み", "未設定"],
+      ["ログイン", "Google", "任意", "対象外", "対象外"],
+      ["ログイン", "LINE", "任意", "設定済み", "対象外"],
+      ["秘密鍵", "自動生成(2 件)", "全機能", "設定済み", "未設定"],
+    ],
+  );
+  const lines = renderStatus(statuses, CATEGORIES, { service: "Vercel", linked: false }, FILES);
+  const grid = lines[0].split("\n");
+  assert.match(grid[1], /│ 区分 +│ 採用サービス +│ 利用機能 +│ 開発環境 +│ 本番環境 +│/);
+  assert.match(grid[grid.length - 2], /│ ホスティング +│ Vercel +│ 全機能 +│ - +│ 未連携 +│/);
+  assert.equal(new Set(grid.map(displayWidth)).size, 1);
+  const text = lines.join("\n");
+  assert.match(text, /^秘密鍵の自動生成\(2 件\): JWT 署名鍵・定期処理キー/m);
+  assert.match(text, /^未設定の内訳・注意:$/m);
+  assert.match(text, /^- 秘密鍵 定期処理キー\(cron: cron のセットアップ定義\)/m);
+  assert.match(renderStatus(statuses, CATEGORIES, linked, FILES)[0], /│ ホスティング +│ Vercel +│ 全機能 +│ - +│ 連携済み +│/);
+});
+
+test("rows one で使われている定義が無い区分は採用サービス -・対象外(口が選択表に無ければ未設定)", () => {
+  const mail = [service("resend", { category: "mail", label: "Resend", need: { backend: ["mail.resend"], feature: [], always: false }, env: ["RESEND_API_KEY"] })];
+  const other = { selection: { mail: "fax" }, features: {} };
+  assert.deepEqual(tableRows(serviceStatuses(mail, other, [env(".env.development", {})]), CATEGORIES, [".env.development"]).map((r) => [r.service, r.cells[".env.development"]]), [["-", "対象外"]]);
+  const unselected = { selection: {}, features: {}, ports: ["mail"] };
+  assert.deepEqual(tableRows(serviceStatuses(mail, unselected, [env(".env.development", {})]), CATEGORIES, [".env.development"]).map((r) => [r.service, r.cells[".env.development"]]), [["Resend", "未設定"]]);
 });

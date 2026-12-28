@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "Resend(メールの送信)",
+  label: "Resend",
   category: "mail",
   need: { backend: ["mail.resend"] },
   env: {

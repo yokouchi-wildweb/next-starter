@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "定期処理の呼び出しの秘密(CRON_SECRET)",
+  label: "定期処理キー",
   category: "secret",
   need: { always: true },
   env: {

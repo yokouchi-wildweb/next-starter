@@ -19,6 +19,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "Resend(メールの送信)",
+  label: "Resend",
   category: "mail",
   need: { backend: ["mail.resend"] },
   env: {
@@ -34,6 +35,7 @@ export const service: SetupService = {
 
 - `SetupService`
   - `title`: 見出し(1 行)
+  - `label`: 短い名前(状況の表の採用サービスに出す。例 `"Resend"`)。`title` は長い見出しで未設定の内訳に出す
   - `category`: 区分 `SetupCategory`(状況の表の行。下の区分の表のどれか)
   - `need`: 出る条件 `SetupNeed`
   - `after?`: 先に済ませる定義の名前の配列
@@ -49,7 +51,7 @@ export const service: SetupService = {
   - 例: `APP_BASE_URL`(定義 appBaseUrl)は本番で `optionalIn`・`publicUrlIn`(無ければ `VERCEL_URL` → 設定の baseUrl に落ちる、localhost は不可)
 - `SetupEnvStage`: `"development"`(`.env.development`)・`"production"`(`.env.production`)
 - `SetupCategory` = 語彙 `SETUP_CATEGORIES`(`categories.mjs`)の `id` のどれか。型は語彙から導くので手で並べない
-- `SETUP_CATEGORIES`: 区分ごとに `{ id, label, rows }`。並び = 状況の表の行の順。`label` = 表の「区分」の列の言葉、`rows` = `"one"`(区分で 1 行)| `"each"`(定義ごとに 1 行)
+- `SETUP_CATEGORIES`: 区分ごとに `{ id, label, rows }`。並び = 状況の表の行の順。`label` = 表の「区分」の列の言葉、`rows` = `"one"`(区分で 1 行)| `"each"`(定義ごとに 1 行)、`summary?` = `"generated"`(rows one の採用サービスの列を「自動生成(N 件)」にし、名前は表の下に出す。今は `secret`)
 
 | id | label | rows | 今の定義 |
 | --- | --- | --- | --- |
@@ -60,7 +62,7 @@ export const service: SetupService = {
 | `mail` | メール配信 | one | resend・sendgrid(採用は選択表で決まる 1 つ) |
 | `login` | ログイン | each | google・line・x |
 | `url` | 公開 URL | one | appBaseUrl |
-| `secret` | 秘密鍵 | one | jwt・encryption・cron・unsubscribe(手元で作る値) |
+| `secret` | 秘密鍵 | one(自動生成) | jwt・encryption・cron・unsubscribe(手元で作る値) |
 
 - `HumanOnlyScene`: `"login"`・`"identity"`(本人確認)・`"payment"`・`"consent"`(同意)
 
@@ -71,7 +73,7 @@ export const service: SetupService = {
   - 一覧は生成物 `src/wiring/setup.ts`(`pnpm generate extensions`)。実行時に読む所は無い
 - 検査(`pnpm check extensions`、`scripts/structure/extensions/setupServices.mjs`): 選ぶ点の実装の宣言の `env.required` の名前は、出るセットアップ定義(`need.backend` に `"<口>.<実装>"`、か `need.always`)の `env` のどれかが持つ
   - 欠けは上流(Tier1)の実装なら失敗、fork が足した実装なら警告だけ
-  - 定義の形も見る: `after` は在る定義の名前、`guide` は `docs/setup/services/<定義の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前、env の項目の印(段の配列・`optionalIn` の無い `fallback` は誤り)、`category` が語彙のどれか(無い・語彙に無いは fork の定義も失敗)
+  - 定義の形も見る: `after` は在る定義の名前、`guide` は `docs/setup/services/<定義の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前、env の項目の印(段の配列・`optionalIn` の無い `fallback` は誤り)、`label` が空でない、`category` が語彙のどれか(無い・語彙に無いは fork の定義も失敗)
 - 区分を足せるのは Tier1 だけ(語彙は `categories.mjs` の 1 か所)。fork が要る区分は `/order next-starter`
 
 ## Related

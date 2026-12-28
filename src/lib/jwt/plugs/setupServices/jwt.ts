@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "JWT の署名の秘密(ログインの session)",
+  label: "JWT 署名鍵",
   category: "secret",
   need: { always: true },
   env: {

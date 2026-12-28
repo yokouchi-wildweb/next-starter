@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "Google Cloud Storage(ファイルの置き場)",
+  label: "Google Cloud Storage",
   category: "storage",
   need: { always: true },
   after: ["gcpServiceAccount"],

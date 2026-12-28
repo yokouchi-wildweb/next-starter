@@ -12,6 +12,7 @@ using:
 - one_service_one_definition: a setup service = one external service | its name = the plug file name, never a field
 - literal_only: a setup service is a literal only (no value import; the tools read it by AST, never run it)
 - need_match: a setup service shows when need matches (backend "<port>.<impl>" selected, a feature open, or always) | an empty match shows it as unused, never an error
+- label: every setup service has label = a short name shown in the status table (e.g. Resend) | title stays the long heading | missing or blank fails pnpm check extensions
 - category: every setup service has category = one id of SETUP_CATEGORIES (src/lib/setup/categories.mjs: id, table label, rows one | each, order = the status table's rows) | missing or unknown fails pnpm check extensions, a fork's definition too | a new category = Tier1 only (→ /order next-starter)
 - names_not_values: env holds names with how (generated | run | console) and secret, never a value
 - stage_marks: a per-stage rule of one env name is a mark on its entry (optionalIn + fallback = may be absent in that stage's file, publicUrlIn = a local URL there counts as missing) | stages development | production | the tools never special-case an env name

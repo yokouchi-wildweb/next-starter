@@ -57,6 +57,8 @@ export type HumanOnlyScene =
 export type SetupService = {
   /** 定義の見出し(1 行) */
   title: string;
+  /** 表の採用サービスに出す短い名前(例 "Neon"・"Resend")。title は長い見出しで、未設定の内訳に出す */
+  label: string;
   /** 区分(状況の表の行。語彙 SETUP_CATEGORIES のどれか) */
   category: SetupCategory;
   /** 定義が出る条件 */

@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "Google のログイン(OAuth)",
+  label: "Google",
   category: "login",
   need: {},
   after: ["appBaseUrl"],

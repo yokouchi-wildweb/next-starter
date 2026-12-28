@@ -79,7 +79,7 @@ pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>
 
 - 手順は `{ id, what, state, apply }` の表(`lib.ts` の buildSteps)。plan は state を並べ、apply は state が済みでない物だけ apply する
 - 今の命令(features・setup env・generate cron・mailbox name-check・git push)は子の処理で呼ぶ(Runner)。テストは記録だけの Runner に差し替える
-- status(`lib.status.ts`)は集める所(collectFacts: git・gh・tmux・答え / collectAnswers: 答えのファイル → loadAnswers)と描く所(renderRoad・renderGrid)を分ける。gh・tmux・子の処理は Probes で差し替える
+- status(`lib.status.ts`)は集める所(collectFacts: git・gh・tmux・答え / collectAnswers: 答えのファイル → loadAnswers)と描く所(renderRoad、罫線の表は `lib.grid.ts` の renderGrid・displayWidth。pnpm ops setup status も読む)を分ける。gh・tmux・子の処理は Probes で差し替える
 
 ## Verification
 

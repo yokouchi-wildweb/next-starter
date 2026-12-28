@@ -5,6 +5,7 @@
 //   欠け = 上流の実装(Tier1 の lib か src/domains/core/ の項目)は失敗、それ以外(fork の実装)は警告
 // - セットアップ定義: 字面で読める・after は在るセットアップ定義の名前・guide は docs/setup/services/<セットアップ定義の名前>.md(#見出し 可)・need.backend は在る実装の名前
 // - env の項目の印: optionalIn・publicUrlIn は段(development | production)の配列、fallback は optionalIn がある時の 1 行
+// - label は空でない文字列(表の採用サービスの短い名前)
 // - category は区分の語彙(src/lib/setup/categories.mjs の SETUP_CATEGORIES)のどれか。無い・語彙に無いは失敗(fork も。要る区分は /order next-starter)
 
 import { readFileSync } from "node:fs";
@@ -41,7 +42,7 @@ export function upstreamJudge(repoRoot) {
 
 /**
  * @typedef {{ optionalIn: string[], publicUrlIn: string[], fallback: string }} SetupEnvMark
- * @typedef {{ title: string, category: string, need: { backend: string[], feature: string[], always: boolean }, after: string[], env: string[], envMarks: Record<string, SetupEnvMark>, markProblems: string[], humanOnly: string[], guide: unknown }} SetupServiceRead
+ * @typedef {{ title: string, label: string, category: string, need: { backend: string[], feature: string[], always: boolean }, after: string[], env: string[], envMarks: Record<string, SetupEnvMark>, markProblems: string[], humanOnly: string[], guide: unknown }} SetupServiceRead
  */
 
 /**
@@ -74,7 +75,7 @@ function readEnvMark(where, entry, problems) {
 }
 
 /**
- * セットアップ定義の字面を読む(この検査と pnpm ops setup status が使う。title・category・guide 以外の欠けは空として読む。category の欠け・語彙の外は checkSetupServices が問題にする)
+ * セットアップ定義の字面を読む(この検査と pnpm ops setup status が使う。title・label・category・guide 以外の欠けは空として読む。label の欠け・category の欠けと語彙の外は checkSetupServices が問題にする)
  * @param {{ name: string, path: string, text: string }} item
  * @returns {{ service: SetupServiceRead } | { problem: string }}
  */
@@ -100,6 +101,7 @@ export function readSetupService(item) {
   return {
     service: {
       title: typeof v.title === "string" ? v.title : "",
+      label: typeof v.label === "string" ? v.label.trim() : "",
       category: typeof v.category === "string" ? v.category : "",
       need: { backend: strings(need.backend), feature: strings(need.feature), always: need.always === true },
       after: strings(v.after),
@@ -137,6 +139,7 @@ export function checkSetupServices({ implementations, services, isUpstream }) {
   const guide = (/** @type {string} */ name) => new RegExp(`^${GUIDE_DIR}/${name}\\.md(#[^#\\s]+)?$`);
   for (const [name, { path, service }] of read) {
     problems.push(...service.markProblems);
+    if (service.label === "") problems.push(`${path}: label が無い(表の採用サービスに出す短い名前、例 "Resend")`);
     if (!SETUP_CATEGORY_IDS.includes(/** @type {never} */ (service.category))) problems.push(`${path}: category ${service.category === "" ? "が無い" : `の ${service.category} は区分の語彙に無い`}(${SETUP_CATEGORY_IDS.join(" | ")}。語彙 src/lib/setup/categories.mjs、要る区分は /order next-starter)`);
     for (const after of service.after) if (!read.has(after)) problems.push(`${path}: after の ${after} は無いセットアップ定義(セットアップ定義の名前 = <持ち主>/plugs/setupServices/<名前>.ts のファイル名)`);
     if (typeof service.guide !== "string" || !guide(name).test(service.guide)) problems.push(`${path}: guide は ${GUIDE_DIR}/${name}.md(#見出し 可。セットアップ定義の名前 = ページ名)`);

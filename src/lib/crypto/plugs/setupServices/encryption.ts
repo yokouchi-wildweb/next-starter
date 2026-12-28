@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "暗号化の鍵(連携の鍵などを DB に暗号化して保存)",
+  label: "暗号化キー",
   category: "secret",
   need: { always: true },
   env: {

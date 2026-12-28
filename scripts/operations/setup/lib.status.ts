@@ -1,14 +1,21 @@
 // scripts/operations/setup/lib.status.ts
 //
-// pnpm ops setup status の部品(純関数): セットアップ定義ごと・env ファイルごとの 済 / 足りない / 使わない / 選択表に無い の判定、after の順、出力の形。
+// pnpm ops setup status の部品(純関数): セットアップ定義ごと・env ファイルごとの 済 / 足りない / 使わない / 選択表に無い の判定、after の順、
+// 区分ごとの箱の表(区分 / 採用サービス / 利用機能 / 開発環境 / 本番環境 + ホスティングの行)と未設定の内訳。
 // 値は受け取らない: env ファイルごとに「名前に値が入っているか」「手元の URL を指すか」の判定だけを渡す(値を出さないことを形で守る)。
 // 規則と使い方: scripts/operations/setup/README.md
+
+import { renderGrid } from "../../workflow/init/lib.grid";
 
 /** セットアップ定義の読んだ形(scripts/structure/extensions/setupServices.mjs の readSetupService が返す物から要る所だけ) */
 export type StatusService = {
   /** セットアップ定義の名前(ファイル名) */
   name: string;
   title: string;
+  /** 表の採用サービスに出す短い名前 */
+  label: string;
+  /** 区分(lib setup の SETUP_CATEGORIES の id) */
+  category: string;
   need: { backend: readonly string[]; feature: readonly string[]; always: boolean };
   after: readonly string[];
   /** セットアップ定義の env の名前 */
@@ -30,6 +37,8 @@ export type StatusFacts = {
   ports?: readonly string[];
   /** 機能の規則の名前 → 開いているか */
   features: Readonly<Record<string, boolean>>;
+  /** 機能の規則の名前 → 人の言葉の名前(規則の label。無い名前は規則の名前のまま出す) */
+  featureLabels?: Readonly<Record<string, string>>;
 };
 
 /** env ファイル 1 つ: 名前 → 値が入っているか・手元の URL を指すか(無いファイル = どれも入っていない) */
@@ -46,14 +55,16 @@ export type FileResult = { state: ServiceState; missing: string[]; localUrl?: st
 export type ServiceStatus = {
   name: string;
   title: string;
+  label: string;
+  category: string;
+  /** 表の利用機能の列の言葉(全機能 / 機能の名前(閉じた物は(無効))/ 任意 / -) */
+  features: string;
   guide: string;
   after: readonly string[];
   humanOnly: readonly string[];
   need: NeedKind;
   files: Record<string, FileResult>;
 };
-
-const STATE_LABEL: Record<ServiceState, string> = { done: "済", missing: "足りない", unused: "使わない", unselected: "選択表に無い" };
 
 /** 選択表を埋める命令(今の env から書く) */
 export const SELECTION_FILL = "pnpm workflow backend-selection fill";
@@ -151,23 +162,136 @@ export function serviceStatuses(services: readonly StatusService[], facts: Statu
     const need = needOf(service, facts);
     const files: Record<string, FileResult> = {};
     for (const env of envFiles) files[env.file] = judgeFile(service, need, env);
-    return { name: service.name, title: service.title, guide: service.guide, after: service.after, humanOnly: service.humanOnly, need, files };
+    const { name, title, label, category, guide, after, humanOnly } = service;
+    return { name, title, label, category, features: featuresOf(service, facts), guide, after, humanOnly, need, files };
   });
 }
 
-/** 人が読む行(値は持っていないので出ようがない) */
-export function renderStatus(statuses: readonly ServiceStatus[]): string[] {
+/** 区分の語彙の 1 行(lib setup の SETUP_CATEGORIES と同じ形) */
+export type StatusCategory = { id: string; label: string; rows: "one" | "each"; summary?: "generated" };
+
+/** 表の 1 行。cells = env ファイル → 状態の言葉 */
+export type TableRow = { category: string; categoryLabel: string; service: string; services: string[]; features: string; cells: Record<string, string> };
+
+/** ホスティング(Vercel)の連携: 手元のリンクのファイル(.vercel/project.json か .vercel/repo.json)があるか */
+export type HostingStatus = { service: string; linked: boolean };
+
+/** 表の状態の言葉 */
+export const CELL_WORD = { done: "設定済み", missing: "未設定", outside: "対象外" } as const;
+/** env ファイルの段 → 表の列の見出し(無い段はファイル名) */
+const STAGE_COLUMN: Record<string, string> = { development: "開発環境", production: "本番環境" };
+/** 利用機能の列の言葉 */
+export const FEATURE_WORD = { all: "全機能", optional: "任意", none: "-" } as const;
+const ITEM_JOIN = "・";
+
+/**
+ * 利用機能の列: always か選んだ実装で出る = 全機能、need.feature = 規則の名前(閉じた物は「(無効)」)、need が空 = 任意、どれも無い = -
+ */
+export function featuresOf(service: StatusService, facts: StatusFacts): string {
+  if (service.need.always) return FEATURE_WORD.all;
+  const backendHit = service.need.backend.some((key) => {
+    const dot = key.indexOf(".");
+    return dot > 0 && facts.selection[key.slice(0, dot)] === key.slice(dot + 1);
+  });
+  if (backendHit) return FEATURE_WORD.all;
+  if (service.need.feature.length > 0) {
+    return service.need.feature.map((name) => `${facts.featureLabels?.[name] ?? name}${facts.features[name] === true ? "" : "(無効)"}`).join(ITEM_JOIN);
+  }
+  return service.need.backend.length === 0 ? FEATURE_WORD.optional : FEATURE_WORD.none;
+}
+
+/** 1 つのファイルでの定義の状態 → 表の言葉(選択表に無い口の定義は未設定に数える) */
+const cellOf = (r: FileResult | undefined): string => (r === undefined || r.state === "unused" ? CELL_WORD.outside : r.state === "done" ? CELL_WORD.done : CELL_WORD.missing);
+
+/** 定義が今のリポで使われているか(出る / 口が選択表に無い / 任意で値が 1 つでもある) */
+const inUse = (s: ServiceStatus): boolean => s.need === "always" || s.need === "matched" || s.need === "unselected" || Object.values(s.files).some((r) => r.state !== "unused");
+
+/** 複数の定義の 1 つのファイルの言葉: どれかが未設定 = 未設定、でなくどれかが設定済み = 設定済み、ほか = 対象外 */
+function mergeCell(words: string[]): string {
+  if (words.includes(CELL_WORD.missing)) return CELL_WORD.missing;
+  return words.includes(CELL_WORD.done) ? CELL_WORD.done : CELL_WORD.outside;
+}
+
+/** 複数の定義の利用機能: どれかが全機能 = 全機能、でなく機能の名前を重ねず、なければ任意 か - */
+function mergeFeatures(values: string[]): string {
+  if (values.includes(FEATURE_WORD.all)) return FEATURE_WORD.all;
+  const named = [...new Set(values.filter((v) => v !== FEATURE_WORD.optional && v !== FEATURE_WORD.none).flatMap((v) => v.split(ITEM_JOIN)))];
+  if (named.length > 0) return named.join(ITEM_JOIN);
+  return values.includes(FEATURE_WORD.optional) ? FEATURE_WORD.optional : FEATURE_WORD.none;
+}
+
+/**
+ * 区分ごとの表の行(語彙の順、語彙に無い区分は id のまま最後)
+ * - rows one: 区分で 1 行。採用サービス = 使われている定義の label を「・」で(summary generated = 「自動生成(N 件)」、無ければ -)
+ * - rows each: 定義ごとに 1 行
+ */
+export function tableRows(statuses: readonly ServiceStatus[], categories: readonly StatusCategory[], files: readonly string[]): TableRow[] {
+  const known = new Set(categories.map((c) => c.id));
+  const extra = [...new Set(statuses.map((s) => s.category).filter((id) => !known.has(id)))].map((id): StatusCategory => ({ id, label: id, rows: "each" }));
+  const rows: TableRow[] = [];
+  const row = (category: StatusCategory, members: readonly ServiceStatus[], service: string): TableRow => ({
+    category: category.id,
+    categoryLabel: category.label,
+    service,
+    services: members.map((m) => m.name),
+    features: mergeFeatures(members.map((m) => m.features)),
+    cells: Object.fromEntries(files.map((file) => [file, mergeCell(members.map((m) => cellOf(m.files[file])))])),
+  });
+  for (const category of [...categories, ...extra]) {
+    const members = statuses.filter((s) => s.category === category.id);
+    if (members.length === 0) continue;
+    if (category.rows === "each") {
+      for (const m of members) rows.push(row(category, [m], m.label));
+      continue;
+    }
+    const used = members.filter(inUse);
+    const service = used.length === 0 ? FEATURE_WORD.none : category.summary === "generated" ? `自動生成(${used.length} 件)` : used.map((m) => m.label).join(ITEM_JOIN);
+    rows.push(row(category, used.length > 0 ? used : members, service));
+  }
+  return rows;
+}
+
+/** ホスティングの行(表の最後): 開発環境は -、本番環境は 連携済み / 未連携 */
+export function hostingRow(hosting: HostingStatus, files: readonly string[]): string[] {
+  return ["ホスティング", hosting.service, FEATURE_WORD.all, ...files.map((file) => (stageOf(file) === "production" ? (hosting.linked ? "連携済み" : "未連携") : "-"))];
+}
+
+/** 箱の表(区分 / 採用サービス / 利用機能 / env ファイルごとの列) */
+export function renderTable(rows: readonly TableRow[], hosting: HostingStatus, files: readonly string[]): string {
+  const header = ["区分", "採用サービス", "利用機能", ...files.map((file) => STAGE_COLUMN[stageOf(file)] ?? file)];
+  const body = rows.map((r) => [r.categoryLabel, r.service, r.features, ...files.map((file) => r.cells[file])]);
+  return renderGrid(header, [...body, hostingRow(hosting, files)]);
+}
+
+/** 表の下の行: 自動生成の中身(summary generated の区分)と、未設定の内訳(足りない名前・手順のページ・注意)。値は持っていないので出ようがない */
+export function detailLines(statuses: readonly ServiceStatus[], categories: readonly StatusCategory[]): string[] {
   const lines: string[] = [];
-  for (const s of statuses) {
+  const labelOf = (id: string) => categories.find((c) => c.id === id)?.label ?? id;
+  for (const category of categories.filter((c) => c.rows === "one" && c.summary === "generated")) {
+    const used = statuses.filter((s) => s.category === category.id && inUse(s));
+    if (used.length > 0) lines.push(`${category.label}の自動生成(${used.length} 件): ${used.map((s) => s.label).join(ITEM_JOIN)}(pnpm ops setup env が作る)`);
+  }
+  const short = statuses.filter((s) => Object.values(s.files).some((r) => r.state === "missing" || r.state === "unselected" || (r.fallback ?? []).length > 0));
+  if (short.length === 0) return lines;
+  if (lines.length > 0) lines.push("");
+  lines.push("未設定の内訳・注意:");
+  for (const s of short) {
     const hints = [s.after.length > 0 ? `after: ${s.after.join(", ")}` : "", s.humanOnly.length > 0 ? `人: ${s.humanOnly.join(", ")}` : ""].filter(Boolean);
-    lines.push(`${s.name}  ${s.title}${hints.length > 0 ? `  (${hints.join(" / ")})` : ""}  ${s.guide}`);
+    lines.push(`- ${labelOf(s.category)} ${s.label}(${s.name}: ${s.title})${hints.length > 0 ? `  (${hints.join(" / ")})` : ""}  ${s.guide}`);
     for (const [file, r] of Object.entries(s.files)) {
       const names = r.missing.map((name) => (r.localUrl?.includes(name) ? `${name}(手元の URL)` : name));
-      lines.push(`  ${file}: ${STATE_LABEL[r.state]}${r.state === "missing" ? ` ${names.join(", ")}` : ""}`);
-      for (const note of r.fallback ?? []) lines.push(`    注意: ${note}`);
+      if (r.state === "missing") lines.push(`  ${file}: 未設定 ${names.join(", ")}`);
+      else if (r.state === "unselected") lines.push(`  ${file}: 未設定(選択表に口が無い)`);
+      for (const note of r.fallback ?? []) lines.push(`  ${file}: 注意: ${note}`);
     }
   }
   return lines;
+}
+
+/** 人が読む出力: 箱の表 + 表の下の行 */
+export function renderStatus(statuses: readonly ServiceStatus[], categories: readonly StatusCategory[], hosting: HostingStatus, files: readonly string[]): string[] {
+  const below = detailLines(statuses, categories);
+  return [renderTable(tableRows(statuses, categories, files), hosting, files), ...(below.length > 0 ? ["", ...below] : [])];
 }
 
 /** 選択表に鍵の無い口の行(一覧の前に出す) */
