@@ -25,7 +25,7 @@ export function LinkEmail({ values, theme }: LinkEmailProps) {
       {received ? <MailParagraph theme={theme}>{received}</MailParagraph> : null}
       {buttonGuide ? <MailParagraph theme={theme}>{buttonGuide}</MailParagraph> : null}
       {button ? (
-        <MailButton theme={theme} href={button.url}>
+        <MailButton theme={theme} href={button.url} urlGuide={null}>
           {button.label}
         </MailButton>
       ) : null}

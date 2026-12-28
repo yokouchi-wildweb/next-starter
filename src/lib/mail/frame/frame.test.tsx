@@ -120,6 +120,17 @@ test("style の上書きは既定の値に重なる(RegistrationComplete のボ�
   assert.ok(!html.includes("12px 24px"), "既定の padding が残っている");
 });
 
+test("ボタン(D241): 下に押せない時の文と URL を出す。urlGuide で文を替え、null なら出さない", async () => {
+  const { MailButton, MAIL_BUTTON_URL_GUIDE } = frame;
+  const withGuide = await render(<MailButton theme={theme} href="https://example.com/go">進む</MailButton>);
+  assert.ok(withGuide.includes(MAIL_BUTTON_URL_GUIDE));
+  assert.equal(withGuide.split("https://example.com/go").length - 1, 2, "ボタンと控えの URL の 2 か所");
+  const custom = await render(<MailButton theme={theme} href="https://example.com/go" urlGuide="開けない時はこちら">進む</MailButton>);
+  assert.ok(custom.includes("開けない時はこちら") && !custom.includes(MAIL_BUTTON_URL_GUIDE));
+  const none = await render(<MailButton theme={theme} href="https://example.com/go" urlGuide={null}>進む</MailButton>);
+  assert.equal(none.split("https://example.com/go").length - 1, 1);
+});
+
 test("createMailParts(theme) で束ねた部品は theme を渡した部品と同じ HTML を出す", async () => {
   const { MailFrame, MailHeading, MailButton, MailFooter, createMailParts } = frame;
   const m = createMailParts(theme);

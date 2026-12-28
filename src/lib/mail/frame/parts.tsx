@@ -68,6 +68,9 @@ export function MailParagraph({
 }
 
 /** ボタン(中央寄せの段ごと) */
+/** ボタンが押せない時の控えの既定の文(MailButton の urlGuide) */
+export const MAIL_BUTTON_URL_GUIDE = "ボタンが押せない場合は、次の URL を開いてください。";
+
 export function MailButton({
   theme,
   href,
@@ -75,12 +78,18 @@ export function MailButton({
   style,
   sectionStyle,
   tone = "primary",
+  urlGuide = MAIL_BUTTON_URL_GUIDE,
 }: BaseProps & {
   href: string;
   /** 色の種類(primary = 主の色、accent = 強調の色) */
   tone?: "primary" | "accent";
   /** ボタンを囲む段の style の上書き */
   sectionStyle?: CSSProperties;
+  /**
+   * ボタンが押せない時の控え(D241): ボタンの下にこの文と URL を出す。既定 MAIL_BUTTON_URL_GUIDE、null = 出さない
+   * (URL を本文に書いた見た目など、控えが要らない時だけ)
+   */
+  urlGuide?: string | null;
 }) {
   const colors =
     tone === "accent"
@@ -103,6 +112,13 @@ export function MailButton({
       >
         {children}
       </Button>
+      {urlGuide !== null ? (
+        <MailNote theme={theme} align="center" style={{ margin: "16px 0 0" }}>
+          {urlGuide}
+          <br />
+          <MailUrl theme={theme} href={href} />
+        </MailNote>
+      ) : null}
     </Section>
   );
 }

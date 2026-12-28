@@ -1,26 +1,34 @@
 // src/domains/core/messaging/plugs/messagingLayouts/simple/layout.ts
-// 上流のレイアウト「シンプル」(D119): 件名・サムネイル・本文・リンクのボタン。本文は必須、件名はメールを送る時だけ必須(D211)、サムネイル・ボタンは任意(空 = 無い、D128)。管理者がテンプレートで選べる。
-// 要約: 題 = 件名(無ければ本文の頭、summaryTitle)/ 本文 = 本文 / 画像 = サムネイル / 行き先 = リンクのボタン
+// 上流のレイアウト「シンプル」(D119・D241): 件名・画像・見出し・本文・ボタン・項目と値の表。本文は必須、件名はメールを送る時だけ必須(D211)、
+// ほかは任意(空 = 無い、D128)。管理者がテンプレートで選べ、上流の連絡もこの形を使う。欄名は汎用(D238: 連絡ごとの欄は作らず本文に書く)。
+// 要約: 題 = 件名(無ければ見出し、無ければ本文の頭、summaryTitle)/ 本文 = 本文 / 画像 = 画像 / 行き先 = ボタン
 
 import { defineMessageLayout, summaryTitle } from "@/lib/messaging";
 
 export const layout = defineMessageLayout({
   key: "simple",
   label: "シンプル",
-  description: "件名・サムネイル・本文・リンクのボタンだけの、短いお知らせ",
+  description: "件名・画像・見出し・本文・ボタン・項目と値の表を使う、基本の形",
   adminSelectable: true,
   fields: {
     subject: { type: "line", label: "件名", placeholder: "例: 新しい機能のお知らせ", requiredFor: ["email"] },
-    image: { type: "image", label: "サムネイル" },
+    image: { type: "image", label: "画像" },
+    heading: { type: "line", label: "見出し", placeholder: "空欄のときは件名を見出しにします" },
     body: { type: "paragraph", label: "本文", placeholder: "例: いつもご利用ありがとうございます。…", required: true },
-    link: { type: "button", label: "リンクのボタン", placeholder: "例: 詳しく見る" },
+    details: { type: "keyValue", label: "項目と値の表(値が空の行は表示しません)" },
+    button: { type: "button", label: "ボタン", placeholder: "例: 詳しく見る" },
   },
   summary: (values) => ({
-    title: summaryTitle(values.subject, values.body),
+    title: summaryTitle(values.subject?.trim() ? values.subject : values.heading, values.body),
     body: values.body ?? "",
     ...(values.image ? { image: values.image } : {}),
-    ...(values.link ? { link: { label: values.link.label, url: values.link.url } } : {}),
+    ...(values.button ? { link: { label: values.button.label, url: values.button.url } } : {}),
   }),
 });
 
 export type SimpleValues = Parameters<typeof layout.summary>[0];
+
+/** 表の行のうち値が空でない行(埋め込みが空の行は出さない) */
+export function visibleDetails(values: Pick<SimpleValues, "details">): { key: string; value: string }[] {
+  return (values.details ?? []).filter((row) => row.value.trim() !== "");
+}
