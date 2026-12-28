@@ -8,8 +8,8 @@ use: userLineProfile (no paths; keeps the table declaration open, default closed
 change: none → /order <direct parent>
 rules:
 using:
-- no_reader: never read or write user_line_profiles (only auth:switch's backfill reads it, by to_regclass) | a LINE user id = the auth identity subject, read via listNotifyRecipients(userIds, lineConnectionProvider) from @/domains/core/auth/services/server/connections
-- connect_flow: connecting LINE (login, notify) = auth's flow /api/auth/connections/line/start?use=<use> | removing = DELETE /api/me/connections/line/<use> | never a route or service of this domain
+- no_reader: never read or write user_line_profiles (only auth:switch's backfill reads it, by to_regclass) | a LINE user id = the auth identity subject, read via listNotifyRecipients(userIds, lineConnectionProvider) from @/domains/core/auth/services/server/connectionReads
+- connect_flow: connecting LINE = auth's flow /api/auth/connections/line/start (no use; URL from connectionStartUrl("line", …); one connection grants every open use: login, notify) | removing = DELETE /api/me/connections/line (all its uses) | never a route or service of this domain
 - no_webhook_here: the LINE webhook is auth's /api/webhook/[provider] (always open) | per-event work = <domain>/plugs/connectionEvents/<name>.ts (provider "line"), never a userLineProfile point
 editing:
 - declaration_only: add nothing here (no service, column, route or receptacle) | LINE work goes to auth (flow, identities), messaging (notify use, LINE channel) or @/lib/line
