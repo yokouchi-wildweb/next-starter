@@ -16,7 +16,7 @@ pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>
 - `--no-push`: push の手順を外す(テストと、push を後に回す時)
 - status の終了コード: 0 = 出した / 1 = 引数の誤り。`--answers` の既定は `.agent/settle.answers.json`
 
-## status(/settle の道のり)
+### status(/settle の道のり)
 
 スキル `/settle` が段ごとに出す図。図はこの命令が描き、スキルは今いる段(`--stage`)と聞いた数(`--asked`)を渡して出力をそのまま見せる。何も書かない(git・ファイル・gh は読むだけ)。
 
