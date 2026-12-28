@@ -17,7 +17,9 @@
 //   category があるのに List-Unsubscribe が無い = 送る側に署名の鍵(MESSAGING_UNSUBSCRIBE_SECRET)が無い →
 //   送らず permanent(reason unsubscribe_key_missing)。category の無い連絡(取引・required)はヘッダなしで送る
 // - 共通の頭と末尾(D236): 3 つの描き方(レイアウト・汎用・要約)とも本文だけを描き、ここで全メール共通の枠 MailFrame に包む。
-//   頭 = deps.header()(事業のロゴとサービス名)、末尾 = deps.footerText()(共通の文)+ 配信停止のリンク。下見の文 = 要約の短い本文
+//   頭 = deps.header()(事業のロゴとサービス名)、末尾 = 共通設定の末尾の文 + 配信停止のリンク。下見の文 = 要約の短い本文
+// - 共通設定(D237): deps.mailSettings()(差出人の名前・返信先・末尾の文、空 = 使わない)を send の 1 回・プレビューの 1 回で 1 度読む。
+//   差出人の名前・返信先は lib/mail send() へ(空なら渡さず lib/mail の既定)。読めない = その回の宛先は送らず transient(reason settings_read_failed)
 // - 受信者(recipient): レイアウトの描き方に利用者の宛先の表示名を渡す(任意の props。上流の見た目は使わず、宛名は fork の .replace が出す)。
 //   send の 1 回で利用者 id をまとめて 1 度引く(引けない = その回の宛先は送らず transient、reason recipient_lookup_failed)。
 //   プレビュー・利用者の居ない宛先・汎用と要約の描き方には渡さない
@@ -73,13 +75,25 @@ export type EmailChannelDeps = {
   theme: MailTheme;
   /** 全メール共通の頭(ロゴ / サービス名)。無ければ頭を出さない */
   header?: () => MailFrameHeader | null;
-  /** 全メール共通の末尾の文(空 = 出さない) */
-  footerText?: () => string | null;
+  /** メールの共通設定(管理画面で直す値。無ければ全部空 = 使わない) */
+  mailSettings?: () => Promise<MailSettings>;
   /** 好みのページの URL(門 messagingPreferences が開の時だけ値。null = 本文のリンクもワンクリックの URL) */
   preferencesPageUrl?: () => string | null;
   /** provider の webhook の鍵(env。無ければ null → 受け口は 503) */
   webhookKeys: { resendSecret: () => string | null; sendgridPublicKey: () => string | null };
 };
+
+/** メールの共通設定(D237)。空の値は使わない */
+export type MailSettings = {
+  /** 差出人の名前(空 = lib/mail の既定の送信者名) */
+  fromName: string;
+  /** 返信先のアドレス(空 = 付けない) */
+  replyTo: string;
+  /** 全メール共通の末尾の文(空 = 出さない) */
+  footerText: string;
+};
+
+const EMPTY_MAIL_SETTINGS: MailSettings = { fromName: "", replyTo: "", footerText: "" };
 
 /** プレビューで出す停止のリンクの見本(好みのページが閉の時) */
 export const PREVIEW_UNSUBSCRIBE_URL = "#unsubscribe";
@@ -126,9 +140,15 @@ function emailWebhooks(deps: EmailChannelDeps): Record<string, ChannelWebhook> {
 }
 
 /** 本文を全メール共通の枠(頭・末尾・配信停止のリンク)で包む */
-function framed(deps: EmailChannelDeps, body: ReactNode, preview: string | undefined, unsubscribeUrl: string | undefined): ReactElement {
+function framed(
+  deps: EmailChannelDeps,
+  settings: MailSettings,
+  body: ReactNode,
+  preview: string | undefined,
+  unsubscribeUrl: string | undefined,
+): ReactElement {
   const header = deps.header?.() ?? undefined;
-  const text = deps.footerText?.() ?? undefined;
+  const text = settings.footerText.trim() ? settings.footerText : undefined;
   return (
     <MailFrame
       theme={deps.theme}
@@ -146,6 +166,7 @@ function framed(deps: EmailChannelDeps, body: ReactNode, preview: string | undef
  */
 function emailElement(
   deps: EmailChannelDeps,
+  settings: MailSettings,
   content: MessageLayoutContent,
   unsubscribeUrl: string | undefined,
   recipient?: MessageLayoutEmailRecipient,
@@ -156,6 +177,7 @@ function emailElement(
     const Component = renderer.Component as unknown as (props: Record<string, unknown>) => ReactElement;
     return framed(
       deps,
+      settings,
       <Component values={content.values} summary={content.summary} theme={deps.theme} {...(recipient ? { recipient } : {})} />,
       content.summary.shortBody,
       unsubscribeUrl,
@@ -165,9 +187,14 @@ function emailElement(
     const layout = deps.layouts[content.layout];
     if (!layout) throw new Error(`レイアウト ${content.layout} がありません`);
     const fields = fieldsForChannel(layout, "email") as MessageLayoutFields;
-    return framed(deps, <GenericEmailView fields={fields} values={content.values} theme={deps.theme} />, content.summary.shortBody, unsubscribeUrl);
+    return framed(deps, settings, <GenericEmailView fields={fields} values={content.values} theme={deps.theme} />, content.summary.shortBody, unsubscribeUrl);
   }
-  return framed(deps, <SummaryEmailView summary={content.summary} theme={deps.theme} />, content.summary.shortBody, unsubscribeUrl);
+  return framed(deps, settings, <SummaryEmailView summary={content.summary} theme={deps.theme} />, content.summary.shortBody, unsubscribeUrl);
+}
+
+/** 共通設定を読む(口が無ければ全部空) */
+async function readMailSettings(deps: EmailChannelDeps): Promise<MailSettings> {
+  return deps.mailSettings ? await deps.mailSettings() : EMPTY_MAIL_SETTINGS;
 }
 
 function layoutContentOf(content: unknown): MessageLayoutContent {
@@ -186,22 +213,33 @@ export function createEmailChannel(deps: EmailChannelDeps): MessageChannel {
     webhooks: emailWebhooks(deps),
     // レイアウトの描き方(D124): 汎用 = 欄の型とブロックを宣言の順に描く(全部の型を描ける)/ 要約 = 題・本文・画像・行き先
     async renderGeneric({ fields, values }) {
-      return { html: await deps.render(framed(deps, <GenericEmailView fields={fields} values={values} theme={deps.theme} />, undefined, undefined)) };
+      const settings = await readMailSettings(deps);
+      return { html: await deps.render(framed(deps, settings, <GenericEmailView fields={fields} values={values} theme={deps.theme} />, undefined, undefined)) };
     },
     summaryRenderable: true,
     async renderFromSummary(summary) {
-      return { html: await deps.render(framed(deps, <SummaryEmailView summary={summary} theme={deps.theme} />, summary.shortBody, undefined)) };
+      const settings = await readMailSettings(deps);
+      return { html: await deps.render(framed(deps, settings, <SummaryEmailView summary={summary} theme={deps.theme} />, summary.shortBody, undefined)) };
     },
     // 送る時に宛先ごとに描く(停止のリンク)。送る口は描かずに MessageLayoutContent を渡す
     rendersAtSend: true,
     // プレビュー: 送る時と同じ描き方で HTML を描く。停止のリンクは見本の URL
     async preview({ content, category }) {
       const unsubscribeUrl = category ? (deps.preferencesPageUrl?.() ?? PREVIEW_UNSUBSCRIBE_URL) : undefined;
-      const html = await deps.render(emailElement(deps, layoutContentOf(content), unsubscribeUrl));
+      const settings = await readMailSettings(deps);
+      const html = await deps.render(emailElement(deps, settings, layoutContentOf(content), unsubscribeUrl));
       return { html };
     },
     async send(targets) {
       const results: ChannelSendResult[] = [];
+      // 共通設定(send の 1 回で 1 度)。読めなければこの回は送らず transient(差出人・末尾の違うメールを黙って送らない)
+      let settings: MailSettings;
+      try {
+        settings = await readMailSettings(deps);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return targets.map((t) => ({ address: t.address, kind: "transient" as const, reason: "settings_read_failed", message }));
+      }
       // 受信者の表示名(send の 1 回で 1 度)。引けなければこの回は送らず transient(宛名の無いメールを黙って送らない)
       let recipients: ReadonlyMap<string, MessageLayoutEmailRecipient> = new Map();
       const userIds = [...new Set(targets.flatMap((t) => (t.userId ? [t.userId] : [])))];
@@ -229,7 +267,7 @@ export function createEmailChannel(deps: EmailChannelDeps): MessageChannel {
         try {
           const content = layoutContentOf(target.content);
           subject = content.title;
-          html = await deps.render(emailElement(deps, content, unsubscribeUrl, target.userId ? recipients.get(target.userId) : undefined));
+          html = await deps.render(emailElement(deps, settings, content, unsubscribeUrl, target.userId ? recipients.get(target.userId) : undefined));
         } catch (error) {
           results.push({
             address: target.address,
@@ -248,6 +286,8 @@ export function createEmailChannel(deps: EmailChannelDeps): MessageChannel {
           const sent = await deps.send({
             to: target.address,
             subject,
+            ...(settings.fromName.trim() ? { fromName: settings.fromName.trim() } : {}),
+            ...(settings.replyTo.trim() ? { replyTo: settings.replyTo.trim() } : {}),
             // 描いた html をそのまま渡す(lib/mail の側でもう一度描かない)
             html,
             idempotencyKey: target.idempotencyKey,

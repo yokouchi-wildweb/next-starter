@@ -198,7 +198,7 @@ await send({ to, subject, html, text }); // 描き終えた html を渡す
 
 env `MAIL_PROVIDER` は食い違いの守りだけ: 在れば選ぶ点の compat(`sendgrid` / `resend`)で実装の名前にし、鍵でない値は既定の `resend` と読み(以前と同じ)、選んだ実装と違えば送る前に `MailProviderMismatchError`(本番の build の `pnpm check extensions` も同じ写しで止める)。無ければ見ない。選択表を作る時(`fill`)はこの compat で今の設定を読む(`fill` は鍵でない値ではその口を書かずに止まる)。
 
-送信元は `from` / `fromName` で渡す。省略時は設定の `defaultFrom` / `defaultFromName`（既定 `config.ts`、上書き `src/config/lib/mail.config.ts` = `@lib-config/mail`。上流の上書きは `@/business` の `mail` を写す）。
+送信元は `from` / `fromName` で渡す。省略時は設定の `defaultFrom` / `defaultFromName`（既定 `config.ts`、上書き `src/config/lib/mail.config.ts` = `@lib-config/mail`。上流の上書きは `@/business` の `mail` を写す）。返信先は `replyTo`（Reply-To、省略 = 付けない。Resend は `replyTo`、SendGrid は `replyTo` で渡す）。
 
 ### 枠の差し替え
 

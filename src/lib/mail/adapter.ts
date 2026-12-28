@@ -26,6 +26,8 @@ export type ProviderSendParams = {
   body: ProviderBody;
   fromAddress: string;
   fromName?: string;
+  /** 返信先のアドレス(Reply-To。省略 = 付けない) */
+  replyTo?: string;
   headers?: Record<string, string>;
   idempotencyKey?: string;
   tags?: Record<string, string>;

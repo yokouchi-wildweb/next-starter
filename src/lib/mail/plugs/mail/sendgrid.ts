@@ -46,7 +46,7 @@ export function getSendGridClient(): MailService {
 async function sendWithSendGrid(
   params: ProviderSendParams,
 ): Promise<SendMailResult> {
-  const { to, subject, body, fromAddress, fromName, headers, tags } = params;
+  const { to, subject, body, fromAddress, fromName, replyTo, headers, tags } = params;
   const sgMail = getSendGridClient();
   // 描き終えた html があればそのまま送る(もう一度描かない)
   const html = "react" in body ? await render(body.react) : body.html;
@@ -57,6 +57,7 @@ async function sendWithSendGrid(
       to,
       from: fromName ? { email: fromAddress, name: fromName } : fromAddress,
       subject,
+      ...(replyTo ? { replyTo } : {}),
       html,
       ...(text !== undefined ? { text } : {}),
       ...(headers ? { headers } : {}),

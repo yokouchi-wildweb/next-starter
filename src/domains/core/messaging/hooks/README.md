@@ -23,6 +23,10 @@
 - 送る `useDefinitionSend()`(鍵は呼び手が `useIdempotencyKey` で持って渡す)、表示例 `useDefinitionPreview()`・テスト `useDefinitionTest()` = 上の 2 つを定義連絡の口でつないだ物
 - 汎用のモーダルの流れ `useDefinitionSendModal({ entry, onSent? })`: 上の hook を組んだ物(連絡定義の選択・送信チャンネルの固定・管理者の値・直せる欄・宛先・予約・全員・ロール・グループの人数の見込み `estimate` / `estimateOverLimit`・送る)。入れ物 `DefinitionSendModal` はこれを並べるだけ
 
+メールの共通設定(D237):
+
+- `useMailSettingsForm({ open, onSaved? })`: 差出人の名前・返信先・全メール共通の末尾の文の編集のフォーム(`form`・`onSubmit`・`isLoading`・`loadError`・`isSaving`)。値は setting のキー `mailFromName`・`mailReplyTo`・`mailFooterText`(setting の公開の hook `useSetting`・`useUpdateSetting` で読み書き、検証はキーの schema)。保存の失敗は toast を出して投げ直す
+
 予約した送信の直し(`PATCH /api/admin/messaging/dispatches/[id]`、D210):
 
 - `useScheduledEdit({ dispatch, onSaved? })`: 入れ物 `ScheduledEditModal` の流れ(開く・書く → 確認 → 保存・時刻の検査 `scheduleErrorOf`・409 / 400 の文 `error`)。開いている間だけ直しの材料を読み、予約できる日数は材料から(門 `messagingBroadcast` に依らない)

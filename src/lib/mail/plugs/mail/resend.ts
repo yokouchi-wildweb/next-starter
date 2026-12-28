@@ -46,7 +46,7 @@ const RESEND_TRANSIENT_ERROR_NAMES = new Set(["concurrent_idempotent_requests"])
 async function sendWithResend(
   params: ProviderSendParams,
 ): Promise<SendMailResult> {
-  const { to, subject, body, fromAddress, fromName, headers, idempotencyKey, tags } =
+  const { to, subject, body, fromAddress, fromName, replyTo, headers, idempotencyKey, tags } =
     params;
   const resend = getResendClient();
   const fromField = fromName ? `${fromName} <${fromAddress}>` : fromAddress;
@@ -56,6 +56,7 @@ async function sendWithResend(
       from: fromField,
       to,
       subject,
+      ...(replyTo ? { replyTo } : {}),
       ...("react" in body
         ? { react: body.react }
         : { html: body.html, ...(body.text !== undefined ? { text: body.text } : {}) }),

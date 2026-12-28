@@ -341,6 +341,19 @@ test("tags: Resend は tags([{ name, value }])、SendGrid は customArgs で渡�
   assert.equal("customArgs" in (sendgridCalls.at(-1) ?? {}), false);
 });
 
+test("replyTo: Resend・SendGrid とも replyTo で渡し、無ければ渡さない", async () => {
+  await send({ ...base, replyTo: "support@example.com" });
+  assert.equal(resendCalls[0].payload.replyTo, "support@example.com");
+  await send(base);
+  assert.equal("replyTo" in resendCalls[1].payload, false);
+
+  use("sendgrid");
+  await send({ ...base, replyTo: "support@example.com" });
+  assert.equal(sendgridCalls.at(-1)?.replyTo, "support@example.com");
+  await send(base);
+  assert.equal("replyTo" in (sendgridCalls.at(-1) ?? {}), false);
+});
+
 // --- 描き終えた html を渡す口 ---
 
 test("html: Resend は html と text をそのまま渡し、react を渡さない", async () => {

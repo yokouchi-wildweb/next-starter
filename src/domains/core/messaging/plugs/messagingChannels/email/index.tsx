@@ -13,6 +13,7 @@ import { MAIL_THEME_COLORS, send } from "@/lib/mail";
 import { getAppBaseUrl } from "@/lib/url";
 import { logoPath } from "@/utils/assets";
 
+import { settingService } from "@/domains/core/setting/services/server/settingService";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 
 import { MESSAGE_PREFERENCES_PAGE_PATH } from "@/domains/core/messaging/constants/preferences";
@@ -27,8 +28,12 @@ export const channel = createEmailChannel({
   layoutEmails,
   // 全メール共通の頭: 事業のロゴ(メールの公式の URL business.url の上の絶対 URL)とサービス名(D236)
   header: () => ({ logoSrc: `${business.url}${logoPath(business.logo)}`, name: business.serviceNameShort }),
-  // 全メール共通の末尾の文(管理画面の共通設定は後の区切り。今は空 = 配信停止のリンクだけ)
-  footerText: () => null,
+  // メールの共通設定(D237): 差出人の名前・返信先・全メール共通の末尾の文。値の家は setting のキー(messaging/plugs/settingFields)、
+  // 管理画面はメッセージ管理の『共通設定』のモーダル。読みは setting の読みのメモを通る(他の実例は保存の後しばらく古い値)
+  async mailSettings() {
+    const values = await settingService.readSettingKeys(["mailFromName", "mailReplyTo", "mailFooterText"]);
+    return { fromName: values.mailFromName, replyTo: values.mailReplyTo, footerText: values.mailFooterText };
+  },
   // 門 messagingPreferences が開なら本文の停止のリンクを好みのページへ(閉 = ワンクリックの URL のまま)
   preferencesPageUrl: () =>
     gate.enabled("messagingPreferences") ? `${getAppBaseUrl()}${MESSAGE_PREFERENCES_PAGE_PATH}` : null,

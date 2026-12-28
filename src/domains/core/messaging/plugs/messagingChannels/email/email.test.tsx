@@ -331,7 +331,7 @@ test("共通の枠(D236): 3 つの描き方とも 1 つの枠に包み、頭(ロ
     webhookKeys: { resendSecret: () => null, sendgridPublicKey: () => null },
     ...LAYOUT_DEPS,
   };
-  const channel = createEmailChannel({ ...base, header: () => ({ logoSrc: "https://app.test/logo.png", name: "App" }), footerText: () => "株式会社サンプル\n東京都" });
+  const channel = createEmailChannel({ ...base, header: () => ({ logoSrc: "https://app.test/logo.png", name: "App" }), mailSettings: async () => ({ fromName: "", replyTo: "", footerText: "株式会社サンプル\n東京都" }) });
   const generic = { ...content, from: "channel" as const };
   const summary = { ...content, from: "summary" as const, summary: { title: "要約の題", body: "要約の本文" } };
   const headers = { "List-Unsubscribe": "<https://app.test/api/messaging/unsubscribe?token=t>" };
@@ -347,9 +347,38 @@ test("共通の枠(D236): 3 つの描き方とも 1 つの枠に包み、頭(ロ
   }
   // 頭がロゴの無い名前だけなら名前の文、末尾の文が無ければ停止のリンクだけ。取引(category なし)は停止のリンクも出さない
   htmls.length = 0;
-  const plain = createEmailChannel({ ...base, header: () => ({ name: "App" }), footerText: () => null });
+  const plain = createEmailChannel({ ...base, header: () => ({ name: "App" }) });
   await plain.send([{ ...target("d@x", "d4"), content }]);
   assert.ok(htmls[0].includes(">App<") && !htmls[0].includes("<img") && !htmls[0].includes("配信停止"));
+});
+
+test("共通設定(D237): 差出人の名前・返信先を send に渡し、空なら渡さない。読めなければ送らず transient settings_read_failed", async () => {
+  const sent: SendMailOptions[] = [];
+  const base = {
+    render: (element: ReactElement) => render(element),
+    send: async (mail: SendMailOptions) => {
+      sent.push(mail);
+      return { provider: "resend" as const, providerMessageId: null };
+    },
+    findEmails: async () => [],
+    theme: MAIL_THEME_COLORS,
+    webhookKeys: { resendSecret: () => null, sendgridPublicKey: () => null },
+    ...LAYOUT_DEPS,
+  };
+  const filled = createEmailChannel({ ...base, mailSettings: async () => ({ fromName: " 運営事務局 ", replyTo: "support@app.test", footerText: "" }) });
+  await filled.send([target("a@x", "d1")]);
+  assert.equal(sent[0].fromName, "運営事務局");
+  assert.equal(sent[0].replyTo, "support@app.test");
+
+  const empty = createEmailChannel({ ...base, mailSettings: async () => ({ fromName: "", replyTo: " ", footerText: "" }) });
+  await empty.send([target("b@x", "d2")]);
+  assert.equal("fromName" in sent[1], false);
+  assert.equal("replyTo" in sent[1], false);
+
+  const broken = createEmailChannel({ ...base, mailSettings: async () => { throw new Error("db down"); } });
+  const results = await broken.send([target("c@x", "d3")]);
+  assert.deepEqual(results.map((r) => r.kind !== "sent" && [r.kind, r.reason]), [["transient", "settings_read_failed"]]);
+  assert.equal(sent.length, 2);
 });
 
 test("中身の形が違う・レイアウトの描き方が無い → 送らず permanent render_failed", async () => {

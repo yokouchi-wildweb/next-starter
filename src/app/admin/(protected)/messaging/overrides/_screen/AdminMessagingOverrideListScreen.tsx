@@ -5,6 +5,7 @@
 
 import AdminPage from "@/app/admin/_layout/AdminPage";
 import { Section } from "@/components/Layout/Section";
+import { AdminMailSettingsButton } from "@/domains/core/messaging/components/AdminMailSettings";
 import { AdminMessagingSectionTabs } from "@/domains/core/messaging/components/AdminMessagingSectionTabs";
 import { AdminMessageOverrideList } from "@/domains/core/messaging/components/AdminMessageOverrideList";
 import { createScreen } from "@/wiring/screen";
@@ -14,7 +15,7 @@ import { loadAdminMessagingOverrideListScreen } from "./loader";
 export const { Screen: AdminMessagingOverrideListScreen, generateMetadata } = createScreen({
   load: loadAdminMessagingOverrideListScreen,
   render: () => (
-    <AdminPage title="システム通知" center={<AdminMessagingSectionTabs variant="header" />}>
+    <AdminPage title="システム通知" center={<AdminMessagingSectionTabs variant="header" />} actions={<AdminMailSettingsButton />}>
       <Section>
         <AdminMessageOverrideList />
       </Section>

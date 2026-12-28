@@ -20,6 +20,8 @@ type SendMailBaseOptions = {
   from?: string;
   /** 送信者名（省略時は 設定の defaultFromName。上流は business.mail を写す） */
   fromName?: string;
+  /** 返信先のアドレス（Reply-To。省略時は付けない = 返信は送信元のアドレスへ） */
+  replyTo?: string;
   /** 追加のメールヘッダ（List-Unsubscribe など） */
   headers?: Record<string, string>;
   /**
@@ -79,7 +81,7 @@ export type SendMailOptions = SendMailReactOptions | SendMailHtmlOptions;
  */
 export async function send(options: SendMailOptions): Promise<SendMailResult> {
   assertMailProviderMatches();
-  const { to, subject, from, fromName, headers, idempotencyKey, tags } = options;
+  const { to, subject, from, fromName, replyTo, headers, idempotencyKey, tags } = options;
   const body: ProviderBody =
     options.react !== undefined
       ? { react: options.react }
@@ -94,6 +96,7 @@ export async function send(options: SendMailOptions): Promise<SendMailResult> {
     body,
     fromAddress,
     fromName: senderName,
+    ...(replyTo ? { replyTo } : {}),
     headers,
     idempotencyKey,
     tags,
