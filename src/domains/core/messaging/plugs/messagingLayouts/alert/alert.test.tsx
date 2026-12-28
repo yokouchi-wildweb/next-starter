@@ -66,7 +66,6 @@ test("要約: 題 = 件名・本文 = 説明・短い本文 = プレビューの
 test("メール: 見出し → 説明 → 情報の箱(空の値の行は出さない)→ 心当たりがない場合 → ある場合(最初の行を太字)→ 末尾", async () => {
   const html = await render(createElement(AlertEmail, { values, summary: layout.summary(values), theme: MAIL_THEME_COLORS }));
   assertOrder(html, [
-    "ロックのお知らせ",
     "<h1",
     "連続したログイン失敗",
     "発生時刻",
@@ -76,6 +75,8 @@ test("メール: 見出し → 説明 → 情報の箱(空の値の行は出さ�
     "このメールは自動送信です。",
   ]);
   assert.ok(!html.includes("アクセス元 IP"));
+  // 本文だけ(下見の文・頭・末尾・停止のリンクは全メール共通の枠、D236)
+  assert.ok(!html.includes("ロックのお知らせ") && !html.includes("<img") && !html.includes("配信停止"));
 });
 
 test("心当たりの段落: 2 行目から先は 1 行ずつ改行、「ラベル: 」で値が空の行は描かない、ある場合の段落が無ければ描かない", async () => {

@@ -74,11 +74,8 @@ test("メール: 見出し → 受付の文 → ボタンの案内 → ボタン
     "https://x.test/verify?code=1</a>",
     "心当たりがない場合は無視してください。",
   ]);
+  // 本文だけ(停止のリンクは全メール共通の枠、D236)
   assert.ok(!html.includes("配信停止"));
-  const stop = await render(
-    createElement(LinkEmail, { values, summary: layout.summary(values), theme: MAIL_THEME_COLORS, unsubscribeUrl: "https://x.test/stop" }),
-  );
-  assert.ok(stop.includes("https://x.test/stop"));
 });
 
 test("お知らせ: 受付の文・ボタンの案内・ボタンを components の部品で描く", () => {

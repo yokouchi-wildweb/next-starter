@@ -169,7 +169,7 @@ await send({ to, subject, html, text }); // 描き終えた html を渡す
 ### メールの枠の部品
 
 - 部品
-  - `MailFrame`: Html・Head・Preview・Body・Container。`theme`（色）・`preview`（受信一覧の下見の文）・`lang`（既定 ja）
+  - `MailFrame`: Html・Head・Preview・Body・Container。`theme`（色）・`preview`（受信一覧の下見の文）・`lang`（既定 ja）・`header`（`MailFrameHeader` = `logoSrc?`（絶対 URL）・`name?`。ロゴがあればロゴ、無ければ名前の文）・`footer`（`MailFrameFooter` = `text?`（共通の文、改行そのまま）・`unsubscribeUrl?`（配信停止のリンク））。値は呼び手が渡す（lib は事業の値を読まない）。省いた物は描かない
   - `MailHeading`（見出し）・`MailParagraph`（段落。`align`・`preWrap`）・`MailButton`（中央寄せのボタン。`tone` = primary | accent）・`MailUrl`（URL のリンク。children を省くと URL を出す）・`MailNote`（注記）・`MailFooter`（最後の注意書き）
   - `MailDivider`（区切り線）・`MailHeader`（ロゴ + 文。ロゴは絶対 URL）・`MailInfoBox`（ラベルと値の箱）・`MailImage`・`MailList`
 - style の既定値は上流のテンプレート（auth のメール）の値。細かい違いは各部品の `style`（既定に重ねる）で合わせる
@@ -202,7 +202,7 @@ env `MAIL_PROVIDER` は食い違いの守りだけ: 在れば選ぶ点の compat
 
 ### 枠の差し替え
 
-- fork は全メールの枠を `frame/MailFrame.replace.tsx` で丸ごと替え、1 行スイッチ `frame/MailFrame.tsx` の向け先を替える(同じ export: `MAIL_FONT_FAMILY`・`MailFrame`・`MailFrameProps`)
+- fork は全メールの枠を `frame/MailFrame.replace.tsx` で丸ごと替え、1 行スイッチ `frame/MailFrame.tsx` の向け先を替える(同じ export: `MAIL_FONT_FAMILY`・`MailFrame`・`MailFrameProps`。差し替えた枠も props の `header`・`footer` を描く: 描かないと配信停止のリンクが消える)
 
 ### セットアップ定義
 

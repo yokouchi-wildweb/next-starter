@@ -64,12 +64,9 @@ test("要約: 題 = 件名・本文 = お礼 + 案内・行き先 = ボタン(�
   assert.deepEqual(layout.summary({ subject: "s", heading: "h", thanks: "t" }), { title: "s", body: "t" });
 });
 
-test("メール: ロゴと札 → 見出し → お礼 → 区切り → 案内 → ボタン → 区切り → 末尾", async () => {
+test("メール: 見出し → お礼 → 区切り → 案内 → ボタン → 区切り → 末尾(本文だけ: ロゴ・札は描かない)", async () => {
   const html = await render(createElement(WelcomeEmail, { values, summary: layout.summary(values), theme: MAIL_THEME_COLORS }));
   assertOrder(html, [
-    "登録の完了",
-    "<img",
-    "App へようこそ",
     "会員登録が完了しました",
     "ご登録ありがとうございます。",
     "<hr",
@@ -82,6 +79,7 @@ test("メール: ロゴと札 → 見出し → お礼 → 区切り → 案内 
   const { button: _button, ...withoutButton } = values;
   const noButton = await render(createElement(WelcomeEmail, { values: withoutButton, summary: layout.summary(withoutButton), theme: MAIL_THEME_COLORS }));
   assert.ok(!noButton.includes("トップページへ"));
+  assert.ok(!html.includes("<img") && !html.includes("App へようこそ"));
 });
 
 test("お知らせ: 札・見出し・お礼・案内・ボタンを components の部品で描く", () => {

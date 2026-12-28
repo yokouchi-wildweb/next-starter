@@ -1,10 +1,13 @@
 // src/lib/mail/frame/MailFrame.default.tsx
-// 上流の既定のメールの枠(1 行スイッチ ./MailFrame.tsx が指す)。fork は全メールの枠(ロゴ・色・末尾)を ./MailFrame.replace.tsx で丸ごと替え、スイッチを向け替える(同じ export: MAIL_FONT_FAMILY・MailFrame・MailFrameProps)
+// 上流の既定のメールの枠(1 行スイッチ ./MailFrame.tsx が指す)。fork は全メールの枠(色・頭・末尾の描き方)を ./MailFrame.replace.tsx で丸ごと替え、スイッチを向け替える(同じ export: MAIL_FONT_FAMILY・MailFrame・MailFrameProps)
+// 共通のヘッダー(ロゴ / 名前)とフッター(共通の文 + 配信停止のリンク)は値で受けて枠が描く(全メールで 1 つ。値は呼び手が渡す: lib は事業の値を読まない)
 
 import type { CSSProperties, ReactNode } from "react";
 
 import { Body, Container, Head, Html, Preview } from "@react-email/components";
 
+import { MailFooter, MailHeader, MailNote, MailUrl } from "./parts";
+import type { MailFrameFooter, MailFrameHeader } from "./frameParts";
 import type { MailTheme } from "./theme";
 
 export const MAIL_FONT_FAMILY =
@@ -18,6 +21,10 @@ export type MailFrameProps = {
   /** html の lang(既定 ja) */
   lang?: string;
   children: ReactNode;
+  /** 共通のヘッダー(省略 = 出さない) */
+  header?: MailFrameHeader;
+  /** 共通のフッター(省略 = 出さない) */
+  footer?: MailFrameFooter;
   /** 外側(背景)の style の上書き */
   bodyStyle?: CSSProperties;
   /** 内側(本文の箱)の style の上書き */
@@ -32,6 +39,8 @@ export function MailFrame({
   preview,
   lang = "ja",
   children,
+  header,
+  footer,
   bodyStyle,
   containerStyle,
 }: MailFrameProps) {
@@ -55,7 +64,22 @@ export function MailFrame({
             ...containerStyle,
           }}
         >
+          {header && (header.logoSrc || header.name) ? (
+            <MailHeader theme={theme} logoSrc={header.logoSrc} logoAlt={header.name ?? ""}>
+              {header.logoSrc ? null : header.name}
+            </MailHeader>
+          ) : null}
           {children}
+          {footer?.text ? (
+            <MailFooter theme={theme} style={{ whiteSpace: "pre-wrap" }}>
+              {footer.text}
+            </MailFooter>
+          ) : null}
+          {footer?.unsubscribeUrl ? (
+            <MailNote theme={theme} align="center">
+              この種類のメールが不要な場合は <MailUrl theme={theme} href={footer.unsubscribeUrl}>配信停止</MailUrl> できます。
+            </MailNote>
+          ) : null}
         </Container>
       </Body>
     </Html>

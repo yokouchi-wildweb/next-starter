@@ -17,7 +17,7 @@
 フォルダの中のファイル（どれも `pnpm generate extensions` が一覧にする。並びはフォルダ名の順、鍵 = レイアウトの鍵）:
 
 - `layout.ts`（必須）: `export const layout = defineMessageLayout({ key, label, fields, summary, adminSelectable?, disabled?, version?, revisions? })`（欄の鍵を変えたら `version` を上げ、`revisions[前の版]` に対応を書く。送信は送った版を残し、組み直しは読み替える） → server の一覧 `extensions/messagingLayouts.ts`
-- `email.tsx`（任意）: `export const emailRenderer = { layout: "<鍵>", Component }` → server の一覧 `extensions/messagingLayoutEmails.ts`（点 messagingLayoutEmails）。`Component` は `{ values, summary, theme, unsubscribeUrl?, recipient? }` を受けるメールの部品（`recipient` = 受信者 `{ displayName }`（users.name、未設定は null）。利用者の宛先を送る時だけ入り、プレビューと利用者の居ない宛先には無い。上流の見た目は使わず、宛名「◯◯ 様」は fork の `<部品>.replace.tsx` が props から出す）
+- `email.tsx`（任意）: `export const emailRenderer = { layout: "<鍵>", Component }` → server の一覧 `extensions/messagingLayoutEmails.ts`（点 messagingLayoutEmails）。`Component` は `{ values, summary, theme, recipient? }` を受けるメールの本文の部品（全メール共通の枠・頭・末尾・配信停止のリンクはメールの送信チャンネルが包む、D236。部品は `MailFrame` を描かない。`recipient` = 受信者 `{ displayName }`（users.name、未設定は null）。利用者の宛先を送る時だけ入り、プレビューと利用者の居ない宛先には無い。上流の見た目は使わず、宛名「◯◯ 様」は fork の `<部品>.replace.tsx` が props から出す）
 - `inApp.tsx`（任意）: `export const inAppRenderer = { layout: "<鍵>", Component }` → client の一覧 `extensions/messagingLayoutInApps.ts`（点 messagingLayoutInApps）。`Component` は `{ values, summary }` を受けるお知らせの部品
 
 その送信チャンネルの描き方が無いレイアウトは、送信チャンネルの汎用の描き方か要約で描く（描き方の 3 段、下の Internals）。
@@ -25,7 +25,7 @@
 ## Extension
 
 - 見た目だけを替える: 描き方の部品を 1 行スイッチにしておく（`<部品>.tsx` = `export { <部品> } from "./<部品>.default";`、中身は `<部品>.default.tsx`）。fork は隣に `<部品>.replace.tsx` を置き、スイッチを向け替える。項目のファイル（`email.tsx` / `inApp.tsx`）はスイッチの部品を import するだけにする
-- 全メールの枠（ロゴ・色・末尾、全部のメールに付ける署名・会社の住所などの共通の文もここ、D178。システムテンプレートは無い）: `src/lib/mail/frame/MailFrame.tsx` の 1 行スイッチ（既定 `MailFrame.default.tsx`）を fork の `MailFrame.replace.tsx` へ向ける（同じ export: `MAIL_FONT_FAMILY`・`MailFrame`・`MailFrameProps`）
+- 全メールの枠（色・頭・末尾の描き方、D178 D236。システムテンプレートは無い）: `src/lib/mail/frame/MailFrame.tsx` の 1 行スイッチ（既定 `MailFrame.default.tsx`）を fork の `MailFrame.replace.tsx` へ向ける（同じ export: `MAIL_FONT_FAMILY`・`MailFrame`・`MailFrameProps`。props の `header`・`footer` を受けて描く: 配信停止のリンクは `footer.unsubscribeUrl`）
 - 上流のレイアウトの使い方を変える（型 2、宣言の `overrideOf`）: 隣に `<名前>/layout.override.ts` を置き `export const override = { disabled: true } satisfies MessageLayoutOverride;`。書けるのは `disabled`・`adminSelectable` だけ（ほかの鍵・項目の無いフォルダは `pnpm check extensions` が止める。上流は出荷しない）
   - `disabled: true`（無効）: どこにも出さない（送る画面・テンプレートの編集）。定義連絡が使えば連絡の一覧の検査（`checkMessageRegistry`）が定義とレイアウトの両方を名指して止める。このレイアウトの DB のテンプレートは一覧に「使えない」の印（`usable: false`）で並び、送る画面に出ず、送る口が 400 で断る。受け口の一覧には残る（送った記録・お知らせの行は描ける）
   - `adminSelectable`: 管理者がテンプレート・送る画面で選べるか（上流の定義連絡だけのレイアウトを選べるようにする・上流の選べるレイアウトを外す）

@@ -16,11 +16,13 @@
 //   ヘッダ(List-Unsubscribe・List-Unsubscribe-Post)は門に関わらずワンクリックの URL のまま
 //   category があるのに List-Unsubscribe が無い = 送る側に署名の鍵(MESSAGING_UNSUBSCRIBE_SECRET)が無い →
 //   送らず permanent(reason unsubscribe_key_missing)。category の無い連絡(取引・required)はヘッダなしで送る
+// - 共通の頭と末尾(D236): 3 つの描き方(レイアウト・汎用・要約)とも本文だけを描き、ここで全メール共通の枠 MailFrame に包む。
+//   頭 = deps.header()(事業のロゴとサービス名)、末尾 = deps.footerText()(共通の文)+ 配信停止のリンク。下見の文 = 要約の短い本文
 // - 受信者(recipient): レイアウトの描き方に利用者の宛先の表示名を渡す(任意の props。上流の見た目は使わず、宛名は fork の .replace が出す)。
 //   send の 1 回で利用者 id をまとめて 1 度引く(引けない = その回の宛先は送らず transient、reason recipient_lookup_failed)。
 //   プレビュー・利用者の居ない宛先・汎用と要約の描き方には渡さない
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import {
   fieldsForChannel,
@@ -37,11 +39,13 @@ import {
   type MessageLayoutFields,
 } from "@/lib/messaging";
 import {
+  MailFrame,
   MailSendError,
   normalizeResendWebhook,
   normalizeSendGridWebhook,
   verifyResendWebhook,
   verifySendGridWebhook,
+  type MailFrameHeader,
   type MailTheme,
   type MailWebhookEvent,
   type SendGridWebhookEvent,
@@ -67,6 +71,10 @@ export type EmailChannelDeps = {
   /** 受信者の表示名(利用者 id → recipient。居ない利用者は入れない)。無ければレイアウトの描き方に recipient を渡さない */
   findRecipients?: (userIds: readonly string[]) => Promise<ReadonlyMap<string, MessageLayoutEmailRecipient>>;
   theme: MailTheme;
+  /** 全メール共通の頭(ロゴ / サービス名)。無ければ頭を出さない */
+  header?: () => MailFrameHeader | null;
+  /** 全メール共通の末尾の文(空 = 出さない) */
+  footerText?: () => string | null;
   /** 好みのページの URL(門 messagingPreferences が開の時だけ値。null = 本文のリンクもワンクリックの URL) */
   preferencesPageUrl?: () => string | null;
   /** provider の webhook の鍵(env。無ければ null → 受け口は 503) */
@@ -117,6 +125,22 @@ function emailWebhooks(deps: EmailChannelDeps): Record<string, ChannelWebhook> {
   };
 }
 
+/** 本文を全メール共通の枠(頭・末尾・配信停止のリンク)で包む */
+function framed(deps: EmailChannelDeps, body: ReactNode, preview: string | undefined, unsubscribeUrl: string | undefined): ReactElement {
+  const header = deps.header?.() ?? undefined;
+  const text = deps.footerText?.() ?? undefined;
+  return (
+    <MailFrame
+      theme={deps.theme}
+      preview={preview}
+      header={header}
+      footer={{ ...(text ? { text } : {}), ...(unsubscribeUrl ? { unsubscribeUrl } : {}) }}
+    >
+      {body}
+    </MailFrame>
+  );
+}
+
 /**
  * 組んだ中身を段に従って描く要素にする(描けない = 投げる。呼び手が render_failed にする)
  */
@@ -130,23 +154,20 @@ function emailElement(
     const renderer = deps.layoutEmails[content.layout];
     if (!renderer) throw new Error(`レイアウト ${content.layout} のメールの描き方がありません`);
     const Component = renderer.Component as unknown as (props: Record<string, unknown>) => ReactElement;
-    return (
-      <Component
-        values={content.values}
-        summary={content.summary}
-        theme={deps.theme}
-        unsubscribeUrl={unsubscribeUrl}
-        {...(recipient ? { recipient } : {})}
-      />
+    return framed(
+      deps,
+      <Component values={content.values} summary={content.summary} theme={deps.theme} {...(recipient ? { recipient } : {})} />,
+      content.summary.shortBody,
+      unsubscribeUrl,
     );
   }
   if (content.from === "channel") {
     const layout = deps.layouts[content.layout];
     if (!layout) throw new Error(`レイアウト ${content.layout} がありません`);
     const fields = fieldsForChannel(layout, "email") as MessageLayoutFields;
-    return <GenericEmailView fields={fields} values={content.values} theme={deps.theme} unsubscribeUrl={unsubscribeUrl} />;
+    return framed(deps, <GenericEmailView fields={fields} values={content.values} theme={deps.theme} />, content.summary.shortBody, unsubscribeUrl);
   }
-  return <SummaryEmailView summary={content.summary} theme={deps.theme} unsubscribeUrl={unsubscribeUrl} />;
+  return framed(deps, <SummaryEmailView summary={content.summary} theme={deps.theme} />, content.summary.shortBody, unsubscribeUrl);
 }
 
 function layoutContentOf(content: unknown): MessageLayoutContent {
@@ -165,11 +186,11 @@ export function createEmailChannel(deps: EmailChannelDeps): MessageChannel {
     webhooks: emailWebhooks(deps),
     // レイアウトの描き方(D124): 汎用 = 欄の型とブロックを宣言の順に描く(全部の型を描ける)/ 要約 = 題・本文・画像・行き先
     async renderGeneric({ fields, values }) {
-      return { html: await deps.render(<GenericEmailView fields={fields} values={values} theme={deps.theme} />) };
+      return { html: await deps.render(framed(deps, <GenericEmailView fields={fields} values={values} theme={deps.theme} />, undefined, undefined)) };
     },
     summaryRenderable: true,
     async renderFromSummary(summary) {
-      return { html: await deps.render(<SummaryEmailView summary={summary} theme={deps.theme} />) };
+      return { html: await deps.render(framed(deps, <SummaryEmailView summary={summary} theme={deps.theme} />, summary.shortBody, undefined)) };
     },
     // 送る時に宛先ごとに描く(停止のリンク)。送る口は描かずに MessageLayoutContent を渡す
     rendersAtSend: true,

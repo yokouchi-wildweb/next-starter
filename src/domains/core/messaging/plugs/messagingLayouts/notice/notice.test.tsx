@@ -56,11 +56,11 @@ test("要約: 題 = 件名・本文 = 段落をつなぐ・画像 = 最初の画
   assert.deepEqual(layout.summary({ subject: "s", blocks: [{ type: "divider" }] }), { title: "s", body: "" });
 });
 
-test("メール: 件名とブロックを 1 種類ずつ描き、停止のリンクを出せる", async () => {
+test("メール: 件名とブロックを 1 種類ずつ描く(本文だけ、停止のリンクは全メール共通の枠)", async () => {
   const html = await render(
-    createElement(NoticeEmail, { values, summary: layout.summary(values), theme: MAIL_THEME_COLORS, unsubscribeUrl: "https://x.test/stop" }),
+    createElement(NoticeEmail, { values, summary: layout.summary(values), theme: MAIL_THEME_COLORS }),
   );
-  for (const text of ["メンテナンスのお知らせ", "日時", "11/20 の夜に止めます。", "https://img.test/a.png", "https://x.test/info", "<hr", "開始", "22:00", "ログイン", "購入", "https://x.test/stop"]) {
+  for (const text of ["メンテナンスのお知らせ", "日時", "11/20 の夜に止めます。", "https://img.test/a.png", "https://x.test/info", "<hr", "開始", "22:00", "ログイン", "購入"]) {
     assert.ok(html.includes(text), text);
   }
 });

@@ -1,12 +1,11 @@
 // src/domains/core/messaging/plugs/messagingLayouts/statement/StatementEmail.default.tsx
 // レイアウト「明細」のメールの既定の見た目(前の wallet の NoticeMailView と同じ部品の並び):
-//   ロゴ(事業の設定)と札 → 宛名 → 区切り → 本文(改行はそのまま)→ 区切り → 末尾の注意書き(→ 停止のリンク)
+//   宛名 → 区切り → 本文(改行はそのまま)→ 区切り → 末尾の注意書き
+// 本文だけ(全メール共通の枠・頭(ロゴ)・末尾・配信停止のリンクはメールの送信チャンネルが包む、D236。ロゴの下の札 badge は頭と一緒に出さなくなった)
 // 値の無い欄は描かない
 
-import { business } from "@/business";
-import { MailDivider, MailFooter, MailFrame, MailHeader, MailNote, MailParagraph, MailUrl, type MailTheme } from "@/lib/mail";
+import { MailDivider, MailFooter, MailParagraph, type MailTheme } from "@/lib/mail";
 import type { MessageLayoutEmailRecipient, MessageLayoutSummary } from "@/lib/messaging";
-import { logoPath } from "@/utils/assets";
 
 import type { StatementValues } from "./layout";
 
@@ -14,24 +13,14 @@ export type StatementEmailProps = {
   values: StatementValues;
   summary: MessageLayoutSummary;
   theme: MailTheme;
-  /** 配信停止のリンク(好みに従う連絡だけ) */
-  unsubscribeUrl?: string;
   /** 受信者(利用者の宛先を送る時だけ。上流の見た目は使わない: 宛名は fork の .replace が出す) */
   recipient?: MessageLayoutEmailRecipient;
 };
 
-export function StatementEmail({ values, theme, unsubscribeUrl }: StatementEmailProps) {
-  const { preheader, badge, addressee, body, footer } = values;
+export function StatementEmail({ values, theme }: StatementEmailProps) {
+  const { addressee, body, footer } = values;
   return (
-    <MailFrame theme={theme} preview={preheader}>
-      <MailHeader
-        theme={theme}
-        logoSrc={`${business.url}${logoPath(business.logo)}`}
-        logoAlt={business.serviceNameShort}
-        textStyle={{ fontSize: "18px" }}
-      >
-        {badge}
-      </MailHeader>
+    <>
       {addressee ? (
         <MailParagraph theme={theme} style={{ fontSize: "15px", lineHeight: "24px", margin: "0 0 8px" }}>
           {addressee}
@@ -52,11 +41,6 @@ export function StatementEmail({ values, theme, unsubscribeUrl }: StatementEmail
           {footer}
         </MailFooter>
       ) : null}
-      {unsubscribeUrl ? (
-        <MailNote theme={theme} align="center">
-          この種類のメールが不要な場合は <MailUrl theme={theme} href={unsubscribeUrl}>配信停止</MailUrl> できます。
-        </MailNote>
-      ) : null}
-    </MailFrame>
+    </>
   );
 }

@@ -317,6 +317,41 @@ test("描き方の 3 段: レイアウトの描き方・汎用(レイアウト�
   assert.deepEqual(sent.map((mail) => mail.subject), ["件名", "件名", "要約の題"]);
 });
 
+test("共通の枠(D236): 3 つの描き方とも 1 つの枠に包み、頭(ロゴ / 名前)・本文・共通の文・停止のリンクの順。枠は 1 つだけ", async () => {
+  const htmls: string[] = [];
+  const base = {
+    render: async (element: ReactElement) => {
+      const html = await render(element);
+      htmls.push(html);
+      return html;
+    },
+    send: async () => ({ provider: "resend" as const, providerMessageId: null }),
+    findEmails: async () => [],
+    theme: MAIL_THEME_COLORS,
+    webhookKeys: { resendSecret: () => null, sendgridPublicKey: () => null },
+    ...LAYOUT_DEPS,
+  };
+  const channel = createEmailChannel({ ...base, header: () => ({ logoSrc: "https://app.test/logo.png", name: "App" }), footerText: () => "株式会社サンプル\n東京都" });
+  const generic = { ...content, from: "channel" as const };
+  const summary = { ...content, from: "summary" as const, summary: { title: "要約の題", body: "要約の本文" } };
+  const headers = { "List-Unsubscribe": "<https://app.test/api/messaging/unsubscribe?token=t>" };
+  await channel.send([
+    { ...target("a@x", "d1"), content, category: "marketing", headers },
+    { ...target("b@x", "d2"), content: generic, category: "marketing", headers },
+    { ...target("c@x", "d3"), content: summary, category: "marketing", headers },
+  ]);
+  for (const html of htmls) {
+    assert.equal(html.split("<html").length - 1, 1, "枠は 1 つ");
+    const order = ["https://app.test/logo.png", "株式会社サンプル", "配信停止"].map((text) => html.indexOf(text));
+    assert.ok(order.every((at) => at >= 0) && order[0] < order[1] && order[1] < order[2], html);
+  }
+  // 頭がロゴの無い名前だけなら名前の文、末尾の文が無ければ停止のリンクだけ。取引(category なし)は停止のリンクも出さない
+  htmls.length = 0;
+  const plain = createEmailChannel({ ...base, header: () => ({ name: "App" }), footerText: () => null });
+  await plain.send([{ ...target("d@x", "d4"), content }]);
+  assert.ok(htmls[0].includes(">App<") && !htmls[0].includes("<img") && !htmls[0].includes("配信停止"));
+});
+
 test("中身の形が違う・レイアウトの描き方が無い → 送らず permanent render_failed", async () => {
   const { channel, sent } = setup();
   const results = await channel.send([

@@ -6,10 +6,12 @@
 import { render } from "@react-email/render";
 import { and, inArray, isNotNull, isNull } from "drizzle-orm";
 
+import { business } from "@/business";
 import { gate } from "@/featureGate";
 import { db } from "@/lib/drizzle";
 import { MAIL_THEME_COLORS, send } from "@/lib/mail";
 import { getAppBaseUrl } from "@/lib/url";
+import { logoPath } from "@/utils/assets";
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 
@@ -23,6 +25,10 @@ export const channel = createEmailChannel({
   theme: MAIL_THEME_COLORS,
   layouts,
   layoutEmails,
+  // 全メール共通の頭: 事業のロゴ(メールの公式の URL business.url の上の絶対 URL)とサービス名(D236)
+  header: () => ({ logoSrc: `${business.url}${logoPath(business.logo)}`, name: business.serviceNameShort }),
+  // 全メール共通の末尾の文(管理画面の共通設定は後の区切り。今は空 = 配信停止のリンクだけ)
+  footerText: () => null,
   // 門 messagingPreferences が開なら本文の停止のリンクを好みのページへ(閉 = ワンクリックの URL のまま)
   preferencesPageUrl: () =>
     gate.enabled("messagingPreferences") ? `${getAppBaseUrl()}${MESSAGE_PREFERENCES_PAGE_PATH}` : null,

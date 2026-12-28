@@ -305,7 +305,6 @@ export type MessageLayoutEmailRenderer = {
     values: MessageLayoutValues;
     summary: MessageLayoutSummary;
     theme: never;
-    unsubscribeUrl?: string;
     recipient?: MessageLayoutEmailRecipient;
   }) => unknown;
 };

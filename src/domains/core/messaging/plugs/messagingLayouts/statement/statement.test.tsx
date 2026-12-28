@@ -57,11 +57,12 @@ test("要約: 題 = 件名・本文 = 本文・短い本文 = プレビューの
   });
 });
 
-test("メール: ロゴと札 → 宛名 → 区切り → 本文(改行はそのまま)→ 区切り → 末尾、停止のリンクを出せる", async () => {
+test("メール: 宛名 → 区切り → 本文(改行はそのまま)→ 区切り → 末尾(本文だけ: ロゴ・札・停止のリンクは描かない)", async () => {
   const html = await render(
-    createElement(StatementEmail, { values, summary: layout.summary(values), theme: MAIL_THEME_COLORS, unsubscribeUrl: "https://x.test/stop" }),
+    createElement(StatementEmail, { values, summary: layout.summary(values), theme: MAIL_THEME_COLORS }),
   );
-  assertOrder(html, ["【App】コインの有効期限", "<img", "App からのお知らせ", "山田 様", "<hr", "1,000 コイン", "<hr", "ご不明な点は", "https://x.test/stop"]);
+  assertOrder(html, ["山田 様", "<hr", "1,000 コイン", "<hr", "ご不明な点は"]);
+  assert.ok(!html.includes("<img") && !html.includes("App からのお知らせ") && !html.includes("配信停止"));
   assert.ok(html.includes("pre-wrap"));
 });
 
