@@ -1,7 +1,8 @@
 // src/config/lib/line.config.ts
 // LINE の設定の上書き(@lib-config/line)。キーと既定: src/lib/line/config.ts
 // - 値は関数のまま(呼んだ時に読む。空 = 未設定): LINE ログインのチャネルの ID と秘密・提供者の ID(無ければログインの項目は出ない)、
-//   Messaging API のチャネルのアクセストークンと秘密(無ければ送れない・webhook は受けない)、LIFF ID(任意)
+//   Messaging API のチャネルのアクセストークンと秘密(無ければ送れない・webhook は受けない)、LIFF ID(任意)、
+//   公式アカウントの友だち追加の URL(任意、リテラル。無ければ通知設定の友だちでない人に案内の文だけ)
 import type { LineOverride } from "@/lib/line";
 
 export default {
@@ -12,4 +13,6 @@ export default {
   messagingChannelAccessToken: () => process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN,
   messagingChannelSecret: () => process.env.LINE_MESSAGING_CHANNEL_SECRET,
   liffId: () => process.env.LIFF_ID,
+  // 公式アカウントの友だち追加の URL(秘密ではない。LINE Official Account Manager の「友だち追加ガイド」の URL)。例 () => "https://line.me/R/ti/p/@xxxx"
+  friendAddUrl: () => undefined,
 } satisfies LineOverride;

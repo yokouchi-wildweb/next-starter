@@ -1,6 +1,6 @@
 // 好みの service の検査(DB は偽物)
 // - 形 = 送信チャンネル(enabled: false の送信チャンネルは出ない)> 種別の枠 > グループ(無いカテゴリーが先)> カテゴリー。マスの止まり方は送る側の checkStops と同じ(kind の行も)
-// - 宛先の有無: 送信チャンネルの自前の引き方 / 無ければ端末の帳簿。connectHref は門で閉じた住所なら null
+// - 宛先の状態: ready = 送信チャンネルの自前の引き方 / 無ければ端末の帳簿、unreachable = 送信チャンネルの unreachable が挙げる、missing = どちらでもない。connectHref・reachHref は門で閉じた住所なら null
 // - 1 マス・カテゴリーまるごと・送信チャンネルまるごと・全体('*' '*')・種別まるごと(kind)を止める(source 既定 user、呼び手の値)/ 再開する(その行だけ消す)
 // - 広い行(種別・カテゴリー・送信チャンネルまるごと)の下で 1 マスを再開すると書き分ける(D71・指令 37)。全体の行は書き分けず via all で残る
 // - 知らないカテゴリー・有効でない送信チャンネル・片方だけの '*'・止められない種別は 400、受け口の誤りは投げる
@@ -35,7 +35,9 @@ const groups: Record<string, MessageCategoryGroup> = { promo: { key: "promo", la
 
 type StoredRow = MessagePreferenceRow & { source?: string };
 
-function setup(options: { rows?: MessagePreferenceRow[]; email?: boolean; openHrefs?: string[]; categories?: Record<string, MessageCategory> } = {}) {
+function setup(
+  options: { rows?: MessagePreferenceRow[]; email?: boolean; openHrefs?: string[]; categories?: Record<string, MessageCategory>; smsUnreachable?: boolean } = {},
+) {
   const rows: StoredRow[] = [...(options.rows ?? [])];
   const writes: { remove: number; add: number }[] = [];
   const channels: Record<string, MessageChannel> = {
@@ -43,9 +45,12 @@ function setup(options: { rows?: MessagePreferenceRow[]; email?: boolean; openHr
       resolveAddresses: async (ids) => (options.email === false ? [] : ids.map((userId) => ({ userId, address: "a@x.test" }))),
     }),
     inApp: channel("inApp", { resolveAddresses: async (ids) => ids.map((userId) => ({ userId, address: userId })) }),
-    line: channel("line", { enabled: false, connectHref: "/api/auth/connections/line/start?use=notify" }),
+    line: channel("line", { enabled: false, connectHref: "/api/auth/connections/line/start?redirect_after=%2Fmypage%2Faccount%2Fnotifications" }),
     push: channel("push", { connectHref: "/mypage/push?x=1" }),
-    sms: channel("sms", { connectHref: "/mypage/sms" }),
+    sms: channel("sms", {
+      connectHref: "/mypage/sms",
+      unreachable: { findUserIds: async (ids) => (options.smsUnreachable ? [...ids] : []), href: "/mypage/sms/fix" },
+    }),
   };
   const same = (row: MessagePreferenceRow, key: { category: string; channel: string; kind?: string | null }) =>
     row.category === key.category && row.channel === key.channel && (row.kind ?? null) === (key.kind ?? null);
@@ -85,7 +90,7 @@ function cellsOf(dto: Dto) {
   return out;
 }
 
-test("形: 送信チャンネル > 種別の枠 > グループ(無いカテゴリーが先)> カテゴリー、宛先の有無と connectHref", async () => {
+test("形: 送信チャンネル > 種別の枠 > グループ(無いカテゴリーが先)> カテゴリー、宛先の状態と connectHref / reachHref", async () => {
   const { service } = setup({ email: false, openHrefs: ["/mypage/push?x=1"] });
   const dto = await service.getPreferences(USER);
   assert.equal(dto.allOptedOut, false);
@@ -97,12 +102,12 @@ test("形: 送信チャンネル > 種別の枠 > グループ(無いカテゴ�
   ]);
   assert.ok(dto.channels.every((ch) => ch.optedOut === false));
   assert.deepEqual(
-    dto.channels.map(({ key, label, hasAddress, connectHref }) => ({ key, label, hasAddress, connectHref })),
+    dto.channels.map(({ key, label, address, connectHref, reachHref }) => ({ key, label, address, connectHref, reachHref })),
     [
-      { key: "email", label: "EMAIL", hasAddress: false, connectHref: null },
-      { key: "inApp", label: "INAPP", hasAddress: true, connectHref: null },
-      { key: "push", label: "PUSH", hasAddress: true, connectHref: "/mypage/push?x=1" },
-      { key: "sms", label: "SMS", hasAddress: false, connectHref: null },
+      { key: "email", label: "EMAIL", address: "missing", connectHref: null, reachHref: null },
+      { key: "inApp", label: "INAPP", address: "ready", connectHref: null, reachHref: null },
+      { key: "push", label: "PUSH", address: "ready", connectHref: "/mypage/push?x=1", reachHref: null },
+      { key: "sms", label: "SMS", address: "missing", connectHref: null, reachHref: null },
     ],
   );
   const email = dto.channels[0];
@@ -120,6 +125,17 @@ test("形: 送信チャンネル > 種別の枠 > グループ(無いカテゴ�
   });
   // 列 = 開いている送信チャンネル ∩ カテゴリーの送信チャンネル(push には promotion だけ、取引のカテゴリーは出ない)
   assert.deepEqual(dto.channels[2].kinds.map((f) => [f.kind, f.groups.flatMap((g) => g.categories.map((c) => c.key))]), [["promotion", ["promotion"]]]);
+});
+
+test("届かない: 届く宛先が無く送信チャンネルの unreachable が本人を挙げる → unreachable、案内先は門で開いた住所だけ", async () => {
+  const closed = await setup({ smsUnreachable: true }).service.getPreferences(USER);
+  const sms = closed.channels.find((ch) => ch.key === "sms")!;
+  assert.deepEqual([sms.address, sms.reachHref], ["unreachable", null]);
+  const open = await setup({ smsUnreachable: true, openHrefs: ["/mypage/sms/fix"] }).service.getPreferences(USER);
+  assert.equal(open.channels.find((ch) => ch.key === "sms")!.reachHref, "/mypage/sms/fix");
+  // 届く宛先があれば unreachable が挙げても ready(送る側の resolveAddresses が正)
+  const inApp = open.channels.find((ch) => ch.key === "inApp")!;
+  assert.equal(inApp.address, "ready");
 });
 
 test("1 マスを止めて再開する(source user)、全体の行は allOptedOut と via all", async () => {

@@ -7,7 +7,8 @@
 // - マスの止まり方は送る側(stops.ts checkStops = store.findOptOuts)と同じ: 当たる行が 1 つでもあれば止まる(和、許可の行は無い)。
 //   kind null の行(表の '*'。store が読み替える、'*' のままでも同じに読む)は今までどおり、kind のある行はカテゴリーの種別が同じ時だけ当たる。via はどの行で止まっているか
 //   (広い行で止まっているマスは、そのマスを再開しても止まったまま。種別まるごとだけは下の書き分けで再開できる)
-// - 宛先の有無: 送信チャンネルの自前の引き方(resolveAddresses)か、無ければ端末の帳簿の有効な行(送る側の展開と同じ)
+// - 宛先の状態(address): ready = 届く宛先がある(送信チャンネルの自前の引き方 resolveAddresses か、無ければ端末の帳簿の有効な行。送る側の展開と同じ)/
+//   unreachable = 届く宛先は無いが送信チャンネルの unreachable が本人を挙げる(例 LINE の友だちでない・ブロック、案内先 reachHref)/ missing = どちらでもない(案内先 connectHref)
 // - 変える: 行を足す(source = 呼び手の値、既定 "user")/ 消す(その行だけ)。知らないカテゴリー・有効でない送信チャンネル・止められない種別は 400
 // - 広い行(種別まるごと・カテゴリーまるごと・グループまるごと・送信チャンネルまるごと)の下でマスを 1 つ再開する → 1 つの transaction で覆う行を消し、
 //   ほかは止まったままにする行に書き分ける(D71、指令 37 の AMENDMENT 1)。全部の行は書き分けない
@@ -29,6 +30,7 @@ import { MESSAGE_ALL } from "../../../constants/domain";
 import { activeChannel } from "../sendMessage/expand";
 import { groupRowCategory } from "./groupRows";
 import type {
+  MessagePreferenceAddress,
   MessagePreferenceChannelDto,
   MessagePreferenceGroupDto,
   MessagePreferenceGroupStopDto,
@@ -133,12 +135,17 @@ export function createPreferenceService(deps: PreferenceServiceDeps) {
       .map((key) => ({ key, group: groups[key], kind: kindOf.get(key)! }));
   };
 
-  async function hasAddress(channel: MessageChannel, userId: string): Promise<boolean> {
+  async function addressOf(channel: MessageChannel, userId: string): Promise<MessagePreferenceAddress> {
     const found = channel.resolveAddresses
       ? await channel.resolveAddresses([userId])
       : await deps.findLedgerEndpoints(channel.key, [userId]);
-    return found.some((entry) => entry.userId === userId && Boolean(entry.address));
+    if (found.some((entry) => entry.userId === userId && Boolean(entry.address))) return "ready";
+    if (channel.unreachable && (await channel.unreachable.findUserIds([userId])).includes(userId)) return "unreachable";
+    return "missing";
   }
+
+  /** 案内先(サイト内の住所は門で閉じていれば null) */
+  const openHref = (href: string | undefined): string | null => (href && deps.isHrefOpen(href) ? href : null);
 
   /** 種別の枠の中のグループ(グループの無いカテゴリーが先、見出しのグループは order・鍵の順) */
   function groupsOf(categories: readonly MessageCategory[], rows: readonly MessagePreferenceRow[], channel: string): MessagePreferenceGroupDto[] {
@@ -171,14 +178,14 @@ export function createPreferenceService(deps: PreferenceServiceDeps) {
     const categories = listedCategories();
     const channelDtos: MessagePreferenceChannelDto[] = [];
     for (const channel of channels) {
-      const href = channel.connectHref ?? null;
       // 列は開いている送信チャンネル ∩ カテゴリーの送信チャンネル(D86 の D59 の直し)
       const onChannel = categories.filter((category) => category.channels.includes(channel.key));
       channelDtos.push({
         key: channel.key,
         label: channel.label,
-        hasAddress: await hasAddress(channel, userId),
-        connectHref: href && deps.isHrefOpen(href) ? href : null,
+        address: await addressOf(channel, userId),
+        connectHref: openHref(channel.connectHref),
+        reachHref: openHref(channel.unreachable?.href),
         optedOut: rows.some((row) => noKind(row) && row.category === MESSAGE_ALL && row.channel === channel.key),
         kinds: kinds.flatMap((kind) => {
           const ofKind = onChannel.filter((category) => category.kind === kind);

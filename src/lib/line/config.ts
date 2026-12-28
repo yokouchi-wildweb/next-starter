@@ -3,7 +3,7 @@
 // LINE の設定(既定 + 上書き)。上書きは src/config/lib/line.config.ts(@lib-config/line)の 1 ファイル。
 // 置き方: src/lib/README.md「設定の届け方」。合成: @/lib/defineConfig
 // - 値はどれも呼んだ時に読む関数で受ける(読み込み時には読まない): LINE ログインのチャネル(提供元の項目 plugs/connectionProviders/line.ts が使う)の
-//   ID と秘密・提供者の ID、Messaging API のチャネルのアクセストークンと秘密、LIFF ID。読み口は ./channels.ts
+//   ID と秘密・提供者の ID、Messaging API のチャネルのアクセストークンと秘密、LIFF ID、公式アカウントの友だち追加の URL。読み口は ./channels.ts
 // - lib の中では env を読まない(読むのは上書きのファイルだけ)。空・undefined = 未設定
 
 import { defineConfig, type OverrideOf } from "@/lib/defineConfig";
@@ -25,6 +25,11 @@ export type LineConfig = {
   messagingChannelSecret: () => string | undefined;
   /** LIFF アプリの ID を返す(任意)。空・undefined = 未設定 */
   liffId: () => string | undefined;
+  /**
+   * 公式アカウント(Messaging API のチャネル)の友だち追加の URL を返す(例 https://line.me/R/ti/p/@<ベーシック ID>)。秘密ではないのでリテラルで書く。
+   * 空・undefined = 未設定(通知設定の LINE の欄で友だちでない人に案内の文だけを出し、ボタンを出さない)
+   */
+  friendAddUrl: () => string | undefined;
 };
 
 const defaults: LineConfig = {
@@ -34,6 +39,7 @@ const defaults: LineConfig = {
   messagingChannelAccessToken: () => undefined,
   messagingChannelSecret: () => undefined,
   liffId: () => undefined,
+  friendAddUrl: () => undefined,
 };
 
 export const lineConfigDef = defineConfig(defaults, { label: "line" });

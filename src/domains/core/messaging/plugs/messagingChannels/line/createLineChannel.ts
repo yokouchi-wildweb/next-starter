@@ -5,7 +5,9 @@
 // - 宛先: 通知の許可(用途 notify)が生きている LINE の身元の subject(auth の listNotifyRecipients)。友だちでないと分かっている
 //   (提供元の状態 friend === false: ブロック・友だち追加をしていない)宛先は外す。分からない(null)宛先は送る(届かなければ配達の失敗が
 //   連絡の停止に記録される、D55)
-// - connectHref: LINE の通知の用途でつなぐ入口(好みの表が宛先の無い利用者に出す。門で閉じていれば表は出さない)
+// - connectHref: LINE とつなぐ入口(好みの表が宛先の無い = 通知の許可の無い利用者に出す。門で閉じていれば表は出さない)
+// - unreachable: 友だちでないと分かっている(friend === false)利用者と、友だち追加の URL(friendAddUrl、無ければ案内の文だけ)。
+//   好みの表は LINE の欄を「届かない」で出す(D151 (2))。友だちの状態は auth の lineFriendStatus(webhook)で直る
 // - 送信: lib/line の push(テキスト)に X-Line-Retry-Key を付ける(鍵 = lineRetryKey(冪等の鍵)。
 //   冪等の鍵 = 配達の id、宛先が複数なら <id>:<番号> → 宛先ごとに送り直しの間で変わらない鍵。LINE が受付済みなら 409 = 成功)
 // - 失敗の分類: lib/line の LineApiError の retryable → transient(429・5xx・応答なし。鍵があるので応答なしも送り直して二重にならない)/
@@ -24,6 +26,8 @@ export type LineChannelDeps = {
   push: (to: string, text: string, options: { retryKey: string }) => Promise<unknown>;
   /** 宛先の無い利用者を案内する先(LINE の連携の入口) */
   connectHref?: string;
+  /** 公式アカウントの友だち追加の URL(友だちでない・ブロックの利用者を案内する先。無ければ案内の文だけ) */
+  friendAddUrl?: string;
 };
 
 /** lib/line の誤りから失敗の分類を決める */
@@ -40,6 +44,10 @@ export function createLineChannel(deps: LineChannelDeps): MessageChannel {
     addressing: "user",
     enabled: deps.enabled,
     ...(deps.connectHref ? { connectHref: deps.connectHref } : {}),
+    unreachable: {
+      findUserIds: async (userIds) => (await deps.findRecipients(userIds)).filter((recipient) => recipient.friend === false).map((recipient) => recipient.userId),
+      ...(deps.friendAddUrl ? { href: deps.friendAddUrl } : {}),
+    },
     resolveAddresses: async (userIds) =>
       (await deps.findRecipients(userIds)).filter((recipient) => recipient.friend !== false).map(({ userId, address }) => ({ userId, address })),
     // レイアウトの描き方(D124): LINE は要約の短い本文(無ければ本文)の文、行き先があれば次の行に URL

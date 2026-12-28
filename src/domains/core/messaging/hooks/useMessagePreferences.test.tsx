@@ -23,8 +23,8 @@ const table = (optedOut: boolean, allOptedOut = false, kindOptedOut = false) => 
   categories: [{ key: "marketing", optedOut: false }],
   kinds: [{ kind: "marketing", optedOut: kindOptedOut }],
   channels: [
-    { key: "email", label: "メール", hasAddress: true, connectHref: null, optedOut: false, kinds: frame(optedOut, optedOut ? "cell" : null) },
-    { key: "inApp", label: "お知らせ", hasAddress: true, connectHref: null, optedOut: false, kinds: frame(kindOptedOut, kindOptedOut ? "kind" : null) },
+    { key: "email", label: "メール", address: "ready", connectHref: null, reachHref: null, optedOut: false, kinds: frame(optedOut, optedOut ? "cell" : null) },
+    { key: "inApp", label: "お知らせ", address: "ready", connectHref: null, reachHref: null, optedOut: false, kinds: frame(kindOptedOut, kindOptedOut ? "kind" : null) },
   ],
 });
 

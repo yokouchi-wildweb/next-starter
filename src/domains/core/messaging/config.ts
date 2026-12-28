@@ -88,6 +88,29 @@ export type MessagingConfig = {
    * - retainDaysAfterClose: 退会・削除の後に同意の履歴を残す日数(既定 1095 = 3 年)。過ぎたら期限削除の項目(pii)が消す。fork は縮められる
    */
   promotionConsent: { label: string; retainDaysAfterClose: number };
+  /**
+   * 通知設定の画面(部品 MessagePreferences・PreferenceChannelSection、D143 D145 D151 (2))の文言(fork の値)。{channel} = 送信チャンネルの表示名
+   * - stopAllLabel / stopAllDescription: 上の「すべての連絡を止める」の題と説明 / empty: 出せる送信チャンネルが無い時
+   * - fetchFailed / changeFailed / retryLabel: 読めない時の文と再試行・変えられなかった時の知らせ
+   * - addressMissing: 宛先が無く、連携の入口(connectHref)も無い送信チャンネルの注記(スイッチは出す)
+   * - connectRequired / connectLabel: 宛先が無く連携の入口がある送信チャンネル(例 LINE の通知の許可が無い)。スイッチの代わりに文 + ボタン
+   * - unreachable / reachLabel: 宛先はあるが今は届かない送信チャンネル(例 LINE の公式アカウントの友だちでない・ブロック)。スイッチの代わりに文 + 案内先があればボタン
+   */
+  preferences: {
+    texts: {
+      stopAllLabel: string;
+      stopAllDescription: string;
+      empty: string;
+      fetchFailed: string;
+      changeFailed: string;
+      retryLabel: string;
+      addressMissing: string;
+      connectRequired: string;
+      connectLabel: string;
+      unreachable: string;
+      reachLabel: string;
+    };
+  };
 };
 
 const defaults: MessagingConfig = {
@@ -121,6 +144,21 @@ const defaults: MessagingConfig = {
     promotion: { label: "プロモーション" },
   },
   promotionConsent: { label: "キャンペーン情報を受け取る", retainDaysAfterClose: 1095 },
+  preferences: {
+    texts: {
+      stopAllLabel: "すべての通知を受け取らない",
+      stopAllDescription: "サービス内通知・メールをまとめて停止します(お手続きなど重要なお知らせは届きます)",
+      empty: "設定できる通知はありません",
+      fetchFailed: "通知設定を取得できませんでした",
+      changeFailed: "通知設定を変更できませんでした",
+      retryLabel: "再試行",
+      addressMissing: "宛先が登録されていません",
+      connectRequired: "{channel}で受け取るには連携が必要です",
+      connectLabel: "{channel}と連携する",
+      unreachable: "公式アカウントの友だち追加またはブロック解除をすると届きます",
+      reachLabel: "友だち追加・ブロック解除",
+    },
+  },
 };
 
 export const messagingConfigDef = defineConfig(defaults, { label: "messaging" });
