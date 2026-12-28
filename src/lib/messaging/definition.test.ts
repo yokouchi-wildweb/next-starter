@@ -453,6 +453,7 @@ test("上書きの型の鍵と宣言の overrideOf は同じ", () => {
     "adminText",
     "category",
     "channelModes",
+    "description",
     "enabled",
     "extras",
     "label",
