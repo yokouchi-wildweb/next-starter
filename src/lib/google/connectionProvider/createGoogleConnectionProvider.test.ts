@@ -137,8 +137,10 @@ const localProvider = () =>
 const verifyInput = { code: "code-9", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/connections/google/callback", codeVerifier: "verifier-9" };
 
 test("確かめる: code・code_verifier・秘密で交換し、RS256 の ID トークンを JWKS で検証して身元を返す(画像は取らない)", async () => {
+  // 時刻は 1 回だけ読む(2 回読むと秒の境目で 1 ずれる)
+  const authTime = now() - 30;
   tokenEndpoint.status = 200;
-  tokenEndpoint.body = { id_token: await idToken({ auth_time: now() - 30 }), access_token: "at" };
+  tokenEndpoint.body = { id_token: await idToken({ auth_time: authTime }), access_token: "at" };
   const identity = await localProvider().verify(verifyInput);
 
   const form = tokenEndpoint.received;
@@ -154,7 +156,7 @@ test("確かめる: code・code_verifier・秘密で交換し、RS256 の ID ト
   assert.equal(identity.email, "hanako@example.com");
   assert.equal(identity.emailVerified, true);
   assert.equal(identity.displayName, "はなこ");
-  assert.equal(identity.authTime, now() - 30);
+  assert.equal(identity.authTime, authTime);
   assert.deepEqual(identity.received, { name: "はなこ" });
   assert.equal(identity.grantedScopes, null);
   assert.deepEqual(identity.keys, []);

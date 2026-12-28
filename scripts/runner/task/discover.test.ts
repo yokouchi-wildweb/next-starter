@@ -155,9 +155,10 @@ test("リポジトリの本物の木: 置き方の誤りが無く、全部のタ
   }
 });
 
-test("上流の作業の試し走りの宣言: dryRun: true を持つのは --dry-run で書かない 7 つだけ(宣言を足す・外す時はこの表も)", async () => {
+test("上流の作業の試し走りの宣言: dryRun: true を持つ作業(kind task)は --dry-run で書かない 7 つだけ(宣言を足す・外す時はこの表も)", async () => {
   const repo = path.join(import.meta.dirname, "../../..");
-  const upstream = listOneShotTasks(repo).filter((t) => !t.local && t.file.startsWith("src/domains/core/"));
+  // 移行(kind migration)は表に入れない: 流し終えたら消す(core/scripts.md migrations)ので、表が移行のたびに変わる(注文 117 と同じ向き、124)
+  const upstream = listOneShotTasks(repo).filter((t) => !t.local && t.kind === "task" && t.file.startsWith("src/domains/core/"));
   const declared: string[] = [];
   for (const f of upstream) if ((await loadOneShotTask(repo, f)).dryRun === true) declared.push(f.name);
   assert.deepEqual(declared.sort(), [

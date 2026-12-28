@@ -18,7 +18,7 @@ const EXAMPLE_SHAPES = {
   privacy: {
     title: "プライバシーポリシー",
     numbering: "none",
-    ids: [null, "policy-overview", "collected-data", "usage-purpose", "sharing", "cookies", "retention", "user-rights", "contact", "policy-update"],
+    ids: [null, "policy-overview", "collected-data", "usage-purpose", "sharing", "external-login", "cookies", "retention", "user-rights", "contact", "policy-update"],
     names: ["EMAIL", "SERVICE_NAME"],
   },
   tradelaw: {
