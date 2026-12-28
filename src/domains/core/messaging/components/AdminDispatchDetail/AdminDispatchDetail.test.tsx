@@ -112,7 +112,7 @@ test("ロール宛ての送信はロールの表示名(無いロールは id)", 
 test("既読した利用者のタブはサービス内通知を含む送信だけ", () => {
   assert.deepEqual(
     detail.dispatchDetailTabs({ channels: ["email", "inApp"] }).map((tab) => tab.value),
-    ["summary", "deliveries", "preview", "readers"],
+    ["summary", "deliveries", "readers"],
   );
-  assert.deepEqual(detail.dispatchDetailTabs({ channels: ["email"] }).map((tab) => tab.value), ["summary", "deliveries", "preview"]);
+  assert.deepEqual(detail.dispatchDetailTabs({ channels: ["email"] }).map((tab) => tab.value), ["summary", "deliveries"]);
 });

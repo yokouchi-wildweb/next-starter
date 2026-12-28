@@ -104,10 +104,9 @@ const mount = async (props: Partial<Props> = {}) => {
 const button = (container: HTMLElement, text: string) =>
   [...container.querySelectorAll("button")].find((b) => (b.textContent ?? "").includes(text)) as HTMLButtonElement | undefined;
 
-test("できない操作は出さず理由も出さない。状態の 1 行は出す(J92)", async () => {
+test("できない操作は出さず理由も出さない(J92)。状態の 1 行は描かない(呼び手の下の帯の左、D248)", async () => {
   const view = await mount({
     operations: flags({ canDelete: { allowed: false, reason: "deleted" } }),
-    stateLine: "この送信は削除済みです",
     canContinue: false,
     onContinue: async () => void 0,
   });
@@ -115,12 +114,11 @@ test("できない操作は出さず理由も出さない。状態の 1 行は�
   assert.equal(button(view.container, "削除"), undefined);
   assert.equal(button(view.container, "送信を再開"), undefined);
   assert.doesNotMatch(text(), /削除した送信です|送信中の送信ではありません/);
-  assert.equal(view.container.querySelector("[data-slot=dispatch-state-line]")?.textContent, "この送信は削除済みです");
+  assert.equal(view.container.querySelector("[data-slot=dispatch-state-line]"), null);
   assert.equal(button(view.container, "失敗分を再送")!.disabled, false);
   // できる操作が 1 つも無ければボタンの行ごと出さない
   await view.render({ operations: flags({ canDelete: { allowed: false, reason: "deleted" }, canResend: { allowed: false, reason: "deleted", mode: null, failed: 0, unknown: 0 } }) });
   assert.equal(view.container.querySelectorAll("button").length, 0);
-  assert.match(text(), /この送信は削除済みです/);
   // 状態が送信中の送信は「送信を再開」を同じ行に出す
   await view.render({ operations: flags({ canContinue: { allowed: true, reason: null } }), canContinue: true });
   assert.ok(button(view.container, "送信を再開"));

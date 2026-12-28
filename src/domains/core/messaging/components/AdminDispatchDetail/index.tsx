@@ -7,9 +7,10 @@
 //   メールは送った HTML、お知らせは受け取り箱と同じ見せ方。中身の無い前の形の送信は残した本文)
 // - DispatchDeliveriesBlock = 送信状況(配達の一覧、状態・送信チャンネルで絞る、無限スクロール = カーソル)
 // - DispatchReadersBlock = 既読した利用者(サービス内通知を含む送信だけのタブ。開いた時だけ取る: hook useDispatchReaders + 部品 DispatchReaders、D210)
-// - DispatchActions = 送信の操作(状態の 1 行と今できる操作だけ: 削除・失敗分を再送・送信を再開。部品 DispatchOperations)と予約を編集(ScheduledEditModal)と
+// - DispatchActions = 下の帯の横 1 列(D248): 左 = 状態の 1 行、右 = 今できる操作だけ(削除・失敗分を再送・送信を再開。部品 DispatchOperations)と予約を編集(ScheduledEditModal)と
 //   「同じ内容で送る」(送るモーダル。自由連絡の送信 = 詳細の sameAs が null でない時だけ、写すのは sameAs。門 messagingBroadcast が閉なら出さない、D193)
-// AdminDispatchDetail(dispatchId)= 塊をタブ(基本情報 / 送信状況 / プレビュー / 既読した利用者)と操作で並べた入れ物(fork が自分の画面に置ける)。
+// - DispatchDetailPanes = 左右 2 つのペイン(左 = プレビュー固定、右 = タブ 基本情報 / 送信状況 / 既読した利用者、D248)
+// AdminDispatchDetail(dispatchId)= DispatchDetailPanes と操作を並べた入れ物(fork が自分の画面に置ける)。
 // 流れ(配達の絞り・includeUnknown・操作と知らせ)は hook useAdminDispatchDetail。下流が複製したら部品の import は入口へ向ける(CLAUDE.md core_ui)
 
 "use client";
@@ -33,7 +34,11 @@ import {
   DELIVERY_STATUS_DISPLAY,
 } from "@/domains/core/messaging/components/common/DeliveryStatusBadge";
 import { DeliveryRow } from "@/domains/core/messaging/components/common/DeliveryRow";
-import { dispatchHeading, dispatchKindLabel, formatAdminDateTime } from "@/domains/core/messaging/components/common/DispatchRow";
+import {
+  dispatchHeading,
+  dispatchKindLabel,
+  formatAdminDateTime,
+} from "@/domains/core/messaging/components/common/DispatchRow";
 import { DispatchMeta } from "@/domains/core/messaging/components/common/DispatchMeta";
 import { DispatchReaders } from "@/domains/core/messaging/components/common/DispatchReaders";
 import { DispatchTargetSummary } from "@/domains/core/messaging/components/common/DispatchTargetSummary";
@@ -67,11 +72,10 @@ const DELIVERY_STATUS_OPTIONS = Object.entries(DELIVERY_STATUS_DISPLAY).map(([va
 /** 送信 1 件の状態(hook useAdminDispatchDetail の戻り値)。塊はこれを受けて描く */
 export type AdminDispatchDetailState = ReturnType<typeof useAdminDispatchDetail>;
 
-/** 詳細のタブ(readers = 既読した利用者は、サービス内通知を含む送信だけ: dispatchDetailTabs) */
+/** 詳細の右のペインのタブ(プレビューはタブにせず左のペインに常に出す D248。readers = 既読した利用者は、サービス内通知を含む送信だけ: dispatchDetailTabs) */
 export const DISPATCH_DETAIL_TABS = [
   { value: "summary", label: "基本情報" },
   { value: "deliveries", label: "送信状況" },
-  { value: "preview", label: "プレビュー" },
   { value: "readers", label: "既読した利用者" },
 ] as const;
 
@@ -86,8 +90,6 @@ export const dispatchRoleLabelOf = (role: string): string => formatUserRoleLabel
 export function AdminDispatchDetail({ dispatchId }: AdminDispatchDetailProps) {
   const detail = useAdminDispatchDetail(dispatchId, { observerOptions: OBSERVER_OPTIONS });
   const categories = useAdminDispatchCategories();
-  // 選んだタブ(画面の中だけの状態)
-  const [tab, setTab] = useState<string>("summary");
   const { dispatch, error, isLoading } = detail;
 
   if (isLoading && !dispatch) return <DispatchDetailLoading />;
@@ -95,29 +97,57 @@ export function AdminDispatchDetail({ dispatchId }: AdminDispatchDetailProps) {
 
   return (
     <Stack gap="md">
-      <StateTabs tabs={dispatchDetailTabs(dispatch)} value={tab} onValueChange={setTab} ariaLabel="送信の詳細" size="sm">
-        <StateTabsContent value={tab} className="pt-3">
-          {tab === "summary" ? (
-            <DispatchSummaryBlock dispatch={dispatch} categoryLabel={categories.labelOf(dispatch.category)} />
-          ) : tab === "deliveries" ? (
-            <DispatchDeliveriesBlock detail={detail} />
-          ) : tab === "readers" ? (
-            <DispatchReadersBlock dispatchId={dispatch.id} />
-          ) : (
-            <DispatchBodyBlock dispatch={dispatch} preview={detail.preview} />
-          )}
-        </StateTabsContent>
-      </StateTabs>
+      <DispatchDetailPanes detail={detail} categoryLabel={categories.labelOf(dispatch.category)} />
       <DispatchActions detail={detail} />
     </Stack>
   );
 }
 
+/**
+ * 左右 2 つのペイン(D248、システム通知の書き換えのモーダルと同じ形): 左 = プレビュー(常に出す、md 以上は上に留まる)、
+ * 右 = タブ(基本情報 / 送信状況 / 既読した利用者)。狭い画面は上下(右のタブが上)。選んだタブは画面の中だけの状態
+ */
+export function DispatchDetailPanes({
+  detail,
+  categoryLabel,
+}: {
+  detail: AdminDispatchDetailState;
+  categoryLabel: string | null;
+}) {
+  const [tab, setTab] = useState<string>("summary");
+  const { dispatch } = detail;
+  if (!dispatch) return null;
+  return (
+    <Flex direction="column" gap="xl" className="md:flex-row-reverse md:items-start" data-slot="dispatch-detail-panes">
+      <Stack gap="sm" className="min-w-0 md:w-1/2" data-slot="dispatch-detail-tabs">
+        <StateTabs
+          tabs={dispatchDetailTabs(dispatch)}
+          value={tab}
+          onValueChange={setTab}
+          ariaLabel="送信の詳細のタブ"
+          size="sm"
+        >
+          <StateTabsContent value={tab} className="pt-3">
+            {tab === "deliveries" ? (
+              <DispatchDeliveriesBlock detail={detail} />
+            ) : tab === "readers" ? (
+              <DispatchReadersBlock dispatchId={dispatch.id} />
+            ) : (
+              <DispatchSummaryBlock dispatch={dispatch} categoryLabel={categoryLabel} />
+            )}
+          </StateTabsContent>
+        </StateTabs>
+      </Stack>
+      <Stack gap="sm" className="min-w-0 md:sticky md:top-0 md:w-1/2" data-slot="dispatch-detail-preview">
+        <DispatchBodyBlock dispatch={dispatch} preview={detail.preview} />
+      </Stack>
+    </Flex>
+  );
+}
+
 /** 読み込み中 */
 export function DispatchDetailLoading() {
-  return (
-    <InlineLoader />
-  );
+  return <InlineLoader />;
 }
 
 /** 取れない・無い */
@@ -130,27 +160,39 @@ export function DispatchDetailMissing({ error }: { error: unknown }) {
 }
 
 /** 送信の操作(削除・失敗分を再送・送信を再開)と「予約を編集」(canEdit の時だけ、保存の後 onEdited に返った送信)と「同じ内容で送る」(自由連絡の送信だけ: 定義連絡・中身の無い前の形の送信は sameAs が null) */
-export function DispatchActions({ detail, onEdited }: { detail: AdminDispatchDetailState; onEdited?: (dispatch: AdminDispatchDetailDto) => void }) {
+export function DispatchActions({
+  detail,
+  onEdited,
+}: {
+  detail: AdminDispatchDetailState;
+  onEdited?: (dispatch: AdminDispatchDetailDto) => void;
+}) {
   const canSend = useGate().enabled("messagingBroadcast");
   const { dispatch, includeUnknown, setIncludeUnknown, remove, resend, continueDispatch } = detail;
   if (!dispatch) return null;
+  const stateLine = dispatchStateLine(dispatch);
   return (
-    <Flex align="start" justify="between" gap="md" wrap="wrap" data-slot="dispatch-actions">
-      <DispatchOperations
-        operations={dispatch.operations}
-        includeUnknown={includeUnknown}
-        onIncludeUnknownChange={setIncludeUnknown}
-        onDelete={remove}
-        deleteSummary={detail.deleteSummary}
-        deleteSummaryLoading={detail.deleteSummaryLoading}
-        deleteSummaryError={detail.deleteSummaryError}
-        onDeleteConfirmOpenChange={detail.setDeleteConfirmOpen}
-        onResend={resend}
-        stateLine={dispatchStateLine(dispatch)}
-        canContinue={dispatch.operations.canContinue.allowed}
-        onContinue={continueDispatch}
-      />
-      <Flex gap="xs" wrap="wrap" justify="end">
+    // 横 1 列(D248): 左 = 状態の文、右 = 操作・予約を編集・同じ内容で送る(どれも size sm、縦の中央)。狭い時は右の組が次の行へ
+    <Flex align="center" justify="between" gap="md" wrap="wrap" data-slot="dispatch-actions">
+      {stateLine ? (
+        <Para size="sm" className="my-0 min-w-0" data-slot="dispatch-state-line">
+          {stateLine}
+        </Para>
+      ) : null}
+      <Flex align="center" justify="end" gap="xs" wrap="wrap" className="ml-auto">
+        <DispatchOperations
+          operations={dispatch.operations}
+          includeUnknown={includeUnknown}
+          onIncludeUnknownChange={setIncludeUnknown}
+          onDelete={remove}
+          deleteSummary={detail.deleteSummary}
+          deleteSummaryLoading={detail.deleteSummaryLoading}
+          deleteSummaryError={detail.deleteSummaryError}
+          onDeleteConfirmOpenChange={detail.setDeleteConfirmOpen}
+          onResend={resend}
+          canContinue={dispatch.operations.canContinue.allowed}
+          onContinue={continueDispatch}
+        />
         {/* 予約を編集(予約のままの送信だけ、operations.canEdit が閉なら描かない。自由連絡・定義連絡とも、D210) */}
         <ScheduledEditModal dispatch={dispatch} roleLabelOf={dispatchRoleLabelOf} onSaved={onEdited} />
         {canSend && dispatch.sameAs !== null ? <MessageSendModal mode={{ type: "sameAs", dispatch }} /> : null}
@@ -258,14 +300,24 @@ function DispatchContentPreview({ preview }: { preview: NonNullable<DispatchPrev
 }
 
 /** 基本情報 */
-export function DispatchSummaryBlock({ dispatch, categoryLabel }: { dispatch: AdminDispatchDetailDto; categoryLabel: string | null }) {
+export function DispatchSummaryBlock({
+  dispatch,
+  categoryLabel,
+}: {
+  dispatch: AdminDispatchDetailDto;
+  categoryLabel: string | null;
+}) {
   const headings = Object.entries(dispatch.headings ?? {});
   const counts = Object.entries(dispatch.channelCounts ?? {});
   return (
     <Stack gap="md" className="rounded-md border border-border bg-card p-4" data-slot="dispatch-summary">
       <Flex align="center" gap="xs" wrap="wrap">
         <DispatchStatusBadge status={dispatch.status} deletedAt={dispatch.deletedAt} size="md" />
-        {dispatch.isTest ? <Span size="sm" tone="muted">テスト</Span> : null}
+        {dispatch.isTest ? (
+          <Span size="sm" tone="muted">
+            テスト
+          </Span>
+        ) : null}
         <Span size="lg" weight="semiBold">
           {dispatchHeading(dispatch)}
         </Span>
@@ -312,7 +364,13 @@ function storedBodyText(value: unknown): string {
 }
 
 /** プレビュー(送信の中身を残した送信はレイアウトの描き方、前の形の送信は残した本文) */
-export function DispatchBodyBlock({ dispatch, preview }: { dispatch: AdminDispatchDetailDto; preview: DispatchPreviewState }) {
+export function DispatchBodyBlock({
+  dispatch,
+  preview,
+}: {
+  dispatch: AdminDispatchDetailDto;
+  preview: DispatchPreviewState;
+}) {
   const body = dispatch.body ? Object.entries(dispatch.body) : [];
   return (
     <Stack gap="sm" data-slot="dispatch-body">

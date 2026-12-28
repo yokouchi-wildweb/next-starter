@@ -8,7 +8,7 @@
 //   (テンプレート v<n>・消したテンプレートは「削除されたテンプレート(v<n>)」、テンプレートでない送信はテンプレートと出さない)、定義の鍵・送り元の鍵・送信チャンネルの鍵は出ない
 // - 詳細のタブ: サービス内通知を含む送信は「既読した利用者」のタブも出る(D210)
 // - 詳細(送信状況のタブ): 配達は利用者の名前、利用者の id・お知らせの宛先は出さず、表に無い符号は決まった文
-// - 詳細(プレビューのタブ): 前の形の送信の本文を送信チャンネルごとに(生の JSON は出さない)
+// - 詳細(左のペインのプレビュー): 前の形の送信の本文を送信チャンネルごとに(生の JSON は出さない)
 // - グループ宛ての送信: 一覧の行と詳細にグループの名前(名前が無ければ「グループ」)、id は出さない
 // - 詳細の「同じ内容で送る」: 自由連絡の送信(sameAs が null でない)で門 messagingBroadcast が開の時だけ、送るモーダルを sameAs で開く(D193)
 // 実行: pnpm test src/domains/core/messaging/components/AdminDispatchList/AdminDispatchList.test.tsx
@@ -145,47 +145,43 @@ mock.module("@/components/Navigation/Link", {
       createElement("a", { href: props.href, "data-slot": props["data-slot"] }, props.children),
   },
 });
-// Modal / TabbedModal は Radix(portal・focus)を jsdom で動かさない偽物: 題・タブの見出し(押すと onValueChange)・選んだタブの中身・下の帯・閉じるボタン
+// Modal・StateTabs は Radix(portal・focus・tabs)を jsdom で動かさない偽物: 題・中身・下の帯・閉じるボタン / タブの見出し(押すと onValueChange)と中身
 mock.module("@/components/Overlays/Modal", {
-  defaultExport: (props: { open: boolean; title?: ReactNode; children?: ReactNode; onOpenChange: (open: boolean) => void }) =>
+  defaultExport: (props: { open: boolean; title?: ReactNode; children?: ReactNode; footer?: ReactNode; onOpenChange: (open: boolean) => void }) =>
     props.open
       ? createElement(
           "section",
           { "data-testid": "modal" },
           createElement("h2", null, props.title),
           props.children,
-          createElement("button", { type: "button", "data-testid": "modal-close", onClick: () => props.onOpenChange(false) }, "閉じる"),
-        )
-      : null,
-});
-type FakeTab = { value: string; label: ReactNode; content: ReactNode };
-mock.module("@/components/Overlays/TabbedModal", {
-  defaultExport: (props: {
-    open: boolean;
-    title?: ReactNode;
-    tabs: FakeTab[];
-    value?: string;
-    onValueChange?: (value: string) => void;
-    footer?: ReactNode;
-    onOpenChange: (open: boolean) => void;
-  }) =>
-    props.open
-      ? createElement(
-          "section",
-          { "data-testid": "modal" },
-          createElement("h2", null, props.title),
-          createElement(
-            "nav",
-            null,
-            props.tabs.map((tab) =>
-              createElement("button", { key: tab.value, type: "button", "data-tab": tab.value, onClick: () => props.onValueChange?.(tab.value) }, tab.label),
-            ),
-          ),
-          createElement("div", { "data-testid": "tab-content" }, props.tabs.find((tab) => tab.value === props.value)?.content ?? null),
           props.footer,
           createElement("button", { type: "button", "data-testid": "modal-close", onClick: () => props.onOpenChange(false) }, "閉じる"),
         )
       : null,
+});
+mock.module("@/components/Navigation/StateTabs", {
+  namedExports: {
+    StateTabs: (props: {
+      tabs: readonly { value: string; label: ReactNode }[];
+      value?: string;
+      onValueChange?: (value: string) => void;
+      ariaLabel?: string;
+      children?: ReactNode;
+    }) =>
+      createElement(
+        "div",
+        null,
+        createElement(
+          "nav",
+          { "aria-label": props.ariaLabel },
+          props.tabs.map((tab) =>
+            createElement("button", { key: tab.value, type: "button", "data-tab": tab.value, onClick: () => props.onValueChange?.(tab.value) }, tab.label),
+          ),
+        ),
+        props.children,
+      ),
+    StateTabsContent: (props: { children?: ReactNode }) => props.children ?? null,
+  },
 });
 let broadcastOpen = false;
 let analyticsOpen = false;
@@ -449,10 +445,11 @@ const render = async (element: ReturnType<typeof createElement>) => {
 };
 /** 送信の詳細のモーダルを開く(既定のタブ = 基本情報) */
 const renderDetail = (dispatchId = "d1") => render(createElement(AdminDispatchDetailModal, { dispatchId, onClose: noop }));
-/** モーダルのタブを押して、その中身の文 */
+/** 右のペインのタブを押してその中身の文 / プレビュー = 左のペイン(タブにせず常に出す、D248) */
 const openTab = async (view: Awaited<ReturnType<typeof render>>, tab: "summary" | "deliveries" | "preview") => {
+  if (tab === "preview") return view.container.querySelector('[data-slot="dispatch-detail-preview"]')?.textContent ?? "";
   await view.click(view.container.querySelector(`[data-tab="${tab}"]`));
-  return view.container.querySelector('[data-testid="tab-content"]')?.textContent ?? "";
+  return view.container.querySelector('[data-slot="dispatch-detail-tabs"]')?.textContent ?? "";
 };
 const KEY_LIKE = /messaging\.admin|campaign|operatorDirect|\binApp\b|\bemail\b|\bpromotion\b/;
 
@@ -538,7 +535,12 @@ test("一覧: 行は ?dispatch の住所。?dispatch があれば一覧の上に
   const modal = direct.container.querySelector('[data-testid="modal"]');
   assert.ok(modal, "一覧の上にモーダルが開く");
   assert.equal(modal.querySelector("h2")?.textContent, "送信の詳細: 春のセール");
-  assert.deepEqual([...modal.querySelectorAll("nav button")].map((el) => el.textContent), ["基本情報", "送信状況", "プレビュー", "既読した利用者"]);
+  // 右のペインのタブ(プレビューは左のペインに常に出す、D248)
+  assert.deepEqual(
+    [...modal.querySelectorAll('nav[aria-label="送信の詳細のタブ"] button')].map((el) => el.textContent),
+    ["基本情報", "送信状況", "既読した利用者"],
+  );
+  assert.ok(modal.querySelector('[data-slot="dispatch-detail-preview"]'), "プレビューは左のペイン");
   await direct.click(direct.container.querySelector('[data-testid="modal-close"]'));
   assert.deepEqual(routerCalls, ["replace:/admin/messaging?foo=1"]);
   await direct.unmount();
