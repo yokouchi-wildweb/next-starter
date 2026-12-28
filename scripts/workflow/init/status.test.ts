@@ -7,7 +7,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 import { InitError } from "./lib";
-import { collectFacts, displayWidth, parseStatusOptions, renderRoad, renderStatus, renderTable, type Fact, type Probes } from "./lib.status";
+import { collectAnswers, collectFacts, collectView, displayWidth, parseStatusOptions, renderRoad, renderStatus, renderTable, type Fact, type Probes } from "./lib.status";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "init-status-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -70,7 +70,10 @@ test("引数: 既定は check、誤りは InitError、--json は事実と段", (
   assert.deepEqual(parseStatusOptions(["--stage=ask", "--asked=2/7"]).asked, { k: 2, n: 7 });
   assert.throws(() => parseStatusOptions(["--stage=later"]), InitError);
   assert.throws(() => parseStatusOptions(["--repo=no-slash"]), InitError);
-  const json = JSON.parse(renderStatus({ stage: "plan", asked: null, json: true }, [{ item: "部品", state: "あり", next: "-" }]));
+  assert.equal(parseStatusOptions([]).table, "facts");
+  assert.equal(parseStatusOptions(["--table=answers"]).table, "answers");
+  assert.throws(() => parseStatusOptions(["--table=all"]), InitError);
+  const json = JSON.parse(renderStatus({ stage: "plan", asked: null, json: true }, { facts: [{ item: "部品", state: "あり", next: "-" }] }));
   assert.deepEqual(json.road.map((r: { mark: string }) => r.mark), ["done", "done", "now", "todo", "todo"]);
   assert.equal(json.facts[0].item, "部品");
 });
@@ -107,4 +110,57 @@ test("事実: 答えがあれば init の計画の数、誤りなら件数(何�
   write(fork, ".agent/bad.json", JSON.stringify({ repo_id: "Bad Name", tier: "root" }));
   const bad = byItem(collectFacts(fork, { repo: null, answersPath: ".agent/bad.json" }, probes()), "答え")!;
   assert.match(bad.state, /^誤り [2-9]\d* 件$/);
+});
+
+test("--table=none: 道のりの 1 行だけ(質問ごと)、何も集めない", () => {
+  const options = parseStatusOptions(["--stage=ask", "--asked=4/9", "--table=none"]);
+  const view = collectView(tmp, options, probes({ gh: () => assert.fail("gh を読んだ"), tmux: () => assert.fail("tmux を読んだ") }));
+  assert.deepEqual(view, {});
+  assert.equal(renderStatus(options, view), "道のり: ■ 確かめる ─ ▶ 聞く(4/9) ─ □ 計画 ─ □ 実行 ─ □ 報告");
+});
+
+test("答えの表: 行の順と出どころ(答え・導いた・既定・例のまま)、罫線で揃う", () => {
+  const fork = clonedFork("table");
+  const answers = {
+    repo_id: "acme-shop",
+    tier: "leaf",
+    origin: "git@github.com:acme/acme-shop.git",
+    overview: "A shop",
+    features: { blog: false },
+    business: { serviceName: "アクメ商店", description: "小さな店", domain: "acme.jp" },
+  };
+  write(fork, "src/featureGate/rules/blog.ts", "export {};\n");
+  write(fork, ".agent/a.json", JSON.stringify(answers));
+  const view = collectAnswers(fork, ".agent/a.json", () => {});
+  assert.deepEqual(view.reasons, []);
+  assert.deepEqual(view.rows.map((r) => r.item), [
+    "repo_id", "tier", "origin", "overview", "package_name", "serviceName", "serviceNameShort", "description", "domain", "url",
+    "mail.defaultFrom", "mail.defaultFromName", "launchedAt", "会社", "vercel_plan", "agent", "features",
+  ]);
+  assert.deepEqual(view.rows.map((r) => r.no), view.rows.map((_, i) => i + 1));
+  const row = (item: string) => view.rows.find((r) => r.item === item)!;
+  assert.deepEqual([row("repo_id").source, row("serviceName").source, row("description").source], ["答え", "答え", "答え"]);
+  assert.deepEqual(row("package_name"), { no: 5, item: "package_name", value: "acme-shop", source: "導いた" });
+  assert.deepEqual([row("serviceNameShort").value, row("serviceNameShort").source], ["アクメ商店", "導いた"]);
+  assert.deepEqual([row("url").value, row("mail.defaultFrom").value, row("url").source], ["https://acme.jp", "noreply@acme.jp", "導いた"]);
+  assert.deepEqual([row("launchedAt").source, row("会社").source], ["例のまま", "例のまま"]);
+  assert.deepEqual([row("vercel_plan").value, row("vercel_plan").source, row("agent").source], ["hobby", "既定", "既定"]);
+  assert.deepEqual([row("features").value, row("features").source], ["blog off", "答え"]);
+  const lines = renderStatus({ stage: "ask", asked: { k: 9, n: 9 }, json: false }, { answers: view }).split("\n");
+  assert.equal(lines[0], "道のり: ■ 確かめる ─ ▶ 聞く(9/9) ─ □ 計画 ─ □ 実行 ─ □ 報告");
+  assert.match(lines[2], /番号 │ 項目/);
+  assert.equal(new Set(lines.slice(1).map(displayWidth)).size, 1);
+  assert.equal(git(fork, "status", "--porcelain", "--untracked-files=no"), "");
+});
+
+test("答えの表: ファイルが無い・誤りなら表の代わりに理由を 1 行ずつ", () => {
+  const fork = clonedFork("table-bad");
+  assert.deepEqual(collectAnswers(fork, ".agent/none.json", () => {}).reasons, ["答えのファイル .agent/none.json が無い"]);
+  write(fork, ".agent/bad.json", JSON.stringify({ repo_id: "Bad Name", tier: "root", origin: "x", overview: "y" }));
+  const bad = collectAnswers(fork, ".agent/bad.json", () => {});
+  assert.deepEqual(bad.rows, []);
+  assert.ok(bad.reasons.length >= 2);
+  const text = renderStatus({ stage: "ask", asked: null, json: false }, { answers: bad }).split("\n");
+  assert.equal(text[1], "答えの表を出せない:");
+  assert.ok(text.slice(2).every((line) => line.startsWith("- ")));
 });

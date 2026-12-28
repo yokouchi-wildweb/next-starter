@@ -2,15 +2,17 @@
 //
 // pnpm workflow init status の部品: /settle の道のり(■ 済 ▶ 今ここ □ これから)と状態の表を描く。読むだけ(何も書かない)。
 // 集める所(git・gh・tmux・答え)と描く所を分ける。gh と tmux と子の処理は Probes で差し替えられる(テスト)。
-// 図はこの命令が描き、スキル /settle は今いる段(と聞いた数)を渡すだけ。
+// 図はこの命令が描き、スキル /settle は今いる段(と聞いた数)を渡すだけ。表は --table で選ぶ: facts = 状態の表 / answers = 答えの表 / none = 道のりだけ。
 // 規則と使い方: scripts/workflow/init/README.md
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import { EXAMPLE_BUSINESS } from "@/lib/business";
+
 import { inspect } from "../tmux-launch/lib.mjs";
-import { InitError, planRows, prepare, type Runner } from "./lib";
+import { InitError, loadAnswers, planRows, prepare, type LoadedAnswers, type Runner } from "./lib";
 
 /** /settle の段(この順) */
 export const STAGES = [
@@ -25,18 +27,23 @@ export type StageId = (typeof STAGES)[number]["id"];
 /** 答えのファイルの既定の置き場(スキル /settle が書く) */
 export const DEFAULT_ANSWERS = ".agent/settle.answers.json";
 
-export type StatusOptions = { stage: StageId; asked: { k: number; n: number } | null; repo: string | null; answersPath: string; json: boolean };
+/** 道のりの下に出す表: facts = 状態の表(既定)/ answers = 答えの表 / none = 道のりだけ(質問ごと) */
+export const TABLES = ["facts", "answers", "none"] as const;
+export type TableId = (typeof TABLES)[number];
+
+export type StatusOptions = { stage: StageId; asked: { k: number; n: number } | null; table: TableId; repo: string | null; answersPath: string; json: boolean };
 
 export function parseStatusOptions(args: string[]): StatusOptions {
-  const usage = "pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>] [--repo=<owner>/<name>] [--answers=<道>] [--json]";
-  const options: StatusOptions = { stage: "check", asked: null, repo: null, answersPath: DEFAULT_ANSWERS, json: false };
+  const usage = "pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>] [--table=facts|answers|none] [--repo=<owner>/<name>] [--answers=<道>] [--json]";
+  const options: StatusOptions = { stage: "check", asked: null, table: "facts", repo: null, answersPath: DEFAULT_ANSWERS, json: false };
   for (const arg of args) {
     const [key, value] = arg.includes("=") ? [arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)] : [arg, ""];
     if (key === "--stage" && STAGES.some((s) => s.id === value)) options.stage = value as StageId;
     else if (key === "--asked" && /^\d+\/\d+$/.test(value)) {
       const [k, n] = value.split("/").map(Number);
       options.asked = { k, n };
-    } else if (key === "--repo" && /^[\w.-]+\/[\w.-]+$/.test(value)) options.repo = value;
+    } else if (key === "--table" && TABLES.includes(value as TableId)) options.table = value as TableId;
+    else if (key === "--repo" && /^[\w.-]+\/[\w.-]+$/.test(value)) options.repo = value;
     else if (key === "--answers" && value) options.answersPath = value;
     else if (arg === "--json") options.json = true;
     else throw new InitError(`不明な引数: ${arg}(${usage})`);
@@ -146,6 +153,55 @@ function answersFact(root: string, answersPath: string, runner: Runner): Fact {
   }
 }
 
+/** 答えの表の 1 行: 番号・項目・値・出どころ */
+export type AnswerSource = "答え" | "導いた" | "既定" | "例のまま";
+export type AnswerRow = { no: number; item: string; value: string; source: AnswerSource };
+/** 答えの表(出せない時は reasons に理由を 1 行ずつ) */
+export type AnswersView = { rows: AnswerRow[]; reasons: string[] };
+
+/** 事業の素性の行に出す鍵(この順)。会社は 1 行に要約する */
+const BUSINESS_ROWS = ["serviceName", "serviceNameShort", "description", "domain", "url", "mail.defaultFrom", "mail.defaultFromName", "launchedAt"] as const;
+const COMPANY_KEYS = ["name", "representative", "postalCode", "address", "phone", "email"] as const;
+
+const valueAt = (obj: unknown, key: string): unknown =>
+  key.split(".").reduce<unknown>((at, part) => (at && typeof at === "object" ? (at as Record<string, unknown>)[part] : undefined), obj);
+
+/** 答えの表の行を集める。導く値と誤りは init plan と同じ loadAnswers で決める(何も書かない) */
+export function collectAnswers(root: string, answersPath: string, runner: Runner = realProbes.runner): AnswersView {
+  const file = path.resolve(root, answersPath);
+  if (!existsSync(file)) return { rows: [], reasons: [`答えのファイル ${answersPath} が無い`] };
+  let loaded: LoadedAnswers;
+  try {
+    loaded = loadAnswers(root, readFileSync(file, "utf8"), runner);
+  } catch (error) {
+    if (!(error instanceof InitError)) throw error;
+    const lines = error.message.split("\n").filter((line) => line.startsWith("- ")).map((line) => line.slice(2));
+    return { rows: [], reasons: lines.length ? lines : [error.message] };
+  }
+  const { answers, derived } = loaded;
+  const business = loaded.business ?? EXAMPLE_BUSINESS;
+  const patch = answers.business ?? {};
+  const rows: Omit<AnswerRow, "no">[] = [
+    { item: "repo_id", value: answers.repo_id, source: "答え" },
+    { item: "tier", value: answers.tier, source: "答え" },
+    { item: "origin", value: answers.origin, source: "答え" },
+    { item: "overview", value: answers.overview, source: "答え" },
+    answers.package_name ? { item: "package_name", value: answers.package_name, source: "答え" } : { item: "package_name", value: answers.repo_id, source: "導いた" },
+  ];
+  for (const key of BUSINESS_ROWS) {
+    const source: AnswerSource = valueAt(patch, key) !== undefined ? "答え" : derived.includes(key) ? "導いた" : "例のまま";
+    rows.push({ item: key, value: String(valueAt(business, key) ?? "-"), source });
+  }
+  const company = COMPANY_KEYS.map((key) => String(valueAt(business, `company.${key}`) ?? "-")).join("・");
+  rows.push({ item: "会社", value: company, source: valueAt(patch, "company") !== undefined ? "答え" : "例のまま" });
+  rows.push(answers.vercel_plan ? { item: "vercel_plan", value: answers.vercel_plan, source: "答え" } : { item: "vercel_plan", value: "hobby", source: "既定" });
+  const agent = Object.entries(answers.agent ?? {});
+  rows.push(agent.length ? { item: "agent", value: agent.map(([k, v]) => `${k}=${v}`).join("、"), source: "答え" } : { item: "agent", value: "fork 元のまま", source: "既定" });
+  const features = Object.entries(answers.features ?? {});
+  rows.push(features.length ? { item: "features", value: features.map(([k, v]) => `${k} ${v ? "on" : "off"}`).join("、"), source: "答え" } : { item: "features", value: "fork 元のまま", source: "既定" });
+  return { rows: rows.map((row, i) => ({ no: i + 1, ...row })), reasons: [] };
+}
+
 /** 道のりの 1 行: 今の段より前 ■、今 ▶、後 □。聞くの段に (k/N) */
 export function renderRoad(stage: StageId, asked: StatusOptions["asked"]): string {
   const at = STAGES.findIndex((s) => s.id === stage);
@@ -173,21 +229,44 @@ export function displayWidth(text: string): number {
 
 const pad = (text: string, width: number) => text + " ".repeat(Math.max(0, width - displayWidth(text)));
 
-/** 状態の表(罫線だけ) */
-export function renderTable(facts: Fact[]): string {
-  const header: Fact = { item: "項目", state: "状態", next: "次の手" };
-  const cols = (["item", "state", "next"] as const).map((key) => Math.max(...[header, ...facts].map((f) => displayWidth(f[key]))));
+/** 罫線だけの表(見出し + 行、全角は 2 桁で揃える) */
+export function renderGrid(header: string[], body: string[][]): string {
+  const cols = header.map((_, i) => Math.max(...[header, ...body].map((cells) => displayWidth(cells[i] ?? ""))));
   const line = (left: string, mid: string, right: string) => `${left}${cols.map((w) => "─".repeat(w + 2)).join(mid)}${right}`;
-  const row = (f: Fact) => `│ ${pad(f.item, cols[0])} │ ${pad(f.state, cols[1])} │ ${pad(f.next, cols[2])} │`;
-  return [line("┌", "┬", "┐"), row(header), line("├", "┼", "┤"), ...facts.map(row), line("└", "┴", "┘")].join("\n");
+  const row = (cells: string[]) => `│ ${cols.map((w, i) => pad(cells[i] ?? "", w)).join(" │ ")} │`;
+  return [line("┌", "┬", "┐"), row(header), line("├", "┼", "┤"), ...body.map(row), line("└", "┴", "┘")].join("\n");
 }
 
-/** 道のり + 表(--json は事実をそのまま) */
-export function renderStatus(options: Pick<StatusOptions, "stage" | "asked" | "json">, facts: Fact[]): string {
+/** 状態の表 */
+export function renderTable(facts: Fact[]): string {
+  return renderGrid(["項目", "状態", "次の手"], facts.map((f) => [f.item, f.state, f.next]));
+}
+
+/** 答えの表(出せない時は理由を 1 行ずつ) */
+export function renderAnswers(view: AnswersView): string {
+  if (view.reasons.length) return ["答えの表を出せない:", ...view.reasons.map((reason) => `- ${reason}`)].join("\n");
+  return renderGrid(["番号", "項目", "値", "出どころ"], view.rows.map((r) => [String(r.no), r.item, r.value, r.source]));
+}
+
+/** 道のりの下に出す物(--table で選んだ物だけ入る) */
+export type StatusView = { facts?: Fact[]; answers?: AnswersView };
+
+/** 道のり + 選んだ表(--json は同じ中身をそのまま) */
+export function renderStatus(options: Pick<StatusOptions, "stage" | "asked" | "json">, view: StatusView): string {
   if (options.json) {
     const at = STAGES.findIndex((s) => s.id === options.stage);
     const road = STAGES.map((s, i) => ({ id: s.id, name: s.name, mark: i < at ? "done" : i === at ? "now" : "todo" }));
-    return JSON.stringify({ stage: options.stage, asked: options.asked, road, facts }, null, 2);
+    return JSON.stringify({ stage: options.stage, asked: options.asked, road, ...view }, null, 2);
   }
-  return `${renderRoad(options.stage, options.asked)}\n${renderTable(facts)}`;
+  const parts = [renderRoad(options.stage, options.asked)];
+  if (view.facts) parts.push(renderTable(view.facts));
+  if (view.answers) parts.push(renderAnswers(view.answers));
+  return parts.join("\n");
+}
+
+/** --table に合わせて集める(読むだけ) */
+export function collectView(root: string, options: StatusOptions, probes: Probes = realProbes): StatusView {
+  if (options.table === "facts") return { facts: collectFacts(root, options, probes) };
+  if (options.table === "answers") return { answers: collectAnswers(root, options.answersPath, probes.runner) };
+  return {};
 }

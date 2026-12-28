@@ -1,14 +1,14 @@
 ---
 name: settle
-description: Set up a repo just cloned from upstream as a new fork with one approval - install, ask everything once (business and legal values too), create the GitHub repo, write the answers file, show pnpm workflow init plan, run apply (it commits and pushes), then /local-settings and the tmux launch setup | When the user asks to set up a new fork, right after cloning upstream
+description: Set up a repo just cloned from upstream as a new fork with one approval - install, ask one question at a time (business and legal values too) with an answers table at the end, create the GitHub repo, show pnpm workflow init plan, run apply (it commits and pushes), then /local-settings and the tmux launch setup | When the user asks to set up a new fork, right after cloning upstream
 argument-hint: "<name> [github-owner]  例: 88-base yokouchi-wildweb"
 ---
 
 role: the conversation and the entry of the fork setup | the processing is the command `pnpm workflow init plan|apply|status` (what it writes, the answers file, idempotence: scripts/workflow/init/README.md) | steps outside the repo (GitHub, Vercel, external services): `docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md`
-rules: run only on the user's words (it creates a GitHub repo and pushes) | one approval only, at the plan (it includes the commit and push instruction) | never fill an answer by guessing: ask all of them in one question | keep upstream's history (shallow → run `git fetch --unshallow` first) | rerunning is safe: the command skips the steps already done
+rules: run only on the user's words (it creates a GitHub repo and pushes) | one approval only, at the plan (it includes the commit and push instruction) | never fill an answer by guessing: ask one question at a time (2 ASK) | keep upstream's history (shallow → run `git fetch --unshallow` first) | rerunning is safe: the command skips the steps already done
 
 ## 1. PRE-CHECK
-status: `pnpm workflow init status` draws the road and the state table (read-only); show its output as printed, never draw it by hand | the skill passes only the stage (and `--asked`, `--repo`, `--answers`)
+status: `pnpm workflow init status` draws the road and the state table (read-only); show its output as printed, never draw it by hand | the skill passes only the stage (and `--asked`, `--table`, `--repo`, `--answers`)
 1. `pnpm workflow init status --stage=check` → show it, then act on each row's next move in table order:
    - clone `origin なし` → ask for the fork source URL; STOP: wait | `走らせ直し` = a rerun (go on, the plan shows the steps already done)
    - `履歴` `浅い` → run `git fetch --unshallow` (it only adds history) | `部品` `なし` → `pnpm install` now (the plan in 3 runs the repo's code)
@@ -16,21 +16,29 @@ status: `pnpm workflow init status` draws the road and the state table (read-onl
 2. `<name>` and `[github-owner]` from `$ARGUMENTS` | owner omitted → the login on the GitHub row
 3. `pnpm workflow init status --stage=check --repo=<owner>/<name>` → show it | `リポ` `中身あり` → STOP: confirm it is safe as the push target
 
-## 2. ASK (one question for everything the arguments and the conversation do not fix)
-- `repo_id`: default `<name>` lowercased (lowercase, digits, hyphens)
-- `tier`: `leaf` (default) | `middle` (has or plans downstream forks; may change later)
-- the service's one-line description (Japanese OK; written in English into project.md)
-- the agent policy: keep repo.json's `agent.*` as the fork source has them (default) or name the kinds to change (`pnpm workflow repo-json show` lists them)
-- features to open or close (default: as the fork source; `pnpm ops features list`)
-- business identity values: service name (default `<name>`), description, domain
-  - derived when not answered (the plan names them): short name and sender name from the service name, url and sender address from the domain | ask only to override
-- legal values shown on the legal pages: `launchedAt` (the service start date) and the company (name, representative, postal code, address, phone, contact address)
-  - undecided → say that the example values (`20XX年X月X日`, the example company) stay on the legal pages until `src/business/business.ts` is changed
-- Vercel plan: `hobby` (default; every cron runs once a day) | `pro`
-STOP: wait for the answers
+## 2. ASK (one question per message, the answers table last)
+- start: `pnpm workflow init status --stage=ask --asked=0/9` → show it as printed
+- each question = one message: `pnpm workflow init status --stage=ask --asked=<k>/9 --table=none` (the road line) + `(k/9) <what>`, the default, a recommendation with its reason in one line, how to answer in a word | STOP: wait for the answer, then the next one
+- order (prerequisites first, N = 9):
+  1. the service's one-line description (no default, required; Japanese OK) → `overview` in English, `business.description` in the user's words
+  2. service name: default `<name>` (short name and sender name derive from it)
+  3. domain: default undecided (url and sender address keep the examples) | given → url and sender address derive from it
+  4. `tier`: `leaf` (default) | `middle` (has or plans downstream forks; may change later)
+  5. `launchedAt`, the service start date on the legal pages: default undecided (`20XX年X月X日` stays)
+  6. the company values in one question (name, representative, postal code, address, phone, contact address): default undecided
+     - undecided → the example company stays on the legal pages until `src/business/business.ts` is changed
+  7. Vercel plan: `hobby` (default; every cron runs once a day) | `pro`
+  8. the agent policy: keep repo.json's `agent.*` as the fork source has them (default) | name the kinds to change (`pnpm workflow repo-json show`)
+  9. features to open or close: as the fork source (default) | `pnpm ops features list`
+- never asked (decided or derived; the answers table shows them and the user may change them there): `repo_id` (`<name>` lowercased), `package_name` (= repo_id), `origin`, the derived business keys (short name, url, sender name and address)
+- the user says `残りは全部既定で` (or the same in other words) → the questions left take their defaults; go to the answers table
+- answers table:
+  1. write the answers to `.agent/settle.answers.json` (untracked; shape: scripts/workflow/init/README.md `API`, business keys = the example values' keys incl. `launchedAt`, `company.*`; undecided = no key) | origin = `git@github.com:<owner>/<name>.git`
+  2. `pnpm workflow init status --stage=ask --asked=<k>/9 --table=answers` → show it as printed, ask only for the row numbers to change
+  3. rows named → rewrite those values, show the table again | `答えの表を出せない` → ask again for the answers its reasons name | nothing to change → 3 PLAN (no approval here)
 
 ## 3. PLAN (one approval)
-1. write the answers to `.agent/settle.answers.json` (untracked; shape: scripts/workflow/init/README.md `API`, business keys = the example values' keys incl. `launchedAt`, `company.*`) | origin = `git@github.com:<owner>/<name>.git`
+1. the answers file is the one 2 wrote (rewrite it whenever an answer changes)
 2. `pnpm workflow init status --stage=plan --repo=<owner>/<name> --answers=.agent/settle.answers.json` → show it (the `答え` row counts the plan's steps, the `tmux 起動` row says set or not)
 3. `pnpm workflow init plan --answers=.agent/settle.answers.json`
    - exit 1 → show its reasons (e.g. the name clashes with an ancestor or an inbox), ask again for those answers only, rewrite the file, rerun the plan
