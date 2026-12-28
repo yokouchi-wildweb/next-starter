@@ -22,7 +22,7 @@ import {
   type MessageVarName,
 } from "@/lib/messaging";
 
-import type { MessagingConfig } from "../../../config";
+import { messagingConfigDef, type MessagingConfig } from "../../../config";
 import type {
   MessageDelivery,
   MessageDeliveryInsert,
@@ -295,6 +295,7 @@ export const testConfig: MessagingConfig = {
     promotion: { label: "プロモーション" },
   },
   promotionConsent: { label: "キャンペーン情報を受け取る", retainDaysAfterClose: 1095 },
+  preferences: messagingConfigDef.defaults.preferences,
 };
 
 export const FIXED_NOW = new Date("2026-11-10T00:00:00.000Z");

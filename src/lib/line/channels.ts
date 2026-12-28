@@ -8,7 +8,10 @@ import { lineConfig, type LineConfig } from "./config";
 
 type ChannelKey = "loginChannelId" | "loginChannelSecret" | "messagingChannelAccessToken" | "messagingChannelSecret";
 
-function valueOf(key: keyof LineConfig): string | undefined {
+/** 呼んだ時に読む関数の鍵(friendAddUrl はそのままの値) */
+type FunctionKey = Exclude<keyof LineConfig, "friendAddUrl">;
+
+function valueOf(key: FunctionKey): string | undefined {
   return lineConfig[key]() || undefined;
 }
 
@@ -48,5 +51,5 @@ export function getLiffId(): string | undefined {
 
 /** 公式アカウントの友だち追加の URL(任意。未設定は undefined) */
 export function getLineFriendAddUrl(): string | undefined {
-  return valueOf("friendAddUrl");
+  return lineConfig.friendAddUrl || undefined;
 }
