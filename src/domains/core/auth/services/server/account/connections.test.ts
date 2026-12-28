@@ -23,7 +23,7 @@ const open: OpenConnectionProvider[] = [
       { use: "notify", label: "通知" },
     ],
   },
-  { name: "x", label: "X", issuer: "https://x.com", inAppBrowserUsable: true, uses: [{ use: "login", label: "ログイン" }, { use: "api", label: "連携" }] },
+  { name: "x", label: "X", issuer: "https://x.com", inAppBrowserUsable: true, uses: [{ use: "login", label: "ログイン" }, { use: "api", label: "X への投稿" }] },
   { name: "google", label: "Google", issuer: "https://accounts.google.com", inAppBrowserUsable: false, uses: [{ use: "login", label: "ログイン" }] },
 ];
 const state = {
@@ -76,7 +76,7 @@ test("一覧: 開いた提供元ごとに 1 行(設定の順)。連携中・足�
       inAppBrowserUsable: true,
       displayName: "たろう",
     },
-    { provider: "x", label: "X", connected: false, soleLogin: false, stops: [{ use: "api", label: "連携" }], missing: ["login"], inAppBrowserUsable: true },
+    { provider: "x", label: "X", connected: false, soleLogin: false, stops: [{ use: "api", label: "X への投稿" }], missing: ["login"], inAppBrowserUsable: true },
     { provider: "google", label: "Google", connected: false, soleLogin: false, stops: [], missing: ["login"], inAppBrowserUsable: false },
   ]);
 });
