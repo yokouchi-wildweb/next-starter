@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "GCP のサービスアカウントの鍵",
+  category: "cloudKey",
   need: { always: true },
   env: {
     MY_SERVICE_ACCOUNT_KEY: { how: "console", secret: true },

@@ -2,9 +2,10 @@
 
 ## Overview
 
-- 外部サービス 1 つの準備(アカウント・環境変数・確かめ方)を 1 つのセットアップ定義 `SetupService` に書くための型と増設点。入口は 2 つ
+- 外部サービス 1 つの準備(アカウント・環境変数・確かめ方)を 1 つのセットアップ定義 `SetupService` に書くための型と増設点、定義の区分の語彙。入口は 3 つ
   - `@/lib/setup`: セットアップ定義とその部品の型
   - `@/lib/setup/points`: 増設点 `setupServices` の項目の型だけ
+  - `@/lib/setup/node.mjs`(scripts からは相対): 区分の語彙 `SETUP_CATEGORIES`・`SETUP_CATEGORY_IDS`(素の node で読める JS)
 - セットアップ定義は字面だけの値で、道具が構文木で読む。実行時に定義を読む所は無い
 - 定義の名前 = 項目のファイル名(`<持ち主>/plugs/setupServices/<サービス>.ts`)。欄には書かない
 - 使う時の決まりは札 .claude/rules/items/lib/setup.md にある
@@ -18,6 +19,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "Resend(メールの送信)",
+  category: "mail",
   need: { backend: ["mail.resend"] },
   env: {
     RESEND_API_KEY: { how: "console", secret: true },
@@ -32,6 +34,7 @@ export const service: SetupService = {
 
 - `SetupService`
   - `title`: 見出し(1 行)
+  - `category`: 区分 `SetupCategory`(状況の表の行。下の区分の表のどれか)
   - `need`: 出る条件 `SetupNeed`
   - `after?`: 先に済ませる定義の名前の配列
   - `env`: 環境変数の名前 → `SetupEnvEntry`
@@ -45,6 +48,20 @@ export const service: SetupService = {
   - `publicUrlIn?`: この段の env ファイルで手元の URL(localhost など)を指す値は足りないとする(公開の URL が要る物)
   - 例: `APP_BASE_URL`(定義 appBaseUrl)は本番で `optionalIn`・`publicUrlIn`(無ければ `VERCEL_URL` → 設定の baseUrl に落ちる、localhost は不可)
 - `SetupEnvStage`: `"development"`(`.env.development`)・`"production"`(`.env.production`)
+- `SetupCategory` = 語彙 `SETUP_CATEGORIES`(`categories.mjs`)の `id` のどれか。型は語彙から導くので手で並べない
+- `SETUP_CATEGORIES`: 区分ごとに `{ id, label, rows }`。並び = 状況の表の行の順。`label` = 表の「区分」の列の言葉、`rows` = `"one"`(区分で 1 行)| `"each"`(定義ごとに 1 行)
+
+| id | label | rows | 今の定義 |
+| --- | --- | --- | --- |
+| `database` | データベース | one | neon |
+| `auth` | 認証 | one | firebase |
+| `cloudKey` | クラウドの鍵 | one | gcpServiceAccount(認証とファイル保管の両方の前提) |
+| `storage` | ファイル保管 | one | gcs |
+| `mail` | メール配信 | one | resend・sendgrid(採用は選択表で決まる 1 つ) |
+| `login` | ログイン | each | google・line・x |
+| `url` | 公開 URL | one | appBaseUrl |
+| `secret` | 秘密鍵 | one | jwt・encryption・cron・unsubscribe(手元で作る値) |
+
 - `HumanOnlyScene`: `"login"`・`"identity"`(本人確認)・`"payment"`・`"consent"`(同意)
 
 ## Extension
@@ -54,7 +71,8 @@ export const service: SetupService = {
   - 一覧は生成物 `src/wiring/setup.ts`(`pnpm generate extensions`)。実行時に読む所は無い
 - 検査(`pnpm check extensions`、`scripts/structure/extensions/setupServices.mjs`): 選ぶ点の実装の宣言の `env.required` の名前は、出るセットアップ定義(`need.backend` に `"<口>.<実装>"`、か `need.always`)の `env` のどれかが持つ
   - 欠けは上流(Tier1)の実装なら失敗、fork が足した実装なら警告だけ
-  - 定義の形も見る: `after` は在る定義の名前、`guide` は `docs/setup/services/<定義の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前、env の項目の印(段の配列・`optionalIn` の無い `fallback` は誤り)
+  - 定義の形も見る: `after` は在る定義の名前、`guide` は `docs/setup/services/<定義の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前、env の項目の印(段の配列・`optionalIn` の無い `fallback` は誤り)、`category` が語彙のどれか(無い・語彙に無いは fork の定義も失敗)
+- 区分を足せるのは Tier1 だけ(語彙は `categories.mjs` の 1 か所)。fork が要る区分は `/order next-starter`
 
 ## Related
 

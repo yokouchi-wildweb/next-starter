@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "配信停止のリンクの署名の秘密",
+  category: "secret",
   need: { always: true },
   env: {
     MESSAGING_UNSUBSCRIBE_SECRET: { how: "generated", secret: true },

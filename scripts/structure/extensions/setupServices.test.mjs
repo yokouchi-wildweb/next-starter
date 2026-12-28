@@ -2,6 +2,7 @@
 // セットアップ定義の検査(./setupServices.mjs、D20)の回帰テスト。セットアップ定義と実装は字面の文字列で渡す(作り物、実物のリポは読まない)
 // - 結び: 実装の env.required を need.backend のセットアップ定義か need.always のセットアップ定義が持てば通る。欠けは上流の実装なら失敗、fork の実装なら警告だけ
 // - セットアップ定義の形: after の無いセットアップ定義・guide の住所の違い・need.backend の在らない実装・字面でないセットアップ定義・env の項目の印(optionalIn・publicUrlIn・fallback)
+// - 区分: category が無い・語彙に無いは失敗(fork の定義も)
 // - 上流の見分け: src/lib/CATALOG.md の最初の節の lib と src/domains/core/ が上流
 // 実行: pnpm test scripts/structure/extensions/setupServices.test.mjs
 
@@ -15,8 +16,8 @@ import { checkSetupServices, readSetupService, upstreamJudge } from "./setupServ
 
 /** セットアップ定義の項目(ファイル名 = セットアップ定義の名前) */
 const service = (owner, name, body) => ({ name, path: `${owner}/plugs/setupServices/${name}.ts`, text: `import type { SetupService } from "@/lib/setup/points";\n\nexport const service: SetupService = ${body};\n` });
-const body = ({ need = "{}", env = "{}", after, guide }) =>
-  `{ title: "t", need: ${need}, ${after ? `after: ${after}, ` : ""}env: ${env}, humanOnly: [], guide: ${JSON.stringify(guide)} }`;
+const body = ({ need = "{}", env = "{}", after, guide, category = `"database"` }) =>
+  `{ title: "t", ${category === null ? "" : `category: ${category}, `}need: ${need}, ${after ? `after: ${after}, ` : ""}env: ${env}, humanOnly: [], guide: ${JSON.stringify(guide)} }`;
 
 const mailService = service("src/lib/mail", "resend", body({ need: `{ backend: ["mail.resend"] }`, env: `{ RESEND_API_KEY: { how: "console", secret: true } }`, guide: "docs/setup/services/resend.md" }));
 const keyService = service("src/lib/firebase", "gcpKey", body({ need: "{ always: true }", env: `{ SA_KEY: { how: "console", secret: true } }`, guide: "docs/setup/services/gcpKey.md#鍵" }));
@@ -113,4 +114,16 @@ test("上流の見分け: CATALOG の最初の節の lib と src/domains/core/ �
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("category が無い・区分の語彙に無いセットアップ定義は失敗(fork の定義も)、語彙の区分は通る", () => {
+  const none = service("src/lib/acme", "acme", body({ guide: "docs/setup/services/acme.md", category: null }));
+  const unknown = service("src/lib/acmePay", "acmePay", body({ guide: "docs/setup/services/acmePay.md", category: `"payment"` }));
+  const login = service("src/lib/acmeLogin", "acmeLogin", body({ guide: "docs/setup/services/acmeLogin.md", category: `"login"` }));
+  const { problems, warnings } = checkSetupServices({ implementations: [], services: [none, unknown, login], isUpstream: () => false });
+  assert.deepEqual(warnings, []);
+  assert.equal(problems.length, 2);
+  assert.match(problems[0], /src\/lib\/acme\/plugs\/setupServices\/acme\.ts: category が無い/);
+  assert.match(problems[1], /acmePay\.ts: category の payment は区分の語彙に無い/);
+  assert.equal(readSetupService(login).service.category, "login");
 });

@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "X のログイン(OAuth 2.0)",
+  category: "login",
   need: {},
   after: ["appBaseUrl"],
   env: {

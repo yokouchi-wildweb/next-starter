@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "Neon(PostgreSQL のデータベース)",
+  category: "database",
   need: { always: true },
   env: {
     DATABASE_URL: { how: "console", secret: true },

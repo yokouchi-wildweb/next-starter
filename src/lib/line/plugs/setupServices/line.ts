@@ -5,6 +5,7 @@ import type { SetupService } from "@/lib/setup/points";
 
 export const service: SetupService = {
   title: "LINE のログイン",
+  category: "login",
   need: {},
   after: ["appBaseUrl"],
   env: {
