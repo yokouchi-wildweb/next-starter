@@ -22,7 +22,7 @@ const { isTier1 } = readForkIdentity(ROOT);
 /** 上流の既定の値の検査（fork では飛ばす） */
 const tier1Only = { skip: isTier1 ? false : "上流の既定の値の検査（Tier1 だけ）" };
 /** 上流が持つキーとセクション（fields/・sections/ の上流の項目） */
-const UPSTREAM_KEYS = ["adminListPerPage", "maintenance"];
+const UPSTREAM_KEYS = ["adminListPerPage", "mailFooterText", "mailFromName", "mailReplyTo", "maintenance"];
 const UPSTREAM_SECTIONS = ["general", "maintenance"];
 /** Tier1 は完全一致、fork は上流の項目を同じ順で含むこと（fork の項目は間に入ってよい。共有の部品 lib/forkOwnership upstreamItems） */
 const assertUpstreamItems = (actual: readonly string[], upstream: readonly string[]) =>

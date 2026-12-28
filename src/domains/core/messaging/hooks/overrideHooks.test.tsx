@@ -278,7 +278,8 @@ test("useMessageOverrideEditor: 保存してある欄の「元の文言に戻す
 
 test("useMessageOverrideEditor: すべてデフォルトに戻すは下書きを捨て、保存してある欄の全部をその場で reset する(D239)", async () => {
   subjectEdited = true;
-  const view = await mount(() => hooks.useMessageOverrideEditor("user.registrationComplete"));
+  // 前の検査の 1 連絡の取り直しと鍵を分ける(同じ鍵だと保存してある形を取りに行かない)
+  const view = await mount(() => hooks.useMessageOverrideEditor("user.earlyRegistrationComplete"));
   const editor = () => view.value();
   const [, paragraphs] = editor().detail!.fields;
   await act(async () => editor().setDraft(paragraphs, ["x"]));
@@ -287,6 +288,6 @@ test("useMessageOverrideEditor: すべてデフォルトに戻すは下書きを
     await editor().resetAll();
   });
   assert.equal(editor().hasDrafts, false, "下書きは捨てる");
-  assert.deepEqual(saves, [{ key: "user.registrationComplete", input: { fields: [{ fieldPath: "subject", reset: true }] } }], "保存してある欄だけを reset");
+  assert.deepEqual(saves, [{ key: "user.earlyRegistrationComplete", input: { fields: [{ fieldPath: "subject", reset: true }] } }], "保存してある欄だけを reset");
   await view.unmount();
 });

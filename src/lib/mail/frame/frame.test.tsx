@@ -124,7 +124,7 @@ test("ボタン(D241): 下に押せない時の文と URL を出す。urlGuide �
   const { MailButton, MAIL_BUTTON_URL_GUIDE } = frame;
   const withGuide = await render(<MailButton theme={theme} href="https://example.com/go">進む</MailButton>);
   assert.ok(withGuide.includes(MAIL_BUTTON_URL_GUIDE));
-  assert.equal(withGuide.split("https://example.com/go").length - 1, 2, "ボタンと控えの URL の 2 か所");
+  assert.equal(withGuide.split("https://example.com/go").length - 1, 3, "ボタンの href と、控えの URL のリンクの href・字");
   const custom = await render(<MailButton theme={theme} href="https://example.com/go" urlGuide="開けない時はこちら">進む</MailButton>);
   assert.ok(custom.includes("開けない時はこちら") && !custom.includes(MAIL_BUTTON_URL_GUIDE));
   const none = await render(<MailButton theme={theme} href="https://example.com/go" urlGuide={null}>進む</MailButton>);

@@ -88,7 +88,7 @@ test("上流の秘密の連絡(認証のリンク): 送信チャンネルに秘�
   const content = email.calls[0]![0]!.content;
   assert.ok(isMessageLayoutContent(content));
   assert.equal(content.from, "layout");
-  assert.equal(content.layout, "link");
+  assert.equal(content.layout, "simple");
   assert.deepEqual(content.values.button, { label: "メールアドレスを確認する", url: "https://x.test/v?oobCode=SECRET" });
   const dump = JSON.stringify({ dispatches: store.dispatches, deliveries: store.deliveries, events: store.events });
   assert.ok(!dump.includes("SECRET"), dump);

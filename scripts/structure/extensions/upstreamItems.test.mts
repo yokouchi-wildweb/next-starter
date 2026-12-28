@@ -152,6 +152,7 @@ test("タスクの走査: 上流のドメインのタスク・移行 17 本、�
     "auth:identity-backfill",
     "auth:identity-check",
     "auth:switch",
+    "messaging:overrides-to-simple",
     "outbox:reprocess",
     "pairedDevice:pair",
     "purchaseQuota:cleanup",
