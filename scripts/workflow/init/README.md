@@ -9,10 +9,31 @@ fork した直後のリポを、答えのファイル 1 つから確認なしで
 ```bash
 pnpm workflow init plan  --answers=<答えの JSON> [--no-push] [--json]   # 書く物を手順ごとに見せる(何も書かない)
 pnpm workflow init apply --answers=<答えの JSON> [--no-push] [--json]   # 済みでない手順を順に書く(commit と push まで)
+pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>] [--repo=<owner>/<name>] [--answers=<答えの JSON>] [--json]   # 道のりと状態の表(読むだけ)
 ```
 
 - 終了コード: 0 = 見せた・書いた(書く物が無かった時も)/ 1 = 答えの誤り・前提の不足(何も書かない、理由を全部出す)/ ほか = 途中の手順の失敗(走らせ直すと残りから)
 - `--no-push`: push の手順を外す(テストと、push を後に回す時)
+- status の終了コード: 0 = 出した / 1 = 引数の誤り。`--answers` の既定は `.agent/settle.answers.json`
+
+## status(/settle の道のり)
+
+スキル `/settle` が段ごとに出す図。図はこの命令が描き、スキルは今いる段(`--stage`)と聞いた数(`--asked`)を渡して出力をそのまま見せる。何も書かない(git・ファイル・gh は読むだけ)。
+
+- 1 行目 = 道のり: `■ 確かめる ─ ▶ 聞く(k/N) ─ □ 計画 ─ □ 実行 ─ □ 報告`(今の段より前 ■・今 ▶・後 □)。罫線と記号だけ(色・絵文字なし)
+- 続けて状態の表(列 = 項目・状態・次の手、全角は 2 桁で揃える):
+
+| 行 | 読む物 | 状態と次の手 |
+| --- | --- | --- |
+| clone | git remote | upstream あり = 走らせ直し / origin だけ = 生まれたて / origin なし → fork 元の URL を聞く |
+| 履歴 | `git rev-parse --is-shallow-repository` | 浅い → `git fetch --unshallow` |
+| 部品 | `node_modules` | なし → `pnpm install` |
+| GitHub | `gh auth status`・`gh api user` | 未ログイン → `! gh auth login` / gh なし |
+| リポ | `gh repo view <repo>`(`--repo` の時だけ) | 無い → 作る / 空 / 中身あり → push 先にしてよいか確かめる / 読めない |
+| 答え | 答えのファイル → init の計画(plan と同じ判定) | まだ無い / 計画 済み n・書く m → apply / 誤り k 件 → plan で理由を見る |
+| tmux 起動 | `scripts/workflow/tmux-launch/lib.mjs` の inspect | 済 / 古い・未 → `pnpm workflow tmux-launch setup` / tmux なし |
+
+- `--json`: 段(`road` の mark = done | now | todo)と表の行をそのまま
 
 ## API
 
@@ -54,10 +75,11 @@ pnpm workflow init apply --answers=<答えの JSON> [--no-push] [--json]   # 済
 
 - 手順は `{ id, what, state, apply }` の表(`lib.ts` の buildSteps)。plan は state を並べ、apply は state が済みでない物だけ apply する
 - 今の命令(features・setup env・generate cron・mailbox name-check・git push)は子の処理で呼ぶ(Runner)。テストは記録だけの Runner に差し替える
+- status(`lib.status.ts`)は集める所(collectFacts: git・gh・tmux・答え)と描く所(renderRoad・renderTable)を分ける。gh・tmux・子の処理は Probes で差し替える
 
 ## Verification
 
-- `pnpm test scripts/workflow/init`(作り物の親を clone したリポで: 書く物・2 回目は書く物 0・途中で止めた後は残りだけ・自分の project.md を触らない・答えの誤り)
+- `pnpm test scripts/workflow/init`(作り物の親を clone したリポで: 書く物・2 回目は書く物 0・途中で止めた後は残りだけ・自分の project.md を触らない・答えの誤り / status: 道のりの印・表の桁揃え・事実の行)
 
 ## Related
 

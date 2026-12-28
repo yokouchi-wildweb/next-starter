@@ -4,16 +4,17 @@ description: Set up a repo just cloned from upstream as a new fork with one appr
 argument-hint: "<name> [github-owner]  例: 88-base yokouchi-wildweb"
 ---
 
-role: the conversation and the entry of the fork setup | the processing is the command `pnpm workflow init plan|apply` (what it writes, the answers file, idempotence: scripts/workflow/init/README.md) | steps outside the repo (GitHub, Vercel, external services): `docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md`
+role: the conversation and the entry of the fork setup | the processing is the command `pnpm workflow init plan|apply|status` (what it writes, the answers file, idempotence: scripts/workflow/init/README.md) | steps outside the repo (GitHub, Vercel, external services): `docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md`
 rules: run only on the user's words (it creates a GitHub repo and pushes) | one approval only, at the plan (it includes the commit and push instruction) | never fill an answer by guessing: ask all of them in one question | keep upstream's history (shallow → run `git fetch --unshallow` first) | rerunning is safe: the command skips the steps already done
 
 ## 1. PRE-CHECK
-1. `git remote -v` — cues: origin = the fork source and no `upstream` remote yet = a fresh clone | an `upstream` remote = a rerun (go on, the plan shows the steps already done) | no origin → ask for the fork source URL; STOP: wait
-2. `git rev-parse --is-shallow-repository` true → run `git fetch --unshallow` and go on (it only adds history)
-3. `node_modules` missing → `pnpm install` now (the plan in 3 runs the repo's code and fails without it)
-4. `<name>` and `[github-owner]` from `$ARGUMENTS` | owner omitted → `gh api user --jq .login`
-5. `gh auth status` | not logged in → ask for `! gh auth login`; STOP: wait
-6. `gh repo view <owner>/<name>` | exists and not empty (`isEmpty` false) → STOP: confirm it is safe as the push target
+status: `pnpm workflow init status` draws the road and the state table (read-only); show its output as printed, never draw it by hand | the skill passes only the stage (and `--asked`, `--repo`, `--answers`)
+1. `pnpm workflow init status --stage=check` → show it, then act on each row's next move in table order:
+   - clone `origin なし` → ask for the fork source URL; STOP: wait | `走らせ直し` = a rerun (go on, the plan shows the steps already done)
+   - `履歴` `浅い` → run `git fetch --unshallow` (it only adds history) | `部品` `なし` → `pnpm install` now (the plan in 3 runs the repo's code)
+   - GitHub `未ログイン` → ask for `! gh auth login`; STOP: wait | `gh なし` → ask the user to install gh; STOP: wait
+2. `<name>` and `[github-owner]` from `$ARGUMENTS` | owner omitted → the login on the GitHub row
+3. `pnpm workflow init status --stage=check --repo=<owner>/<name>` → show it | `リポ` `中身あり` → STOP: confirm it is safe as the push target
 
 ## 2. ASK (one question for everything the arguments and the conversation do not fix)
 - `repo_id`: default `<name>` lowercased (lowercase, digits, hyphens)
@@ -30,12 +31,12 @@ STOP: wait for the answers
 
 ## 3. PLAN (one approval)
 1. write the answers to `.agent/settle.answers.json` (untracked; shape: scripts/workflow/init/README.md `API`, business keys = the example values' keys incl. `launchedAt`, `company.*`) | origin = `git@github.com:<owner>/<name>.git`
-2. `pnpm workflow init plan --answers=.agent/settle.answers.json`
+2. `pnpm workflow init status --stage=plan --repo=<owner>/<name> --answers=.agent/settle.answers.json` → show it (the `答え` row counts the plan's steps, the `tmux 起動` row says set or not)
+3. `pnpm workflow init plan --answers=.agent/settle.answers.json`
    - exit 1 → show its reasons (e.g. the name clashes with an ancestor or an inbox), ask again for those answers only, rewrite the file, rerun the plan
    - lines `注意: <dir> は repo_id が読めない…` come from the name check reading other folders under the projects directory, not from this setup → show them as one line (count), never as a problem
-3. `pnpm workflow tmux-launch setup --check` (set or not)
 4. present as bullets: the repo to create (`<owner>/<name>` private, or skipped as it exists) | the plan's lines as printed (the business line names the derived keys) | then `/local-settings` for this checkout's permissions
-   - tmux launch set → one line | unset or outdated → say what setup rewrites: the launch script shared by every repo (`~/.local/share/next-starter/claude-tmux.sh`), one line in `~/.bashrc` or `~/.zshrc`, a block in `~/.tmux.conf` | the user picks install or leave, in this same approval
+   - `tmux 起動` `済` → one line | `未` / `古い` → say what setup rewrites: the launch script shared by every repo (`~/.local/share/next-starter/claude-tmux.sh`), one line in `~/.bashrc` or `~/.zshrc`, a block in `~/.tmux.conf` | the user picks install or leave, in this same approval
 STOP: one approval
 
 ## 4. EXECUTE (after approval, no confirmations)
@@ -46,6 +47,7 @@ STOP: one approval
 4. the tmux launch setup, only when the user chose install: `pnpm workflow tmux-launch setup` | exit 2 (no tmux) → do not stop; carry how to install it to the report
 
 ## 5. REPORT (Japanese)
+- first `pnpm workflow init status --stage=report --repo=<owner>/<name> --answers=.agent/settle.answers.json` → show it as printed (the `答え` row reads `書く 0` when apply finished)
 - the repo URL, the remotes, the commit sha the command made
 - the values in `.env.development` are secrets: say only that they are in the file
 - legal values left as the examples (if any): name them and the file `src/business/business.ts`
