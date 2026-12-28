@@ -39,6 +39,7 @@ export const message = defineMessage({
   layout: "simple",
   values: {
     subject: "{{currencyLabel}}が失効しました",
+    heading: "{{currencyLabel}}が失効しました",
     body: "{{displayName}} 様\n\n有効期限切れにより {{amount}} が失効しました。\n失効後の残高: {{balanceAfter}}",
   },
 });

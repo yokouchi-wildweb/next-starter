@@ -40,6 +40,7 @@ export const message = defineMessage({
   layout: "simple",
   values: {
     subject: "お振込に関するお知らせ",
+    heading: "お振込に関するお知らせ",
     body: "{{displayName}} 様\n\n{{submittedDates}} にお申し出いただいたお振込({{paymentAmounts}})について、ご連絡いたします。\n\nお振込のご確認に関する重要なお知らせをメールにて送付しております。お手数をおかけいたしますが、ご確認のほどお願いいたします。",
   },
 });

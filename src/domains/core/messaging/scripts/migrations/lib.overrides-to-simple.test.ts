@@ -1,5 +1,5 @@
 // 移行 messaging:overrides-to-simple の変換の検査(純関数、DB なし)
-// - 書き換えの無い時の新しい値が、今の連絡の定義(指令 23 の後)の values と同じ(凍結した旧い値と並べ方の誤りを捕まえる)
+// - 書き換えの無い時の新しい値が、今の連絡の定義(指令 23 の後)の values と同じ(凍結した旧い値と並べ方の誤りを捕まえる。後で足した見出しは除く)
 // - 形ごと: 本文の一部だけ書き換え = 本文の行 / 同じ鍵の欄 = 今の版で書き直し / 消えた欄だけ = 捨てる / 汎用のブロック = 段落の文
 // 実行: pnpm test src/domains/core/messaging/scripts/migrations
 import { test } from "node:test";
@@ -31,7 +31,10 @@ test("14 本: 書き換えの無い時の新しい値 = 今の連絡の定義の
   assert.deepEqual(Object.keys(RECIPES).sort(), DEFINITIONS.map((d) => d.key).sort());
   for (const definition of DEFINITIONS) {
     assert.equal(definition.layout, "simple", definition.key);
-    assert.deepEqual(newCodeValues(definition.key), definition.values, definition.key);
+    // 旧い形に見出しが無かった連絡(statement・notice)は、後で定義に件名と同じ見出しを足した(D244)。移行は見出しの行を作らないので見出しを除いて比べる
+    const expected: Record<string, unknown> = { ...definition.values };
+    if (!("heading" in RECIPES[definition.key]!.old)) delete expected.heading;
+    assert.deepEqual(newCodeValues(definition.key), expected, definition.key);
   }
 });
 

@@ -40,6 +40,7 @@ export const message = defineMessage({
   layout: "simple",
   values: {
     subject: "{{currencyLabel}}の有効期限が近づいています",
+    heading: "{{currencyLabel}}の有効期限が近づいています",
     body: "{{displayName}} 様\n\n{{amount}} が {{expiresOn}} に有効期限を迎えます。\n期限を過ぎた分は失効しますので、お早めにご利用ください。",
   },
 });

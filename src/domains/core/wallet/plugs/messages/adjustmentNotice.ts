@@ -43,6 +43,7 @@ export const message = defineMessage({
   layout: "simple",
   values: {
     subject: "{{currencyLabel}}残高が変更されました",
+    heading: "{{currencyLabel}}残高が変更されました",
     body: "操作: {{methodLabel}}\n金額: {{delta}}\n残高: {{balance}}{{reasonLine}}",
   },
 });

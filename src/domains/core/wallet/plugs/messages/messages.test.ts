@@ -157,3 +157,9 @@ test("レイアウト: 3 本ともシンプル(D241)", () => {
   assert.equal(expiredNotice.layout, "simple");
   assert.equal(adjustmentNotice.layout, "simple");
 });
+
+test("見出し(D244): 3 本とも件名と同じ文字の見出しを持つ(空にして件名の読み替えに頼らない)", () => {
+  for (const definition of [expiringNotice, expiredNotice, adjustmentNotice]) {
+    assert.equal(definition.values.heading, definition.values.subject, definition.key);
+  }
+});
