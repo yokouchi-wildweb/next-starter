@@ -219,6 +219,7 @@ return response;
   - `keyStorage` と `perPersonLimit` は足す道が守る(Usage「外部の提供元のつながり」)
   - 身元を結んだ・外した時の業務の処理はここ(`granted` / `removed`)、提供元の側の出来事は受け口 `connectionEvents`。身元の節目の点は持たない
   - 読み手: `connectionCatalogOf(providers)`(`services/server/connections`、提供元は呼び手が `connectionProviderRegistry.list()` を渡す)→ 使える組(提供元が出せる・設定が enabled・用途のドメインが開いている)と要求・求める情報。再認証の欄は持たない
+  - 提供元ごとの開いた用途: `openConnectionUses({ connections, uses, domainOpen })`(`services/server/connections/openUses.ts`、純関数)→ 提供元 → 設定が enabled で用途の項目のドメインが開いた用途の名前(提供元の鍵の有無は数えない)。読み手 = `pnpm ops setup status`(外部の準備の `need.connection`、鍵が要るかを知る)
 - 提供元の出来事(受け口 `connectionEvents`、0 個以上、`<ドメイン>/plugs/connectionEvents/<名前>.ts` の `export const item: ConnectionEventHandler`、型は `@/domains/core/auth/types`、置いたら `pnpm generate extensions`)
   - 項目 = `{ provider, kinds, handle(ctx, tx) }`。`ctx` = `{ provider, event(ConnectionEvent: issuer・subject・eventId・kind・occurredAt・payload = 提供元の形のまま), identity({ id, userId, issuer, subject } | null), userId, receiptId }`。出来事の概念を持つドメインに置く
   - 走る所: 受け口・後で流す側の取引の中(Usage「提供元の出来事」)。外への副作用は `enqueueOutbox(tx, …)` だけ(取引が戻ると流し直されるため直に送らない)。門番で閉じたドメインの項目は外す

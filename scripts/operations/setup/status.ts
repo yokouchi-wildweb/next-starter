@@ -3,16 +3,21 @@
 // 区分ごとの箱の表(区分 / 採用サービス / 利用機能 / 開発環境 / 本番環境、最後にホスティングの行)と、表の下に自動生成の中身・未設定の内訳を出す。
 // 読むだけ(何も書かない)・値は出さない。選択表に鍵の無い口は先頭に 1 行(fill の案内)、本番のファイルに足りない物があれば末尾に Vercel の確かめ方 1 行(ネットは読まない)。
 // 読む物: セットアップ定義(生成器と同じ探し方 planExtensions + セットアップ定義の読み手 readSetupService)・選択表 backend-selection.json・機能の開閉(@/featureGate/node)・
+//         外部の提供元の開いた用途(need.connection の事実: auth の設定 connections・用途の項目(auth の点 connectionUses、字面で名前・ドメイン・label)・門番の domainOpen → auth の openConnectionUses)・
 //         .env.development と .env.production(無いファイル = どの名前も入っていない)・区分の語彙(@/lib/setup/node.mjs)・Vercel のリンクのファイル(lib.vercel.mjs の vercelLinkFiles)。判定の規則は ./lib.status.ts、説明は ./README.md
 // 終了コード: いつも 0(読むだけ。セットアップ定義が読めない時は警告の行を標準エラーに出す)
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { rules } from "@/featureGate/node";
+import ts from "typescript";
+
+import { authConfig } from "@/domains/auth/config";
+import { openConnectionUses } from "@/domains/auth/services/server/connections/openUses";
+import { gate, rules } from "@/featureGate/node";
 import { SETUP_CATEGORIES } from "@/lib/setup/node.mjs";
 
-import { isSelectPoint } from "../../../src/lib/districtMap/index.mjs";
+import { exportedInitializer, isSelectPoint, literalOf } from "../../../src/lib/districtMap/index.mjs";
 import { itemsOf, planExtensions } from "../../structure/extensions/extensions.mjs";
 import { SELECTION_FILE } from "../../structure/extensions/select.mjs";
 import { SETUP_SERVICES_OWNER, SETUP_SERVICES_POINT, readSetupService } from "../../structure/extensions/setupServices.mjs";
@@ -64,6 +69,26 @@ if (existsSync(selectionPath)) {
 const features: Record<string, boolean> = Object.fromEntries(rules.map((r) => [r.name, r.enabled()]));
 const featureLabels: Record<string, string> = Object.fromEntries(rules.map((r) => [r.name, r.label]));
 
+// 外部の提供元の開いた用途(need.connection): 用途の項目は実行せず字面で読む(中身はサーバーの物)。label が字面で読めなければ用途の名前
+const CONNECTION_USES_OWNER = "src/domains/core/auth";
+const CONNECTION_USES_POINT = "connectionUses";
+type UseItem = { name: string; path: string; text: string; plug?: { domain: string | null; requires: readonly string[] } };
+const useItems: UseItem[] = itemsOf(plan, CONNECTION_USES_OWNER, CONNECTION_USES_POINT) ?? [];
+const useLabelOf = (item: UseItem): string => {
+  const initializer = exportedInitializer(item.path, item.text, "use");
+  if (!initializer || !ts.isObjectLiteralExpression(initializer)) return item.name;
+  const property = initializer.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "label");
+  const read = property ? literalOf(property.initializer) : null;
+  return read && read.problem === undefined && typeof read.value === "string" && read.value !== "" ? read.value : item.name;
+};
+const useLabels = new Map(useItems.map((item) => [item.name, useLabelOf(item)]));
+const openUses = openConnectionUses({
+  connections: authConfig.connections,
+  uses: useItems.map((item) => ({ name: item.name, domain: item.plug?.domain ?? null, requires: item.plug?.requires ?? [] })),
+  domainOpen: gate.domainOpen,
+});
+const connections: Record<string, string[]> = Object.fromEntries(Object.entries(openUses).map(([provider, uses]) => [provider, uses.map((use) => useLabels.get(use) ?? use)]));
+
 // env ファイル: 名前に値が入っているか・手元の URL を指すかだけを持つ(値はこの外へ出さない)
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
 const isLocalUrlValue = (value: string): boolean => {
@@ -85,7 +110,7 @@ const envFiles: EnvPresence[] = DEFAULT_ENV_FILES.map((file) => {
 // ホスティング: Vercel のリンクのファイル(.vercel/project.json か .vercel/repo.json)があれば連携済み(ネットは読まない)
 const hosting: HostingStatus = { service: "Vercel", linked: vercelLinkFiles(repoRoot).length > 0 };
 
-const facts = { selection, features, featureLabels, ports };
+const facts = { selection, features, featureLabels, connections, ports };
 const statuses = serviceStatuses(services, facts, envFiles);
 if (json) {
   const table = tableRows(statuses, SETUP_CATEGORIES, DEFAULT_ENV_FILES);

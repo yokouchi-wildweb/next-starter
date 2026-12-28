@@ -3,7 +3,7 @@
 ## 仕組み
 
 - lib authBackend の増設点 `connectionProviders` の項目 `google`(`src/lib/google`)。Google のアカウントでのサインイン・サインアップ(用途 login だけ、範囲 `openid email profile`)。身元の結び付け・利用者の作成・セッションはドメイン認証の流れ
-- スイッチは無い: `GOOGLE_OAUTH_CLIENT_ID` と `GOOGLE_OAUTH_CLIENT_SECRET` が両方そろった時だけ項目が出る。どちらかが空なら開始・戻りの住所は 404、画面にボタンが出ない。使うかは任意(セットアップ定義の出る条件は空)
+- スイッチは無い: `GOOGLE_OAUTH_CLIENT_ID` と `GOOGLE_OAUTH_CLIENT_SECRET` が両方そろった時だけ項目が出る。どちらかが空なら開始・戻りの住所は 404、画面にボタンが出ない。セットアップの状況(pnpm ops setup status)は、認証の設定 connections で提供元 google の用途が 1 つでも開いていれば「要る」と出す(値が無ければ未設定、どれも閉なら対象外)
 - コールバックの URL = `APP_BASE_URL` + `/api/auth/connections/google/callback`(末尾の `/` は落とす)。開始と交換の両方で同じ式で作るので、`APP_BASE_URL` を先に決める(セットアップ定義の after: appBaseUrl)
 - 流れ: `GET /api/auth/connections/google/start?use=login&redirect_after=<サイト内のパス>` → Google の同意の画面 → 戻り → コードを PKCE つきで交換し、ID トークンを Google の公開鍵で検証
 - Google はアプリ内ブラウザ(LINE や X の中のブラウザ)でのログインを断るので、その中ではボタンを出さない

@@ -3,6 +3,7 @@
 // - 結び: 実装の env.required を need.backend のセットアップ定義か need.always のセットアップ定義が持てば通る。欠けは上流の実装なら失敗、fork の実装なら警告だけ
 // - セットアップ定義の形: after の無いセットアップ定義・guide の住所の違い・need.backend の在らない実装・字面でないセットアップ定義・env の項目の印(optionalIn・publicUrlIn・fallback)
 // - 区分: category が無い・語彙に無いは失敗(fork の定義も)。label が無い・空も失敗
+// - need.connection: 外部の提供元(点 connectionProviders)の名前でなければ失敗
 // - 上流の見分け: src/lib/CATALOG.md の最初の節の lib と src/domains/core/ が上流
 // 実行: pnpm test scripts/structure/extensions/setupServices.test.mjs
 
@@ -73,6 +74,18 @@ test("need.backend が在る実装を指さなければ失敗", () => {
   const { problems } = checkSetupServices({ implementations: [resend], services: [mailService, bad], isUpstream: upstream });
   assert.equal(problems.length, 1);
   assert.match(problems[0], /need\.backend の authClient\.firebase は在る実装でない/);
+});
+
+test("need.connection は在る外部の提供元の名前(providers を渡した時だけ照らす)。readSetupService は connection を読む", () => {
+  const google = service("src/lib/google", "google", body({ need: `{ connection: ["google"] }`, guide: "docs/setup/services/google.md" }));
+  const typo = service("src/lib/x", "x", body({ need: `{ connection: ["twitter"] }`, guide: "docs/setup/services/x.md" }));
+  const read = readSetupService(google);
+  assert.ok(!("problem" in read));
+  assert.deepEqual(read.service.need, { backend: [], feature: [], always: false, connection: ["google"] });
+  const { problems } = checkSetupServices({ implementations: [], services: [google, typo], isUpstream: upstream, providers: ["google", "line", "x"] });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /need\.connection の twitter は在る外部の提供元でない.*google, line, x/);
+  assert.deepEqual(checkSetupServices({ implementations: [], services: [typo], isUpstream: upstream }).problems, []);
 });
 
 test("字面でないセットアップ定義は失敗", () => {

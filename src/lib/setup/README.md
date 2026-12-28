@@ -43,7 +43,8 @@ export const service: SetupService = {
   - `run?`: 値を取ってくる命令 / `check?`: 済んだかを確かめる命令 / `console?`: 管理画面の URL
   - `humanOnly`: 人にしかできない場面 `HumanOnlyScene` の配列(無ければ空)
   - `guide`: 手順の文書 `docs/setup/services/<サービス>.md`(`#見出し` 可)
-- `SetupNeed` = `{ backend?: "<口>.<実装>"[], feature?: <機能の規則の名前>[], always?: true }`。どれにも当たらない定義は「使っていない」として出す(誤りではない)
+- `SetupNeed` = `{ backend?: "<口>.<実装>"[], feature?: <機能の規則の名前>[], always?: true, connection?: <外部の提供元の名前>[] }`。どれにも当たらない定義は「使っていない」として出す(誤りではない)
+  - `connection`: その提供元(lib authBackend の増設点 `connectionProviders` の項目の名前、例 `"google"`)の用途が 1 つでも開いていれば出る。開いた用途の判定は auth の持ち物(`openConnectionUses`)で、lib は名前だけ持つ(上流のログインの定義 google・line・x が使う)
 - `SetupEnvEntry` = `{ how: SetupEnvHow, secret: boolean, optionalIn?: SetupEnvStage[], publicUrlIn?: SetupEnvStage[], fallback?: string }`
   - `SetupEnvHow`: `"generated"`(手元で作る)・`"run"`(`run` の命令で取る)・`"console"`(管理画面から人が写す)
   - `optionalIn?`: この段の env ファイルでは値が無くても足りないとしない(無ければ別の値に落ちる物)。`fallback?` = その時に出す注意 1 行(何に落ちるか。`optionalIn` がある時だけ)
@@ -73,7 +74,7 @@ export const service: SetupService = {
   - 一覧は生成物 `src/wiring/setup.ts`(`pnpm generate extensions`)。実行時に読む所は無い
 - 検査(`pnpm check extensions`、`scripts/structure/extensions/setupServices.mjs`): 選ぶ点の実装の宣言の `env.required` の名前は、出るセットアップ定義(`need.backend` に `"<口>.<実装>"`、か `need.always`)の `env` のどれかが持つ
   - 欠けは上流(Tier1)の実装なら失敗、fork が足した実装なら警告だけ
-  - 定義の形も見る: `after` は在る定義の名前、`guide` は `docs/setup/services/<定義の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前、env の項目の印(段の配列・`optionalIn` の無い `fallback` は誤り)、`label` が空でない、`category` が語彙のどれか(無い・語彙に無いは fork の定義も失敗)
+  - 定義の形も見る: `after` は在る定義の名前、`guide` は `docs/setup/services/<定義の名前>.md`(`#見出し` 可)、`need.backend` は在る実装の名前、`need.connection` は在る外部の提供元の名前、env の項目の印(段の配列・`optionalIn` の無い `fallback` は誤り)、`label` が空でない、`category` が語彙のどれか(無い・語彙に無いは fork の定義も失敗)
 - 区分を足せるのは Tier1 だけ(語彙は `categories.mjs` の 1 か所)。fork が要る区分は `/order next-starter`
 
 ## Related

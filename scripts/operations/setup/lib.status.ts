@@ -16,7 +16,8 @@ export type StatusService = {
   label: string;
   /** 区分(lib setup の SETUP_CATEGORIES の id) */
   category: string;
-  need: { backend: readonly string[]; feature: readonly string[]; always: boolean };
+  /** connection = 用途が開いていれば出る外部の提供元の名前(lib setup の SetupNeed.connection) */
+  need: { backend: readonly string[]; feature: readonly string[]; always: boolean; connection?: readonly string[] };
   after: readonly string[];
   /** セットアップ定義の env の名前 */
   env: readonly string[];
@@ -39,12 +40,14 @@ export type StatusFacts = {
   features: Readonly<Record<string, boolean>>;
   /** 機能の規則の名前 → 人の言葉の名前(規則の label。無い名前は規則の名前のまま出す) */
   featureLabels?: Readonly<Record<string, string>>;
+  /** 外部の提供元の名前 → 開いた用途の人の言葉の名前(auth の openConnectionUses と用途の項目の label。開いた用途の無い提供元は無い) */
+  connections?: Readonly<Record<string, readonly string[]>>;
 };
 
 /** env ファイル 1 つ: 名前 → 値が入っているか・手元の URL を指すか(無いファイル = どれも入っていない) */
 export type EnvPresence = { file: string; isSet: (name: string) => boolean; isLocalUrl?: (name: string) => boolean };
 
-/** セットアップ定義の要り方: always / backend・feature が合った / 合わなかった / need.backend の口が選択表に無い / need が空(任意、guild D3) */
+/** セットアップ定義の要り方: always / backend・feature・connection が合った / 合わなかった / need.backend の口が選択表に無い / need が空(任意、guild D3) */
 export type NeedKind = "always" | "matched" | "unmatched" | "unselected" | "optional";
 
 export type ServiceState = "done" | "missing" | "unused" | "unselected";
@@ -80,18 +83,21 @@ export function missingPorts(facts: StatusFacts): string[] {
 }
 
 /**
- * セットアップ定義の要り方。always、need.backend の "<口>.<実装>" が選択表の選んだ実装、need.feature の規則が開いている、のどれか 1 つで出る(OR)
+ * セットアップ定義の要り方。always、need.backend の "<口>.<実装>" が選択表の選んだ実装、need.feature の規則が開いている、
+ * need.connection の提供元に開いた用途がある、のどれか 1 つで出る(OR)
  */
 export function needOf(service: StatusService, facts: StatusFacts): NeedKind {
   if (service.need.always) return "always";
   const { backend, feature } = service.need;
-  if (backend.length === 0 && feature.length === 0) return "optional";
+  const connection = service.need.connection ?? [];
+  if (backend.length === 0 && feature.length === 0 && connection.length === 0) return "optional";
   const backendHit = backend.some((key) => {
     const dot = key.indexOf(".");
     return dot > 0 && facts.selection[key.slice(0, dot)] === key.slice(dot + 1);
   });
   const featureHit = feature.some((name) => facts.features[name] === true);
-  if (backendHit || featureHit) return "matched";
+  const connectionHit = connection.some((provider) => (facts.connections?.[provider] ?? []).length > 0);
+  if (backendHit || featureHit || connectionHit) return "matched";
   const unselected = new Set(missingPorts(facts));
   return backend.some((key) => unselected.has(key.slice(0, key.indexOf(".")))) ? "unselected" : "unmatched";
 }
@@ -185,7 +191,7 @@ export const FEATURE_WORD = { all: "全機能", optional: "任意", none: "-" } 
 const ITEM_JOIN = "・";
 
 /**
- * 利用機能の列: always か選んだ実装で出る = 全機能、need.feature = 規則の名前(閉じた物は「(無効)」)、need が空 = 任意、どれも無い = -
+ * 利用機能の列: always か選んだ実装で出る = 全機能、need.feature = 規則の名前(閉じた物は「(無効)」)と need.connection の開いた用途の名前、need が空 = 任意、どれも無い = -
  */
 export function featuresOf(service: StatusService, facts: StatusFacts): string {
   if (service.need.always) return FEATURE_WORD.all;
@@ -194,10 +200,13 @@ export function featuresOf(service: StatusService, facts: StatusFacts): string {
     return dot > 0 && facts.selection[key.slice(0, dot)] === key.slice(dot + 1);
   });
   if (backendHit) return FEATURE_WORD.all;
-  if (service.need.feature.length > 0) {
-    return service.need.feature.map((name) => `${facts.featureLabels?.[name] ?? name}${facts.features[name] === true ? "" : "(無効)"}`).join(ITEM_JOIN);
-  }
-  return service.need.backend.length === 0 ? FEATURE_WORD.optional : FEATURE_WORD.none;
+  const connection = service.need.connection ?? [];
+  const named = [
+    ...service.need.feature.map((name) => `${facts.featureLabels?.[name] ?? name}${facts.features[name] === true ? "" : "(無効)"}`),
+    ...new Set(connection.flatMap((provider) => facts.connections?.[provider] ?? [])),
+  ];
+  if (named.length > 0) return named.join(ITEM_JOIN);
+  return service.need.backend.length === 0 && connection.length === 0 ? FEATURE_WORD.optional : FEATURE_WORD.none;
 }
 
 /** 1 つのファイルでの定義の状態 → 表の言葉(選択表に無い口の定義は未設定に数える) */

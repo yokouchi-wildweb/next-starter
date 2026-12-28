@@ -29,24 +29,25 @@ pnpm ops setup env-production <名前> [--value-file=<道>]   # .env.production 
 
 ### status
 
-- 読む物: セットアップ定義(生成器と同じ探し方 `planExtensions` とセットアップ定義の読み手 `readSetupService`、`scripts/structure/extensions/`)・区分の語彙(`@/lib/setup/node.mjs` の `SETUP_CATEGORIES`)・選ぶ点の口(`select.port`)・`backend-selection.json`・機能の開閉と名前(`@/featureGate/node` の規則の `enabled()`・`label`)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)・Vercel のリンクのファイル(`.vercel/project.json` か `.vercel/repo.json`、`scripts/operations/vercel/lib.vercel.mjs` の `vercelLinkFiles`)
+- 読む物: セットアップ定義(生成器と同じ探し方 `planExtensions` とセットアップ定義の読み手 `readSetupService`、`scripts/structure/extensions/`)・区分の語彙(`@/lib/setup/node.mjs` の `SETUP_CATEGORIES`)・選ぶ点の口(`select.port`)・`backend-selection.json`・機能の開閉と名前(`@/featureGate/node` の規則の `enabled()`・`label`)・外部の提供元の開いた用途(auth の設定 `connections`・用途の項目(auth の点 `connectionUses`、字面で名前・ドメイン・`label`)・門番の `domainOpen` → auth の `openConnectionUses`)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)・Vercel のリンクのファイル(`.vercel/project.json` か `.vercel/repo.json`、`scripts/operations/vercel/lib.vercel.mjs` の `vercelLinkFiles`)
 - セットアップ定義が出るか(どれか 1 つで出る):
   - `need.always`
   - `need.backend` の `"<口>.<実装>"` が `backend-selection.json` の選んだ実装
   - `need.feature` の機能が開いている
+  - `need.connection` の提供元に開いた用途がある(設定 `connections` で enabled ∧ 用途の項目のドメインが開。提供元の鍵の有無は数えない)
 - 選択表に鍵の無い口: 一覧の前に口ごとに 1 行(`pnpm workflow backend-selection fill` で今の env から書く)。その口を `need.backend` に持つセットアップ定義は、使わないと数えず「選択表に無い」
 - ファイルごとの状態(入っている = 値が空でない):
   - 出るセットアップ定義: env が全部入っている = 済、欠け = 足りない(欠けた名前)
   - 出ないセットアップ定義: 使わない
-  - need が空のセットアップ定義(任意。外部ログインなど): どれも無い = 使わない、全部 = 済、一部 = 足りない
+  - need が空のセットアップ定義(任意): どれも無い = 使わない、全部 = 済、一部 = 足りない
   - env の項目の印(lib setup の `SetupEnvEntry`): `optionalIn` の段のファイルでは無くても足りないとせず、`fallback` の注意を 1 行出す / `publicUrlIn` の段のファイルで手元の URL(localhost・127.0.0.1・0.0.0.0・[::1]・*.localhost)を指す値は足りない(`(手元の URL)`)
   - 段 = ファイル名の `.env.` の後(`.env.development` = development、`.env.production` = production)
 - 本番のファイルに足りない物が 1 つでもあれば末尾に 1 行: 本番の値を Vercel にだけ置くなら `pnpm ops vercel env-ls production` で確かめる(status はネットを読まない)
 - 出力 1 = 箱の表(列: 区分 / 採用サービス / 利用機能 / 開発環境(`.env.development`)/ 本番環境(`.env.production`))
   - 行 = 区分の語彙の順。`rows: "one"` = 区分で 1 行(採用サービス = 使われている定義の `label` を「・」で。`summary: "generated"` の区分は「自動生成(N 件)」、使われている定義が無ければ `-`)、`rows: "each"` = 定義ごとに 1 行
-  - 使われている = 出る(always / 選んだ実装 / 開いた機能)・口が選択表に無い・任意で値が 1 つでもある
+  - 使われている = 出る(always / 選んだ実装 / 開いた機能 / 開いた用途)・口が選択表に無い・任意で値が 1 つでもある
   - 状態の言葉: 設定済み(定義が全部 済)/ 未設定(どれかが足りない、か口が選択表に無い)/ 対象外(使わない・任意で値が無い)
-  - 利用機能: always か選んだ実装で出る = 全機能、`need.feature` = 規則の `label`(閉じた機能は「(無効)」)、need が空 = 任意、ほか = `-`。1 行に複数の定義なら全機能が勝ち、機能の名前は重ねない
+  - 利用機能: always か選んだ実装で出る = 全機能、`need.feature` = 規則の `label`(閉じた機能は「(無効)」)と `need.connection` の開いた用途の `label`(例 ログイン・通知)、need が空 = 任意、ほか = `-`。1 行に複数の定義なら全機能が勝ち、機能の名前は重ねない
   - 最後の行 = ホスティング: Vercel・全機能・開発環境 `-`・本番環境 連携済み(リンクのファイルがある)/ 未連携(ネットは読まない)
 - 出力 2 = 表の下: 自動生成の区分の中身(`<区分>の自動生成(N 件): <label>・…`)と「未設定の内訳・注意」(未設定か注意のある定義ごとに `- <区分> <label>(<名前>: <題>)  (after: … / 人: …)  <手順のページ>`、その下にファイルごとの `未設定 <名前>`・`未設定(選択表に口が無い)`・`注意: <fallback>`)
 - `--json`: `{ missingPorts: [口], services: [{ name, title, label, category, features, guide, after, humanOnly, need: "always" | "matched" | "unmatched" | "unselected" | "optional", files: { "<ファイル>": { state: "done" | "missing" | "unused" | "unselected", missing: [名前], localUrl?: [名前], fallback?: [注意] } } }], table: [{ category, categoryLabel, service, services: [名前], features, cells: { "<ファイル>": 状態の言葉 } }], hosting: { service, linked } }`
@@ -71,7 +72,7 @@ pnpm ops setup env-production <名前> [--value-file=<道>]   # .env.production 
 
 ## Verification
 
-- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・断る形で何も書かない・値を出さない・守りは前半の後で書く前)
+- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・need.connection(開いた用途で出る・利用機能は用途の名前・どれも閉なら対象外)・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・断る形で何も書かない・値を出さない・守りは前半の後で書く前)
 
 ## Related
 

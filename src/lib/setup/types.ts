@@ -11,6 +11,11 @@ export type SetupNeed = {
   feature?: readonly string[];
   /** 常に出す(どのリポも要るサービス) */
   always?: true;
+  /**
+   * 用途が 1 つでも開いていれば出す外部の提供元の名前(lib authBackend の増設点 connectionProviders の項目の名前、例 "google")。
+   * 開いた用途の判定は auth の持ち物で、lib は名前だけ持つ(事実は pnpm ops setup status が集めて渡す)
+   */
+  connection?: readonly string[];
 };
 
 /** 環境変数の値の手に入れ方 */

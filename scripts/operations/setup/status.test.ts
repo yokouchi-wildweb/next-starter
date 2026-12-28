@@ -138,6 +138,21 @@ test("利用機能: always・選んだ実装 = 全機能、need.feature = 規則
   assert.equal(featuresOf(service("sendgrid", { need: { backend: ["mail.sendgrid"], feature: [], always: false } }), facts), "-");
 });
 
+test("need.connection: 提供元に開いた用途があれば出て(値なし = 未設定)、利用機能は開いた用途の名前。どれも閉なら対象外", () => {
+  const withOpen = { ...facts, connections: { google: ["ログイン"], line: ["ログイン", "通知"] } };
+  const google = service("google", { category: "login", need: { backend: [], feature: [], always: false, connection: ["google"] }, env: ["GOOGLE_ID"] });
+  const line = service("line", { category: "login", need: { backend: [], feature: [], always: false, connection: ["line"] }, env: ["LINE_ID"] });
+  const x = service("x", { category: "login", need: { backend: [], feature: [], always: false, connection: ["x"] }, env: ["X_ID"] });
+  assert.equal(needOf(google, withOpen), "matched");
+  assert.equal(needOf(x, withOpen), "unmatched");
+  assert.equal(needOf(google, facts), "unmatched");
+  assert.equal(featuresOf(google, withOpen), "ログイン");
+  assert.equal(featuresOf(line, withOpen), "ログイン・通知");
+  assert.equal(featuresOf(x, withOpen), "-");
+  const [g, l, xs] = serviceStatuses([google, line, x], withOpen, [env(".env.development", { LINE_ID: "l" })]);
+  assert.deepEqual([g.files[".env.development"], l.files[".env.development"].state, xs.files[".env.development"].state], [{ state: "missing", missing: ["GOOGLE_ID"] }, "done", "unused"]);
+});
+
 test("箱の表: 区分の順、rows one は使われている定義を 1 行に(自動生成は件数)、rows each は定義ごと。状態の言葉とホスティングの行", () => {
   const always = { backend: [], feature: [], always: true };
   const services = [
