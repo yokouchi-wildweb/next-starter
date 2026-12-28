@@ -101,7 +101,7 @@ await messagingService.sendMessage(orderShipped, {
 - 連絡定義: コードが配る連絡 1 本 = `<domain>/plugs/messages/<名前>.ts`（`defineMessage`、データだけ）。鍵・カテゴリー・vars・レイアウト・欄の中身 → src/lib/messaging/README.md Usage
 - 自由連絡・テンプレート: 管理者がその場で書く連絡（`sendFreeMessage`、送るモーダル）と、その文面を DB に保存した物（`message_templates`、門 `messagingTemplates`）→ services/server/templates/README.md・components/README.md
 - カテゴリーと種別: 連絡はカテゴリー 1 つに属し、カテゴリーが種別（7 つ）と送信チャンネルを持つ。配信停止・好みの単位 → 下の「連絡を足す」・lib/messaging README Internals「定義で間違えやすい線」
-- レイアウト: 見た目と欄の宣言（`plugs/messagingLayouts/<名前>/layout.ts`）。上流は simple・notice・link・welcome・statement・alert → plugs/messagingLayouts/README.md
+- レイアウト: 見た目と欄の宣言（`plugs/messagingLayouts/<名前>/layout.ts`）。上流は simple（シンプル）・notice（汎用）の 2 つ（D241）→ plugs/messagingLayouts/README.md
 - 描き方の部品と 3 段: レイアウトの送信チャンネルごとの部品（`email.tsx`・`inApp.tsx` が 1 行スイッチの部品を読む）> 送信チャンネルの汎用の描き方 > 要約。全メールの枠は `src/lib/mail/frame/MailFrame.tsx` → plugs/messagingLayouts/README.md Extension・Internals
 - 送信チャンネル: email・inApp・line（`plugs/messagingChannels/<名前>/`）。宛先の決め方と送る関数 → plugs/messagingChannels/README.md
 - 埋め込み情報: 文面の `{{鍵}}`。定義の vars（送る時に渡す）・共通の文脈（`recipientName`・`recipientEmail`・`serviceName`・`serviceNameShort`・`appBaseUrl`）・enrichers（送る口が足す値、`plugs/messagingEnrichers/<名前>.ts`）→ lib/messaging README API「埋め込み情報」・下の Extension
@@ -202,7 +202,7 @@ await messagingService.sendMessageToMany(campaign, {
    - カテゴリーの名前は 2 つ: `label` = 利用者に見せる（好みの設定・配信停止・受け取り箱）、`adminLabel` = 管理画面（無い = `label`）
    - 種別の表示名（config の `kindLabels`: 種別ごとに `label`（利用者の画面）と任意の `adminLabel`（管理画面、無ければ label）。fork は `src/config/domains/messaging.config.ts` で変える。読むのは `presenters.ts` の `messageKindLabel` / `messageKindAdminLabel`、D186・D187・D189）。上流の既定: functional 機能通知 / transactional 手続き通知 / security セキュリティ / announcement 運営告知 / direct 個別連絡 / activity アクティビティ / promotion プロモーション
 4. 見た目 = レイアウト（`plugs/messagingLayouts/<名前>/`、plugs/messagingLayouts/README.md）。上流は simple（シンプル）・notice（汎用）の 2 つ（D241、上流の連絡は全部 simple）。定義は `layout` と `values`（レイアウトの欄の中身）を書く
-5. 実例: auth の連絡（link・alert）・user の連絡（welcome）・wallet の失効の知らせ（statement、cron、`runAsSystem` + 冪等の鍵）と残高の変更（notice）・管理者が記録の宛先から送る bankTransferReview のお振込の確認（statement、`recordVars`・`adminTargets: ["records"]`）
+5. 実例（上流の連絡 14 本はどれも simple、D241）: auth の連絡・user の連絡・wallet の失効の知らせ（cron、`runAsSystem` + 冪等の鍵）と残高の変更・管理者が記録の宛先から送る bankTransferReview のお振込の確認（`recordVars`・`adminTargets: ["records"]`）
 
 ### 運用で間違えやすい線
 

@@ -13,7 +13,7 @@
 形:
 
 - 1 つのフォルダ = 1 つのレイアウト。`layout.ts`（`defineMessageLayout`: 欄の宣言・欄ごとの仮の文 `placeholder`・要約 `summary`・管理者が選べる印 `adminSelectable`・版 `version` と改版の対応 `revisions`）+ 送信チャンネルごとの描き方（任意: `email.tsx` = server、`inApp.tsx` = client）
-- 1 つのレイアウトで全送信チャンネル。送信チャンネルだけの欄は欄の宣言の `channels` に送信チャンネルの鍵を持つ（例 statement の `shortBody` はお知らせと LINE だけ）。レイアウトは種別・カテゴリー・送信チャンネルの一覧を知らない
+- 1 つのレイアウトで全送信チャンネル。送信チャンネルだけの欄は欄の宣言の `channels` に送信チャンネルの鍵を持つ（上流の simple・notice は全欄が全送信チャンネル。件名はメールの時だけ必須 = `requiredFor: ["email"]`）。レイアウトは種別・カテゴリー・送信チャンネルの一覧を知らない
 - 欄の型は lib の語彙で固定（1行テキスト・段落・複数行テキスト・画像・ボタン・リンク・日付・数・選択肢・並び・組・ラベルと値・ブロックの並び）。ブロックの並びの欄は `{ allow, min, max }`（小見出し・段落・ボタン・画像・区切り・ラベルと値・箇条書き）
 - 見た目の差し替え: 送信チャンネルごとの描き方は 1 行スイッチ（`NoticeEmail.tsx` → `.default.tsx`、fork は `.replace.tsx`）。全メールの枠（ロゴ・色・末尾）は lib/mail の `MailFrame` のスイッチで一度に替える
 - 生成の一覧は 3 つ: レイアウト（`extensions/messagingLayouts.ts`）・メールの描き方（server、`layoutEmails`）・お知らせの描き方（client、`layoutInApps`）

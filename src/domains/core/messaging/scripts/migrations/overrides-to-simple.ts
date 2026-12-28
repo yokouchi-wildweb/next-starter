@@ -1,5 +1,5 @@
 // src/domains/core/messaging/scripts/migrations/overrides-to-simple.ts
-// 移行(1 回きり、notice 20261228-120000-mail-common-shape): 上流の連絡 14 本の、管理画面で直した文言の行(message_overrides の旧い欄の鍵)を
+// 移行(1 回きり、notice 20261228-182410-mail-common-shape): 上流の連絡 14 本の、管理画面で直した文言の行(message_overrides の旧い欄の鍵)を
 // シンプルの欄(D241、指令 23)の行にする。変換は ./lib.overrides-to-simple.ts(純関数)。
 // - 流す時: 新しいコードを出荷した直後(今動いている旧い版は旧い欄を読むので、先に流すと直した文言が効かなくなる)
 // - 引数: --dry-run(書かずに移す・消す・捨てる行を出す)/ --backup-to=<パス>(本実行で必須。書く前に message_overrides を taskBackup で写す)
@@ -8,7 +8,7 @@ import { TaskNotStartedError, type OneShotTask } from "@/lib/task";
 
 export const task: OneShotTask = {
   name: "messaging:overrides-to-simple",
-  notice: "20261228-120000-mail-common-shape",
+  notice: "20261228-182410-mail-common-shape",
   dryRun: true,
   run: async () => {
     const args = process.argv.slice(3);
