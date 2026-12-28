@@ -2,7 +2,7 @@
 
 ## Overview
 
-件名とブロックの並び（小見出し・段落・ボタン・画像・区切り・ラベルと値・箇条書き）で書くお知らせのレイアウト（D122・D123）。管理者がテンプレートで選べる（`adminSelectable: true`）。受け口の仕組みは `../README.md`、型と語彙は `src/lib/messaging/README.md`「レイアウト」。管理者が直に選ぶ自由連絡・管理者のテンプレート・wallet の `adjustmentNotice` が使う。短い形は `simple`。
+件名とブロックの並び（小見出し・段落・ボタン・画像・区切り・ラベルと値・箇条書き）で書くお知らせのレイアウト（D122・D123）。管理者がテンプレートで選べる（`adminSelectable: true`）。受け口の仕組みは `../README.md`、型と語彙は `src/lib/messaging/README.md`「レイアウト」。管理者が直に選ぶ自由連絡・管理者のテンプレートが使う。短い形は `simple`。
 
 ## Usage
 

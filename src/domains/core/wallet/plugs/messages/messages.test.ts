@@ -1,7 +1,6 @@
-// wallet の連絡 3 本(失効の予告・失効の本通知・残高の変更)の検査:
+// wallet の連絡 2 本(失効の予告・失効の本通知)の検査(残高の変更の知らせは廃止、D249):
 // - メール: 件名と見える文面が前の送り方(config の copy を管理者のお知らせのメールに入れたもの)と同じ
 // - inApp: レイアウトの要約(題 = 件名、本文 = 本文)。失効の 2 本は前の短い本文ではなくメールと同じ本文になる(指令 55、S6 まで)。
-//   残高の変更は題と本文が前の組み立て(buildTitle・buildBody)と同じ
 // - 送る口と同じくレイアウト simple(シンプル)の描き方で描く
 // 実行: pnpm test src/domains/core/wallet/messages
 import { test } from "node:test";
@@ -13,10 +12,7 @@ import { render } from "@react-email/render";
 
 import { MAIL_THEME_COLORS } from "@/lib/mail";
 
-import { walletConfig, type WalletType } from "@/domains/wallet/config";
 
-import { adjustmentNoticeVars } from "@/domains/core/wallet/services/server/notification/sendAdjustmentNotification";
-import { message as adjustmentNotice } from "./adjustmentNotice";
 import { message as expiredNotice } from "./expiredNotice";
 import { message as expiringNotice } from "./expiringNotice";
 import { messagingCategories } from "@/domains/core/messaging/extensions/messagingCategories";
@@ -115,57 +111,33 @@ test("失効の本通知: メールと inApp の文面が前と同じ", tier1Onl
   });
 });
 
-test("残高の変更: 題と本文が前の組み立てと同じ(理由のあり・なし、操作 3 つと知らない操作)", () => {
-  const walletType = Object.keys(walletConfig.currency)[0] as WalletType;
-  const { label, unit } = walletConfig.currency[walletType];
-  const base = { walletType, amount: 1000, balanceBefore: 0, balanceAfter: 1000 };
-  const render = (input: Parameters<typeof adjustmentNoticeVars>[0]) => {
-    const vars = adjustmentNoticeVars(input);
-    adjustmentNotice.vars.parse(vars);
-    return inAppOf(adjustmentNotice, vars);
-  };
-  const increment = render({ ...base, changeMethod: "INCREMENT", reason: "キャンペーン" });
-  assert.equal(increment.title, `${label}残高が変更されました`);
-  assert.equal(increment.body, `操作: 増加\n金額: +1,000 ${unit}\n残高: 1,000 ${unit}\n理由: キャンペーン`);
-  assert.equal(render({ ...base, changeMethod: "DECREMENT" }).body, `操作: 減少\n金額: -1,000 ${unit}\n残高: 1,000 ${unit}`);
-  assert.equal(render({ ...base, changeMethod: "SET", reason: null }).body, `操作: 残高設定\n金額: 1,000 ${unit}\n残高: 1,000 ${unit}`);
-  assert.equal(render({ ...base, changeMethod: "OTHER" }).body, `操作: OTHER\n金額: 1,000 ${unit}\n残高: 1,000 ${unit}`);
-  // 文面を組み替える fork 向けの値: 符号なしの額と理由だけ
-  const vars = adjustmentNoticeVars({ ...base, changeMethod: "DECREMENT", amount: 500, reason: "誤付与の訂正" });
-  assert.equal(vars.amount, `500 ${unit}`);
-  assert.equal(vars.reason, "誤付与の訂正");
-  assert.equal(adjustmentNoticeVars({ ...base, changeMethod: "INCREMENT", reason: null }).reason, "");
-});
-
-test("カテゴリー: 失効の予告・失効・残高の変更はどれも種別 transactional(失効の予告は利用者が止められない D207・D208)。送信チャンネルはカテゴリーから", () => {
-  for (const definition of [expiringNotice, expiredNotice, adjustmentNotice]) assert.equal(definition.required, undefined);
+test("カテゴリー: 失効の予告・失効はどちらも種別 transactional(失効の予告は利用者が止められない D207・D208)。送信チャンネルはカテゴリーから", () => {
+  for (const definition of [expiringNotice, expiredNotice]) assert.equal(definition.required, undefined);
   assert.deepEqual(
-    [expiringNotice, expiredNotice, adjustmentNotice].map((definition) => {
+    [expiringNotice, expiredNotice].map((definition) => {
       const category = categories[definition.category]!;
       return [definition.category, category.kind, [...category.channels]];
     }),
     [
       ["walletExpiring", "transactional", ["email", "inApp"]],
       ["walletExpired", "transactional", ["email", "inApp"]],
-      ["walletAdjusted", "transactional", ["inApp"]],
     ],
   );
 });
 
-test("レイアウト: 3 本ともシンプル(D241)", () => {
+test("レイアウト: 2 本ともシンプル(D241)", () => {
   assert.equal(expiringNotice.layout, "simple");
   assert.equal(expiredNotice.layout, "simple");
-  assert.equal(adjustmentNotice.layout, "simple");
 });
 
-test("見出し(D244): 3 本とも件名と同じ文字の見出しを持つ(空にして件名の読み替えに頼らない)", () => {
-  for (const definition of [expiringNotice, expiredNotice, adjustmentNotice]) {
+test("見出し(D244): 2 本とも件名と同じ文字の見出しを持つ(空にして件名の読み替えに頼らない)", () => {
+  for (const definition of [expiringNotice, expiredNotice]) {
     assert.equal(definition.values.heading, definition.values.subject, definition.key);
   }
 });
 
 test("説明(D247): どれもいつ送られるかの説明(description)を持つ(管理画面のシステム通知の一覧に出す)", () => {
-  for (const definition of [expiringNotice, expiredNotice, adjustmentNotice]) {
+  for (const definition of [expiringNotice, expiredNotice]) {
     assert.ok(typeof definition.description === "string" && definition.description.trim() !== "", definition.key);
   }
 });

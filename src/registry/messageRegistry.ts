@@ -52,10 +52,6 @@ export const messageRegistry: MessageRegistry = {
     key: "user.registrationComplete",
     definition: () => import("@/domains/core/user/plugs/messages/registrationComplete"),
   },
-  "wallet.adjustmentNotice": {
-    key: "wallet.adjustmentNotice",
-    definition: () => import("@/domains/core/wallet/plugs/messages/adjustmentNotice"),
-  },
   "wallet.expiredNotice": {
     key: "wallet.expiredNotice",
     definition: () => import("@/domains/core/wallet/plugs/messages/expiredNotice"),

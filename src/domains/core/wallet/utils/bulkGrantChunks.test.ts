@@ -12,16 +12,14 @@ const result = (over: Partial<BulkGrantResult>): BulkGrantResult => ({
   granted: [],
   skipped: [],
   total: 0,
-  notified: 0,
-  notifyFailed: [],
   ...over,
 });
 
-test("束の結果をつなぎ、合計と知らせの数を足し、書いた束の requestBatchIds を束の順に持つ", () => {
+test("束の結果をつなぎ、合計を足し、書いた束の requestBatchIds を束の順に持つ", () => {
   const merged = mergeBulkGrantResults(
     [
-      result({ requestBatchId: "b1", granted: [{ userId: "u1", amount: 100 }], total: 100, notified: 1 }),
-      result({ requestBatchId: "b2", granted: [{ userId: "u3", amount: 50 }], skipped: [{ userId: "u2", why: "削除済み" }], total: 50, notifyFailed: [{ userId: "u3", error: "x" }] }),
+      result({ requestBatchId: "b1", granted: [{ userId: "u1", amount: 100 }], total: 100 }),
+      result({ requestBatchId: "b2", granted: [{ userId: "u3", amount: 50 }], skipped: [{ userId: "u2", why: "削除済み" }], total: 50 }),
     ],
     false,
   );
@@ -31,8 +29,6 @@ test("束の結果をつなぎ、合計と知らせの数を足し、書いた�
     granted: [{ userId: "u1", amount: 100 }, { userId: "u3", amount: 50 }],
     skipped: [{ userId: "u2", why: "削除済み" }],
     total: 150,
-    notified: 1,
-    notifyFailed: [{ userId: "u3", error: "x" }],
   });
 });
 

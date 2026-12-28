@@ -6,18 +6,17 @@
 // - 種類(kind): grant = 付与の種類 admin_adjustment、compensation = compensation(お詫び・補填)。区分はどちらも admin_adjustment
 //   (発行には数えない。AMENDMENT 1 = c)、reason_key で見分ける
 // - 飛ばす(書かない): 知らない id・削除済みのユーザー。先に止める: 額が正の整数でない・重なり・空・上限 MAX_BULK_GRANT_USERS 超え・知らない通貨・理由なし
-// - notify: commit の後に 1 人ずつ sendAdjustmentNotification(連絡 wallet.adjustmentNotice を受け取り箱へ。送り手は失敗を投げずにログに出す。投げた分は付与を戻さず notifyFailed に並べる)
+// - 付けた人への知らせは送らない(残高の変更の知らせは廃止、D249。送るなら管理者が送信の画面から)
 // - 取り消し: walletService.reverseHistory({ requestBatchId })(pnpm task wallet:reverse-history -- --batch <requestBatchId>)
 // 呼び手: 運用コマンド pnpm task wallet:bulk-grant。後で管理画面からも同じ関数を呼ぶ(L1.34)
 
 import { randomUUID } from "node:crypto";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { VALID_WALLET_TYPES } from "@/domains/core/wallet/utils/currency";
 import type { BulkGrantKind, BulkGrantParams, BulkGrantResult } from "@/domains/core/wallet/services/types";
-import { WalletHistoryTable } from "@/domains/core/walletHistory/entities/drizzle";
 import { db } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
 
@@ -75,7 +74,7 @@ export async function bulkGrant(params: BulkGrantParams): Promise<BulkGrantResul
   const reason = params.reason.trim();
   const { ok, skipped } = await splitByUser(params);
   const total = ok.reduce((sum, g) => sum + g.amount, 0);
-  const result: BulkGrantResult = { dryRun, requestBatchId: null, granted: ok, skipped, total, notified: 0, notifyFailed: [] };
+  const result: BulkGrantResult = { dryRun, requestBatchId: null, granted: ok, skipped, total };
   if (dryRun || ok.length === 0) return result;
 
   const requestBatchId = randomUUID();
@@ -103,21 +102,5 @@ export async function bulkGrant(params: BulkGrantParams): Promise<BulkGrantResul
     }
   });
   result.requestBatchId = requestBatchId;
-
-  if (params.notify) {
-    const { sendAdjustmentNotification } = await import("../notification/sendAdjustmentNotification");
-    const rows = await db
-      .select({ userId: WalletHistoryTable.user_id, before: WalletHistoryTable.balance_before, after: WalletHistoryTable.balance_after, delta: WalletHistoryTable.points_delta })
-      .from(WalletHistoryTable)
-      .where(and(eq(WalletHistoryTable.request_batch_id, requestBatchId), eq(WalletHistoryTable.type, params.walletType)));
-    for (const row of rows) {
-      try {
-        await sendAdjustmentNotification({ userId: row.userId, walletType: params.walletType, changeMethod: "INCREMENT", amount: row.delta, balanceBefore: row.before, balanceAfter: row.after, reason });
-        result.notified += 1;
-      } catch (error) {
-        result.notifyFailed.push({ userId: row.userId, error: error instanceof Error ? error.message : String(error) });
-      }
-    }
-  }
   return result;
 }

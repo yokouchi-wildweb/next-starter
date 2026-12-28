@@ -15,7 +15,7 @@ import { message as expiredNoticeMessage } from "@/domains/core/wallet/plugs/mes
 import { getExpiredNotice } from "@/domains/core/wallet/utils/expiration";
 import { formatLocalDate } from "@/domains/core/wallet/utils/expirationNoticeDate";
 import { listExpirationResults } from "../lots/listExpirationResults";
-import { formatAmount } from "./adjustmentNotificationFormat";
+import { formatAmount } from "./amountFormat";
 import {
   ExpirationNoticeStopError,
   createExpirationNoticeCounts,

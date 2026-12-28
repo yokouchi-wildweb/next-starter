@@ -17,7 +17,5 @@ export function mergeBulkGrantResults(results: readonly BulkGrantResult[], dryRu
     granted: results.flatMap((result) => result.granted),
     skipped: results.flatMap((result) => result.skipped),
     total: results.reduce((sum, result) => sum + result.total, 0),
-    notified: results.reduce((sum, result) => sum + result.notified, 0),
-    notifyFailed: results.flatMap((result) => result.notifyFailed),
   };
 }

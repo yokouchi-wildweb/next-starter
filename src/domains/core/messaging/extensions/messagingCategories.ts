@@ -14,7 +14,6 @@ import { category as messagingCategories_messaging_announcement } from "@/domain
 import { category as messagingCategories_messaging_operatorDirect } from "@/domains/core/messaging/plugs/messagingCategories/operatorDirect";
 import { category as messagingCategories_messaging_promotion } from "@/domains/core/messaging/plugs/messagingCategories/promotion";
 import { category as messagingCategories_user_registrationComplete } from "@/domains/core/user/plugs/messagingCategories/registrationComplete";
-import { category as messagingCategories_wallet_walletAdjusted } from "@/domains/core/wallet/plugs/messagingCategories/walletAdjusted";
 import { category as messagingCategories_wallet_walletExpired } from "@/domains/core/wallet/plugs/messagingCategories/walletExpired";
 import { category as messagingCategories_wallet_walletExpiring } from "@/domains/core/wallet/plugs/messagingCategories/walletExpiring";
 
@@ -30,7 +29,6 @@ export const messagingCategories: { domain: string | null; name: string; require
   { domain: "messaging", name: "operatorDirect", requires: [], plug: messagingCategories_messaging_operatorDirect },
   { domain: "messaging", name: "promotion", requires: [], plug: messagingCategories_messaging_promotion },
   { domain: "user", name: "registrationComplete", requires: [], plug: messagingCategories_user_registrationComplete },
-  { domain: "wallet", name: "walletAdjusted", requires: [], plug: messagingCategories_wallet_walletAdjusted },
   { domain: "wallet", name: "walletExpired", requires: [], plug: messagingCategories_wallet_walletExpired },
   { domain: "wallet", name: "walletExpiring", requires: [], plug: messagingCategories_wallet_walletExpiring },
 ];

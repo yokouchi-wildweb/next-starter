@@ -11,13 +11,12 @@ const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const base = ["--wallet-type", "regular_coin", "--kind", "compensation", "--reason", "障害のお詫び"];
 
-test("--users + --amount: 同じ額、--notify・--dry-run を読む", () => {
-  assert.deepEqual(readBulkGrantArgs([...base, "--users", `${A},${B}`, "--amount", "3", "--notify", "--dry-run"]), {
+test("--users + --amount: 同じ額、--dry-run を読む", () => {
+  assert.deepEqual(readBulkGrantArgs([...base, "--users", `${A},${B}`, "--amount", "3", "--dry-run"]), {
     walletType: "regular_coin",
     kind: "compensation",
     grants: [{ userId: A, amount: 3 }, { userId: B, amount: 3 }],
     reason: "障害のお詫び",
-    notify: true,
     dryRun: true,
   });
 });

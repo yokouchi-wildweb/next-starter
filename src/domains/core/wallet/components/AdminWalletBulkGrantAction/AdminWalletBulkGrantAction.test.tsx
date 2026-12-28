@@ -36,8 +36,6 @@ mock.module("@/domains/core/wallet/hooks/useBulkGrantWallet", {
           granted: params.grants.slice(1),
           skipped: [{ userId: params.grants[0].userId, why: "削除済み" }],
           total: params.grants.slice(1).reduce((sum, row) => sum + row.amount, 0),
-          notified: 0,
-          notifyFailed: [],
         };
       },
     }),
@@ -62,9 +60,6 @@ const typer = (name: string, value: string) => {
 };
 mock.module("@/components/Input/Input", { namedExports: { Input: typer("amount", "100") } });
 mock.module("@/components/Input/Textarea", { namedExports: { Textarea: typer("reason", "障害のお詫び") } });
-mock.module("@/components/Input/BooleanCheckboxInput", {
-  namedExports: { BooleanCheckboxInput: (props: { onChange: (v: boolean) => void }) => createElement("button", { type: "button", onClick: () => props.onChange(true) }, "type:notify") },
-});
 mock.module("@/components/Input/Select", {
   namedExports: {
     SelectInput: (props: { options: { value: string; label: string }[]; onChange: (v: string) => void }) =>
@@ -120,7 +115,6 @@ test("確かめる = dryRun で呼んで計画を出し、実行 = dryRun なし
   await click(view.container, "まとめて付与");
   assert.equal(byText(view.container, "確かめる")?.disabled, true, "額と理由が揃うまで確かめられない");
   await click(view.container, "pick:お詫び・補填");
-  await click(view.container, "type:notify");
   await fill(view.container);
   await click(view.container, "確かめる");
   assert.deepEqual(calls, [
@@ -133,7 +127,6 @@ test("確かめる = dryRun で呼んで計画を出し、実行 = dryRun なし
         { userId: "u3", amount: 100 },
       ],
       reason: "障害のお詫び",
-      notify: true,
       dryRun: true,
     },
   ]);

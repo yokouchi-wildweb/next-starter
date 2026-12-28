@@ -2,7 +2,7 @@
 // 管理一覧の一括操作の作成関数: 選んだ利用者へのまとめての付与・補填(@/lib/crud の bulk*Action と同じ形 = meta + options → BulkActionItem)。
 // 選んだ記録の id = 利用者 id。上流は項目を差さない(D304): fork が自分の一覧のドメインの plugs/adminBulkActions/<名前>.tsx で数行の項目にする
 // (書き方: wallet README「一括付与と補填」)。中身は hook useBulkGrantWallet(= 管理の API = 運用コマンド wallet:bulk-grant と同じ関数)。
-// 流れ: 入力(通貨・種類・全員に同じ額・理由・知らせ)→ 確かめる(dryRun: 付ける人数・合計・飛ばす人)→ 実行 → トースト → onDone。
+// 流れ: 入力(通貨・種類・全員に同じ額・理由)→ 確かめる(dryRun: 付ける人数・合計・飛ばす人)→ 実行 → トースト → onDone。
 // 確かめた後に入力を変えると確かめ直し(実行は新しい確かめの後だけ)。上限を超える選択は hook が束に分けて送る
 
 "use client";
@@ -11,7 +11,6 @@ import { useState } from "react";
 import { Coins } from "lucide-react";
 
 import { Button } from "@/components/Button/Button";
-import { BooleanCheckboxInput } from "@/components/Input/BooleanCheckboxInput";
 import { Input } from "@/components/Input/Input";
 import { Label } from "@/components/Input/Label";
 import { SelectInput } from "@/components/Input/Select";
@@ -46,7 +45,7 @@ const KIND_OPTIONS: { value: BulkGrantKind; label: string }[] = [
 
 const count = (n: number) => `${n.toLocaleString("ja-JP")} 人`;
 
-type Draft = { walletType: string; kind: BulkGrantKind; amount: string; reason: string; notify: boolean };
+type Draft = { walletType: string; kind: BulkGrantKind; amount: string; reason: string };
 
 const parseAmount = (value: string): number | null => {
   const amount = Number(value);
@@ -55,7 +54,7 @@ const parseAmount = (value: string): number | null => {
 
 function GrantSelection({ selection, onDone, label }: BulkActionProps<unknown> & { label: string }) {
   const currencies = Object.entries(walletConfig.currency) as [WalletType, { label: string }][];
-  const blank: Draft = { walletType: currencies[0]?.[0] ?? "", kind: "grant", amount: "", reason: "", notify: false };
+  const blank: Draft = { walletType: currencies[0]?.[0] ?? "", kind: "grant", amount: "", reason: "" };
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(blank);
   const [plan, setPlan] = useState<BulkGrantRunResult | null>(null);
@@ -81,7 +80,6 @@ function GrantSelection({ selection, onDone, label }: BulkActionProps<unknown> &
         kind: draft.kind,
         grants: ids.map((userId) => ({ userId, amount })),
         reason: draft.reason.trim(),
-        notify: draft.notify,
         dryRun,
       });
       if (dryRun) {
@@ -167,7 +165,6 @@ function GrantSelection({ selection, onDone, label }: BulkActionProps<unknown> &
             </Label>
             <Textarea id="bulk-wallet-grant-reason" value={draft.reason} rows={2} maxLength={200} disabled={isMutating} onChange={(e) => edit({ reason: e.target.value })} />
           </Stack>
-          <BooleanCheckboxInput id="bulk-wallet-grant-notify" value={draft.notify} label="付けた人に知らせを送る" disabled={isMutating} onChange={(notify) => edit({ notify })} />
           {plan ? (
             <Stack gap="2xs" data-slot="bulk-wallet-grant-plan">
               <Para size="sm" className="my-0">

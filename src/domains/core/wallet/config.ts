@@ -187,8 +187,6 @@ export type WalletConfig = {
     /** 停止中に表示するメッセージ（nullでデフォルトメッセージを使用） */
     message: string | null;
   };
-  /** 管理者による残高変更時にユーザーへ通知を送信する（操作タイプ別） */
-  notifyOnAdjust: { increment: boolean; decrement: boolean; set: boolean };
   /** 通貨設定マップ(キー = walletType、DB の値) */
   currency: { [K in keyof typeof currency]: CurrencyConfig };
   /** 通貨種別ごとの有効期限設定(キー = walletType。書かない通貨は有効期限なし) */
@@ -197,14 +195,6 @@ export type WalletConfig = {
   expirationNoticeSettings: { targetStatuses: readonly string[]; sendConcurrency: number; dateTimeZone: string };
   /** 消費し尽くしたロット（remaining = 0）を物理削除するまでの保持日数 */
   lotPruneRetentionDays: number;
-  /**
-   * 管理者による残高変更通知の値の表示(文面は連絡定義 plugs/messages/adjustmentNotice.ts。
-   * 送り手: services/server/notification/sendAdjustmentNotification.ts)
-   */
-  adjustmentNotification: {
-    /** 操作方法の表示ラベル(文面の {{methodLabel}}) */
-    changeMethodLabels: Readonly<Record<string, string>>;
-  };
 };
 
 const defaults: WalletConfig = {
@@ -214,11 +204,6 @@ const defaults: WalletConfig = {
     enabled: false,
     schedule: { start: null, end: null },
     message: null,
-  },
-  notifyOnAdjust: {
-    increment: false,
-    decrement: false,
-    set: false,
   },
   currency,
   /**
@@ -274,14 +259,6 @@ const defaults: WalletConfig = {
    * 増設点 expiryRules の項目 plugs/expiryRules/walletLotsPrune.ts（cron expiry-prune が日次）が消す。
    */
   lotPruneRetentionDays: 30,
-  adjustmentNotification: {
-    /** 操作方法の表示ラベル(文面の {{methodLabel}}) */
-    changeMethodLabels: {
-      INCREMENT: "増加",
-      DECREMENT: "減少",
-      SET: "残高設定",
-    } as Readonly<Record<string, string>>,
-  },
 };
 
 /**

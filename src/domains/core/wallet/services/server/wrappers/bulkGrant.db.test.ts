@@ -56,7 +56,7 @@ describe("bulkGrant(実 DB)", { skip }, () => {
       (await db.select().from(WalletTable).where(and(eq(WalletTable.user_id, userId), eq(WalletTable.type, WALLET))))[0]?.balance ?? 0;
     historiesOfBatch = async (batch) =>
       (await db.select().from(WalletHistoryTable).where(eq(WalletHistoryTable.request_batch_id, batch))) as unknown as HistoryRow[];
-    // 残高の変更の知らせ(連絡 wallet.adjustmentNotice)は受け取り箱の行(利用者ごと)
+    // 受け取り箱の行(利用者ごと)。一括付与は知らせを送らないので 0 のまま(D249)
     noticesOf = async (userId) =>
       (await db.select({ id: MessageInboxItemTable.id }).from(MessageInboxItemTable).where(eq(MessageInboxItemTable.user_id, userId))).length;
     cleanup = async () => {
@@ -105,14 +105,12 @@ describe("bulkGrant(実 DB)", { skip }, () => {
     assert.deepEqual([await balanceOf(a), await balanceOf(b)], [0, 0]);
   });
 
-  test("grant = 付与の種類 admin_adjustment。notify は受け取り箱の知らせを 1 人 1 通", async () => {
+  test("grant = 付与の種類 admin_adjustment。付けた人に知らせは送らない(残高の変更の知らせは廃止、D249)", async () => {
     const a = await makeUser();
-    const done = await asSystem(() => mod.bulkGrant({ walletType: WALLET, kind: "grant", reason: "キャンペーン", grants: [{ userId: a, amount: 5 }], notify: true }));
+    const done = await asSystem(() => mod.bulkGrant({ walletType: WALLET, kind: "grant", reason: "キャンペーン", grants: [{ userId: a, amount: 5 }] }));
     const [row] = await historiesOfBatch(done.requestBatchId!);
     assert.deepEqual([row.reason_category, row.reason_key], ["admin_adjustment", "admin_adjustment"]);
-    // notified = 送る処理を通った人数。実際に届いたかは受け取り箱の表で見る
-    assert.deepEqual([done.notified, done.notifyFailed], [1, []]);
-    assert.equal(await noticesOf(a), 1);
+    assert.equal(await noticesOf(a), 0);
   });
 
   test("先に止める(何も書かない): 知らない通貨・知らない種類・理由なし・空・重なり・額の誤り・上限超え", async () => {

@@ -7,14 +7,13 @@ import { readFileSync } from "node:fs";
 import { TaskNotStartedError } from "@/lib/task";
 
 export const BULK_GRANT_USAGE =
-  'pnpm task wallet:bulk-grant -- --wallet-type <通貨> --kind grant|compensation (--users <id>[,<id>...] --amount <n> | --file <1 行 "id" か "id,額"> [--amount <既定の額>]) --reason "<理由>" [--notify] [--dry-run]';
+  'pnpm task wallet:bulk-grant -- --wallet-type <通貨> --kind grant|compensation (--users <id>[,<id>...] --amount <n> | --file <1 行 "id" か "id,額"> [--amount <既定の額>]) --reason "<理由>" [--dry-run]';
 
 export type BulkGrantArgs = {
   walletType: string;
   kind: "grant" | "compensation";
   grants: Array<{ userId: string; amount: number }>;
   reason: string;
-  notify: boolean;
   dryRun: boolean;
 };
 
@@ -82,7 +81,7 @@ export function readBulkGrantArgs(args: readonly string[], readFile: (path: stri
   if (grants.length === 0) fail("付けるユーザーがいません");
   const ids = grants.map((g) => g.userId);
   if (new Set(ids).size !== ids.length) fail("同じユーザーが 2 回並んでいます");
-  return { walletType: walletType as string, kind: kind as BulkGrantArgs["kind"], grants, reason: reason as string, notify: args.includes("--notify"), dryRun: args.includes("--dry-run") };
+  return { walletType: walletType as string, kind: kind as BulkGrantArgs["kind"], grants, reason: reason as string, dryRun: args.includes("--dry-run") };
 }
 
 /** 止める鍵: 中身(通貨・種類・理由・ユーザーと額の組)から 1 つ。同じ付与を二度打たない(並び順は問わない) */

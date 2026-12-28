@@ -1,7 +1,7 @@
 // src/domains/core/wallet/scripts/tasks/bulk-grant.ts
 // 一括付与と補填(運用コマンド)。中身は walletService.bulkGrant(README「一括付与と補填」)
 // 使い方: pnpm task wallet:bulk-grant -- --wallet-type <通貨> --kind grant|compensation
-//   (--users <id>[,...] --amount <n> | --file <1 行 "id" か "id,額"> [--amount <既定の額>]) --reason "<理由>" [--notify] [--dry-run]
+//   (--users <id>[,...] --amount <n> | --file <1 行 "id" か "id,額"> [--amount <既定の額>]) --reason "<理由>" [--dry-run]
 //   まず --dry-run で人数・合計・飛ばす人を確かめ、--dry-run を外して実行する
 // 止める鍵: 中身(通貨・種類・理由・ユーザーと額)から 1 つ = wallet-grant:<hash>。同じ付与を二度打たない
 // 間違えた付与の取り消し: pnpm task wallet:reverse-history -- --batch <結果の requestBatchId> --reason "<理由>"
@@ -30,11 +30,9 @@ export const task: OneShotTask = {
     }
     const mark = result.dryRun ? "[dry-run] " : "";
     for (const row of result.skipped) console.log(`${mark}飛ばす ${row.userId}: ${row.why}`);
-    for (const row of result.notifyFailed) console.error(`知らせの失敗 ${row.userId}: ${row.error}(付与は済んでいる)`);
     console.log(
       `${mark}${parsed.walletType} を ${result.granted.length} 人に${result.dryRun ? "付ける" : "付けた"}(合計 ${result.total}、種類 ${parsed.kind})/ 飛ばす ${result.skipped.length} 人` +
-        (result.requestBatchId ? ` / request_batch_id ${result.requestBatchId}(取り消しは wallet:reverse-history -- --batch)` : "") +
-        (parsed.notify && !result.dryRun ? ` / 知らせ ${result.notified} 人` : ""),
+        (result.requestBatchId ? ` / request_batch_id ${result.requestBatchId}(取り消しは wallet:reverse-history -- --batch)` : ""),
     );
     return {
       dryRun: result.dryRun,
@@ -42,8 +40,6 @@ export const task: OneShotTask = {
       granted: result.granted.length,
       total: result.total,
       skipped: result.skipped,
-      notified: result.notified,
-      notifyFailed: result.notifyFailed,
     };
   },
 };

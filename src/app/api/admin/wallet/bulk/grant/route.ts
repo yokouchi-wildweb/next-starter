@@ -30,7 +30,6 @@ const BulkGrantPayloadSchema = z.object({
     .min(1, { message: "付けるユーザーを選んでください。" })
     .max(MAX_USERS, { message: `1 回に付けられるのは ${MAX_USERS} 人までです(分けて送ってください)。` }),
   reason: z.string().trim().min(1, { message: "理由を入力してください。" }).max(200, { message: "理由は200文字以内で入力してください。" }),
-  notify: z.boolean().optional(),
   dryRun: z.boolean().optional(),
 });
 

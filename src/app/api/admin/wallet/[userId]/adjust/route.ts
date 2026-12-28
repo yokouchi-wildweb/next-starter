@@ -8,7 +8,6 @@ import { resolveAdminAdjustReason } from "@/domains/core/wallet/services/server/
 import { walletConfig, type WalletType } from "@/domains/wallet/config";
 import { REASON_CATEGORY_VALUES } from "@/domains/walletHistory/config";
 import { walletService } from "@/domains/core/wallet/services/server/walletService";
-import { sendAdjustmentNotification } from "@/domains/core/wallet/services/server/notification/sendAdjustmentNotification";
 import type { WalletAdjustRequestPayload } from "@/domains/core/wallet/services/types";
 import { WalletHistoryMetaSchema } from "@/domains/core/walletHistory/entities/schema";
 
@@ -85,21 +84,6 @@ export const POST = createApiRoute<Params, unknown, { roleCategories: string[] }
       ...resolveAdminAdjustReason(payload),
       meta: mergedMeta,
     });
-
-    // 操作タイプに応じて通知を送信（Safe版: 失敗しても本体処理に影響しない）
-    const notifyFlags = walletConfig.notifyOnAdjust;
-    const shouldNotify = notifyFlags[payload.changeMethod.toLowerCase() as keyof typeof notifyFlags] ?? false;
-    if (shouldNotify) {
-      await sendAdjustmentNotification({
-        userId,
-        walletType: payload.walletType,
-        changeMethod: payload.changeMethod,
-        amount: payload.amount,
-        balanceBefore: result.history?.balance_before ?? 0,
-        balanceAfter: result.wallet.balance,
-        reason: payload.reason,
-      });
-    }
 
     return result;
   },

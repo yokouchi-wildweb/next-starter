@@ -23,7 +23,7 @@ import {
   toLocalDateKey,
 } from "@/domains/core/wallet/utils/expirationNoticeDate";
 import { findUsersWithExpiringLots } from "../lots/findUsersWithExpiringLots";
-import { formatAmount } from "./adjustmentNotificationFormat";
+import { formatAmount } from "./amountFormat";
 import {
   ExpirationNoticeStopError,
   createExpirationNoticeCounts,
