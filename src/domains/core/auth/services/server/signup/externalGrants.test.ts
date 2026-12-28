@@ -11,7 +11,7 @@ const calls: string[] = [];
 const granted: string[] = [];
 const state = { held: 0, open: new Set(["login", "notify", "api"]) };
 
-const useItem = (name: string, extra: Record<string, unknown> = {}) => ({
+const connectionUseItem = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
   infoAsked: ["name"],
   keyStorage: "none",
@@ -19,10 +19,10 @@ const useItem = (name: string, extra: Record<string, unknown> = {}) => ({
   removed: async () => {},
   ...extra,
 });
-const USES: Record<string, ReturnType<typeof useItem>> = {
-  login: useItem("login"),
-  notify: useItem("notify", { perPersonLimit: 1 }),
-  api: useItem("api", { keyStorage: ["oauth2"] }),
+const USES: Record<string, ReturnType<typeof connectionUseItem>> = {
+  login: connectionUseItem("login"),
+  notify: connectionUseItem("notify", { perPersonLimit: 1 }),
+  api: connectionUseItem("api", { keyStorage: ["oauth2"] }),
 };
 mock.module("../connections/catalogOf", {
   namedExports: {
