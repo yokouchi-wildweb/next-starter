@@ -56,7 +56,7 @@ test("既にあるファイルは上書きせず、無いか空の秘密の鍵�
     const existing = "APP_ENV=production\nAPP_BASE_URL=\nAUTH_JWT_SECRET=keep-me\nENCRYPTION_KEY=\n# memo\nKEEP=1\n";
     writeFileSync(path.join(root, ".env.production"), existing);
     const result = createEnvFile(root, ".env.production");
-    assert.deepEqual(result, { name: ".env.production", created: false, added: ["ENCRYPTION_KEY", "MESSAGING_UNSUBSCRIBE_SECRET", "CRON_SECRET"] });
+    assert.deepEqual(result, { name: ".env.production", created: false, added: ["ENCRYPTION_KEY", "MESSAGING_UNSUBSCRIBE_SECRET", "CRON_SECRET"], skipped: [] });
     const text = readFileSync(path.join(root, ".env.production"), "utf8");
     assert.match(text, /^AUTH_JWT_SECRET=keep-me$/m);
     assert.match(text, /^APP_BASE_URL=$/m);
@@ -68,8 +68,28 @@ test("既にあるファイルは上書きせず、無いか空の秘密の鍵�
 
     // 2 度目は何も足さず、ファイルも変えない
     const once = readFileSync(path.join(root, ".env.production"), "utf8");
-    assert.deepEqual(createEnvFile(root, ".env.production"), { name: ".env.production", created: false, added: [] });
+    assert.deepEqual(createEnvFile(root, ".env.production"), { name: ".env.production", created: false, added: [], skipped: [] });
     assert.equal(readFileSync(path.join(root, ".env.production"), "utf8"), once);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("skip の鍵は作らない(Vercel の本番にある名前): 新しいファイルでも既にあるファイルでも空の行のまま、値の入った skip の鍵は skipped に数えない", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "env-init-"));
+  try {
+    writeFileSync(path.join(root, ".env.example"), EXAMPLE);
+    const created = createEnvFile(root, ".env.production", new Set(["CRON_SECRET"]));
+    assert.equal(created.created, true);
+    assert.deepEqual(created.skipped, ["CRON_SECRET"]);
+    const text = readFileSync(path.join(root, ".env.production"), "utf8");
+    assert.doesNotMatch(text, /^CRON_SECRET=.+$/m, "Vercel にある名前は作らない");
+    assert.match(text, /^AUTH_JWT_SECRET=.+$/m, "ほかの秘密は作る");
+
+    writeFileSync(path.join(root, ".env.production"), "APP_ENV=production\nAUTH_JWT_SECRET=keep-me\nCRON_SECRET=\n");
+    const filled = createEnvFile(root, ".env.production", new Set(["AUTH_JWT_SECRET", "CRON_SECRET"]));
+    assert.deepEqual(filled, { name: ".env.production", created: false, added: ["ENCRYPTION_KEY", "MESSAGING_UNSUBSCRIBE_SECRET"], skipped: ["CRON_SECRET"] });
+    assert.match(readFileSync(path.join(root, ".env.production"), "utf8"), /^CRON_SECRET=$/m);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -36,6 +36,8 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 ## STEPS
 1. **files**: `.env.development` / `.env.production` missing (status prints `無いファイル`) → offer `pnpm ops setup env` (copies .env.example, fills the generated secrets) | STOP: wait for yes, run it once
 2. **status**: `pnpm ops setup status` → show its output first, as printed (the box table by category, then the generated line, then `未設定の内訳・注意`) | read `pnpm ops setup status --json` for yourself (missingPorts, then per service label, category, need, after, humanOnly, per file state and missing names) | a port missing from the selection table → `pnpm workflow backend-selection fill` first
+   - a Vercel-linked checkout: the production column also reads Vercel's production env names (names only) | a name only on Vercel counts as set: the file's `vercel` list in `--json`, the cell `設定済み（Vercel）`
+   - `hosting.vercel` `unread` (the line before the table: CLI missing, not logged in, offline) → the production column is local only: say so, and ask the user to fix it (`vercel login`) before any production step
    - no row `未設定` (every row `設定済み` or `対象外`) → report done (template in step 7) and stop
 3. **order**: the setup services with a file `state` `missing` (table `未設定`), in the printed order (after first; a service whose after-service is still missing waits for it)
    - show the list once, then one service per message:
@@ -64,6 +66,9 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
      - a value shown once (an API key, a client secret, a service account key file) → take it into a file at that moment (RULES)
      - a sign-in flow handed to the user expires (the connection flow is 10 minutes) → open it only when the user is ready
    - 3 the user gives the value: ask for the names this service misses | STOP: wait for the values
+   - production, before creating anything for it (a `run` or console step that makes a production resource: a bucket, a key, a project) or writing a value: read `--json` again
+     - a name in the production file's `vercel` list (or the service's production cell `設定済み（Vercel）`) is set on Vercel → skip it: never create, regenerate or write it
+     - `hosting.vercel` `unread` → stop before the production part and say why (it may already be on Vercel)
    - writing a value (ways 2 and 3): only after the user's yes for this service
      - `.env.development` → `pnpm workflow devcheck run env-add <name>` with the value on stdin (the command never prints it)
      - `.env.production` → only on the user's own `/allow evp` (or their words relayed): `pnpm workflow devcheck danger evp` → its `pnpm ops setup env-production <name>`, value on stdin
@@ -71,7 +76,7 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 6. **re-check**: `pnpm ops setup status` → show it | the service's files it needed `state` `done` in `--json` (its row `設定済み`) → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `missing` (`未設定`) → name the missing names and ask again how to go on
 7. **report** once at the end (or when the user stops):
    ```
-   準備: 設定済み <a> / 未設定 <b> / 対象外 <c>（<ファイル>）
+   準備: 設定済み <a> / 未設定 <b> / 対象外 <c>（<ファイル>。設定済み（Vercel）は設定済みに数える）
    - 設定済みにしたセットアップ定義: <区分> <label>, …
    - 残り: <区分> <label> — 未設定の名前 | なし
    - ボスの番: <本番の env・人の場面で残った物 | なし>

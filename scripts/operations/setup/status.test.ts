@@ -2,6 +2,7 @@
 // pnpm ops setup status の判定(./lib.status.ts): 出るセットアップ定義(always・選んだ実装・開いた機能)・出ないセットアップ定義・任意のセットアップ定義(need が空)・一部だけの欠け・after の順・値を出さない形。
 // 選択表に鍵の無い口(選択表に無い + fill の行)・env の項目の印(optionalIn の注意・publicUrlIn の手元の URL)・本番の足りないで Vercel の 1 行。
 // 箱の表: 区分の順・rows one / each・自動生成(N 件)・利用機能(全機能 / 機能の名前と(無効)/ 任意)・状態の言葉・ホスティングの行・未設定の内訳。
+// Vercel の本番の名前(remote): 手元に無い・手元の URL の名前を満たして 設定済み（Vercel）、読めない時の 1 行、読んだ時は確かめ方の行を出さない。
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -17,6 +18,7 @@ import {
   serviceStatuses,
   tableRows,
   vercelLines,
+  vercelReadLines,
   type EnvPresence,
   type StatusCategory,
   type StatusService,
@@ -128,6 +130,36 @@ test("本番のファイルに足りない物があれば Vercel の確かめ方
   assert.match(vercelLines(short)[0], /pnpm ops vercel env-ls production/);
   const full = serviceStatuses([neon], facts, [env(".env.development", {}), env(".env.production", { DATABASE_URL: "p" })]);
   assert.deepEqual(vercelLines(full), []);
+});
+
+test("Vercel の本番の名前(remote): 手元に無い・手元の URL の名前を満たし vercel に記録、表は 設定済み（Vercel）。未設定は Vercel にも無い名前だけ", () => {
+  const always = { backend: [], feature: [], always: true };
+  const storage = service("gcs", { category: "storage", label: "GCS", need: always, env: ["STORAGE_PUBLIC_BUCKET", "STORAGE_PRIVATE_BUCKET"] });
+  const url = service("appBaseUrl", { category: "storage", label: "URL", need: always, env: ["APP_BASE_URL"], envMarks: { APP_BASE_URL: { optionalIn: [], publicUrlIn: ["production"], fallback: "" } } });
+  const neon = service("neon", { need: always, env: ["DATABASE_URL"] });
+  const onVercel = new Set(["STORAGE_PUBLIC_BUCKET", "STORAGE_PRIVATE_BUCKET", "APP_BASE_URL"]);
+  const prod: EnvPresence = { ...env(".env.production", { APP_BASE_URL: "v" }), isLocalUrl: (name) => name === "APP_BASE_URL", remote: (name) => onVercel.has(name) };
+  assert.deepEqual(judgeFile(storage, "always", prod), { state: "done", missing: [], vercel: ["STORAGE_PUBLIC_BUCKET", "STORAGE_PRIVATE_BUCKET"] });
+  assert.deepEqual(judgeFile(url, "always", prod), { state: "done", missing: [], vercel: ["APP_BASE_URL"] }, "手元の URL でも Vercel にあれば満たす");
+  assert.deepEqual(judgeFile(neon, "always", prod), { state: "missing", missing: ["DATABASE_URL"] });
+  const both: EnvPresence = { ...env(".env.production", { STORAGE_PUBLIC_BUCKET: "p", STORAGE_PRIVATE_BUCKET: "q" }), remote: (name) => onVercel.has(name) };
+  assert.deepEqual(judgeFile(storage, "always", both), { state: "done", missing: [] }, "手元にある名前は手元で満たす(vercel に記録しない)");
+  const categories: StatusCategory[] = [...CATEGORIES, { id: "storage", label: "ファイル保存", rows: "one" }];
+  const statuses = serviceStatuses([storage, url, neon], facts, [env(".env.development", {}), prod]);
+  const rows = tableRows(statuses, categories, FILES);
+  assert.deepEqual(rows.map((r) => [r.categoryLabel, r.cells[".env.production"]]), [["データベース", "未設定"], ["ファイル保存", "設定済み（Vercel）"]]);
+  const read = { service: "Vercel", linked: true, vercel: "read" as const };
+  assert.deepEqual(vercelLines(statuses, read), [], "名前を読んだ時は確かめ方の行を出さない");
+  assert.equal(vercelLines(statuses, { service: "Vercel", linked: true, vercel: "offline" }).length, 1);
+  assert.deepEqual(vercelReadLines(read), []);
+});
+
+test("Vercel の本番の名前を読めない時は表の前に 1 行、offline・リンクなしは出さない", () => {
+  assert.deepEqual(vercelReadLines({ service: "Vercel", linked: true, vercel: "unread", why: "vercel env ls production が失敗しました" }), [
+    "Vercel の本番の名前を読めない(vercel env ls production が失敗しました)。手元の .env.production だけで判定",
+  ]);
+  assert.deepEqual(vercelReadLines({ service: "Vercel", linked: true, vercel: "offline" }), []);
+  assert.deepEqual(vercelReadLines({ service: "Vercel", linked: false }), []);
 });
 
 test("利用機能: always・選んだ実装 = 全機能、need.feature = 規則の名前(閉じた物は(無効))、need が空 = 任意、合わない実装だけ = -", () => {

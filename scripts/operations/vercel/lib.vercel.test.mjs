@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { ACTIONS, executeVercel, planOf, prepareVercel, syncProductionEnv, vercelEnvNames, vercelLinkFiles } from "./lib.vercel.mjs";
+import { ACTIONS, executeVercel, planOf, prepareVercel, readVercelProductionNames, syncProductionEnv, vercelEnvNames, vercelLinkFiles } from "./lib.vercel.mjs";
 
 /** 一時のチェックアウト(git の木 + リンク)と、呼ばれた引数と標準入力を記録する偽の vercel */
 function checkout(t) {
@@ -74,6 +74,26 @@ test("syncProductionEnv: .env.production の空でない鍵のうち Vercel の�
   assert.deepEqual([...vercelEnvNames(table)].sort(), ["APP_ENV", "ON_VERCEL"]);
   rmSync(path.join(root, ".env.production"));
   assert.deepEqual(syncProductionEnv({ root, run: run(false), print: quiet }), { ok: true, added: [] });
+});
+
+test("readVercelProductionNames: 名前の集合か、読めない理由 1 行(CLI なし・env ls の失敗か時間切れ・リンクなし)。呼ぶのは env ls production だけ", (t) => {
+  const { root } = checkout(t);
+  const table = " name        value      environments   created\n CRON_SECRET Encrypted  Production     2d ago\n";
+  const calls = [];
+  const ok = readVercelProductionNames({ root, run: (argv, opts) => (calls.push([argv.join(" "), opts?.timeout]), { status: 0, stdout: table, stderr: "" }) });
+  assert.deepEqual("names" in ok ? [...ok.names] : ok, ["CRON_SECRET"]);
+  assert.deepEqual(calls, [["env ls production", 30_000]], "時間切れの上限つきで 1 回だけ");
+  const noCli = readVercelProductionNames({ root, run: () => ({ status: null, error: Object.assign(new Error("spawn vercel ENOENT"), { code: "ENOENT" }) }) });
+  assert.match("unread" in noCli ? noCli.unread : "", /vercel CLI がありません/);
+  const failed = readVercelProductionNames({ root, run: () => ({ status: 1, stdout: "", stderr: "Error: not logged in" }) });
+  assert.match("unread" in failed ? failed.unread : "", /未ログインかネット無し/);
+  const timedOut = readVercelProductionNames({ root, run: () => ({ status: null, error: Object.assign(new Error("spawnSync vercel ETIMEDOUT"), { code: "ETIMEDOUT" }) }) });
+  assert.match("unread" in timedOut ? timedOut.unread : "", /未ログインかネット無し/);
+  rmSync(path.join(root, ".vercel"), { recursive: true });
+  let called = false;
+  const unlinked = readVercelProductionNames({ root, run: () => ((called = true), { status: 0, stdout: table }) });
+  assert.match("unread" in unlinked ? unlinked.unread : "", /リンクしていない/);
+  assert.equal(called, false, "リンクが無ければ vercel を呼ばない");
 });
 
 test("リンク: .vercel/project.json か .vercel/repo.json のどちらかでつながる(どちらも無い = 前提の欠け)", async (t) => {

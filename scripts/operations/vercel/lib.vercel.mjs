@@ -159,6 +159,25 @@ export function vercelEnvNames(text) {
   return names;
 }
 
+/** vercel env ls production を待つ上限(ネット無しで止まらないため) */
+export const VERCEL_READ_TIMEOUT_MS = 30_000;
+
+/**
+ * Vercel の本番の環境変数の名前を読む(名前だけ。値は読まない。setup status・setup env・デプロイの前の揃えが使う)。
+ * run(argv, opts) = vercel を呼ぶ関数(既定は spawnSync、試験は偽の vercel)。
+ * → { names } | { unread: 理由 1 行 }(リンクのファイルが無い・vercel CLI が無い・env ls production が失敗か時間切れ = 未ログインかネット無し)
+ * @param {{ root: string, run?: (argv: string[], opts?: object) => { status: number | null, error?: Error, stdout?: string, stderr?: string }, env?: NodeJS.ProcessEnv }} o
+ * @returns {{ names: Set<string> } | { unread: string }}
+ */
+export function readVercelProductionNames({ root, run, env = process.env }) {
+  if (vercelLinkFiles(root).length === 0) return { unread: "Vercel にリンクしていない(.vercel/project.json も .vercel/repo.json も無い)" };
+  const call = run ?? ((argv, opts = {}) => spawnSync("vercel", argv, { cwd: root, env, encoding: "utf8", ...opts }));
+  const ls = call(["env", "ls", "production"], { stdio: ["ignore", "pipe", "pipe"], timeout: VERCEL_READ_TIMEOUT_MS });
+  if (ls.error && /** @type {NodeJS.ErrnoException} */ (ls.error).code === "ENOENT") return { unread: "vercel CLI がありません(npm i -g vercel)" };
+  if (ls.error || ls.status !== 0) return { unread: `vercel env ls production が失敗しました(未ログインかネット無し。exit ${ls.status ?? "?"})` };
+  return { names: vercelEnvNames(`${ls.stdout ?? ""}\n${ls.stderr ?? ""}`) };
+}
+
 /**
  * デプロイの前の揃え(D462 (2)): .env.production の空でない鍵のうち Vercel の本番に無い名をその値で足す。上書き・消しはしない。
  * run(argv, opts) = vercel を呼ぶ関数(spawnSync の形を返す)。戻り { ok, added, why? }(足すのに失敗・名前が読めない = ok: false)
@@ -171,12 +190,12 @@ export function syncProductionEnv({ root, run, print = console.log }) {
     return { ok: true, added: [] };
   }
   const local = [...parseEnvFile(readFileSync(file, "utf8"))].filter(([name, value]) => value !== "" && !name.startsWith("VERCEL_"));
-  const ls = run(["env", "ls", "production"], { stdio: ["ignore", "pipe", "pipe"] });
-  if (ls.status !== 0) {
-    print(`env の揃え: vercel env ls production が失敗しました(exit ${ls.status ?? "?"})`);
+  const read = readVercelProductionNames({ root, run });
+  if ("unread" in read) {
+    print(`env の揃え: ${read.unread}`);
     return { ok: false, added: [], why: "env ls" };
   }
-  const remote = vercelEnvNames(`${ls.stdout ?? ""}\n${ls.stderr ?? ""}`);
+  const remote = read.names;
   const missing = local.filter(([name]) => !remote.has(name));
   const added = [];
   for (const [name, value] of missing) {

@@ -1,6 +1,7 @@
 // scripts/operations/setup/lib.env.ts — pnpm ops setup env の部品(env.ts と env.test.ts が使う)
 // .env.example を写して段階の印 APP_ENV を書き、空の必須値だけ埋める。
 // 既にあるファイルは上書きしない: 作った秘密の鍵(GENERATED_SECRETS)のうち、無いか空の鍵だけを足す(値の入った鍵・ほかの行は触らない)。
+// skip = 作らない鍵の名前(本番のファイルで Vercel の本番にある名前。env.ts が渡す)。その行は空のまま残す(デプロイの揃えは空の鍵を Vercel に足さない)
 
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -37,6 +38,15 @@ const fillIfEmpty = (lines: string[], key: string, value: string): "filled" | "k
   return "appended";
 };
 
+/** 鍵の行に値が入っているか(fillIfEmpty と同じ読み方) */
+const hasValue = (lines: readonly string[], key: string): boolean => {
+  const pattern = new RegExp(`^${key}=(.*)$`);
+  return lines.some((line) => {
+    const match = line.match(pattern);
+    return match !== null && match[1].trim().replace(/^['"]|['"]$/g, "").length > 0;
+  });
+};
+
 /** setup env が乱数で作る秘密の鍵(ファイルごとに別の値)。新しい鍵はここに 1 行足す */
 export const GENERATED_SECRETS: readonly { key: string; generate: () => string }[] = [
   { key: "AUTH_JWT_SECRET", generate: () => randomBytes(32).toString("base64") },
@@ -48,45 +58,57 @@ export const GENERATED_SECRETS: readonly { key: string; generate: () => string }
 ];
 
 export type EnvFileResult =
-  | { name: string; created: false; added: string[] }
-  | { name: string; created: true; stage: AppEnv; results: Record<string, "filled" | "kept" | "appended"> };
+  | { name: string; created: false; added: string[]; skipped: string[] }
+  | { name: string; created: true; stage: AppEnv; results: Record<string, "filled" | "kept" | "appended">; skipped: string[] };
 
 export const isEnvFileName = (name: string): boolean => /^\.env(\..+)?$/.test(name) && name !== ".env.example";
 
 /**
  * 既にあるファイルに、作った秘密の鍵のうち無いか空の鍵だけを足す(値の入った鍵・APP_BASE_URL・ほかの行は触らない)。
- * @returns 足した鍵の名前(無ければ空。ファイルは書かない)
+ * skip の鍵は作らない(空のまま)。
+ * @returns 足した鍵の名前と、作らなかった(空か無い)skip の鍵の名前(足す物が無ければファイルは書かない)
  */
-export function fillMissingKeys(targetPath: string): string[] {
+export function fillMissingKeys(targetPath: string, skip: ReadonlySet<string> = new Set()): { added: string[]; skipped: string[] } {
   const original = readFileSync(targetPath, "utf8");
   const lines = original.split("\n");
   // 末尾の改行を保つ(追記は最後の空行の前に入れる)
   const trailingNewline = lines.length > 0 && lines[lines.length - 1] === "";
   if (trailingNewline) lines.pop();
   const added: string[] = [];
+  const skipped: string[] = [];
   for (const { key, generate } of GENERATED_SECRETS) {
+    if (skip.has(key)) {
+      if (!hasValue(lines, key)) skipped.push(key);
+      continue;
+    }
     const result = fillIfEmpty(lines, key, generate());
     if (result !== "kept") added.push(key);
   }
-  if (added.length === 0) return [];
-  writeFileSync(targetPath, lines.join("\n") + (trailingNewline ? "\n" : ""));
-  return added;
+  if (added.length > 0) writeFileSync(targetPath, lines.join("\n") + (trailingNewline ? "\n" : ""));
+  return { added, skipped };
 }
 
 /**
  * 1 つ作る。秘密はファイルごとに別の値。APP_BASE_URL は開発だけ localhost を入れる(本番は人が書く)。
- * 既にあれば上書きせず、作った秘密の鍵のうち無いか空の鍵だけを足す(fillMissingKeys)
+ * 既にあれば上書きせず、作った秘密の鍵のうち無いか空の鍵だけを足す(fillMissingKeys)。skip の鍵は作らない(空の行のまま)
  */
-export function createEnvFile(repoRoot: string, name: string): EnvFileResult {
+export function createEnvFile(repoRoot: string, name: string, skip: ReadonlySet<string> = new Set()): EnvFileResult {
   const targetPath = path.join(repoRoot, name);
-  if (existsSync(targetPath)) return { name, created: false, added: fillMissingKeys(targetPath) };
+  if (existsSync(targetPath)) return { name, created: false, ...fillMissingKeys(targetPath, skip) };
   const lines = readFileSync(path.join(repoRoot, ".env.example"), "utf8").split("\n");
   const stage = stageOf(name);
   setStage(lines, stage);
   const results: Record<string, "filled" | "kept" | "appended"> = {
     ...(stage === "development" ? { APP_BASE_URL: fillIfEmpty(lines, "APP_BASE_URL", "http://localhost:3000") } : {}),
   };
-  for (const { key, generate } of GENERATED_SECRETS) results[key] = fillIfEmpty(lines, key, generate());
+  const skipped: string[] = [];
+  for (const { key, generate } of GENERATED_SECRETS) {
+    if (skip.has(key)) {
+      if (!hasValue(lines, key)) skipped.push(key);
+      continue;
+    }
+    results[key] = fillIfEmpty(lines, key, generate());
+  }
   writeFileSync(targetPath, lines.join("\n"), { mode: 0o600 });
-  return { name, created: true, stage, results };
+  return { name, created: true, stage, results, skipped };
 }
