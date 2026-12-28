@@ -26,7 +26,7 @@ pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>
 
 | 行 | 読む物 | 状態と次の手 |
 | --- | --- | --- |
-| clone | git remote | upstream あり = 走らせ直し / origin だけ = 生まれたて / origin なし → fork 元の URL を聞く |
+| clone | git remote・worktree・HEAD の reflog・`.env.*` | upstream あり = 走らせ直し / origin だけ = 生まれたて / origin だけで fork 元そのものの跡(linked worktree、ほかの worktree、clone 以外の reflog と `.env.*` の両方)= `上流(Tier1)そのもの` か `fork 元(<名>)そのもの` → ここでは走らせない / origin なし → fork 元の URL を聞く |
 | 履歴 | `git rev-parse --is-shallow-repository` | 浅い → `git fetch --unshallow` |
 | 部品 | `node_modules` | なし → `pnpm install` |
 | GitHub | `gh auth status`・`gh api user` | 未ログイン → `! gh auth login` / gh なし |

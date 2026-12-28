@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { EXAMPLE_BUSINESS } from "@/lib/business";
 
+import { readValues } from "../repo-json/lib.mjs";
 import { inspect } from "../tmux-launch/lib.mjs";
 import { InitError, loadAnswers, planRows, prepare, type LoadedAnswers, type Runner } from "./lib";
 
@@ -100,7 +101,11 @@ export function collectFacts(root: string, options: Pick<StatusOptions, "repo" |
   const remotes = (tryGit(root, ["remote"]) ?? "").split("\n").filter(Boolean);
   const origin = remotes.includes("origin") ? tryGit(root, ["remote", "get-url", "origin"]) : null;
   if (remotes.includes("upstream")) facts.push({ item: "clone", state: `走らせ直し(upstream あり、origin = ${origin ?? "なし"})`, next: "-" });
-  else if (origin) facts.push({ item: "clone", state: `生まれたて(origin = ${origin})`, next: "-" });
+  else if (origin) {
+    const itself = sourceItself(root);
+    if (itself) facts.push({ item: "clone", state: itself, next: "ここでは走らせない(fork 先の新しい clone で /settle)" });
+    else facts.push({ item: "clone", state: `生まれたて(origin = ${origin})`, next: "-" });
+  }
   else facts.push({ item: "clone", state: "origin なし", next: "fork 元の URL を聞く" });
 
   const shallow = tryGit(root, ["rev-parse", "--is-shallow-repository"]) === "true";
@@ -135,6 +140,33 @@ export function collectFacts(root: string, options: Pick<StatusOptions, "repo" |
   };
   facts.push(byTmux[tmux]);
   return facts;
+}
+
+/**
+ * upstream なし・origin だけの checkout が fork 元そのもの(Tier1 の作業場所など)かを、生まれたての clone に無い跡で見る。
+ * (a) linked worktree / (b) ほかの worktree がある / (c) HEAD の reflog に clone 以外の行 かつ (d) .env.development か .env.production。
+ * 生まれたての clone は reflog が `clone: from` の 1 行、worktree 1 つ、env なし。フォルダ名は使わない(git clone の既定で同じ名になる)
+ */
+function sourceItself(root: string): string | null {
+  const reasons: string[] = [];
+  const gitDir = tryGit(root, ["rev-parse", "--absolute-git-dir"]);
+  const commonDir = tryGit(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  if (gitDir && commonDir && gitDir !== commonDir) reasons.push("作業用の worktree の中");
+  const worktrees = (tryGit(root, ["worktree", "list", "--porcelain"]) ?? "").split("\n").filter((line) => line.startsWith("worktree ")).length;
+  if (worktrees > 1) reasons.push(`worktree が ${worktrees} 個`);
+  const reflog = (tryGit(root, ["reflog", "--format=%gs", "HEAD"]) ?? "").split("\n").filter(Boolean);
+  const worked = reflog.some((line) => !line.startsWith("clone: "));
+  const env = [".env.development", ".env.production"].filter((file) => existsSync(path.join(root, file)));
+  if (worked && env.length) reasons.push(`作業の跡(git の操作の履歴)と ${env.join("・")}`);
+  if (!reasons.length) return null;
+  let values: Record<string, string | boolean> = {};
+  try {
+    values = readValues(root);
+  } catch {
+    // repo.json が読めなくても判定は変わらない(名前だけ出せない)
+  }
+  const who = values.tier === "root" ? "上流(Tier1)" : `fork 元(${typeof values.repo_id === "string" ? values.repo_id : "?"})`;
+  return `${who}そのもの(${reasons.join("、")})`;
 }
 
 /** 答えの行: ファイルが無い / init の計画の数 / 誤りの数(init plan と同じ判定、何も書かない) */

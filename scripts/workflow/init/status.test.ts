@@ -88,6 +88,26 @@ test("事実: 生まれたての clone・履歴・部品なし・答えなし、
   assert.match(byItem(facts, "答え")!.state, /^まだ無い/);
 });
 
+test("事実: fork 元そのもの(worktree・作業の跡 + env)は止め、跡が片方だけなら生まれたてのまま", () => {
+  const itself = (facts: Fact[]) => byItem(facts, "clone")!;
+  const withWorktree = clonedFork("itself-wt");
+  git(withWorktree, "worktree", "add", "-q", "-b", "side", path.join(tmp, "itself-wt-side"));
+  const wt = itself(collectFacts(withWorktree, { repo: null, answersPath: "x.json" }, probes()));
+  assert.match(wt.state, /^上流\(Tier1\)そのもの\(worktree が 2 個\)$/);
+  assert.equal(wt.next, "ここでは走らせない(fork 先の新しい clone で /settle)");
+  assert.match(itself(collectFacts(path.join(tmp, "itself-wt-side"), { repo: null, answersPath: "x.json" }, probes())).state, /作業用の worktree の中/);
+
+  const worked = clonedFork("itself-worked");
+  git(worked, "commit", "-q", "--allow-empty", "-m", "work");
+  assert.match(itself(collectFacts(worked, { repo: null, answersPath: "x.json" }, probes())).state, /^生まれたて/);
+  write(worked, ".env.development", "APP_ENV=development\n");
+  assert.match(itself(collectFacts(worked, { repo: null, answersPath: "x.json" }, probes())).state, /^上流\(Tier1\)そのもの\(作業の跡\(git の操作の履歴\)と \.env\.development\)$/);
+
+  const envOnly = clonedFork("itself-env");
+  write(envOnly, ".env.development", "APP_ENV=development\n");
+  assert.match(itself(collectFacts(envOnly, { repo: null, answersPath: "x.json" }, probes())).state, /^生まれたて/);
+});
+
 test("事実: upstream があれば走らせ直し、gh・リポ・tmux の状態ごとの行", () => {
   const fork = clonedFork("rerun");
   git(fork, "remote", "rename", "origin", "upstream");

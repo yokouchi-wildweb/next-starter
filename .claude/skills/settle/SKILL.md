@@ -11,6 +11,7 @@ rules: run only on the user's words (it creates a GitHub repo and pushes) | one 
 status: `pnpm workflow init status` draws the road and the state table (read-only); show its output as printed, never draw it by hand | the skill passes only the stage (and `--asked`, `--table`, `--repo`, `--answers`)
 1. `pnpm workflow init status --stage=check` → show it, then act on each row's next move in table order:
    - clone `origin なし` → ask for the fork source URL; STOP: wait | `走らせ直し` = a rerun (go on, the plan shows the steps already done)
+   - clone `…そのもの` = this checkout is the fork source itself (e.g. Tier1's own work place), not a clone → show the row's reasons, say /settle runs in a new clone of it; STOP (ask nothing, write nothing)
    - `履歴` `浅い` → run `git fetch --unshallow` (it only adds history) | `部品` `なし` → `pnpm install` now (the plan in 3 runs the repo's code)
    - GitHub `未ログイン` → ask for `! gh auth login`; STOP: wait | `gh なし` → ask the user to install gh; STOP: wait
 2. `<name>` and `[github-owner]` from `$ARGUMENTS` | owner omitted → the login on the GitHub row
