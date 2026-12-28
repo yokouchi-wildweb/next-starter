@@ -1,7 +1,7 @@
 // src/app/api/admin/wallet/bulk/grant/route.test.mts
 // POST /api/admin/wallet/bulk/grant の検査(Factory・walletService は偽物)。
 // - 宣言: 管理者だけ、maxDuration 60
-// - body を確かめてから、命令と同じ walletService.bulkGrant にそのまま渡す(dryRun・notify も)
+// - body を確かめてから、命令と同じ walletService.bulkGrant にそのまま渡す(dryRun も)
 // - 1 回の上限(userConfig.bulkUpdate.maxIds)を超える・理由が無い・額が正の整数でない・知らない種類は 400 で service を呼ばない
 // - service の DomainError はその status で返る
 // 実行: pnpm test src/app/api/admin/wallet/bulk/grant/route.test.mts
@@ -39,7 +39,7 @@ mock.module("@/domains/core/wallet/services/server/walletService", {
       bulkGrant: async (params: unknown) => {
         calls.push(params);
         if (failure) throw failure;
-        return { dryRun: true, requestBatchId: null, granted: [], skipped: [], total: 0, notified: 0, notifyFailed: [] };
+        return { dryRun: true, requestBatchId: null, granted: [], skipped: [], total: 0 };
       },
     },
   },
@@ -49,7 +49,7 @@ const route = await import("./route.ts");
 
 const URL = "http://localhost/api/admin/wallet/bulk/grant";
 const post = (body: unknown) => new NextRequest(URL, { method: "POST", body: JSON.stringify(body) });
-const valid = { walletType: "point", kind: "compensation", grants: [{ userId: "u1", amount: 100 }], reason: "障害のお詫び", notify: true, dryRun: true };
+const valid = { walletType: "point", kind: "compensation", grants: [{ userId: "u1", amount: 100 }], reason: "障害のお詫び", dryRun: true };
 
 beforeEach(() => {
   calls.length = 0;
