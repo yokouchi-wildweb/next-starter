@@ -1,10 +1,11 @@
 // src/domains/core/auth/services/server/connections/flow/complete.ts
 //
 // 提供元の流れの戻り(GET /api/auth/connections/[provider]/callback、auth.connectionFlows)。提供元の読み手は route が渡す(D16)。
-// 順: 流れの cookie と state を照らす(成功・失敗とも消す)→ 提供元の誤りのクエリ → 組(提供元 × 用途)が今も使えるか →
-//   種類 add なら今のセッションが始めた利用者のままか → 項目の verify(コード・nonce・戻り先・PKCE の codeVerifier・用途)→
+// 順: 流れの cookie と state を照らす(成功・失敗とも消す)→ 提供元の誤りのクエリ → 頼んだ用途の組が今も使えるか(閉じた用途は落とす、
+//   全部無ければ断る)→ 種類 add なら今のセッションが始めた利用者のままか → 項目の verify(コード・nonce・戻り先・PKCE の codeVerifier・頼んだ用途)→
 //   身元の発行元が項目の issuer と同じか(違えば断る、自前の発行元を名乗る項目は 500)→
-//   login = ../login.ts(身元の在る利用者はセッションを出す / 新しい身元・退会者は登録の券を開いて本登録フォームへ)/ add = ../addUse.ts(許可を足す)
+//   login = ../login.ts(身元の在る利用者はセッションを出し足りない用途を足す / 新しい身元・退会者は登録の券を開いて本登録フォームへ)/
+//   add = ../addUse.ts(頼んだ用途の許可を全部足す)
 // 戻り先: 成功 = 開始の redirect_after(休会中のログインは /reactivate)。失敗は login = /login?login_error=<code>、
 // add = redirect_after?connection_error=<code>(中身はサーバーの記録だけ)
 
@@ -14,7 +15,7 @@ import { AuthCredentialRejectedError, LOCAL_AUTH_ISSUER, type ConnectionProvider
 import { DomainError } from "@/lib/errors";
 import { getAppBaseUrl } from "@/lib/url";
 
-import { addConnectionUse } from "../addUse";
+import { addConnectionUses } from "../addUse";
 import { connectionCatalogOf } from "../catalogOf";
 import { AuthSwitchPendingError } from "../../identity/switchGate";
 import { WithdrawnRefusedError } from "../../signup/withdrawn";
@@ -91,8 +92,9 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
     if (!code) throw new ConnectionFlowError("provider_error", "認可コードが無い");
     // 自前の身元を名乗る項目は通さない(local の利用者に外部の身元で結ばない)
     if (provider.issuer === LOCAL_AUTH_ISSUER) throw new DomainError(`項目 ${provider.name} が自前の発行元を名乗っている`, { status: 500 });
-    const pair = connectionCatalogOf(params.registry.list()).find(provider.name, flow.use);
-    if (!pair) throw new ConnectionFlowError("not_available", `${provider.name} × ${flow.use} は使えない`);
+    const catalog = connectionCatalogOf(params.registry.list());
+    const pairs = flow.uses.map((use) => catalog.find(provider.name, use)).filter((pair) => pair !== null);
+    if (pairs.length === 0) throw new ConnectionFlowError("not_available", `${provider.name} × ${flow.uses.join(",")} は使えない`);
     if (flow.mode === "add" && params.sessionUserId !== flow.startUserId) {
       throw new ConnectionFlowError("invalid_state", "始めた利用者と今のセッションの利用者が違う");
     }
@@ -103,7 +105,7 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
       nonce: flow.nonce,
       redirectUri: connectionRedirectUri(provider.name, getAppBaseUrl()),
       codeVerifier: flow.codeVerifier,
-      use: flow.use,
+      uses: flow.uses,
     });
     // 項目は自分の発行元の身元だけを返す(別の発行元の利用者に結ばない)
     if (verified.issuer !== provider.issuer) {
@@ -113,7 +115,7 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
     if (flow.mode === "login") {
       const redirectTo = await completeConnectionLogin({
         provider,
-        pair,
+        pairs,
         verified,
         exchangedAt,
         redirectAfter: flow.redirectAfter,
@@ -124,7 +126,7 @@ export async function completeConnection(params: CompleteConnectionParams): Prom
       });
       return { redirectTo, error: null };
     }
-    await addConnectionUse({ userId: flow.startUserId as string, provider, pair, verified });
+    await addConnectionUses({ userId: flow.startUserId as string, provider, pairs, verified });
     return { redirectTo: flow.redirectAfter, error: null };
   } catch (error) {
     const code = errorCodeOf(error);

@@ -4,7 +4,8 @@
 // 口 auth の選ぶ点とは別の物: どの実装を選んでも並べられる。項目は提供元と話すだけで DB を持たない(身元・用途の許可・鍵の書き込みはドメイン認証)。
 // - 証し(proof): oidc = ID トークンの検証 / oauth2 = サーバーでのコードの交換 + PKCE + state + 利用者の API で subject / null = 証しが無い
 // - 証しの無い項目は用途 login を並べられない(結び目 ./registry.ts が読み込みで止める)
-// - 用途(uses)ごとの要求(範囲・提供元の値)は buildRequest。鍵の枠・鍵の取り消し・アプリ内ブラウザで使えるか(D64 (2))も項目が宣言する
+// - 用途(uses)ごとの要求(範囲・提供元の値)は buildRequest。1 回の許可で用途を幾つも頼む時は、呼び手(ドメイン認証)が用途ごとの要求を
+//   合わせた 1 つの要求(範囲は和・値は鍵ごと)を start に渡し、verify には頼んだ用途の並びを渡す。鍵の枠・鍵の取り消し・アプリ内ブラウザで使えるか(D64 (2))も項目が宣言する
 // - 提供元の出来事(webhook、D54 (6)): 署名を確かめ、本文を出来事の並び(issuer・subject・出来事の id と種類・時刻・中身)に解く。
 //   受け取りの記録と処理の項目へ渡すのはドメイン認証(受け口 /api/webhook/[provider])。webhook はログインのチャネルと別の設定でよい(webhook.isConfigured)
 
@@ -36,8 +37,8 @@ export type ConnectionVerifyInput = {
   redirectUri: string;
   /** PKCE(S256)の code_verifier: start で渡した codeChallenge の元 */
   codeVerifier: string;
-  /** start で選んだ用途(省略 = login) */
-  use?: string;
+  /** start で頼んだ用途の全部(1 回の許可で頼んだ用途。項目は用途ごとの読み・鍵をこれで決める) */
+  uses: readonly string[];
 };
 
 /** 提供元から受け取った鍵(鍵の枠に入れる。暗号にして書くのは呼び手) */
@@ -122,8 +123,11 @@ export type ConnectionProviderItem = {
   inAppBrowserUsable: boolean;
   /** 開始: 提供元の認可の URL を作る(送り出すのは呼び手) */
   start: {
-    /** codeChallenge = PKCE の S256 の code_challenge(呼び手が code_verifier から作る)。use = 用途(省略 = login) */
-    authorizationUrl(state: string, nonce: string, redirectUri: string, codeChallenge: string, use?: string): string | Promise<string>;
+    /**
+     * codeChallenge = PKCE の S256 の code_challenge(呼び手が code_verifier から作る)。
+     * request = 頼む用途の要求を呼び手が合わせた物(範囲と提供元の値。項目はそのまま URL に載せる)
+     */
+    authorizationUrl(state: string, nonce: string, redirectUri: string, codeChallenge: string, request: ConnectionRequest): string | Promise<string>;
   };
   /** 戻った認可コードを交換して身元を確かめる。通らなければ AuthCredentialRejectedError */
   verify(input: ConnectionVerifyInput): Promise<ConnectionIdentity>;

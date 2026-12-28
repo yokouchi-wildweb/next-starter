@@ -5,7 +5,8 @@
 // - 発行元 X_ISSUER("https://x.com")= 項目が宣言する変わらない字面(X の API の用途 userXProfile も同じ定数で身元を引く)
 // - 用途 login(users.read tweet.read users.email)と api(tweet.read tweet.write users.read offline.access)。鍵の枠 oauth2(api のトークン。暗号にして書くのは呼び手)
 // - 認証時刻は分からない(authTime null = 強さ不明)
-// - メール: login だけ利用者の API に confirmed_email を求め、X の確かめたメールとして返す(返らなければ null)。X のアプリにメールの権限が要る(README)
+// - 1 回の許可で用途を幾つも頼める: 認可の URL は呼び手が合わせた要求(範囲の和)、verify は頼んだ用途の並び(uses)で読む物を決める
+// - メール: login を頼んだ時だけ利用者の API に confirmed_email を求め、X の確かめたメールとして返す(返らなければ null)。X のアプリにメールの権限が要る(README)
 // - 取り消し revoke = POST /2/oauth2/revoke(在らないトークンも成功)。アプリ内ブラウザで使える
 // - 取り直し refresh = POST /2/oauth2/token(grant_type refresh_token、offline.access の鍵だけ。X のリフレッシュトークンは 1 回きりで新しい物が返る)
 // - 誤り: 交換・利用者の API の 4xx = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
@@ -91,9 +92,9 @@ type XTokenResponse = { access_token?: unknown; refresh_token?: unknown; expires
 /** 利用者の API の応答のうち読む欄 */
 type XMeResponse = { data?: { id?: unknown; name?: unknown; username?: unknown; confirmed_email?: unknown } };
 
-/** 利用者の API に求める欄(メールは login だけ: api の範囲に users.email は無い) */
-function meFields(use: string): string {
-  return use === "login" ? "name,username,confirmed_email" : "name,username";
+/** 利用者の API に求める欄(メールは login を頼んだ時だけ: api の範囲に users.email は無い) */
+function meFields(uses: readonly string[]): string {
+  return uses.includes("login") ? "name,username,confirmed_email" : "name,username";
 }
 
 /** X の提供元の項目を作る */
@@ -112,16 +113,18 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
     inAppBrowserUsable: true,
     start: {
       // nonce は使わない(ID トークンが無い。取り違えは呼び手の state と PKCE で防ぐ)
-      authorizationUrl(state, _nonce, redirectUri, codeChallenge, use = "login") {
+      // 要求は呼び手が頼む用途の要求を合わせた物(範囲の和)
+      authorizationUrl(state, _nonce, redirectUri, codeChallenge, request) {
         const { clientId } = requireClient(client);
         const params = new URLSearchParams({
           response_type: "code",
           client_id: clientId,
           redirect_uri: redirectUri,
-          scope: xRequest(use).scopes.join(" "),
+          scope: request.scopes.join(" "),
           state,
           code_challenge: codeChallenge,
           code_challenge_method: "S256",
+          ...request.params,
         });
         return `${endpoints.authorize}?${params.toString()}`;
       },
@@ -146,8 +149,7 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
       }
       const accessToken = token.access_token;
 
-      const use = input.use ?? "login";
-      const meResponse = await fetch(`${endpoints.me}?user.fields=${meFields(use)}`, {
+      const meResponse = await fetch(`${endpoints.me}?user.fields=${meFields(input.uses)}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!meResponse.ok) throw await failure(meResponse, "利用者の API");
@@ -160,9 +162,9 @@ export function createXConnectionProvider(options: CreateXConnectionProviderOpti
 
       const grantedScopes = typeof token.scope === "string" ? token.scope.split(" ").filter(Boolean) : null;
       const expiresAt = typeof token.expires_in === "number" ? new Date(Date.now() + token.expires_in * 1000) : null;
-      // 鍵は api の用途だけ持つ(login はトークンを使わない)
+      // 鍵は api の用途を頼んだ時だけ持つ(login はトークンを使わない)
       const keys: ConnectionKey[] =
-        use === "api"
+        input.uses.includes("api")
           ? [
               {
                 slot: X_KEY_SLOT,

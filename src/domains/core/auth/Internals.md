@@ -77,7 +77,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 `services/server/identity/switchGate.ts`: 切り替えの命令の成功の記録(`task_runs` の `auth:switch` succeeded、止める鍵 `auth-switch`)が無く、身元を持つはずで身元の行の無い利用者(確認の `missingIdentity` と同じ決まり)が在る間は、503(code `auth_switch_pending`、メンテと同じ形)で何も書かない。新しいプロジェクト(そういう行なし)・DB 未設定は待たない。
 
-- 入口: `bindVerifiedIdentity`(すべてのログイン・本登録の結び)・資格の操作(`credentialOps` の作る・パスワード・メール・電話。閉じる settle・compensate は通す)・本登録の送信(`submitSignup`)・接続を足す(`addConnectionUse`、claim-ticket も)
+- 入口: `bindVerifiedIdentity`(すべてのログイン・本登録の結び)・資格の操作(`credentialOps` の作る・パスワード・メール・電話。閉じる settle・compensate は通す)・本登録の送信(`submitSignup`)・つなぐ(`addConnectionUses`、claim-ticket も)
 - 外部の提供元の流れの戻り(GET)は `?login_error=auth_switch_pending` / `?connection_error=auth_switch_pending`
 - 済んだと分かったら process の間は読まない。待ちの間は呼ばれるたびに読み直す(命令の後は配備し直さずに通る)
 - 起動時の一覧: 点 startupTasks の auth の項目 `authSwitchPending` が待ちの間だけ 1 行『認証の切り替え待ち』を出す

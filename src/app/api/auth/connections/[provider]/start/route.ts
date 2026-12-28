@@ -9,9 +9,10 @@ import { connectionProviderRegistry } from "@/wiring/authBackend";
 type Params = { provider: string };
 
 /**
- * 提供元(connectionProviders の項目 [provider])の流れを始める: 流れの cookie(state・nonce・PKCE・用途・種類)を置き、項目の認可の URL へ送る。
- * クエリ use = 用途(省略 = login)、intent = 入口(login | signup、省略 = login。登録の画面の入口は signup、D124)、redirect_after = 戻るサイト内のパス(省略・サイトの外は "/")。
- * セッションが無ければログイン(use は login だけ)、ログイン中ならその利用者に用途を足す。知らない提供元・使えない組は 404
+ * 提供元(connectionProviders の項目 [provider])との 1 つのつながりの流れを始める(D146): 流れの cookie(state・nonce・PKCE・頼む用途・種類)を置き、
+ * 項目の認可の URL へ送る。頼む用途 = その提供元の開いた用途(セッションが無い = 全部、ログイン中 = 本人の身元にまだ無い物だけ。無ければ提供元へ行かず戻り先へ)。
+ * クエリ intent = 入口(login | signup、省略 = login。登録の画面の入口は signup、D124)、redirect_after = 戻るサイト内のパス(省略・サイトの外は "/")。
+ * URL を作るのは auth の connectionStartUrl(services/client/connections.ts)。知らない提供元・開いた用途の無い提供元は 404
  */
 export const GET = createApiRoute<Params, unknown, "public">(
   {
@@ -24,16 +25,15 @@ export const GET = createApiRoute<Params, unknown, "public">(
   },
   async (req, { params, user }) => {
     const response = new NextResponse(null, { status: 302 });
-    const { authorizationUrl } = await startConnection({
+    const { location } = await startConnection({
       registry: connectionProviderRegistry,
       providerName: params.provider,
-      use: req.nextUrl.searchParams.get("use"),
       intent: req.nextUrl.searchParams.get("intent"),
       redirectAfter: req.nextUrl.searchParams.get("redirect_after"),
       sessionUserId: user?.userId ?? null,
       cookies: response.cookies,
     });
-    response.headers.set("Location", authorizationUrl);
+    response.headers.set("Location", location);
     return response;
   },
 );

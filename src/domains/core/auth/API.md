@@ -21,17 +21,19 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
 - `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(口 auth の照合の結果 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
 - `bindVerifiedIdentity(verified)` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。身元(`verified.issuer` と `accountId`)で身元の表を `findByIdentity` と同じに引く。居なければ null、用途 login の許可が無ければ `LoginGrantMissingError`(403、`identity/bindVerifiedIdentity.ts`)、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
-- `assertSwitchDone()` / `isSwitchDone()`(`identity/switchGate.ts`、D103): 切り替えの命令の成功の記録が無く身元の行の無い古い利用者が在る間は 503 `auth_switch_pending`(`AuthSwitchPendingError`、メンテと同じ形)。`bindVerifiedIdentity`・資格の操作・`submitSignup`・`addConnectionUse` が先に呼ぶ。済めば process の間は読まない。手順は `Internals.md`「切り替えを待つ守り」
+- `assertSwitchDone()` / `isSwitchDone()`(`identity/switchGate.ts`、D103): 切り替えの命令の成功の記録が無く身元の行の無い古い利用者が在る間は 503 `auth_switch_pending`(`AuthSwitchPendingError`、メンテと同じ形)。`bindVerifiedIdentity`・資格の操作・`submitSignup`・`addConnectionUses` が先に呼ぶ。済めば process の間は読まない。手順は `Internals.md`「切り替えを待つ守り」
 
-### 外部の提供元の流れ(startConnection・completeConnection・removeConnectionUse)
+### 外部の提供元の流れ(startConnection・completeConnection・removeConnection)
 
-`@/domains/core/auth/services/server/connections`。開始と戻りはルート `GET /api/auth/connections/[provider]/start`(クエリ `use`・`intent` = `login` 既定 / `signup`(登録の画面の入口、退会者の身元を登録の道へ、D124)・`redirect_after`)・`/callback` だけが呼ぶ(提供元の読み手 `connectionProviderRegistry` はルートが `@/wiring/authBackend` から渡す)。流れの中身は `README.md` Usage「外部の提供元のつながり」。
+`@/domains/core/auth/services/server/connections`。開始と戻りはルート `GET /api/auth/connections/[provider]/start`(クエリ `intent` = `login` 既定 / `signup`(登録の画面の入口、退会者の身元を登録の道へ、D124)・`redirect_after`。用途はクエリに無い: つながりは提供元ごとに 1 つ、D146)・`/callback` だけが呼ぶ(提供元の読み手 `connectionProviderRegistry` はルートが `@/wiring/authBackend` から渡す)。流れの中身は `README.md` Usage「外部の提供元のつながり」。
 
 | 口 | 引数 → 戻り値 | 失敗時 |
 |------|------|------|
-| `startConnection` | `{ registry, providerName, use, redirectAfter, sessionUserId, cookies }` → `{ authorizationUrl }`(流れの cookie を `cookies` に置く) | 知らない提供元・使えない組は 404、セッションの無い login 以外は 401 |
+| `startConnection` | `{ registry, providerName, intent?, redirectAfter, sessionUserId, cookies }` → `{ location }`(提供元の認可の URL。ログイン中で足りない用途が無ければサイト内の戻り先。流れの cookie を `cookies` に置く) | 知らない提供元・開いた用途の無い提供元は 404、セッションが無く login が閉なら 404 |
 | `completeConnection` | `{ registry, providerName, query, requestCookies, responseCookies, sessionUserId, ip? }` → `{ redirectTo, error }`(ログインならセッションの cookie を書く、足すなら許可を書く) | 知らない提供元は 404。ほかは投げずに `redirectTo` にコード(`LOGIN_ERROR_CODES` / `CONNECTION_ERROR_CODES`) |
-| `removeConnectionUse` | `{ userId, identityId, use, reason, providers }` → なし | 無い・他人の許可は 404、最後のログインの方法は 409 |
+| `removeConnection` | `{ userId, identityId, reason, providers }` → なし(身元の許可を全部外す) | 無い・他人の身元・許可の無い身元は 404、最後のログインの方法は 409 |
+| `addConnectionUses`(`connections/addUse.ts`) | `{ userId, provider, pairs, verified }` → `{ created: string[] }` | 別の利用者の身元 `held_by_other`・1 人の上限 `limit_reached`(`ConnectionFlowError`、何も書かない) |
+| `connectionStartUrl`(`services/client/connectionStartUrl.ts`、純関数) | `(provider, { redirectAfter?, intent? })` → サイト内のパス | 開始の URL を作るただ 1 つの関数 |
 
 ### つながりの公開の読み口と退会の後片付け(auth.connectionReads、02-8)
 
@@ -175,13 +177,13 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | --- | --- | --- |
 | `setOwnPassword` | `({ userId, password })` | 外部ログインだけの人がパスワードを足す(D89 D101)。決まり `passwordRuleSchema` → 持つ人 409 `password_exists` → メールが無い 400 `email_required`(先に『メールを登録』)→ 資格の操作 1 つ(`attachPassword`: 自前 = 自前の身元 + login の許可 + 資格 / 提供元 = 持つアカウント・同じメールのアカウント(ほかの人の物は 409 `account_taken`、D111 (d))・新しく作る、の 3 段)→ `auth.loginAdded`(メールのある人)。セッションは触らない |
 | `changeOwnPassword` | `({ userId, currentPassword?, currentIdToken?, newPassword, cookies, ip? })` | 今のパスワード: 自前 = `currentPassword` をハッシュで / 提供元 = 画面が口 authClient で今のパスワードからログインし直したトークン `currentIdToken`(`verifyCredential`、持つアカウントと同じ・認証が 5 分以内)。違えば 400 `wrong_password`、持たない 400 `no_password` → `setAccountPassword`(全セッションを失効)→ 今の端末へ出し直す → `auth.passwordChanged` |
-| `accountConnectionsOf(providers).listConnections` | `(userId)` → `[{ provider, label, displayName?, copiedAt?, uses: [{ name, grantedAt }], removable }]` | 提供元の項目に当たる身元だけ(自前のパスワード・選んだ実装のアカウントは出ない)。表示名 = 情報の入れ物の `name` と写した時刻、設定 `connectionsDisplay.showNames` が false なら出さない(D59、メールは使わない)。`removable` false = 最後のログインの方法の身元 |
-| `accountConnectionsOf(providers).removeMyConnectionUse` | `({ userId, provider, use })` | 本人のその提供元の身元の用途を `removeConnectionUse`(理由 user)で外す。無い 404・最後のログイン 409 |
-| `claimTicketIdentity` | `({ userId, ticketToken, providers })` → `{ provider }` | 外部ログインが本登録済みのメールに当たった時の券(入口 login、提供元の身元)を本人に結ぶ(D91 (c))。`addConnectionUse` の login の組(ほかの人の身元 409 `held_by_other`・上限 409 `limit_reached`)→ 券を消す。無い・期限切れ 400 `ticket_invalid` |
+| `accountConnectionsOf(providers).listConnections` | `(userId)` → `[{ provider, label, connected, displayName?, soleLogin, stops: [{ use, label }], missing, inAppBrowserUsable }]` | 開いた提供元を 1 行ずつ(設定 `connections` の順、閉じた提供元は出ない D150)。`connected` = 開いた用途が全部付いている、`missing` = 付いていない開いた用途、`stops` = 解除で止まる物(付いている用途と用途の項目の `label`)、`soleLogin` = この身元が最後のログインの方法。表示名 = 情報の入れ物の `name`、設定 `connectionsDisplay.showNames` が false なら出さない(D59、メール・日付は出さない D147) |
+| `accountConnectionsOf(providers).removeMyConnection` | `({ userId, provider })` | 本人のその提供元の身元を `removeConnection`(理由 user、許可を全部)で解く。無い 404・最後のログイン 409 |
+| `claimTicketIdentity` | `({ userId, ticketToken, providers })` → `{ provider }` | 外部ログインが本登録済みのメールに当たった時の券(入口 login、提供元の身元)を本人に結ぶ(D91 (c))。`addConnectionUses` で券の頼んだ用途(古い券は login だけ、login が要る)を全部(ほかの人の身元 409 `held_by_other`・上限 409 `limit_reached`)→ 券を消す。無い・期限切れ 400 `ticket_invalid` |
 
 - `POST /api/me/password/set` `{ password }` → 200 `{ ok: true }`(set・change とも、スイッチ `userEmailPassword` が切の一般の利用者は 403 `email_password_closed`、管理者は通る)
 - `POST /api/me/password/change` `{ currentPassword?, currentIdToken?, newPassword }`(rateLimit `login`)→ 200 `{ ok: true }` + セッションの Cookie
-- `GET /api/me/connections` → 200 `{ connections }` / `DELETE /api/me/connections/[provider]/[use]` → 200 `{ ok: true }`
+- `GET /api/me/connections` → 200 `{ connections }` / `DELETE /api/me/connections/[provider]` → 200 `{ ok: true }`(その提供元の用途を全部外す)
 - `POST /api/me/connections/claim-ticket`(券は Cookie `reg_ticket`)→ 200 `{ provider }` + Cookie を消す。外部ログインの戻りは already_registered の時に券を開いて Cookie を置いてから `/login?login_error=already_registered` へ送る
 
 #### 連携サービスの画面(`/mypage/connections`・`/mypage/connections/claim`)
@@ -190,11 +192,11 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |
-| `useMyConnections({ initialConnections? })` | loader の一覧(初回の描画、SWR の fallbackData) | `{ connections, isLoading, error, remove, removing, removeError }` |
+| `useMyConnections({ initialConnections?, redirectAfter? })` | loader の一覧(初回の描画、SWR の fallbackData)・つないだ後の戻り先(`connectHref` の既定) | `{ connections, isLoading, error, connectHref(provider, redirectAfter?), disconnect(provider), disconnecting, disconnectError }`(行は `listConnections` の形。`connectHref` = `connectionStartUrl`、`disconnect` の 409 = 最後のログインの方法、404 = もう無い) |
 | `useClaimTicket({ next })` | `next`: つないだ後の行き先 | `{ claim, isClaiming, outcome }` |
 
-- `/mypage/connections` の loader: 一覧 `initialConnections`・足せる組 `addable`(使える組のうち本人が持たない提供元 × 用途、login もほかの用途も。href = 開始の route、`redirect_after` = この画面)・`useLabels`(用途の項目の `label`、無ければ名前)・`connectionError`(戻りの `?connection_error=` を検めた物)
-- 部品 `Connections`(props = loader の値): 一覧(提供元の名前・表示名と写した時刻・用途ごとの『連携を解除』、最後のログインの方法の login は外せない)・足す(開始の route へのリンク、画面を移す方式)・アプリ内ブラウザの案内。`remove` の 409 = 最後のログインの方法、404 = もう無い(`removeError`)
+- `/mypage/connections` の loader: 一覧 `initialConnections`・`redirectAfter`(この画面)・`connectionError`(戻りの `?connection_error=` を検めた物)
+- 部品 `Connections`(props = loader の値): 開いた提供元を 1 行ずつ(提供元の名前・表示名・止まる物・足りない用途があれば［連携する］= `connectHref`・付いていれば［解除］、最後のログインの方法は解除できない)・アプリ内ブラウザの案内。画面の作り直しは後の段
 - ログインしてつなぐ(D91 (c)): 外部ログインが本登録済みのメールに当たると `/login?login_error=already_registered`(券の Cookie)。`/login` の loader はログインの後の行き先(フォームと入口)を `/mypage/connections/claim?next=<行き先>` にする(規則 `mypageConnections` が開いている時)。部品 `ConnectionClaim`(props `next`・`showTitle?`(既定 true、画面が同じ見出しを置く時は false))は『連携する』を押した時だけ `POST /api/me/connections/claim-ticket` → 行き先へ読み直し。`outcome` = `invalid`(券が無い)\| `heldByOther` \| `limit` \| `error`
 - `SignupGuidance` の `loginHref?`(既定 `/login`): ログインの後の行き先を載せたい呼び手が渡す
 
@@ -281,7 +283,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | 部品 | props | 描く物 |
 | --- | --- | --- |
 | `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム(スイッチ `userEmailPassword` が入の時だけ)・入口の一覧・新規登録へのリンク |
-| `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`intent?: "login" \| "signup"`(`/signup`・`/entry` は `signup` = 開始の route に `&intent=signup`、D124)・`divider?: boolean`(「または」の区切り、既定 true。上に何も無い時 = スイッチ `userEmailPassword` が切の画面は false、D141) | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `/api/auth/connections/<提供元>/start?use=login` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
+| `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`intent?: "login" \| "signup"`(`/signup`・`/entry` は `signup` = 開始の route に `&intent=signup`、D124)・`divider?: boolean`(「または」の区切り、既定 true。上に何も無い時 = スイッチ `userEmailPassword` が切の画面は false、D141) | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `connectionStartUrl(提供元)` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
 | `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『通常ブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
 | `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・withdrawn)。無ければ何も描かない |
 

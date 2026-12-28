@@ -71,8 +71,9 @@ const stop = auth.observeSession((session) => { /* 今の状態ですぐ 1 回�
 import { connectionProviderRegistry } from "@/wiring/authBackend";
 
 const provider = connectionProviderRegistry.find("google"); // 名前 = 項目のファイル名。無ければ null(呼び手が 404 などに)
-const url = await provider.start.authorizationUrl(state, nonce, redirectUri, codeChallenge, "login"); // 用途を渡す(省略 = login)。送り出すのは呼び手
-const identity = await provider.verify({ code, nonce, redirectUri, codeVerifier, use: "login" });
+// 1 回の許可で用途を幾つも頼む: 呼び手が用途ごとの buildRequest を合わせた要求(範囲は和・値は鍵ごと)を渡す。送り出すのは呼び手
+const url = await provider.start.authorizationUrl(state, nonce, redirectUri, codeChallenge, { scopes: ["openid", "profile", "email"] });
+const identity = await provider.verify({ code, nonce, redirectUri, codeVerifier, uses: ["login", "notify"] }); // 頼んだ用途の並び
 // { issuer, subject, email, emailVerified, displayName, authTime, received, grantedScopes, keys }
 const byIssuer = connectionProviderRegistry.findByIssuer("https://access.line.me");
 const buttons = connectionProviderRegistry.list().map(({ name, label }) => ({ name, label })); // 画面へは loader で名前と表示名だけ
@@ -153,11 +154,11 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `buildRequest(use)` → `{ scopes, params? }`(用途ごとの範囲と提供元の値。LINE の `bot_prompt` など。uses に無い用途は投げる)
   - `keySlots`: 鍵の枠(鍵を持たない提供元は `[]`)、`revoke?(key)`: 鍵を提供元の側で取り消す(取り消しの無い提供元は省く)、`refresh?(key)` → `ConnectionKey`: 期限の切れた鍵をリフレッシュトークンで取り直す(新しいリフレッシュトークンが返らなければ元の物を残す。取り直せない = `AuthCredentialRejectedError`。auth の公開の読み口 `readKey` が呼ぶ。取り直しの無い提供元は省く)
   - `inAppBrowserUsable`: アプリ内ブラウザで使えるか(D64 (2)。Google は false)
-  - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge, use?)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`use` 省略 = `login`
+  - `start.authorizationUrl(state, nonce, redirectUri, codeChallenge, request)` → 認可の URL(文字列か Promise)。`codeChallenge` = PKCE の S256 の値(呼び手が作る)、`request` = 頼む用途の要求を呼び手(ドメイン認証の組の一覧 `requestOf`)が合わせた物(`{ scopes, params? }`、項目はそのまま URL に載せる)
   - `webhook?`(出来事の通知を受ける提供元だけ、D54 (6)): `{ isConfigured?(), verify(rawBody, headers) → boolean, decode(rawBody) → ConnectionEvent[] }`
     - `ConnectionEvent` = `{ issuer, subject (主の無い出来事は null), eventId, kind (提供元の語), occurredAt, payload (提供元の形のまま) }`。(項目の名前, eventId) が受け取りの記録の一意の鍵
     - `isConfigured` はログインの `isConfigured` と別(通知だけ使う fork も受けられる)。受け口・記録・処理の項目はドメイン認証(`/api/webhook/[provider]`、増設点 `connectionEvents`)
-  - `verify({ code, nonce, redirectUri, codeVerifier, use? })` → `ConnectionIdentity` = `{ issuer, subject, email, emailVerified, displayName, authTime, received, grantedScopes, keys }`(`received` = 届いた情報の項目(OIDC の標準の名前、メール・画像は入れない)、`keys` = 鍵の枠に入れる `{ slot, accessToken, refreshToken, expiresAt }`(暗号にして書くのは呼び手)。通らなければ `AuthCredentialRejectedError`)
+  - `verify({ code, nonce, redirectUri, codeVerifier, uses })` → `ConnectionIdentity`(`uses` = 1 回の許可で頼んだ用途の並び: 項目は用途ごとに読む物・返す鍵をこれで決める) = `{ issuer, subject, email, emailVerified, displayName, authTime, received, grantedScopes, keys }`(`received` = 届いた情報の項目(OIDC の標準の名前、メール・画像は入れない)、`keys` = 鍵の枠に入れる `{ slot, accessToken, refreshToken, expiresAt }`(暗号にして書くのは呼び手)。通らなければ `AuthCredentialRejectedError`)
 - 読み手 `ConnectionProviderRegistry` = `{ list(), find(name), findByIssuer(issuer), isKnown(name), findWebhook(name), listWebhooks() }`(list / find / findByIssuer は設定の揃わない項目を出さない。isKnown は設定に依らず結んだ項目か。findWebhook / listWebhooks は webhook が在り `webhook.isConfigured` の通る項目、ログインの設定に依らない)、返す項目 `ConnectionProvider` = 項目 + `name`(ファイル名)
 - 結び目の作り手 `wireConnectionProviders({ connectionProviders })`(入口 `.`)。生成物 `src/wiring/authBackend.ts` が門番で絞った一覧を渡し `connectionProviderRegistry` を出す。宣言の誤りを並べる `connectionProviderProblems` も同じ所
 

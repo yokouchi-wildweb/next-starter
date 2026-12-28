@@ -1,12 +1,15 @@
 // src/domains/core/auth/services/server/connections/login.ts
 //
 // 提供元の項目でのログイン(流れの mode login、auth.connectionFlows)。戻り(./flow/complete.ts)が呼ぶ。
-// 順: 項目の verify(用途 login)→ 身元の発行元が項目の issuer と同じか → 身元の表 auth_identities で (issuer, subject) を引く →
-//   - 本登録済みの利用者: bindVerifiedIdentity(login の許可が無ければ no_login_grant、D54 (5) D100)→ 同じ取引で最後の認証の時刻と
-//     情報の入れ物(届いた項目だけ、D60)→ establishSession
+// 順: 項目の verify(1 回の許可で頼んだ用途 = その提供元の開いた用途の全部、D146)→ 身元の発行元が項目の issuer と同じか →
+//   身元の表 auth_identities で (issuer, subject) を引く →
+//   - 本登録済みの利用者: bindVerifiedIdentity(login の許可が無ければ no_login_grant、D54 (5) D100)→ 頼んだ用途の足りない分を足す
+//     (../addUse.ts の 1 つの取引: 最後の認証の時刻・情報の入れ物・鍵・新しい許可の granted。1 人の上限で足せない用途は記録してログインは進める)→
+//     establishSession
 //   - 管理者が削除した(論理削除の)利用者: email_unavailable(D122、戻さない・作り直さない)
 //   - 退会者: 入口(開始の intent)で分かれる(D124)。login = account_unavailable(券もセッションも出さない)/ signup = 登録の道(値 withdrawn で戻す・断る)
-//   - 居ない・古い仮の行(と signup の入口の退会者): 利用者を作らず登録の券を開いて本登録フォームへ(handToSignup、D41 D42 D77。作るのは送信 ../signup/submit.ts)
+//   - 居ない・古い仮の行(と signup の入口の退会者): 利用者を作らず登録の券を開いて本登録フォームへ(handToSignup、D41 D42 D77。作るのは送信 ../signup/submit.ts)。
+//     券は頼んだ用途・許した範囲・鍵(暗号にしたまま)も運び、送信がその用途を全部付ける(D149)
 // - 認証時刻: 項目が返さなければコードを交換した時刻(提供元がこのブラウザに今コードを出した = 利用者が今提供元を通った)
 // 状態の分岐・署名・cookie は establishSession の物を使い、ここに写さない(D37)
 
@@ -28,12 +31,13 @@ import { assertWithdrawnMayReturn, EmailUnavailableError, WithdrawnRefusedError 
 import type { ConnectionPair } from "./catalog";
 import { ConnectionFlowError, REACTIVATE_PATH } from "./flow/errors";
 import type { ConnectionFlowIntent } from "./flow/flowState";
-import { findIdentity, LOGIN_USE, touchAuthenticated, writeInfos } from "./store";
+import { addConnectionUses } from "./addUse";
+import { findIdentity, LOGIN_USE, sealConnectionKeys, touchAuthenticated, writeInfos } from "./store";
 
 export type ConnectionLoginInput = {
   provider: ConnectionProvider;
-  /** 提供元 × login の組(設定で出している物) */
-  pair: ConnectionPair;
+  /** 1 回の許可で頼んだ用途の組(login を含む。設定で出している物) */
+  pairs: readonly ConnectionPair[];
   verified: ConnectionIdentity;
   /** コードを交換した時刻(秒)。項目が認証時刻を返さない時に使う */
   exchangedAt: number;
@@ -48,7 +52,9 @@ export type ConnectionLoginInput = {
 
 /** ログインしてセッションを出し、戻り先を返す(新しい身元・退会者・古い仮の行は登録の券を開いて本登録フォームの道を返す)。失敗は ConnectionFlowError か各誤り */
 export async function completeConnectionLogin(input: ConnectionLoginInput): Promise<string> {
-  const { provider, pair, verified } = input;
+  const { provider, pairs, verified } = input;
+  const pair = pairs.find((item) => item.use === LOGIN_USE);
+  if (!pair) throw new ConnectionFlowError("not_available", `${provider.name} × login は使えない`);
   const identityKey = { issuer: verified.issuer, subject: verified.subject };
   const existing = await findIdentityWithUser(identityKey);
 
@@ -78,13 +84,20 @@ export async function completeConnectionLogin(input: ConnectionLoginInput): Prom
   }
   if (!bound) throw new ConnectionFlowError("failed", "身元の利用者を引けない");
 
-  // 最後の認証の時刻と情報の入れ物(届いた項目だけ)
-  await db.transaction(async (tx) => {
-    const identity = await findIdentity(identityKey, tx);
-    if (!identity) throw new ConnectionFlowError("failed", "身元の行が無い");
-    await touchAuthenticated(identity.id, LOGIN_USE, tx);
-    await writeInfos(identity.id, verified.received, pair.info, tx);
-  });
+  // 頼んだ用途の足りない分を足す(1 回の許可 = 1 つのつながり、D146)。最後の認証の時刻・情報の入れ物・鍵も同じ取引で
+  try {
+    await addConnectionUses({ userId: existing.user.id, provider, pairs, verified });
+  } catch (error) {
+    if (!(error instanceof ConnectionFlowError)) throw error;
+    // 1 人の上限などで足せない用途があってもログインは進める(足せない物は連携の画面の［連携する］で分かる)
+    console.warn(`[connections] ${provider.name} login: could not add the asked uses (${error.code}): ${error.message}`);
+    await db.transaction(async (tx) => {
+      const identity = await findIdentity(identityKey, tx);
+      if (!identity) throw new ConnectionFlowError("failed", "身元の行が無い");
+      await touchAuthenticated(identity.id, LOGIN_USE, tx);
+      await writeInfos(identity.id, verified.received, pair.info, tx);
+    });
+  }
 
   const { requiresReactivation } = await establishSession({ cookies: input.responseCookies, identity: bound, ip: input.ip });
   return requiresReactivation ? REACTIVATE_PATH : input.redirectAfter;
@@ -111,6 +124,15 @@ async function handToSignup(input: ConnectionLoginInput, status: string | null):
   const email = verified.email ? normalizeEmail(verified.email) : "";
   if (!email) throw new ConnectionFlowError("email_required", `${provider.name} がメールを返さなかった(新規登録に進めない)`);
   const received = verified.displayName ? { ...verified.received, name: verified.displayName } : { ...verified.received };
+  // 券の身元: 届いた情報・頼んだ用途・許した範囲・鍵(暗号にしたまま)。送信がその用途を全部付ける(D149)
+  const ticketIdentity = {
+    issuer: identityKey.issuer,
+    subject: identityKey.subject,
+    received,
+    uses: input.pairs.map((item) => item.use),
+    grantedScopes: verified.grantedScopes ? [...verified.grantedScopes] : null,
+    keys: sealConnectionKeys(verified.keys),
+  };
   try {
     await resolveSignupTarget({ email, identity: identityKey, providers: input.providers });
   } catch (error) {
@@ -118,7 +140,7 @@ async function handToSignup(input: ConnectionLoginInput, status: string | null):
       const { token, ticket } = await openTicket({
         email,
         entry: "login",
-        identity: { issuer: identityKey.issuer, subject: identityKey.subject, received },
+        identity: ticketIdentity,
         destination: input.redirectAfter,
       });
       setTicketCookie(input.responseCookies, token, ticket.expiresAt);
@@ -134,7 +156,7 @@ async function handToSignup(input: ConnectionLoginInput, status: string | null):
   const { token, ticket } = await openTicket({
     email,
     entry: "signup",
-    identity: { issuer: identityKey.issuer, subject: identityKey.subject, received },
+    identity: ticketIdentity,
     destination: input.redirectAfter,
   });
   setTicketCookie(input.responseCookies, token, ticket.expiresAt);

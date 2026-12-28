@@ -7,7 +7,7 @@
 // 2. 相手をもう一度決める(./target.ts: 本登録済み → 409 already_registered / 退会者は 1 か所の判断 / 戻す・新規)
 // 3. メールで登録する時だけパスワード(D89): 取引の外で提供元のアカウントを用意(資格の操作の ①②)
 // 4. 1 つの節目の取引: 券を消す(同じ券の 2 回目 → 400)→ 利用者を作る・戻す + 身元 + login の許可(+ 意図を閉じる)→
-//    外部の身元は情報の入れ物と用途 login の granted → 規約の同意の行(legal、D109)→ 同意の差し込み(増設点 signupConsents、D110)
+//    外部の身元は登録の認証で頼んだ用途の全部(D149)の許可・鍵・情報の入れ物と新しい許可の granted(./externalGrants.ts) → 規約の同意の行(legal、D109)→ 同意の差し込み(増設点 signupConsents、D110)
 // 5. コミットの後(失敗しても登録は止めない): プロフィール・流入の記録・招待のコード・節目 user_registered・登録完了のメール
 // 6. 確かめた身元 → 利用者の 1 関数(bindVerifiedIdentity、認証時刻 = 券を開いた時刻)→ establishSession → 行き先
 // 失敗はどれも理由つきで audit_logs に残す(signupAudit)
@@ -34,8 +34,7 @@ import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { DomainError } from "@/lib/errors";
 
-import { connectionCatalogOf } from "../connections";
-import { findIdentity, LOGIN_USE, setGrantProviderState, touchAuthenticated, writeInfos } from "../connections/store";
+import { findIdentity } from "../connections/store";
 import { EmailPasswordClosedError, emailSignupOpen } from "../emailPassword";
 import { bindVerifiedIdentity, createWithIdentity } from "../identity";
 import { discardSignupAccount, prepareSignupAccount, type PreparedSignupAccount } from "../identity/createWithIdentity";
@@ -45,6 +44,7 @@ import { closeTicket, readTicket, type RegistrationTicket } from "../registratio
 import { establishSession } from "../session/establishSession";
 import { recordSignupFailure } from "../signupAudit";
 import { methodOfTicket, sessionMethodOf } from "./entries";
+import { recordExternalLogin } from "./externalGrants";
 import { AlreadyRegisteredError, TicketInvalidError } from "./errors";
 import { resolveSignupTarget } from "./bound";
 import { activeSignupConsents } from "./consentSlots";
@@ -173,38 +173,6 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
     inviteCode,
     isRejoin: created.isRejoin,
   };
-}
-
-/** 外部の身元: 情報の入れ物(届いた項目だけ D60)・最後の認証の時刻・新しく結んだ身元なら用途 login の granted(同じ取引) */
-async function recordExternalLogin(
-  ticket: RegistrationTicket,
-  external: { issuer: string; subject: string },
-  newlyLinked: boolean,
-  userId: string,
-  providers: readonly ConnectionProvider[],
-  tx: DbTransaction,
-): Promise<void> {
-  const identity = await findIdentity(external, tx);
-  if (!identity) throw new Error("submitSignup: 結んだ身元の行が無い");
-  const provider = providers.find((item) => item.issuer === external.issuer);
-  const pair = provider ? connectionCatalogOf(providers).find(provider.name, LOGIN_USE) : null;
-  await touchAuthenticated(identity.id, LOGIN_USE, tx);
-  if (pair) await writeInfos(identity.id, ticket.identity?.received ?? {}, pair.info, tx);
-  if (pair && provider && newlyLinked) {
-    await pair.useItem.granted(
-      {
-        userId,
-        provider: provider.name,
-        issuer: external.issuer,
-        subject: external.subject,
-        received: ticket.identity?.received ?? {},
-        setProviderState: async (state) => {
-          await setGrantProviderState(identity.id, LOGIN_USE, state, tx);
-        },
-      },
-      tx,
-    );
-  }
 }
 
 /** 同意の差し込み: 今記録する項目(欄と同じ並び ./consentSlots.ts)のうち、フォームが値を送った項目だけを並びの順に。欄の出ない項目への値は知らない鍵と同じく読まない */

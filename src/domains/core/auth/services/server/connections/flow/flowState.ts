@@ -2,7 +2,7 @@
 //
 // 提供元の流れ(GET /api/auth/connections/[provider]/start → 提供元 → /callback)の開始と戻りをつなぐ cookie。開始で作り、戻りで照らして消す。
 // - 中身: state(CSRF。認可の URL に載せ、戻りのクエリと照らす)・nonce(ID トークンの nonce)・codeVerifier(PKCE の S256 の元)・
-//   use(用途)・mode(login = ログイン / add = ログイン中の利用者に用途を足す)・intent(mode login の入口: login = ログインの画面 / signup = 登録の画面、D124)・
+//   uses(1 回の許可で頼む用途の全部、D146)・mode(login = ログイン / add = ログイン中の利用者に用途を足す)・intent(mode login の入口: login = ログインの画面 / signup = 登録の画面、D124)・
 //   startUserId(add の時に始めた利用者)・
 //   redirectAfter(サイト内のパスに限る)。どれも乱数か開始の時に決めた値で、httpOnly の cookie にだけ置く(画面の JS から読めない)
 // - 提供元ごとに cookie を分ける(2 つを並べて始めても互いを消さない)。path は /api/auth/connections/<名前> に絞る
@@ -38,7 +38,8 @@ export type ConnectionFlowState = {
   state: string;
   nonce: string;
   codeVerifier: string;
-  use: string;
+  /** 1 回の許可で頼む用途(提供元ごとのつながり 1 つ、D146) */
+  uses: string[];
   mode: ConnectionFlowMode;
   /** mode login の入口(add は login) */
   intent: ConnectionFlowIntent;
@@ -72,14 +73,14 @@ export function codeChallengeOf(codeVerifier: string): string {
 /** 開始: 値を作って応答の cookie に置く。redirectAfter はサイト内のパスでなければ "/" */
 export function issueConnectionFlowState(
   providerName: string,
-  input: { use: string; mode: ConnectionFlowMode; intent?: ConnectionFlowIntent; startUserId: string | null; redirectAfter: unknown },
+  input: { uses: readonly string[]; mode: ConnectionFlowMode; intent?: ConnectionFlowIntent; startUserId: string | null; redirectAfter: unknown },
   cookies: ResponseCookies,
 ): ConnectionFlowState {
   const flow: ConnectionFlowState = {
     state: random(),
     nonce: random(),
     codeVerifier: random(),
-    use: input.use,
+    uses: [...input.uses],
     mode: input.mode,
     intent: input.mode === "login" ? (input.intent ?? "login") : "login",
     startUserId: input.startUserId,
@@ -109,8 +110,9 @@ export function readConnectionFlowState(
   } catch {
     return null;
   }
-  const { state, nonce, codeVerifier, use, mode, intent, startUserId, redirectAfter } = parsed ?? {};
-  if (typeof state !== "string" || typeof nonce !== "string" || typeof codeVerifier !== "string" || typeof use !== "string") return null;
+  const { state, nonce, codeVerifier, uses, mode, intent, startUserId, redirectAfter } = parsed ?? {};
+  if (typeof state !== "string" || typeof nonce !== "string" || typeof codeVerifier !== "string") return null;
+  if (!Array.isArray(uses) || uses.length === 0 || !uses.every((use) => typeof use === "string")) return null;
   if (mode !== "login" && mode !== "add") return null;
   if (mode === "add" && typeof startUserId !== "string") return null;
   if (state !== queryState) return null;
@@ -118,7 +120,7 @@ export function readConnectionFlowState(
     state,
     nonce,
     codeVerifier,
-    use,
+    uses: uses as string[],
     mode,
     intent: mode === "login" ? connectionFlowIntentOf(intent) : "login",
     startUserId: mode === "add" ? (startUserId as string) : null,

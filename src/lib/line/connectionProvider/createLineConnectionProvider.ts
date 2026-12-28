@@ -185,9 +185,9 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
     keySlots: [],
     inAppBrowserUsable: true,
     start: {
-      authorizationUrl(state, nonce, redirectUri, codeChallenge, use = "login") {
+      // 要求は呼び手が頼む用途の要求を合わせた物(範囲の和・bot_prompt などの値)
+      authorizationUrl(state, nonce, redirectUri, codeChallenge, request) {
         const { channelId } = requireChannel(channel);
-        const request = buildRequest(use);
         const params = new URLSearchParams({
           response_type: "code",
           client_id: channelId,
@@ -219,8 +219,8 @@ export function createLineConnectionProvider(options: CreateLineConnectionProvid
       }
       const { claims } = verified;
       const displayName = typeof claims.name === "string" && claims.name ? claims.name : null;
-      // 用途 notify: 友だちの状態を届ける(分からなければ届けない)
-      const friend = input.use === "notify" ? await readFriendship(endpoints.friendship, accessToken) : null;
+      // 用途 notify を頼んだ時: 友だちの状態を届ける(分からなければ届けない)
+      const friend = input.uses.includes("notify") ? await readFriendship(endpoints.friendship, accessToken) : null;
       return {
         issuer: values.issuer,
         subject: verified.sub,

@@ -71,10 +71,10 @@ test("既定の並び [] は使えるログインの組の全部を組の順に�
     {
       name: "google",
       label: "Google",
-      href: "/api/auth/connections/google/start?use=login&redirect_after=%2Fmypage%3Ftab%3Da",
+      href: "/api/auth/connections/google/start?redirect_after=%2Fmypage%3Ftab%3Da",
       inAppBrowserUsable: false,
     },
-    { name: "line", label: "LINE", href: "/api/auth/connections/line/start?use=login&redirect_after=%2Fmypage%3Ftab%3Da", inAppBrowserUsable: true },
+    { name: "line", label: "LINE", href: "/api/auth/connections/line/start?redirect_after=%2Fmypage%3Ftab%3Da", inAppBrowserUsable: true },
   ]);
   assert.deepEqual(warnings, []);
 });
@@ -82,7 +82,7 @@ test("既定の並び [] は使えるログインの組の全部を組の順に�
 test("名前を並べたらその名前だけをその順に(戻り先が無ければ載せない)", () => {
   assert.deepEqual(
     listLoginEntries(registry(), { names: ["line", "google"], loginPairs: pairs }).map((e) => e.href),
-    ["/api/auth/connections/line/start?use=login", "/api/auth/connections/google/start?use=login"],
+    ["/api/auth/connections/line/start", "/api/auth/connections/google/start"],
   );
 });
 

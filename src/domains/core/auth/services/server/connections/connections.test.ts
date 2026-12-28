@@ -1,13 +1,14 @@
 // src/domains/core/auth/services/server/connections/connections.test.ts
 //
-// 提供元のログイン・用途を足す・外す(completeConnectionLogin・addConnectionUse・removeConnectionUse)の検査
+// 提供元のログイン・つなぐ・解く(completeConnectionLogin・addConnectionUses・removeConnection、つながりは提供元ごとに 1 つ D146)の検査
 // (DB・提供元なし。身元の表の口 store・身元の口・セッション・送り箱・監査・連絡は偽物)。
-// - ログイン: 居る身元はそのまま(認証の時刻と情報の入れ物、休会中は /reactivate)/ login の許可が無い = no_login_grant /
+// - ログイン: 居る身元はそのまま(認証の時刻と情報の入れ物、休会中は /reactivate)、頼んだ用途の足りない分を足す / login の許可が無い = no_login_grant /
 //   居ない身元・入口 signup の退会者は作らず登録の券を開いて本登録フォームの道(メールが無い email_required・
 //   本登録済みのメール already_registered と手段のクエリ(身元は入口 login の券に残す)・退会者 refuse = withdrawn)/
 //   入口 login の退会者の身元 = account_unavailable(券もセッションも無し、D124)/ 管理者が削除した利用者の身元・メール = email_unavailable(D122)
-// - 足す: 別の利用者の身元は held_by_other / 上限 limit_reached / 許可・鍵(用途の枠だけ)・情報・granted・監査 / login を足したら知らせ
-// - 外す: 他人の身元は 404 / 最後のログインの方法は 409 / removed・残る許可の情報と鍵の枠だけ残す・鍵の取り消しを積む・空の身元を消す
+// - つなぐ: 頼んだ用途を全部(在る許可は上書きだけ)/ 別の利用者の身元は held_by_other / 上限 limit_reached / 許可・鍵(用途の枠だけ)・情報・granted・監査 /
+//   login を足したら知らせ
+// - 解く: 他人の身元・許可の無い身元は 404 / 最後のログインの方法は 409 / 許可を全部外し removed・鍵の取り消しを積む・空の身元を消す
 // 実行: pnpm test src/domains/core/auth/services/server/connections/connections.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -99,8 +100,14 @@ mock.module("../signup/bound", {
 });
 mock.module("../registrationTicket", {
   namedExports: {
-    openTicket: async (content: { email: string; entry: string; identity: { subject: string; received: Record<string, unknown> }; destination: string }) => {
+    openTicket: async (content: {
+      email: string;
+      entry: string;
+      identity: { subject: string; received: Record<string, unknown>; uses?: string[]; keys?: Array<{ accessToken: string }> };
+      destination: string;
+    }) => {
       calls.push(`ticket:${content.email}:${content.entry}:${content.identity.subject}:${content.identity.received.name}:${content.destination}`);
+      calls.push(`ticketUses:${(content.identity.uses ?? []).join(",")}:${(content.identity.keys ?? []).map((key) => key.accessToken).join(",")}`);
       return { token: "tkt", ticket: { expiresAt: new Date("2030-01-01T00:00:00Z") } };
     },
     setTicketCookie: (_cookies: unknown, token: string) => void calls.push(`cookie:${token}`),
@@ -167,6 +174,7 @@ mock.module("./store", {
     LOGIN_USE: "login",
     IdentityHeldByOtherUserError: class extends Error {},
     findIdentity: async (key: { issuer: string; subject: string }) => find(key),
+    sealConnectionKeys: (keys: Array<{ slot: string; accessToken: string }>) => keys.map((key) => ({ ...key, accessToken: `sealed:${key.accessToken}` })),
     findIdentityById: async (id: string) => db.identities.find((i) => i.id === id) ?? null,
     findGrant: async (identityId: string, use: string) => db.grants.find((g) => g.identity_id === identityId && g.use === use) ?? null,
     countUseGrantsOfUser: async (userId: string, use: string) =>
@@ -265,7 +273,7 @@ const pairOf = (use: keyof typeof USES, info: string[] = ["name"]) => ({ provide
 const cookies = {} as never;
 const loginInput = (overrides: Record<string, unknown> = {}) => ({
   provider,
-  pair: pairOf("login"),
+  pairs: [pairOf("login")],
   verified: verified(),
   exchangedAt: 1700000000,
   redirectAfter: "/mypage",
@@ -278,9 +286,10 @@ const flowCode = (code: string) => (error: unknown) => error instanceof FlowErro
 
 test("ログイン: 居る身元はそのまま結んで、最後の認証の時刻と情報、認証時刻なしは交換の時刻", async () => {
   db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
+  db.grants.push({ identity_id: "idn-1", use: "login" });
   state.user = { id: "u1", status: "active" };
   assert.equal(await login.completeConnectionLogin(loginInput()), "/mypage");
-  assert.deepEqual(calls, ["bind:1700000000", "touch:idn-1:login", "infos:idn-1:name", "session"]);
+  assert.deepEqual(calls, ["bind:1700000000", 'grant:idn-1:login:["a","b"]', "touch:idn-1:login", "infos:idn-1:name", "session"]);
   assert.deepEqual(granted, []);
   state.requiresReactivation = true;
   assert.equal(await login.completeConnectionLogin(loginInput()), "/reactivate");
@@ -288,8 +297,27 @@ test("ログイン: 居る身元はそのまま結んで、最後の認証の時
 
 test("ログイン: 居ない身元は作らず、登録の券(正規化したメール・入口 signup・身元と表示名・行き先)を開いて本登録フォームへ", async () => {
   assert.equal(await login.completeConnectionLogin(loginInput({ verified: verified({ email: " Taro@Example.com " }) })), "/signup/register");
-  assert.deepEqual(calls, ["target:taro@example.com", "ticket:taro@example.com:signup:S1:たろう:/mypage", "cookie:tkt"]);
+  assert.deepEqual(calls, ["target:taro@example.com", "ticket:taro@example.com:signup:S1:たろう:/mypage", "ticketUses:login:sealed:at,sealed:x", "cookie:tkt"]);
   assert.deepEqual(granted, []);
+});
+
+test("ログイン: 1 回の許可で頼んだ用途(login + notify)。居る人には足りない notify を足し、新しい身元の券は頼んだ用途と封じた鍵を運ぶ(D149)", async () => {
+  db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" });
+  db.grants.push({ identity_id: "idn-1", use: "login" });
+  state.user = { id: "u1", status: "active" };
+  await login.completeConnectionLogin(loginInput({ pairs: [pairOf("login"), pairOf("notify")] }));
+  assert.deepEqual(granted, ["notify:u1"]);
+  assert.ok(calls.includes("audit:auth.connection.granted"));
+  calls.length = 0;
+  db.identities = [];
+  db.grants = [];
+  state.user = null;
+  await login.completeConnectionLogin(loginInput({ pairs: [pairOf("login"), pairOf("notify")], verified: verified({ email: "n@example.com" }) }));
+  assert.ok(calls.includes("ticketUses:login,notify:sealed:at,sealed:x"));
+});
+
+test("ログイン: 頼んだ用途に login が無い組(閉じた)は not_available", async () => {
+  await assert.rejects(login.completeConnectionLogin(loginInput({ pairs: [pairOf("notify")] })), flowCode("not_available"));
 });
 
 test("ログインの断り: メールが無い email_required・本登録済み already_registered(手段のクエリ)・login の許可なし no_login_grant・退会 refuse", async () => {
@@ -343,76 +371,86 @@ test("管理者が削除した利用者: 身元に戻れば email_unavailable、
   assert.ok(!calls.some((call) => call === "session" || call.startsWith("ticket:")));
 });
 
-test("足す: 新しい身元に許可・用途の枠の鍵だけ・情報・最終使用、granted と監査。2 回目は上書きで granted なし", async () => {
-  const result = await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("api", ["name", "preferred_username"]), verified: verified() });
-  assert.deepEqual(result, { created: true });
-  assert.deepEqual(calls, ["link:idn-1", 'grant:idn-1:api:["a","b"]', "keys:idn-1:oauth2", "infos:idn-1:name,preferred_username", "touch:idn-1:api", "audit:auth.connection.granted"]);
+test("つなぐ: 新しい身元に頼んだ用途の許可・用途の枠の鍵だけ・情報(用途の和)・最終使用、新しい許可ごとに granted と監査。2 回目は上書きで granted なし", async () => {
+  const result = await addUse.addConnectionUses({ userId: "u1", provider, pairs: [pairOf("api", ["name", "preferred_username"])], verified: verified() });
+  assert.deepEqual(result, { created: ["api"] });
+  assert.deepEqual(calls, ["link:idn-1", 'grant:idn-1:api:["a","b"]', "touch:idn-1:api", "keys:idn-1:oauth2", "infos:idn-1:name,preferred_username", "audit:auth.connection.granted"]);
   assert.deepEqual(granted, ["api:u1"]);
   calls.length = 0;
   granted.length = 0;
-  assert.deepEqual(await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("api"), verified: verified() }), { created: false });
+  assert.deepEqual(await addUse.addConnectionUses({ userId: "u1", provider, pairs: [pairOf("api")], verified: verified() }), { created: [] });
   assert.deepEqual(granted, []);
   assert.ok(!calls.includes("audit:auth.connection.granted"));
 });
 
-test("足す: granted の文脈は届いた情報と、その許可の提供元の状態を書く口を持つ(同じ取引)", async () => {
-  await addUse.addConnectionUse({
+test("つなぐ: 全部(login + notify + api)を 1 回で。在る login は上書きだけで、足りない分だけ granted", async () => {
+  const all = [pairOf("login"), pairOf("notify"), pairOf("api")];
+  assert.deepEqual((await addUse.addConnectionUses({ userId: "u1", provider, pairs: all, verified: verified() })).created, ["login", "notify", "api"]);
+  assert.deepEqual(granted, ["login:u1", "notify:u1", "api:u1"]);
+  granted.length = 0;
+  db.grants = db.grants.filter((grant) => grant.use !== "api");
+  assert.deepEqual((await addUse.addConnectionUses({ userId: "u1", provider, pairs: all, verified: verified() })).created, ["api"]);
+  assert.deepEqual(granted, ["api:u1"]);
+});
+
+test("つなぐ: granted の文脈は届いた情報と、その許可の提供元の状態を書く口を持つ(同じ取引)", async () => {
+  await addUse.addConnectionUses({
     userId: "u1",
     provider,
-    pair: pairOf("api"),
+    pairs: [pairOf("api")],
     verified: verified({ received: { name: "たろう", "line:friend": true } }),
   });
   assert.ok(calls.includes('state:idn-1:api:{"friend":true}'));
 });
 
-test("足すの断り: 別の利用者の身元 held_by_other、1 人の上限 limit_reached(同じ身元の上書きは通す)", async () => {
+test("つなぐの断り: 別の利用者の身元 held_by_other、1 人の上限 limit_reached(同じ身元の上書きは通す)", async () => {
   db.identities.push({ id: "idn-9", user_id: "u-other", issuer: "https://idp.example", subject: "S1" });
-  await assert.rejects(addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("notify"), verified: verified() }), flowCode("held_by_other"));
+  await assert.rejects(addUse.addConnectionUses({ userId: "u1", provider, pairs: [pairOf("notify")], verified: verified() }), flowCode("held_by_other"));
   db.identities = [{ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S0" }];
   db.grants = [{ identity_id: "idn-1", use: "notify" }];
-  await assert.rejects(addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("notify"), verified: verified() }), flowCode("limit_reached"));
-  assert.deepEqual(await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("notify"), verified: verified({ subject: "S0" }) }), { created: false });
+  await assert.rejects(addUse.addConnectionUses({ userId: "u1", provider, pairs: [pairOf("notify")], verified: verified() }), flowCode("limit_reached"));
+  assert.deepEqual(await addUse.addConnectionUses({ userId: "u1", provider, pairs: [pairOf("notify")], verified: verified({ subject: "S0" }) }), { created: [] });
 });
 
-test("足す: login を新しく足したら知らせを送る", async () => {
+test("つなぐ: login を新しく足したら知らせを送る", async () => {
   db.identities.push({ id: "idn-1", user_id: "u1", issuer: "https://local", subject: "x" });
-  await addUse.addConnectionUse({ userId: "u1", provider, pair: pairOf("login"), verified: verified() });
+  await addUse.addConnectionUses({ userId: "u1", provider, pairs: [pairOf("login")], verified: verified() });
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(calls.includes("message:auth.loginAdded"));
 });
 
 const registry = { findByIssuer: (issuer: string) => (issuer === "https://idp.example" ? { name: "idp" } : null) } as unknown as ConnectionProviderRegistry;
 
-test("外す: 他人・無い許可は 404、最後のログインの方法は 409", async () => {
+test("解く: 他人の身元・許可の無い身元は 404、最後のログインの方法は 409(ほかの login の身元があれば解ける)", async () => {
   db.identities = [{ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" }];
-  db.grants = [{ identity_id: "idn-1", use: "login" }];
   const base = { identityId: "idn-1", reason: "user" as const, providers: registry };
-  await assert.rejects(removeUse.removeConnectionUse({ ...base, userId: "u2", use: "login" }), (e: unknown) => e instanceof DomainError && e.status === 404);
-  await assert.rejects(removeUse.removeConnectionUse({ ...base, userId: "u1", use: "notify" }), (e: unknown) => e instanceof DomainError && e.status === 404);
-  await assert.rejects(removeUse.removeConnectionUse({ ...base, userId: "u1", use: "login" }), (e: unknown) => e instanceof DomainError && e.status === 409);
-  // ほかに login の許可を持つ身元(自前のパスワードなど)があれば外せる
+  await assert.rejects(removeUse.removeConnection({ ...base, userId: "u1" }), (e: unknown) => e instanceof DomainError && e.status === 404);
+  db.grants = [{ identity_id: "idn-1", use: "login" }, { identity_id: "idn-1", use: "notify" }];
+  await assert.rejects(removeUse.removeConnection({ ...base, userId: "u2" }), (e: unknown) => e instanceof DomainError && e.status === 404);
+  await assert.rejects(removeUse.removeConnection({ ...base, userId: "u1" }), (e: unknown) => e instanceof DomainError && e.status === 409);
+  assert.deepEqual(removed, [], "断ったら何も外さない");
   db.identities.push({ id: "idn-2", user_id: "u1", issuer: "local", subject: "l1" });
   db.grants.push({ identity_id: "idn-2", use: "login" });
-  await removeUse.removeConnectionUse({ ...base, userId: "u1", use: "login" });
-  assert.deepEqual(removed, ["login:u1:user"]);
+  await removeUse.removeConnection({ ...base, userId: "u1" });
+  assert.deepEqual(removed, ["login:u1:user", "notify:u1:user"]);
+  assert.deepEqual(db.grants, [{ identity_id: "idn-2", use: "login" }]);
 });
 
-test("外す: removed・残る許可の情報と鍵の枠だけ残し、使えなくした鍵の取り消しを積む。空の身元は鍵が無ければ消す", async () => {
+test("解く: 許可を全部外し removed・鍵の取り消しを積む。鍵を待つ身元は残し、鍵が無ければ空の身元を消す", async () => {
   db.identities = [{ id: "idn-1", user_id: "u1", issuer: "https://idp.example", subject: "S1" }];
   db.grants = [{ identity_id: "idn-1", use: "api" }, { identity_id: "idn-1", use: "notify" }];
   db.keyIdsToMark = ["key-1"];
-  await removeUse.removeConnectionUse({ userId: "u1", identityId: "idn-1", use: "api", reason: "user", providers: registry });
-  assert.deepEqual(removed, ["api:u1:user"]);
+  await removeUse.removeConnection({ userId: "u1", identityId: "idn-1", reason: "user", providers: registry });
+  assert.deepEqual(removed, ["api:u1:user", "notify:u1:user"]);
   assert.equal(calls[0], "deleteGrant:idn-1:api");
-  assert.ok(calls.includes("keepInfos:idn-1:name"), "notify の設定の info だけ残す");
-  assert.ok(calls.includes("keepSlots:idn-1:"), "notify は鍵を持たない");
   assert.ok(calls.some((line) => line.startsWith("enqueue:auth.revokeProviderKey:key-1")));
   assert.ok(!calls.includes("deleteIdentity:idn-1"), "鍵の取り消しを待つ身元は取り消しの処理が消す");
-  assert.ok(calls.includes("audit:auth.connection.removed"));
+  assert.equal(calls.filter((line) => line === "audit:auth.connection.removed").length, 2);
 
   calls.length = 0;
   db.keyIdsToMark = [];
-  await removeUse.removeConnectionUse({ userId: "u1", identityId: "idn-1", use: "notify", reason: "provider", providers: registry });
+  db.grants = [{ identity_id: "idn-1", use: "notify" }];
+  await removeUse.removeConnection({ userId: "u1", identityId: "idn-1", reason: "user", providers: registry });
   assert.ok(calls.includes("deleteIdentity:idn-1"));
 });
 

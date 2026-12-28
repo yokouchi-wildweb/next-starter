@@ -8,7 +8,18 @@
 
 import { jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-export type AuthRegistrationTicketIdentity = { issuer: string; subject: string; received: Record<string, unknown> };
+/**
+ * 券の外部の身元(jsonb)。uses = 1 回の許可で頼んだ用途(本登録の送信が全部付ける、D149)・grantedScopes = 提供元が許した範囲・
+ * keys = 受け取った鍵(暗号にしたまま、connections/store.ts の sealConnectionKeys)。古い券は uses が無い(= login だけ)
+ */
+export type AuthRegistrationTicketIdentity = {
+  issuer: string;
+  subject: string;
+  received: Record<string, unknown>;
+  uses?: string[];
+  grantedScopes?: string[] | null;
+  keys?: Array<{ slot: string; accessToken: string; refreshToken: string | null; expiresAt: string | null }>;
+};
 
 export const AuthRegistrationTicketTable = pgTable("auth_registration_tickets", {
   id: uuid("id").defaultRandom().primaryKey(),

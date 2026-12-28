@@ -1,11 +1,12 @@
 // src/domains/core/auth/services/server/connections/removeUse.ts
 //
-// 利用者の身元から用途の許可を 1 つ外す(auth.connectionFlows、D54 (5) D60 D112)。外すのはログイン中のセッションだけで足りる(本人確認のやり直しは無い)。
-// ルート DELETE /api/me/connections/[provider]/[use](../account/connections.ts の removeMyConnectionUse が呼ぶ)。呼び手は提供元の読み手を渡す(ドメインは wiring を読まない)。
+// 利用者の 1 つの提供元のつながりを解く = その身元の用途の許可を全部外す(auth.connectionFlows、D146 D54 (5) D60 D112)。
+// 外すのはログイン中のセッションだけで足りる(本人確認のやり直しは無い)。
+// ルート DELETE /api/me/connections/[provider](../account/connections.ts の removeMyConnection が呼ぶ)。呼び手は提供元の読み手を渡す(ドメインは wiring を読まない)。
 // 1 つの取引(送り箱の withOutbox、閉じていれば積むと止める: ../outboxScope.ts)で(取引の中の本体 removeGrantInTx は退会の節目 ./withdraw.ts と共有):
-//   - 自分の身元の許可だけ(無い・他人の物は 404)
-//   - 最後のログインの方法は外させない: login を外す時、ほかに login の許可を持つ身元が無ければ 409(自前のパスワードの身元も login の許可を持つ)
-//   - 許可の行を消し、用途の項目の removed(理由つき。外への副作用は enqueueOutbox だけ)・監査 auth.connection.removed
+//   - 自分の身元だけ(無い・他人の物は 404)
+//   - 最後のログインの方法は外させない: この身元が login の許可を持ち、ほかに login の許可を持つ身元が無ければ 409(自前のパスワードの身元も login の許可を持つ)
+//   - 許可ごとに: 許可の行を消し、用途の項目の removed(理由つき。外への副作用は enqueueOutbox だけ)・監査 auth.connection.removed
 //   - 情報の入れ物: 残る許可のどれも頼まない項目を消す(D60)
 //   - 鍵: 残る許可のどれも指さない枠の鍵に使えない印を付け、送り箱 auth.revokeProviderKey で提供元の側で取り消してから消す(D54 (5) D63)
 //   - 許可も鍵も残らない身元の行を消す(鍵の取り消しを待つ身元は、取り消しの処理が最後に消す)
@@ -28,7 +29,6 @@ import {
   deleteGrant,
   deleteIdentityIfEmpty,
   deleteInfosExcept,
-  findGrant,
   findIdentityById,
   listGrantsOfIdentity,
   loginIdentityIdsOfUser,
@@ -36,11 +36,10 @@ import {
   markKeysUnusableExcept,
 } from "./store";
 
-export type RemoveConnectionUseInput = {
+export type RemoveConnectionInput = {
   userId: string;
   /** 身元の行の id(auth_identities.id) */
   identityId: string;
-  use: string;
   reason: ConnectionUseRemovedReason;
   /** 提供元の項目の読み手(route・wiring の呼び手が @/wiring/authBackend から渡す) */
   providers: ConnectionProviderRegistry;
@@ -59,24 +58,22 @@ function infoOf(providerName: string | null, use: string, item: ConnectionUseIte
   return setting?.info ?? item?.infoAsked ?? [];
 }
 
-/** 用途の許可を外す */
-export async function removeConnectionUse(input: RemoveConnectionUseInput): Promise<void> {
-  const { userId, identityId, use, reason } = input;
+/** 提供元のつながりを解く(身元の許可を全部外す) */
+export async function removeConnection(input: RemoveConnectionInput): Promise<void> {
+  const { userId, identityId, reason } = input;
   await runWithOutbox(async ({ tx, enqueue }) => {
     const identity = await findIdentityById(identityId, tx);
-    if (!identity || identity.user_id !== userId || !(await findGrant(identityId, use, tx))) {
-      throw new DomainError("この接続は見つかりません", { status: 404 });
-    }
-    if (use === LOGIN_USE) {
+    const grants = identity && identity.user_id === userId ? await listGrantsOfIdentity(identityId, tx) : [];
+    if (!identity || grants.length === 0) throw new DomainError("この接続は見つかりません", { status: 404 });
+    if (grants.some((grant) => grant.use === LOGIN_USE)) {
       const others = (await loginIdentityIdsOfUser(userId, tx)).filter((id) => id !== identityId);
       if (others.length === 0) throw new DomainError(LAST_LOGIN_MESSAGE, { status: 409 });
     }
 
-    await removeGrantInTx(
-      { userId, identity, use, reason, providerName: input.providers.findByIssuer(identity.issuer)?.name ?? null },
-      tx,
-      enqueue,
-    );
+    const providerName = input.providers.findByIssuer(identity.issuer)?.name ?? null;
+    for (const grant of grants) {
+      await removeGrantInTx({ userId, identity, use: grant.use, reason, providerName }, tx, enqueue);
+    }
   });
 }
 
