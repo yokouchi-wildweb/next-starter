@@ -8,13 +8,13 @@ import type { BusinessValues } from "../types";
 export const EXAMPLE_BUSINESS: BusinessValues = {
   serviceName: "next-starter",
   serviceNameShort: "next-starter",
-  description: "next-starter is a Wildweb creation.",
-  descriptionShort: "a Wildweb creation.",
+  description: "サービスの説明文（未設定）",
+  descriptionShort: "サービスの短い説明（未設定）",
   domain: "example.com",
   url: "https://example.com",
   launchedAt: "20XX年X月X日",
   company: {
-    name: "Wildweb Tokyo",
+    name: "株式会社サンプル",
     representative: "代表者名",
     postalCode: "〒000-0000",
     address: "東京都○○区○○1-2-3",

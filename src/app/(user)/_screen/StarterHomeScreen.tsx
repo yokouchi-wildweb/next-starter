@@ -27,7 +27,6 @@ import { loadStarterHomeScreen } from "./loader";
 
 const RESOURCE_LINKS = [
   { href: "https://nextjs.org/docs", label: "Next.js Docs" },
-  { href: "https://wildweb.tokyo", label: "Wildweb Tokyo" },
 ] as const;
 
 export const { Screen: StarterHomeScreen, generateMetadata } = createScreen({
