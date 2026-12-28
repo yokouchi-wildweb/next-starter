@@ -175,6 +175,7 @@ test("鍵が無い間は描かない / 欄を並べ、confirmOnClose に closeCo
   assert.equal(modalProps!.title, "文言を編集: 会員登録の完了");
   assert.match(view.container.textContent ?? "", /種別: 手続き通知 \/ カテゴリー: お手続き/);
   assert.doesNotMatch(view.container.textContent ?? "", /user\.welcome|transactional/);
+  assert.doesNotMatch(view.container.textContent ?? "", /編集できる項目/, "直せる欄の数は出さない(D246)");
   await view.unmount();
 });
 

@@ -65,7 +65,7 @@ export type OverrideFieldEditorProps = {
   /** 欄に入った時("<欄>[.<部分>|.<番号>]") */
   onFocusField?: (path: string) => void;
   /**
-   * 送信チャンネルの印(D117): true = 「全経路で共通」、false = 「<経路>だけ」(field.channels)、省略 = 印なし。
+   * 送信チャンネルの印(D117・D245): false = 送信方法ごとに 1 つずつ「<送信方法>のみ」(field.channels)、true・省略 = 印なし。
    * 呼び手が連絡の送信チャンネルの全部と field.channels を比べて決める
    */
   commonToAll?: boolean;
@@ -99,15 +99,14 @@ export function OverrideFieldEditor({
           <Label htmlFor={id} className="text-sm font-medium">
             {overrideFieldLabel(field)}
           </Label>
-          {commonToAll === true ? (
-            <SoftBadge variant="outline" size="sm" data-slot="override-field-common-mark">
-              すべての送信方法で共通
-            </SoftBadge>
-          ) : commonToAll === false && field.channels.length > 0 ? (
-            <SoftBadge variant="secondary" size="sm" data-slot="override-field-channel-mark">
-              {field.channels.map(messageChannelLabel).join("・")}だけ
-            </SoftBadge>
-          ) : null}
+          {/* 送信方法の印(D245): 連絡の送信方法の一部だけで使う欄に、送信方法ごとに 1 つずつ『<送信方法>のみ』。全部で使う欄は印なし */}
+          {commonToAll === false
+            ? field.channels.map((channel) => (
+                <SoftBadge key={channel} variant="secondary" size="sm" data-slot="override-field-channel-mark">
+                  {messageChannelLabel(channel)}のみ
+                </SoftBadge>
+              ))
+            : null}
         </Flex>
         <OverrideFieldMarks field={field} dirty={dirty} />
       </Flex>

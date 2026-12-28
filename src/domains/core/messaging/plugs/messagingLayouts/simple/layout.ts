@@ -18,7 +18,7 @@ export const layout = defineMessageLayout({
     image: { type: "image", label: "画像" },
     heading: { type: "line", label: "見出し", placeholder: "空欄のときは件名を見出しにします" },
     body: { type: "paragraph", label: "本文", placeholder: "例: いつもご利用ありがとうございます。…", required: true },
-    details: { type: "keyValue", label: "項目と値の表(値が空の行は表示しません)" },
+    details: { type: "keyValue", label: "項目と値の表" },
     button: { type: "button", label: "ボタン", placeholder: "例: 詳しく見る" },
   },
   summary: (values) => ({
