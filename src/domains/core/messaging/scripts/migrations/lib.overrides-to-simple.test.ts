@@ -16,7 +16,6 @@ import { message as verification } from "@/domains/core/auth/plugs/messages/veri
 import { message as transferCheck } from "@/domains/core/bankTransferReview/plugs/messages/transferCheck";
 import { message as earlyRegistrationComplete } from "@/domains/core/user/plugs/messages/earlyRegistrationComplete";
 import { message as registrationComplete } from "@/domains/core/user/plugs/messages/registrationComplete";
-import { message as adjustmentNotice } from "@/domains/core/wallet/plugs/messages/adjustmentNotice";
 import { message as expiredNotice } from "@/domains/core/wallet/plugs/messages/expiredNotice";
 import { message as expiringNotice } from "@/domains/core/wallet/plugs/messages/expiringNotice";
 
@@ -24,11 +23,13 @@ import { RECIPES, SIMPLE_VERSION, convertOverrides, newCodeValues } from "./lib.
 
 const DEFINITIONS = [
   verification, earlyRegistration, emailChange, passwordReset, accountLocked, emailChanged, passwordChanged, loginAdded,
-  registrationComplete, earlyRegistrationComplete, expiringNotice, expiredNotice, transferCheck, adjustmentNotice,
+  registrationComplete, earlyRegistrationComplete, expiringNotice, expiredNotice, transferCheck,
 ];
+/** 移行の後に定義を消した連絡(残高の変更の知らせ、D249)。手順 RECIPES は過去の移し替えの記録として凍ったまま持つ */
+const REMOVED_KEYS = ["wallet.adjustmentNotice"];
 
-test("14 本: 書き換えの無い時の新しい値 = 今の連絡の定義の values(シンプル)", () => {
-  assert.deepEqual(Object.keys(RECIPES).sort(), DEFINITIONS.map((d) => d.key).sort());
+test("14 本の手順(定義が残る 13 本): 書き換えの無い時の新しい値 = 今の連絡の定義の values(シンプル)", () => {
+  assert.deepEqual(Object.keys(RECIPES).sort(), [...DEFINITIONS.map((d) => d.key), ...REMOVED_KEYS].sort());
   for (const definition of DEFINITIONS) {
     assert.equal(definition.layout, "simple", definition.key);
     // 旧い形に見出しが無かった連絡(statement・notice)は、後で定義に件名と同じ見出しを足した(D244)。移行は見出しの行を作らないので見出しを除いて比べる
