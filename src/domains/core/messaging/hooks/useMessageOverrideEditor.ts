@@ -4,19 +4,20 @@
 //
 // 管理: 1 連絡のテキストの編集(入れ物 AdminMessageOverrideModal はこれを呼んで部品を並べるだけ。CLAUDE.md core_ui_guards)。
 // - 欄ごとの下書き(レイアウトの欄の中身の形)。初めは送る時の値(effective)
-// - 保存は 1 回(D132): 下の帯の「保存」が直した欄の全部と「元の文言に戻す」の印の欄を PUT { fields } でまとめて送る(1 つの取引、
+// - 保存は 1 回(D132): 下の帯の「保存」が直した欄の全部を PUT { fields } でまとめて送る(1 つの取引、
 //   どれかが誤りなら何も書かない)。欄の誤りは fieldErrors(400 code override_fields_invalid の details.fields)で欄に出す。
-//   成功したら下書き・印を捨て、1 連絡と一覧を取り直す
-// - 欄ごとの操作は「元の文言に戻す」だけ(resetField): 保存してある欄は戻す印を付けて保存で消す(画面はコードの値を見せる)、下書きだけの欄は下書きを捨てる
+//   成功したら下書きを捨て、1 連絡と一覧を取り直す
+// - 欄ごとの操作は「元の文言に戻す」だけ(reset、D239): 保存してある欄はその場で行を消す(DELETE、保存を待たない。その欄の下書きも捨てる)、
+//   下書きだけの欄は下書きを捨てる
 // - 下書きが 1 つでもあれば、ページを離れる前に確かめる(@/lib/unsavedGuard)。モーダルを閉じる前の確かめは closeConfirm
 // - 下書きの中の知らない {{鍵}}(使ってよい鍵の外)を欄ごとに返す(保存はサーバーが同じ検査で止める)
 // - 欄の道 = レイアウトの欄の鍵(D132)。直せる欄は既定でレイアウトの全欄(連絡が adminEditableOnly で絞ればその欄だけ。server が決める)。
 //   送信チャンネルのタブは欄の channels(その欄を使う送信チャンネル)で絞る。使えない行(送信チャンネルの無い行)はどのタブにも出す
 // - 欄の値はレイアウトの欄の中身の形のまま(1行テキスト・段落・並び・組・ラベルと値・ブロックの並び …。入力は部品 LayoutFieldInput)
 // - 埋め込み情報のタグ(部品 VarTags): 1 件の vars を共通 / 専用に分けて渡す(useVarTags)
-// - 別名で見せる(D133): 画面に出す値(入力・元の文言・使えない名前・プレビュー)の {{鍵}} は一覧の別名があれば {{別名}} で見せる。
+// - 別名で見せる(D133): 画面に出す値(入力・デフォルトの文言・使えない名前・プレビュー)の {{鍵}} は一覧の別名があれば {{別名}} で見せる。
 //   直していない欄の比べる元も別名にした値なので、開いただけでは下書きにならない。打った値は {{別名}} のまま保存する(サーバーは別名も通す)
-// - 「すべてデフォルトに戻す」(D136): resetAll = 下書きを捨て、保存してある欄(使えない行も)の全部に戻す印。保存で当たる
+// - 「すべてデフォルトに戻す」(D136・D239): resetAll = 下書きを捨て、保存してある欄(使えない行も)の全部をその場で消す(PUT の reset、1 つの取引)
 // - 2 つの欄の編集(D80): 今の送信チャンネルのタブ(activeChannel)・入力中の欄(focusedPath)・
 //   描いたプレビュー(POST /preview: 保存した値と下書きを重ねたレイアウトの描き方。メールは HTML、お知らせはレイアウトの描き方の材料 values + summary。
 //   下書きが変わってから少し待って取り直す、D86)
@@ -31,6 +32,7 @@ import { useUnsavedGuard } from "@/lib/unsavedGuard";
 
 import {
   previewMessageOverride,
+  resetMessageOverride,
   saveMessageOverride,
   type AdminOverrideField,
   type AdminOverrideMessageDetail,
@@ -41,7 +43,7 @@ import type { LayoutPreviewContent } from "../components/common/LayoutPreview";
 
 import { replaceKeysWithAliases, useVarTags, valueWithAliases } from "./useVarTags";
 import { useMessageOverride } from "./useMessageOverride";
-import { MESSAGE_OVERRIDES_KEY, messageOverrideKey, messageOverrideSaveKey } from "./messagingKeys";
+import { MESSAGE_OVERRIDES_KEY, messageOverrideKey, messageOverrideResetKey, messageOverrideSaveKey } from "./messagingKeys";
 
 /** 欄の値(レイアウトの欄の中身の形のまま: 文字・数・並び・組・ブロックの並び …) */
 export type OverrideFieldValue = unknown;
@@ -94,8 +96,6 @@ export function useMessageOverrideEditor(messageKey: string) {
   const { showToast } = useToast();
   const { detail, error, isLoading } = useMessageOverride(messageKey);
   const [drafts, setDrafts] = useState<Record<string, OverrideFieldValue>>({});
-  /** 「元の文言に戻す」の印の欄(保存してある欄。保存で行を消す) */
-  const [resets, setResets] = useState<string[]>([]);
   /** 欄ごとの保存の誤り(まとめての保存の 400) */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const revalidateKeys = [messageOverrideKey(messageKey), MESSAGE_OVERRIDES_KEY];
@@ -105,23 +105,27 @@ export function useMessageOverrideEditor(messageKey: string) {
     (input) => saveMessageOverride(messageKey, input),
     revalidateKeys,
   );
+  const resetMutation = useDomainMutation<AdminOverrideMessageDetail, { fieldPath: string }>(
+    messageOverrideResetKey(messageKey),
+    ({ fieldPath }) => resetMessageOverride(messageKey, fieldPath),
+    revalidateKeys,
+  );
 
   const allowedKeys = useMemo(() => detail?.allowedKeys ?? [], [detail]);
   const varTags = useVarTags({ catalog: detail?.vars ?? null });
   const { aliases } = varTags;
   /** 欄の送る時の値(別名で見せる形。下書きの比べる元) */
   const effectiveOf = useCallback((field: AdminOverrideField) => valueWithAliases(toEditable(field.effective), aliases), [aliases]);
-  /** 欄のコードの値(元の文言。別名で見せる形) */
+  /** 欄のコードの値(デフォルトの文言。別名で見せる形) */
   const codeValueOf = useCallback((field: AdminOverrideField) => valueWithAliases(toEditable(field.codeValue), aliases), [aliases]);
   const [channelState, setActiveChannel] = useState<string | null>(null);
   const activeChannel = channelState ?? detail?.channels[0]?.key ?? "";
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
 
-  /** 欄の今の値(下書き、戻す印ならコードの値、無ければ送る時の値。{{鍵}} は別名で見せる) */
+  /** 欄の今の値(下書き、無ければ送る時の値。{{鍵}} は別名で見せる) */
   const valueOf = useCallback(
-    (field: AdminOverrideField): OverrideFieldValue =>
-      field.path in drafts ? drafts[field.path] : resets.includes(field.path) ? codeValueOf(field) : effectiveOf(field),
-    [drafts, resets, codeValueOf, effectiveOf],
+    (field: AdminOverrideField): OverrideFieldValue => (field.path in drafts ? drafts[field.path] : effectiveOf(field)),
+    [drafts, effectiveOf],
   );
 
   const clearError = useCallback(
@@ -146,10 +150,9 @@ export function useMessageOverrideEditor(messageKey: string) {
     [],
   );
 
-  /** 欄を直す(送る時の値と同じなら下書きを捨てる。戻す印は外す) */
+  /** 欄を直す(送る時の値と同じなら下書きを捨てる) */
   const setDraft = useCallback(
     (field: AdminOverrideField, value: OverrideFieldValue) => {
-      setResets((prev) => (prev.includes(field.path) ? prev.filter((path) => path !== field.path) : prev));
       clearError(field.path);
       setDrafts((prev) => {
         const next = { ...prev };
@@ -161,30 +164,24 @@ export function useMessageOverrideEditor(messageKey: string) {
     [clearError, effectiveOf],
   );
 
-  /** 下書きか戻す印がある(保存していない) */
-  const isDirty = useCallback((field: AdminOverrideField) => field.path in drafts || resets.includes(field.path), [drafts, resets]);
-  /** 戻す印がある(保存すると行を消す) */
-  const isResetPending = useCallback((field: AdminOverrideField) => resets.includes(field.path), [resets]);
+  /** 下書きがある(保存していない) */
+  const isDirty = useCallback((field: AdminOverrideField) => field.path in drafts, [drafts]);
 
   /** 今の送信チャンネルの欄(その送信チャンネルが使う欄と、使えない・直せなくなった行) */
   const activeFields = useMemo(
     () => (detail?.fields ?? []).filter((field) => field.channels.includes(activeChannel) || field.channels.length === 0),
     [detail, activeChannel],
   );
-  /** 今の送信チャンネルの値(下書き、戻す印ならコードの値、無ければ送る時の値)。プレビューが読む */
+  /** 今の送信チャンネルの値(下書き、無ければ送る時の値)。プレビューが読む */
   const activeValues = useMemo(
     () => Object.fromEntries(activeFields.filter((field) => field.editable).map((field) => [field.path, valueOf(field)])),
     [activeFields, valueOf],
   );
-  /** プレビューに重ねる未保存の値(下書きと、戻す印の欄のコードの値) */
+  /** プレビューに重ねる未保存の値(下書き) */
   const activeDrafts = useMemo(
     () =>
-      Object.fromEntries(
-        activeFields
-          .filter((field) => field.editable && (field.path in drafts || resets.includes(field.path)))
-          .map((field) => [field.path, valueOf(field)]),
-      ),
-    [drafts, resets, activeFields, valueOf],
+      Object.fromEntries(activeFields.filter((field) => field.editable && field.path in drafts).map((field) => [field.path, valueOf(field)])),
+    [drafts, activeFields, valueOf],
   );
   const draftSignature = JSON.stringify(activeDrafts);
   const detailVersion = detail ? JSON.stringify(detail.fields.map((field) => field.updatedAt)) : "";
@@ -229,48 +226,66 @@ export function useMessageOverrideEditor(messageKey: string) {
         : null,
     [previewResult, focusedPath, aliases],
   );
-  const hasDrafts = Object.keys(drafts).length > 0 || resets.length > 0;
+  const hasDrafts = Object.keys(drafts).length > 0;
   useUnsavedGuard(hasDrafts);
 
   /**
-   * 1 回の保存(D132): 直した欄の全部と戻す印の欄をまとめて保存する(1 つの取引)。下の帯の「保存」(ConfirmPopover・Promise の間 loading)。
+   * 1 回の保存(D132): 直した欄の全部をまとめて保存する(1 つの取引)。下の帯の「保存」(ConfirmPopover・Promise の間 loading)。
    * 欄の誤りは fieldErrors に入れて欄に出す(何も保存されない)。誤りは知らせに出し、投げない
    */
   const saveAll = useCallback(async () => {
-    const fields: SaveMessageOverrideInput["fields"] = [
-      ...Object.entries(drafts).map(([fieldPath, value]) => ({ fieldPath, value })),
-      ...resets.filter((path) => !(path in drafts)).map((fieldPath) => ({ fieldPath, reset: true as const })),
-    ];
+    const fields: SaveMessageOverrideInput["fields"] = Object.entries(drafts).map(([fieldPath, value]) => ({ fieldPath, value }));
     if (fields.length === 0) return;
     try {
       await saveMutation.trigger({ fields });
       setDrafts({});
-      setResets([]);
       setFieldErrors({});
       showToast("保存しました", "success");
     } catch (e) {
       setFieldErrors(fieldErrorsOf(e));
       showToast(err(e, "保存できませんでした"), "error");
     }
-  }, [drafts, resets, saveMutation, showToast]);
+  }, [drafts, saveMutation, showToast]);
 
-  /** 「すべてデフォルトに戻す」(D136): 下書き・誤りを捨て、保存してある欄(使えない行も)の全部に戻す印。保存で当たる */
-  const resetAll = useCallback(() => {
+  /**
+   * 「すべてデフォルトに戻す」(D136・D239): 確かめ 1 回の後(ConfirmPopover・Promise の間 loading)、下書き・誤りを捨て、
+   * 保存してある欄(使えない行も)の全部をその場で消す(1 つの取引)。保存してある欄が無ければ下書きを捨てるだけ。誤りは知らせに出し、投げない
+   */
+  const resetAll = useCallback(async () => {
+    const fields = (detail?.fields ?? []).filter((field) => field.edited).map((field) => ({ fieldPath: field.path, reset: true as const }));
     setDrafts({});
     setFieldErrors({});
-    setResets((detail?.fields ?? []).filter((field) => field.edited).map((field) => field.path));
-  }, [detail]);
-  /** すべて戻すことで変わる物がある(下書きか、戻す印の無い保存してある欄) */
-  const canResetAll = Object.keys(drafts).length > 0 || (detail?.fields ?? []).some((field) => field.edited && !resets.includes(field.path));
+    if (fields.length === 0) return;
+    try {
+      await saveMutation.trigger({ fields });
+      showToast("デフォルトの文言に戻しました", "success");
+    } catch (e) {
+      showToast(err(e, "デフォルトの文言に戻せませんでした"), "error");
+    }
+  }, [detail, saveMutation, showToast]);
+  /** すべて戻すことで変わる物がある(下書きか、保存してある欄) */
+  const canResetAll = Object.keys(drafts).length > 0 || (detail?.fields ?? []).some((field) => field.edited);
 
-  /** 「元の文言に戻す」: 保存してある欄は戻す印(保存で行を消す)、下書きだけの欄は下書きを捨てる */
+  /**
+   * 「元の文言に戻す」(D239): 保存してある欄は確かめ 1 回の後その場で行を消す(Promise の間 loading、その欄の下書きも捨てる)、
+   * 下書きだけの欄は下書きを捨てる。誤りは知らせに出し、投げない
+   */
   const reset = useCallback(
-    (field: AdminOverrideField) => {
-      dropDraft(field.path);
+    async (field: AdminOverrideField) => {
       clearError(field.path);
-      if (field.edited) setResets((prev) => (prev.includes(field.path) ? prev : [...prev, field.path]));
+      if (!field.edited) {
+        dropDraft(field.path);
+        return;
+      }
+      try {
+        await resetMutation.trigger({ fieldPath: field.path });
+        dropDraft(field.path);
+        showToast("元の文言に戻しました", "success");
+      } catch (e) {
+        showToast(err(e, "元の文言に戻せませんでした"), "error");
+      }
     },
-    [dropDraft, clearError],
+    [dropDraft, clearError, resetMutation, showToast],
   );
 
   return {
@@ -300,18 +315,19 @@ export function useMessageOverrideEditor(messageKey: string) {
     valueOf,
     setDraft,
     isDirty,
-    isResetPending,
     hasDrafts,
-    /** 保存していない欄の数(下書き + 戻す印) */
-    pendingCount: new Set([...Object.keys(drafts), ...resets]).size,
+    /** 保存していない欄の数(下書き) */
+    pendingCount: Object.keys(drafts).length,
     /** 欄ごとの保存の誤り(欄の鍵 → 理由) */
     fieldErrors,
     isSaving: saveMutation.isMutating,
+    /** 欄の「元の文言に戻す」の最中 */
+    isResetting: resetMutation.isMutating,
     /** モーダルを閉じる前の確かめ(Modal の confirmOnClose に渡す) */
     closeConfirm: { enabled: hasDrafts, message: "保存していない変更があります。閉じてもよろしいですか？" },
     /** 下書きの中の知らない名前(別名のある名前は別名で) */
     unknownKeys: (field: AdminOverrideField) => unknownKeysOf(valueOf(field), allowedKeys).map(varTags.aliasOf),
-    /** 欄のコードの値(元の文言、別名で見せる形) */
+    /** 欄のコードの値(デフォルトの文言、別名で見せる形) */
     codeValueOf,
     saveAll,
     reset,

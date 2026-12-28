@@ -1,14 +1,14 @@
 // src/domains/core/messaging/components/AdminMessageOverrideModal/index.tsx
 // セクションコンテナ(管理: 1 連絡のテキストの編集のモーダル。D87)。開閉は置き場が持つ(open・onOpenChange・messageKey)。
-// 中身 = 連絡の名前・種類 / カテゴリーの表示名(連絡の鍵は見せない、D46)・直せる欄の案内(既定でレイアウトの全欄、連絡が絞ればその欄だけ、D132)・
+// 中身 = 連絡の名前・種類 / カテゴリーの表示名(連絡の鍵は見せない、D46)・説明 1 文(D239)・
 // 使えない行の数 + 2 つのペイン(テンプレート・送るモーダルと同じ形):
 // 左 = 今の送信チャンネルのプレビュー(保存したテキストの編集と下書きを重ねたレイアウトの描き方。部品 LayoutPreview: 送信チャンネルのタブはここだけ、メールは描いた HTML で
 // 入力中の欄を枠で示す、お知らせはレイアウトのお知らせの描き方)、右 = 名前・種別とカテゴリー(読むだけ)・欄ごとの編集。
 // 埋め込み情報は下の帯の左の吹き出し(VarPopover)。高さは固定。
-// 変数の名前は別名で見せる(D133: 入力・元の文言・使えない名前・プレビューの {{鍵}} → {{別名}}、hook が変える)。
-// 下の帯の左に「すべてデフォルトに戻す」(D136: 確かめて、保存してある欄の全部に戻す印・下書きを捨てる。保存で当たる)
+// 変数の名前は別名で見せる(D133: 入力・デフォルトの文言・使えない名前・プレビューの {{鍵}} → {{別名}}、hook が変える)。
+// 下の帯の左に「すべてデフォルトに戻す」(D136・D239: 確かめ 1 回でその場で保存してある欄の全部を消し、下書きを捨てる)
 // 保存は 1 回(D132、テンプレートのモーダルと同じ): 下の帯の右の「保存」が直した欄の全部をまとめて保存する(確かめ・保存の間 loading、
-// 1 つの取引、通らない欄は欄に理由)。欄ごとの操作は「元の文言に戻す」だけ(保存で当たる。部品 OverrideFieldEditor、入力はレイアウトの欄の型から LayoutFieldInput)。
+// 1 つの取引、通らない欄は欄に理由)。欄ごとの操作は「元の文言に戻す」だけ(D239: 確かめ 1 回でその場で戻る。部品 OverrideFieldEditor、入力はレイアウトの欄の型から LayoutFieldInput)。
 // 流れは hook useMessageOverrideEditor。部品は公開の部品だけなので、fork は自分の画面にも同じモーダルを置ける。
 // 保存していない欄があるまま閉じる = confirmOnClose、ページの移動 = hook の中の @/lib/unsavedGuard。開き直すたびに下書きを捨てる
 
@@ -67,12 +67,12 @@ function OverrideModalBody({ open, onOpenChange, messageKey }: { open: boolean; 
               <VarPopover common={editor.varTags.common} own={editor.varTags.own} onCopy={editor.varTags.copy} />
               <ConfirmPopover
                 trigger={
-                  <Button type="button" size="sm" variant="outline" disabled={!editor.canResetAll || editor.isSaving} data-slot="override-reset-all">
+                  <Button type="button" size="sm" variant="outline" disabled={!editor.canResetAll || editor.isSaving || editor.isResetting} data-slot="override-reset-all">
                     すべてデフォルトに戻す
                   </Button>
                 }
                 title="すべてデフォルトに戻す"
-                description="編集したすべての項目を元の文言に戻す印を付け、未保存の編集を破棄します。「保存」で確定します。"
+                description="編集したすべての項目をデフォルトの文言に戻して保存します。保存していない編集も破棄します。"
                 confirmLabel="戻す"
                 onConfirm={editor.resetAll}
               />
@@ -90,7 +90,7 @@ function OverrideModalBody({ open, onOpenChange, messageKey }: { open: boolean; 
                   </Button>
                 }
                 title="保存"
-                description="編集した項目をまとめて保存します。次に送信する通知から、この文言で送信します(元の文言に戻す項目は元の文言になります)。"
+                description="編集した項目をまとめて保存します。次に送信する通知から、この文言で送信します。"
                 confirmLabel="保存する"
                 onConfirm={editor.saveAll}
               />
@@ -131,11 +131,11 @@ function OverrideModalBody({ open, onOpenChange, messageKey }: { open: boolean; 
             </Stack>
             <Stack gap="2xs">
               <Para size="sm" tone="muted" className="my-0">
-                編集した項目だけ、ここで設定した文言で送信します。編集は下の「保存」でまとめて保存します。編集できる項目は通知のレイアウトの項目すべてです(通知が絞っている時はその項目だけ)。
+                表示個所ごとに文章をカスタマイズできます。
               </Para>
               {editor.unusableCount > 0 ? (
                 <Para size="sm" tone="destructive" className="my-0">
-                  使えない編集が {editor.unusableCount} 件あります(元の文言で送信しています)。内容を確認して元の文言に戻すか、編集し直してください。
+                  使えない編集が {editor.unusableCount} 件あります(デフォルトの文言で送信しています)。内容を確認して元の文言に戻すか、編集し直してください。
                 </Para>
               ) : null}
             </Stack>
@@ -151,7 +151,7 @@ function OverrideModalBody({ open, onOpenChange, messageKey }: { open: boolean; 
                     dirty={editor.isDirty(field)}
                     unknownKeys={editor.unknownKeys(field)}
                     onReset={() => editor.reset(field)}
-                    resetPending={editor.isResetPending(field)}
+                    resetting={editor.isResetting}
                     error={editor.fieldErrors[field.path] ?? null}
                     onFocusField={editor.setFocusedPath}
                     commonToAll={editor.channels.every((channel) => field.channels.includes(channel.key))}

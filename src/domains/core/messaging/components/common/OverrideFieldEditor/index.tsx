@@ -3,9 +3,9 @@
 // (1行テキスト・段落・複数行テキスト・画像・ボタン・リンク・日付・数・選択肢・並び・組・ラベルと値・ブロックの並び)。
 // 欄に入ると onFocusField(プレビューの枠、D80)。
 // 印(OverrideFieldMarks: 直した・コードが変わった・使えない・直せなくなった・未保存)・使えない理由・知らない {{鍵}}・
-// コードの値(元の文言。同じ入力の部品で読むだけに描く。直した欄は開いておき、直していない欄は開け閉め)・保存の誤り(error)・元の文言に戻す。
-// 保存はモーダルの下の帯の 1 回だけ(D132)。欄の操作は「元の文言に戻す」だけ: 保存してある欄は確かめて戻す印(onReset、保存で消える。印 resetPending)、
-// 下書きだけの欄は下書きを捨てる。直せなくなった欄も元の文言に戻すだけ。レイアウトに無い欄の行(宣言が無い)は保存した値を文字で見せる。
+// 保存の誤り(error)・入力の下の 1 行(D239): 『デフォルトの文言』+『表示』(開け閉め。直した欄は初めから開く)+ すぐ右に同じ大きさの『元の文言に戻す』
+// (保存してある欄は確かめ 1 回でその場で戻る = onReset の Promise の間 loading、下書きだけの欄は確かめずに下書きを捨てる)。開くとコードの値を同じ入力の部品で読むだけに描く。
+// 保存はモーダルの下の帯の 1 回だけ(D132)。直せなくなった欄も元の文言に戻すだけ。レイアウトに無い欄の行(宣言が無い)は保存した値を文字で見せる。
 // 見せる値の {{鍵}} → {{別名}}(D133)は呼び手が直した値で渡す(value・codeValue・unknownKeys)
 
 "use client";
@@ -56,10 +56,10 @@ export type OverrideFieldEditorProps = {
   dirty: boolean;
   /** 下書きの中の知らない {{鍵}} */
   unknownKeys: readonly string[];
-  /** 元の文言に戻す(保存してある欄は戻す印、下書きだけの欄は下書きを捨てる。保存はモーダルの 1 回) */
-  onReset: () => void;
-  /** 戻す印がある(保存すると元の文言に戻る) */
-  resetPending?: boolean;
+  /** 元の文言に戻す(保存してある欄はその場で行を消す Promise、下書きだけの欄は下書きを捨てる) */
+  onReset: () => void | Promise<void>;
+  /** 戻している最中(ボタンを押せなくする) */
+  resetting?: boolean;
   /** 保存の誤り(まとめての保存で、この欄が通らなかった理由) */
   error?: string | null;
   /** 欄に入った時("<欄>[.<部分>|.<番号>]") */
@@ -69,7 +69,7 @@ export type OverrideFieldEditorProps = {
    * 呼び手が連絡の送信チャンネルの全部と field.channels を比べて決める
    */
   commonToAll?: boolean;
-  /** 元の文言として見せる値(呼び手が {{鍵}} を別名にした物)。省略 = field.codeValue */
+  /** デフォルトの文言として見せる値(呼び手が {{鍵}} を別名にした物)。省略 = field.codeValue */
   codeValue?: OverrideFieldValue;
 };
 
@@ -80,7 +80,7 @@ export function OverrideFieldEditor({
   dirty,
   unknownKeys,
   onReset,
-  resetPending = false,
+  resetting = false,
   error = null,
   onFocusField,
   commonToAll,
@@ -89,8 +89,9 @@ export function OverrideFieldEditor({
   const id = `override-${field.path.replace(/[^a-zA-Z0-9]/g, "-")}`;
   // 欄の宣言は型の和(MessageFieldShape)に見出しなどを足した物。送信チャンネルの印を除いた型なので入力の形として読む
   const shape = field.spec ? (field.spec as unknown as MessageFieldShape) : null;
-  const [codeOpen, setCodeOpen] = useState(false);
-  const showCode = field.edited || codeOpen;
+  const [codeOpen, setCodeOpen] = useState<boolean | null>(null);
+  // 直した欄は初めから開く(押せば閉じる)
+  const showCode = codeOpen ?? field.edited;
   return (
     <Stack gap="sm" className="rounded-md border border-border bg-card p-4" data-slot="override-field-editor">
       <Flex align="center" justify="between" gap="md" wrap="wrap">
@@ -133,11 +134,6 @@ export function OverrideFieldEditor({
         </Para>
       )}
 
-      {resetPending ? (
-        <SoftBadge variant="warning" size="sm" data-slot="override-field-reset-pending">
-          保存すると元の文言に戻ります
-        </SoftBadge>
-      ) : null}
       {error ? (
         <Para size="sm" tone="destructive" className="my-0" data-slot="override-field-error">
           {error}
@@ -145,45 +141,44 @@ export function OverrideFieldEditor({
       ) : null}
       {unknownKeys.length > 0 ? <VarTags common={[]} own={[]} unknownNames={unknownKeys} showTitle={false} /> : null}
 
-      {shape ? (
+      {shape || field.edited || dirty ? (
         <Stack gap="2xs" data-slot="override-field-code">
-          <Flex align="center" gap="xs">
-            <Span size="xs" tone="muted">
-              元の文言
-            </Span>
-            {!field.edited ? (
-              <Button type="button" size="xs" variant="ghost" onClick={() => setCodeOpen((open) => !open)}>
-                {codeOpen ? "閉じる" : "表示"}
+          <Flex align="center" gap="xs" wrap="wrap">
+            {shape ? (
+              <>
+                <Span size="xs" tone="muted">
+                  デフォルトの文言
+                </Span>
+                <Button type="button" size="xs" variant="outline" onClick={() => setCodeOpen(!showCode)} aria-expanded={showCode}>
+                  {showCode ? "閉じる" : "表示"}
+                </Button>
+              </>
+            ) : null}
+            {field.edited ? (
+              <ConfirmPopover
+                trigger={
+                  <Button type="button" size="xs" variant="outline" disabled={resetting} data-slot="override-field-reset">
+                    元の文言に戻す
+                  </Button>
+                }
+                title="元の文言に戻す"
+                description="この項目で編集した文言を削除し、デフォルトの文言に戻します。"
+                confirmLabel="戻す"
+                onConfirm={onReset}
+              />
+            ) : dirty ? (
+              <Button type="button" size="xs" variant="outline" onClick={() => void onReset()} data-slot="override-field-reset">
+                元の文言に戻す
               </Button>
             ) : null}
           </Flex>
-          {showCode ? (
+          {shape && showCode ? (
             <Stack gap="2xs" className="rounded bg-muted/40 p-2">
               <LayoutFieldInput id={`${id}-code`} path={field.path} shape={shape} value={(codeValue === undefined ? field.codeValue : codeValue) ?? ""} onChange={NOOP} readOnly />
             </Stack>
           ) : null}
         </Stack>
       ) : null}
-
-      <Flex justify="end" gap="xs" wrap="wrap">
-        {field.edited && !resetPending ? (
-          <ConfirmPopover
-            trigger={
-              <Button type="button" size="sm" variant="outline">
-                元の文言に戻す
-              </Button>
-            }
-            title="元の文言に戻す"
-            description="保存すると、この項目で編集した文言を削除し、元の文言で送信します。"
-            confirmLabel="元に戻す"
-            onConfirm={onReset}
-          />
-        ) : dirty && !resetPending ? (
-          <Button type="button" size="sm" variant="outline" onClick={onReset}>
-            元の文言に戻す
-          </Button>
-        ) : null}
-      </Flex>
     </Stack>
   );
 }

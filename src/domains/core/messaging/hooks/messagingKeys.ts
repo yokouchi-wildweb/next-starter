@@ -90,6 +90,8 @@ export const MESSAGE_OVERRIDES_KEY = "messaging/admin/overrides";
 export const messageOverrideKey = (key: string) => `${MESSAGE_OVERRIDES_KEY}/${key}`;
 /** 1 連絡の保存(mutation) */
 export const messageOverrideSaveKey = (key: string) => `${messageOverrideKey(key)}/save`;
+/** 欄 1 つを元の文言に戻す(DELETE)の mutation の鍵 */
+export const messageOverrideResetKey = (key: string) => `${messageOverrideKey(key)}/reset`;
 
 // ---- 利用者: 受け取り箱。既読の mutation は未読数のキーを再検証する ----
 

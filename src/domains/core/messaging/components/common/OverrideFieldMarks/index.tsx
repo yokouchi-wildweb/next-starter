@@ -1,5 +1,5 @@
 // src/domains/core/messaging/components/common/OverrideFieldMarks/index.tsx
-// 部品(props だけ): 文言の欄の印(直した・コードが変わった・使えない = 送る時はコードの値・直せなくなった)
+// 部品(props だけ): 文言の欄の印(編集済み・デフォルトの文言が変わった・使えない編集 = 送る時はデフォルトの文言・編集できなくなった・未保存)
 
 "use client";
 
@@ -24,12 +24,12 @@ export function OverrideFieldMarks({ field, dirty = false }: OverrideFieldMarksP
       ) : null}
       {field.codeChanged ? (
         <SoftBadge variant="warning" size="sm">
-          元の文言が更新されました
+          デフォルトの文言が変わりました
         </SoftBadge>
       ) : null}
       {field.unusable ? (
         <SoftBadge variant="destructive" size="sm">
-          使えない(元の文言で送信)
+          使えない編集(デフォルトの文言で送信中)
         </SoftBadge>
       ) : null}
       {!field.editable ? (

@@ -2,7 +2,7 @@
 // - 鍵が無い間は描かない / confirmOnClose に hook の closeConfirm / 今の送信チャンネルの欄ごとに OverrideFieldEditor を並べる / 読み込み中・取れない時
 // - 名前・種別とカテゴリーの表示名(鍵は出さない、D46)/ 左のプレビュー(LayoutPreview)/ 下の帯の左に埋め込み情報の吹き出し
 // - 保存は 1 回(D132): 下の帯の「保存」は下書きが無ければ押せず、確かめると saveAll
-// - 「すべてデフォルトに戻す」(D136): 変わる物が無ければ押せず、確かめると resetAll
+// - 「すべてデフォルトに戻す」(D136・D239): 変わる物が無ければ押せず、確かめ 1 回で resetAll(その場で戻して保存)
 // - 開き直すと中身を作り直す(入力を破棄 = hook を呼び直す)
 // - 一覧: 行でモーダルの開き先を変える(1 件の住所へのリンクは無い)
 // 実行: pnpm test src/domains/core/messaging/components/AdminMessageOverrideModal/AdminMessageOverrideModal.test.tsx
@@ -60,11 +60,11 @@ const baseEditor = () => ({
   valueOf: () => "",
   setDraft: () => {},
   isDirty: () => false,
-  isResetPending: () => false,
   hasDrafts: false,
   pendingCount: 0,
   fieldErrors: {},
   isSaving: false,
+  isResetting: false,
   closeConfirm: { enabled: true, message: "下書き" },
   unknownKeys: () => [],
   codeValueOf: () => "",

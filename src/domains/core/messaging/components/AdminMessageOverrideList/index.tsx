@@ -66,12 +66,12 @@ export function AdminMessageOverrideList() {
               ) : null}
               {item.codeChangedCount > 0 ? (
                 <SoftBadge variant="warning" size="sm">
-                  元の文言が更新 {item.codeChangedCount}
+                  デフォルトの文言が変わった {item.codeChangedCount}
                 </SoftBadge>
               ) : null}
               {item.unusableCount > 0 ? (
                 <SoftBadge variant="destructive" size="sm">
-                  使えない {item.unusableCount}
+                  使えない編集 {item.unusableCount}
                 </SoftBadge>
               ) : null}
             </Flex>

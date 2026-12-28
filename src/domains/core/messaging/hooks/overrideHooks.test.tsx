@@ -1,9 +1,10 @@
 // テキストの編集の hook の検査(jsdom の上で描く。client service・toast・離れる前の確認は偽物)。
 // - useMessageOverrides: 一覧を取る
 // - useMessageOverrideEditor: 初めは送る時の値 / 下書き(元に戻せば消える)/ 知らない {{鍵}} / プレビュー(下書きを重ね、待ってから取る。
-//   入力中の欄の枠)/ 1 回の保存(D132): 下書きと「元の文言に戻す」の印をまとめて PUT { fields } で送り、下書き・印を捨て、1 連絡と一覧を取り直す /
-//   元の文言に戻す = 保存してある欄は印(画面はコードの値)、下書きだけの欄は下書きを捨てる / 400 override_fields_invalid は欄ごとの誤り(下書きは残す)/
-//   下書きか印がある間だけ離れる前の確認
+//   入力中の欄の枠)/ 1 回の保存(D132): 下書きをまとめて PUT { fields } で送り、下書きを捨て、1 連絡と一覧を取り直す /
+//   元の文言に戻す(D239)= 保存してある欄はその場で DELETE(その欄の下書きも捨てる)、下書きだけの欄は下書きを捨てる /
+//   すべてデフォルトに戻す(D239)= 下書きを捨て、保存してある欄の全部をその場で PUT の reset / 400 override_fields_invalid は欄ごとの誤り(下書きは残す)/
+//   下書きがある間だけ離れる前の確認
 // - unknownKeysOf / toEditable / withFocusStyle(純粋な関数)
 // 実行: pnpm test src/domains/core/messaging/hooks/overrideHooks.test.tsx
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -36,6 +37,8 @@ const field = (path: string, effective: unknown, extra: Record<string, unknown> 
   updatedAt: null,
   ...extra,
 });
+/** 件名を保存してある形で返す(すべてデフォルトに戻すの検査) */
+let subjectEdited = false;
 const detail = () => ({
   key: "user.registrationComplete",
   label: "登録の完了",
@@ -46,7 +49,7 @@ const detail = () => ({
   // J126(D132): 送信チャンネルの一覧と欄(レイアウトの欄の鍵・宣言・使う送信チャンネル)
   channels: [{ key: "email", label: "メール" }],
   fields: [
-    field("subject", "ようこそ {{serviceName}}"),
+    field("subject", "ようこそ {{serviceName}}", subjectEdited ? { value: "直した件名", effective: "直した件名", edited: true } : {}),
     field("paragraphs", ["a", "b"], { spec: { type: "list", of: { type: "paragraph" }, label: "段落" } }),
   ],
 });
@@ -121,6 +124,7 @@ before(async () => {
 });
 after(() => dom.window.close());
 beforeEach(() => {
+  subjectEdited = false;
   listCalls = 0;
   detailCalls = 0;
   saves.length = 0;
@@ -215,12 +219,12 @@ test("useMessageOverrideEditor: 下書き・知らない鍵・プレビュー・
   assert.deepEqual(previews.at(-1), { key: "user.registrationComplete", input: { channel: "email", values: { paragraphs: ["a2", "b"] } } });
   assert.equal(editor().previewLoading, false);
 
-  // 下書きだけの欄の「元の文言に戻す」= 下書きを捨てる(印は付けない、保存の要らない形)
+  // 下書きだけの欄の「元の文言に戻す」= 下書きを捨てる(DELETE は送らない)
   await act(async () => editor().setDraft(subject, "やあ"));
   await act(async () => editor().reset(subject));
   assert.equal(editor().isDirty(subject), false);
-  assert.equal(editor().isResetPending(subject), false);
   assert.equal(editor().pendingCount, 1);
+  assert.equal(resets.length, 0);
 
   // 欄の誤り(400 override_fields_invalid): 何も捨てず、欄ごとの理由を返す
   saveError = new HttpError({
@@ -252,32 +256,37 @@ test("useMessageOverrideEditor: 下書き・知らない鍵・プレビュー・
   await view.unmount();
 });
 
-test("useMessageOverrideEditor: 保存してある欄の「元の文言に戻す」は印を付け、保存で reset を送る", async () => {
+test("useMessageOverrideEditor: 保存してある欄の「元の文言に戻す」はその場で DELETE し、その欄の下書きを捨てる(D239)", async () => {
   const view = await mount(() => hooks.useMessageOverrideEditor("user.registrationComplete"));
   const editor = () => view.value();
-  // 保存してある(行のある)欄: 送る時の値 = 管理画面の値、コードの値は元の文言
+  // 保存してある(行のある)欄: 送る時の値 = 管理画面の値、コードの値はデフォルトの文言
   const subject = field("subject", "直した件名", { codeValue: "ようこそ {{serviceName}}", value: "直した件名", edited: true });
 
-  await act(async () => editor().reset(subject as never));
-  assert.equal(editor().isResetPending(subject as never), true);
-  assert.equal(editor().isDirty(subject as never), true, "印も保存していない変更");
-  assert.equal(editor().valueOf(subject as never), "ようこそ {{serviceName}}", "画面はコードの値を見せる");
-  assert.equal(editor().hasDrafts, true);
-  assert.equal(guarded.at(-1), true);
-
-  // 直すと印は外れる
   await act(async () => editor().setDraft(subject as never, "また直した"));
-  assert.equal(editor().isResetPending(subject as never), false);
-  await act(async () => editor().reset(subject as never));
-  assert.equal(editor().isResetPending(subject as never), true);
   assert.equal(editor().isDirty(subject as never), true);
-
+  const beforeDetail = detailCalls;
   await act(async () => {
-    await editor().saveAll();
+    await editor().reset(subject as never);
   });
-  assert.deepEqual(saves, [{ key: "user.registrationComplete", input: { fields: [{ fieldPath: "subject", reset: true }] } }]);
-  assert.equal(editor().isResetPending(subject as never), false);
+  assert.deepEqual(resets, [{ key: "user.registrationComplete", path: "subject" }]);
+  assert.equal(editor().isDirty(subject as never), false, "戻した欄の下書きは捨てる");
   assert.equal(editor().hasDrafts, false);
-  assert.equal(resets.length, 0);
+  assert.ok(detailCalls > beforeDetail, "戻した後に 1 連絡を取り直す");
+  assert.equal(saves.length, 0, "保存(PUT)を待たない");
+  await view.unmount();
+});
+
+test("useMessageOverrideEditor: すべてデフォルトに戻すは下書きを捨て、保存してある欄の全部をその場で reset する(D239)", async () => {
+  subjectEdited = true;
+  const view = await mount(() => hooks.useMessageOverrideEditor("user.registrationComplete"));
+  const editor = () => view.value();
+  const [, paragraphs] = editor().detail!.fields;
+  await act(async () => editor().setDraft(paragraphs, ["x"]));
+  assert.equal(editor().canResetAll, true);
+  await act(async () => {
+    await editor().resetAll();
+  });
+  assert.equal(editor().hasDrafts, false, "下書きは捨てる");
+  assert.deepEqual(saves, [{ key: "user.registrationComplete", input: { fields: [{ fieldPath: "subject", reset: true }] } }], "保存してある欄だけを reset");
   await view.unmount();
 });
