@@ -9,6 +9,8 @@
 
 import { SwitchInput } from "@/components/Input/SwitchInput";
 
+import { messagingConfig } from "@/domains/core/messaging/config";
+
 export type PreferenceGroupToggleProps = {
   /** グループの表示名(読み上げ) */
   groupLabel: string;
@@ -22,7 +24,7 @@ export type PreferenceGroupToggleProps = {
   stoppedByAll?: boolean;
   /** stop = true でグループまるごとを止める */
   onChange: (stop: boolean) => void;
-  /** 見える文言(既定 送信チャンネルごと = なし / すべての送信チャンネル =「このグループをすべての通知方法で止める」) */
+  /** 見える文言(既定 送信チャンネルごと = なし / すべての送信チャンネル = 設定 preferences.texts.groupWideLabel) */
   label?: string;
   size?: "sm" | "md";
 };
@@ -38,6 +40,7 @@ export function PreferenceGroupToggle({
   size = "sm",
 }: PreferenceGroupToggleProps) {
   const isStopped = stoppedByAll || stopped;
+  const { texts } = messagingConfig.preferences;
   if (channelLabel) {
     return (
       <SwitchInput
@@ -46,7 +49,7 @@ export function PreferenceGroupToggle({
         disabled={disabled || stoppedByAll}
         size={size}
         label={label}
-        aria-label={`${groupLabel}を${channelLabel}で受け取る`}
+        aria-label={texts.receiveOnChannel.replace("{name}", groupLabel).replace("{channel}", channelLabel)}
       />
     );
   }
@@ -56,8 +59,8 @@ export function PreferenceGroupToggle({
       onChange={(stop) => onChange(stop)}
       disabled={disabled || stoppedByAll}
       size={size}
-      label={label ?? "このグループをすべての通知方法で止める"}
-      aria-label={`${groupLabel}をすべての通知方法で止める`}
+      label={label ?? texts.groupWideLabel}
+      aria-label={texts.groupWideAria.replace("{group}", groupLabel)}
     />
   );
 }
