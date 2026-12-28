@@ -167,3 +167,9 @@ test("レイアウト: 8 本ともシンプル(D241)", () => {
     assert.equal(definition.layout, "simple", definition.key);
   }
 });
+
+test("説明(D247): どれもいつ送られるかの説明(description)を持つ(管理画面のシステム通知の一覧に出す)", () => {
+  for (const definition of [accountLocked, earlyRegistration, emailChange, emailChanged, loginAdded, passwordChanged, passwordReset, verification]) {
+    assert.ok(typeof definition.description === "string" && definition.description.trim() !== "", definition.key);
+  }
+});

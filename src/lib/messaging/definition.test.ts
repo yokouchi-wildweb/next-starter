@@ -113,6 +113,12 @@ test("label(管理画面の連絡の名前)は必須で空にできない、上�
   assert.ok(codes(validate({ ...verification, label: "" })).includes("missing_label"));
   assert.ok(codes(validate({ ...verification, label: undefined } as never)).includes("missing_label"));
   assert.ok(codes(validate(verification, { override: { label: " " } })).includes("missing_label"));
+  // いつ送られるかの説明(任意、D247): 無くてよい、書くなら空でない文字
+  assert.ok(!codes(validate(verification)).includes("empty_description"));
+  assert.ok(!codes(validate({ ...verification, description: "新規登録でメールアドレスを入力したとき" })).includes("empty_description"));
+  assert.ok(codes(validate({ ...verification, description: " " })).includes("empty_description"));
+  assert.ok(codes(validate(verification, { override: { description: "" } })).includes("empty_description"));
+  assert.equal(applyMessageOverride({ ...verification, description: "前" }, { description: "後" }).description, "後", "上書きで変えられる");
   assert.deepEqual(validate(verification, { override: { label: "メールの確認(別の言い方)" } }), []);
   assert.equal(applyMessageOverride(verification, { label: "別の名前" }).label, "別の名前");
 });

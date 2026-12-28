@@ -12,6 +12,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "wallet.expiredNotice",
   label: "残高の失効の知らせ",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "残高の一部が有効期限で失効したとき",
   category: "walletExpired",
   vars: z.object({
     /** 通貨名(currency の label) */

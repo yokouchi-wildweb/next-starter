@@ -18,6 +18,12 @@ export type AdminOverrideMessageSummary = {
   key: string;
   /** 連絡の名前(定義の label、fork の上書きの後。画面は鍵でなくこれを出す、D46) */
   label: string;
+  /** いつ送られるかの短い説明(定義の description、無ければ null。D247) */
+  description: string | null;
+  /** 最後に編集した日時(その連絡の行の updatedAt の最新、ISO。行が無ければ null。D247) */
+  lastEditedAt: string | null;
+  /** 最後に編集した人の表示名(引けない・システムの書き込みは null) */
+  lastEditedBy: string | null;
   kind: string;
   /** カテゴリー(取引の連絡は無い = null) */
   category: string | null;

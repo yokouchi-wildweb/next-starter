@@ -11,6 +11,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.accountLocked",
   label: "アカウントのロック",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "ログインに続けて失敗し、アカウントがロックされたとき",
   category: "accountLocked",
   record: "meta",
   vars: z.object({

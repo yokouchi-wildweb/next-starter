@@ -38,7 +38,7 @@ export const message = defineMessage({
 
 ### 上書き(MessageOverride)
 
-`plugs/messages/<名前>.override.ts`(データだけ)。変えられるのは名前 `label`(管理画面の表示名)・レイアウトの欄の中身 `values`(欄ごとに差し替え)・`extras`・`enabled`・`adminEditableOnly`・`record`・`throttle`(`null` で外す)・所属のカテゴリー `category`(付け替え: fork のカテゴリーも可、種別が違ってもよい、functional の連絡も可 D166・D167。上流の呼び出しはそのままで属するカテゴリーだけが変わる)・管理者が送る画面の文 `adminText`(丸ごと差し替え)・送信チャンネルの固定 `channelModes`(丸ごと差し替え。カテゴリーを付け替える時は新しいカテゴリーの送信チャンネルで書き直す、外の送信チャンネルは `unknown_channel_mode`)。`key`・`vars`・`varNames`・`required`・`silent`・`layout` は変えられない(送信チャンネルの集まりはカテゴリーの上書き `categories/<名前>.override.ts` の `channels` で変える)。
+`plugs/messages/<名前>.override.ts`(データだけ)。変えられるのは名前 `label`(管理画面の表示名)・いつ送られるかの説明 `description`・レイアウトの欄の中身 `values`(欄ごとに差し替え)・`extras`・`enabled`・`adminEditableOnly`・`record`・`throttle`(`null` で外す)・所属のカテゴリー `category`(付け替え: fork のカテゴリーも可、種別が違ってもよい、functional の連絡も可 D166・D167。上流の呼び出しはそのままで属するカテゴリーだけが変わる)・管理者が送る画面の文 `adminText`(丸ごと差し替え)・送信チャンネルの固定 `channelModes`(丸ごと差し替え。カテゴリーを付け替える時は新しいカテゴリーの送信チャンネルで書き直す、外の送信チャンネルは `unknown_channel_mode`)。`key`・`vars`・`varNames`・`required`・`silent`・`layout` は変えられない(送信チャンネルの集まりはカテゴリーの上書き `categories/<名前>.override.ts` の `channels` で変える)。
 
 種別の性質の検査(required の email・テキストの編集・間引き・email を外せない種別の email の off・上流の functional を止めない)は上書きを重ねた後の値(付け替えた先のカテゴリーの種別・送信チャンネル)に掛かる。functional の連絡をほかの種別のカテゴリーへ移すと、上書きで止められるようになる(D167: 付け替える fork には理由がある)。どのカテゴリーの項目を引くかは `messageCategoryKeyOf(definition, override)`。
 
@@ -63,6 +63,7 @@ export const messageOverride = {
 
 - `key`: `<domain>.<name>`(英数字の camelCase)
 - `label`(必須): 管理画面に出す連絡の名前(日本語。例 `"パスワードの再設定"`)。運営する人は鍵を読まないので、管理画面(テキストの編集・送信の送り元)は鍵でなくこれを出す。表示だけなので上書きで変えられる(カテゴリーの label と同じ)。無い・空は誤り: 字面は `pnpm check extensions`(messageGuards)、実行時は `validateMessageDefinition`(`missing_label`)。`pnpm generate message` は `--label` で書く
+- `description?`: いつ送られるかの短い説明(例 `"パスワードの再設定を頼んだとき"`)。管理画面のシステム通知の一覧の行に出す。利用者の操作・出来事の言葉で書き、関数・鍵などの内部の語を使わない。任意(無い連絡は説明の行を出さない、上流の連絡は全部書く)。表示だけなので上書きで変えられる。書くなら空でない文字(`empty_description`)
 - `category`(必須): カテゴリー = 点 messagingCategories の鍵。カテゴリーは利用者から見て 1 つの出来事で、種別(kind)と送信チャンネル(channels)を持つ。連絡は種別も送信チャンネルも書かず、カテゴリーから引く。受け口に無い鍵は誤り: 字面は `pnpm check extensions`(messageGuards)、実行時は `validateMessageDefinition` の `categories`(`unknown_category`)。
 - 種別(カテゴリーが持つ、7 つ・fork は増やせない): `functional`(機能に組み込まれた連絡)/ `transactional`(本人の手続きの知らせ)/ `security`(セキュリティの警告)/ `announcement`(運営の告知)/ `direct`(運営から特定の利用者へ)/ `activity`(利用者が止められる、利用に伴う知らせ)/ `promotion`(宣伝)。
   - 性質は `MESSAGE_KIND_TRAITS`(`definition/kinds.ts`):
@@ -123,6 +124,7 @@ export const messageOverride = {
 
 - `invalid_key`: 鍵の形
 - `missing_label`: 名前(label)が無い・空(上書きの label も見る)
+- `empty_description`: 説明(description)を書いたのに空(上書きの description も見る)
 - `required_disabled` / `required_without_email` / `required_admin_editable` / `required_throttle`: required の守り
 - `unknown_category`: カテゴリーが受け口に無い
 - `kind_admin_editable` / `kind_throttle`: 種別の性質でテキストの編集・間引きが無い種別(functional・security)

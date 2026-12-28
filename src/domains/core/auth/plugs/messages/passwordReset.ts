@@ -10,6 +10,8 @@ import { defineMessage, secretVar } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.passwordReset",
   label: "パスワードの再設定",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "パスワードの再設定を頼んだとき",
   category: "passwordReset",
   required: true,
   record: "meta",

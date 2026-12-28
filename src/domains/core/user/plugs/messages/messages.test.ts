@@ -99,3 +99,9 @@ test("レイアウト: 2 本ともシンプル(D241)", () => {
   assert.equal(registrationComplete.layout, "simple");
   assert.equal(earlyRegistrationComplete.layout, "simple");
 });
+
+test("説明(D247): どれもいつ送られるかの説明(description)を持つ(管理画面のシステム通知の一覧に出す)", () => {
+  for (const definition of [earlyRegistrationComplete, registrationComplete]) {
+    assert.ok(typeof definition.description === "string" && definition.description.trim() !== "", definition.key);
+  }
+});

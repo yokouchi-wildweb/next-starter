@@ -42,6 +42,7 @@ const OVERRIDE_FORBIDDEN_KEYS = ["key", "kind", "vars", "varNames", "required", 
 export type MessageDefinitionProblemCode =
   | "invalid_key"
   | "missing_label"
+  | "empty_description"
   | "required_disabled"
   | "required_without_email"
   | "required_admin_editable"
@@ -98,6 +99,7 @@ export function applyMessageOverride<Vars extends z.AnyZodObject>(
 
   if (override.values) resolved.values = { ...definition.values, ...override.values };
   if (override.label !== undefined) resolved.label = override.label;
+  if (override.description !== undefined) resolved.description = override.description;
   if (override.extras) resolved.extras = { ...definition.extras, ...override.extras };
   if (override.enabled !== undefined) resolved.enabled = override.enabled;
   if (override.adminEditableOnly) resolved.adminEditableOnly = override.adminEditableOnly;
@@ -179,6 +181,12 @@ export function validateMessageDefinition<
   const named = options.override?.label ?? definition.label;
   if (typeof named !== "string" || named.trim() === "") {
     add("missing_label", `${label}: label(管理画面に出す連絡の名前。例 "パスワードの再設定")を書く`);
+  }
+
+  // いつ送られるかの説明(任意、D247)。書くなら空でない文字列
+  const described = options.override?.description ?? definition.description;
+  if (described !== undefined && (typeof described !== "string" || described.trim() === "")) {
+    add("empty_description", `${label}: description(いつ送られるかの説明)は書くなら空でない文字で。書かないなら欄ごと外す`);
   }
 
   if (definition.required && definition.enabled === false) {

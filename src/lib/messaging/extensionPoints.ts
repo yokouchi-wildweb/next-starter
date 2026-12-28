@@ -16,7 +16,7 @@ export const extensionPoints = {
     overrides: "src/domains/**/plugs/messages/*.ts",
     export: "messageOverride",
     side: "server",
-    overrideOf: ["label", "values", "extras", "enabled", "adminEditableOnly", "record", "throttle", "category", "channelModes", "adminText"],
+    overrideOf: ["label", "description", "values", "extras", "enabled", "adminEditableOnly", "record", "throttle", "category", "channelModes", "adminText"],
   },
   // 上書きの対象: 各ドメインの記録の宛先 plugs/recordTargets/<名前>.ts(直下だけ、D42。集めるのは pnpm generate registry、型 ./recordTargets/types.ts)。
   // fork は隣の <名前>.override.ts(export const recordTargetOverride = { … } satisfies MessageRecordTargetOverride)で

@@ -15,6 +15,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "bankTransferReview.transferCheck",
   label: "お振込の確認のご連絡",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "管理者がお振込の確認の連絡を送ったとき",
   category: "bankTransferCheck",
   vars: z.object({
     /** 宛名(利用者の名前、無ければ「お客様」) */

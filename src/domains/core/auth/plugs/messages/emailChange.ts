@@ -10,6 +10,8 @@ import { defineMessage, secretVar } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.emailChange",
   label: "メールアドレスの変更の確認",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "メールアドレスの変更を申し込んだとき(新しいアドレスに届く)",
   category: "emailChange",
   required: true,
   record: "meta",

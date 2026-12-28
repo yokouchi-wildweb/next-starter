@@ -175,7 +175,6 @@ test("鍵が無い間は描かない / 欄を並べ、confirmOnClose に closeCo
   assert.equal(modalProps!.title, "文言を編集: 会員登録の完了");
   assert.match(view.container.textContent ?? "", /種別: 手続き通知 \/ カテゴリー: お手続き/);
   assert.doesNotMatch(view.container.textContent ?? "", /user\.welcome|transactional/);
-  assert.doesNotMatch(view.container.textContent ?? "", /編集できる項目/, "直せる欄の数は出さない(D246)");
   await view.unmount();
 });
 
@@ -243,12 +242,15 @@ test("一覧: 行でモーダルの開き先を変える", async () => {
       {
         key: "user.welcome",
         label: "会員登録の完了",
+        description: "会員登録が済んだとき",
+        lastEditedAt: "2026-12-28T01:02:03.000Z",
+        lastEditedBy: "管理者A",
         kind: "transactional",
         category: "x",
         categoryLabel: "お手続き",
         channels: [{ key: "email", label: "メール" }],
         editableCount: 1,
-        editedCount: 0,
+        editedCount: 1,
         unusableCount: 0,
         codeChangedCount: 0,
       },
@@ -265,6 +267,10 @@ test("一覧: 行でモーダルの開き先を変える", async () => {
   // カテゴリーの送信チャンネルを並べる(J99。行の形は送信一覧と同じ MessageRowMeta)
   assert.match(view.container.querySelector("[aria-label=送信方法]")?.textContent ?? "", /メール/);
   assert.doesNotMatch(view.container.textContent ?? "", /user\.welcome|transactional/);
+  assert.doesNotMatch(view.container.textContent ?? "", /編集できる項目/, "直せる欄の数は出さない(D246)");
+  // いつ送られるかの説明・書き換えてある連絡の最終編集の日時と人(D247)
+  assert.match(view.container.querySelector("[data-slot=override-message-description]")?.textContent ?? "", /会員登録が済んだとき/);
+  assert.match(view.container.querySelector("[aria-label=最終編集]")?.textContent ?? "", /最終編集 .*管理者A/);
   assert.equal(view.container.querySelector("a"), null);
   await view.unmount();
 });

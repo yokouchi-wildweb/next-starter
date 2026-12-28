@@ -1,10 +1,9 @@
 // src/domains/core/messaging/components/AdminMessageOverrideList/index.tsx
 // セクションコンテナ(管理: テキストの編集ができる連絡の一覧)。adminEditable を宣言した定義だけ(数は小さく固定なので一度に取る)。
-// 行 = 連絡の名前・種別 / カテゴリーの表示名(鍵は見せない、D46)・直した数・印(コードが変わった・使えない)。直せる欄の数は出さない(D246)。行を押すと直すモーダル(AdminMessageOverrideModal。D87)。
+// 行 = 連絡の名前・種別 / カテゴリーの表示名(鍵は見せない、D46)・いつ送られるかの説明・直した数・印(コードが変わった・使えない)・書き換えてある連絡の最終編集の日時と人(D247)。直せる欄の数・件名は出さない(D246・D247)。行を押すと直すモーダル(AdminMessageOverrideModal。D87)。
 // 流れ(一覧・モーダルの開き先)は hook useAdminMessageOverrideList。下流が複製したら部品の import は入口へ向ける(CLAUDE.md core_ui)
 
 "use client";
-
 
 import { SoftBadge } from "@/components/Badge/SoftBadge";
 import { Button } from "@/components/Button/Button";
@@ -16,7 +15,8 @@ import { Span } from "@/components/TextBlocks/Span";
 import { err } from "@/lib/errors";
 
 import { dispatchKindLabel } from "@/domains/core/messaging/components/common/DispatchRow";
-import { ChannelsMeta, KindCategoryMeta } from "@/domains/core/messaging/components/common/MessageRowMeta";
+import { formatAdminDateTime } from "@/domains/core/messaging/components/common/DispatchRow";
+import { ChannelsMeta, KindCategoryMeta, RowDateMeta } from "@/domains/core/messaging/components/common/MessageRowMeta";
 import { AdminMessageOverrideModal } from "@/domains/core/messaging/components/AdminMessageOverrideModal";
 import { useAdminMessageOverrideList } from "@/domains/core/messaging/hooks/useAdminMessageOverrideList";
 
@@ -24,9 +24,7 @@ export function AdminMessageOverrideList() {
   const { items, error, isLoading, modal } = useAdminMessageOverrideList();
 
   if (isLoading && items.length === 0) {
-    return (
-      <InlineLoader />
-    );
+    return <InlineLoader />;
   }
   if (error) {
     return (
@@ -54,26 +52,40 @@ export function AdminMessageOverrideList() {
           className="block h-auto w-full whitespace-normal rounded-md border border-border bg-card px-4 py-3 text-left hover:bg-muted/40"
           data-slot="override-message-row"
         >
-          {/* 行の形は送信一覧・テンプレートと同じ: 1 段目 = 名前・印の札 / 2 段目 = 種別 › カテゴリー・送信方法(『編集できる項目 n』は出さない、D246) */}
+          {/* 行の形は送信一覧・テンプレートと同じ: 1 段目 = 名前・印の札 … 右に最終編集(書き換えてある連絡だけ、D247)/ いつ送られるかの説明(D247)/
+              3 段目 = 種別 › カテゴリー・送信方法(『編集できる項目 n』・件名は出さない、D246・D247) */}
           <Stack gap="xs">
-            <Flex align="center" gap="xs" wrap="wrap">
-              <Span weight="semiBold">{item.label}</Span>
-              {item.editedCount > 0 ? (
-                <SoftBadge variant="info" size="sm">
-                  編集済み {item.editedCount}
-                </SoftBadge>
-              ) : null}
-              {item.codeChangedCount > 0 ? (
-                <SoftBadge variant="warning" size="sm">
-                  デフォルトの文言が変わった {item.codeChangedCount}
-                </SoftBadge>
-              ) : null}
-              {item.unusableCount > 0 ? (
-                <SoftBadge variant="destructive" size="sm">
-                  使えない編集 {item.unusableCount}
-                </SoftBadge>
+            <Flex align="center" justify="between" gap="md" wrap="wrap">
+              <Flex align="center" gap="xs" wrap="wrap" className="min-w-0">
+                <Span weight="semiBold">{item.label}</Span>
+                {item.editedCount > 0 ? (
+                  <SoftBadge variant="info" size="sm">
+                    編集済み {item.editedCount}
+                  </SoftBadge>
+                ) : null}
+                {item.codeChangedCount > 0 ? (
+                  <SoftBadge variant="warning" size="sm">
+                    デフォルトの文言が変わった {item.codeChangedCount}
+                  </SoftBadge>
+                ) : null}
+                {item.unusableCount > 0 ? (
+                  <SoftBadge variant="destructive" size="sm">
+                    使えない編集 {item.unusableCount}
+                  </SoftBadge>
+                ) : null}
+              </Flex>
+              {item.editedCount > 0 && item.lastEditedAt ? (
+                <RowDateMeta
+                  text={["最終編集", formatAdminDateTime(item.lastEditedAt), item.lastEditedBy].filter(Boolean).join(" ")}
+                  label="最終編集"
+                />
               ) : null}
             </Flex>
+            {item.description ? (
+              <Span size="sm" tone="muted" data-slot="override-message-description">
+                {item.description}
+              </Span>
+            ) : null}
             <Flex align="center" gap="lg" wrap="wrap">
               <KindCategoryMeta kindLabel={dispatchKindLabel(item.kind)} categoryLabel={item.categoryLabel} />
               <ChannelsMeta labels={item.channels.map((channel) => channel.label)} />

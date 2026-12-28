@@ -10,6 +10,8 @@ import { defineMessage, secretVar } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.earlyRegistration",
   label: "事前登録のメールアドレスの確認",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "事前登録でメールアドレスを入力したとき",
   category: "earlyRegistration",
   required: true,
   record: "meta",

@@ -12,6 +12,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.loginAdded",
   label: "ログインの方法の追加",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "外部のアカウントでログインできるようにしたとき",
   category: "loginAdded",
   record: "meta",
   vars: z.object({

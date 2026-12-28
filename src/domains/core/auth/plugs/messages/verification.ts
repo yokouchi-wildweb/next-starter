@@ -11,6 +11,8 @@ import { defineMessage, secretVar } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.verification",
   label: "会員登録のメールアドレスの確認",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "新規登録でメールアドレスを入力したとき",
   category: "emailVerification",
   required: true,
   record: "meta",

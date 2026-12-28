@@ -22,6 +22,7 @@ import type { OverrideImageLedger } from "./imageBinding";
 import { storageOverrideImageLedger } from "./imageBindingLedger";
 import { createOverrideService } from "./overrideService";
 import { drizzleMessageOverrideStore } from "./store";
+import { drizzleAdminDispatchStore } from "../admin/store";
 import { categoryAdminLabel } from "@/lib/messaging";
 
 const service = createOverrideService({
@@ -50,6 +51,8 @@ const service = createOverrideService({
     }
   },
   recordAudit: (input) => auditLogger.record(input),
+  // 最後に編集した人の名前は送信一覧と同じ引き方(users の名前)
+  userNames: (userIds) => drizzleAdminDispatchStore.userNames(userIds),
   categoryLabel: (category) => (categories[category] ? categoryAdminLabel(categories[category]) : null),
   channelInfo(channel) {
     const item = channels[channel];

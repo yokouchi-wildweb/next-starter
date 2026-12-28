@@ -13,6 +13,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "wallet.adjustmentNotice",
   label: "残高の変更の知らせ",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "管理者が残高を増やした・減らしたとき",
   category: "walletAdjusted",
   vars: z.object({
     /** 通貨名(currency の label) */

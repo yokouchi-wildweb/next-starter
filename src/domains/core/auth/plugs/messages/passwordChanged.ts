@@ -11,6 +11,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.passwordChanged",
   label: "パスワードの変更",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "パスワードを変えたとき",
   category: "passwordReset",
   required: true,
   record: "meta",

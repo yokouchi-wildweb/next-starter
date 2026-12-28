@@ -12,6 +12,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "auth.emailChanged",
   label: "メールアドレスの変更の知らせ",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "メールアドレスの変更が済んだとき(前のアドレスに届く)",
   category: "emailChange",
   required: true,
   record: "meta",

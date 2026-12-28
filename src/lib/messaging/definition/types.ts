@@ -87,6 +87,11 @@ export type MessageDefinition<
    */
   label: string;
   /**
+   * いつ送られるかの短い説明(任意、D247。例 パスワードの再設定を頼んだとき)。管理画面のシステム通知の一覧に出す。
+   * 利用者の操作・出来事の言葉で書き、内部の語(関数・鍵の名前)を使わない(D240)。表示だけなので上書きで変えられる
+   */
+  description?: string;
+  /**
    * カテゴリー = 点 messagingCategories の鍵(全部の連絡に必須、D81)。種別(kind)と送信チャンネル(channels)はカテゴリーから引く(D86)。
    * 受け口に無い鍵は検査で落ちる。override で付け替えられない(D74)
    */
@@ -155,6 +160,8 @@ export type MessageDefinitionAdminText = {
 export type MessageOverride = {
   /** 連絡の名前(管理画面の表示名) */
   label?: string;
+  /** いつ送られるかの短い説明(管理画面の表示だけ) */
+  description?: string;
   /** レイアウトの欄の中身を欄ごとに差し替える */
   values?: MessageLayoutValuesSource;
   extras?: Record<string, unknown>;

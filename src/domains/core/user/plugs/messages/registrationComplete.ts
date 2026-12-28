@@ -10,6 +10,8 @@ import { defineMessage } from "@/lib/messaging";
 export const message = defineMessage({
   key: "user.registrationComplete",
   label: "会員登録の完了",
+  // いつ送られるか(管理画面のシステム通知の一覧に出す、D247)
+  description: "会員登録が済んだとき",
   category: "registrationComplete",
   vars: z.object({
     /** 表示名(無ければ空) */

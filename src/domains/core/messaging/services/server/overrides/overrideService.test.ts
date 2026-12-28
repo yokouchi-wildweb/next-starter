@@ -51,6 +51,7 @@ const editable = resolveMessageDefinition(
   defineTestMessage({
     key: "shop.notice",
     label: "テストの連絡",
+    description: "注文が届いたとき",
     category: "shop",
     vars: z.object({ name: z.string(), token: secretVar(z.string()) }),
     varNames: { name: { alias: "お名前", description: "受け取る人の名前" }, token: { alias: "合言葉", description: "秘密の値" } },
@@ -103,6 +104,7 @@ function setup(
     roleCategoryOf: async () => options.role ?? "admin",
     messageKeys: () => Object.keys(definitions),
     categoryLabel: (category: string) => (category === "shopNews" ? "お店のお知らせ" : null),
+    userNames: async (ids) => new Map(ids.filter((id) => id === ADMIN).map((id) => [id, "管理者A"] as [string, string])),
     channelInfo: (channel) => ({ label: channel.toUpperCase() }),
     loadDefinition: async (key) =>
       definitions[key] ? { resolved: definitions[key], layout: LAYOUT, check: { variableKeys: ["displayName"] } } : null,
@@ -167,7 +169,7 @@ async function rejectsWith(run: Promise<unknown>, status: number) {
   });
 }
 
-test("一覧: 直せる欄のある連絡だけ、数(使えない行を含む)を返す", async () => {
+test("一覧: 直せる欄のある連絡だけ、数(使えない行を含む)・説明・最後に編集した日時と人(D247)を返す", async () => {
   const { service } = setup({
     rows: [row("subject", "{{nope}}", "{{name}} 様へ"), row("email.subject", "古い形", null, null)],
   });
@@ -175,6 +177,9 @@ test("一覧: 直せる欄のある連絡だけ、数(使えない行を含む)�
     {
       key: "shop.notice",
       label: "テストの連絡",
+      description: "注文が届いたとき",
+      lastEditedAt: "2026-11-11T00:00:00.000Z",
+      lastEditedBy: "管理者A",
       kind: "transactional",
       category: "shop",
       categoryLabel: null,

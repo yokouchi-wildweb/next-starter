@@ -163,3 +163,9 @@ test("見出し(D244): 3 本とも件名と同じ文字の見出しを持つ(空
     assert.equal(definition.values.heading, definition.values.subject, definition.key);
   }
 });
+
+test("説明(D247): どれもいつ送られるかの説明(description)を持つ(管理画面のシステム通知の一覧に出す)", () => {
+  for (const definition of [expiringNotice, expiredNotice, adjustmentNotice]) {
+    assert.ok(typeof definition.description === "string" && definition.description.trim() !== "", definition.key);
+  }
+});

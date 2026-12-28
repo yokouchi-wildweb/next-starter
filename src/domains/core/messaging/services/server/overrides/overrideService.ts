@@ -67,6 +67,8 @@ export type OverrideServiceDeps = AdminCheckDeps & {
   recordAudit: (input: AuditRecordInput) => Promise<unknown>;
   /** カテゴリーの表示名(受け口の label。無ければ null) */
   categoryLabel: (category: string) => string | null;
+  /** 利用者の表示名(最後に編集した人、D247。名前の無い・いない利用者は入れない。無ければ名前を出さない = テスト) */
+  userNames?: (userIds: readonly string[]) => Promise<Map<string, string>>;
   /** 送信チャンネルの受け口の項目の表示(無い送信チャンネルは null) */
   channelInfo: (channel: string) => { label: string } | null;
   /** 画像を行に結ぶ台帳(無ければ結ばない = テスト) */
@@ -266,6 +268,11 @@ export function createOverrideService(deps: OverrideServiceDeps) {
     async listMessages(): Promise<AdminOverrideMessageSummary[]> {
       await assertAdminActor(deps);
       const rows = await deps.store.listAll();
+      // 最後に編集した人の名前(D247): 連絡ごとの最新の行の updatedBy を 1 回で引く
+      const latestOf = (key: string) =>
+        rows.filter((row) => row.messageKey === key).reduce<(typeof rows)[number] | null>((latest, row) => (!latest || row.updatedAt > latest.updatedAt ? row : latest), null);
+      const editorIds = [...new Set(deps.messageKeys().flatMap((key) => latestOf(key)?.updatedBy ?? []))];
+      const names = deps.userNames && editorIds.length > 0 ? await deps.userNames(editorIds) : new Map<string, string>();
       const summaries: AdminOverrideMessageSummary[] = [];
       for (const key of deps.messageKeys()) {
         const loaded = await deps.loadDefinition(key);
@@ -273,9 +280,13 @@ export function createOverrideService(deps: OverrideServiceDeps) {
         const own = rows.filter((row) => row.messageKey === key);
         if (adminEditableFields(loaded.resolved, loaded.layout).length === 0 && own.length === 0) continue;
         const fields = buildFields(loaded, own);
+        const latest = latestOf(key);
         summaries.push({
           key,
           label: loaded.resolved.label,
+          description: loaded.resolved.description ?? null,
+          lastEditedAt: latest ? latest.updatedAt.toISOString() : null,
+          lastEditedBy: latest?.updatedBy ? (names.get(latest.updatedBy) ?? null) : null,
           kind: loaded.resolved.kind,
           category: loaded.resolved.category ?? null,
           categoryLabel: loaded.resolved.category ? deps.categoryLabel(loaded.resolved.category) : null,
