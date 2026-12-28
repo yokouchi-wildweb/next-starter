@@ -168,7 +168,7 @@ test("箱の表: 区分の順、rows one は使われている定義を 1 行に
   assert.match(grid[grid.length - 2], /│ ホスティング +│ Vercel +│ 全機能 +│ - +│ 未連携 +│/);
   assert.equal(new Set(grid.map(displayWidth)).size, 1);
   const text = lines.join("\n");
-  assert.match(text, /^秘密鍵の自動生成\(2 件\): JWT 署名鍵・定期処理キー/m);
+  assert.match(text, /^秘密鍵の自動生成\(2 件\): 定期処理キー・JWT 署名鍵\(/m);
   assert.match(text, /^未設定の内訳・注意:$/m);
   assert.match(text, /^- 秘密鍵 定期処理キー\(cron: cron のセットアップ定義\)/m);
   assert.match(renderStatus(statuses, CATEGORIES, linked, FILES)[0], /│ ホスティング +│ Vercel +│ 全機能 +│ - +│ 連携済み +│/);
