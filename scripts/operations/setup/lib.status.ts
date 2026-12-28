@@ -1,6 +1,6 @@
 // scripts/operations/setup/lib.status.ts
 //
-// pnpm ops setup status の部品(純関数): セットアップ定義ごと・env ファイルごとの 済 / 足りない / 使わない / 選択表に無い の判定(本番は Vercel にある名前も満たす)、after の順、
+// pnpm ops setup status の部品(純関数): セットアップ定義ごと・env ファイルごとの 済 / 足りない / 使わない / 選択表に無い の判定(本番は Vercel にある名前も満たし、手元にだけある名前を分ける)、after の順、
 // 区分ごとの箱の表(区分 / 採用サービス / 利用機能 / 開発環境 / 本番環境 + ホスティングの行)と未設定の内訳。
 // 値は受け取らない: env ファイルごとに「名前に値が入っているか」「手元の URL を指すか」の判定だけを渡す(値を出さないことを形で守る)。
 // 規則と使い方: scripts/operations/setup/README.md
@@ -57,9 +57,10 @@ export type ServiceState = "done" | "missing" | "unused" | "unselected";
 
 /**
  * missing = 足りない名前(手元の URL の名前も含む)、localUrl = そのうち手元の URL を指す名前、fallback = 無くてよい段で無かった名前の注意、
- * vercel = 手元に無い(か手元の URL を指す)が Vercel にあるので満たした名前
+ * vercel = 手元に無い(か手元の URL を指す)が Vercel にあるので満たした名前、
+ * localOnly = Vercel の名前を読めた段で、手元に値があり Vercel に無い名前(VERCEL_ で始まる名前は数えない。次の本番デプロイの揃えが Vercel に足す)
  */
-export type FileResult = { state: ServiceState; missing: string[]; localUrl?: string[]; fallback?: string[]; vercel?: string[] };
+export type FileResult = { state: ServiceState; missing: string[]; localUrl?: string[]; fallback?: string[]; vercel?: string[]; localOnly?: string[] };
 
 export type ServiceStatus = {
   name: string;
@@ -116,6 +117,7 @@ export function needOf(service: StatusService, facts: StatusFacts): NeedKind {
  * - 口が選択表に無い(unselected): 選択表に無い(選んでいないとは数えない。fill で埋めてから判定)
  * - 印 optionalIn の段: 値が無くても足りないとせず fallback の注意を持つ。印 publicUrlIn の段: 手元の URL を指す値は足りない(localUrl にも)
  * - remote(Vercel)にある名前: 手元に無くても、手元の URL を指していても満たす(vercel に記録。デプロイの揃えは Vercel にある名前を上書きしないので本番に効くのは Vercel の値)
+ * - remote を読めた段で手元に値があり Vercel に無い名前: 満たすが localOnly に記録(手元の URL で足りない名前・VERCEL_ で始まる名前は除く。デプロイの揃えが足さない名前)
  */
 export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresence): FileResult {
   if (need === "unmatched") return { state: "unused", missing: [] };
@@ -125,18 +127,21 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
   const localUrl: string[] = [];
   const fallback: string[] = [];
   const vercel: string[] = [];
+  const localOnly: string[] = [];
   let anySet = false;
   for (const name of service.env) {
     const mark = service.envMarks?.[name];
-    const localOnly = env.isSet(name) && mark?.publicUrlIn.includes(stage) === true && env.isLocalUrl?.(name) === true;
-    if ((!env.isSet(name) || localOnly) && env.remote?.(name) === true) {
+    const pointsLocal = env.isSet(name) && mark?.publicUrlIn.includes(stage) === true && env.isLocalUrl?.(name) === true;
+    if ((!env.isSet(name) || pointsLocal) && env.remote?.(name) === true) {
       anySet = true;
       vercel.push(name);
     } else if (env.isSet(name)) {
       anySet = true;
-      if (localOnly) {
+      if (pointsLocal) {
         missing.push(name);
         localUrl.push(name);
+      } else if (env.remote !== undefined && !env.remote(name) && !name.startsWith("VERCEL_")) {
+        localOnly.push(name);
       }
     } else if (mark?.optionalIn.includes(stage)) {
       fallback.push(mark.fallback === "" ? `${name} は無くてよい` : `${name}: ${mark.fallback}`);
@@ -145,7 +150,7 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
     }
   }
   if (need === "optional" && !anySet) return { state: "unused", missing: [] };
-  const extra = { ...(localUrl.length > 0 ? { localUrl } : {}), ...(fallback.length > 0 ? { fallback } : {}), ...(vercel.length > 0 ? { vercel } : {}) };
+  const extra = { ...(localUrl.length > 0 ? { localUrl } : {}), ...(fallback.length > 0 ? { fallback } : {}), ...(vercel.length > 0 ? { vercel } : {}), ...(localOnly.length > 0 ? { localOnly } : {}) };
   return { state: missing.length === 0 ? "done" : "missing", missing, ...extra };
 }
 
@@ -198,7 +203,7 @@ export type TableRow = { category: string; categoryLabel: string; service: strin
 export type HostingStatus = { service: string; linked: boolean; vercel?: "read" | "offline" | "unread"; why?: string };
 
 /** 表の状態の言葉 */
-export const CELL_WORD = { done: "設定済み", vercel: "設定済み（Vercel）", missing: "未設定", outside: "対象外" } as const;
+export const CELL_WORD = { done: "設定済み", vercel: "設定済み（Vercel）", localOnly: "手元のみ（デプロイ時に反映）", missing: "未設定", outside: "対象外" } as const;
 /** env ファイルの段 → 表の列の見出し(無い段はファイル名) */
 const STAGE_COLUMN: Record<string, string> = { development: "開発環境", production: "本番環境" };
 /** 利用機能の列の言葉 */
@@ -224,19 +229,20 @@ export function featuresOf(service: StatusService, facts: StatusFacts): string {
   return service.need.backend.length === 0 && connection.length === 0 ? FEATURE_WORD.optional : FEATURE_WORD.none;
 }
 
-/** 1 つのファイルでの定義の状態 → 表の言葉(選択表に無い口の定義は未設定に数える。済で Vercel で満たした名前がある = 設定済み（Vercel）) */
+/** 1 つのファイルでの定義の状態 → 表の言葉(選択表に無い口の定義は未設定に数える。済で手元にだけある名前がある = 手元のみ（デプロイ時に反映）、でなく Vercel で満たした名前がある = 設定済み（Vercel）) */
 const cellOf = (r: FileResult | undefined): string => {
   if (r === undefined || r.state === "unused") return CELL_WORD.outside;
   if (r.state !== "done") return CELL_WORD.missing;
+  if ((r.localOnly ?? []).length > 0) return CELL_WORD.localOnly;
   return (r.vercel ?? []).length > 0 ? CELL_WORD.vercel : CELL_WORD.done;
 };
 
 /** 定義が今のリポで使われているか(出る / 口が選択表に無い / 任意で値が 1 つでもある) */
 const inUse = (s: ServiceStatus): boolean => s.need === "always" || s.need === "matched" || s.need === "unselected" || Object.values(s.files).some((r) => r.state !== "unused");
 
-/** 複数の定義の 1 つのファイルの言葉: どれかが未設定 = 未設定、でなくどれかが設定済み（Vercel）= 設定済み（Vercel）、どれかが設定済み = 設定済み、ほか = 対象外 */
+/** 複数の定義の 1 つのファイルの言葉: 未設定 > 手元のみ（デプロイ時に反映）> 設定済み（Vercel）> 設定済み の最初にあるもの、どれも無い = 対象外 */
 function mergeCell(words: string[]): string {
-  for (const word of [CELL_WORD.missing, CELL_WORD.vercel, CELL_WORD.done]) if (words.includes(word)) return word;
+  for (const word of [CELL_WORD.missing, CELL_WORD.localOnly, CELL_WORD.vercel, CELL_WORD.done]) if (words.includes(word)) return word;
   return CELL_WORD.outside;
 }
 
@@ -291,7 +297,7 @@ export function renderTable(rows: readonly TableRow[], hosting: HostingStatus, f
   return renderGrid(header, [...body, hostingRow(hosting, files)]);
 }
 
-/** 表の下の行: 自動生成の中身(summary generated の区分)と、未設定の内訳(足りない名前・手順のページ・注意)。値は持っていないので出ようがない */
+/** 表の下の行: 自動生成の中身(summary generated の区分)と、未設定の内訳(足りない名前・手順のページ・注意・手元にだけある名前)。値は持っていないので出ようがない */
 export function detailLines(statuses: readonly ServiceStatus[], categories: readonly StatusCategory[]): string[] {
   const lines: string[] = [];
   const labelOf = (id: string) => categories.find((c) => c.id === id)?.label ?? id;
@@ -299,7 +305,7 @@ export function detailLines(statuses: readonly ServiceStatus[], categories: read
     const used = statuses.filter((s) => s.category === category.id && inUse(s));
     if (used.length > 0) lines.push(`${category.label}の自動生成(${used.length} 件): ${used.map((s) => s.label).join(ITEM_JOIN)}(pnpm ops setup env が作る)`);
   }
-  const short = statuses.filter((s) => Object.values(s.files).some((r) => r.state === "missing" || r.state === "unselected" || (r.fallback ?? []).length > 0));
+  const short = statuses.filter((s) => Object.values(s.files).some((r) => r.state === "missing" || r.state === "unselected" || (r.fallback ?? []).length > 0 || (r.localOnly ?? []).length > 0));
   if (short.length === 0) return lines;
   if (lines.length > 0) lines.push("");
   lines.push("未設定の内訳・注意:");
@@ -311,6 +317,7 @@ export function detailLines(statuses: readonly ServiceStatus[], categories: read
       if (r.state === "missing") lines.push(`  ${file}: 未設定 ${names.join(", ")}`);
       else if (r.state === "unselected") lines.push(`  ${file}: 未設定(選択表に口が無い)`);
       for (const note of r.fallback ?? []) lines.push(`  ${file}: 注意: ${note}`);
+      if ((r.localOnly ?? []).length > 0) lines.push(`  ${file}: 手元のみ ${(r.localOnly ?? []).join(", ")}(次の本番デプロイ pnpm live で Vercel に足される)`);
     }
   }
   return lines;

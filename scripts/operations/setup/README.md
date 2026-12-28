@@ -11,7 +11,7 @@
 
 ```bash
 pnpm ops setup env [ファイル名] [--offline]     # 引数なし = .env.development と .env.production。在れば上書きせず、足りない秘密の鍵だけ足す(本番は Vercel にある名前を作らない)
-pnpm ops setup status [--json] [--offline]      # 区分ごとの箱の表(設定済み / 設定済み（Vercel）/ 未設定 / 対象外)+ ホスティングの行、表の下に未設定の内訳
+pnpm ops setup status [--json] [--offline]      # 区分ごとの箱の表(設定済み / 設定済み（Vercel）/ 手元のみ（デプロイ時に反映）/ 未設定 / 対象外)+ ホスティングの行、表の下に未設定の内訳
 pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.production に書く。値は標準入力か --value-file(名前 2 つ以上は NAME=値 の行。引数に書かない)
 ```
 
@@ -49,16 +49,17 @@ pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.producti
   - env の項目の印(lib setup の `SetupEnvEntry`): `optionalIn` の段のファイルでは無くても足りないとせず、`fallback` の注意を 1 行出す / `publicUrlIn` の段のファイルで手元の URL(localhost・127.0.0.1・0.0.0.0・[::1]・*.localhost)を指す値は足りない(`(手元の URL)`)
   - 段 = ファイル名の `.env.` の後(`.env.development` = development、`.env.production` = production)
   - Vercel の本番の名前(本番の段だけ、読めた時だけ): 手元に無い名前・手元の URL を指す名前でも Vercel にあれば満たす(`vercel` に記録)。デプロイの揃えは Vercel にある名前を上書きしないので、本番に効くのは Vercel の値
+  - 名前を読めた本番の段で手元に値があり Vercel に無い名前: 満たすが `localOnly` に記録(手元の URL で足りない名前・`VERCEL_` で始まる名前は除く)。次の本番デプロイ(`pnpm live`)の揃えが Vercel に足す
 - Vercel の名前を読めない時(CLI なし・未ログイン・ネット無し、時間切れ 30 秒): 表の前に `Vercel の本番の名前を読めない(<理由>)。手元の .env.production だけで判定` の 1 行
 - Vercel の名前を読んでいない時(リンクなし・`--offline`・読めない)に本番のファイルに足りない物が 1 つでもあれば末尾に 1 行: 本番の値を Vercel にだけ置くなら `pnpm ops vercel env-ls production` で確かめる
 - 出力 1 = 箱の表(列: 区分 / 採用サービス / 利用機能 / 開発環境(`.env.development`)/ 本番環境(`.env.production`))
   - 行 = 区分の語彙の順。`rows: "one"` = 区分で 1 行(採用サービス = 使われている定義の `label` を「・」で。`summary: "generated"` の区分は「自動生成(N 件)」、使われている定義が無ければ `-`)、`rows: "each"` = 定義ごとに 1 行
   - 使われている = 出る(always / 選んだ実装 / 開いた機能 / 開いた用途)・口が選択表に無い・任意で値が 1 つでもある
-  - 状態の言葉: 設定済み(定義が全部 済)/ 設定済み（Vercel）(済で、Vercel で満たした名前がある)/ 未設定(どれかが足りない、か口が選択表に無い)/ 対象外(使わない・任意で値が無い)
-  - 利用機能: always か選んだ実装で出る = 全機能、`need.feature` = 規則の `label`(閉じた機能は「(無効)」)と `need.connection` の開いた用途の `label`(例 ログイン・通知)、need が空 = 任意、ほか = `-`。1 行に複数の定義なら全機能が勝ち、機能の名前は重ねない。状態は 未設定 > 設定済み（Vercel）> 設定済み > 対象外
+  - 状態の言葉: 設定済み(定義が全部 済)/ 手元のみ（デプロイ時に反映）(済で、手元にだけあり Vercel に無い名前がある)/ 設定済み（Vercel）(済で、Vercel で満たした名前がある)/ 未設定(どれかが足りない、か口が選択表に無い)/ 対象外(使わない・任意で値が無い)
+  - 利用機能: always か選んだ実装で出る = 全機能、`need.feature` = 規則の `label`(閉じた機能は「(無効)」)と `need.connection` の開いた用途の `label`(例 ログイン・通知)、need が空 = 任意、ほか = `-`。1 行に複数の定義なら全機能が勝ち、機能の名前は重ねない。状態は 未設定 > 手元のみ（デプロイ時に反映）> 設定済み（Vercel）> 設定済み > 対象外
   - 最後の行 = ホスティング: Vercel・全機能・開発環境 `-`・本番環境 連携済み(リンクのファイルがある)/ 未連携(ネットは読まない)
-- 出力 2 = 表の下: 自動生成の区分の中身(`<区分>の自動生成(N 件): <label>・…`)と「未設定の内訳・注意」(未設定か注意のある定義ごとに `- <区分> <label>(<名前>: <題>)  (after: … / 人: …)  <手順のページ>`、その下にファイルごとの `未設定 <名前>`・`未設定(選択表に口が無い)`・`注意: <fallback>`)
-- `--json`: `{ missingPorts: [口], services: [{ name, title, label, category, features, guide, after, humanOnly, need: "always" | "matched" | "unmatched" | "unselected" | "optional", files: { "<ファイル>": { state: "done" | "missing" | "unused" | "unselected", missing: [名前], localUrl?: [名前], fallback?: [注意], vercel?: [Vercel で満たした名前] } } }], table: [{ category, categoryLabel, service, services: [名前], features, cells: { "<ファイル>": 状態の言葉 } }], hosting: { service, linked, vercel?: "read" | "offline" | "unread", why?: 理由 } }`(`hosting.vercel` はリンクがある時だけ)
+- 出力 2 = 表の下: 自動生成の区分の中身(`<区分>の自動生成(N 件): <label>・…`)と「未設定の内訳・注意」(未設定・注意・手元にだけある名前のある定義ごとに `- <区分> <label>(<名前>: <題>)  (after: … / 人: …)  <手順のページ>`、その下にファイルごとの `未設定 <名前>`・`未設定(選択表に口が無い)`・`注意: <fallback>`・`手元のみ <名前, …>(次の本番デプロイ pnpm live で Vercel に足される)`)
+- `--json`: `{ missingPorts: [口], services: [{ name, title, label, category, features, guide, after, humanOnly, need: "always" | "matched" | "unmatched" | "unselected" | "optional", files: { "<ファイル>": { state: "done" | "missing" | "unused" | "unselected", missing: [名前], localUrl?: [名前], fallback?: [注意], vercel?: [Vercel で満たした名前], localOnly?: [手元にだけあり Vercel に無い名前] } } }], table: [{ category, categoryLabel, service, services: [名前], features, cells: { "<ファイル>": 状態の言葉 } }], hosting: { service, linked, vercel?: "read" | "offline" | "unread", why?: 理由 } }`(`hosting.vercel` はリンクがある時だけ)
 - 終了コード: いつも 0(読むだけ。Vercel を読めなくても 0)。読めないセットアップ定義は標準エラーに警告を出して飛ばす(`pnpm check extensions` が同じ物を止める)
 
 ### env-production
@@ -82,7 +83,7 @@ pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.producti
 
 ## Verification
 
-- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値・skip の鍵(Vercel にある名前)は作らない、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・need.connection(開いた用途で出る・利用機能は用途の名前・どれも閉なら対象外)・Vercel の本番の名前(手元に無い・手元の URL を満たして 設定済み（Vercel）・読めない時の 1 行・読んだ時は確かめ方の行なし)・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・名前 2 つ以上の受け取り・断る形で何も書かない・値を出さない・守りは前半の後で書く前)
+- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値・skip の鍵(Vercel にある名前)は作らない、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・need.connection(開いた用途で出る・利用機能は用途の名前・どれも閉なら対象外)・Vercel の本番の名前(手元に無い・手元の URL を満たして 設定済み（Vercel）・手元にだけある名前は 手元のみ（デプロイ時に反映）で VERCEL_ は数えず読んでいない時は分けない・読めない時の 1 行・読んだ時は確かめ方の行なし)・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・名前 2 つ以上の受け取り・断る形で何も書かない・値を出さない・守りは前半の後で書く前)
 
 ## Related
 
