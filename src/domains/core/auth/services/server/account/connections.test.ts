@@ -1,18 +1,30 @@
 // src/domains/core/auth/services/server/account/connections.test.ts
-// 連携サービス(偽物の依存、DB 不要): 提供元の項目に当たる身元だけ・用途と結んだ時刻・表示名(showNames)・最後のログインは removable false・外すのは本人の身元だけ
+// 連携サービス(偽物の依存、DB 不要。つながりは提供元ごとに 1 つ D146): 開いた提供元を 1 行ずつ(閉じた提供元の身元は出さない D150)・
+// 連携中 = 開いた用途が全部付いている・足りない用途・解除で止まる物(付いている用途の label)・表示名(showNames)・最後のログインは soleLogin・
+// 解くのは本人のその提供元の身元だけ
 // 実行: pnpm test src/domains/core/auth/services/server/account/connections.test.ts
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { DomainError } from "@/lib/errors";
 
-import { createAccountConnections } from "./connections";
+import { createAccountConnections, type OpenConnectionProvider } from "./connections";
 
 const T1 = new Date("2026-12-01T00:00:00Z");
 const T2 = new Date("2026-12-02T00:00:00Z");
-const providers = [
-  { name: "line", label: "LINE", issuer: "https://access.line.me" },
-  { name: "x", label: "X", issuer: "https://x.com" },
+const open: OpenConnectionProvider[] = [
+  {
+    name: "line",
+    label: "LINE",
+    issuer: "https://access.line.me",
+    inAppBrowserUsable: true,
+    uses: [
+      { use: "login", label: "ログイン" },
+      { use: "notify", label: "通知" },
+    ],
+  },
+  { name: "x", label: "X", issuer: "https://x.com", inAppBrowserUsable: true, uses: [{ use: "login", label: "ログイン" }, { use: "api", label: "連携" }] },
+  { name: "google", label: "Google", issuer: "https://accounts.google.com", inAppBrowserUsable: false, uses: [{ use: "login", label: "ログイン" }] },
 ];
 const state = {
   showNames: true,
@@ -26,54 +38,60 @@ beforeEach(() => {
 });
 
 const service = createAccountConnections({
+  openProviders: () => open,
   listIdentities: async () => [
     { id: "idn-local", issuer: "local", created_at: T1 },
     { id: "idn-line", issuer: "https://access.line.me", created_at: T1 },
     { id: "idn-x", issuer: "https://x.com", created_at: T2 },
+    // 閉じた提供元(設定で閉・鍵が無い)の身元は行にしない
+    { id: "idn-old", issuer: "https://closed.example", created_at: T2 },
   ],
   listGrants: async () => [
     { identity_id: "idn-local", use: "login", granted_at: T1 },
     { identity_id: "idn-line", use: "login", granted_at: T1 },
     { identity_id: "idn-line", use: "notify", granted_at: T2 },
     { identity_id: "idn-x", use: "api", granted_at: T2 },
+    { identity_id: "idn-old", use: "login", granted_at: T2 },
   ],
   listNames: async () => [{ identity_id: "idn-line", value: "たろう", copied_at: T2 }],
   loginIdentityIds: async () => state.logins,
   showNames: () => state.showNames,
-  findProviderByIssuer: (issuer) => providers.find((p) => p.issuer === issuer) ?? null,
-  findProvider: (name) => providers.find((p) => p.name === name) ?? null,
+  findProvider: (name) => open.find((p) => p.name === name) ?? null,
   findIdentityOfUser: async (_userId, issuer) => (issuer === "https://x.com" ? { id: "idn-x" } : null),
-  removeUse: async (input) => void state.removed.push(input),
+  removeConnection: async (input) => void state.removed.push(input),
 });
 
-test("一覧: 提供元の項目の身元だけ、用途・表示名・外せるか", async () => {
+test("一覧: 開いた提供元ごとに 1 行(設定の順)。連携中・足りない用途・止まる物・表示名", async () => {
   assert.deepEqual(await service.listConnections("u1"), [
     {
       provider: "line",
       label: "LINE",
-      uses: [
-        { name: "login", grantedAt: T1.toISOString() },
-        { name: "notify", grantedAt: T2.toISOString() },
+      connected: true,
+      soleLogin: false,
+      stops: [
+        { use: "login", label: "ログイン" },
+        { use: "notify", label: "通知" },
       ],
-      removable: true,
+      missing: [],
+      inAppBrowserUsable: true,
       displayName: "たろう",
-      copiedAt: T2.toISOString(),
     },
-    { provider: "x", label: "X", uses: [{ name: "api", grantedAt: T2.toISOString() }], removable: true },
+    { provider: "x", label: "X", connected: false, soleLogin: false, stops: [{ use: "api", label: "連携" }], missing: ["login"], inAppBrowserUsable: true },
+    { provider: "google", label: "Google", connected: false, soleLogin: false, stops: [], missing: ["login"], inAppBrowserUsable: false },
   ]);
 });
 
-test("一覧: showNames false は表示名を出さない・最後のログインの身元は removable false", async () => {
+test("一覧: showNames false は表示名を出さない・最後のログインの身元は soleLogin", async () => {
   state.showNames = false;
   state.logins = ["idn-line"];
   const [line] = await service.listConnections("u1");
   assert.equal(line.displayName, undefined);
-  assert.equal(line.removable, false);
+  assert.equal(line.soleLogin, true);
 });
 
-test("外す: 本人のその提供元の身元へ、無ければ 404", async () => {
-  await service.removeMyConnectionUse({ userId: "u1", provider: "x", use: "api" });
-  assert.deepEqual(state.removed, [{ userId: "u1", identityId: "idn-x", use: "api" }]);
-  await assert.rejects(service.removeMyConnectionUse({ userId: "u1", provider: "line", use: "login" }), (e: unknown) => e instanceof DomainError && e.status === 404);
-  await assert.rejects(service.removeMyConnectionUse({ userId: "u1", provider: "nope", use: "login" }), (e: unknown) => e instanceof DomainError && e.status === 404);
+test("解く: 本人のその提供元の身元へ、無ければ 404", async () => {
+  await service.removeMyConnection({ userId: "u1", provider: "x" });
+  assert.deepEqual(state.removed, [{ userId: "u1", identityId: "idn-x" }]);
+  await assert.rejects(service.removeMyConnection({ userId: "u1", provider: "line" }), (e: unknown) => e instanceof DomainError && e.status === 404);
+  await assert.rejects(service.removeMyConnection({ userId: "u1", provider: "nope" }), (e: unknown) => e instanceof DomainError && e.status === 404);
 });

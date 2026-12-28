@@ -80,30 +80,33 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 
 ### 外部の提供元のつながり(lib authBackend の増設点 connectionProviders の項目 × 用途、auth.connectionFlows)
 
-提供元(LINE・X・Google …)でのログインと、ログイン中の利用者に用途(login・notify・api …)を足すのは同じ流れ。項目は提供元と話して身元を返すだけで、身元・許可・鍵・情報・セッションは auth が持つ(項目の作り方は `src/lib/authBackend/README.md` Extension、用途は Extension「用途」)。
+つながりは提供元ごとに 1 つ(D146): 利用者が選ぶのは『連携する / 解除』だけ。連携するとその提供元でプロジェクトが開いている用途(組の一覧 `connectionCatalogOf`: 設定 `connections` で enabled・用途の項目が開・提供元の鍵が揃う)が全部付き、解除で全部外れる。ログインも同じ流れ。許可は用途ごとのまま(`auth_use_grants`、用途の項目の `granted` / `removed`)で、付け外しを提供元の単位にまとめる。項目は提供元と話して身元を返すだけで、身元・許可・鍵・情報・セッションは auth が持つ(項目の作り方は `src/lib/authBackend/README.md` Extension、用途は Extension「用途」)。
 
-- ルート: `GET /api/auth/connections/[provider]/start?use=<用途、省略 login>&redirect_after=<サイト内のパス>` → 提供元の認可の画面 → `GET /api/auth/connections/[provider]/callback`(`[provider]` = 項目のファイル名、知らない提供元・使えない組は 404)。送り出すだけ(小窓は使わない)。どちらもメンテナンス中も通す
+- ルート: `GET /api/auth/connections/[provider]/start?intent=<login | signup>&redirect_after=<サイト内のパス>` → 提供元の認可の画面 → `GET /api/auth/connections/[provider]/callback`(`[provider]` = 項目のファイル名、知らない提供元・開いた用途の無い提供元は 404)。URL は `connectionStartUrl(provider, { redirectAfter?, intent? })`(`services/client/connectionStartUrl.ts`、純関数: 画面・loader・ほかのドメインの値が読む)。送り出すだけ(小窓は使わない)。どちらもメンテナンス中も通す。用途はクエリに無い(古い `use=` は読まない)
 - 提供元の読み手はルートが `@/wiring/authBackend` の `connectionProviderRegistry` を読み、サービス(`services/server/connections`: `startConnection`・`completeConnection`)へ渡す(ドメインは wiring を読まない、D16)
-- 流れの種類: セッションが無い = ログイン(用途は login だけ、ほかは 401)/ ログイン中 = その利用者に用途を足す(login も足せる)。組は設定 `connections` で出していて、提供元・用途の項目が在る物だけ(`connectionCatalogOf`)
-- 開始と戻りをつなぐ cookie(`connections/flow/flowState.ts`): 提供元ごとに 1 つ(`auth_connection_<名前>`、path は `/api/auth/connections/<名前>`、httpOnly・lax・600 秒)。中身は乱数の state・nonce・PKCE の code_verifier と、用途・種類・足す時に始めた利用者・戻り先。戻りで照らし、成功・失敗とも消す
+- 頼む用途: セッションが無い = ログイン(開いた用途の全部。用途 login が閉なら 404)/ ログイン中 = 本人のその提供元の身元にまだ無い開いた用途だけ(身元が無ければ全部)。足りない物が無ければ提供元へ行かず `redirect_after` へ
+- 1 回の許可の要求(`catalog.ts` の `requestOf`、D146 の委ねられた決め): 範囲 = 用途ごとの範囲の和(先に出た順)、提供元の値(LINE の `bot_prompt` など)= 鍵ごとに合わせる。同じ鍵に違う値を出す用途の組は、組の一覧を作る時に `ConnectionCatalogError` で止まる(プログラムか設定の誤り)。項目の `start.authorizationUrl` は合わせた要求をそのまま URL に載せ、`verify` は頼んだ用途の並び(`uses`)で読む物を決める(LINE は notify を頼めば友だちの状態、X は login でメール・api で鍵)
+- 開始と戻りをつなぐ cookie(`connections/flow/flowState.ts`): 提供元ごとに 1 つ(`auth_connection_<名前>`、path は `/api/auth/connections/<名前>`、httpOnly・lax・600 秒)。中身は乱数の state・nonce・PKCE の code_verifier と、頼む用途の並び・種類・足す時に始めた利用者・戻り先。戻りで照らし、成功・失敗とも消す
 - 提供元に渡す戻り先は `getAppBaseUrl()` + `/api/auth/connections/<名前>/callback`(Host ヘッダからは作らない)
-- 戻りの順: state の照合 → 提供元の誤り・コード無し → 組が今も使えるか → 足す時は今のセッションが始めた利用者のままか → 項目の `verify`(用途つき)→ 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)
+- 戻りの順: state の照合 → 提供元の誤り・コード無し → 頼んだ用途の組が今も使えるか(閉じた用途は落とし、全部無ければ `not_available`)→ 足す時は今のセッションが始めた利用者のままか → 項目の `verify`(頼んだ用途つき)→ 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)
 - ログイン(`connections/login.ts`): 身元の表 `auth_identities` で (issuer, subject) を引く(Internals「身元と用途の表」)
   - 開始のクエリ `intent`(`login` 既定 | `signup` = 登録の画面の入口、流れの cookie が運ぶ): 退会者の身元に戻った時だけ分かれる。`login` = `account_unavailable`、`signup` = 登録の道。管理者が削除した利用者の身元・メール = `email_unavailable`
-  - 居ない・古い仮の行・入口 signup の退会者: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`。身元は入口 login の券に残し、ログインの後に `POST /api/me/connections/claim-ticket` が結ぶ)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・行き先 = 開始の `redirect_after`
+  - 居ない・古い仮の行・入口 signup の退会者: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`。身元は入口 login の券に残し、ログインの後に `POST /api/me/connections/claim-ticket` が結ぶ: 券の頼んだ用途を全部付ける)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・頼んだ用途・許した範囲・鍵(`@/lib/crypto` で暗号にしたまま、券の寿命の間だけ)・行き先 = 開始の `redirect_after`
+  - 本登録の送信(`signup/externalGrants.ts`、D149): 券の頼んだ用途のうち今も開いた物を全部付ける(許可・鍵・情報の入れ物・新しい許可の `granted`。1 人の上限に達した用途は付けずに記録)
   - `bindVerifiedIdentity`(手段 `oauth`): 身元に用途 login の許可が無ければセッションを出さず `no_login_grant`(D54 (5) D100)
-  - 同じ取引で身元の最終使用・許可の最後の認証の時刻・情報の入れ物(届いた項目だけ)→ `establishSession`(新しい身元の用途 login の `granted` は本登録の送信の取引)
+  - 居る利用者: 頼んだ用途の足りない分を足す(下の「つなぐ」と同じ 1 つの取引。1 人の上限などで足せなければ記録してログインは進める)→ `establishSession`
   - 認証時刻: 項目が返さなければコードを交換した時刻(提供元が今このブラウザにコードを出した = 利用者が今提供元を通った)
-- 用途を足す(`connections/addUse.ts`、D49 D112): 足す用途ごとに提供元の認証を 1 回通る(それがつなぐ操作そのもの。本人確認のやり直しの仕組みは無い)。1 つの取引で
+- つなぐ(`connections/addUse.ts` の `addConnectionUses`、D146 D112): 1 回の提供元の認証で頼んだ用途を全部足す(それがつなぐ操作そのもの。本人確認のやり直しの仕組みは無い)。1 つの取引で
   - 戻った身元は始めた利用者の物か、まだ誰の物でもない物だけ(別の利用者の物 = `held_by_other`)
-  - 用途の `perPersonLimit`: その身元がまだ用途を持たず、利用者が上限まで持っていれば `limit_reached`
-  - 身元の行・許可(提供元が許した範囲・最後の認証の時刻)・鍵(用途の `keyStorage` の枠だけ、暗号にして)・情報の入れ物。新しい許可なら用途の項目の `granted` と監査 `auth.connection.granted`
+  - 用途の `perPersonLimit`: その身元がまだ用途を持たず、利用者が上限まで持っていれば `limit_reached`(1 つでも断れば何も書かない)
+  - 身元の行・用途ごとの許可(提供元が許した範囲・最後の認証の時刻)・鍵(用途の `keyStorage` の枠だけ、暗号にして)・情報の入れ物(用途の頼む項目の和)。新しい許可ごとに用途の項目の `granted` と監査 `auth.connection.granted`
   - 用途 login を新しく足したら、取引の後に知らせ `auth.loginAdded`(メールのある利用者だけ)
-- 用途を外す(`connections/removeUse.ts` の `removeConnectionUse`、ルートは 02-7 の連携サービスの画面と一緒に): ログイン中のセッションだけで足りる。1 つの取引で
-  - 最後のログインの方法(login の許可を持つ身元。自前のパスワードの身元も持つ)は外させない(409)
-  - 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
+- 解除(`connections/removeUse.ts` の `removeConnection`、ルート `DELETE /api/me/connections/[provider]`): ログイン中のセッションだけで足りる。1 つの取引で、その提供元の身元の許可を全部外す
+  - その身元が最後のログインの方法(login の許可を持つほかの身元が無い。自前のパスワードの身元も持つ)なら外させない(409)
+  - 許可ごとに: 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
   - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
-  - 許可も鍵も残らない身元の行を消す
+  - 許可も鍵も残らない身元の行を消す(本体 `removeGrantInTx` は退会の節目と共有)
+- 閉じた提供元(設定で閉・鍵が無い)は一覧に行を出さない。前に付いた許可を消す仕組みも作らない(D150)
 - 戻り先: 成功 = 開始の `redirect_after`(既定 `/`、休会中のログインは `/reactivate`)。失敗はログイン = `/login?login_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`withdrawn`・`account_unavailable`・`email_unavailable`・`no_login_grant`・`email_required`・`already_registered`・`auth_switch_pending`・`failed`、始めた画面の行き先は `returnTo`)、足す = 戻り先に `?connection_error=<code>`(`invalid_state`・`provider_error`・`rejected`・`forbidden`・`held_by_other`・`limit_reached`・`not_available`・`auth_switch_pending`・`failed`)。中身はサーバーの記録だけ
 
 ### 提供元の出来事(webhook、auth.connectionEvents、D54 (6) D61 (4))
@@ -119,7 +122,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 ログイン・サインアップの画面に出す外部ログインの入口は、今使えるログインの組(提供元 × 用途 login: 提供元の鍵が揃い、設定 `connections.<提供元>.login` が enabled で、用途 login の項目が開いている)から作る。
 
 - 並び `authConfig.loginEntries`: `[]`(既定)= 使える組の全部を設定 `connections` の順に / 提供元の項目の名前(項目のファイル名、例 `line`)を並べたら、その名前だけをその順に
-- 読み手 `listLoginEntries(registry, { redirectTo? })`(`services/server/loginEntries.ts`、loader が `@/wiring/authBackend` の `connectionProviderRegistry` を渡す)→ `LoginEntry[]` = `{ name, label(項目の label), href: /api/auth/connections/<名前>/start?use=login&redirect_after=…, inAppBrowserUsable }`
+- 読み手 `listLoginEntries(registry, { redirectTo? })`(`services/server/loginEntries.ts`、loader が `@/wiring/authBackend` の `connectionProviderRegistry` を渡す)→ `LoginEntry[]` = `{ name, label(項目の label), href: connectionStartUrl(名前, { redirectAfter }) = /api/auth/connections/<名前>/start?redirect_after=…, inAppBrowserUsable }`
   - 使える組でない名前(鍵が無い・設定で閉じた)は黙って出さない。項目でない名前は出さず、プロセスで 1 度だけ `console.warn`(打ち間違い)
   - 「〜でログインする」の文は画面が組み立てる(label はブランド名だけ)
 - 入り方は画面を移す方式だけ(開始の route → 提供元 → callback、D64 (1))
@@ -196,7 +199,7 @@ return response;
 | `auth.emailChange` | `issueLink`(kind email_change、`requestEmailChange`・`POST /api/me/email/change`。メールの登録も同じ) | 新しいアドレス | required・リンクは `secretVar` |
 | `auth.emailChanged` | `confirmEmailChange`(変更を使い切った後。前のアドレスがある時だけ。送りっぱなし、失敗は warn だけ) | 古いアドレス | required・セキュリティの知らせ・`record: "meta"`(新しいアドレスは出さない) |
 | `auth.accountLocked` | `localLogin`（永続ロックの時。送りっぱなし、失敗は warn だけ） | 利用者（`users.email`） | 取引の連絡・`record: "meta"` |
-| `auth.loginAdded` | `addConnectionUse`（用途 login を新しく足した時。送りっぱなし、失敗は warn だけ） | 利用者（メールのある人だけ） | セキュリティの知らせ・`record: "meta"` |
+| `auth.loginAdded` | `addConnectionUses`（用途 login を新しく足した時。送りっぱなし、失敗は warn だけ） | 利用者（メールのある人だけ） | セキュリティの知らせ・`record: "meta"` |
 
 - required の 4 本は要求の中で短く送り直し、メールの配達が `sent` でなければ(失敗・不明・宛先の停止)DomainError(500)「…の送信に失敗しました: <理由>」(`sendMailMessage.ts`)
 - 見た目はレイアウト(`src/domains/core/messaging/plugs/messagingLayouts/`、欄は意味で名づけ)
@@ -216,7 +219,7 @@ return response;
 - 用途(受け口 `connectionUses`、0 個以上、`<ドメイン>/plugs/connectionUses/<名前>.ts` の `export const use: ConnectionUseItem`、型は `@/domains/core/auth/types`、名前 = ファイル名、置いたら `pnpm generate extensions`)
   - 項目 = `{ name, label?(画面の用途の名前、省略 = name), infoAsked, keyStorage(鍵の枠の名前の並び | "none"), perPersonLimit?, requests?, granted(ctx, tx), removed(ctx, reason, tx) }`。用途の概念を持つドメインに置く。上流: `login`(auth)・`notify`(messaging、1 人 1 つ)・`api`(userXProfile、鍵の枠 `oauth2`、1 人 1 つ)
   - 提供元 × 用途の要求(範囲・提供元の値)を作るのは片方だけ: 提供元の項目の `uses` に並ぶ組は提供元の `buildRequest`、並ばない提供元との組は用途の `requests[提供元]`。両方・どちらも無い enabled の組は読み手が投げる
-  - `granted` / `removed` はつなぐ道(`addConnectionUse`・本登録の送信で新しく結んだ外部の身元)・外す道(`removeConnectionUse`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。`granted` の文脈は `received`(届いた情報)と `setProviderState(state)`(その許可の状態を書く)を持つ。上流: `notify` は `line:friend` を友だちの状態の種に、`login`・`api` は何もしない
+  - `granted` / `removed` はつなぐ道(`addConnectionUses`・本登録の送信で付けた用途)・解除の道(`removeConnection`)の本体の取引の中で走る(外への副作用は `enqueueOutbox(tx, …)` だけ)。`granted` の文脈は `received`(届いた情報)と `setProviderState(state)`(その許可の状態を書く)を持つ。上流: `notify` は `line:friend` を友だちの状態の種に、`login`・`api` は何もしない
   - `keyStorage` と `perPersonLimit` は足す道が守る(Usage「外部の提供元のつながり」)
   - 身元を結んだ・外した時の業務の処理はここ(`granted` / `removed`)、提供元の側の出来事は受け口 `connectionEvents`。身元の節目の点は持たない
   - 読み手: `connectionCatalogOf(providers)`(`services/server/connections`、提供元は呼び手が `connectionProviderRegistry.list()` を渡す)→ 使える組(提供元が出せる・設定が enabled・用途のドメインが開いている)と要求・求める情報。再認証の欄は持たない

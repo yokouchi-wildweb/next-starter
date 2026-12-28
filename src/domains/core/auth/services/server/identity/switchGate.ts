@@ -5,7 +5,7 @@
 // 確認の missingIdentity と同じ決まり)が在る間は 503(code auth_switch_pending、メンテと同じ形)。新しいプロジェクト(古い行なし)は待たない。
 // - 済んだと分かったら process の間は二度と読まない。待ちの間は呼ばれるたびに読み直す(命令の後、配備し直さずに通る)
 // - DB が未設定なら待たない(未設定で落とさない。ログイン自体が別の所で止まる)
-// 入口: bindVerifiedIdentity(すべてのログイン・本登録の結び)・資格の操作(credentialOps)・本登録の送信(submitSignup)・接続を足す(addConnectionUse)。
+// 入口: bindVerifiedIdentity(すべてのログイン・本登録の結び)・資格の操作(credentialOps)・本登録の送信(submitSignup)・つなぐ(addConnectionUses)。
 // 起動時の一覧の 1 行は plugs/startupTasks/authSwitchPending.ts。守り(と目印 ./switchGuard.ts)は最後の計画書の区切りで消す
 
 import { isDatabaseConfigured } from "@/lib/drizzle";

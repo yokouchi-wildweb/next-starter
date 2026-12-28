@@ -61,6 +61,31 @@ test("両方が作る組は投げる、enabled なのにどちらも作らない
   );
 });
 
+test("1 回の許可の要求(requestOf): 範囲は和(先に出た順)・値は鍵ごと。同じ鍵に違う値の組があれば一覧を作る時に投げる", () => {
+  const withParams = (name: string, uses: Record<string, { scopes: string[]; params?: Record<string, string> }>) => ({
+    name,
+    uses: Object.keys(uses),
+    buildRequest: (use: string) => uses[use],
+  });
+  const catalog = buildConnectionCatalog({
+    providers: [withParams("p1", { login: { scopes: ["openid", "profile", "email"] }, notify: { scopes: ["openid", "profile"], params: { bot_prompt: "aggressive" } } })],
+    uses: [useItem("login"), useItem("notify")],
+    connections: { p1: { login: { enabled: true }, notify: { enabled: true } } },
+  });
+  assert.deepEqual(catalog.requestOf("p1", ["login", "notify"]), { scopes: ["openid", "profile", "email"], params: { bot_prompt: "aggressive" } });
+  assert.deepEqual(catalog.requestOf("p1", ["login"]), { scopes: ["openid", "profile", "email"] });
+  assert.deepEqual(catalog.requestOf("p1", ["notify"]), { scopes: ["openid", "profile"], params: { bot_prompt: "aggressive" } });
+  assert.throws(
+    () =>
+      buildConnectionCatalog({
+        providers: [withParams("p1", { login: { scopes: ["a"], params: { prompt: "consent" } }, notify: { scopes: ["b"], params: { prompt: "none" } } })],
+        uses: [useItem("login"), useItem("notify")],
+        connections: { p1: { login: { enabled: true }, notify: { enabled: true } } },
+      }),
+    (error: unknown) => error instanceof ConnectionCatalogError && /prompt/.test(String(error)),
+  );
+});
+
 test("渡っていない提供元(鍵が無い)・用途(閉じたドメイン)の組は飛ばして unresolved に出す", () => {
   const catalog = buildConnectionCatalog({
     providers: [provider("p1", ["login"])],

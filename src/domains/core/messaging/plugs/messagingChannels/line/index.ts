@@ -13,8 +13,8 @@ import { createLineChannel } from "./createLineChannel";
 
 export const channel = createLineChannel({
   enabled: messagingConfig.channels.line.enabled,
-  // LINE の通知の用途でつなぐ入口(auth のつなぐ道。つないだ後は好みのページへ戻る)
-  connectHref: `/api/auth/connections/line/start?use=notify&redirect_after=${encodeURIComponent(MESSAGE_PREFERENCES_PAGE_PATH)}`,
+  // LINE とつなぐ入口(auth の開始の route。1 つのつながりで LINE の開いた用途を全部頼む D146。つないだ後は好みのページへ戻る)
+  connectHref: `/api/auth/connections/line/start?redirect_after=${encodeURIComponent(MESSAGE_PREFERENCES_PAGE_PATH)}`,
   async findRecipients(userIds) {
     if (userIds.length === 0 || lineConnectionProvider.isConfigured?.() === false) return [];
     const recipients = await listNotifyRecipients(userIds, lineConnectionProvider);

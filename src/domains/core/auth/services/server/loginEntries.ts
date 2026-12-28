@@ -5,10 +5,11 @@
 // - 使える組 = 提供元の鍵が揃い、設定 connections.<提供元>.login が enabled で、用途 login の項目が開いている(組の一覧の判定のまま)
 // - 並び: 設定 authConfig.loginEntries が [] なら使える組の全部を設定 connections の順に / 名前を並べたらその名前だけをその順に
 //   (使える組でない名前は黙って飛ばす。connectionProviders の項目でもない名前は飛ばして 1 度だけ警告 = 打ち間違い)
-// - 入口 = 開始の route /api/auth/connections/<提供元>/start?use=login(画面を移す方式だけ、D64 (1))
+// - 入口 = 開始の route(connectionStartUrl、画面を移す方式だけ、D64 (1))。頼む用途は route が決める(その提供元の開いた用途の全部、D146 D149)
 // 文言の「〜でログインする」は画面が組み立てる(label はブランド名だけ)
 
 import { authConfig } from "@/domains/core/auth/config";
+import { connectionStartUrl } from "@/domains/core/auth/services/client/connectionStartUrl";
 import type { ConnectionProviderRegistry } from "@/lib/authBackend/server";
 
 import { connectionCatalogOf, type ConnectionPair } from "./connections";
@@ -40,9 +41,7 @@ export type ListLoginEntriesOptions = {
 const warnedNames = new Set<string>();
 
 function entryHref(name: string, redirectTo: string | undefined): string {
-  const params = new URLSearchParams({ use: LOGIN_USE });
-  if (redirectTo) params.set("redirect_after", redirectTo);
-  return `/api/auth/connections/${encodeURIComponent(name)}/start?${params.toString()}`;
+  return connectionStartUrl(name, { redirectAfter: redirectTo });
 }
 
 /** 並べる名前: [] なら使える組の全部(組の一覧の順 = 設定 connections の順)、名前があればその順(重なりは 1 回) */

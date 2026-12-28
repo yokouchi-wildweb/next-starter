@@ -103,13 +103,15 @@ export function createGoogleConnectionProvider(options: CreateGoogleConnectionPr
     keySlots: [],
     inAppBrowserUsable: false,
     start: {
-      authorizationUrl(state, nonce, redirectUri, codeChallenge, use = "login") {
+      // 要求は呼び手が頼む用途の要求を合わせた物
+      authorizationUrl(state, nonce, redirectUri, codeChallenge, request) {
         const { clientId } = requireClient(client);
         const params = new URLSearchParams({
           response_type: "code",
           client_id: clientId,
           redirect_uri: redirectUri,
-          scope: googleRequest(use).scopes.join(" "),
+          scope: request.scopes.join(" "),
+          ...request.params,
           state,
           nonce,
           code_challenge: codeChallenge,

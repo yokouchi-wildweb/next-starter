@@ -6,6 +6,7 @@
 // - 用途の許可: 身元 × 用途で 1 行。login の許可がある身元だけがセッションを出せる(D54 (5) D100)
 // - 鍵: 身元 × 鍵の枠で 1 行、暗号にして書く(@/lib/crypto)。取り消しは送り箱(unusable_at を付けて積み、処理が消す)
 // - 情報の入れ物: 身元 × 項目名で 1 行。届いた項目だけを上書きし、写した時刻は項目ごと(D60)。メール・画像は入れない
+// - 封じた鍵(sealConnectionKeys / unsealConnectionKeys): 登録の券が本登録の送信まで運ぶ鍵(暗号にしたまま、D149)
 // 呼び手の tx を受ける(省略 = db)。書き込みは呼び手の取引の中で(用途の項目の granted / removed と同じ取引)
 
 import { and, asc, count, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
@@ -457,4 +458,27 @@ export async function clearPasswordLockStateOfUser(userId: string, tx?: DbTransa
   const local = await findIdentityOfUser(userId, LOCAL_AUTH_ISSUER, tx);
   if (!local) return;
   await writePasswordLockState(local.id, { failedLoginCount: 0, lockedUntil: null, lastFailedLoginAt: null }, tx);
+}
+
+/** 登録の券が運ぶ、暗号にした鍵(本登録の送信が鍵の表へ書くまで) */
+export type SealedConnectionKey = { slot: string; accessToken: string; refreshToken: string | null; expiresAt: string | null };
+
+/** 鍵を暗号にして券に載せる形にする */
+export function sealConnectionKeys(keys: readonly ConnectionKey[]): SealedConnectionKey[] {
+  return keys.map((key) => ({
+    slot: key.slot,
+    accessToken: encrypt(key.accessToken),
+    refreshToken: key.refreshToken ? encrypt(key.refreshToken) : null,
+    expiresAt: key.expiresAt ? key.expiresAt.toISOString() : null,
+  }));
+}
+
+/** 券の封じた鍵を戻す(書くのは writeKeys: 鍵の表へ暗号にして) */
+export function unsealConnectionKeys(sealed: readonly SealedConnectionKey[] | undefined): ConnectionKey[] {
+  return (sealed ?? []).map((key) => ({
+    slot: key.slot,
+    accessToken: decrypt(key.accessToken),
+    refreshToken: key.refreshToken ? decrypt(key.refreshToken) : null,
+    expiresAt: key.expiresAt ? new Date(key.expiresAt) : null,
+  }));
 }

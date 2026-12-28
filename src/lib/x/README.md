@@ -149,8 +149,10 @@ auth のつながりの流れで用途 `api` をつなぐ(ログイン中の利�
 ```tsx
 // マイページ等に設置(リンクは棚の Link。next/link や生の a は使わない)
 import { Link } from "@/components/Navigation/Link";
+import { connectionStartUrl } from "@/domains/core/auth/services/client/connectionStartUrl";
 
-<Link href="/api/auth/connections/x/start?use=api&redirect_after=/mypage">X と連携する</Link>
+// 1 つのつながりで X の開いた用途(login・api)を全部頼む
+<Link href={connectionStartUrl("x", { redirectAfter: "/mypage" })}>X と連携する</Link>
 ```
 
 - 成功は `redirect_after` へそのまま戻る。失敗は戻り先に `?connection_error=<code>`(`held_by_other`・`limit_reached` ほか。一覧は `src/domains/core/auth/README.md` Usage「外部の提供元のつながり」)
@@ -426,9 +428,9 @@ X の route はこのライブラリに無い。どれも auth の汎用の rout
 
 | メソッド | パス | 説明 |
 |---------|------|------|
-| GET | `/api/auth/connections/x/start?use=<login \| api>&redirect_after=<パス>` | つながりの流れの開始(auth README Usage「外部の提供元のつながり」) |
+| GET | `/api/auth/connections/x/start?redirect_after=<パス>` | つながりの流れの開始(開いた用途を 1 回の許可で頼む。auth README Usage「外部の提供元のつながり」) |
 | GET | `/api/auth/connections/x/callback` | X からの戻り（直接呼び出さない） |
-| DELETE | `/api/me/connections/x/api` | 本人の用途 api を外す(鍵は送り箱で取り消し) |
+| DELETE | `/api/me/connections/x` | 本人の X の連携を解く = 用途を全部外す(鍵は送り箱で取り消し。最後のログインの方法なら 409) |
 
 ## Extension
 

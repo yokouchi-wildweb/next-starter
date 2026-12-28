@@ -13,11 +13,12 @@ change: counterpart = src/config/domains/auth.config.ts | screens: _components/ 
 rules:
 using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
-  - one email = one account across every users row (users_email_uq) | the old users provider / password / lock columns stay declared: read only by the switch, its gate and providerAccountForCall
-- identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind or a NOT_PROVIDER_HELD set
-  - lock state of own passwords lives in auth_password_credentials (policy = user lockoutPolicy, fed the credential's counters, outcome mirrored back; admin unlock clears it via the sessionInvalidation item)
+  - one email = one account across every users row (users_email_uq) | old users provider / password / lock columns: read only by the switch, its gate and providerAccountForCall
+- identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind
+  - lock state of own passwords lives in auth_password_credentials (policy = user lockoutPolicy; admin unlock via the sessionInvalidation item)
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (start / callback routes + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only)
   - login screen entries = listLoginEntries (the live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in an in-app browser, InAppBrowserGuide over the providers whose inAppBrowserUsable is false (lib inAppBrowser)
+  - one connection per provider: connect / login / signup ask all its open uses in one consent, granting only missing ones; disconnect removes all | start URL = connectionStartUrl only
   - login needs a login grant on the identity (none → no session, no_login_grant) | an added use = that provider auth itself, no re-auth | the last login means is never removed | keys are revoked only via the outbox (auth.revokeProviderKey)
 - identity_work: work when an identity gets or loses a use = that use item's granted / removed (connectionUses, same TX) | provider-side events = a connectionEvents item | no identity milestone point
 - new_sign_in: a new user = the one signup flow: identity proof → registration ticket → the form submit (services/server/signup submitSignup, the only caller of createWithIdentity) → bindVerifiedIdentity → establishSession | no user at a provider return or a login, never copy status / signing / cookie code
@@ -28,11 +29,11 @@ using:
 - extra_reject: extra refusals → caller, before createWithIdentity (read the state with findByIdentity)
 - after_signup: post-registration work → a user_registered milestone, never edit signup/submit.ts
 - screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup
-  - signup screens = useSignupStart (/signup, /entry) → useSignupLinkContinue (/auth/continue, POST on press only) → useSignupRegistrationForm (/signup/register, ticket values) → useSignupComplete (welcome) | no Firebase email link anywhere
-  - account screens = useEmailChange → useEmailChangeLinkContinue (/auth/continue k=email_change) | useSetOwnPassword / useChangeOwnPassword (holder from the credential summary passwordHolder)
+  - signup screens = useSignupStart (/signup, /entry) → useSignupLinkContinue (/auth/continue, POST on press only) → useSignupRegistrationForm (/signup/register, ticket values) → useSignupComplete (welcome)
+  - account screens = useEmailChange → useEmailChangeLinkContinue (/auth/continue k=email_change) | useSetOwnPassword / useChangeOwnPassword
   - screen wording = config texts: authConfig.signup / login / passwordReset / account / connectionsDisplay texts | no string literal in these parts
-  - connections screen = useMyConnections (/mypage/connections, add = start-route links, remove = DELETE) | log-in-and-link = /login already_registered → login → /mypage/connections/claim (useClaimTicket, POST on press only) | use names = the use item's label
-  - reset screens = useForgotPassword (/forgot-password) → useResetPassword (/password/reset?t=, the POST consumes the link, then the destination) | login failures = useEmailPasswordLogin failure (locked = minutes + reset, never wrong_password) | wording = authConfig.login / passwordReset texts
+  - connections screen = useMyConnections (/mypage/connections, one row per open provider, connectHref / disconnect) | log-in-and-link = /login already_registered → login → /mypage/connections/claim (useClaimTicket, POST on press only) | use names = the use item's label
+  - reset screens = useForgotPassword (/forgot-password) → useResetPassword (/password/reset?t=, POST consumes the link) | login failures = useEmailPasswordLogin failure (locked = minutes + reset, never wrong_password) | wording = authConfig.login / passwordReset texts
 - ui_session: UI shows the user from useAuthSession only
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
 - credential_ops: a credential write to the provider (create account, password, login-name email / phone) = credentialOps (services/server/credentials): intent → provider outside any TX → the caller's TX settles it (local: the TX writes identity + credential) | never getAuthOperations().createAccount / updateAccount from a writer
@@ -44,7 +45,7 @@ using:
 - email_change: users.email changes only via account requestEmailChange (link to the new address) → confirmEmailChange on the 『続ける』 POST (userService.update: provider login name first, then users.email, auth.emailChanged to the old address) | never a provider's email change
 - own_password: a user sets or changes their own password only through account setOwnPassword / changeOwnPassword (POST /api/me/password/set|change) | change checks the current password on the server (own hash, or a fresh provider idToken), never a client-only provider password change
 - email_password: config userEmailPassword = general users (category not admin) may use email + password (login, email signup, reset, own password); off → server refuses | admins always | own password: local auth = all, firebase = admins | judge: emailPassword.ts
-- account_connections: GET /api/me/connections lists, DELETE /api/me/connections/[provider]/[use] removes | names only while connectionsDisplay.showNames | an already_registered identity joins the logged-in user via POST /api/me/connections/claim-ticket
+- account_connections: GET /api/me/connections lists open providers, DELETE /api/me/connections/[provider] removes every use | names only while connectionsDisplay.showNames | an already_registered identity joins the logged-in user via POST /api/me/connections/claim-ticket
 - connection_reads: other domains read connections only via services/server/connectionReads (listNotifyRecipients, readInfos, readKey; never the connections index) with their lib's provider item | never copy identities, keys or infos, never decrypt keys | readKey refresh → API
 - connection_withdraw: on withdrawal the auth userLifecycle item connections removes non-login grants (reason withdrawn), revokes their keys via the outbox and deletes identities left empty; login grants stay for the rejoin
 - registration_ticket: between a verified email / identity and the form submit = registrationTicket (auth_registration_tickets + httpOnly cookie reg_ticket) | no users row before the submit

@@ -16,7 +16,8 @@ import { message as emailChangedMessage } from "../../../plugs/messages/emailCha
 import { message as loginAddedMessage } from "../../../plugs/messages/loginAdded";
 import { message as passwordChangedMessage } from "../../../plugs/messages/passwordChanged";
 import { getAuthOperations } from "../authPort";
-import { removeConnectionUse } from "../connections/removeUse";
+import { connectionCatalogOf } from "../connections/catalogOf";
+import { removeConnection } from "../connections/removeUse";
 import { findIdentityOfUser, listGrantsOfUser, listIdentitiesOfUser, listInfosOfUser, loginIdentityIdsOfUser } from "../connections/store";
 import { emailPasswordOpenForUser } from "../emailPassword";
 import { bindVerifiedIdentity } from "../identity";
@@ -27,7 +28,7 @@ import { setAccountPassword } from "../setAccountPassword";
 import { consumeLink, issueLink } from "../verificationLinks";
 import { verifyCurrentUserPassword } from "../verifyCurrentUserPassword";
 import { attachPassword } from "./attachPassword";
-import { CONNECTION_NAME_INFO, createAccountConnections } from "./connections";
+import { CONNECTION_NAME_INFO, createAccountConnections, type OpenConnectionProvider } from "./connections";
 import { createEmailChange } from "./emailChange";
 import { createOwnPassword } from "./password";
 
@@ -109,18 +110,35 @@ export const { setOwnPassword, changeOwnPassword } = createOwnPassword<ResponseC
 /** 連携サービスの口(提供元の読み手は呼び手が @/wiring/authBackend から渡す) */
 export function accountConnectionsOf(providers: ConnectionProviderRegistry) {
   return createAccountConnections({
+    openProviders: () => openConnectionProvidersOf(providers),
     listIdentities: (userId) => listIdentitiesOfUser(userId),
     listGrants: (userId) => listGrantsOfUser(userId),
     listNames: (userId) => listInfosOfUser(userId, CONNECTION_NAME_INFO),
     loginIdentityIds: (userId) => loginIdentityIdsOfUser(userId),
     showNames: () => authConfig.connectionsDisplay.showNames,
-    findProviderByIssuer: (issuer) => providers.findByIssuer(issuer),
     findProvider: (name) => providers.find(name),
     findIdentityOfUser: (userId, issuer) => findIdentityOfUser(userId, issuer),
-    removeUse: ({ userId, identityId, use }) => removeConnectionUse({ userId, identityId, use, reason: "user", providers }),
+    removeConnection: ({ userId, identityId }) => removeConnection({ userId, identityId, reason: "user", providers }),
   });
 }
 
+/** 開いた提供元(組の一覧に用途が 1 つでもある物、設定 connections の順)と開いた用途の label */
+export function openConnectionProvidersOf(providers: ConnectionProviderRegistry): OpenConnectionProvider[] {
+  const catalog = connectionCatalogOf(providers.list());
+  const out: OpenConnectionProvider[] = [];
+  for (const pair of catalog.pairs) {
+    let entry = out.find((item) => item.name === pair.provider);
+    if (!entry) {
+      const provider = providers.find(pair.provider);
+      if (!provider) continue;
+      entry = { name: provider.name, label: provider.label, issuer: provider.issuer, inAppBrowserUsable: provider.inAppBrowserUsable, uses: [] };
+      out.push(entry);
+    }
+    entry.uses.push({ use: pair.use, label: pair.useItem.label ?? pair.use });
+  }
+  return out;
+}
+
 export { claimTicketIdentity } from "./claimTicket";
-export type { AccountConnection, AccountConnectionUse } from "./connections";
+export type { AccountConnection, AccountConnectionStop, OpenConnectionProvider } from "./connections";
 export { EMAIL_CHANGE_DEFAULT_DESTINATION, EMAIL_TAKEN_MESSAGE, EmailTakenError } from "./emailChange";

@@ -34,7 +34,7 @@ function fakeFetch(responses: Record<string, () => Response>): Call[] {
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 const providerOf = (configured = true) =>
   createXConnectionProvider({ client: { clientId: () => (configured ? "cid" : undefined), clientSecret: () => "secret" } });
-const input = { code: "code-1", nonce: "n", redirectUri: "https://app.example/cb", codeVerifier: "verifier-1" };
+const input = { code: "code-1", nonce: "n", redirectUri: "https://app.example/cb", codeVerifier: "verifier-1", uses: ["login"] };
 
 test("宣言: 証し oauth2・用途 login と api・鍵の枠 oauth2・アプリ内ブラウザで使える・発行元 https://x.com", () => {
   const provider = providerOf();
@@ -48,12 +48,12 @@ test("宣言: 証し oauth2・用途 login と api・鍵の枠 oauth2・アプ�
 
 test("認可の URL: 呼び手の state と PKCE の S256、範囲は用途ごと", async () => {
   const provider = providerOf();
-  const login = new URL(await provider.start.authorizationUrl("st", "n", input.redirectUri, "ch"));
+  const login = new URL(await provider.start.authorizationUrl("st", "n", input.redirectUri, "ch", provider.buildRequest("login")));
   assert.equal(login.searchParams.get("state"), "st");
   assert.equal(login.searchParams.get("code_challenge"), "ch");
   assert.equal(login.searchParams.get("code_challenge_method"), "S256");
   assert.equal(login.searchParams.get("scope"), "users.read tweet.read users.email");
-  const api = new URL(await provider.start.authorizationUrl("st", "n", input.redirectUri, "ch", "api"));
+  const api = new URL(await provider.start.authorizationUrl("st", "n", input.redirectUri, "ch", provider.buildRequest("api")));
   assert.equal(api.searchParams.get("scope"), "tweet.read tweet.write users.read offline.access");
 });
 
@@ -85,7 +85,7 @@ test("確かめる: コードを交換し、利用者の API の id を subject 
     "https://api.x.com/2/oauth2/token": json(tokenBody("tweet.read tweet.write users.read offline.access")),
     "https://api.x.com/2/users/me": json(meBody()),
   });
-  const api = await providerOf().verify({ ...input, use: "api" });
+  const api = await providerOf().verify({ ...input, uses: ["api"] });
   assert.equal(new URL(calls[1].url).searchParams.get("user.fields"), "name,username");
   assert.equal(api.email, null);
   assert.equal(api.keys.length, 1);

@@ -9,8 +9,8 @@
 
 ```
 ユーザー（ログイン済み）
-  ↓ 「LINE で通知を受け取る」リンク
-GET /api/auth/connections/line/start?use=notify&redirect_after=/mypage
+  ↓ 「LINE と連携する」リンク(1 つのつながりで LINE の開いた用途を全部頼む)
+GET /api/auth/connections/line/start?redirect_after=/mypage
   ↓ リダイレクト
 LINE 認証画面（プロフィール許可 + 友だち追加の bot_prompt）
   ↓ ユーザーが許可
@@ -54,7 +54,7 @@ LIFF_ID=your_liff_id
 
 LINE のアカウントでサインイン・サインアップする道(用途 login)と、ログイン中の利用者に LINE の通知をつなぐ道(用途 notify)。項目は提供元と話して身元を返すだけで、身元の結び付け・許可・利用者の作成・セッションはドメイン認証の流れ(`src/domains/core/auth/README.md` Usage「外部の提供元のつながり」)。
 
-- ルート: `GET /api/auth/connections/line/start?use=<login | notify>&redirect_after=<サイト内のパス>` → LINE の認可の画面 → `GET /api/auth/connections/line/callback`
+- ルート: `GET /api/auth/connections/line/start?redirect_after=<サイト内のパス>`(URL は auth の `connectionStartUrl("line", { redirectAfter })`)→ LINE の認可の画面 → `GET /api/auth/connections/line/callback`。つながりは提供元ごとに 1 つ: 開いた用途(login・notify)を 1 回の許可で頼む(範囲は和、notify が開いていれば `bot_prompt`)
 - LINE Developers Console: LINE Login チャネルの「コールバックURL」は `https://<your-domain>/api/auth/connections/line/callback` だけ。メールを受けるならチャネルにメールアドレスの取得の権限を申請する(無ければ `email` は返らない)
 - 設定: `src/config/lib/line.config.ts` の `loginChannelId` / `loginChannelSecret` / `providerId`(上流の版は `LINE_LOGIN_CHANNEL_ID` / `LINE_LOGIN_CHANNEL_SECRET` / `LINE_PROVIDER_ID` を呼んだ時に読む関数)。どれかが空なら項目は出ない(`isConfigured` が false → 開始・戻りは 404、画面にボタンが出ない)
 - 宣言: 証し `oidc`・用途 `login` と `notify`・鍵の枠なし(通知は公式アカウントから送る)・LINE の中のブラウザで使える(`inAppBrowserUsable` true)
@@ -75,8 +75,9 @@ LINE のアカウントでサインイン・サインアップする道(用途 l
 ```tsx
 // マイページ等に設置(リンクは棚の Link)
 import { Link } from "@/components/Navigation/Link";
+import { connectionStartUrl } from "@/domains/core/auth/services/client/connectionStartUrl";
 
-<Link href="/api/auth/connections/line/start?use=notify&redirect_after=/mypage">LINE で通知を受け取る</Link>
+<Link href={connectionStartUrl("line", { redirectAfter: "/mypage" })}>LINE と連携する</Link>
 ```
 
 - 成功は `redirect_after` へそのまま戻る。失敗は戻り先に `?connection_error=<code>`(`held_by_other`・`limit_reached` ほか。一覧は auth README Usage「外部の提供元のつながり」)
@@ -84,8 +85,8 @@ import { Link } from "@/components/Navigation/Link";
 
 ### LINE の通知を外す
 
-- `DELETE /api/me/connections/line/notify`(本人だけ)。画面はマイページの連携サービスの画面 `/mypage/connections` が出す
-- 鍵・許可・身元の後片付けは auth の `removeConnectionUse`(auth README Usage「外部の提供元のつながり」用途を外す)
+- LINE の連携の解除 `DELETE /api/me/connections/line`(本人だけ、LINE の用途を全部外す。最後のログインの方法なら 409)。画面はマイページの連携サービスの画面 `/mypage/connections` が出す
+- 鍵・許可・身元の後片付けは auth の `removeConnection`(auth README Usage「外部の提供元のつながり」解除)
 
 ### Push通知を送る
 
@@ -210,9 +211,9 @@ LINE の route はこのライブラリに無い。どれも auth の汎用の r
 - つながりの流れ(`use` = `login` | `notify`、`redirect_after` = サイト内のパス)。戻りは LINE から(直接呼び出さない)。詳しくは auth README Usage「外部の提供元のつながり」
 - 友だち追加のモード(`aggressive` / `normal` / `none`)はクエリではなく作り手の `botPrompt`(既定 `aggressive`)
 
-#### DELETE /api/me/connections/line/notify
+#### DELETE /api/me/connections/line
 
-- 本人の LINE の通知の用途を外す(auth の `removeConnectionUse`)
+- 本人の LINE の連携を解く = 用途を全部外す(auth の `removeConnection`)
 
 #### POST /api/webhook/line
 

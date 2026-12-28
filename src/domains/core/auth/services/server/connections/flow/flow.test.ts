@@ -1,9 +1,9 @@
 // src/domains/core/auth/services/server/connections/flow/flow.test.ts
 //
 // 提供元の流れの開始と戻り(startConnection・completeConnection)の検査(DB・提供元なし。ログインと用途を足す口・組の一覧は偽物、項目は偽の読み手)。
-// - 開始: 流れの cookie と認可の URL(state・nonce・PKCE の S256・用途)、知らない提供元・使えない組は 404、セッションの無い login 以外は 401、
-//   セッションがあれば足す流れ(始めた利用者を cookie に)
-// - 戻り: ログインはログインの口へ、足すは足す口へ(用途・始めた利用者)。state 違い・提供元の誤り・verify の拒否・発行元の食い違い・
+// - 開始: 流れの cookie と認可の URL(state・nonce・PKCE の S256・頼む用途の要求の和)。セッションが無い = 開いた用途の全部(login が閉なら 404)、
+//   ログイン中 = 本人の身元にまだ無い用途だけ(足りなければ提供元へ行かず戻り先へ)。知らない提供元・開いた用途の無い提供元は 404
+// - 戻り: ログインはログインの口へ、足すは足す口へ(頼んだ用途・始めた利用者。閉じた用途は落とす)。state 違い・提供元の誤り・verify の拒否・発行元の食い違い・
 //   組が消えた・始めた利用者と違うセッションは断り、ログインは /login?login_error=、足すは戻り先?connection_error= へ
 // 実行: pnpm test src/domains/core/auth/services/server/connections/flow/flow.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -17,6 +17,8 @@ import { DomainError } from "@/lib/errors";
 const calls: string[] = [];
 const state = {
   pairs: new Set<string>(["idp:login", "idp:notify"]),
+  /** 本人の身元が持つ用途(start の足りない用途の元) */
+  held: [] as string[],
   verifyResult: null as unknown,
   verifyError: null as unknown,
   lastVerify: null as Record<string, unknown> | null,
@@ -24,17 +26,27 @@ const state = {
   addError: null as unknown,
 };
 
+const pairOf = (provider: string, use: string) => ({ provider, use, info: [], useItem: {}, request: { scopes: [`${use}-scope`] } });
 mock.module("../catalogOf", {
   namedExports: {
     connectionCatalogOf: () => ({
-      find: (provider: string, use: string) => (state.pairs.has(`${provider}:${use}`) ? { provider, use, info: [], useItem: {} } : null),
+      find: (provider: string, use: string) => (state.pairs.has(`${provider}:${use}`) ? pairOf(provider, use) : null),
+      usesOf: (provider: string) => [...state.pairs].filter((key) => key.startsWith(`${provider}:`)).map((key) => pairOf(provider, key.split(":")[1])),
+      requestOf: (_provider: string, uses: string[]) => ({ scopes: uses.map((use) => `${use}-scope`) }),
     }),
+  },
+});
+mock.module("../store", {
+  namedExports: {
+    LOGIN_USE: "login",
+    findIdentityOfUser: async () => (state.held.length > 0 ? { id: "idn-1" } : null),
+    listGrantsOfIdentity: async () => state.held.map((use) => ({ use })),
   },
 });
 mock.module("../login", {
   namedExports: {
-    completeConnectionLogin: async (input: { redirectAfter: string; intent: string; pair: { use: string } }) => {
-      calls.push(`login:${input.pair.use}:${input.redirectAfter}${input.intent === "login" ? "" : `:${input.intent}`}`);
+    completeConnectionLogin: async (input: { redirectAfter: string; intent: string; pairs: Array<{ use: string }> }) => {
+      calls.push(`login:${input.pairs.map((pair) => pair.use).join(",")}:${input.redirectAfter}${input.intent === "login" ? "" : `:${input.intent}`}`);
       if (state.loginError) throw state.loginError;
       return input.redirectAfter;
     },
@@ -42,10 +54,10 @@ mock.module("../login", {
 });
 mock.module("../addUse", {
   namedExports: {
-    addConnectionUse: async (input: { userId: string; pair: { use: string } }) => {
-      calls.push(`add:${input.userId}:${input.pair.use}`);
+    addConnectionUses: async (input: { userId: string; pairs: Array<{ use: string }> }) => {
+      calls.push(`add:${input.userId}:${input.pairs.map((pair) => pair.use).join(",")}`);
       if (state.addError) throw state.addError;
-      return { created: true };
+      return { created: [] };
     },
   },
 });
@@ -82,6 +94,7 @@ before(async () => {
 beforeEach(() => {
   calls.length = 0;
   state.pairs = new Set(["idp:login", "idp:notify"]);
+  state.held = [];
   state.verifyResult = { issuer: "https://idp.example", subject: "S1", email: null, emailVerified: false, displayName: null, authTime: 1, received: {}, grantedScopes: null, keys: [] };
   state.verifyError = null;
   state.lastVerify = null;
@@ -100,8 +113,8 @@ const provider: ConnectionProvider = {
   keySlots: [],
   inAppBrowserUsable: true,
   start: {
-    authorizationUrl: (s, n, r, c, use) =>
-      `https://idp.example/auth?state=${s}&nonce=${n}&redirect_uri=${encodeURIComponent(r)}&code_challenge=${c}&use=${use}`,
+    authorizationUrl: (s, n, r, c, request) =>
+      `https://idp.example/auth?state=${s}&nonce=${n}&redirect_uri=${encodeURIComponent(r)}&code_challenge=${c}&scope=${request.scopes.join("+")}`,
   },
   verify: async (input) => {
     state.lastVerify = input;
@@ -119,12 +132,11 @@ const registry: ConnectionProviderRegistry = {
 };
 
 /** 開始して、戻りに使う cookie の読み手と state を返す */
-async function started(options: { use?: string | null; intent?: string | null; sessionUserId?: string | null; redirectAfter?: string | null } = {}) {
+async function started(options: { intent?: string | null; sessionUserId?: string | null; redirectAfter?: string | null } = {}) {
   const res = responseCookies();
-  const { authorizationUrl } = await start.startConnection({
+  const { location: authorizationUrl } = await start.startConnection({
     registry,
     providerName: "idp",
-    use: options.use ?? null,
     intent: options.intent ?? null,
     redirectAfter: options.redirectAfter ?? "/mypage",
     sessionUserId: options.sessionUserId ?? null,
@@ -163,7 +175,7 @@ test("開始: cookie(httpOnly・lax・path・600 秒)と認可の URL(戻り先�
   assert.equal(flow.cookie.options.path, "/api/auth/connections/idp");
   assert.equal(flow.cookie.options.maxAge, 600);
   assert.equal(flow.url.searchParams.get("redirect_uri"), "https://app.example/api/auth/connections/idp/callback");
-  assert.equal(flow.url.searchParams.get("use"), "login");
+  assert.equal(flow.url.searchParams.get("scope"), "login-scope notify-scope", "開いた用途の全部の要求の和");
   const stored = JSON.parse(Buffer.from(flow.cookie.value, "base64url").toString("utf-8"));
   assert.equal(stored.mode, "login");
   assert.equal(stored.intent, "login", "intent の省略 = login");
@@ -171,29 +183,42 @@ test("開始: cookie(httpOnly・lax・path・600 秒)と認可の URL(戻り先�
   assert.equal(flow.url.searchParams.get("code_challenge"), createHash("sha256").update(stored.codeVerifier).digest("base64url"));
 });
 
-test("開始: 知らない提供元・使えない組は 404、セッションの無い login 以外は 401、セッションがあれば足す流れ", async () => {
+test("開始: 知らない提供元・開いた用途の無い提供元は 404、セッションが無く login が閉なら 404。ログイン中は足りない用途だけ、無ければ戻り先へ", async () => {
   const res = responseCookies();
-  const base = { registry, redirectAfter: null, cookies: res.cookies };
-  await assert.rejects(start.startConnection({ ...base, providerName: "zzz", use: null, sessionUserId: null }), (e: unknown) => e instanceof DomainError && e.status === 404);
-  await assert.rejects(start.startConnection({ ...base, providerName: "idp", use: "api", sessionUserId: "u1" }), (e: unknown) => e instanceof DomainError && e.status === 404);
-  await assert.rejects(start.startConnection({ ...base, providerName: "idp", use: "notify", sessionUserId: null }), (e: unknown) => e instanceof DomainError && e.status === 401);
-  const flow = await started({ use: "notify", sessionUserId: "u1" });
+  const base = { registry, redirectAfter: "/mypage/connections", cookies: res.cookies };
+  await assert.rejects(start.startConnection({ ...base, providerName: "zzz", sessionUserId: null }), (e: unknown) => e instanceof DomainError && e.status === 404);
+  state.held = ["login"];
+  const flow = await started({ sessionUserId: "u1" });
   const stored = JSON.parse(Buffer.from(flow.cookie.value, "base64url").toString("utf-8"));
-  assert.deepEqual([stored.mode, stored.startUserId, stored.use], ["add", "u1", "notify"]);
+  assert.deepEqual([stored.mode, stored.startUserId, stored.uses], ["add", "u1", ["notify"]]);
+  assert.equal(flow.url.searchParams.get("scope"), "notify-scope", "足りない用途の要求だけ");
+  state.held = ["login", "notify"];
+  const done = await start.startConnection({ ...base, providerName: "idp", sessionUserId: "u1" });
+  assert.equal(done.location, "https://app.example/mypage/connections", "足りない用途が無ければ提供元へ行かない");
+  state.pairs = new Set(["idp:notify"]);
+  await assert.rejects(start.startConnection({ ...base, providerName: "idp", sessionUserId: null }), (e: unknown) => e instanceof DomainError && e.status === 404);
+  state.pairs = new Set();
+  await assert.rejects(start.startConnection({ ...base, providerName: "idp", sessionUserId: "u1" }), (e: unknown) => e instanceof DomainError && e.status === 404);
 });
 
-test("戻り(ログイン): verify に用途・nonce・PKCE の verifier・同じ戻り先を渡し、ログインの口へ", async () => {
+test("戻り(ログイン): verify に頼んだ用途・nonce・PKCE の verifier・同じ戻り先を渡し、ログインの口へ。閉じた用途は落とす", async () => {
   const flow = await started();
   const result = await callback(flow, { state: flow.state, code: "c1" });
   assert.deepEqual(result, { redirectTo: "/mypage", error: null });
+  assert.deepEqual(calls, ["login:login,notify:/mypage"]);
+  assert.deepEqual(state.lastVerify?.uses, ["login", "notify"]);
+  calls.length = 0;
+  state.pairs.delete("idp:notify");
+  await callback(flow, { state: flow.state, code: "c1" });
   assert.deepEqual(calls, ["login:login:/mypage"]);
-  assert.equal(state.lastVerify?.use, "login");
+  state.pairs.add("idp:notify");
   assert.equal(state.lastVerify?.nonce, flow.url.searchParams.get("nonce"));
   assert.equal(state.lastVerify?.redirectUri, "https://app.example/api/auth/connections/idp/callback");
 });
 
 test("戻り(足す): 始めた利用者のセッションのままなら足す口へ、違えば invalid_state で戻り先に connection_error", async () => {
-  const flow = await started({ use: "notify", sessionUserId: "u1", redirectAfter: "/mypage/connections?tab=a" });
+  state.held = ["login"];
+  const flow = await started({ sessionUserId: "u1", redirectAfter: "/mypage/connections?tab=a" });
   assert.deepEqual(await callback(flow, { state: flow.state, code: "c1" }, "u1"), { redirectTo: "/mypage/connections?tab=a", error: null });
   assert.deepEqual(calls, ["add:u1:notify"]);
   calls.length = 0;
@@ -211,14 +236,15 @@ test("戻りの断り: state 違い・提供元の誤り・verify の拒否・�
   state.verifyError = null;
   state.verifyResult = { ...(state.verifyResult as object), issuer: "https://other.example" };
   assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=rejected&returnTo=%2Fmypage");
-  // ログインに無いコード(not_available)は failed にする
-  state.pairs.delete("idp:login");
+  // ログインに無いコード(not_available)は failed にする(頼んだ用途が全部閉じた)
+  state.pairs = new Set();
   assert.equal((await callback(flow, { state: flow.state, code: "c1" })).redirectTo, "/login?login_error=failed&returnTo=%2Fmypage");
   assert.deepEqual(calls, []);
 });
 
 test("戻りの断り(足す): 足す口の誤りのコードを戻り先に(held_by_other)。知らない提供元は 404", async () => {
-  const flow = await started({ use: "notify", sessionUserId: "u1" });
+  state.held = ["login"];
+  const flow = await started({ sessionUserId: "u1" });
   const { ConnectionFlowError } = await import("./errors");
   state.addError = new ConnectionFlowError("held_by_other", "x");
   assert.equal((await callback(flow, { state: flow.state, code: "c1" }, "u1")).redirectTo, "/mypage?connection_error=held_by_other");
@@ -238,9 +264,9 @@ test("戻りの断り(足す): 足す口の誤りのコードを戻り先に(hel
 test("入口 intent: signup は流れの cookie が運んでログインの口へ渡す、知らない値・ログイン中の add は login(D124)", async () => {
   const signupFlow = await started({ intent: "signup" });
   assert.deepEqual(await callback(signupFlow, { state: signupFlow.state, code: "c1" }), { redirectTo: "/mypage", error: null });
-  assert.deepEqual(calls, ["login:login:/mypage:signup"]);
+  assert.deepEqual(calls, ["login:login,notify:/mypage:signup"]);
   const odd = await started({ intent: "zzz" });
   assert.equal(JSON.parse(Buffer.from(odd.cookie.value, "base64url").toString("utf-8")).intent, "login");
-  const add = await started({ use: "notify", intent: "signup", sessionUserId: "u1" });
+  const add = await started({ intent: "signup", sessionUserId: "u1" });
   assert.equal(JSON.parse(Buffer.from(add.cookie.value, "base64url").toString("utf-8")).intent, "login");
 });

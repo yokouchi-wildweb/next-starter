@@ -96,7 +96,7 @@ afterEach(() => {
 
 const providerOf = (configured = true) =>
   createGoogleConnectionProvider({ client: { clientId: () => (configured ? "cid" : undefined), clientSecret: () => "secret" } });
-const input = { code: "code-1", nonce: "n", redirectUri: "https://app.example/cb", codeVerifier: "verifier-1" };
+const input = { code: "code-1", nonce: "n", redirectUri: "https://app.example/cb", codeVerifier: "verifier-1", uses: ["login"] };
 
 test("宣言: 証し oidc・用途 login だけ・鍵なし・アプリ内ブラウザでは使えない・発行元 https://accounts.google.com", () => {
   const provider = providerOf();
@@ -109,7 +109,7 @@ test("宣言: 証し oidc・用途 login だけ・鍵なし・アプリ内ブラ
 });
 
 test("認可の URL: client_id・state・nonce・openid email profile・PKCE の S256", async () => {
-  const url = new URL(await providerOf().start.authorizationUrl("st", "nonce-1", input.redirectUri, "ch"));
+  const url = new URL(await providerOf().start.authorizationUrl("st", "nonce-1", input.redirectUri, "ch", providerOf().buildRequest("login")));
   assert.equal(`${url.origin}${url.pathname}`, "https://accounts.google.com/o/oauth2/v2/auth");
   assert.equal(url.searchParams.get("client_id"), "cid");
   assert.equal(url.searchParams.get("nonce"), "nonce-1");
@@ -134,7 +134,7 @@ test("設定: クライアントの ID か秘密が無ければ isConfigured が
 /** 手元の窓口に向けた項目(交換と JWKS は手元のサーバー) */
 const localProvider = () =>
   createGoogleConnectionProvider({ client: { clientId: () => CLIENT_ID, clientSecret: () => CLIENT_SECRET }, endpoints });
-const verifyInput = { code: "code-9", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/connections/google/callback", codeVerifier: "verifier-9" };
+const verifyInput = { code: "code-9", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/connections/google/callback", codeVerifier: "verifier-9", uses: ["login"] };
 
 test("確かめる: code・code_verifier・秘密で交換し、RS256 の ID トークンを JWKS で検証して身元を返す(画像は取らない)", async () => {
   // 時刻は 1 回だけ読む(2 回読むと秒の境目で 1 ずれる)

@@ -106,7 +106,7 @@ const methodOf = (
     endpoints,
   });
 
-const verifyInput = { code: "code-1", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/connections/line/callback", codeVerifier: "verifier-1" };
+const verifyInput = { code: "code-1", nonce: "nonce-1", redirectUri: "https://app.example/api/auth/connections/line/callback", codeVerifier: "verifier-1", uses: ["login"] };
 
 const rejected = (error: unknown) => error instanceof AuthCredentialRejectedError;
 
@@ -114,7 +114,7 @@ test("認可の URL: client_id・redirect_uri・state・nonce・scope・PKCE の
   const method = methodOf();
   assert.equal(method.issuer, "https://access.line.me#provider=1650000000");
   assert.equal(method.label, "LINE");
-  const url = new URL(await method.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1"));
+  const url = new URL(await method.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1", method.buildRequest("login")));
   assert.equal(`${url.origin}${url.pathname}`, endpoints.authorize);
   assert.deepEqual(Object.fromEntries(url.searchParams), {
     response_type: "code",
@@ -134,7 +134,7 @@ test("宣言: 証し oidc・用途 login と notify・鍵なし・LINE の中の
   assert.deepEqual(provider.uses, ["login", "notify"]);
   assert.deepEqual(provider.keySlots, []);
   assert.equal(provider.inAppBrowserUsable, true);
-  const url = new URL(await provider.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1", "notify"));
+  const url = new URL(await provider.start.authorizationUrl("state-1", "nonce-1", verifyInput.redirectUri, "challenge-1", provider.buildRequest("notify")));
   assert.equal(url.searchParams.get("scope"), "openid profile");
   assert.equal(url.searchParams.get("bot_prompt"), "aggressive");
   assert.throws(() => provider.buildRequest("api"), /用途 api/);
@@ -240,17 +240,17 @@ test("webhook: messaging を渡した時だけ。秘密と提供者の ID で受
 
 test("確かめる(用途 notify): 交換したアクセストークンで友だちの状態を読み received line:friend で届ける。読めなければ届けない。login は読まない", async () => {
   tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
-  const notify = await methodOf().verify({ ...verifyInput, use: "notify" });
+  const notify = await methodOf().verify({ ...verifyInput, uses: ["login", "notify"] });
   assert.equal(notify.received[LINE_FRIEND_RECEIVED_KEY], true);
   assert.equal(friendship.auth, "Bearer at-1");
 
   friendship.flag = false;
   tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
-  assert.equal((await methodOf().verify({ ...verifyInput, use: "notify" })).received[LINE_FRIEND_RECEIVED_KEY], false);
+  assert.equal((await methodOf().verify({ ...verifyInput, uses: ["login", "notify"] })).received[LINE_FRIEND_RECEIVED_KEY], false);
 
   friendship.status = 500;
   tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
-  assert.equal(LINE_FRIEND_RECEIVED_KEY in (await methodOf().verify({ ...verifyInput, use: "notify" })).received, false);
+  assert.equal(LINE_FRIEND_RECEIVED_KEY in (await methodOf().verify({ ...verifyInput, uses: ["login", "notify"] })).received, false);
 
   friendship.auth = null;
   tokenEndpoint.body = { access_token: "at-1", id_token: await idToken({ auth_time: now() - 30 }) };
