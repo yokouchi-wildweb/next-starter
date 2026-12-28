@@ -7,12 +7,16 @@ argument-hint: "<name> [github-owner]  例: 88-base yokouchi-wildweb"
 role: the conversation and the entry of the fork setup | the processing is the command `pnpm workflow init plan|apply|status` (what it writes, the answers file, idempotence: scripts/workflow/init/README.md) | steps outside the repo (GitHub, Vercel, external services): `docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md`
 rules: run only on the user's words (it creates a GitHub repo and pushes) | one approval only, at the plan (it includes the commit and push instruction) | never fill an answer by guessing: ask one question at a time (2 ASK) | keep upstream's history (shallow → run `git fetch --unshallow` first) | rerunning is safe: the command skips the steps already done
 
+## 0. INSTALL (every time)
+- `pnpm install` first, every run (fast when already done): `pnpm workflow init status` runs the repo's code, so it cannot start before the install
+- it fails → show its output; STOP (the cause is outside this setup: node, pnpm, the network)
+
 ## 1. PRE-CHECK
 status: `pnpm workflow init status` draws the road and the state table (read-only); show its output as printed, never draw it by hand | the skill passes only the stage (and `--asked`, `--table`, `--repo`, `--answers`)
 1. `pnpm workflow init status --stage=check` → show it, then act on each row's next move in table order:
    - clone `origin なし` → ask for the fork source URL; STOP: wait | `走らせ直し` = a rerun (go on, the plan shows the steps already done)
    - clone `…そのもの` = this checkout is the fork source itself (e.g. Tier1's own work place), not a clone → show the row's reasons, say /settle runs in a new clone of it; STOP (ask nothing, write nothing)
-   - `履歴` `浅い` → run `git fetch --unshallow` (it only adds history) | `部品` `なし` → `pnpm install` now (the plan in 3 runs the repo's code)
+   - `履歴` `浅い` → run `git fetch --unshallow` (it only adds history) | `部品` reads `あり` after 0 | `なし` = the install in 0 did not finish → run 0 again
    - GitHub `未ログイン` → ask for `! gh auth login`; STOP: wait | `gh なし` → ask the user to install gh; STOP: wait
 2. `<name>` and `[github-owner]` from `$ARGUMENTS` | owner omitted → the login on the GitHub row
 3. `pnpm workflow init status --stage=check --repo=<owner>/<name>` → show it | `リポ` `中身あり` → STOP: confirm it is safe as the push target
