@@ -62,7 +62,7 @@ test("after が無いセットアップ定義を指せば失敗", () => {
 test("guide が docs/setup/services/<セットアップ定義の名前>.md でなければ失敗", () => {
   const wrongName = service("src/lib/google", "google", body({ guide: "docs/setup/services/gmail.md" }));
   const wrongDir = service("src/lib/line", "line", body({ guide: "docs/setup/line.md" }));
-  const notString = service("src/lib/x", "x", "{ title: \"t\", need: {}, env: {}, humanOnly: [], guide: 1 }");
+  const notString = service("src/lib/x", "x", "{ title: \"t\", category: \"login\", need: {}, env: {}, humanOnly: [], guide: 1 }");
   const { problems } = checkSetupServices({ implementations: [], services: [wrongName, wrongDir, notString], isUpstream: upstream });
   assert.equal(problems.length, 3);
   for (const p of problems) assert.match(p, /guide は docs\/setup\/services\/(google|line|x)\.md/);
