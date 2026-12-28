@@ -2,7 +2,7 @@
 // - メール: 件名と見える文面が前の送り方(config の copy を管理者のお知らせのメールに入れたもの)と同じ
 // - inApp: レイアウトの要約(題 = 件名、本文 = 本文)。失効の 2 本は前の短い本文ではなくメールと同じ本文になる(指令 55、S6 まで)。
 //   残高の変更は題と本文が前の組み立て(buildTitle・buildBody)と同じ
-// - 送る口と同じくレイアウト(statement・notice)の描き方で描く
+// - 送る口と同じくレイアウト simple(シンプル)の描き方で描く
 // 実行: pnpm test src/domains/core/wallet/messages
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -73,8 +73,6 @@ function inAppOf(definition: { layout: string; values: Readonly<Record<string, u
   return { title: summary.title, body: summary.body };
 }
 
-const FOOTER = "ご不明な点がございましたら、 お気軽にお問い合わせください。";
-
 test("失効の予告: メールと inApp の文面が前と同じ", tier1Only, async () => {
   const vars = {
     currencyLabel: "コイン",
@@ -88,11 +86,11 @@ test("失効の予告: メールと inApp の文面が前と同じ", tier1Only, 
   assert.equal(drawn.subject, "コインの有効期限が近づいています");
   assert.equal(
     drawn.text,
-    `【next-starter】コインの有効期限が近づいています next-starter からのお知らせ 山田 様 1,000 コイン が 2026年12月1日 に有効期限を迎えます。 期限を過ぎた分は失効しますので、お早めにご利用ください。 ${FOOTER}`,
+    "コインの有効期限が近づいています 山田 様 1,000 コイン が 2026年12月1日 に有効期限を迎えます。 期限を過ぎた分は失効しますので、お早めにご利用ください。",
   );
   assert.deepEqual(inAppOf(expiringNotice, vars), {
     title: "コインの有効期限が近づいています",
-    body: "1,000 コイン が 2026年12月1日 に有効期限を迎えます。\n期限を過ぎた分は失効しますので、お早めにご利用ください。",
+    body: "山田 様\n\n1,000 コイン が 2026年12月1日 に有効期限を迎えます。\n期限を過ぎた分は失効しますので、お早めにご利用ください。",
   });
 });
 
@@ -109,11 +107,11 @@ test("失効の本通知: メールと inApp の文面が前と同じ", tier1Onl
   assert.equal(drawn.subject, "コインが失効しました");
   assert.equal(
     drawn.text,
-    `【next-starter】コインが失効しました next-starter からのお知らせ お客様 様 有効期限切れにより 500 コイン が失効しました。 失効後の残高: 300 コイン ${FOOTER}`,
+    "コインが失効しました お客様 様 有効期限切れにより 500 コイン が失効しました。 失効後の残高: 300 コイン",
   );
   assert.deepEqual(inAppOf(expiredNotice, vars), {
     title: "コインが失効しました",
-    body: "有効期限切れにより 500 コイン が失効しました。\n失効後の残高: 300 コイン",
+    body: "お客様 様\n\n有効期限切れにより 500 コイン が失効しました。\n失効後の残高: 300 コイン",
   });
 });
 
@@ -154,8 +152,8 @@ test("カテゴリー: 失効の予告・失効・残高の変更はどれも種
   );
 });
 
-test("レイアウト: 失効の 2 本は statement(明細)、残高の変更は notice(汎用)", () => {
-  assert.equal(expiringNotice.layout, "statement");
-  assert.equal(expiredNotice.layout, "statement");
-  assert.equal(adjustmentNotice.layout, "notice");
+test("レイアウト: 3 本ともシンプル(D241)", () => {
+  assert.equal(expiringNotice.layout, "simple");
+  assert.equal(expiredNotice.layout, "simple");
+  assert.equal(adjustmentNotice.layout, "simple");
 });

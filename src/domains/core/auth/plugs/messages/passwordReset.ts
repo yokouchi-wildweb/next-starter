@@ -1,7 +1,7 @@
 // src/domains/core/auth/plugs/messages/passwordReset.ts
 //
 // パスワードの再設定のリンク。送り手: services/server/verificationLinks(kind reset、呼び手は services/server/reset の requestPasswordReset)。
-// 止められない連絡(required)。リンクは秘密。レイアウト: link(認証のリンク、messaging/plugs/messagingLayouts/link)
+// 止められない連絡(required)。リンクは秘密。レイアウト: simple(D241)
 
 import { z } from "zod";
 
@@ -21,15 +21,11 @@ export const message = defineMessage({
   varNames: {
     resetUrl: { alias: "リセットのURL", description: "パスワードを再設定するリンク(秘密)" },
   },
-  layout: "link",
+  layout: "simple",
   values: {
     subject: "パスワードのリセット",
-    preheader: "パスワードのリセット",
     heading: "パスワードのリセット",
-    received: "パスワードリセットのリクエストを受け付けました。",
-    buttonGuide: "以下のボタンをクリックして、新しいパスワードを設定してください。",
+    body: "パスワードリセットのリクエストを受け付けました。\n\n以下のボタンをクリックして、新しいパスワードを設定してください。\n\nこのメールに心当たりがない場合は、無視してください。\nパスワードは変更されません。",
     button: { label: "パスワードをリセットする", url: "{{resetUrl}}" },
-    urlGuide: "ボタンがクリックできない場合は、以下のURLをブラウザに貼り付けてください。",
-    footer: "このメールに心当たりがない場合は、無視してください。\nパスワードは変更されません。",
   },
 });

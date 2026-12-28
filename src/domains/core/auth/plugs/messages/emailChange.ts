@@ -1,7 +1,7 @@
 // src/domains/core/auth/plugs/messages/emailChange.ts
 //
 // メールアドレスの変更・登録の確認(新しいアドレスへ送る、D81)。送り手: services/server/verificationLinks(kind email_change、呼び手 account/emailChange.ts)
-// 止められない連絡(required)。リンクは秘密。レイアウト: link(認証のリンク、messaging/plugs/messagingLayouts/link)
+// 止められない連絡(required)。リンクは秘密。レイアウト: simple(D241)
 
 import { z } from "zod";
 
@@ -24,15 +24,11 @@ export const message = defineMessage({
     newEmail: { alias: "新しいメールアドレス", description: "変更後のメールアドレス" },
     verificationUrl: { alias: "変更の確認のURL", description: "メールアドレスの変更を確かめるリンク(秘密)" },
   },
-  layout: "link",
+  layout: "simple",
   values: {
     subject: "メールアドレス変更の確認",
-    preheader: "メールアドレス変更の確認",
     heading: "メールアドレス変更の確認",
-    received: "メールアドレスを {{newEmail}} に変更するリクエストを受け付けました。",
-    buttonGuide: "以下のボタンをクリックして、メールアドレスの変更を完了してください。",
+    body: "メールアドレスを {{newEmail}} に変更するリクエストを受け付けました。\n\n以下のボタンをクリックして、メールアドレスの変更を完了してください。\n\nこのメールに心当たりがない場合は、無視してください。\nメールアドレスは変更されません。",
     button: { label: "メールアドレスを変更する", url: "{{verificationUrl}}" },
-    urlGuide: "ボタンがクリックできない場合は、以下のURLをブラウザに貼り付けてください。",
-    footer: "このメールに心当たりがない場合は、無視してください。\nメールアドレスは変更されません。",
   },
 });

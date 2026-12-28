@@ -178,18 +178,10 @@ edit src/domains/core/auth/plugs/pageGuardUser/session.ts  # 差替点 authPageG
 edit src/domains/core/auth/plugs/proxyUser/session.ts  # 差替点 authProxyUser(src/domains/core/auth/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/auth/plugs/routeFactoryUser/session.ts  # 差替点 authRouteFactoryUser(src/domains/core/auth/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/couponIssuerGrant/services/server/programConfig.ts  # 差替点 programConfig(src/domains/core/couponIssuerGrant/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/alert/AlertEmail.tsx  # 差替点 alertEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/alert/AlertInApp.tsx  # 差替点 alertInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/link/LinkEmail.tsx  # 差替点 linkEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/link/LinkInApp.tsx  # 差替点 linkInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeEmail.tsx  # 差替点 noticeEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeInApp.tsx  # 差替点 noticeInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/simple/SimpleEmail.tsx  # 差替点 simpleEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/simple/SimpleInApp.tsx  # 差替点 simpleInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/statement/StatementEmail.tsx  # 差替点 statementEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/statement/StatementInApp.tsx  # 差替点 statementInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeEmail.tsx  # 差替点 welcomeEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
-edit src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeInApp.tsx  # 差替点 welcomeInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/purchaseRequest/services/server/payment/sessionEnricher.ts  # 差替点 sessionEnricher(src/domains/core/purchaseRequest/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/rateLimit/plugs/routeFactoryRateLimit/ipRate.ts  # 差替点 rateLimitRouteFactoryRateLimit(src/domains/core/rateLimit/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/lib/mail/frame/MailFrame.tsx  # 差替点 mailFrame(src/lib/mail/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
@@ -202,18 +194,10 @@ add src/domains/core/auth/plugs/pageGuardUser/session.replace.{ts,tsx}  # 差替
 add src/domains/core/auth/plugs/proxyUser/session.replace.{ts,tsx}  # 差替点 authProxyUser の丸ごと置き換え
 add src/domains/core/auth/plugs/routeFactoryUser/session.replace.{ts,tsx}  # 差替点 authRouteFactoryUser の丸ごと置き換え
 add src/domains/core/couponIssuerGrant/services/server/programConfig.replace.{ts,tsx}  # 差替点 programConfig の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/alert/AlertEmail.replace.{ts,tsx}  # 差替点 alertEmail の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/alert/AlertInApp.replace.{ts,tsx}  # 差替点 alertInApp の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/link/LinkEmail.replace.{ts,tsx}  # 差替点 linkEmail の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/link/LinkInApp.replace.{ts,tsx}  # 差替点 linkInApp の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeEmail.replace.{ts,tsx}  # 差替点 noticeEmail の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeInApp.replace.{ts,tsx}  # 差替点 noticeInApp の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/simple/SimpleEmail.replace.{ts,tsx}  # 差替点 simpleEmail の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/simple/SimpleInApp.replace.{ts,tsx}  # 差替点 simpleInApp の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/statement/StatementEmail.replace.{ts,tsx}  # 差替点 statementEmail の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/statement/StatementInApp.replace.{ts,tsx}  # 差替点 statementInApp の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeEmail.replace.{ts,tsx}  # 差替点 welcomeEmail の丸ごと置き換え
-add src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeInApp.replace.{ts,tsx}  # 差替点 welcomeInApp の丸ごと置き換え
 add src/domains/core/purchaseRequest/services/server/payment/sessionEnricher.replace.{ts,tsx}  # 差替点 sessionEnricher の丸ごと置き換え
 add src/domains/core/rateLimit/plugs/routeFactoryRateLimit/ipRate.replace.{ts,tsx}  # 差替点 rateLimitRouteFactoryRateLimit の丸ごと置き換え
 add src/lib/mail/frame/MailFrame.replace.{ts,tsx}  # 差替点 mailFrame の丸ごと置き換え

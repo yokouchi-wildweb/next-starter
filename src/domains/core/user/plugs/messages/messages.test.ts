@@ -1,6 +1,6 @@
 // user のシステムの連絡(登録の完了の知らせ 2 本)の検査:
 // - 件名と見える文面が前のテンプレート(createMailTemplate の user/mail/*Email.tsx)と同じ(文面は前のテンプレートを描いて写した値)
-// - 送る口と同じくレイアウト welcome(ようこそ)のメールの描き方で描く
+// - 送る口と同じくレイアウト simple(シンプル)のメールの描き方で描く
 // 実行: pnpm test src/domains/core/user/messages
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -61,9 +61,7 @@ async function draw(definition: { vars: { parse: (v: unknown) => unknown }; layo
   return { subject: summary.title, text: visibleText(html) };
 }
 
-const TAIL = "ご不明な点がございましたら、 お気軽にお問い合わせください。";
-
-test("registrationComplete: 件名と文面が前のテンプレートと同じ", tier1Only, async () => {
+test("registrationComplete: 件名と文面が前のテンプレートと同じ(札・問い合わせの決まり文句は無い、D236)", tier1Only, async () => {
   const drawn = await draw(registrationComplete, {
     displayName: "山田",
     serviceNameShort: "next-starter",
@@ -72,7 +70,7 @@ test("registrationComplete: 件名と文面が前のテンプレートと同じ"
   assert.equal(drawn.subject, "【next-starter】会員登録が完了しました");
   assert.equal(
     drawn.text,
-    `【next-starter】会員登録が完了しました 登録完了 会員登録が完了しました 山田 様 この度は、next-starterに ご登録いただき、 誠にありがとうございます。 早速サービスをご利用ください。 トップページへ ${TAIL}`,
+    "会員登録が完了しました 山田 様 この度は、next-starterに ご登録いただき、 誠にありがとうございます。 早速サービスをご利用ください。 トップページへ ボタンが押せない場合は、次の URL を開いてください。 https://x.test",
   );
 });
 
@@ -84,7 +82,7 @@ test("earlyRegistrationComplete: 件名と文面が前のテンプレートと�
   assert.equal(drawn.subject, "【next-starter】事前登録が完了しました");
   assert.equal(
     drawn.text,
-    `【next-starter】事前登録が完了しました 事前登録完了 事前登録が完了しました 山田 様 この度は、next-starterの 事前登録にお申し込みいただき、 誠にありがとうございます。 サービス開始時に改めてご案内いたします。 今しばらくお待ちください。 ${TAIL}`,
+    "事前登録が完了しました 山田 様 この度は、next-starterの 事前登録にお申し込みいただき、 誠にありがとうございます。 サービス開始時に改めてご案内いたします。 今しばらくお待ちください。",
   );
 });
 
@@ -97,7 +95,7 @@ test("カテゴリー registrationComplete(取引、好みを見ない、メー�
   assert.deepEqual(categories.registrationComplete.channels, ["email"]);
 });
 
-test("レイアウト: 2 本とも welcome(ようこそ)", () => {
-  assert.equal(registrationComplete.layout, "welcome");
-  assert.equal(earlyRegistrationComplete.layout, "welcome");
+test("レイアウト: 2 本ともシンプル(D241)", () => {
+  assert.equal(registrationComplete.layout, "simple");
+  assert.equal(earlyRegistrationComplete.layout, "simple");
 });

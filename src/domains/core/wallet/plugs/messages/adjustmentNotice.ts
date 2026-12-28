@@ -40,9 +40,9 @@ export const message = defineMessage({
     amount: { alias: "額", description: "符号なしの額(例 1,000 コイン)" },
     reason: { alias: "理由", description: "変更の理由だけ(見出し・改行なし。無ければ空)" },
   },
-  layout: "notice",
+  layout: "simple",
   values: {
     subject: "{{currencyLabel}}残高が変更されました",
-    blocks: [{ type: "paragraph", text: "操作: {{methodLabel}}\n金額: {{delta}}\n残高: {{balance}}{{reasonLine}}" }],
+    body: "操作: {{methodLabel}}\n金額: {{delta}}\n残高: {{balance}}{{reasonLine}}",
   },
 });

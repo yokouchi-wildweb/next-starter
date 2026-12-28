@@ -140,6 +140,6 @@ export const provider: ReservedUserNameProvider = {
 | `user.registrationComplete` | `signupMode` が `earlyRegistration` 以外 | `displayName`・`serviceNameShort`・`siteUrl`（`business.url`、ボタンの行き先） |
 | `user.earlyRegistrationComplete` | `signupMode` が `earlyRegistration` | `displayName`・`serviceNameShort`（ボタンなし） |
 
-- 取引の連絡（好みを見ない）。定義 `plugs/messages/<名前>.ts`、見た目はひな形 `welcome`（ようこそ、`src/domains/core/messaging/plugs/messagingLayouts/welcome/`。見た目を替える fork はその描き方の `.replace`、文言は上書きの `values`）
-- 欄: ロゴ（事業の設定）と `badge` 札 → `heading` お祝いの行 → `thanks` お礼 → 区切り → `guide` 案内 → `button`（あれば）→ 区切り → `footer`。改行はそのまま出す
+- 取引の連絡（好みを見ない）。定義 `plugs/messages/<名前>.ts`、見た目はレイアウト `simple`（シンプル、D241、`src/domains/core/messaging/plugs/messagingLayouts/simple/`。見た目を替える fork はその描き方の `.replace`、文言は上書きの `values`）
+- 欄: `heading` 見出し → `body` 本文（宛名 + お礼 + 案内、段落は空行で区切る。改行はそのまま出す）→ `button`（あれば）
 - 件名と文面の回帰: `pnpm test src/domains/core/user/messages`

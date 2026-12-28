@@ -94,34 +94,6 @@ export const extensionPoints = {
     side: "client",
     key: "layout",
   },
-  // 差替点: 1 行スイッチ AlertEmail(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  alertEmail: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/alert/AlertEmail.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/alert/AlertEmail.default", name: "AlertEmailProps" },
-    side: "server",
-  },
-  // 差替点: 1 行スイッチ AlertInApp(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  alertInApp: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/alert/AlertInApp.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/alert/AlertInApp.default", name: "AlertInAppProps" },
-    side: "client",
-  },
-  // 差替点: 1 行スイッチ LinkEmail(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  linkEmail: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/link/LinkEmail.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/link/LinkEmail.default", name: "LinkEmailProps" },
-    side: "server",
-  },
-  // 差替点: 1 行スイッチ LinkInApp(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  linkInApp: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/link/LinkInApp.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/link/LinkInApp.default", name: "LinkInAppProps" },
-    side: "client",
-  },
   // 差替点: 1 行スイッチ NoticeEmail(fork は隣に <名前>.replace を作りスイッチを向け替える)
   noticeEmail: {
     change: "replace",
@@ -148,34 +120,6 @@ export const extensionPoints = {
     change: "replace",
     default: "src/domains/core/messaging/plugs/messagingLayouts/simple/SimpleInApp.default.tsx",
     type: { from: "@/domains/core/messaging/plugs/messagingLayouts/simple/SimpleInApp.default", name: "SimpleInAppProps" },
-    side: "client",
-  },
-  // 差替点: 1 行スイッチ StatementEmail(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  statementEmail: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/statement/StatementEmail.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/statement/StatementEmail.default", name: "StatementEmailProps" },
-    side: "server",
-  },
-  // 差替点: 1 行スイッチ StatementInApp(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  statementInApp: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/statement/StatementInApp.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/statement/StatementInApp.default", name: "StatementInAppProps" },
-    side: "client",
-  },
-  // 差替点: 1 行スイッチ WelcomeEmail(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  welcomeEmail: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeEmail.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeEmail.default", name: "WelcomeEmailProps" },
-    side: "server",
-  },
-  // 差替点: 1 行スイッチ WelcomeInApp(fork は隣に <名前>.replace を作りスイッチを向け替える)
-  welcomeInApp: {
-    change: "replace",
-    default: "src/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeInApp.default.tsx",
-    type: { from: "@/domains/core/messaging/plugs/messagingLayouts/welcome/WelcomeInApp.default", name: "WelcomeInAppProps" },
     side: "client",
   },
 };

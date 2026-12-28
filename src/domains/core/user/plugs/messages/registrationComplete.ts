@@ -1,7 +1,7 @@
 // src/domains/core/user/plugs/messages/registrationComplete.ts
 //
 // 会員登録の完了の知らせ(signupMode が earlyRegistration でないとき)。送り手: services/server/registration/sendRegistrationCompleteMail.ts
-// カテゴリー registrationComplete(種別 transactional、好みを見ない)。レイアウト: welcome(ようこそ、messaging/plugs/messagingLayouts/welcome)
+// カテゴリー registrationComplete(種別 transactional、好みを見ない)。レイアウト: simple(D241)
 
 import { z } from "zod";
 
@@ -25,15 +25,11 @@ export const message = defineMessage({
     serviceNameShort: { alias: "サービスの短い名前", description: "このサービスの短い名前(件名の頭など)" },
     siteUrl: { alias: "サイトの正式なURL", description: "サイトの正式な URL(メールの本文に出す)" },
   },
-  layout: "welcome",
+  layout: "simple",
   values: {
     subject: "【{{serviceNameShort}}】会員登録が完了しました",
-    preheader: "【{{serviceNameShort}}】会員登録が完了しました",
-    badge: "登録完了",
     heading: "会員登録が完了しました",
-    thanks: "{{displayName}} 様\n\nこの度は、{{serviceNameShort}}に\nご登録いただき、\n誠にありがとうございます。",
-    guide: "早速サービスをご利用ください。",
+    body: "{{displayName}} 様\n\nこの度は、{{serviceNameShort}}に\nご登録いただき、\n誠にありがとうございます。\n\n早速サービスをご利用ください。",
     button: { label: "トップページへ", url: "{{siteUrl}}" },
-    footer: "ご不明な点がございましたら、\nお気軽にお問い合わせください。",
   },
 });

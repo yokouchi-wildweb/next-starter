@@ -200,9 +200,10 @@ return response;
 
 - required の 4 本は要求の中で短く送り直し、メールの配達が `sent` でなければ(失敗・不明・宛先の停止)DomainError(500)「…の送信に失敗しました: <理由>」(`sendMailMessage.ts`)
 - 見た目はレイアウト(`src/domains/core/messaging/plugs/messagingLayouts/`、欄は意味で名づけ)
-  - リンクの 4 本 = レイアウト `link`(認証のリンク): `heading` → `received` 受付の文 → `buttonGuide` → ボタン(`button`)→ `urlGuide` → ボタンの URL をそのまま出す → `footer`
-  - セキュリティの知らせ 4 本(`accountLocked`・`loginAdded`・`passwordChanged`・`emailChanged`)= レイアウト `alert`(セキュリティの警告): `heading` → `explanation` → 情報の箱(`details` = 発生時刻・提供元。アクセス元 IP は載せない、D131)→ `notYou`(最初の行を太字)→ `footer`。心当たりがある場合の段落 `ifYou` は無い(D130)
-  - `loginAdded`・`passwordChanged`・`emailChanged` の `notYou` = 固定の文『第三者による不正な操作のおそれがあります。…下記のお問い合わせ先までご連絡ください。』+ 行『お問い合わせ先: {{contactEmail}}』(D129)。送り手が `securityNoticeContact()`(`@/business` の `company.email`)で埋め、空なら行を出さない
+  - 8 本ともレイアウト `simple`(シンプル、D241): `heading` → `body`(段落は空行で区切る)→ 表 `details` → ボタン `button`(押せない時の URL はボタンの部品が下に出す)
+  - リンクの 4 本: 本文 = 受付の文 + ボタンの案内 + 心当たりがない場合の文。セキュリティの知らせ 4 本(`accountLocked`・`loginAdded`・`passwordChanged`・`emailChanged`): 本文 = 説明 + 心当たりがない場合の文、表 = 発生時刻・提供元(アクセス元 IP は載せない、D131)。心当たりがある場合の段落は無い(D130)
+  - `loginAdded`・`passwordChanged`・`emailChanged`: 心当たりがない場合 = 固定の文『第三者による不正な操作のおそれがあります。…下記のお問い合わせ先までご連絡ください。』(D129)+ 表の行『お問い合わせ先』= `{{contactEmail}}`。送り手が `securityNoticeContact()`(`@/business` の `company.email`)で埋め、空なら表の行を出さない
+  - メール全体に通じる決まり文句(自動送信・返信不可など)は連絡に書かない: メールの共通設定の末尾の文(D236・D237)
 
 ## Extension
 

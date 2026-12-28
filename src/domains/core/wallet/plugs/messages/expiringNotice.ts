@@ -4,7 +4,7 @@
 // 送る段(何日前)は wallet の config(expiration[<通貨>].notice.preExpiry)、送信チャンネルはカテゴリー、文面はここ。
 // 段ごとに文面を変えたいときは override で {{daysBefore}} を使う(段ごとの文面の設定は無い)。
 // カテゴリー walletExpiring(種別 transactional = 利用者は止められない、送るかは wallet の config の段が決める D207・D208)。二重送信の鍵: wallet-expiring:<通貨>:<日数>:<利用者>:<失効日>
-// レイアウト: statement(明細、messaging/plugs/messagingLayouts/statement。サービス内通知の一覧は要約 = 件名と短い本文、詳細はレイアウトの描き方)
+// レイアウト: simple(D241。サービス内通知・LINE は要約 = 件名と本文)
 
 import { z } from "zod";
 
@@ -37,14 +37,9 @@ export const message = defineMessage({
     displayName: { alias: "表示名", description: "受け取る人の宛名(名前が無ければ「お客様」)" },
     serviceNameShort: { alias: "サービスの短い名前", description: "このサービスの短い名前(件名の頭など)" },
   },
-  layout: "statement",
+  layout: "simple",
   values: {
     subject: "{{currencyLabel}}の有効期限が近づいています",
-    preheader: "【{{serviceNameShort}}】{{currencyLabel}}の有効期限が近づいています",
-    badge: "{{serviceNameShort}} からのお知らせ",
-    addressee: "{{displayName}} 様",
-    body: "{{amount}} が {{expiresOn}} に有効期限を迎えます。\n期限を過ぎた分は失効しますので、お早めにご利用ください。",
-    footer: "ご不明な点がございましたら、\nお気軽にお問い合わせください。",
-    shortBody: "{{amount}} が {{expiresOn}} に失効します。",
+    body: "{{displayName}} 様\n\n{{amount}} が {{expiresOn}} に有効期限を迎えます。\n期限を過ぎた分は失効しますので、お早めにご利用ください。",
   },
 });

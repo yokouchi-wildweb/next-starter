@@ -201,7 +201,7 @@ await messagingService.sendMessageToMany(campaign, {
    - promotion（promotion「キャンペーン情報」、管理者が書く宣伝の既定）/ announcement（「運営からのお知らせ」）/ operatorDirect（direct「個別のご連絡」、管理者からの個別の連絡と一括の既定）。上流のこの 3 つは `adminLabel` を持たず両画面で同じ名前（D185）
    - カテゴリーの名前は 2 つ: `label` = 利用者に見せる（好みの設定・配信停止・受け取り箱）、`adminLabel` = 管理画面（無い = `label`）
    - 種別の表示名（config の `kindLabels`: 種別ごとに `label`（利用者の画面）と任意の `adminLabel`（管理画面、無ければ label）。fork は `src/config/domains/messaging.config.ts` で変える。読むのは `presenters.ts` の `messageKindLabel` / `messageKindAdminLabel`、D186・D187・D189）。上流の既定: functional 機能通知 / transactional 手続き通知 / security セキュリティ / announcement 運営告知 / direct 個別連絡 / activity アクティビティ / promotion プロモーション
-4. 見た目 = レイアウト（`plugs/messagingLayouts/<名前>/`、plugs/messagingLayouts/README.md）。上流は simple（シンプル）・notice（汎用）・link（認証のリンク）・welcome（ようこそ）・statement（明細）・alert（セキュリティの警告）。定義は `layout` と `values`（レイアウトの欄の中身）を書く
+4. 見た目 = レイアウト（`plugs/messagingLayouts/<名前>/`、plugs/messagingLayouts/README.md）。上流は simple（シンプル）・notice（汎用）の 2 つ（D241、上流の連絡は全部 simple）。定義は `layout` と `values`（レイアウトの欄の中身）を書く
 5. 実例: auth の連絡（link・alert）・user の連絡（welcome）・wallet の失効の知らせ（statement、cron、`runAsSystem` + 冪等の鍵）と残高の変更（notice）・管理者が記録の宛先から送る bankTransferReview のお振込の確認（statement、`recordVars`・`adminTargets: ["records"]`）
 
 ### 運用で間違えやすい線

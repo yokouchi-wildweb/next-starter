@@ -1,7 +1,7 @@
 // src/domains/core/auth/plugs/messages/earlyRegistration.ts
 //
 // 事前登録のメールアドレスの確認(自前の確かめのリンク、『続ける』で確かめる D65)。送り手: services/server/verificationLinks(kind signup・入口 entry)。
-// 止められない連絡(required)。リンクは秘密。レイアウト: link(認証のリンク、messaging/plugs/messagingLayouts/link)
+// 止められない連絡(required)。リンクは秘密。レイアウト: simple(D241)
 
 import { z } from "zod";
 
@@ -25,15 +25,11 @@ export const message = defineMessage({
     verificationUrl: { alias: "確認のURL", description: "メールアドレスを確かめるリンク(秘密)" },
     serviceNameShort: { alias: "サービスの短い名前", description: "このサービスの短い名前(件名の頭など)" },
   },
-  layout: "link",
+  layout: "simple",
   values: {
     subject: "【{{serviceNameShort}}】事前登録のメールアドレス確認",
-    preheader: "【{{serviceNameShort}}】事前登録のメールアドレス確認",
     heading: "事前登録のメールアドレス確認",
-    received: "{{email}} 宛に事前登録のリクエストを受け付けました。",
-    buttonGuide: "以下のボタンをクリックして、メールアドレスの確認を完了してください。",
+    body: "{{email}} 宛に事前登録のリクエストを受け付けました。\n\n以下のボタンをクリックして、メールアドレスの確認を完了してください。\n\nこのメールに心当たりがない場合は、無視してください。",
     button: { label: "メールアドレスを確認する", url: "{{verificationUrl}}" },
-    urlGuide: "ボタンがクリックできない場合は、以下のURLをブラウザに貼り付けてください。",
-    footer: "このメールに心当たりがない場合は、無視してください。",
   },
 });

@@ -3,7 +3,7 @@
 // 失効の本通知(有効期限切れで残高を没収した後)。送り手: services/server/notification/sendExpiredNotices.ts(cron wallet-expiration-notice)
 // 送るかは wallet の config(expiration[<通貨>].notice.expired)、送信チャンネルはカテゴリー、文面はここ。
 // カテゴリー walletExpired(種別 transactional)。二重送信の鍵: wallet-expired:<履歴の id>
-// レイアウト: statement(明細、messaging/plugs/messagingLayouts/statement。サービス内通知の一覧は要約 = 件名と短い本文、詳細はレイアウトの描き方)
+// レイアウト: simple(D241。サービス内通知・LINE は要約 = 件名と本文)
 
 import { z } from "zod";
 
@@ -36,14 +36,9 @@ export const message = defineMessage({
     displayName: { alias: "表示名", description: "受け取る人の宛名(名前が無ければ「お客様」)" },
     serviceNameShort: { alias: "サービスの短い名前", description: "このサービスの短い名前(件名の頭など)" },
   },
-  layout: "statement",
+  layout: "simple",
   values: {
     subject: "{{currencyLabel}}が失効しました",
-    preheader: "【{{serviceNameShort}}】{{currencyLabel}}が失効しました",
-    badge: "{{serviceNameShort}} からのお知らせ",
-    addressee: "{{displayName}} 様",
-    body: "有効期限切れにより {{amount}} が失効しました。\n失効後の残高: {{balanceAfter}}",
-    footer: "ご不明な点がございましたら、\nお気軽にお問い合わせください。",
-    shortBody: "有効期限切れにより {{amount}} が失効しました。（残高: {{balanceAfter}}）",
+    body: "{{displayName}} 様\n\n有効期限切れにより {{amount}} が失効しました。\n失効後の残高: {{balanceAfter}}",
   },
 });

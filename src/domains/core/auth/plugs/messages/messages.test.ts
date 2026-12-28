@@ -1,4 +1,4 @@
-// auth のシステムの連絡(messages/<名前>.ts、レイアウト link・alert)の検査:
+// auth のシステムの連絡(messages/<名前>.ts、レイアウト simple)の検査:
 // - 件名と見える文面が前のテンプレート(createMailTemplate の auth/mail/*Email.tsx)と同じ(文面は前のテンプレートを描いて写した値)
 // - トークン入りのリンクは秘密の印(secretVar)、認証の流れが依る 4 本は required
 // - 送る口と同じくレイアウトのメールの描き方(layoutEmails)で描く
@@ -69,14 +69,14 @@ async function draw(definition: { vars: { parse: (v: unknown) => unknown }; layo
   return { subject: summary.title, text: visibleText(html) };
 }
 
-const LINK_TAIL = "ボタンがクリックできない場合は、以下のURLをブラウザに貼り付けてください。";
+const BUTTON_TAIL = "ボタンが押せない場合は、次の URL を開いてください。";
 
-test("verification: 件名と文面が前のテンプレートと同じ", tier1Only, async () => {
+test("verification: 件名と文面が前のテンプレートと同じ(シンプルの形、D241)", tier1Only, async () => {
   const drawn = await draw(verification, { email: "a@x.test", verificationUrl: "https://x.test/v?oob=1" });
   assert.equal(drawn.subject, "メールアドレスの確認");
   assert.equal(
     drawn.text,
-    `メールアドレスの確認 メールアドレスの確認 a@x.test 宛に登録のリクエストを受け付けました。 以下のボタンをクリックして、メールアドレスの確認を完了してください。 メールアドレスを確認する ${LINK_TAIL} https://x.test/v?oob=1 このメールに心当たりがない場合は、無視してください。`,
+    `メールアドレスの確認 a@x.test 宛に登録のリクエストを受け付けました。 以下のボタンをクリックして、メールアドレスの確認を完了してください。 このメールに心当たりがない場合は、無視してください。 メールアドレスを確認する ${BUTTON_TAIL} https://x.test/v?oob=1`,
   );
 });
 
@@ -89,7 +89,7 @@ test("earlyRegistration: 件名と文面が前のテンプレートと同じ", t
   assert.equal(drawn.subject, "【next-starter】事前登録のメールアドレス確認");
   assert.equal(
     drawn.text,
-    `【next-starter】事前登録のメールアドレス確認 事前登録のメールアドレス確認 a@x.test 宛に事前登録のリクエストを受け付けました。 以下のボタンをクリックして、メールアドレスの確認を完了してください。 メールアドレスを確認する ${LINK_TAIL} https://x.test/v?oob=1 このメールに心当たりがない場合は、無視してください。`,
+    `事前登録のメールアドレス確認 a@x.test 宛に事前登録のリクエストを受け付けました。 以下のボタンをクリックして、メールアドレスの確認を完了してください。 このメールに心当たりがない場合は、無視してください。 メールアドレスを確認する ${BUTTON_TAIL} https://x.test/v?oob=1`,
   );
 });
 
@@ -98,7 +98,7 @@ test("passwordReset: 件名と文面が前のテンプレートと同じ", tier1
   assert.equal(drawn.subject, "パスワードのリセット");
   assert.equal(
     drawn.text,
-    `パスワードのリセット パスワードのリセット パスワードリセットのリクエストを受け付けました。 以下のボタンをクリックして、新しいパスワードを設定してください。 パスワードをリセットする ${LINK_TAIL} https://x.test/r?oob=1 このメールに心当たりがない場合は、無視してください。 パスワードは変更されません。`,
+    `パスワードのリセット パスワードリセットのリクエストを受け付けました。 以下のボタンをクリックして、新しいパスワードを設定してください。 このメールに心当たりがない場合は、無視してください。 パスワードは変更されません。 パスワードをリセットする ${BUTTON_TAIL} https://x.test/r?oob=1`,
   );
 });
 
@@ -107,25 +107,22 @@ test("emailChange: 件名と文面が前のテンプレートと同じ", tier1On
   assert.equal(drawn.subject, "メールアドレス変更の確認");
   assert.equal(
     drawn.text,
-    `メールアドレス変更の確認 メールアドレス変更の確認 メールアドレスを n@x.test に変更するリクエストを受け付けました。 以下のボタンをクリックして、メールアドレスの変更を完了してください。 メールアドレスを変更する ${LINK_TAIL} https://x.test/e?oob=1 このメールに心当たりがない場合は、無視してください。 メールアドレスは変更されません。`,
+    `メールアドレス変更の確認 メールアドレスを n@x.test に変更するリクエストを受け付けました。 以下のボタンをクリックして、メールアドレスの変更を完了してください。 このメールに心当たりがない場合は、無視してください。 メールアドレスは変更されません。 メールアドレスを変更する ${BUTTON_TAIL} https://x.test/e?oob=1`,
   );
 });
 
-const LOCKED_HEAD =
-  "アカウントがセキュリティロックされました アカウントがセキュリティロックされました ご利用のアカウントで連続したログイン失敗が検知されたため、安全のためアカウントを一時的にロックしました。";
-const LOCKED_TAIL =
-  "お心当たりがない場合: 第三者によるログイン試行の可能性があります。サポートまでご連絡のうえ、パスワード変更をご検討ください。 このメールは自動送信されています。返信は受け付けておりません。";
-
-test("accountLocked: 件名と文面(アクセス元 IP の行・心当たりがある場合の段落は無い、D130 D131)", tier1Only, async () => {
+test("accountLocked: 件名と文面(アクセス元 IP の行・心当たりがある場合の段落は無い、D130 D131)。自動送信の決まり文句は共通のフッターへ(本文に無い)", tier1Only, async () => {
   const drawn = await draw(accountLocked, { occurredAt: "2026/11/11 9:00:00" });
   assert.equal(drawn.subject, "【重要】アカウントがセキュリティロックされました");
-  assert.equal(drawn.text, `${LOCKED_HEAD} 発生時刻 2026/11/11 9:00:00 ${LOCKED_TAIL}`);
+  assert.equal(
+    drawn.text,
+    "アカウントがセキュリティロックされました ご利用のアカウントで連続したログイン失敗が検知されたため、安全のためアカウントを一時的にロックしました。 お心当たりがない場合: 第三者によるログイン試行の可能性があります。サポートまでご連絡のうえ、パスワード変更をご検討ください。 発生時刻 2026/11/11 9:00:00",
+  );
 });
 
 const NOT_YOU = "お心当たりがない場合: 第三者による不正な操作のおそれがあります。お手数ですが、下記のお問い合わせ先までご連絡ください。";
-const FOOTER = "このメールは自動送信されています。返信は受け付けておりません。";
 
-test("セキュリティの知らせ 3 本: 心当たりがない場合 = 固定の文 + お問い合わせ先(D129)、ある場合の段落・IP は無い(D130 D131)", tier1Only, async () => {
+test("セキュリティの知らせ 3 本: 心当たりがない場合 = 固定の文 + 表のお問い合わせ先(D129)、ある場合の段落・IP は無い(D130 D131)", tier1Only, async () => {
   const cases: Array<{ definition: typeof loginAdded | typeof passwordChanged | typeof emailChanged; vars: Record<string, string>; info: string }> = [
     { definition: loginAdded, vars: { provider: "LINE", occurredAt: "2026/12/04 9:00:00" }, info: "提供元 LINE 追加時刻 2026/12/04 9:00:00" },
     { definition: passwordChanged, vars: { occurredAt: "2026/12/04 9:00:00" }, info: "変更時刻 2026/12/04 9:00:00" },
@@ -133,15 +130,13 @@ test("セキュリティの知らせ 3 本: 心当たりがない場合 = 固定
   ];
   for (const { definition, vars, info } of cases) {
     assert.equal("ip" in definition.vars.shape, false, definition.key);
-    assert.equal("ifYou" in definition.values, false, definition.key);
     const withContact = await draw(definition, { ...vars, contactEmail: "support@example.com" });
-    assert.ok(withContact.text.endsWith(`${info} ${NOT_YOU} お問い合わせ先: support@example.com ${FOOTER}`), `${definition.key}: ${withContact.text}`);
-    // お問い合わせ先が空(business の company.email が未記入)なら行を出さない
+    assert.ok(withContact.text.endsWith(`${NOT_YOU} ${info} お問い合わせ先 support@example.com`), `${definition.key}: ${withContact.text}`);
+    // お問い合わせ先が空(business の company.email が未記入)なら表の行を出さない
     const noContact = await draw(definition, { ...vars, contactEmail: "" });
-    assert.ok(noContact.text.endsWith(`${info} ${NOT_YOU} ${FOOTER}`), `${definition.key}: ${noContact.text}`);
+    assert.ok(noContact.text.endsWith(`${NOT_YOU} ${info}`), `${definition.key}: ${noContact.text}`);
   }
   assert.equal("ip" in accountLocked.vars.shape, false);
-  assert.equal("ifYou" in accountLocked.values, false);
 });
 
 test("秘密の印・required・記録・カテゴリー: リンクの 4 本は required で種別 functional のカテゴリー、ロックの知らせは種別 security のカテゴリー", () => {
@@ -167,7 +162,8 @@ test("秘密の印・required・記録・カテゴリー: リンクの 4 本は 
   );
 });
 
-test("レイアウト: リンクの 4 本は link(認証のリンク)、ロックの知らせは alert(セキュリティの警告)", () => {
-  for (const definition of [verification, earlyRegistration, passwordReset, emailChange]) assert.equal(definition.layout, "link", definition.key);
-  assert.equal(accountLocked.layout, "alert");
+test("レイアウト: 8 本ともシンプル(D241)", () => {
+  for (const definition of [verification, earlyRegistration, passwordReset, emailChange, accountLocked, loginAdded, passwordChanged, emailChanged]) {
+    assert.equal(definition.layout, "simple", definition.key);
+  }
 });

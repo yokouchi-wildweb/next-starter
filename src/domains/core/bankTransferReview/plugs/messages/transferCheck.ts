@@ -6,7 +6,7 @@
 // 記録から埋める値(recordVars): 宛名・選んだ審査の金額と申告日(同じ人の審査はまとめるので「、」でつないだ字)。
 // 管理者は送る時に件名・本文などのテキストを編集する(本文の既定は書き出しだけ)。
 // カテゴリー bankTransferCheck(種別 transactional、email・inApp とも既定で入、D165)。
-// レイアウト statement: メールは件名・本文、inApp の一覧は短い本文(前の一括メールのお知らせの文)
+// レイアウト: simple(D241)。本文の末尾 = 前の一括メールのお知らせの文(お知らせの一覧・LINE は本文を出す)
 
 import { z } from "zod";
 
@@ -37,14 +37,9 @@ export const message = defineMessage({
     submittedDates: { type: "line", required: true },
   },
   adminTargets: ["records"],
-  layout: "statement",
+  layout: "simple",
   values: {
     subject: "お振込に関するお知らせ",
-    preheader: "お振込のご確認に関するお知らせです",
-    badge: "{{serviceNameShort}} からのお知らせ",
-    addressee: "{{displayName}} 様",
-    body: "{{submittedDates}} にお申し出いただいたお振込({{paymentAmounts}})について、ご連絡いたします。",
-    footer: "ご不明な点がございましたら、\nお気軽にお問い合わせください。",
-    shortBody: "お振込のご確認に関する重要なお知らせをメールにて送付しております。お手数をおかけいたしますが、ご確認のほどお願いいたします。",
+    body: "{{displayName}} 様\n\n{{submittedDates}} にお申し出いただいたお振込({{paymentAmounts}})について、ご連絡いたします。\n\nお振込のご確認に関する重要なお知らせをメールにて送付しております。お手数をおかけいたしますが、ご確認のほどお願いいたします。",
   },
 });

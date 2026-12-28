@@ -82,17 +82,12 @@ test("1 行スイッチの既定: 何も足さない状態で今までと同じ(
   // (src/app/admin/_layout、指令 17 d2): AdminPage が描く行そのもので、fork の差し替えの口は隣の AdminHeader.replace(1 行スイッチ)。ちょうど 1 つの点の上流の項目(auth の routeFactoryUser・proxyUser・frameSession・pageGuardUser の session.default、rateLimit の ipRate.default)は差す側の plugs/<点>/ の 1 行スイッチ(地区の段 3、D53。ForkProviders は rootProviders に畳んだ)
   // MailFrame.default は全メールの枠(src/lib/mail/frame、指令 54 D122: fork は MailFrame.replace で一度に替える)
   // NoticeEmail.default・NoticeInApp.default は上流のレイアウト「汎用」の見た目(messaging/plugs/messagingLayouts/notice、指令 54 d5)
-  // Link・Welcome・Statement・Alert の Email / InApp.default は上流のレイアウト「認証のリンク」「ようこそ」「明細」「セキュリティの警告」の見た目(指令 55 d4)
   // SimpleEmail.default・SimpleInApp.default は上流のレイアウト「シンプル」の見た目(messaging/plugs/messagingLayouts/simple、D119)
   // ScreenWait.default は画面の本文の読みを待つ間の既定(src/app/_layout/ScreenWait、区切り cc-screen-maker: fork は ScreenWait.replace で丸ごと替える)
   // backup.default はタスクのバックアップの段の既定(src/lib/task、差替点 taskBackup: pg_dump。切り替えの命令 auth:switch の --backup-to が使う)
   const targets = plan.switches.map((s: { target: string }) => s.target).sort();
   assert.deepEqual(targets, [
     "AdminHeader.default",
-    "AlertEmail.default",
-    "AlertInApp.default",
-    "LinkEmail.default",
-    "LinkInApp.default",
     "MailFrame.default",
     "NoticeEmail.default",
     "NoticeInApp.default",
@@ -100,10 +95,6 @@ test("1 行スイッチの既定: 何も足さない状態で今までと同じ(
     "ScreenWait.default",
     "SimpleEmail.default",
     "SimpleInApp.default",
-    "StatementEmail.default",
-    "StatementInApp.default",
-    "WelcomeEmail.default",
-    "WelcomeInApp.default",
     "backup.default",
     "ipRate.default",
     "programConfig.default",
