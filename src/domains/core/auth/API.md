@@ -188,7 +188,9 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 #### 連携サービスの画面(`/mypage/connections`・`/mypage/connections/claim`)
 
-門番の規則 `mypageConnections`(親 `pageMypage`)、マイページのメニューの項目 `plugs/userMypageMenu/connections.ts`(user の増設点)。client サービス `services/client/connections.ts`。文言は設定 `authConfig.connectionsDisplay.texts`(`{time}`・`{provider}`・`{use}`、`errors` = `?connection_error=` のコードごと、`claim*` = ログインして連携する、`pageTitle`・`pageDescription` = 画面の名前と説明でマイページのメニューの項目と画面の見出しが読む、D143)。2 つの画面は見出しと戻る(user の `AccountPageHeader`: `/mypage/connections` は `pageTitle` で `/mypage` へ、claim は `claimTitle` で `/mypage/connections` へ)を Screen が置く。
+門番の規則 `mypageConnections`(親 `pageMypage`)、マイページのメニューの項目 `plugs/userMypageMenu/connections.ts`(user の増設点)。client サービス `services/client/connections.ts`。文言は設定 `authConfig.connectionsDisplay.texts`(`{provider}` = 提供元の名前、`errors` = `?connection_error=` のコードごと、`claim*` = ログインして連携する、`pageTitle`・`pageDescription` = 画面の名前と説明でマイページのメニューの項目と画面の見出しが読む、D143)。2 つの画面は見出しと戻る(user の `AccountPageHeader`: `/mypage/connections` は `pageTitle` で `/mypage` へ・その下に `pageDescription`、claim は `claimTitle` で `/mypage/connections` へ)を Screen が置く。
+
+部品 `Connections`(`/mypage/connections`、props `{ initialConnections, redirectAfter, connectionError? }`)は開いた提供元を 1 行ずつ出す(見出しの段は無い、日付は出さない D147)。行の出し分けは `components/Connections/rowView.ts` の `connectionRowView`: 未連携 = 提供元の名前 +［連携する］(`connectLabel`)/ 連携中 = 提供元の名前 + 提供元での名前(`showNames` の時)+［解除］(`removeLabel`)/ 単独のログイン方法 = ［解除］の代わりに `soleLoginNote` / 足りない用途がある行 = ［連携する］(足りない分だけ)と［解除］の両方。［解除］は確認の窓(`removeConfirmTitle`・`removeConfirmBody`・`removeConfirmLabel`・`removeCancelLabel`、本文の下に止まる用途を 1 行ずつ)を開いてから `disconnect(provider)`(D146)。
 
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |
