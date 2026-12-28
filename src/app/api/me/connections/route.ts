@@ -1,6 +1,6 @@
 // src/app/api/me/connections/route.ts
 //
-// 本人のつないでいる外部のアカウントの一覧(auth.account の listConnections、D59)。
+// 本人の連携サービス(連携している外部アカウント)の一覧(auth.account の listConnections、D59)。
 // 応答 200 { connections: [{ provider, label, displayName?, copiedAt?, uses: [{ name, grantedAt }], removable }] }
 // (表示名は設定 connectionsDisplay.showNames が true の時だけ。メールは出さない)
 

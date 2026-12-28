@@ -7,5 +7,5 @@ export const CREDENTIAL_SUMMARY_KEY = "auth/credentials/me";
 /** 本登録フォームの値(登録の券、useSignupRegistrationForm) */
 export const SIGNUP_TICKET_KEY = "auth/signup/ticket";
 
-/** 本人のつないでいる外部のアカウント(useMyConnections) */
+/** 本人の連携サービス(useMyConnections) */
 export const MY_CONNECTIONS_KEY = "auth/connections/me";

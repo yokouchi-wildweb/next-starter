@@ -1,5 +1,5 @@
 // src/domains/core/auth/services/server/account/connections.test.ts
-// つないでいるアカウント(偽物の依存、DB 不要): 提供元の項目に当たる身元だけ・用途と結んだ時刻・表示名(showNames)・最後のログインは removable false・外すのは本人の身元だけ
+// 連携サービス(偽物の依存、DB 不要): 提供元の項目に当たる身元だけ・用途と結んだ時刻・表示名(showNames)・最後のログインは removable false・外すのは本人の身元だけ
 // 実行: pnpm test src/domains/core/auth/services/server/account/connections.test.ts
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";

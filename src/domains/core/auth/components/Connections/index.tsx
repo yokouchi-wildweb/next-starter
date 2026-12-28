@@ -1,5 +1,5 @@
 // src/domains/core/auth/components/Connections/index.tsx
-// つないでいる外部のアカウントのセクションコンテナ(/mypage/connections、auth.account、D59 D54 (5) D112)。一覧と外す処理は公開 hook useMyConnections。
+// 連携サービス(連携している外部アカウント)のセクションコンテナ(/mypage/connections、auth.account、D59 D54 (5) D112)。一覧と外す処理は公開 hook useMyConnections。
 // - 一覧: 提供元の名前・提供元の側の表示名と写した時刻(設定 connectionsDisplay.showNames の時だけ届く)・用途ごとの『外す』
 //   (removable false = 最後のログインの方法の login は外せない。サーバーも 409 で断る)
 // - 足す: loader が作る、まだ持たない使える組(提供元 × 用途)の開始の route へのリンク(画面を移す方式だけ、D64 (1))。戻ると ?connection_error= の知らせ

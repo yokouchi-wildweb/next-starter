@@ -228,7 +228,7 @@ export async function writeInfos(
   return rows.length;
 }
 
-/** 利用者の身元の情報の入れ物の 1 項目(つないでいるアカウントの一覧の表示名など。メール・画像は入っていない) */
+/** 利用者の身元の情報の入れ物の 1 項目(連携サービスの一覧の表示名など。メール・画像は入っていない) */
 export function listInfosOfUser(
   userId: string,
   item: string,

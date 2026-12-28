@@ -84,7 +84,7 @@ import { Link } from "@/components/Navigation/Link";
 
 ### LINE の通知を外す
 
-- `DELETE /api/me/connections/line/notify`(本人だけ)。画面はマイページのつないでいるアカウントの画面 `/mypage/connections` が出す
+- `DELETE /api/me/connections/line/notify`(本人だけ)。画面はマイページの連携サービスの画面 `/mypage/connections` が出す
 - 鍵・許可・身元の後片付けは auth の `removeConnectionUse`(auth README Usage「外部の提供元のつながり」用途を外す)
 
 ### Push通知を送る

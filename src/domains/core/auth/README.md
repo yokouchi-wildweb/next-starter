@@ -99,7 +99,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 用途の `perPersonLimit`: その身元がまだ用途を持たず、利用者が上限まで持っていれば `limit_reached`
   - 身元の行・許可(提供元が許した範囲・最後の認証の時刻)・鍵(用途の `keyStorage` の枠だけ、暗号にして)・情報の入れ物。新しい許可なら用途の項目の `granted` と監査 `auth.connection.granted`
   - 用途 login を新しく足したら、取引の後に知らせ `auth.loginAdded`(メールのある利用者だけ)
-- 用途を外す(`connections/removeUse.ts` の `removeConnectionUse`、ルートは 02-7 のつないでいるアカウントの画面と一緒に): ログイン中のセッションだけで足りる。1 つの取引で
+- 用途を外す(`connections/removeUse.ts` の `removeConnectionUse`、ルートは 02-7 の連携サービスの画面と一緒に): ログイン中のセッションだけで足りる。1 つの取引で
   - 最後のログインの方法(login の許可を持つ身元。自前のパスワードの身元も持つ)は外させない(409)
   - 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
   - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
