@@ -1,6 +1,6 @@
 // src/domains/core/auth/hooks/useMyConnections.ts
 //
-// 本人のつないでいる外部のアカウントの公開 hook(auth.account、D59 D54 (5))。一覧(GET /api/me/connections、SWR)と、提供元 × 用途を外す
+// 本人の連携サービス(連携している外部アカウント)の公開 hook(auth.account、D59 D54 (5))。一覧(GET /api/me/connections、SWR)と、提供元 × 用途を外す
 // (DELETE /api/me/connections/[provider]/[use])を持つ。初回は loader の initialConnections を fallbackData で描く(data_seam)。
 // 外した後は一覧を読み直す。最後のログインの方法(409)・無い(404)は removeError(文)。押している組は removing。
 // 足すのは画面の移る開始の route(リンク)なので hook は持たない。既定の部品 Connections はこれを呼んで描くだけ

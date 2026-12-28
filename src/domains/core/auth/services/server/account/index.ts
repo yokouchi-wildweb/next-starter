@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/account/index.ts
 // アカウントの口(auth.account)の本物の束。メールアドレスの変更・登録 = ./emailChange.ts、本人のパスワード = ./password.ts(保存先 ./attachPassword.ts)、
-// つないでいるアカウント = ./connections.ts、ログインしてつなぐ = ./claimTicket.ts
+// 連携サービス = ./connections.ts、ログインして連携する = ./claimTicket.ts
 // 本物: 利用者の読み書き = user の userService・listByNormalizedEmail、リンク = ../verificationLinks、知らせ = messaging(auth.emailChanged・
 // auth.loginAdded・auth.passwordChanged)、パスワードを持つ人 = ../reset の holderOfUser、提供元の読み手は呼び手(route)が渡す
 
@@ -106,7 +106,7 @@ export const { setOwnPassword, changeOwnPassword } = createOwnPassword<ResponseC
     ),
 });
 
-/** つないでいるアカウントの口(提供元の読み手は呼び手が @/wiring/authBackend から渡す) */
+/** 連携サービスの口(提供元の読み手は呼び手が @/wiring/authBackend から渡す) */
 export function accountConnectionsOf(providers: ConnectionProviderRegistry) {
   return createAccountConnections({
     listIdentities: (userId) => listIdentitiesOfUser(userId),

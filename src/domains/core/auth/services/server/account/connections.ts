@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/account/connections.ts
 //
-// つないでいる外部のアカウント(auth.account、D59 D54 (5) D112)。依存は createAccountConnections に渡す(単体テストは偽物、本物の束は ./index.ts)。
+// 連携サービス = 連携している外部アカウント(auth.account、D59 D54 (5) D112)。依存は createAccountConnections に渡す(単体テストは偽物、本物の束は ./index.ts)。
 // - listConnections: 利用者の身元のうち、提供元の項目に当たる物(自前のパスワード・選んだ実装のメールのアカウントはつながりでない)を
 //   [{ provider, label, displayName?, copiedAt?, uses: [{ name, grantedAt }], removable }] で。
 //   表示名 = 情報の入れ物の項目 name(提供元の側でのその人の名前、メールは使わない)と写した時刻。設定 connectionsDisplay.showNames = false なら出さない(提供元と結んだ日だけ)

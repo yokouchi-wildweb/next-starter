@@ -118,14 +118,17 @@ export type AuthConfig = {
    */
   connections: Readonly<Record<string, Readonly<Record<string, ConnectionUseSetting>>>>;
   /**
-   * つないでいるアカウントの一覧の見せ方(D59)。showNames = 提供元の側でのその人の名前(LINE の表示名など、写した時刻つき)を出すか。
+   * 連携サービスの一覧の見せ方(D59)。showNames = 提供元の側でのその人の名前(LINE の表示名など、写した時刻つき)を出すか。
    * false = 提供元と結んだ日だけ。読み手 services/server/account/connections.ts
-   * texts = つないでいるアカウントの画面(部品 Connections)と『ログインしてつなぐ』(部品 ConnectionClaim)の文言(fork の値)。
+   * texts = 連携サービスの画面(部品 Connections)と『ログインして連携する』(部品 ConnectionClaim)の文言(fork の値)。
+   *   pageTitle / pageDescription = 画面の名前と説明(マイページのメニューの項目・画面の見出しが読む、D143)。
    *   {time} = 日時 / {provider} = 提供元の名前 / {use} = 用途の名前。errors = 足すのに失敗して戻った時(?connection_error=)のコードごとの文
    */
   connectionsDisplay: {
     showNames: boolean;
     texts: {
+      pageTitle: string;
+      pageDescription: string;
       listTitle: string;
       empty: string;
       receivedAt: string;
@@ -353,36 +356,38 @@ const defaults: AuthConfig = {
   connectionsDisplay: {
     showNames: true,
     texts: {
-      listTitle: "つないでいるアカウント",
-      empty: "つないでいる外部のアカウントはありません。",
+      pageTitle: "連携サービス",
+      pageDescription: "LINE・Googleなど外部アカウントを接続",
+      listTitle: "連携中のサービス",
+      empty: "連携しているサービスはありません。",
       receivedAt: "名前を受け取った日時: {time}",
       grantedSince: "{time} から",
       lastLogin: "最後のログインの方法",
-      removeLabel: "外す",
-      removeLastLogin: "最後のログインの方法なので外せません。ほかのログインの方法を足してから外してください。",
-      removeNotFound: "このつながりはもうありません。",
-      removeFailed: "つながりを外せませんでした",
-      addTitle: "アカウントをつなぐ",
-      addLabel: "{provider}を{use}につなぐ",
+      removeLabel: "連携を解除",
+      removeLastLogin: "単独のログイン方法なので解除できません。ほかのログイン方法を追加してから解除してください。",
+      removeNotFound: "この連携はもうありません。",
+      removeFailed: "連携を解除できませんでした",
+      addTitle: "サービスを連携する",
+      addLabel: "{provider}を{use}に連携",
       errors: {
-        invalid_state: "つなぐ手続きの有効期限が切れたか、正しくありません。もう一度お試しください。",
-        provider_error: "つなぐ先のサービスで問題が起きました。しばらくしてからお試しください。",
-        rejected: "つなぐ先のサービスで確認できませんでした。もう一度お試しください。",
-        forbidden: "このアカウントではつなげません。",
-        held_by_other: "その外部のアカウントは、ほかの利用者につながっています。",
-        limit_reached: "この使い方でつなげる数の上限に達しています。",
-        not_available: "今はこの組み合わせではつなげません。",
+        invalid_state: "連携の手続きの有効期限が切れたか、正しくありません。もう一度お試しください。",
+        provider_error: "連携先のサービスで問題が起きました。しばらくしてからお試しください。",
+        rejected: "連携先のサービスで確認できませんでした。もう一度お試しください。",
+        forbidden: "このアカウントでは連携できません。",
+        held_by_other: "その外部のアカウントは、ほかの利用者と連携しています。",
+        limit_reached: "この使い方で連携できる数の上限に達しています。",
+        not_available: "今はこの組み合わせでは連携できません。",
         auth_switch_pending: "ただいまメンテナンス中です。しばらくしてからもう一度お試しください。",
-        failed: "つなげませんでした。しばらくしてからお試しください。",
+        failed: "連携できませんでした。しばらくしてからお試しください。",
       },
-      claimTitle: "外部のアカウントをつなぐ",
-      claimBody: "さきほどログインに使った外部のアカウントを、このアカウントにつなぎます。次からはそのアカウントでもログインできます。",
-      claimLabel: "つなぐ",
-      claimSkipLabel: "つながずに進む",
-      claimInvalid: "つなぐ手続きの有効期限が切れたか、もう済んでいます。もう一度、外部のアカウントでログインからやり直してください。",
-      claimHeldByOther: "その外部のアカウントは、ほかの利用者につながっています。",
-      claimLimit: "この使い方でつなげる数の上限に達しています。",
-      claimFailed: "アカウントをつなげませんでした",
+      claimTitle: "外部アカウントを連携",
+      claimBody: "さきほどログインに使った外部アカウントを、このアカウントに連携します。次からはそのアカウントでもログインできます。",
+      claimLabel: "連携する",
+      claimSkipLabel: "連携せずに進む",
+      claimInvalid: "連携の手続きの有効期限が切れたか、もう済んでいます。もう一度、外部アカウントでログインからやり直してください。",
+      claimHeldByOther: "その外部アカウントは、ほかの利用者と連携しています。",
+      claimLimit: "この使い方で連携できる数の上限に達しています。",
+      claimFailed: "アカウントを連携できませんでした",
     },
   },
   inAppBrowser: {
