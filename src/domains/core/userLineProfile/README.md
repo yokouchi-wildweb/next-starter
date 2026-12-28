@@ -8,9 +8,9 @@
 
 ### LINE の連携は今どこにあるか
 
-- つなぐ・ログイン: auth のつながりの流れ(`GET /api/auth/connections/line/start?use=<login | notify>&redirect_after=<パス>` → `/api/auth/connections/line/callback`)。提供元の項目は lib line の `lineConnectionProvider`
-- 外す: `DELETE /api/me/connections/line/notify`(画面 `/mypage/connections`)
-- LINE の userId: auth の身元の行(`auth_identities` の issuer + subject)だけ。読むのは auth の公開の読み口 `listNotifyRecipients(userIds, lineConnectionProvider)`(`@/domains/core/auth/services/server/connections`)
+- つなぐ・ログイン: auth のつながりの流れ(`GET /api/auth/connections/line/start` → `/api/auth/connections/line/callback`)。クエリは `intent`(`login` 既定 / `signup`)と `redirect_after` だけで、用途は渡さない。URL は `connectionStartUrl("line", { redirectAfter?, intent? })`(`@/domains/core/auth/services/client/connectionStartUrl`)で作る。つながりは提供元ごとに 1 つで、ログイン中につなぐと開いた用途(login・notify)を全部許す。提供元の項目は lib line の `lineConnectionProvider`
+- 外す: `DELETE /api/me/connections/line`(その提供元の用途を全部外す。最後のログインの方法なら 409。画面 `/mypage/connections`)
+- LINE の userId: auth の身元の行(`auth_identities` の issuer + subject)だけ。読むのは auth の公開の読み口 `listNotifyRecipients(userIds, lineConnectionProvider)`(`@/domains/core/auth/services/server/connectionReads`)
 - 通知の用途 `notify`: messaging の項目 `src/domains/core/messaging/plugs/connectionUses/notify.ts`(つないだ時に許可の `provider_state` = `{ friend, changedAt }` を置く)。送るのは messaging の LINE のチャネル(友だちでない = `friend === false` は飛ばす)
 - webhook: auth の汎用の受け口 `POST /api/webhook/[provider]`(`/api/webhook/line`)。follow・unfollow は auth の `connectionEvents` の項目 `lineFriendStatus` が友だちの状態を書き直す
 

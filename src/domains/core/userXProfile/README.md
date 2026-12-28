@@ -12,8 +12,8 @@
 
 ### つなぐ・外す
 
-- つなぐ: `GET /api/auth/connections/x/start?use=api&redirect_after=<パス>`(ログイン中だけ)→ X の認可 → `/api/auth/connections/x/callback`。X Developer Portal のコールバック URL はこれ
-- 外す: `DELETE /api/me/connections/x/api`(画面 `/mypage/connections`)。鍵は auth が使えない印を付け、送り箱 `auth.revokeProviderKey` で X の側を取り消す
+- つなぐ: `GET /api/auth/connections/x/start`(ログイン中だけ。用途はクエリに無い。URL は `connectionStartUrl("x", { redirectAfter? })`、`@/domains/core/auth/services/client/connectionStartUrl`)→ X の認可 → `/api/auth/connections/x/callback`。X Developer Portal のコールバック URL はこれ。つながりは提供元ごとに 1 つで、開いた用途(api を含む)を全部許す
+- 外す: `DELETE /api/me/connections/x`(その提供元の用途を全部外す。画面 `/mypage/connections`)。鍵は auth が使えない印を付け、送り箱 `auth.revokeProviderKey` で X の側を取り消す
 - 流れ・失敗の `connection_error`: `src/domains/core/auth/README.md` Usage「外部の提供元のつながり」
 
 ### その利用者として X の API を呼ぶ
