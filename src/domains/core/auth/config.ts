@@ -118,28 +118,31 @@ export type AuthConfig = {
    */
   connections: Readonly<Record<string, Readonly<Record<string, ConnectionUseSetting>>>>;
   /**
-   * 連携サービスの一覧の見せ方(D59)。showNames = 提供元の側でのその人の名前(LINE の表示名など、写した時刻つき)を出すか。
-   * false = 提供元と結んだ日だけ。読み手 services/server/account/connections.ts
+   * 連携サービスの一覧の見せ方(D59)。showNames = 提供元の側でのその人の名前(LINE の表示名など)を連携中の行に出すか。
+   * false = 名前を出さない(提供元の名前と［解除］だけ)。読み手 services/server/account/connections.ts
    * texts = 連携サービスの画面(部品 Connections)と『ログインして連携する』(部品 ConnectionClaim)の文言(fork の値)。
    *   pageTitle / pageDescription = 画面の名前と説明(マイページのメニューの項目・画面の見出しが読む、D143)。
-   *   {time} = 日時 / {provider} = 提供元の名前 / {use} = 用途の名前。errors = 足すのに失敗して戻った時(?connection_error=)のコードごとの文
+   *   empty = 開いた提供元が 1 つも無い時 / connectLabel = 未連携・足りない用途がある行の［連携する］/ removeLabel = ［解除］/
+   *   soleLoginNote = 単独のログイン方法の行で［解除］の代わりに出す文 / removeConfirm* = 解除の確認の窓(題・本文・確定・取り消し、
+   *   本文の下に止まる用途を 1 行ずつ)/ removeLastLogin・removeNotFound・removeFailed = 解除を断られた時。
+   *   {provider} = 提供元の名前。errors = 連携に失敗して戻った時(?connection_error=)のコードごとの文
    */
   connectionsDisplay: {
     showNames: boolean;
     texts: {
       pageTitle: string;
       pageDescription: string;
-      listTitle: string;
       empty: string;
-      receivedAt: string;
-      grantedSince: string;
-      lastLogin: string;
+      connectLabel: string;
       removeLabel: string;
+      soleLoginNote: string;
+      removeConfirmTitle: string;
+      removeConfirmBody: string;
+      removeConfirmLabel: string;
+      removeCancelLabel: string;
       removeLastLogin: string;
       removeNotFound: string;
       removeFailed: string;
-      addTitle: string;
-      addLabel: string;
       errors: Record<ConnectionErrorCode, string>;
       claimTitle: string;
       claimBody: string;
@@ -358,17 +361,17 @@ const defaults: AuthConfig = {
     texts: {
       pageTitle: "連携サービス",
       pageDescription: "外部サービスのアカウントを連携",
-      listTitle: "連携中のサービス",
-      empty: "連携しているサービスはありません。",
-      receivedAt: "名前を受け取った日時: {time}",
-      grantedSince: "{time} から",
-      lastLogin: "最後のログインの方法",
-      removeLabel: "連携を解除",
+      empty: "連携できるサービスはありません。",
+      connectLabel: "連携する",
+      removeLabel: "解除",
+      soleLoginNote: "ほかのログイン方法を追加すると解除できます",
+      removeConfirmTitle: "{provider}の連携を解除しますか？",
+      removeConfirmBody: "解除すると、次の機能が使えなくなります。",
+      removeConfirmLabel: "解除する",
+      removeCancelLabel: "キャンセル",
       removeLastLogin: "単独のログイン方法なので解除できません。ほかのログイン方法を追加してから解除してください。",
       removeNotFound: "この連携はもうありません。",
       removeFailed: "連携を解除できませんでした",
-      addTitle: "サービスを連携する",
-      addLabel: "{provider}を{use}に連携",
       errors: {
         invalid_state: "連携の手続きの有効期限が切れたか、正しくありません。もう一度お試しください。",
         provider_error: "連携先のサービスで問題が起きました。しばらくしてからお試しください。",
