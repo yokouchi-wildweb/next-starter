@@ -25,28 +25,28 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 5. nothing changed → say so | then STEPS from step 1 (the newly shown services come up as missing)
 
 ## ONE SERVICE (`<name>`: that setup service only)
-1. `pnpm ops setup status --json` → find the service by name
+1. `pnpm ops setup status --json` → find the service by name or label (`services[].name` / `label`)
    - unknown name → list the service names from the output and stop
-   - `使わない` → say why (its need: a backend not chosen, a feature closed, no condition) and offer `/splice select` or the feature's switch | stop
-   - `選択表に無い` → `pnpm workflow backend-selection fill` first | stop
+   - every file `state` `unused` (table `対象外`) → say why (its need: a backend not chosen, a feature closed, no condition) and offer `/splice select` or the feature's switch | stop
+   - a file `state` `unselected` (a port missing from the selection table) → `pnpm workflow backend-selection fill` first | stop
    - an after-service still missing → name it and offer `/splice <it>` first | stop
-2. `済` in every file → say so | the service has `check` → offer to run it | STOP
+2. every file it needs `state` `done` (table `設定済み`) → say so | the service has `check` → offer to run it | STOP
 3. otherwise STEPS 4-6 for this service only, then report it in one line (step 7 shape, this service only)
 
 ## STEPS
 1. **files**: `.env.development` / `.env.production` missing (status prints `無いファイル`) → offer `pnpm ops setup env` (copies .env.example, fills the generated secrets) | STOP: wait for yes, run it once
-2. **status**: `pnpm ops setup status` → show its lines as printed | read `pnpm ops setup status --json` for yourself (missingPorts, then per service need, after, humanOnly, missing names per file) | a port missing from the selection table → `pnpm workflow backend-selection fill` first
-   - none `足りない` → report done (template in step 7) and stop
-3. **order**: the setup services with a `missing` file, in the printed order (after first; a service whose after-service is still missing waits for it)
+2. **status**: `pnpm ops setup status` → show its output first, as printed (the box table by category, then the generated line, then `未設定の内訳・注意`) | read `pnpm ops setup status --json` for yourself (missingPorts, then per service label, category, need, after, humanOnly, per file state and missing names) | a port missing from the selection table → `pnpm workflow backend-selection fill` first
+   - no row `未設定` (every row `設定済み` or `対象外`) → report done (template in step 7) and stop
+3. **order**: the setup services with a file `state` `missing` (table `未設定`), in the printed order (after first; a service whose after-service is still missing waits for it)
    - show the list once, then one service per message:
    ```
-   足りないセットアップ定義: <n> 件（上から順に進めます）
-   - <名前>  <題>  足りない: <名前, …>（<ファイル>）
+   未設定のセットアップ定義: <n> 件（上から順に進めます）
+   - <区分> <label>  未設定: <名前, …>（<ファイル>）
    ```
 4. **per service**: read the service file (`<owner>/plugs/setupServices/<service>.ts`: run, check, console, humanOnly, env how) and its guide page, then ask once, every service anew (never carry the last answer over):
    ```
-   (<k>/<n>) <名前> — <題>
-   足りない: <名前, …>（<ファイル>）
+   (<k>/<n>) <区分> <label> — <題>
+   未設定: <名前, …>（<ファイル>）
    人にしかできない場面: <login / identity / payment / consent | なし>
    手順: <guide のページ>
    進め方を選んでください:
@@ -68,12 +68,12 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
      - `.env.development` → `pnpm workflow devcheck run env-add <name>` with the value on stdin (the command never prints it)
      - `.env.production` → only on the user's own `/allow evp` (or their words relayed): `pnpm workflow devcheck danger evp` → its `pnpm ops setup env-production <name>`, value on stdin
      - a Vercel-linked checkout → /vercel `env-add <name> production` instead (writes Vercel and the file)
-6. **re-check**: `pnpm ops setup status` → the service `済` in the files it needed → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `足りない` → name the missing names and ask again how to go on
+6. **re-check**: `pnpm ops setup status` → show it | the service's files it needed `state` `done` in `--json` (its row `設定済み`) → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `missing` (`未設定`) → name the missing names and ask again how to go on
 7. **report** once at the end (or when the user stops):
    ```
-   準備: 済 <a> / 足りない <b> / 使わない <c>（<ファイル>）
-   - 済にしたセットアップ定義: <名前, …>
-   - 残り: <名前 — 足りない名前 | なし>
+   準備: 設定済み <a> / 未設定 <b> / 対象外 <c>（<ファイル>）
+   - 設定済みにしたセットアップ定義: <区分> <label>, …
+   - 残り: <区分> <label> — 未設定の名前 | なし
    - ボスの番: <本番の env・人の場面で残った物 | なし>
    ```
    STOP: the next service or a re-run only on the user's word
