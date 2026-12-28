@@ -6,6 +6,8 @@
 
 import { SwitchInput } from "@/components/Input/SwitchInput";
 
+import { messagingConfig } from "@/domains/core/messaging/config";
+
 export type PreferenceCategoryWideToggleProps = {
   /** カテゴリーの表示名(切り替えの読み上げ) */
   categoryLabel: string;
@@ -16,7 +18,7 @@ export type PreferenceCategoryWideToggleProps = {
   stoppedByAll?: boolean;
   /** stop = true でカテゴリーまるごとを止める */
   onChange: (stop: boolean) => void;
-  /** 文言(既定「このカテゴリーをすべての通知方法で受け取らない」) */
+  /** 文言(既定 = 設定 preferences.texts.categoryWideLabel) */
   label?: string;
 };
 
@@ -26,16 +28,17 @@ export function PreferenceCategoryWideToggle({
   disabled = false,
   stoppedByAll = false,
   onChange,
-  label = "このカテゴリーをすべての通知方法で受け取らない",
+  label,
 }: PreferenceCategoryWideToggleProps) {
+  const { texts } = messagingConfig.preferences;
   return (
     <SwitchInput
       value={stoppedByAll || stopped}
       onChange={(stop) => onChange(stop)}
       disabled={disabled || stoppedByAll}
       size="sm"
-      label={label}
-      aria-label={`${categoryLabel}をすべての通知方法で受け取らない`}
+      label={label ?? texts.categoryWideLabel}
+      aria-label={texts.categoryWideAria.replace("{category}", categoryLabel)}
     />
   );
 }

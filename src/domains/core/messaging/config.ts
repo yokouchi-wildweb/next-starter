@@ -95,6 +95,9 @@ export type MessagingConfig = {
    * - addressMissing: 宛先が無く、連携の入口(connectHref)も無い送信チャンネルの注記(スイッチは出す)
    * - connectRequired / connectLabel: 宛先が無く連携の入口がある送信チャンネル(例 LINE の通知の許可が無い)。スイッチの代わりに文 + ボタン
    * - unreachable / reachLabel: 宛先はあるが今は届かない送信チャンネル(例 LINE の公式アカウントの友だちでない・ブロック)。スイッチの代わりに文 + 案内先があればボタン
+   * - viaAll / viaCategory / viaGroup / viaChannel / viaKind: 広い行で止まっているマスの理由(全部・カテゴリーまるごと・グループまるごと・送信チャンネルまるごと・種別まるごと)
+   * - receiveOnChannel: 1 マス・送信チャンネルごとのグループの切り替えの読み上げ({name} = カテゴリーかグループの名前)/ channelReceive: 送信チャンネルまるごとの切り替えの読み上げ
+   * - categoryWideLabel / categoryWideAria: カテゴリーまるごとの切り替えの文と読み上げ({category})/ groupWideLabel / groupWideAria: すべての送信チャンネルのグループの切り替え({group})
    */
   preferences: {
     texts: {
@@ -109,6 +112,17 @@ export type MessagingConfig = {
       connectLabel: string;
       unreachable: string;
       reachLabel: string;
+      viaAll: string;
+      viaCategory: string;
+      viaGroup: string;
+      viaChannel: string;
+      viaKind: string;
+      receiveOnChannel: string;
+      channelReceive: string;
+      categoryWideLabel: string;
+      categoryWideAria: string;
+      groupWideLabel: string;
+      groupWideAria: string;
     };
   };
 };
@@ -157,6 +171,17 @@ const defaults: MessagingConfig = {
       connectLabel: "{channel}と連携する",
       unreachable: "公式アカウントの友だち追加またはブロック解除をすると届きます",
       reachLabel: "友だち追加・ブロック解除",
+      viaAll: "すべての通知を受け取らない設定になっています",
+      viaCategory: "このカテゴリーはすべての通知方法で受け取らない設定になっています",
+      viaGroup: "このグループはまとめて受け取らない設定になっています",
+      viaChannel: "この通知方法はまとめて受け取らない設定になっています",
+      viaKind: "まとめて受け取らない設定になっています",
+      receiveOnChannel: "{name}を{channel}で受け取る",
+      channelReceive: "{channel}で受け取る",
+      categoryWideLabel: "このカテゴリーをすべての通知方法で受け取らない",
+      categoryWideAria: "{category}をすべての通知方法で受け取らない",
+      groupWideLabel: "このグループをすべての通知方法で止める",
+      groupWideAria: "{group}をすべての通知方法で止める",
     },
   },
 };

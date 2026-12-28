@@ -14,6 +14,8 @@ import { Stack } from "@/components/Layout/Stack";
 import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
 
+import { messagingConfig } from "@/domains/core/messaging/config";
+
 import type {
   MessagePreferenceCategoryDto,
   MessagePreferenceVia,
@@ -33,17 +35,18 @@ export type PreferenceCategoryRowProps = {
 
 /** 広い行で止まっている理由(null = このマスの行か、受け取っている) */
 export function preferenceViaReason(via: MessagePreferenceVia | null): string | null {
+  const { texts } = messagingConfig.preferences;
   switch (via) {
     case "all":
-      return "すべての通知を受け取らない設定になっています";
+      return texts.viaAll;
     case "category":
-      return "このカテゴリーはすべての通知方法で受け取らない設定になっています";
+      return texts.viaCategory;
     case "group":
-      return "このグループはまとめて受け取らない設定になっています";
+      return texts.viaGroup;
     case "channel":
-      return "この通知方法はまとめて受け取らない設定になっています";
+      return texts.viaChannel;
     case "kind":
-      return "まとめて受け取らない設定になっています";
+      return texts.viaKind;
     default:
       return null;
   }
@@ -71,7 +74,7 @@ export function PreferenceCategoryRow({ category, channelLabel, disabled = false
           value={!category.optedOut}
           onChange={(receive) => onChange(receive)}
           disabled={disabled || category.via === "all"}
-          aria-label={`${category.label}を${channelLabel}で受け取る`}
+          aria-label={messagingConfig.preferences.texts.receiveOnChannel.replace("{name}", category.label).replace("{channel}", channelLabel)}
         />
       </Flex>
       {children}

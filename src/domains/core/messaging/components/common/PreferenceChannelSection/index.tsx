@@ -107,7 +107,7 @@ export function PreferenceChannelSection({ channel, disabled = false, stoppedByA
             value={!stoppedByAll && !channel.optedOut}
             onChange={(receive) => onChannelWideChange(!receive)}
             disabled={disabled || stoppedByAll}
-            aria-label={`${channel.label}で受け取る`}
+            aria-label={withChannel(texts.channelReceive)}
           />
         </Flex>
         {children}
