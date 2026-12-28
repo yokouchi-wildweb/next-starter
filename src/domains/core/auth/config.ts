@@ -357,7 +357,7 @@ const defaults: AuthConfig = {
     showNames: true,
     texts: {
       pageTitle: "連携サービス",
-      pageDescription: "LINE・Googleなど外部アカウントを接続",
+      pageDescription: "外部サービスのアカウントを連携",
       listTitle: "連携中のサービス",
       empty: "連携しているサービスはありません。",
       receivedAt: "名前を受け取った日時: {time}",

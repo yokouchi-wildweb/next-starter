@@ -17,7 +17,7 @@ export const message = defineMessage({
   category: "loginAdded",
   record: "meta",
   vars: z.object({
-    /** 足した提供元の名前(LINE・X・Google …) */
+    /** 連携した外部サービスの名前 */
     provider: z.string(),
     /** 足した時刻(表示用の文字列) */
     occurredAt: z.string(),
@@ -25,7 +25,7 @@ export const message = defineMessage({
     contactEmail: z.string(),
   }),
   varNames: {
-    provider: { alias: "提供元", description: "ログインの方法として足した外部のアカウントの提供元(LINE など)" },
+    provider: { alias: "提供元", description: "ログインの方法として連携した外部サービスの名前" },
     occurredAt: { alias: "追加時刻", description: "足した時刻(表示用の字)" },
     contactEmail: { alias: "お問い合わせ先", description: "お問い合わせ先のメールアドレス(運営会社のメール。空なら行を出さない)" },
   },

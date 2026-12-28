@@ -41,7 +41,7 @@ upstreamTest("上流の 6 枚: 招待・アカウント・連携サービス・�
   assert.deepEqual(view(false), [
     { key: "invite", kind: "link", icon: GiftIcon, title: "招待コードを取得", description: "お友だちを招待して特典を獲得", variant: undefined, href: "/mypage/invite", showChevron: true, disabled: undefined },
     { key: "account", kind: "link", icon: UserCircleIcon, title: "アカウント基本情報", description: "ユーザー名、メールアドレスを確認・編集", variant: undefined, href: "/mypage/account", showChevron: true, disabled: undefined },
-    { key: "connections", kind: "link", icon: LinkIcon, title: "連携サービス", description: "LINE・Googleなど外部アカウントを接続", variant: undefined, href: "/mypage/connections", showChevron: true, disabled: undefined },
+    { key: "connections", kind: "link", icon: LinkIcon, title: "連携サービス", description: "外部サービスのアカウントを連携", variant: undefined, href: "/mypage/connections", showChevron: true, disabled: undefined },
     { key: "notifications", kind: "link", icon: BellIcon, title: "通知の設定", description: "受け取るお知らせ・メールを選ぶ", variant: undefined, href: "/mypage/account/notifications", showChevron: true, disabled: undefined },
     { key: "logout", kind: "action", icon: LogOutIcon, title: "ログアウト", description: "このアカウントからログアウト", variant: undefined, href: undefined, showChevron: undefined, disabled: false },
     { key: "other", kind: "link", icon: EllipsisIcon, title: "その他の操作", description: "アカウントに関するその他の操作", variant: "muted", href: "/mypage/other", showChevron: true, disabled: undefined },
