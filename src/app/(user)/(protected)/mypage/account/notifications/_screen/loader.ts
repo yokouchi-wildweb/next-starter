@@ -4,7 +4,7 @@
 //
 // 仕様: 範囲 (user)/(protected) の createLoader(access authenticated。未ログインは /login)。遷移制御だけ(Promise<void>)。
 // 住所は門の機能 messagingPreferences(既定 閉、pageMypage に依存)が proxy で閉じる。ここでも閉なら notFound(proxy を通らない描画の備え)。
-// サーバー側の取得は無い(表はセクションコンテナ MessagePreferences が hook で取る)
+// サーバー側の取得は無い(1 段目の表はセクションコンテナ MessagePreferenceChannels が hook で取る。2 段目は ./[channel])
 
 import "server-only";
 

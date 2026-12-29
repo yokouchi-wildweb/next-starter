@@ -89,7 +89,7 @@ export type MessagingConfig = {
    */
   promotionConsent: { label: string; retainDaysAfterClose: number };
   /**
-   * 通知設定の画面(部品 MessagePreferences・PreferenceChannelSection、D143 D145 D151 (2))の文言(fork の値)。{channel} = 送信チャンネルの表示名
+   * 通知設定の画面(部品 MessagePreferenceChannels・MessagePreferenceChannel・PreferenceChannelSection・PreferenceChannelLinkRow、D143 D145 D151 (2))の文言(fork の値)。{channel} = 送信チャンネルの表示名
    * - stopAllLabel / stopAllDescription: 上の「すべての連絡を止める」の題と説明 / empty: 出せる送信チャンネルが無い時
    * - fetchFailed / changeFailed / retryLabel: 読めない時の文と再試行・変えられなかった時の知らせ
    * - addressMissing: 宛先が無く、連携の入口(connectHref)も無い送信チャンネルの注記(スイッチは出す)
@@ -123,6 +123,12 @@ export type MessagingConfig = {
       categoryWideAria: string;
       groupWideLabel: string;
       groupWideAria: string;
+      /** 1 段目の送信チャンネルの行の今の状態(PreferenceChannelLinkRow の preferenceChannelStateText) */
+      channelStateReceiving: string;
+      channelStateStopped: string;
+      channelStateStoppedByAll: string;
+      channelStateConnectRequired: string;
+      channelStateUnreachable: string;
     };
   };
 };
@@ -182,6 +188,11 @@ const defaults: MessagingConfig = {
       categoryWideAria: "{category}をすべての通知方法で受け取らない",
       groupWideLabel: "このグループをすべての通知方法で止める",
       groupWideAria: "{group}をすべての通知方法で止める",
+      channelStateReceiving: "受け取る",
+      channelStateStopped: "受け取らない",
+      channelStateStoppedByAll: "すべての通知を受け取らない設定になっています",
+      channelStateConnectRequired: "連携が必要です",
+      channelStateUnreachable: "届かない状態です",
     },
   },
 };

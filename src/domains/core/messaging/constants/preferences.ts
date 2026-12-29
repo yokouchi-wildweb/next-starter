@@ -6,6 +6,11 @@
 /** 好みのページ(マイページのアカウントの設定の並び) */
 export const MESSAGE_PREFERENCES_PAGE_PATH = "/mypage/account/notifications";
 
+/** 1 つの送信チャンネルの好みのページ(2 段目、/mypage/account/notifications/<送信チャンネルの鍵>。門の pathPatterns は "<好みのページ>/*") */
+export function messagePreferenceChannelPath(channelKey: string): string {
+  return `${MESSAGE_PREFERENCES_PAGE_PATH}/${encodeURIComponent(channelKey)}`;
+}
+
 /** 好みの読み書きの API(本人の行だけ) */
 export const MESSAGE_PREFERENCES_API_PATH = "/api/me/messaging/preferences";
 
