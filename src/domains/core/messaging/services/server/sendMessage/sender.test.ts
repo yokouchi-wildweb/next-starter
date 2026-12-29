@@ -913,7 +913,7 @@ test("tx の道: 送信と配達を取引の store に書き、口の中では�
   assert.equal(store.dispatches.length, 0, "大域の store には書かない");
   assert.equal(txStore.dispatches.length, 1);
   assert.equal(txStore.dispatches[0].status, "processing");
-  assert.equal(txStore.dispatches[0].channel_counts.test.targeted, 2);
+  assert.equal(txStore.dispatches[0].channel_counts?.test?.targeted, 2);
   assert.ok(txStore.deliveries.every((row) => row.status === "queued" && row.next_attempt_at?.getTime() === FIXED_NOW.getTime()));
   assert.equal(channel.calls.length, 0, "送信チャンネルの send を呼ばない");
   assert.equal(result.status, "processing");
