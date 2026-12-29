@@ -13,7 +13,7 @@ test("vercel.plan の値 = cron のプラン", () => {
   assert.deepEqual([...VERCEL_PLAN_VALUES], [...CRON_PLANS]);
 });
 
-test("readVercelPlan: 鍵・repo.json が無い = null、値を読む、知らない値は error", (t) => {
+test("readVercelPlan: 鍵・repo.json が無い = null(宣言が無い: 検査と生成器が直す命令を名指して止まる)、値を読む、知らない値は error", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "vercel-plan-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   assert.deepEqual(readVercelPlan(dir), { plan: null, error: null });

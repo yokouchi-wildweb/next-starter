@@ -16,7 +16,7 @@ never: change a key the user did not ask for (their decision) | a dangerous kind
    - identity: `repo_id`, `tier` (shown only)
    - agent: the kinds server · browser · login · db_write · db_delete · env_add · peer (auto | manual | off), `agent.enabled` (true | false), the dangerous `agent.db_push` · `agent.env_production` · `agent.deploy` and `agent.intervene` (off | manual) — a key not written shows `既定 <値>` from the `方針` line
    - agent.entries: `db_push` · `env_production` · `deploy` · `deploy_db` (the command a dangerous kind runs; not written = the upstream default)
-   - vercel: `plan` (hobby | pro; only a repo that deploys to Vercel)
+   - vercel: `plan` (hobby | pro; required in every repo: every fork deploys to Vercel)
 3. **what changes**: from the args or the user's words, the keys (dot paths) and values | a key to remove → `unset` | unclear → ask which key; STOP
 4. **ask once**, each key with its effect (shown as `<効き先>`):
    ```

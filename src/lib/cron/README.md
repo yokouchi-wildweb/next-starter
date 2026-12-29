@@ -12,7 +12,7 @@
 
 ### 新しい定期タスクを追加する
 
-フォルダを 1 つ足し、`vercel.json` を持つリポ(Vercel にデプロイするリポ。upstream も自分の `vercel.json` を持つ)は再生成する。漏れは `pnpm test scripts/structure/cron/cronWiring.test.mjs` と Vercel 上のビルドが検出する。
+フォルダを 1 つ足し、`vercel.json` を再生成する(全部のリポが自分の `vercel.json` と repo.json の `vercel.plan` を持つ。全部の fork が Vercel にデプロイする)。漏れは `pnpm test scripts/structure/cron/cronWiring.test.mjs` と Vercel 上のビルドが検出する。
 
 #### 1. task.ts
 
@@ -60,9 +60,7 @@ pnpm generate cron -- --plan <hobby|pro> # プランを指定して(vercel.plan 
 ```
 
 - プランは repo.json の `vercel.plan` に 1 度だけ書く(`pnpm workflow repo-json set vercel.plan <hobby|pro>`。Vercel の契約どおり: Pro は pro、無料は hobby)
-- `vercel.plan` が無くても `vercel.json` があれば作り直す: プランは今の crons から検査と同じ読み方(`inferCronPlan`)で読み、宣言を促す警告を出す。
-  全部 1 日 1 回の crons に細かいタスクが増えると hobby と読むので、Pro のリポは必ず宣言する
-- `vercel.plan` も `vercel.json` も無い = Vercel にデプロイしないリポとして `pnpm generate` の全部・/flux の区間の作り直しでは飛ばす
+- `vercel.plan` と `vercel.json` は全部のリポに必須(デプロイ前のリポも持つ)。`vercel.plan` が無ければ `pnpm generate cron` は `pnpm workflow repo-json set vercel.plan <hobby|pro>` を名指して止まり、`pnpm check cron` と `pnpm workflow ownership check` も 2 つの命令を名指して止まる
 
 `pnpm task my-task` はフォルダを置いた時点で使える。タスクを消すときもフォルダを消して再生成する。
 upstream でタスクを足す・消すときは、fork 向けに `pnpm generate cron` を `required_actions` に書いた notice を同じ commit で出す(`/sluice` で出荷すると判定と起票まで行う)
@@ -329,8 +327,8 @@ Vercel Cron ── 時刻どおりに各 /api/cron/<name> を直接呼ぶ
 - `task.ts` の `name` = フォルダ名・ケバブケース、`schedule` が正しい cron 式、`description` あり、`enabled` が boolean を返す
 - `task.override.ts`（あれば）が `schedule` / `disabled` だけを持ち、`schedule` が正しい cron 式で、同じフォルダに `task.ts` がある
 - README と `task.ts` / `task.override.ts` が `@/lib/cron` から import する名前を、`src/lib/cron/index.ts` がすべて export している
-- `vercel.json`（あれば）が task.ts（+ task.override.ts、閉じた機能のタスクを除く）からの、repo.json の `vercel.plan` の生成結果と一致し、`schedules` と同じ `/api/cron/` のパスを持たない
-- 検査の純関数: 宣言と違うプランの crons は失敗・宣言なしはどちらも通す（`checkVercelCrons`）、二重登録（`findCronScheduleOverlaps`）、宣言なしのプランの読み方（`inferCronPlan`）
+- `vercel.json` と `vercel.plan` があり(無ければ失敗)、`vercel.json` が task.ts（+ task.override.ts、閉じた機能のタスクを除く）からの、repo.json の `vercel.plan` の生成結果と一致し、`schedules` と同じ `/api/cron/` のパスを持たない
+- 検査の純関数: 宣言と違うプランの crons は失敗（`checkVercelCrons`、プランは必須）、二重登録（`findCronScheduleOverlaps`）
 - 機能の門: 閉じた住所のタスクは `closedBy` が付いて生成と検査から外れる、route の作り手は閉なら認証の後・本体の前に skipped
 - task.ts が門番（`@/featureGate`）を読まない（機能の入切は住所で自動。Tier1 は失敗、fork は一覧を出すだけ）
 

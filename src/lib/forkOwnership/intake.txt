@@ -2,7 +2,7 @@
 # 書式: <kind> <glob>  # 理由 | `!<glob>` = その前までに当たった規則を外す | 最後に当たった規則が効く
 # kind: edit(書き換え可)/ add(足すのは可、基準にあるファイルの書き換えは違反)/ region(fork entries の対の中だけ)/ marker(`fork entries below` の行より下だけ)
 #       append(基準の中身を先頭に残したままの追記だけ。*.json は鍵を足すだけ: 上流の鍵の値を変えない・消さない、例外は judge.mjs JSON_FREE_KEYS)/ generated(生成物、書き換えを問わない)/ debt(upstream の負債)
-#       self(型 5: 各リポが自分の版を持つ。1 ファイル 1 行・ぴったりのパス、行を足すのは Tier1 だけ。vercel.json は持たなくてよい self)
+#       self(型 5: 各リポが自分の版を持つ。1 ファイル 1 行・ぴったりのパス、行を足すのは Tier1 だけ。vercel.json も必ず持つ self)
 # どの kind でも、基準にあるファイルの削除・rename は違反。仕様: README.md「受け口の一覧」
 
 # リポジトリ直下(3 つの形: コードの設定 = 素の名前の固有型(下の self の行、本体 <道具>.config.core.<拡張子> は上流)/ JSON = 鍵を足すだけ / 行のファイル = 印の行より下。README.md は上流だけ = 行なし)
@@ -271,7 +271,7 @@ self .claude/rules/project.md  # このリポの概要と段だけの情報(型 
 self .claude/rules/behavior.md  # 作業の決まり(型 5)
 self .claude/rules/shortcuts.md  # 合言葉(型 5)
 self repo.json  # リポの名前と段・方針(forkIds.mjs、型 5)
-self vercel.json  # Vercel の設定(型 5、持たなくてよい: Vercel にデプロイするリポだけ。crons は生成器 cron の持ち分(プラン = repo.json の vercel.plan)、他の鍵は手書き)
+self vercel.json  # Vercel の設定(型 5、必ず持つ: 全部の fork が Vercel にデプロイする。crons は生成器 cron の持ち分(プラン = repo.json の vercel.plan)、他の鍵は手書き)
 self next.config.ts  # Next の設定(型 5。Tier1 の本体 next.config.core.ts を読み、足す・包む・外す)
 self eslint.config.mjs  # ESLint の設定(型 5。Tier1 の本体 eslint.config.core.mjs を読み、後ろに足す。必須の規則は pnpm check eslint が守る)
 self backend-selection.json  # バックエンドの選択表(型 5、必ず持つ: 口 → 実装の名前。書くのは pnpm workflow backend-selection fill / set、読むのは生成器と検査だけ。Tier1 の版は {})

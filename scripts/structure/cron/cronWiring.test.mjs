@@ -33,7 +33,6 @@ const {
   createCronRoute,
   createCronTaskRoute,
   findCronScheduleOverlaps,
-  inferCronPlan,
   isAtMostDailySchedule,
   isValidCronExpression,
   listHobbyDowngradedTasks,
@@ -126,15 +125,14 @@ test("README と task.ts / task.override.ts が @/lib/cron から import する�
   assert.deepEqual(missing, [], "src/lib/cron/index.ts に export を足す(README の例どおりに書くと型エラーになる)");
 });
 
-test("vercel.json(あれば)は task.ts からの生成結果と一致し、repo.json の vercel.plan どおりで、schedules と二重登録しない", async (t) => {
+test("vercel.json と repo.json の vercel.plan がある(全部のリポに必須、D393)。crons は task.ts からの生成結果と一致し、プランどおりで、schedules と二重登録しない", async () => {
   const file = join(repoRoot, "vercel.json");
-  if (!existsSync(file)) {
-    t.skip("vercel.json なし(Vercel にデプロイするリポジトリは pnpm generate cron -- --plan hobby|pro で生成する)");
-    return;
-  }
+  const fix = "pnpm workflow repo-json set vercel.plan <hobby|pro> → pnpm generate cron でコミット";
+  assert.ok(existsSync(file), `vercel.json が無い(${fix})`);
   const tasks = scheduledCronTasks(await loadCronTasks(repoRoot));
   const declared = readVercelPlan(repoRoot);
   assert.equal(declared.error, null);
+  assert.ok(declared.plan, `repo.json に vercel.plan が無い(${fix})`);
   const config = JSON.parse(readFileSync(file, "utf8"));
   const crons = config.crons ?? [];
   assert.deepEqual(checkVercelCrons(crons, tasks, declared.plan).errors, []);
@@ -409,7 +407,7 @@ test("checkVercelCrons: 生成結果と一致すれば OK、漏れ・残骸・�
   assert.deepEqual(checkVercelCrons([...pro, { path: "/api/other", schedule: "0 1 * * *" }], tasks, "pro").errors, []);
 });
 
-test("checkVercelCrons: repo.json の vercel.plan と違うプランの生成結果は失敗、宣言なし(null)ならどちらも通る", () => {
+test("checkVercelCrons: repo.json の vercel.plan と違うプランの生成結果は失敗(プランは必須、D393)", () => {
   const pro = buildVercelCrons(tasks, "pro");
   const hobby = buildVercelCrons(tasks, "hobby");
 
@@ -421,41 +419,14 @@ test("checkVercelCrons: repo.json の vercel.plan と違うプランの生成結
     assert.equal(result.plan, null);
     assert.equal(result.errors.length, 1);
     assert.ok(result.errors[0].includes(`vercel.plan は ${declared}`), result.errors[0]);
-    assert.ok(result.errors[0].includes(`pnpm generate cron -- --plan ${declared}`), result.errors[0]);
+    assert.ok(result.errors[0].includes("pnpm generate cron"), result.errors[0]);
     assert.ok(result.errors[0].includes(`pnpm workflow repo-json set vercel.plan ${other}`), result.errors[0]);
   }
 
-  assert.deepEqual(checkVercelCrons(pro, tasks, null), { plan: "pro", errors: [] });
-  assert.deepEqual(checkVercelCrons(hobby, tasks, null), { plan: "hobby", errors: [] });
-
-  // 宣言ありでどちらとも違えば、宣言したプランとの差分を出す
+  // どちらとも違えば、宣言したプランとの差分を出す
   const drifted = checkVercelCrons(hobby.slice(1), tasks, "hobby");
   assert.ok(drifted.errors.some((e) => e.startsWith("/api/cron/a-daily: エントリがありません")));
-  assert.ok(drifted.errors.at(-1).includes("pnpm generate cron -- --plan hobby"));
-});
-
-test("inferCronPlan: 一致すればそのプラン、ずれていれば 1 日 1 回より細かい /api/cron/ のエントリがあれば pro、無ければ hobby(検査と生成器の共通の読み方)", () => {
-  const pro = buildVercelCrons(tasks, "pro");
-  const hobby = buildVercelCrons(tasks, "hobby");
-  assert.equal(inferCronPlan(pro, tasks), "pro");
-  assert.equal(inferCronPlan(hobby, tasks), "hobby");
-  // ずれ(タスクが増えた): 細かいエントリが残っていれば pro、全部 1 日 1 回なら hobby
-  const grown = [...tasks, { name: "e-daily", schedule: "20 18 * * *" }];
-  assert.equal(inferCronPlan(pro, grown), "pro");
-  assert.equal(inferCronPlan(hobby, grown), "hobby");
-  // /api/cron/ 以外・形の崩れたエントリは見ない、crons が配列でなければ hobby
-  assert.equal(inferCronPlan([...hobby, { path: "/api/other", schedule: "* * * * *" }, null, { path: 1 }], grown), "hobby");
-  assert.equal(inferCronPlan(undefined, tasks), "hobby");
-  // 違いの無いタスク(全部 1 日 1 回)は hobby と読む(どちらでも同じ出力)
-  const daily = [{ name: "a-daily", schedule: "0 18 * * *" }];
-  assert.equal(inferCronPlan(buildVercelCrons(daily, "pro"), daily), "hobby");
-
-  // 宣言なしの検査はずれた crons の直し方に、読んだプランを出す
-  const drifted = checkVercelCrons(pro, grown, null);
-  assert.equal(drifted.plan, null);
-  assert.ok(drifted.errors.some((e) => e.startsWith("/api/cron/e-daily: エントリがありません")));
-  assert.ok(drifted.errors.at(-1).includes("pnpm generate cron -- --plan pro"), drifted.errors.at(-1));
-  assert.ok(checkVercelCrons(hobby, grown, null).errors.at(-1).includes("pnpm generate cron -- --plan hobby"));
+  assert.ok(drifted.errors.at(-1).includes("pnpm generate cron（プラン = repo.json の vercel.plan hobby）"), drifted.errors.at(-1));
 });
 
 test("findCronScheduleOverlaps: /api/cron/ のパスが crons と schedules の両方にあれば失敗、それ以外と schedules なしは通る", () => {

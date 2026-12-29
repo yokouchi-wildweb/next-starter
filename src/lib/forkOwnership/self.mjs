@@ -1,5 +1,5 @@
-// 型 5 self の検査(各リポが自分の版を持つファイル: 必ず持つ 8 つ + 持たなくてよい vercel.json、D295・D299・D311)。中身は見ない: 落とすのは 3 つだけ
-//   1 self-missing   必ず持つファイルが無い(持たなくてよい物は無くてよい = Vercel にデプロイしないリポ)
+// 型 5 self の検査(各リポが自分の版を持つファイル: 必ず持つ 9 つ、D295・D299・D311・D393)。中身は見ない: 落とすのは 3 つだけ
+//   1 self-missing   必ず持つファイルが無い(vercel.json は全部の fork が Vercel にデプロイするので必ず持つ、D393)
 //   2 self-rows      受け口の一覧の self の行が決まった 9 行ちょうどでない
 //   3 self-overview  Tier1 でないリポの project.md(概要)が直接の親の今の版と同じまま
 // 落とさず聞く物(asks、/flux が人に聞く。D280):
@@ -11,15 +11,14 @@
 /**
  * 必ず持つ self。直下のコードの設定 3 本(D299)は Tier1 の本体 <道具>.config.core.<拡張子> を読み、足す・包む・外す
  * (playwright は読まなくてよい)。Tier1 の版は本体をそのまま使う。backend-selection.json = バックエンドの選択表(口 → 実装の名前)、
- * 書くのは pnpm workflow backend-selection fill / set(Tier1 の版は {})
+ * 書くのは pnpm workflow backend-selection fill / set(Tier1 の版は {})。vercel.json = 全部の fork が Vercel にデプロイする(D393、
+ * デプロイ前のリポも持つ)。crons は pnpm generate cron の出力、プランは repo.json の vercel.plan
  */
-export const SELF_REQUIRED = [".claude/rules/project.md", ".claude/rules/behavior.md", ".claude/rules/shortcuts.md", "repo.json", "next.config.ts", "eslint.config.mjs", "playwright.config.ts", "backend-selection.json"];
-/**
- * 持たなくてよい self(持つなら自分の版)。vercel.json = Vercel にデプロイするリポだけ、crons は pnpm generate cron の出力
- */
-export const SELF_OPTIONAL = ["vercel.json"];
+export const SELF_REQUIRED = [".claude/rules/project.md", ".claude/rules/behavior.md", ".claude/rules/shortcuts.md", "repo.json", "next.config.ts", "eslint.config.mjs", "playwright.config.ts", "backend-selection.json", "vercel.json"];
 /** self の全部(受け口の一覧の self の行・取り込みで親の版になったかの問い・中継の対象外はこれを読む) */
-export const SELF_FILES = [...SELF_REQUIRED, ...SELF_OPTIONAL];
+export const SELF_FILES = [...SELF_REQUIRED];
+/** vercel.json が無い時の直し方(プランを宣言してから生成する) */
+export const VERCEL_JSON_FIX = "pnpm workflow repo-json set vercel.plan <hobby|pro> → pnpm generate cron でコミット";
 export const SELF_OVERVIEW_FILE = ".claude/rules/project.md";
 export const SELF_CHECK_DEFAULT = true;
 
@@ -54,7 +53,7 @@ export function selfProblems({ isTier1, selfRows, head, merge, parentNow }) {
   const unverified = [];
 
   for (const path of SELF_REQUIRED) {
-    if (head[path] == null) problems.push({ kind: "self-missing", path, message: `${path} が無い(各リポが自分の版を持つ)` });
+    if (head[path] == null) problems.push({ kind: "self-missing", path, message: path === "vercel.json" ? `${path} が無い(全部の fork が Vercel にデプロイする。${VERCEL_JSON_FIX})` : `${path} が無い(各リポが自分の版を持つ)` });
   }
 
   if (selfRows === null || (!isTier1 && selfRows.length === 0)) {
@@ -97,7 +96,7 @@ export function selfProblems({ isTier1, selfRows, head, merge, parentNow }) {
 
 /**
  * @typedef {{ path: string, action: "restore" | "remove" | "keep-new" | "same", required: boolean }} SelfKeepStep
- *   restore = 取り込みの前の自分の版に戻す / remove = 取り込みの前に持っていなかった持たなくてよい self を消す(自分の版 = 無い) /
+ *   restore = 取り込みの前の自分の版に戻す / remove = 取り込みの前に持っていなかった、先端の必ず持つ一覧に無い self を消す(自分の版 = 無い) /
  *   keep-new = 取り込みの前に持っていなかった必ず持つ self(親の版を最初の自分の版にする) / same = 前の版のまま(何もしない)
  */
 

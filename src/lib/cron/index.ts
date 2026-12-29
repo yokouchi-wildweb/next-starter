@@ -17,7 +17,6 @@ export {
   checkVercelCrons,
   cronTaskPath,
   findCronScheduleOverlaps,
-  inferCronPlan,
   isCronPlan,
   listHobbyDowngradedTasks,
   validateCronSchedules,

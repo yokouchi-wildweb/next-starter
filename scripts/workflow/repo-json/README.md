@@ -32,7 +32,7 @@ repo.json の形:
   }
   ```
   (書き手は 1 鍵 1 行に開いて書く)
-- 鍵: 一番上 = `repo_id`・`tier`(身元)/ `agent.<種類>`・`agent.enabled`・`agent.intervene`(エージェントに任せる方針)・`agent.entries.<db_push|env_production|deploy|deploy_db>`(危険な 3 つの入口の命令。一覧と既定は `scripts/workflow/devcheck/README.md`「方針」)/ `vercel.plan`(Vercel の契約のプラン `hobby` | `pro`。Vercel にデプロイするリポだけ持つ、`pnpm generate cron` が読む)
+- 鍵: 一番上 = `repo_id`・`tier`(身元)/ `agent.<種類>`・`agent.enabled`・`agent.intervene`(エージェントに任せる方針)・`agent.entries.<db_push|env_production|deploy|deploy_db>`(危険な 3 つの入口の命令。一覧と既定は `scripts/workflow/devcheck/README.md`「方針」)/ `vercel.plan`(Vercel の契約のプラン `hobby` | `pro`。全部のリポが持つ(全部の fork が Vercel にデプロイする)、`pnpm generate cron` が読む)
 - 読み手(`forkIds.mjs` の `parseRepoJson`)は入れ子だけを読み、呼び手へは点の道の表(`agent.server` など)で返す。平らな形(一番上の点の入った鍵)は `pnpm workflow repo-json migrate` を案内して止める(過去の版の名前を読む所は身元だけ読む)
 - 消せない鍵 = `repo_id`・`tier`(`unset` は `vercel.plan`・`agent.*` だけ)
 

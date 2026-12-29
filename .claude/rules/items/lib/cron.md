@@ -11,9 +11,9 @@ change: override = src/app/api/cron/<name>/task.override.ts (schedule, disabled;
 rules:
 using:
 - cron_wiring (MANDATORY): 1 task = 1 folder src/app/api/cron/<name>/ (task.ts: UTC cron `schedule` + run → domain fn; 1-line route.ts; a fork retimes or turns it off with task.override.ts), no list file | vercel.json crons = `pnpm generate cron` output only (the Vercel build fails on a mismatch) | upstream add / remove / retime → notice
-  - vercel.json itself is type 5 self: each repo that deploys to Vercel commits its own (other keys hand-written), a take-in conflict keeps its version then pnpm generate cron (core/design.md self_files)
+  - vercel.json itself is type 5 self: every repo commits its own (every fork deploys to Vercel; other keys hand-written), a take-in conflict keeps its version then pnpm generate cron (core/design.md self_files)
 - vercel_plan: the plan = repo.json vercel.plan (pnpm workflow repo-json set vercel.plan <hobby|pro>, the Vercel contract) | pnpm check cron passes only that plan's crons, the other plan's output fails
-  - missing key: the check passes either plan with a warning, pnpm generate cron reads the plan from the current crons (inferCronPlan) and warns | no key and no vercel.json = not on Vercel, skipped
+  - required: a missing key or vercel.json fails pnpm check cron and pnpm workflow ownership check, and pnpm generate cron stops, naming pnpm workflow repo-json set vercel.plan <hobby|pro> and pnpm generate cron | a repo not deployed yet passes once it declared and generated
   - an /api/cron/ path is never in both crons and schedules (it would run twice; the check fails)
 - budgeted_cron (MANDATORY): sweeps over unbounded-growth tables use runBudgetedBatches + createDeadline (@/lib/cron); read models refresh via createIncrementalRefresh (domains/incrementalRefresh)
 - task_wiring_only: task.ts only wires which domain function runs when; the logic lives in domains/**/services/server, long ops notes in that domain's README

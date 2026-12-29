@@ -1,7 +1,7 @@
 // src/lib/cron/vercelCrons.ts
 // vercel.json の crons をタスク定義から生成・検査する純関数（next / DB / fs 非依存）
 // 検査は repo.json の vercel.plan（宣言、呼び手が readVercelPlan で読んで渡す）と照らし、crons と schedules の二重登録も止める
-// 宣言が無いときのプランの読み方は inferCronPlan の 1 つだけ（検査と生成器が共有する）
+// プランは宣言(repo.json の vercel.plan、全部のリポに必須、D393)だけ。宣言の無い時の読み替えはしない(呼び手が止める)
 //
 // 利用者: scripts/structure/cron/generate.ts（pnpm generate cron）, scripts/structure/cron/check.ts（pnpm check cron / Vercel ビルド前の検査）,
 //         scripts/runner/task/run.ts（pnpm task --due）, scripts/structure/cron/cronWiring.test.mjs（pnpm test scripts/structure/cron/cronWiring.test.mjs）
@@ -94,49 +94,20 @@ function matchesPlan(actualKeys: readonly string[], tasks: readonly CronTaskSche
   return expectedKeys.length === actualKeys.length && expectedKeys.every((key, i) => key === actualKeys[i]);
 }
 
-/** crons のうち /api/cron/ 配下で形の正しいエントリ */
-function cronTaskEntries(crons: unknown): VercelCronEntry[] {
-  if (!Array.isArray(crons)) return [];
-  return crons
-    .filter(
-      (entry): entry is VercelCronEntry =>
-        !!entry && typeof entry.path === "string" && typeof entry.schedule === "string" && entry.path.startsWith(CRON_PATH_PREFIX),
-    )
-    .map((entry) => ({ path: entry.path, schedule: entry.schedule }));
-}
-
-/**
- * repo.json に vercel.plan が無いとき、今の vercel.json の crons からプランを読む（検査と生成器の共通の読み方）
- *
- * - どちらかのプランの生成結果と完全一致すればそのプラン（両方と一致する = 違いの無いときは hobby）
- * - 一致しなければ、/api/cron/ 配下に 1 日 1 回より細かいエントリがあれば pro、無ければ hobby
- *   （全部 1 日 1 回の crons に細かいタスクが増えると hobby と読む。宣言すれば迷わない）
- * - /api/cron/ 以外のエントリと形の崩れたエントリは見ない
- */
-export function inferCronPlan(crons: unknown, tasks: readonly CronTaskScheduleSource[]): CronPlan {
-  const actual = cronTaskEntries(crons);
-  const actualKeys = actual.map(entryKey).sort();
-  for (const plan of CRON_PLANS) {
-    if (matchesPlan(actualKeys, tasks, plan)) return plan;
-  }
-  return actual.some((entry) => !isAtMostDailySchedule(entry.schedule)) ? "pro" : "hobby";
-}
-
 /**
  * vercel.json の crons（/api/cron/ 配下）が、今のタスク定義からの生成結果と一致するか検査する
  *
  * - task.ts の schedule に誤りがあれば、まずそれを errors に出す
- * - declaredPlan = repo.json の vercel.plan（readVercelPlan）
- *   - 宣言あり: そのプランの生成結果と完全一致すれば OK。もう一方のプランの生成結果と一致していたら、宣言との食い違いとして失敗
- *   - 宣言なし（null）: hobby / pro どちらかの生成結果と完全一致すれば OK（警告は呼び手が出す）
- * - 一致しなければ、比べるプラン（宣言、無ければ inferCronPlan）との差分を errors に出す
+ * - declaredPlan = repo.json の vercel.plan（readVercelPlan。無い時は呼び手が止める）
+ *   - そのプランの生成結果と完全一致すれば OK。もう一方のプランの生成結果と一致していたら、宣言との食い違いとして失敗
+ * - 一致しなければ、宣言のプランとの差分を errors に出す
  *   （task.ts があるのにエントリが無い = 配線漏れ、task.ts が無いのにエントリがある = 消えたタスク、時刻のずれ）
  * - /api/cron/ 以外のパス（fork 独自のエンドポイント等）は対象外
  */
 export function checkVercelCrons(
   crons: unknown,
   tasks: readonly CronTaskScheduleSource[],
-  declaredPlan: CronPlan | null,
+  declaredPlan: CronPlan,
 ): VercelCronsCheckResult {
   const scheduleErrors = validateCronSchedules(tasks);
   if (scheduleErrors.length > 0) return { plan: null, errors: scheduleErrors };
@@ -157,23 +128,19 @@ export function checkVercelCrons(
   if (errors.length > 0) return { plan: null, errors };
 
   const actualKeys = actual.map(entryKey).sort();
-  if (declaredPlan) {
-    if (matchesPlan(actualKeys, tasks, declaredPlan)) return { plan: declaredPlan, errors: [] };
-    const other: CronPlan = declaredPlan === "pro" ? "hobby" : "pro";
-    if (matchesPlan(actualKeys, tasks, other)) {
-      return {
-        plan: null,
-        errors: [
-          `crons は ${other} の生成結果ですが、repo.json の vercel.plan は ${declaredPlan} です` +
-            `（直し方: pnpm generate cron -- --plan ${declaredPlan}。プランが ${other} なら pnpm workflow repo-json set vercel.plan ${other}）`,
-        ],
-      };
-    }
+  if (matchesPlan(actualKeys, tasks, declaredPlan)) return { plan: declaredPlan, errors: [] };
+  const other: CronPlan = declaredPlan === "pro" ? "hobby" : "pro";
+  if (matchesPlan(actualKeys, tasks, other)) {
+    return {
+      plan: null,
+      errors: [
+        `crons は ${other} の生成結果ですが、repo.json の vercel.plan は ${declaredPlan} です` +
+          `（直し方: pnpm generate cron。プランが ${other} なら pnpm workflow repo-json set vercel.plan ${other} の後に pnpm generate cron）`,
+      ],
+    };
   }
-  const guess: CronPlan = declaredPlan ?? inferCronPlan(actual, tasks);
-  if (!declaredPlan && matchesPlan(actualKeys, tasks, guess)) return { plan: guess, errors: [] };
 
-  const expected = buildVercelCrons(tasks, guess);
+  const expected = buildVercelCrons(tasks, declaredPlan);
   const actualByPath = new Map<string, VercelCronEntry[]>();
   for (const entry of actual) actualByPath.set(entry.path, [...(actualByPath.get(entry.path) ?? []), entry]);
 
@@ -193,11 +160,7 @@ export function checkVercelCrons(
       errors.push(`${path}: 生成結果にありません（消えたタスク、task.ts の置き忘れ、または task.override.ts で disabled にしたタスク）`);
     }
   }
-  errors.push(
-    declaredPlan
-      ? `直し方: pnpm generate cron -- --plan ${declaredPlan}（repo.json の vercel.plan）`
-      : `直し方: pnpm generate cron -- --plan ${guess}（プランが違うなら hobby|pro を指定し直す）`,
-  );
+  errors.push(`直し方: pnpm generate cron（プラン = repo.json の vercel.plan ${declaredPlan}）`);
   return { plan: null, errors };
 }
 

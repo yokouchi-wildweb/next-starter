@@ -6,7 +6,7 @@
 //   - tier = root | middle | leaf(無い = leaf)。下流の有無はここから導く(root・middle = yes、leaf = none)
 //   - agent.* = エージェントに任せる方針の鍵(devcheck が読む)。ほかの鍵は errors
 //   - vercel.plan = Vercel の契約のプラン(hobby | pro)。vercel.json の crons の作り直し(pnpm generate cron)が --plan の無い時に読む。
-//     無い = Vercel にデプロイしないリポ(crons を作り直さない)。知らない値は errors
+//     全部のリポに必須(D393): 無い = 宣言が無い(pnpm generate cron・pnpm check cron が直す命令を名指して止まる)。知らない値は errors
 //   - 読めない・無い repo.json は errors(検査は合格にしない、exit 2)
 // - 祖先の名前: .notices/applied/<名前>.md の台帳名(自分を除く。/flux が取り込むたびに作り、子の fork にも受け継がれる)
 // - Tier1 の判定: 自分の名前が src/lib/CATALOG.md の先頭の節の見出しと同じ。tier root と両向きで照らし、食い違えば downstreamError
@@ -326,7 +326,7 @@ export function readTier1(repoRoot) {
 }
 
 /**
- * Vercel の契約のプラン(repo.json の vercel.plan)。repo.json・鍵が無い = plan null(Vercel にデプロイしないリポ)、読めない・知らない値 = error
+ * Vercel の契約のプラン(repo.json の vercel.plan、全部のリポに必須)。repo.json・鍵が無い = plan null(宣言が無い: 呼び手が止まる)、読めない・知らない値 = error
  * @param {string} repoRoot リポジトリ直下
  * @returns {{ plan: "hobby" | "pro" | null, error: string | null }}
  */

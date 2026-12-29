@@ -190,7 +190,7 @@ scope: rules that apply even outside that item | detail in its card and README
 - fingerprint: opt-in default OFF, signals are reference evidence, never proof → items/domains/{deviceFingerprint,fingerprintChallenge}.md
 - storage_metadata (MANDATORY): image purposes default metadata "strip", "keep" only when the original is needed → items/lib/storage.md
 - ops_tasks: all via `pnpm task <name>`, no ad-hoc | tasks → core/scripts.md
-- cron_wiring (MANDATORY): 1 task = 1 folder src/app/api/cron/\<name\>/ (task.ts + 1-line route.ts), no list file | vercel.json crons = `pnpm generate cron` output only (the file is each deploying repo's own, 5 self) | upstream add / remove / retime → notice | → items/lib/cron.md
+- cron_wiring (MANDATORY): 1 task = 1 folder src/app/api/cron/\<name\>/ (task.ts + 1-line route.ts), no list file | vercel.json crons = `pnpm generate cron` output only (the file is every repo's own, 5 self) | upstream add / remove / retime → notice | → items/lib/cron.md
 - budgeted_cron (MANDATORY): sweeps over unbounded-growth tables use runBudgetedBatches + createDeadline (@/lib/cron); read models refresh via createIncrementalRefresh → items/lib/cron.md
 - expiry_prune (MANDATORY): a row deletion by expiry or age (expiresAt, age days, per-row days) = an item of the @/lib/cron expiry receptacle \<domain\>/plugs/expiryRules/\<name\>.ts (type 3), run by the one budgeted prune cron src/app/api/cron/expiry-prune/ | never a new per-table prune cron → items/lib/cron.md
 - pii_prune_kept: an expiry item that deletes personal data (pii: true) refuses a fork override enabled:false → items/lib/cron.md
