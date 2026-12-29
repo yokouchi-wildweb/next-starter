@@ -227,7 +227,7 @@ export default function AdminWalletAdjustModal({ open, user, onClose, onSuccess 
           name="reason"
           label="理由"
           description={{
-            text: "ユーザーに通知するメッセージ用。200文字以内。",
+            text: "履歴に残り、ユーザーの履歴画面にも表示されます。200文字以内。",
             tone: "muted",
             size: "xs",
           }}
