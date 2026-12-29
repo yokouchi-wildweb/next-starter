@@ -101,15 +101,17 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 打つ: `pnpm task auth:switch -- --backup-to=<パス> [--app-url=<URL> …] [--budget-minutes=<分>]`(`--app-url` の省略 = `getAppBaseUrl()`、締切の省略 = 360 分)
 
+試し走り: `pnpm task auth:switch -- --dry-run` = 消す仮の行の数と、下の「仮の行を消させない外部キー」の一覧を出すだけ(何も書かない。守り・段・待ち・バックアップ・埋め戻し・削除なし。ランナーは dry-run と記録して鍵を取らないので成功の記録にならない)。本番の前にこれで 0 件を確かめる
+
 段:
 
-1. start: 配備先ごとの守りの番号・メンテの設定を書けるか(コードで持つキーでない)・バックアップの段の `check`。欠ければ何も書かずに止める(記録 failed、`TaskNotStartedError`)
+1. start: 配備先ごとの守りの番号・メンテの設定を書けるか(コードで持つキーでない)・バックアップの段の `check`。欠ければ何も書かずに止める(記録 failed、`TaskNotStartedError`)。続けて仮の行を消させない外部キー(下)を読む。1 件でもあれば段を上げずに止める
 2. raise: メンテを期間なしの厳しい段にする(前の値を覚える。`settingService.raiseStrictMaintenance`)
 3. drain: `authConfig.switch.drainSeconds`(配備先の要求の時間の上限、既定 300)+ 設定の読みのメモの期限だけ待つ
 4. backup: `taskBackup.run`(結果の行き先は実行の結果に残る)
 5. backfill: 上の埋め戻し
 6. check: 上の確認
-7. pending: 仮の行(users.status pending、D91 (e))を `userService.hardDelete` で消す(節目 hardDeleting・監査)
+7. pending: 直前にもう一度、仮の行を消させない外部キー(下、厳しい段の下で確定)。1 件でもあれば何も消さずに止める。無ければ仮の行(users.status pending、D91 (e))を `userService.hardDelete` で消す(節目 hardDeleting・監査)
 8. emails: 保存済みの `users.email` を `normalizeEmail` の形に書き直す(`userService.normalizeStoredEmails`、形の違う行だけ、1 人 1 つの節目の TX で attributesChanged(email))。結果の `emails`(`scanned`・`normalized`)。6 の `emailCollisions` 0 の後なので一意にぶつからない(D93「小文字にそろえた後に部分一意」)
 9. 成功: 実行の記録 `task_runs` の `auth:switch` succeeded と結果の数 = 成功の記録(D103 の守りが読む)
 10. lower: 2 で覚えた値に戻す(どの終わり方でも。`settingService.restoreMaintenance`、メンテを解く書き込み)
@@ -119,9 +121,16 @@ auth の README の Internals を分けた文書。セッション・クレー�
 | 終わり方 | 記録 / 終了コード | 意味 | 次の手 |
 | --- | --- | --- | --- |
 | start で止めた | failed / 1 | 何も書いていない、段も上げていない | 文の理由(守りの無い版・行き先・`pg_dump`)を直して打ち直す |
+| start で外部キーに止められた | failed / 1 | 何も書いていない、段も上げていない。文に表.列と利用者 id | 下の直し方の後に打ち直す |
+| pending の直前で外部キーに止められた | failed(結果に一覧)/ 1 | 写した後、仮の行は 1 件も消していない、段は戻した、成功の記録なし(守りの 503 のまま) | 下の直し方の後、新しい行き先で打ち直す |
 | check で止めた | failed(結果に一覧)/ 1 | 新しい表に写しただけ(古い版がそのまま動く)、仮の行は消していない、段は戻した | 一覧の行を直し、新しい行き先で打ち直す |
 | incomplete | incomplete / 2 | 締切で止めた、段は戻した | 同じ命令(新しい行き先)で始めから。写しは打ち直せる |
 | 途中の誤り | unknown / 1 | どこまで書いたか分からない、段は戻した(戻せなければ文に「厳しい段のまま」) | 確かめて `pnpm task --resolve <runId> failed` の後に打ち直す |
+
+仮の行を消させない外部キー(D153、`services/server/identity/pendingBlockers.ts`): pg のカタログ(`pg_constraint` contype 'f'、参照先 `users.id`、`confdeltype` 'r' = RESTRICT・'a' = NO ACTION、`pg_attribute` で参照する列。スキーマを問わない = fork の表も)を読み、その外部キーごとに仮の利用者を指す行を探す。1 件でもあれば何も消さない(上流は fork の表の行を消さない)。文と結果に `<スキーマ>.<表>.<列>`・外部キーごとの利用者 id(20 人まで + 数)・止められた利用者の数。CASCADE・SET NULL・SET DEFAULT は今まで通り(消す側で片付く)
+
+- 直し方: その外部キーを `ON DELETE CASCADE` にする、または自分でその行を消す(使い捨てのタスク、またはその利用者の `pnpm task user:hard-delete -- --users <id> …`)。その後に打ち直す(先に `--dry-run` で 0 件を見る)
+- 節目 hardDeleting の項目が片付ける表でも止める: この守りは消す前にカタログだけを読み、項目の中身を知らない(項目は `userService.hardDelete` の TX の中で users の削除の直前に走る)。その項目で片付けたいなら `user:hard-delete` でその利用者を先に消す
 
 結果が分からない(unknown)まま終わった実行は止める鍵を握ったまま残り、同じ鍵の次の実行を断る(「同じ止める鍵の実行が成功済み・結果不明・実行中です」): `auth:switch` の途中の誤りも、`auth:identity-check` の誤り(push の前の DB で流した `Failed query` など、鍵 `migration:20261203-151500-tables-backfill:auth:identity-check`)も同じ。確かめてから `pnpm task --resolve <runId> failed` で閉じ、打ち直す
 | 成功 | succeeded / 0 | 写し・確認 0 件・仮の行の削除・メールの正規化まで済んだ | 下の後にすること |
