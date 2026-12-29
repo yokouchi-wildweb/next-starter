@@ -21,4 +21,5 @@ editing:
 - recipient_dto_not_hidden: hide redeemer data from recipients in the DTO (toCouponAttributionRewardForRecipient), never with hiddenColumns (admin reads raw)
 - grant_isolated: grant never throws on payout failure: failed row, outer tx kept
 - self_attribution_guard: grant keeps the redeemer === recipient skip as a second guard behind coupon's self_redeem_forbidden
+- recipient_check: grant asks userService.grantBlockOf; a blocked recipient (withdrawn, deleted, banned) → ledger row skipped + failure_reason, no payout; grant and retry never pay a skipped row | no clawback or re-grant path
 read: wire a handler, notify, my page → Usage | ledger columns, service, DTO, me API → API | metadata keys → Extension | guarantees, wallet, analytics → Internals | other domains → Related

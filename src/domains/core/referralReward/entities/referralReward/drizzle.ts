@@ -2,7 +2,7 @@
 
 import { index, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
-export const ReferralRewardStatusEnum = pgEnum("referralReward_status_enum", ["pending", "fulfilled", "failed"]);
+export const ReferralRewardStatusEnum = pgEnum("referralReward_status_enum", ["pending", "fulfilled", "failed", "skipped"]);
 
 export const ReferralRewardTable = pgTable("referral_rewards", {
   id: uuid("id").defaultRandom().primaryKey(),

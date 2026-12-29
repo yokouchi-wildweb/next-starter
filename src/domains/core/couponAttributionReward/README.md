@@ -102,10 +102,10 @@ FK なし（couponHistory / referralReward と同じ永続台帳方針）。
 | `redeemer_user_id` | uuid null | 消込したユーザー（参考） |
 | `wallet_type` | wallet_type_enum | 付与先ウォレット |
 | `amount` | integer | 付与額（typed 列。集計は metadata 抽出不要） |
-| `status` | pending / fulfilled / failed | 付与状態 |
+| `status` | pending / fulfilled / failed / skipped | 付与状態(skipped = 受け取り手に付けない) |
 | `wallet_history_id` | uuid null | 付与時の wallet_histories.id |
 | `fulfilled_at` | timestamptz null | 付与確定時刻（期間集計はこの列） |
-| `failure_reason` | text null | failed の理由（運用者向け） |
+| `failure_reason` | text null | failed の理由、skipped の理由(missing / deleted / withdrawn / banned)（運用者向け） |
 | `metadata` | jsonb | 呼び出し側の任意情報（rate / purchaseAmount / purchaseRequestId 等） |
 
 インデックス: `(recipient_user_id, created_at)` / `(status, fulfilled_at)` / `(coupon_id)`
@@ -131,14 +131,14 @@ const result = await couponAttributionRewardService.grant(
   },
   tx,                   // 外部 tx（購入完了 tx 等）。省略時は自前 tx
 );
-// result.status: "fulfilled" | "already_fulfilled" | "failed" | "skipped"
+// result.status: "fulfilled" | "already_fulfilled" | "failed" | "skipped"(reason recipient_blocked は台帳の行 reward つき)
 ```
 
 retry — 失敗行の再付与（運用回復）:
 
 ```typescript
 await couponAttributionRewardService.retry(rewardId);
-// failed / pending 行を台帳の amount / wallet_type / recipient で再付与。fulfilled 行は already_fulfilled
+// failed / pending 行を台帳の amount / wallet_type / recipient で再付与。fulfilled 行は already_fulfilled、skipped 行は 409 で断る
 ```
 
 参照:
@@ -178,6 +178,7 @@ grant の保証:
 - 冪等: 同じ `couponHistory.id` で何度呼んでも付与は 1 回（`already_fulfilled`）
 - 失敗隔離: 内部を savepoint(`runInSavepoint`、`@/lib/drizzle`)で囲むため、付与失敗（ウォレット制約など）は外側 tx を abort させない。`failed` 行を残して `{ status: "failed" }` を返す。購入完了を止めない
 - 自己帰属: `redeemer === recipient` は `skipped/self_attribution`（基底の `self_redeem_forbidden` が先に弾く前提の保険）
+- 受け取り手の状態: 付けない相手(退会・削除・永久追放、user の公開の `userService.grantBlockOf`、D390)は台帳の行を `skipped`(failure_reason に理由)にして付けない(呼び手は fulfilled でないので知らせない)。skipped の行は grant でも retry でも二度と付けない(付け直しの仕組みは無い)。処分保留・セキュリティロック・休会・仮登録は今どおり付ける
 - ウォレット付与は `walletService.adjustBalance`（`sourceType: "system"`, `requestBatchId = coupon_history_id`）。監査 `wallet.balance.adjusted` はそちらで記録される
 - 成功時 `markUserDirty(recipient)` を呼ぶ（コミット後の派生値再計算）
 

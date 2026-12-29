@@ -8,6 +8,7 @@ import { listByNormalizedEmail } from "./finders/listByNormalizedEmail";
 import { findIdentityUser } from "./finders/findIdentityUser";
 import { findLoginNameValues } from "./finders/findLoginNameValues";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
+import { grantBlockOf } from "./finders/grantBlockOf";
 import { localCredentials } from "./localCredentials";
 import { normalizeStoredEmails } from "./normalizeStoredEmails";
 import { withdrawUser } from "./withdrawUser";
@@ -37,6 +38,7 @@ import { bulkUpdate, bulkUpdateByIds } from "./wrappers/bulkUpdate";
 import { checkLockState, recordFailedLogin } from "./wrappers/lockoutPolicy";
 
 export type { UserLoginNameValues } from "./finders/findLoginNameValues";
+export type { GrantBlock } from "./finders/grantBlockOf";
 export { requireUserRecord } from "./resolvers/requireUserRecord";
 export {
   formatShortLockMessage,
@@ -90,6 +92,8 @@ export const userService = {
   // 保存済みのメールを normalizeEmail の形に(auth の切り替えの命令 auth:switch だけが呼ぶ、D121)
   normalizeStoredEmails,
   findSignupSummariesByIds,
+  // 他人の行いで付く物(紹介の報酬・クーポンの発行者への報酬)を受け取り手に付けてよいか(退会・削除・永久追放は付けない、D390。TX を受ける)
+  grantBlockOf,
   // wrappers
   updateLastAuthenticated,
   changeStatus,

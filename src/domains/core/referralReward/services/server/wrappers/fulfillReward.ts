@@ -7,6 +7,7 @@ import type { Referral } from "@/domains/core/referral/entities/model";
 import { getRewardDefinition } from "../../../utils/rewardDefinitionLookup";
 import { getRewardHandler } from "../rewardHandlerRegistry";
 import { markUserDirty } from "@/lib/userDirty/server";
+import { userService } from "@/domains/core/user/services/server/userService";
 import type { TransactionClient } from "@/lib/drizzle";
 import { eq, and } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -16,12 +17,15 @@ import { sql } from "drizzle-orm";
  */
 export type FulfillResult =
   | { success: true; reward: ReferralReward }
-  | { success: false; reason: "already_fulfilled" | "no_handler" | "no_definition" | "handler_error"; error?: unknown };
+  | { success: false; reason: "already_fulfilled" | "already_skipped" | "no_handler" | "no_definition" | "handler_error"; error?: unknown }
+  /** 受け取り手に付けない(退会・削除・永久追放、userService.grantBlockOf)。行は skipped で残り、ハンドラーは呼ばない(付与も知らせも無い) */
+  | { success: false; reason: "recipient_blocked"; reward: ReferralReward };
 
 /**
  * 指定した reward_key の報酬を配布する
  *
- * - 既に fulfilled の場合はスキップ（冪等性）
+ * - 既に fulfilled の場合はスキップ（冪等性）。skipped の行も二度と付けない(付け直しの仕組みは無い、D390)
+ * - 受け取り手が付けない相手(退会・削除・永久追放)なら skipped の行に理由を残し、ハンドラーを呼ばない(付与も知らせも無い)
  * - ハンドラー未登録の場合は pending のまま作成（下流で後から処理可能）
  * - ハンドラーが登録されている場合は実行し、fulfilled に更新
  *
@@ -66,6 +70,27 @@ export async function fulfillReward(
     if (row.status === "fulfilled") {
       return { success: false, reason: "already_fulfilled" };
     }
+    if (row.status === "skipped") {
+      return { success: false, reason: "already_skipped" };
+    }
+  }
+
+  // 受け取り手の状態(user の公開の読み)。付けない相手なら skipped の行に理由を残して終わる
+  const skipReason = await userService.grantBlockOf(recipientUserId, tx);
+  if (skipReason) {
+    const values = { status: "skipped" as const, metadata: { skipReason }, updatedAt: sql`now()` };
+    const [reward] =
+      existing.length > 0
+        ? await executor
+            .update(ReferralRewardTable)
+            .set(values)
+            .where(eq(ReferralRewardTable.id, (existing[0] as ReferralReward).id))
+            .returning()
+        : await executor
+            .insert(ReferralRewardTable)
+            .values({ referral_id: referral.id, reward_key: rewardKey, recipient_user_id: recipientUserId, status: "skipped", metadata: { skipReason } })
+            .returning();
+    return { success: false, reason: "recipient_blocked", reward: reward as ReferralReward };
   }
 
   // ハンドラー取得

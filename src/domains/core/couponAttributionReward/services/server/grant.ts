@@ -17,6 +17,7 @@ import { runInSavepoint, runWithTransaction, type TransactionClient } from "@/li
 import { markUserDirty } from "@/lib/userDirty/server";
 import { DomainError } from "@/lib/errors";
 import { walletService } from "@/domains/core/wallet/services/server/walletService";
+import { userService } from "@/domains/core/user/services/server/userService";
 import type { WalletTypeValue } from "@/domains/core/wallet/types/walletField";
 import type { ReasonCategory } from "@/domains/walletHistory/config";
 import type { Coupon } from "@/domains/core/coupon/entities/model";
@@ -52,7 +53,9 @@ export type GrantAttributionRewardResult =
   | { status: "fulfilled"; reward: CouponAttributionReward }
   | { status: "already_fulfilled"; reward: CouponAttributionReward }
   | { status: "failed"; reward: CouponAttributionReward; error: unknown }
-  | { status: "skipped"; reason: "no_recipient" | "self_attribution" | "zero_amount" };
+  | { status: "skipped"; reason: "no_recipient" | "self_attribution" | "zero_amount" }
+  /** 受け取り手に付けない(退会・削除・永久追放、userService.grantBlockOf)。台帳に skipped の行(failure_reason に理由)を残す */
+  | { status: "skipped"; reason: "recipient_blocked"; reward: CouponAttributionReward };
 
 const DEFAULT_REASON = "クーポン帰属報酬";
 
@@ -104,6 +107,21 @@ export async function grantAttributionReward(
     if (reward.status === "fulfilled") {
       return { status: "already_fulfilled", reward };
     }
+    // skipped の行は二度と付けない(付け直しの仕組みは無い、D390)
+    if (reward.status === "skipped") {
+      return { status: "skipped", reason: "recipient_blocked", reward };
+    }
+
+    // 受け取り手の状態(user の公開の読み)。付けない相手なら skipped にして理由を残す(付与も知らせも無い)
+    const skipReason = await userService.grantBlockOf(recipientUserId, trx);
+    if (skipReason) {
+      const [skipped] = await trx
+        .update(CouponAttributionRewardTable)
+        .set({ status: "skipped", failure_reason: skipReason, updatedAt: sql`now()` })
+        .where(eq(CouponAttributionRewardTable.id, reward.id))
+        .returning();
+      return { status: "skipped", reason: "recipient_blocked", reward: skipped as CouponAttributionReward };
+    }
 
     // 2. 付与（savepoint で隔離）
     return fulfillRewardRow(trx, reward, {
@@ -120,7 +138,7 @@ export async function grantAttributionReward(
  * failed / pending の台帳行に対して付与を再試行する（運用回復用）
  *
  * 台帳に保存された amount / wallet_type / recipient で再付与する。
- * fulfilled 行に対しては already_fulfilled を返し、二重付与しない。
+ * fulfilled 行に対しては already_fulfilled を返し、二重付与しない。skipped 行(受け取り手に付けない)は断る(付け直しはしない、D390)
  */
 export async function retryAttributionReward(
   rewardId: string,
@@ -138,6 +156,9 @@ export async function retryAttributionReward(
     const reward = row as CouponAttributionReward;
     if (reward.status === "fulfilled") {
       return { status: "already_fulfilled", reward };
+    }
+    if (reward.status === "skipped") {
+      throw new DomainError("受け取り手に付けない帰属報酬は再付与できません", { status: 409 });
     }
     return fulfillRewardRow(trx, reward, {
       reason: DEFAULT_REASON,

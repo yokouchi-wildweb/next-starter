@@ -46,6 +46,10 @@ export const domainDisplay: DomainDisplay = {
         {
           "value": "failed",
           "label": "失敗"
+        },
+        {
+          "value": "skipped",
+          "label": "付与しない"
         }
       ],
       "required": true,

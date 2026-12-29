@@ -13,6 +13,7 @@
 
 - `base`: ベース CRUD
 - `fulfillReward(params)`: 個別報酬の配布実行。冪等（配布済みならスキップ）。ハンドラー呼び出し → status 更新 → metadata 記録。失敗時は status=failed で記録
+  - 受け取り手が付けない相手(退会・削除・永久追放、user の公開の `userService.grantBlockOf`、D390)なら status=skipped・metadata `{ skipReason }` で記録し、ハンドラーを呼ばない(付与も知らせも無い)。skipped の行は相手が戻っても二度と付けない(付け直しの仕組みは無い)。処分保留・セキュリティロック・休会・仮登録の相手には今どおり付ける
 - `triggerRewards(trigger, referral, context?, tx?)`: トリガー名で該当する全報酬を一括実行。報酬定義から reward_key を取得し、各ハンドラーを実行。`context` でイベント固有の情報（購入金額等）をハンドラーに渡せる
 - `isFulfilled(referralId, rewardKey, tx?)`: 特定報酬の配布済み判定
 - `getByReferral(referralId, tx?)`: referral に紐づく報酬一覧
@@ -34,7 +35,7 @@
 `referral_rewards`:
 
 - `referral_id`(uuid) / `reward_key`(string) / `recipient_user_id`(uuid。referral からも辿れるが、クエリ利便性のため冗長に保持)
-- `status`: `pending` | `fulfilled` | `failed`（既定 pending）
+- `status`: `pending` | `fulfilled` | `failed` | `skipped`（既定 pending。skipped = 受け取り手に付けない、理由は metadata.skipReason）
 - `fulfilled_at`: 配布完了日時（nullable）
 - `metadata`: jsonb（ハンドラー実行結果の記録用、nullable）
 - ユニーク制約: `(referral_id, reward_key)`（同一紹介 × 同一報酬の重複防止）
@@ -64,7 +65,7 @@ export const group: ReferralRewardGroupItem = {
 ## Internals
 
 - サインアップ時の `triggerRewards("signup_completed", referral)` はベースリポジトリの登録フロー内で呼ばれている。ハンドラーが未登録の報酬はスキップされる
-- status の 3 値（pending / fulfilled / failed）は、承認フローや非同期処理にも対応できる形
+- status の 4 値（pending / fulfilled / failed / skipped）は、承認フローや非同期処理にも対応できる形
 
 ## Related
 

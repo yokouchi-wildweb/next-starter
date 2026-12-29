@@ -6,5 +6,6 @@
 export const ReferralRewardStatusOptions = [
   { value: "pending", label: "保留" },
   { value: "fulfilled", label: "付与済" },
-  { value: "failed", label: "失敗" }
+  { value: "failed", label: "失敗" },
+  { value: "skipped", label: "付与しない" }
 ] as const;

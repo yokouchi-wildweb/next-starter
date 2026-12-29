@@ -24,6 +24,8 @@ user の README の API を分けた文書。列・型・スキーマと、公�
   - `pauseUser({ userId, fromStatus, tx? }) → User` / `reactivateUser({ userId, fromStatus, tx? }) → User`: 状態と遷移の履歴を節目の TX で書く（tx 省略 = ここで開く）
   - `invalidateSessionBoundary(userId, tx?) → Date`: `sessions_invalidated_at` と `updated_at` を今にする
 
+- 他人の行いで付く物の受け取り手(他のドメイン用): `grantBlockOf(userId, tx?) → "missing" | "deleted" | "withdrawn" | "banned" | null`(`finders/grantBlockOf.ts`、D390)。null = 付けてよい。行が無い・論理削除・退会・永久追放は付けない、処分保留・セキュリティロック・休会・仮登録は付ける(一時の状態)。読み手は紹介の報酬(referralReward の fulfillReward)・クーポンの発行者への報酬(couponAttributionReward の grant): 理由を報酬の行に残して付けない
+
 - 検証の失敗: スキーマが書いた文はそのまま返し、Zod の既定の文（"Invalid url" など）は `src/domains/core/user/config.ts の updateValidation` の固定文に置き換える。失敗した項目の path と code だけを server にログ（値は出さない）。
 
 - パスワード: `update` / `updateSelf` は書かない（`newPassword` / `password` が来ると 400）。管理者による設定は auth の `setAccountPassword`（`POST /api/admin/user/[userId]/password`、[auth API.md](../auth/API.md)）が保存先（local = 自前の資格・email = 提供元）へ振り分け、ロックアウトの数のリセットと全セッション失効までする
