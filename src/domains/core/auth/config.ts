@@ -364,7 +364,7 @@ const defaults: AuthConfig = {
       empty: "連携できるサービスはありません。",
       connectLabel: "連携する",
       removeLabel: "解除",
-      soleLoginNote: "ほかのログイン方法を追加すると解除できます",
+      soleLoginNote: "単独のログイン方法は解除できません",
       removeConfirmTitle: "{provider}の連携を解除しますか？",
       removeConfirmBody: "解除すると、次の機能が使えなくなります。",
       removeConfirmLabel: "解除する",

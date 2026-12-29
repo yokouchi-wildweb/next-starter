@@ -161,7 +161,7 @@ const defaults: MessagingConfig = {
   preferences: {
     texts: {
       stopAllLabel: "すべての通知を受け取らない",
-      stopAllDescription: "サービス内通知・メールをまとめて停止します(お手続きなど重要なお知らせは届きます)",
+      stopAllDescription: "手続きに関する重要なお知らせを除く全ての通知を停止します",
       empty: "設定できる通知はありません",
       fetchFailed: "通知設定を取得できませんでした",
       changeFailed: "通知設定を変更できませんでした",
@@ -178,7 +178,7 @@ const defaults: MessagingConfig = {
       viaKind: "まとめて受け取らない設定になっています",
       receiveOnChannel: "{name}を{channel}で受け取る",
       channelReceive: "{channel}で受け取る",
-      categoryWideLabel: "このカテゴリーをすべての通知方法で受け取らない",
+      categoryWideLabel: "このカテゴリーの全通知を無効化",
       categoryWideAria: "{category}をすべての通知方法で受け取らない",
       groupWideLabel: "このグループをすべての通知方法で止める",
       groupWideAria: "{group}をすべての通知方法で止める",

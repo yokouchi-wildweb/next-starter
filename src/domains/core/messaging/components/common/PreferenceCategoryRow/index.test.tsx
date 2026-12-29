@@ -144,7 +144,7 @@ test("PreferenceKindFrame は見出しだけ(スイッチ無し)、PreferenceGro
 test("PreferenceCategoryWideToggle: 入 = 止めている、押すと onChange(!今)", async () => {
   const stops: boolean[] = [];
   const view = await render(createElement(parts.wide.PreferenceCategoryWideToggle, { categoryLabel: "いいね", stopped: false, onChange: (v: boolean) => stops.push(v) }));
-  assert.match(view.container.textContent ?? "", /このカテゴリーをすべての通知方法で受け取らない/);
+  assert.match(view.container.textContent ?? "", /このカテゴリーの全通知を無効化/);
   await act(async () => input(view.container, "いいねをすべての通知方法で受け取らない").click());
   assert.deepEqual(stops, [true]);
   await view.unmount();
