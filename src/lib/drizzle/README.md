@@ -17,6 +17,11 @@
 - `DatabaseNotConfiguredError`: 未設定で DB に触れたときの誤り(接続を待たずにすぐ失敗する)。共通の親 `BackendNotConfiguredError`(`@/lib/errors`)を継ぐ(`port` `"database"`、`missing` `["DATABASE_URL"]`、`side` `"server"`)
 - `runWithTransaction(tx, handler)`: `tx` があればそのまま使い、無ければ新しいトランザクションを始めて `handler` を呼ぶ
 - `TransactionClient`: `db.transaction()` のコールバックの引数の型
+- 確定の後の待ち行列(1 つ、`afterCommit.ts`、D250): 一番外の確定の後に走らせる処理(crud の片付け・場面の afterCommit の段・userLifecycle の afterCommit)の置き場
+  - `withAfterCommit(tx, handler)`: `tx` なし = 一番外: 範囲(AsyncLocalStorage)を開いて取引を開き、確定の後に積んだ物を範囲の外で順に走らせる(失敗は記録して続ける)。投げれば捨てる / `tx` あり = 範囲に加わる / 範囲の外の `tx` は投げる
+  - `queueAfterCommit({ label, run })`: 今の範囲に積む(範囲の外は投げる)・`afterCommitScopeActive()`: 範囲の中か
+  - `runInSavepoint(tx, fn)`: savepoint(`tx.transaction` の入れ子)の中で `fn`。中で積んだ物は成功で外の範囲へ、投げれば捨てる
+  - `runInAfterCommitScope(open)`: 取引を自分で開く呼び手向けの範囲だけ(ふつうは `withAfterCommit`)
 - `executeWrite(相手, SQL, mark)`: 書き込みの SQL(INSERT・UPDATE・DELETE・MERGE・TRUNCATE、WITH の中の書き込み、書き込む関数の CALL・DO)を相手(`db` か取引の `tx`)で流し、名乗った登録の印を積む(`markCacheTags(登録, ids?)`、`@/lib/cacheTags`)。戻り値は `db.execute` と同じ行の列
   - `mark` = `{ registration: "<登録>", ids?: [...] }`(ids 無し = 登録の全部の行)か、複数の登録を書く文は `{ registration: ["<登録>", ...] }`
   - 登録は SQL の表の名前の登録(宣言の表の `tables`)。外部キーの連鎖の子は名乗らなくてよい(`cascades` の子は印も自動)
@@ -72,4 +77,5 @@ export default { max: 50, idleTimeout: 20, connectTimeout: 10 } satisfies Drizzl
 
 - `pnpm test src/lib/drizzle`(`config.test.ts`: 偽のドライバでオプションの届き方と検査。`writeGuard.test.mts`: 偽の postgres-js の client で cache の口の積み・crud の間の止め・答えの印・開発でない段階の記録)
 - `writeFreeze.test.mts`: 偽の client で凍結(範囲の外は今どおり・組み立て型と executeWrite は送る前に断る・素の execute と取引の読み取り専用・25006 の写し・許す書き手・失ってよい書き込み)
+- `pnpm test --db src/lib/drizzle/afterCommit.db.test.mts`: 確定の後に走る・戻れば捨てる・savepoint の失敗で捨てる・範囲の外で投げる(表は書かない)
 - `pnpm test --db src/lib/drizzle/writeGuard.db.test.mts`: 開発の DB に試しの表を作り、見張りの判定(executeWrite・素の書き込み・WITH・TRUNCATE・複数の文・名乗りの取り違え・外部キーの連鎖・取引の中の savepoint)

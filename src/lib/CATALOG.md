@@ -67,6 +67,7 @@
 - src/lib/plainObject — 素のオブジェクトの判定 isPlainObject の 1 つ(prototype が Object か null。lib・ドメイン・画面・Node の道具から同じ物を読む .mjs、入口 ".")
 - src/lib/requestMemo — リクエストスコープの無効化可能なメモ化(同一リクエスト内の重複読み取りを圧縮)
 - src/lib/routeFactory — 全 API ルートの生成ファクトリの汎用版(主体の解き方・access の評価・登録表を差し込む。値 import は src/wiring だけ、route は @/wiring/apiRoute)
+- src/lib/scenes — 場面(scene、D250)の型と走らせ手: 起こすドメインが受け口に宣言する場面(名前・段)と差す側の項目(required 必須・when・確定の中の段・確定の後の段)、runSceneItems(required の順・任意は savepoint・within・tx の段の印)。入口 "."(型と defineScene)・"./server"(走らせ手、libs drizzle)
 - src/lib/scrollRestore — 戻る・進むの後のスクロールの合わせ直し。root に 1 回置く ScrollRestoreRoot が履歴の項目ごとに window と印 data-scroll-restore の要素の位置を覚え、popstate で届くまで合わせ直す(上限 @lib-config/scrollRestore、ブラウザの復元に触らない)。履歴の目印 currentHistoryEntryKey・isHistoryTraversal
 - src/lib/screens — page 層の構造(1 行スイッチ + _screen/ + loader)の型 ScreenProps と規律テスト、src/app 全体のページ発見とルート地図(pnpm generate routes)
 - src/lib/seamlessVideo — 変換済み fmp4 を MSE で継ぎ目なく連結再生(映像 + 音声・A/V 同期・BGM)。閉じた lib: 入口 "."(再生・フック・部品・検証・マニフェスト・保存の ClientService)・"./server"(マニフェストの Firestore の保存)

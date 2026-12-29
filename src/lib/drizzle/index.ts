@@ -11,6 +11,7 @@ import { BackendNotConfiguredError } from "@/lib/errors";
 import { drizzleConfig } from "./config";
 import { createQueryClient } from "./pool";
 import { guardWrites, runExecuteWrite, WriteMarkCache, type WriteMark } from "./writeGuard";
+import { afterCommitScopeActive, runInAfterCommitScope } from "./afterCommit";
 
 export type { DrizzleOverride } from "./config";
 export { isWriteAnswer, UnmarkedWriteError, type WriteMark } from "./writeGuard";
@@ -112,6 +113,29 @@ export async function runWithTransaction<T>(
     return handler(tx);
   }
   return db.transaction(async (innerTx) => handler(innerTx));
+}
+
+// ============================================================================
+// 確定の後の待ち行列(./afterCommit.ts)
+// ============================================================================
+
+export { afterCommitScopeActive, queueAfterCommit, runInAfterCommitScope, runInSavepoint, type AfterCommitTask } from "./afterCommit";
+
+/**
+ * 確定の後の待ち行列つきの取引。tx なし = 一番外: 範囲を開いて取引を開き、確定の後に積んだ処理を順に走らせる(戻れば捨てる)。
+ * tx あり = 外の withAfterCommit の範囲に加わる(積んだ物は一番外の確定を待つ)。範囲の外の tx は投げる(積んだ物を黙って失わない)
+ */
+export async function withAfterCommit<T>(
+  tx: TransactionClient | undefined,
+  handler: (tx: TransactionClient) => Promise<T>,
+): Promise<T> {
+  if (tx) {
+    if (!afterCommitScopeActive()) {
+      throw new Error("withAfterCommit: tx を渡されたが、その一番外の取引は withAfterCommit で開かれていない(確定の後の処理が失われる)");
+    }
+    return handler(tx);
+  }
+  return runInAfterCommitScope(() => db.transaction((innerTx) => handler(innerTx)));
 }
 
 // ============================================================================

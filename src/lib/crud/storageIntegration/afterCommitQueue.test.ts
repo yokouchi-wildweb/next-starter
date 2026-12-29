@@ -1,9 +1,9 @@
-// src/lib/crud/storageIntegration/afterCommitSink.test.ts
+// src/lib/crud/storageIntegration/afterCommitQueue.test.ts
 //
 // 呼び手が tx を渡した物理削除の片付け(binding.afterCommit)の行き先の検査(DB なし。偽の tx・サービス・binding)。
-// - provideCrudAfterCommit の中: sink に積まれ、走らせると afterCommit(cleanups) が呼ばれる
-// - 外: 今どおり片付けない(掃除 cron に任せる)
-// 実行: pnpm test src/lib/crud/storageIntegration/afterCommitSink.test.ts
+// - 確定の後の待ち行列(@/lib/drizzle)の範囲の中: 積まれ、範囲が閉じた(確定の)後に afterCommit(cleanups) が呼ばれる
+// - 範囲の外: 今どおり片付けない(掃除 cron に任せる)
+// 実行: pnpm test src/lib/crud/storageIntegration/afterCommitQueue.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -35,10 +35,10 @@ const binding = {
 } as never;
 
 let wrapped: { hardDelete(id: string, tx?: unknown): Promise<void> };
-let provideCrudAfterCommit: typeof import("./afterCommitSink").provideCrudAfterCommit;
+let runInAfterCommitScope: typeof import("@/lib/drizzle").runInAfterCommitScope;
 before(async () => {
   const { applyStorageBinding } = await import("./applyStorageBinding");
-  ({ provideCrudAfterCommit } = await import("./afterCommitSink"));
+  ({ runInAfterCommitScope } = await import("@/lib/drizzle"));
   wrapped = applyStorageBinding(service, {
     table: table as never,
     binding,
@@ -47,17 +47,16 @@ before(async () => {
   }) as never;
 });
 
-test("provideCrudAfterCommit の中: tx を渡した物理削除の片付けは sink に積まれ、呼び手が走らせる", async () => {
+test("待ち行列の範囲の中: tx を渡した物理削除の片付けは積まれ、範囲が閉じた後に走る", async () => {
   calls.length = 0;
-  const queued: (() => Promise<void>)[] = [];
-  await provideCrudAfterCommit((task) => queued.push(task), () => wrapped.hardDelete("r1", fakeTx));
-  assert.deepEqual(calls, ["hardDelete:r1"]);
-  assert.equal(queued.length, 1);
-  await queued[0]();
+  await runInAfterCommitScope(async () => {
+    await wrapped.hardDelete("r1", fakeTx);
+    assert.deepEqual(calls, ["hardDelete:r1"], "範囲の中(確定の前)では片付けない");
+  });
   assert.deepEqual(calls, ["hardDelete:r1", { afterCommit: [{ rows: 1 }] }]);
 });
 
-test("外: tx を渡した物理削除は今どおり片付けない", async () => {
+test("範囲の外: tx を渡した物理削除は今どおり片付けない", async () => {
   calls.length = 0;
   await wrapped.hardDelete("r1", fakeTx);
   assert.deepEqual(calls, ["hardDelete:r1"]);
