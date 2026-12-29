@@ -17,7 +17,7 @@
   - `address`（`ready` / `missing` / `unreachable`）: `ready` = 送信チャンネルの `resolveAddresses`、無ければ端末の帳簿の有効な行に本人がいる（送る側の展開と同じ）/ `unreachable` = 届く宛先は無いが送信チャンネルの `unreachable.findUserIds` が本人を挙げる（上流は line: 公式アカウントの友だちでない・ブロック）/ `missing` = どちらでもない
   - `connectHref` = 送信チャンネルの項目の宣言（`missing` の案内先。サイト内の住所は門で閉じていれば null。上流は line だけ: auth の `connectionStartUrl("line", { redirectAfter: <好みのページ> })`）/ `reachHref` = 項目の `unreachable.href`（`unreachable` の案内先、同じく門で見る。上流は line の友だち追加の URL = lib line の `friendAddUrl`、未設定は null）
 - `PATCH` → 変えた後の表。止め方は 6 つ: 1 マス `{ category, channel, optedOut }`・カテゴリーまるごと `{ category, channel: "*" }`・送信チャンネルまるごと `{ category: "*", channel }`・全部 `{ category: "*", channel: "*" }`・種別まるごと `{ kind, optedOut }`・グループまるごと `{ group, channel?, optedOut }`（`channel` 省略か `"*"` = 全送信チャンネル、D123）。知らないカテゴリー・知らないグループ（利用者が止められるカテゴリーの無いグループも）・止められないカテゴリー・開いていない送信チャンネルは 400。止める = 行を足す（あれば何もしない）、再開 = 行を消す
-- `setMessagePreference(userId, input, { source? })`: `source` = 書いた入口（既定 `user`、会員登録の同意なし = `PREFERENCE_SIGNUP_SOURCE` `signup`）。サーバーの呼び手だけが渡す
+- `setMessagePreference(userId, input, { source? })`: `source` = 書いた入口（既定 `user`。会員登録の宣伝の同意は好みの行を書かない: 宣伝のメールの同意 `message_promotion_consents` で持つ）。サーバーの呼び手だけが渡す
 
 ## Internals
 
@@ -25,7 +25,7 @@
 - グループまるごとの行（D123）: `category` = `"group:<グループの鍵>"`・`channel` = 送信チャンネルか `"*"`・`kind` `"*"`（列は足さない。カテゴリーの鍵は `:` を含まないので重ならない）。当たるカテゴリーは送る時・読む時にカテゴリーの受け口の `group` で決める（後からグループに入れたカテゴリーも止まる、外したカテゴリーは止まらない）。書き方と引き方は `groupRows.ts`（`groupRowCategory`・`groupRowOfCategory`・`preferenceCategoryKeys`）
 - **当たる行が 1 つでもあれば止める**（和。許可の行・優先の順は無い）。送る口（`findOptOuts` → `checkStops`）・受け取り箱の見え方（`inbox/visibility.ts`）・好みの見え方（`preferenceVia`）の 3 か所が同じ判定
 - 本人の行と広い行は別に持つ（D254）: 広い行の下の 1 マスの再開もそのマスの行を消すだけ（広い行は残り、マスは止まったまま）。広い行に触るのはその広い行の変更だけなので、外すと本人のマスの状態がそのまま生きる
-- 既定の画面に切り替えの無い広い行（種別まるごと = 会員登録で宣伝に同意しなかった人の行、カテゴリーまるごと・グループまるごと）が効いている人は、その下のマスを既定の画面で戻せない（外す切り替えを fork が部品で置けば戻せる）
+- 既定の画面に切り替えの無い広い行（種別まるごと・カテゴリーまるごと・グループまるごと。上流のコードは書かず、fork の部品が API で書く）が効いている人は、その下のマスを既定の画面で戻せない（外す切り替えを fork が部品で置けば戻せる）
 - カテゴリーとグループの受け口は初めて使う時に `validateMessageCategories` で確かめる（`pnpm check extensions` と同じ検査）
 - 宛先の停止（`message_suppressions`、正規化した宛先 = 前後の空白を外して小文字の sha256）: required でない連絡は `hard_bounce`・`complaint`・`manual` にいつも従い、`one_click` は範囲が連絡のカテゴリーか `"*"` の時だけ。required は `hard_bounce` だけ。宛先が複数なら止めた宛先だけ外す。住所の停止に従う種別は性質 `addressStop`（functional・security は hard bounce だけ）
 - 全員・ロール宛てのお知らせの共有の行は書く時に好みを当てず、受け取り箱が読む時に送信の `category` と見る人の inApp の好みで外す
