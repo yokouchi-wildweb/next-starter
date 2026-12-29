@@ -50,9 +50,11 @@ const render = async (element: ReactElement) => {
   return { container, unmount: () => act(async () => root.unmount()) };
 };
 const input = (c: HTMLElement, label: string) => c.querySelector(`[aria-label="${label}"]`) as HTMLInputElement;
-const cat = (optedOut: boolean, via: string | null) => ({ key: "likes", label: "いいね", description: "反応の知らせ", optedOut, via }) as never;
+/** via = 効いている行(cell = 本人の行)。own = 本人の行(既定 via が cell の時)、lockedBy = cell 以外の via */
+const cat = (optedOut: boolean, via: string | null, own = via === "cell") =>
+  ({ key: "likes", label: "いいね", description: "反応の知らせ", optedOut, via, ownOptedOut: own, lockedBy: via !== null && via !== "cell" ? via : null }) as never;
 
-test("PreferenceCategoryRow: 入 = 受け取る、押すと onChange(!今)。広い行は理由、全部の下だけ押せない", async () => {
+test("PreferenceCategoryRow: 入 = 本人が受け取る、押すと onChange(!今)。広い停止の下は本人の状態のまま押せず理由", async () => {
   const changes: boolean[] = [];
   const on = await render(createElement(parts.row.PreferenceCategoryRow, { category: cat(false, null), channelLabel: "メール", onChange: (v: boolean) => changes.push(v) }));
   assert.match(on.container.textContent ?? "", /反応の知らせ/);
@@ -60,16 +62,24 @@ test("PreferenceCategoryRow: 入 = 受け取る、押すと onChange(!今)。広
   assert.deepEqual(changes, [false]);
   await on.unmount();
 
-  for (const [via, reason, locked] of [
-    ["kind", "まとめて受け取らない設定になっています", false],
-    ["category", "このカテゴリーはすべての通知方法で受け取らない設定になっています", false],
-    ["channel", "この通知方法はまとめて受け取らない設定になっています", false],
-    ["all", "すべての通知を受け取らない設定になっています", true],
+  const own = await render(createElement(parts.row.PreferenceCategoryRow, { category: cat(true, "cell"), channelLabel: "メール", onChange: () => {} }));
+  assert.equal(input(own.container, "いいねをメールで受け取る").checked, false);
+  assert.equal(input(own.container, "いいねをメールで受け取る").disabled, false, "本人の行だけなら押せる");
+  await own.unmount();
+
+  for (const [via, reason] of [
+    ["kind", "まとめて受け取らない設定になっています"],
+    ["category", "このカテゴリーはすべての通知方法で受け取らない設定になっています"],
+    ["channel", "この通知方法はまとめて受け取らない設定になっています"],
+    ["all", "すべての通知を受け取らない設定になっています"],
   ] as const) {
-    const view = await render(createElement(parts.row.PreferenceCategoryRow, { category: cat(true, via), channelLabel: "メール", onChange: () => {} }));
-    assert.match(view.container.textContent ?? "", new RegExp(reason));
-    assert.equal(input(view.container, "いいねをメールで受け取る").disabled, locked, via);
-    await view.unmount();
+    for (const ownOff of [false, true]) {
+      const view = await render(createElement(parts.row.PreferenceCategoryRow, { category: cat(true, via, ownOff), channelLabel: "メール", onChange: () => {} }));
+      assert.match(view.container.textContent ?? "", new RegExp(reason));
+      assert.equal(input(view.container, "いいねをメールで受け取る").disabled, true, via);
+      assert.equal(input(view.container, "いいねをメールで受け取る").checked, !ownOff, `${via}: 本人の状態のまま`);
+      await view.unmount();
+    }
   }
 });
 
@@ -114,7 +124,7 @@ test("PreferenceChannelSection: 宛先が無く入口がある = 文 + 連携の
   await unreachable.unmount();
 });
 
-test("PreferenceChannelSection: 全部の停止の間(stoppedByAll)は送信チャンネルの行によらず切・押せない・理由を出す", async () => {
+test("PreferenceChannelSection: 全部の停止の間(stoppedByAll)は本人の状態のまま押せない・理由を出す", async () => {
   const channel = { key: "email", label: "メール", address: "ready" as const, connectHref: null, reachHref: null, optedOut: false };
   const free = await render(createElement(parts.section.PreferenceChannelSection, { channel, onChannelWideChange: () => {} }));
   assert.equal(input(free.container, "メールで受け取る").checked, true);
@@ -122,10 +132,14 @@ test("PreferenceChannelSection: 全部の停止の間(stoppedByAll)は送信チ�
   assert.doesNotMatch(free.container.textContent ?? "", /すべての通知を受け取らない設定になっています/);
   await free.unmount();
   const all = await render(createElement(parts.section.PreferenceChannelSection, { channel, stoppedByAll: true, onChannelWideChange: () => {} }));
-  assert.equal(input(all.container, "メールで受け取る").checked, false);
+  assert.equal(input(all.container, "メールで受け取る").checked, true, "本人は止めていない");
   assert.equal(input(all.container, "メールで受け取る").disabled, true);
   assert.match(all.container.textContent ?? "", /すべての通知を受け取らない設定になっています/);
   await all.unmount();
+  const own = await render(createElement(parts.section.PreferenceChannelSection, { channel: { ...channel, optedOut: true }, stoppedByAll: true, onChannelWideChange: () => {} }));
+  assert.equal(input(own.container, "メールで受け取る").checked, false, "本人が止めた");
+  assert.equal(input(own.container, "メールで受け取る").disabled, true);
+  await own.unmount();
 });
 
 test("PreferenceKindFrame は見出しだけ(スイッチ無し)、PreferenceGroupHeading は null で何も描かない", async () => {
@@ -150,9 +164,11 @@ test("PreferenceCategoryWideToggle: 入 = 止めている、押すと onChange(!
   await view.unmount();
 });
 
-test("PreferenceCategoryWideToggle: 全部の停止の間(stoppedByAll)はカテゴリーまるごとの行によらず入(止まっている)・押せない", async () => {
-  const view = await render(createElement(parts.wide.PreferenceCategoryWideToggle, { categoryLabel: "いいね", stopped: false, stoppedByAll: true, onChange: () => {} }));
-  assert.equal(input(view.container, "いいねをすべての通知方法で受け取らない").checked, true);
-  assert.equal(input(view.container, "いいねをすべての通知方法で受け取らない").disabled, true);
-  await view.unmount();
+test("PreferenceCategoryWideToggle: 広い停止の間(stoppedByAll)は本人の状態のまま押せない", async () => {
+  for (const stopped of [false, true]) {
+    const view = await render(createElement(parts.wide.PreferenceCategoryWideToggle, { categoryLabel: "いいね", stopped, stoppedByAll: true, onChange: () => {} }));
+    assert.equal(input(view.container, "いいねをすべての通知方法で受け取らない").checked, stopped);
+    assert.equal(input(view.container, "いいねをすべての通知方法で受け取らない").disabled, true);
+    await view.unmount();
+  }
 });
