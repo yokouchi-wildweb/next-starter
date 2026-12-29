@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 
-import { hotfixApply, ledgerNotes, ledgerPickedIds, mergeText, TIP_READ } from "./hotfixApply.mjs";
+import { hotfixApply, insertAddedLines, ledgerNotes, ledgerPickedIds, mergeText, TIP_READ } from "./hotfixApply.mjs";
 
 const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_GLOBAL: "/dev/null" };
 const root = mkdtempSync(join(tmpdir(), "hotfix-apply-"));
@@ -106,6 +106,52 @@ test("遅れだけのぶつかり(fork が手で変えていない = merge-base 
   assert.equal(read(fork, "src/list.md"), "a\nb\nc\nd\n", "遅れたファイルは変えない(足すと次の区間の merge でぶつかる)");
   assert.equal(read(fork, "src/other.ts"), "X\n");
   assert.match(ledgerNotes(r), /lagging: src\/list\.md/);
+});
+
+/** 生成物と 1 行 1 項目の一覧を持つ上流と、fork 自身の行を足した fork(Prairie F1) */
+function setupGeneratedAppend() {
+  const up = join(root, `up${++n}`);
+  const fork = join(root, `fork${n}`);
+  mkdirSync(up);
+  git(up, "init", "-q", "-b", "main");
+  write(up, "src/lib/forkOwnership/intake.txt", "generated src/registry/district-map.jsonl  # 生成器 district-map の出力\nappend src/lib/CATALOG.md  # 置き場\n");
+  write(up, "scripts/structure/district-map/phase.json", JSON.stringify({ generate: "generate.mjs", phases: ["build"], outputs: [{ glob: "src/registry/district-map.jsonl", kind: "every-run", source: "scripts/structure/district-map/phase.json" }] }));
+  write(up, "src/registry/district-map.jsonl", '{"name":"a"}\n{"name":"b"}\n');
+  write(up, "src/lib/CATALOG.md", "# lib\n## next-starter\n- alpha: A\n- guard: 古い文\n- zeta: Z\n");
+  commit(up, "base");
+  git(root, "clone", "-q", "-o", "upstream", up, fork);
+  // fork 自身の行(生成物の fork の行・一覧の自分の節)
+  write(fork, "src/registry/district-map.jsonl", '{"name":"a"}\n{"name":"b"}\n{"name":"mine"}\n');
+  write(fork, "src/lib/CATALOG.md", "# lib\n## next-starter\n- alpha: A\n- guard: 古い文\n- zeta: Z\n## fork\n- mine: M\n");
+  commit(fork, "fork: own lines");
+  // 上流の間の変更: 隣の行(fork はまだ取り込んでいない)
+  write(up, "src/registry/district-map.jsonl", '{"name":"a"}\n{"name":"b2"}\n');
+  write(up, "src/lib/CATALOG.md", "# lib\n## next-starter\n- alpha: A\n- guard: 新しい文\n- zeta: Z\n");
+  commit(up, "between");
+  // 緊急修正: どちらにも 1 行足す(一覧は隣の行のすぐ後)
+  write(up, "src/registry/district-map.jsonl", '{"name":"a"}\n{"name":"b2"}\n{"name":"once"}\n');
+  write(up, "src/lib/CATALOG.md", "# lib\n## next-starter\n- alpha: A\n- guard: 新しい文\n- once: O\n- zeta: Z\n");
+  const hot = commit(up, "fix: lib once");
+  git(fork, "fetch", "-q", "upstream");
+  return { fork, hot };
+}
+
+test("生成物は書かずに作り直す命令(regenerate)、1 行 1 項目の一覧は足した行だけ入れる(appended)。どちらも止めない(Prairie F1)", () => {
+  const { fork, hot } = setupGeneratedAppend();
+  const r = hotfixApply(fork, hot);
+  assert.equal(r.status, "picked", r.message);
+  assert.deepEqual(r.regenerate, [{ path: "src/registry/district-map.jsonl", command: "pnpm generate district-map" }]);
+  assert.equal(read(fork, "src/registry/district-map.jsonl"), '{"name":"a"}\n{"name":"b"}\n{"name":"mine"}\n', "生成物は書かない");
+  assert.deepEqual(r.appended, ["src/lib/CATALOG.md"]);
+  // 足す所の直前の行(新しい文)は fork に無いので直後の行(zeta)の前に入る。fork の節・遅れた文はそのまま
+  assert.equal(read(fork, "src/lib/CATALOG.md"), "# lib\n## next-starter\n- alpha: A\n- guard: 古い文\n- once: O\n- zeta: Z\n## fork\n- mine: M\n");
+  assert.match(ledgerNotes(r), /regenerate: src\/registry\/district-map\.jsonl; appended: src\/lib\/CATALOG\.md/);
+});
+
+test("insertAddedLines: 足す所が決まらなければ入れず、消す・変える直しは入れない(gap append)", () => {
+  assert.deepEqual(insertAddedLines("x\ny\n", "a\nb\n", "a\nNEW\nb\n"), { ok: false, missing: ["NEW"] });
+  assert.deepEqual(insertAddedLines("a\nb\n", "a\nb\n", "a\nB\n"), { ok: false, missing: ["B"] });
+  assert.deepEqual(insertAddedLines("a\nmine\nb\n", "a\nb\n", "a\nb\nc\n"), { ok: true, text: "a\nmine\nb\nc\n" });
 });
 
 test("作業ツリーが汚れていれば何もしない", () => {
