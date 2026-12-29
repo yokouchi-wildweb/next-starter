@@ -31,6 +31,9 @@ export const loadMyPageAccountNotificationChannelScreen = createLoader({
       notFound();
     }
     const user = await getUser();
+    if (!user) {
+      notFound();
+    }
     const preferences = await getMessagePreferences(user.userId);
     const channel = preferences.channels.find((c) => c.key === channelKey && c.kinds.length > 0);
     if (!channel) {
