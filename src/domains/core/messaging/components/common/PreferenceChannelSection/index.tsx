@@ -4,7 +4,7 @@
 // - missing で連携の入口(connectHref)がある = スイッチと中身を出さず、connectRequired の文 +［connectLabel］(例 LINE の通知の許可が無い)
 // - missing で入口が無い = 今までどおり切り替え + 中身に addressMissing の注記
 // - unreachable = スイッチと中身を出さず、unreachable の文 + 案内先(reachHref)があれば［reachLabel］(例 LINE の友だちでない・ブロック → 友だち追加)
-// 全部の停止の間(stoppedByAll)は送信チャンネルの行の値によらず切・押せない・理由を出す(状態は全部に従う。全部を戻すと送信チャンネルの行の値に戻る)
+// 全部の停止の間(stoppedByAll)は送信チャンネルまるごとの切り替えを本人の状態(channel.optedOut)のまま押せなくし、理由を出す(全部を戻すとそのまま生きる)
 // 文言は設定 messagingConfig.preferences.texts({channel} = 送信チャンネルの表示名)
 
 "use client";
@@ -104,7 +104,7 @@ export function PreferenceChannelSection({ channel, disabled = false, stoppedByA
             ) : null}
           </Stack>
           <SwitchInput
-            value={!stoppedByAll && !channel.optedOut}
+            value={!channel.optedOut}
             onChange={(receive) => onChannelWideChange(!receive)}
             disabled={disabled || stoppedByAll}
             aria-label={withChannel(texts.channelReceive)}

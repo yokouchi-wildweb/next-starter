@@ -2,7 +2,7 @@
 // - 形 = 送信チャンネル(enabled: false の送信チャンネルは出ない)> 種別の枠 > グループ(無いカテゴリーが先)> カテゴリー。マスの止まり方は送る側の checkStops と同じ(kind の行も)
 // - 宛先の状態: ready = 送信チャンネルの自前の引き方 / 無ければ端末の帳簿、unreachable = 送信チャンネルの unreachable が挙げる、missing = どちらでもない。connectHref・reachHref は門で閉じた住所なら null
 // - 1 マス・カテゴリーまるごと・送信チャンネルまるごと・全体('*' '*')・種別まるごと(kind)を止める(source 既定 user、呼び手の値)/ 再開する(その行だけ消す)
-// - 広い行(種別・カテゴリー・送信チャンネルまるごと)の下で 1 マスを再開すると書き分ける(D71・指令 37)。全体の行は書き分けず via all で残る
+// - 本人の状態(ownOptedOut = マスの行)と効いている広い停止(lockedBy)を返す。広い行の下の 1 マスの再開もそのマスの行だけ消す(書き分けない、D254)
 // - 知らないカテゴリー・有効でない送信チャンネル・片方だけの '*'・止められない種別は 400、受け口の誤りは投げる
 // 実行: pnpm test src/domains/core/messaging/services/server/preferences
 import { test } from "node:test";
@@ -15,7 +15,7 @@ import { DomainError } from "@/lib/errors";
 
 import { checkStops } from "../sendMessage/stops";
 import type { MessageSendDeps } from "../sendMessage/types";
-import { createPreferenceService, preferenceVia } from "./preferenceService";
+import { createPreferenceService, preferenceLockedBy, preferenceVia } from "./preferenceService";
 import type { MessagePreferenceRow } from "./types";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -122,6 +122,8 @@ test("形: 送信チャンネル > 種別の枠 > グループ(無いカテゴ�
     description: "反応の通知",
     optedOut: false,
     via: null,
+    ownOptedOut: false,
+    lockedBy: null,
   });
   // 列 = 開いている送信チャンネル ∩ カテゴリーの送信チャンネル(push には promotion だけ、取引のカテゴリーは出ない)
   assert.deepEqual(dto.channels[2].kinds.map((f) => [f.kind, f.groups.flatMap((g) => g.categories.map((c) => c.key))]), [["promotion", ["promotion"]]]);
@@ -181,48 +183,52 @@ test("カテゴリーまるごと・送信チャンネルまるごとを止め�
   assert.ok(dto.categories.every((c) => !c.optedOut) && dto.channels.every((c) => !c.optedOut));
 });
 
-test("カテゴリーまるごとの下の 1 マスの再開: カテゴリーの行を消し、そのカテゴリーのほかの送信チャンネルをマスで止める", async () => {
-  const { service, rows, writes } = setup({ rows: [row("activity", "*"), row("activity", "email")] });
+/** 送信チャンネル → カテゴリー → [ownOptedOut, lockedBy] */
+function ownOf(dto: Dto) {
+  const out: Record<string, Record<string, [boolean, string | null]>> = {};
+  for (const ch of dto.channels) {
+    out[ch.key] = {};
+    for (const frame of ch.kinds) for (const group of frame.groups) for (const c of group.categories) out[ch.key][c.key] = [c.ownOptedOut, c.lockedBy];
+  }
+  return out;
+}
+
+test("本人の状態と広い停止: ownOptedOut = マスの行、lockedBy = マスの行を除いた via(順は via と同じ)", async () => {
+  const { service } = setup({ rows: [row("activity", "email"), row("activity", "*"), row("*", "inApp")] });
+  const dto = await service.getPreferences(USER);
+  assert.deepEqual(cellsOf(dto).email.activity, [true, "cell"]);
+  assert.deepEqual(ownOf(dto).email.activity, [true, "category"], "マスの行と広い行が重なれば両方");
+  assert.deepEqual(ownOf(dto).inApp.activity, [false, "category"], "category は channel より先");
+  assert.deepEqual(ownOf(dto).inApp.promotion, [false, "channel"]);
+  assert.deepEqual(ownOf(dto).email.promotion, [false, null]);
+  assert.equal(preferenceLockedBy([row("promotion", "email")], "promotion", "email"), null);
+  assert.equal(preferenceLockedBy([row("promotion", "email"), row("*", "*")], "promotion", "email"), "all");
+  assert.equal(preferenceLockedBy([row("*", "*", "promotion")], "promotion", "email", "promotion"), "kind");
+});
+
+test("広い行の下の 1 マスの再開はそのマスの行だけ消す(書き分けない)。広い行は残り、外すと本人の状態がそのまま生きる", async () => {
+  const { service, rows, writes } = setup({ rows: [row("activity", "*"), row("activity", "email"), row("activity", "inApp")] });
   writes.length = 0;
-  const dto = await service.setPreference(USER, { category: "activity", channel: "email", optedOut: false });
-  assert.deepEqual(writes, [{ remove: 2, add: 1 }]);
-  assert.deepEqual(rows.map((r) => [r.category, r.channel]), [["activity", "inApp"]]);
+  let dto = await service.setPreference(USER, { category: "activity", channel: "email", optedOut: false });
+  assert.deepEqual(writes, [{ remove: 1, add: 0 }]);
+  assert.deepEqual(rows.map((r) => [r.category, r.channel]), [["activity", "*"], ["activity", "inApp"]]);
+  assert.deepEqual(cellsOf(dto).email.activity, [true, "category"], "広い行で止まったまま");
+  assert.deepEqual(ownOf(dto).email.activity, [false, "category"]);
+  dto = await service.setPreference(USER, { category: "activity", channel: "*", optedOut: false });
   assert.deepEqual(cellsOf(dto).email.activity, [false, null]);
-  assert.deepEqual(cellsOf(dto).inApp.activity, [true, "cell"]);
-  assert.equal(dto.categories.find((c) => c.key === "activity")?.optedOut, false);
+  assert.deepEqual(cellsOf(dto).inApp.activity, [true, "cell"], "本人が切にしたマスはそのまま");
 });
 
-test("送信チャンネルまるごとの下の 1 マスの再開: 送信チャンネルの行を消し、その送信チャンネルを持つほかのカテゴリーをマスで止める", async () => {
-  const { service, rows } = setup({ rows: [row("*", "inApp")] });
-  const dto = await service.setPreference(USER, { category: "promotion", channel: "inApp", optedOut: false });
-  assert.deepEqual(rows.map((r) => [r.category, r.channel]).sort(), [["activity", "inApp"], ["campaign", "inApp"]]);
-  assert.deepEqual(cellsOf(dto).inApp.promotion, [false, null]);
-  assert.deepEqual(cellsOf(dto).inApp.campaign, [true, "cell"]);
-  assert.equal(dto.channels.find((c) => c.key === "inApp")?.optedOut, false);
-});
-
-test("広い行が重なる時は全部を書き分け(和)、全体の行は書き分けず via all で残る", async () => {
-  const { service, rows, writes } = setup({ rows: [row("promotion", "*"), row("*", "email"), row("*", "*", "promotion")] });
-  writes.length = 0;
-  let dto = await service.setPreference(USER, { category: "promotion", channel: "email", optedOut: false });
-  assert.deepEqual(writes, [{ remove: 4, add: 7 }]);
-  assert.deepEqual(
-    rows.map((r) => [r.category, r.channel, r.kind]).sort(),
-    [
-      ["activity", "email", null],
-      ["campaign", "*", null],
-      ["campaign", "email", null],
-      ["promotion", "inApp", null],
-      ["promotion", "line", null],
-      ["promotion", "push", null],
-      ["promotion", "sms", null],
-    ].sort(),
-  );
-  assert.deepEqual(cellsOf(dto).email.promotion, [false, null]);
-  const allRows = setup({ rows: [row("*", "*")] });
-  dto = await allRows.service.setPreference(USER, { category: "promotion", channel: "email", optedOut: false });
-  assert.deepEqual(allRows.rows, [row("*", "*")]);
-  assert.deepEqual(cellsOf(dto).email.promotion, [true, "all"]);
+test("種別まるごと・送信チャンネルまるごと・全体の下でも同じ: マスの行だけ消し、広い行は残る", async () => {
+  for (const wide of [row("*", "*", "promotion"), row("*", "email"), row("*", "*")]) {
+    const { service, rows, writes } = setup({ rows: [wide, row("promotion", "email")] });
+    writes.length = 0;
+    const dto = await service.setPreference(USER, { category: "promotion", channel: "email", optedOut: false });
+    assert.deepEqual(writes, [{ remove: 1, add: 0 }]);
+    assert.deepEqual(rows, [wide]);
+    assert.equal(cellsOf(dto).email.promotion[0], true);
+    assert.equal(ownOf(dto).email.promotion[0], false);
+  }
 });
 
 test("種別まるごと: 止めると種別のカテゴリーが全部 via kind、ほかの種別と全体は変わらない。再開で行を消す", async () => {
@@ -237,32 +243,6 @@ test("種別まるごと: 止めると種別のカテゴリーが全部 via kind
   dto = await service.setPreference(USER, { kind: "promotion", optedOut: false });
   assert.equal(rows.length, 0);
   assert.equal(dto.kinds[1].optedOut, false);
-});
-
-test("種別まるごとの行がある人が 1 マスを再開すると、1 回の書き込みで種別の行を書き分ける(D71)", async () => {
-  const { service, rows, writes } = setup({ rows: [row("*", "*", "promotion")] });
-  writes.length = 0;
-  const dto = await service.setPreference(USER, { category: "promotion", channel: "email", optedOut: false });
-  assert.deepEqual(writes, [{ remove: 2, add: 5 }]);
-  assert.deepEqual(
-    rows.map((r) => [r.category, r.channel, r.kind]).sort(),
-    [
-      ["campaign", "*", null],
-      ["promotion", "inApp", null],
-      ["promotion", "line", null],
-      ["promotion", "push", null],
-      ["promotion", "sms", null],
-    ],
-  );
-  const cells = cellsOf(dto);
-  assert.deepEqual(cells.email.promotion, [false, null]);
-  assert.deepEqual(cells.inApp.promotion, [true, "cell"]);
-  assert.deepEqual(cells.email.campaign, [true, "category"]);
-  assert.equal(dto.kinds[1].optedOut, false);
-  // 種別の行が無ければ書き分けない
-  writes.length = 0;
-  await service.setPreference(USER, { category: "promotion", channel: "inApp", optedOut: false });
-  assert.deepEqual(writes, [{ remove: 1, add: 0 }]);
 });
 
 test("入力の誤り・知らないカテゴリー・有効でない送信チャンネル・止められない種別は 400", async () => {

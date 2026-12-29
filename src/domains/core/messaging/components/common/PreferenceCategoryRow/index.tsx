@@ -1,7 +1,7 @@
 // src/domains/core/messaging/components/common/PreferenceCategoryRow/index.tsx
 // 部品(props だけ): 1 つの送信チャンネルの中の 1 つのカテゴリー(題・説明・その送信チャンネルでの切り替え。入 = 受け取る)。
-// 広い行で止まっているマスは切 + 理由。全部の停止(via all)の下だけ押せない(サーバーは全部の行を書き分けない)。
-// ほかの広い行(カテゴリー・種別・送信チャンネルまるごと)の下は押せて、入にするとサーバーが 1 つの transaction で書き分ける。
+// 入/切は本人の状態(ownOptedOut)。広い停止(lockedBy: すべて・送信チャンネル・カテゴリー・グループ・種別まるごと)が効いている間は
+// 本人の状態のまま押せず、理由の文を出す(切の表示に寄せない。広い停止を外せば本人の状態がそのまま生きる)。
 // 行に足す操作(カテゴリーまるごとの切り替えなど)は children
 
 "use client";
@@ -26,14 +26,14 @@ export type PreferenceCategoryRowProps = {
   category: MessagePreferenceCategoryDto;
   /** 送信チャンネルの表示名(切り替えの読み上げ) */
   channelLabel: string;
-  /** 押せなくする(変えている最中・全部を止めている間) */
+  /** 押せなくする(変えている最中。広い停止の下は category.lockedBy で部品が押せなくする) */
   disabled?: boolean;
   /** receive = true で受け取る */
   onChange: (receive: boolean) => void;
   children?: ReactNode;
 };
 
-/** 広い行で止まっている理由(null = このマスの行か、受け取っている) */
+/** 広い停止で押せない理由(null = 広い停止は無い。応答の lockedBy を渡す。via を渡すと cell は null) */
 export function preferenceViaReason(via: MessagePreferenceVia | null): string | null {
   const { texts } = messagingConfig.preferences;
   switch (via) {
@@ -53,7 +53,7 @@ export function preferenceViaReason(via: MessagePreferenceVia | null): string | 
 }
 
 export function PreferenceCategoryRow({ category, channelLabel, disabled = false, onChange, children }: PreferenceCategoryRowProps) {
-  const reason = preferenceViaReason(category.via);
+  const reason = preferenceViaReason(category.lockedBy);
   return (
     <Stack gap="2xs">
       <Flex justify="between" align="center" gap="lg">
@@ -71,9 +71,9 @@ export function PreferenceCategoryRow({ category, channelLabel, disabled = false
           ) : null}
         </Stack>
         <SwitchInput
-          value={!category.optedOut}
+          value={!category.ownOptedOut}
           onChange={(receive) => onChange(receive)}
-          disabled={disabled || category.via === "all"}
+          disabled={disabled || category.lockedBy !== null}
           aria-label={messagingConfig.preferences.texts.receiveOnChannel.replace("{name}", category.label).replace("{channel}", channelLabel)}
         />
       </Flex>

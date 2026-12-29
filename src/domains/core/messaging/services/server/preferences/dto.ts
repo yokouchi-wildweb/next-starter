@@ -4,6 +4,8 @@
 // - 入れ子 = 送信チャンネル > 種別の枠 > グループ(点 messagingCategoryGroups。無いカテゴリーは key null の 1 つ、見出しのグループより先)> カテゴリー(D60・D62・D82)
 //   送信チャンネルは有効な送信チャンネルの受け口の全部(カテゴリーの無い送信チャンネルは kinds が空)。種別の枠は利用者が止められる種別(userStoppable)だけ、MESSAGE_KINDS の順
 //   カテゴリーが送信チャンネルに出る = カテゴリーの送信チャンネルにその送信チャンネルがある(列 = カテゴリーの送信チャンネル ∩ 開いている送信チャンネル、D86)
+// - 本人の状態と広い停止を分けて持つ(D254): ownOptedOut = このマスの行がある(本人がこのマスを切にした)/ lockedBy = 効いている広い停止(マスの行を除く via、無ければ null)。
+//   画面は入/切を !ownOptedOut で見せ、lockedBy がある間は押せない(広い停止を外せば本人の状態がそのまま生きる)
 // - optedOut = 送る側(checkStops)が止めるか。via = どの行で止まっているか
 //   (cell = そのマスの行 / category = カテゴリーの全送信チャンネル '*' / group = グループまるごと(この送信チャンネルか '*')/ kind = 種別まるごと / channel = 送信チャンネルの全カテゴリー '*' /
 //   all = 全体 '*' '*' / null = 受け取る)
@@ -16,6 +18,9 @@ import type { MessageKind } from "@/lib/messaging";
 
 export type MessagePreferenceVia = "cell" | "category" | "group" | "kind" | "channel" | "all";
 
+/** 広い停止(マスの行より広い行): via から cell を除いた物 */
+export type MessagePreferenceWideVia = Exclude<MessagePreferenceVia, "cell">;
+
 /** 1 つのカテゴリーの、1 つの送信チャンネルでの止まり方 */
 export type MessagePreferenceCategoryDto = {
   key: string;
@@ -23,6 +28,10 @@ export type MessagePreferenceCategoryDto = {
   description: string | null;
   optedOut: boolean;
   via: MessagePreferenceVia | null;
+  /** このマスの行がある(本人がこのマスを切にした)。広い停止とは別に残る */
+  ownOptedOut: boolean;
+  /** 効いている広い停止(順は via と同じ、マスの行を除く)。null = 広い停止は無い。ある間は画面のマスを押せない */
+  lockedBy: MessagePreferenceWideVia | null;
 };
 
 /** 見出しのグループ。key null = グループの無いカテゴリー */

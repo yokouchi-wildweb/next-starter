@@ -5,7 +5,8 @@
 // - 種別の枠(PreferenceKindFrame)は見出しだけ(種別のスイッチは出さない。表示名は config の kindLabels の label、presenters の messageKindLabel)
 // - グループの見出し(PreferenceGroupHeading、グループの無いカテゴリーは見出し無しで先)→ カテゴリーの行(PreferenceCategoryRow = この送信チャンネルの 1 マス)
 // - カテゴリーまるごと(すべての送信チャンネル)の切り替え(PreferenceCategoryWideToggle)は showCategoryWide の時だけ各カテゴリーの行に(既定は出さない)
-// - 全部を止めている間は送信チャンネルまるごと・カテゴリーまるごとも止まった状態で見せて押せない(stoppedByAll)。全部の切り替えは 1 段目
+// - 広い停止が効いている間、その下の切り替えは本人の状態のまま押せない(D254): カテゴリーの行 = 応答の lockedBy / 送信チャンネルまるごと = 全部の停止 /
+//   カテゴリーまるごと = 全部か種別まるごとの停止。止まった状態に寄せないので、広い停止を外すと本人の状態がそのまま生きる。全部の切り替えは 1 段目
 // 送信チャンネルが応答に無い(中身が無い)時は設定 preferences.texts.empty(住所の確かめは 2 段目の loader)。読み書きは hook useMessagePreferences だけ。
 // 下流が複製したら部品の import は入口へ向ける(CLAUDE.md core_ui)
 
@@ -67,10 +68,12 @@ export function MessagePreferenceChannel({ channelKey, showCategoryWide = false,
     return <PreferenceChannelSection channel={channel} onChannelWideChange={() => undefined} />;
   }
 
-  // 変えている最中と全部の停止の間は、広い切り替えを押せなくする(全部の行の下はどれも戻せない)
+  // 変えている最中は全部押せない。全部の停止の間は送信チャンネルまるごとも押せない(カテゴリーの行は応答の lockedBy で部品が押せなくする)
   const busy = pendingKey !== null;
   const locked = busy || preferences.allOptedOut;
   const categoryWide = new Map(preferences.categories.map((c) => [c.key, c.optedOut]));
+  // カテゴリーまるごとの上の広い停止 = 全部か、そのカテゴリーの種別まるごと
+  const kindStopped = new Set(preferences.kinds.filter((k) => k.optedOut).map((k) => k.kind));
 
   return (
     <PreferenceChannelSection
@@ -96,8 +99,8 @@ export function MessagePreferenceChannel({ channelKey, showCategoryWide = false,
                     <PreferenceCategoryWideToggle
                       categoryLabel={category.label}
                       stopped={categoryWide.get(category.key) ?? false}
-                      disabled={locked}
-                      stoppedByAll={preferences.allOptedOut}
+                      disabled={busy}
+                      stoppedByAll={preferences.allOptedOut || kindStopped.has(frame.kind)}
                       onChange={(stop) => guard(() => setCategoryWide(category.key, stop))}
                     />
                   ) : null}

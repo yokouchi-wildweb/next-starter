@@ -33,7 +33,7 @@ export function deletePreferencesOfUser(userId: string, tx: DbTransaction): Prom
   return drizzleMessagePreferenceStore.deleteAllOfUser(userId, tx);
 }
 
-export { createPreferenceService, preferenceVia, PREFERENCE_USER_SOURCE } from "./preferenceService";
+export { createPreferenceService, preferenceLockedBy, preferenceVia, PREFERENCE_USER_SOURCE } from "./preferenceService";
 export type { PreferenceService, PreferenceServiceDeps } from "./preferenceService";
 export { MessagePreferenceSourceSchema, SetMessagePreferenceInputSchema } from "./schema";
 export { MESSAGE_PREFERENCE_CONFLICT_TARGET } from "./store";

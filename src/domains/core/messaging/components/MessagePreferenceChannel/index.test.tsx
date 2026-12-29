@@ -1,8 +1,8 @@
 // MessagePreferenceChannel(通知設定の 2 段目 = 1 つの送信チャンネル)の検査(jsdom の上で描く。hook と toast と棚の Link は偽物)。
 // - 並び: その送信チャンネルだけ > 種別の枠(見出しだけ、スイッチなし)> グループ(グループの無いカテゴリーが先・見出しなし)> カテゴリーの行。全部の切り替えは無い(1 段目)
 // - 止め方: 1 マス(setCell)・送信チャンネルまるごと(setChannelWide)・カテゴリーまるごと(showCategoryWide の時だけ各行に、setCategoryWide。既定は出さない)
-// - 種別まるごとに止められたカテゴリーは切で、押すと setCell(サーバーが書き分ける)
-// - 全部の停止の間は送信チャンネルまるごと(切)・カテゴリーまるごと(入)も全部に従って見せて押せない。全部を戻すと各行の値に戻る
+// - 広い停止(lockedBy: 種別・全部など)の下のカテゴリーは本人の状態(ownOptedOut)のまま押せず、理由が出る(D254)
+// - 全部の停止の間は送信チャンネルまるごと・カテゴリーまるごとも本人の状態のまま押せない。種別まるごとの下のカテゴリーまるごとも押せない。全部を戻すとそのまま押せる
 // - 宛先の無い送信チャンネルは連携の案内、届かない送信チャンネルは友だち追加の案内 / 応答に無い鍵は文言
 // 実行: pnpm test src/domains/core/messaging/components/MessagePreferenceChannel/index.test.tsx
 // (package.json に type: module が無いので tsx は CJS として読む = top-level await 不可 → before() で import)
@@ -59,7 +59,10 @@ after(() => dom.window.close());
 
 const LINE_START = "/api/auth/connections/line/start?redirect_after=%2Fmypage%2Faccount%2Fnotifications";
 const lineChannel = () => (preferences as { channels: Record<string, unknown>[] }).channels[1];
-const cat = (key: string, label: string, optedOut = false, via: string | null = null) => ({ key, label, description: null, optedOut, via });
+/** 応答のカテゴリー: via = 効いている行(cell = 本人の行)、ownOptedOut = 本人の行、lockedBy = 広い停止(own を足す時は 5 つ目) */
+const cat = (key: string, label: string, optedOut = false, via: string | null = null, own = via === "cell") => ({
+  key, label, description: null, optedOut, via, ownOptedOut: own, lockedBy: via !== null && via !== "cell" ? via : null,
+});
 beforeEach(() => {
   calls.length = 0;
   preferences = {
@@ -113,17 +116,25 @@ test("並び: その送信チャンネルだけ > 種別の枠 > グループ(�
   await view.unmount();
 });
 
-test("1 マス: 押すと setCell。種別まるごとで止まったカテゴリーは切で理由が出て、押すと setCell(再開)", async () => {
+test("1 マス: 押すと setCell。種別まるごとの下のカテゴリーは本人の状態のまま押せず、理由が出る", async () => {
   const view = await mount();
   await act(async () => byLabel(view.container, "いいねをメールで受け取る")!.click());
   const campaign = byLabel(view.container, "キャンペーンをメールで受け取る")!;
-  assert.equal(campaign.disabled, false);
+  assert.equal(campaign.checked, true, "本人は止めていない = 入のまま");
+  assert.equal(campaign.disabled, true);
   assert.match(text(view.container), /まとめて受け取らない設定になっています/);
-  await act(async () => campaign.click());
-  assert.deepEqual(calls, [
-    ["cell", "likes", "email", false],
-    ["cell", "campaign", "email", true],
-  ]);
+  assert.deepEqual(calls, [["cell", "likes", "email", false]]);
+  await view.unmount();
+});
+
+test("広い停止の下で本人が切にしたマスは切のまま押せない", async () => {
+  const p = preferences as { channels: { kinds: { groups: { categories: Record<string, unknown>[] }[] }[] }[] };
+  Object.assign(p.channels[0].kinds[0].groups[0].categories[0], cat("likes", "いいね", true, "channel", true));
+  const view = await mount();
+  const likes = byLabel(view.container, "いいねをメールで受け取る")!;
+  assert.equal(likes.checked, false);
+  assert.equal(likes.disabled, true);
+  assert.match(text(view.container), /この通知方法はまとめて受け取らない設定になっています/);
   await view.unmount();
 });
 
@@ -189,26 +200,44 @@ test("連携中で届く: 今のスイッチ。宛先が無く入口も無い送
   await noEntry.unmount();
 });
 
-test("全部の停止の間: 送信チャンネル・カテゴリーまるごと・マスは押せず、全部に従って見せる。全部を戻すと各行の値に戻る", async () => {
-  const p = preferences as { allOptedOut: boolean; channels: { kinds: { groups: { categories: { optedOut: boolean; via: string | null }[] }[] }[] }[] };
+test("全部の停止の間: 送信チャンネル・カテゴリーまるごと・マスは本人の状態のまま押せない。全部を戻すと同じ状態のまま押せる", async () => {
+  type Cat = Record<string, unknown> & { key: string; label: string; ownOptedOut: boolean };
+  const p = preferences as { allOptedOut: boolean; categories: { key: string; optedOut: boolean }[]; channels: { kinds: { groups: { categories: Cat[] }[] }[] }[] };
+  const each = (f: (c: Cat) => void) => {
+    for (const ch of p.channels) for (const fr of ch.kinds) for (const gr of fr.groups) for (const c of gr.categories) f(c);
+  };
   p.allOptedOut = true;
-  for (const ch of p.channels) for (const f of ch.kinds) for (const gr of f.groups) for (const c of gr.categories) Object.assign(c, { optedOut: true, via: "all" });
+  p.categories[1].optedOut = true; // likes のカテゴリーまるごとは本人が止めている
+  each((c) => Object.assign(c, cat(c.key, c.label, true, "all", c.key === "follows")));
   const locked = await mount({ channelKey: "email", showCategoryWide: true });
   assert.ok(byLabel(locked.container, "メールで受け取る")!.disabled);
+  assert.equal(byLabel(locked.container, "メールで受け取る")!.checked, true, "送信チャンネルまるごとは本人が止めていない");
+  assert.equal(byLabel(locked.container, "いいねをメールで受け取る")!.checked, true);
   assert.ok(byLabel(locked.container, "いいねをメールで受け取る")!.disabled);
+  assert.equal(byLabel(locked.container, "フォローをメールで受け取る")!.checked, false, "本人が切にしたマス");
   assert.match(text(locked.container), /すべての通知を受け取らない設定になっています/);
-  assert.equal(byLabel(locked.container, "メールで受け取る")!.checked, false);
-  assert.equal(byLabel(locked.container, "いいねをすべての通知方法で受け取らない")!.checked, true);
+  assert.equal(byLabel(locked.container, "いいねをすべての通知方法で受け取らない")!.checked, true, "本人のカテゴリーまるごと");
+  assert.equal(byLabel(locked.container, "キャンペーンをすべての通知方法で受け取らない")!.checked, false);
   assert.ok(byLabel(locked.container, "いいねをすべての通知方法で受け取らない")!.disabled);
   await locked.unmount();
 
   p.allOptedOut = false;
-  for (const ch of p.channels) for (const f of ch.kinds) for (const gr of f.groups) for (const c of gr.categories) Object.assign(c, { optedOut: false, via: null });
+  each((c) => Object.assign(c, cat(c.key, c.label, c.ownOptedOut, c.ownOptedOut ? "cell" : null)));
   const back = await mount({ channelKey: "email", showCategoryWide: true });
-  assert.equal(byLabel(back.container, "メールで受け取る")!.checked, true);
   assert.equal(byLabel(back.container, "メールで受け取る")!.disabled, false);
-  assert.equal(byLabel(back.container, "いいねをすべての通知方法で受け取らない")!.checked, false);
+  assert.equal(byLabel(back.container, "フォローをメールで受け取る")!.checked, false, "本人の状態がそのまま");
+  assert.equal(byLabel(back.container, "フォローをメールで受け取る")!.disabled, false);
+  assert.equal(byLabel(back.container, "いいねをすべての通知方法で受け取らない")!.disabled, false);
   await back.unmount();
+});
+
+test("種別まるごとの下のカテゴリーまるごとは本人の状態のまま押せない", async () => {
+  const view = await mount({ channelKey: "email", showCategoryWide: true });
+  const campaignWide = byLabel(view.container, "キャンペーンをすべての通知方法で受け取らない")!;
+  assert.equal(campaignWide.checked, false);
+  assert.equal(campaignWide.disabled, true);
+  assert.equal(byLabel(view.container, "いいねをすべての通知方法で受け取らない")!.disabled, false, "種別の違う activity は押せる");
+  await view.unmount();
 });
 
 test("応答に無い鍵(中身の無い送信チャンネルも)は文言", async () => {

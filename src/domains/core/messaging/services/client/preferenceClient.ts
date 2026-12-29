@@ -19,6 +19,7 @@ import type {
   MessagePreferenceKindFrameDto,
   MessagePreferencesDto,
   MessagePreferenceVia,
+  MessagePreferenceWideVia,
   SetMessagePreferenceInput,
 } from "@/domains/core/messaging/services/server/preferences/dto";
 
@@ -35,6 +36,7 @@ export type {
   MessagePreferenceKindFrameDto,
   MessagePreferencesDto,
   MessagePreferenceVia,
+  MessagePreferenceWideVia,
   SetMessagePreferenceInput,
 };
 

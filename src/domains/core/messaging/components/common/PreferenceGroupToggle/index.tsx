@@ -20,7 +20,7 @@ export type PreferenceGroupToggleProps = {
   channelLabel?: string;
   /** 押せなくする(変えている最中など) */
   disabled?: boolean;
-  /** すべての連絡を止めている(応答の allOptedOut)。止まった状態で見せて押せなくする */
+  /** もっと広い停止が効いている(応答の allOptedOut など)。本人の状態(stopped)のまま押せなくする(止まった状態に寄せない) */
   stoppedByAll?: boolean;
   /** stop = true でグループまるごとを止める */
   onChange: (stop: boolean) => void;
@@ -39,7 +39,7 @@ export function PreferenceGroupToggle({
   label,
   size = "sm",
 }: PreferenceGroupToggleProps) {
-  const isStopped = stoppedByAll || stopped;
+  const isStopped = stopped;
   const { texts } = messagingConfig.preferences;
   if (channelLabel) {
     return (

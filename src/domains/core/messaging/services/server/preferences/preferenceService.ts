@@ -5,13 +5,12 @@
 //   種別まるごと(kind X、'*' '*')・送信チャンネルまるごと(カテゴリー '*')・全部('*' '*')。グループの行は読む時のカテゴリーの group で当たる(後から入ったカテゴリーも止まる、groupRows.ts)
 // - 表に出すカテゴリー = 利用者が止められる種別(性質 userStoppable)のカテゴリーだけ。形は送信チャンネル > 種別の枠 > グループ > カテゴリー(dto.ts)
 // - マスの止まり方は送る側(stops.ts checkStops = store.findOptOuts)と同じ: 当たる行が 1 つでもあれば止まる(和、許可の行は無い)。
-//   kind null の行(表の '*'。store が読み替える、'*' のままでも同じに読む)は今までどおり、kind のある行はカテゴリーの種別が同じ時だけ当たる。via はどの行で止まっているか
-//   (広い行で止まっているマスは、そのマスを再開しても止まったまま。種別まるごとだけは下の書き分けで再開できる)
+//   kind null の行(表の '*'。store が読み替える、'*' のままでも同じに読む)は今までどおり、kind のある行はカテゴリーの種別が同じ時だけ当たる。via はどの行で止まっているか。
+//   本人の状態(ownOptedOut = マスの行)と効いている広い停止(lockedBy = マスの行を除く via)も返す(D254: 画面は本人の状態のまま押せなくする)
 // - 宛先の状態(address): ready = 届く宛先がある(送信チャンネルの自前の引き方 resolveAddresses か、無ければ端末の帳簿の有効な行。送る側の展開と同じ)/
 //   unreachable = 届く宛先は無いが送信チャンネルの unreachable が本人を挙げる(例 LINE の友だちでない・ブロック、案内先 reachHref)/ missing = どちらでもない(案内先 connectHref)
 // - 変える: 行を足す(source = 呼び手の値、既定 "user")/ 消す(その行だけ)。知らないカテゴリー・有効でない送信チャンネル・止められない種別は 400
-// - 広い行(種別まるごと・カテゴリーまるごと・グループまるごと・送信チャンネルまるごと)の下でマスを 1 つ再開する → 1 つの transaction で覆う行を消し、
-//   ほかは止まったままにする行に書き分ける(D71、指令 37 の AMENDMENT 1)。全部の行は書き分けない
+// - 広い行の下のマスの再開もそのマスの行を消すだけ(広い行は残り、マスは止まったまま。広い行を外すと本人のマスの状態がそのまま生きる、D254)
 // - カテゴリーとグループの受け口は初めて使う時に validateMessageCategories で確かめる(誤りは投げる = 生成と同じ検査を実行時にも)
 
 import {
@@ -36,10 +35,11 @@ import type {
   MessagePreferenceGroupStopDto,
   MessagePreferencesDto,
   MessagePreferenceVia,
+  MessagePreferenceWideVia,
   SetMessagePreferenceOptions,
 } from "./dto";
 import { MessagePreferenceSourceSchema, SetMessagePreferenceInputSchema } from "./schema";
-import type { MessagePreferenceAdd, MessagePreferenceKey, MessagePreferenceRow, MessagePreferenceStore } from "./types";
+import type { MessagePreferenceRow, MessagePreferenceStore } from "./types";
 
 /** 好みの画面で止めた行の source(setPreference の既定) */
 export const PREFERENCE_USER_SOURCE = "user";
@@ -86,6 +86,18 @@ export function preferenceVia(
   if (plain(MESSAGE_ALL, channel)) return "channel";
   if (plain(MESSAGE_ALL, MESSAGE_ALL)) return "all";
   return null;
+}
+
+/** 効いている広い停止(preferenceVia からマスの行を除いた物。順は同じ)。null = 広い停止は無い */
+export function preferenceLockedBy(
+  rows: readonly MessagePreferenceRow[],
+  category: string,
+  channel: string,
+  kind: string | null = null,
+  group: string | null = null,
+): MessagePreferenceWideVia | null {
+  const wide = rows.filter((row) => !(noKind(row) && row.category === category && row.channel === channel));
+  return preferenceVia(wide, category, channel, kind, group) as MessagePreferenceWideVia | null;
 }
 
 /** 種別まるごとではない行(null か表の '*') */
@@ -164,8 +176,17 @@ export function createPreferenceService(deps: PreferenceServiceDeps) {
       label: key === null ? null : groups[key].label,
       optedOut: key !== null && rows.some((row) => noKind(row) && row.category === groupRowCategory(key) && row.channel === channel),
       categories: (buckets.get(key) ?? []).map((category) => {
-        const via = preferenceVia(rows, category.key, channel, category.kind, groupOf(category));
-        return { key: category.key, label: category.label, description: category.description ?? null, optedOut: via !== null, via };
+        const group = groupOf(category);
+        const via = preferenceVia(rows, category.key, channel, category.kind, group);
+        return {
+          key: category.key,
+          label: category.label,
+          description: category.description ?? null,
+          optedOut: via !== null,
+          via,
+          ownOptedOut: via === "cell",
+          lockedBy: preferenceLockedBy(rows, category.key, channel, category.kind, group),
+        };
       }),
     }));
   }
@@ -216,7 +237,7 @@ export function createPreferenceService(deps: PreferenceServiceDeps) {
 
   /**
    * 1 マス・カテゴリーまるごと(channel '*')・送信チャンネルまるごと(category '*')・全体・種別まるごと・グループまるごとを止める / 再開する。変えた後の表を返す。
-   * 広い行の下の 1 マスの再開は splitForCell で書き分ける
+   * 再開はどれもその行だけを消す(広い行の下のマスの再開も書き分けない、D254)
    * options.source = 書いた入口(既定 user。HTTP の本文からは受けない)
    * @throws DomainError(400) 入力の誤り・知らないカテゴリー・知らないグループ・有効でない送信チャンネル・利用者が止められない種別
    */
@@ -259,85 +280,15 @@ export function createPreferenceService(deps: PreferenceServiceDeps) {
     }
 
     const { category, channel, optedOut } = value;
-    const target = category === MESSAGE_ALL ? null : listedCategories().find((item) => item.key === category);
-    if (category !== MESSAGE_ALL && !target) {
+    if (category !== MESSAGE_ALL && !listedCategories().some((item) => item.key === category)) {
       throw new DomainError("選んだ通知のカテゴリーが見つかりません", { status: 400 });
     }
     if (channel !== MESSAGE_ALL && !activeChannel(deps.channels, channel)) {
       throw new DomainError("選んだ通知方法が見つかりません", { status: 400 });
     }
-    if (optedOut) {
-      await deps.store.write(userId, { add: [{ category, channel, source }] });
-      return getPreferences(userId);
-    }
-    // 広い行(カテゴリーまるごと・送信チャンネルまるごと・全部)の再開はその行だけを消す
-    if (!target || channel === MESSAGE_ALL) {
-      await deps.store.write(userId, { remove: [{ category, channel }] });
-      return getPreferences(userId);
-    }
-    await deps.store.write(userId, splitForCell(await deps.store.listOwn(userId), target, channel, source));
+    // 止める = 行を足す / 再開する = その行だけを消す(1 マスも広い行も同じ。広い行の下のマスは止まったまま)
+    await deps.store.write(userId, optedOut ? { add: [{ category, channel, source }] } : { remove: [{ category, channel }] });
     return getPreferences(userId);
-  }
-
-  /**
-   * 1 マス(target × channel)を再開する書き込み(1 つの transaction)。和の判定で許可の行は無いので、そのマスを覆う広い行を消し、
-   * そのマスのほかは止まったままにする行を足す(D71 と同じ書き分け)。全部('*' '*')は書き分けない(via all で止まったまま)
-   * - 種別まるごと → 同じ種別のほかのカテゴリーまるごと + このカテゴリーのほかの送信チャンネルのマス
-   * - カテゴリーまるごと(target, '*')→ このカテゴリーのほかの送信チャンネルのマス
-   * - グループまるごと(グループ, '*')→ 同じグループのほかのカテゴリーまるごと + このカテゴリーのほかの送信チャンネルのマス
-   * - グループ × 送信チャンネル(グループ, channel)→ 同じグループのほかのカテゴリーでこの送信チャンネルを持つ物のマス
-   *   (書き分けた後はグループの行が無いので、後からグループに入ったカテゴリーは止まらない。種別まるごとの書き分けと同じ)
-   * - 送信チャンネルまるごと('*', channel)→ この送信チャンネルを持つほかのカテゴリーのマス
-   */
-  function splitForCell(
-    rows: readonly MessagePreferenceRow[],
-    target: MessageCategory,
-    channel: string,
-    source: string,
-  ): { remove: MessagePreferenceKey[]; add: MessagePreferenceAdd[] } {
-    const remove: MessagePreferenceKey[] = [{ category: target.key, channel }];
-    const adds = new Map<string, MessagePreferenceAdd>();
-    const add = (category: string, ch: string) => {
-      if (category === target.key && ch === channel) return;
-      adds.set(`${category}|${ch}`, { category, channel: ch, source });
-    };
-    const has = (category: string, ch: string) =>
-      rows.some((row) => noKind(row) && row.category === category && row.channel === ch);
-    const otherChannelsOfTarget = () => {
-      for (const ch of target.channels) add(target.key, ch);
-    };
-    if (rows.some((row) => isKindRow(row, target.kind))) {
-      remove.push({ category: MESSAGE_ALL, channel: MESSAGE_ALL, kind: target.kind });
-      for (const other of listedCategories()) {
-        if (other.kind === target.kind && other.key !== target.key) add(other.key, MESSAGE_ALL);
-      }
-      otherChannelsOfTarget();
-    }
-    if (has(target.key, MESSAGE_ALL)) {
-      remove.push({ category: target.key, channel: MESSAGE_ALL });
-      otherChannelsOfTarget();
-    }
-    const group = groupOf(target);
-    if (group !== null) {
-      const groupRow = groupRowCategory(group);
-      const others = listedCategories().filter((other) => other.key !== target.key && groupOf(other) === group);
-      if (has(groupRow, MESSAGE_ALL)) {
-        remove.push({ category: groupRow, channel: MESSAGE_ALL });
-        for (const other of others) add(other.key, MESSAGE_ALL);
-        otherChannelsOfTarget();
-      }
-      if (has(groupRow, channel)) {
-        remove.push({ category: groupRow, channel });
-        for (const other of others) if (other.channels.includes(channel)) add(other.key, channel);
-      }
-    }
-    if (has(MESSAGE_ALL, channel)) {
-      remove.push({ category: MESSAGE_ALL, channel });
-      for (const other of listedCategories()) {
-        if (other.key !== target.key && other.channels.includes(channel)) add(other.key, channel);
-      }
-    }
-    return { remove, add: [...adds.values()] };
   }
 
   return { getPreferences, setPreference };

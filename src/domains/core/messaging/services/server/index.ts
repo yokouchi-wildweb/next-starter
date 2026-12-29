@@ -45,6 +45,7 @@ export type {
   MessagePreferenceKindFrameDto,
   MessagePreferencesDto,
   MessagePreferenceVia,
+  MessagePreferenceWideVia,
   SetMessagePreferenceInput,
   SetMessagePreferenceOptions,
 } from "./preferences";
