@@ -2,7 +2,7 @@
 // 実行: pnpm test .notices
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -65,27 +65,61 @@ test("止める: 分割代入でない引数・型の注釈・spread・字面で
   }
 });
 
-test("走らせる範囲: fork の plugs/purchaseRequestCompleteHooks だけ(上流の core・試し・別の点は外す)、apply で書く", () => {
+test("走らせる範囲: fork の古い・新しいフォルダだけ(上流の core・試し・別の点は外す)、apply で書いて新しいフォルダへ移す(フォルダの項目はフォルダごと)、2 回目は何もしない", () => {
   const root = mkdtempSync(join(tmpdir(), "complete-hooks-"));
   try {
     const put = (rel, text) => {
       mkdirSync(dirname(join(root, rel)), { recursive: true });
       writeFileSync(join(root, rel), text);
     };
+    const read = (rel) => readFileSync(join(root, rel), "utf8");
     put("src/domains/shop/plugs/purchaseRequestCompleteHooks/rankBonus.ts", OLD);
     put("src/domains/shop/plugs/purchaseRequestCompleteHooks/points/index.ts", OLD);
+    put("src/domains/shop/plugs/purchaseRequestCompleteHooks/points/amount.ts", "export const amount = 1;\n");
+    put("src/domains/shop/plugs/purchaseRequestCompleted/done.ts", NEW);
     put("src/domains/shop/plugs/purchaseRequestCompleteHooks/rankBonus.test.ts", OLD);
     put("src/domains/core/wallet/plugs/purchaseRequestCompleteHooks/x.ts", OLD);
     put("src/domains/shop/plugs/userLifecycle/rows.ts", OLD);
     assert.deepEqual(itemFiles(root), [
       "src/domains/shop/plugs/purchaseRequestCompleteHooks/points/index.ts",
       "src/domains/shop/plugs/purchaseRequestCompleteHooks/rankBonus.ts",
+      "src/domains/shop/plugs/purchaseRequestCompleted/done.ts",
     ]);
-    assert.deepEqual(run(root).map((r) => r.changed), [true, true]);
-    assert.equal(readFileSync(join(root, "src/domains/shop/plugs/purchaseRequestCompleteHooks/rankBonus.ts"), "utf8"), OLD, "dry-run は書かない");
+    assert.deepEqual(run(root).map((r) => [r.changed, r.moved]), [
+      [true, "src/domains/shop/plugs/purchaseRequestCompleted/points"],
+      [true, "src/domains/shop/plugs/purchaseRequestCompleted/rankBonus.ts"],
+      [false, null],
+    ]);
+    assert.equal(read("src/domains/shop/plugs/purchaseRequestCompleteHooks/rankBonus.ts"), OLD, "dry-run は書かない・移さない");
     run(root, { apply: true });
-    assert.equal(readFileSync(join(root, "src/domains/shop/plugs/purchaseRequestCompleteHooks/rankBonus.ts"), "utf8"), NEW);
-    assert.equal(readFileSync(join(root, "src/domains/core/wallet/plugs/purchaseRequestCompleteHooks/x.ts"), "utf8"), OLD);
+    assert.equal(read("src/domains/shop/plugs/purchaseRequestCompleted/rankBonus.ts"), NEW);
+    assert.equal(read("src/domains/shop/plugs/purchaseRequestCompleted/points/index.ts"), NEW);
+    assert.equal(read("src/domains/shop/plugs/purchaseRequestCompleted/points/amount.ts"), "export const amount = 1;\n", "フォルダごと移す");
+    assert.deepEqual(readdirSync(join(root, "src/domains/shop/plugs/purchaseRequestCompleteHooks")), ["rankBonus.test.ts"], "試しは残す(空でないので古いフォルダも残る)");
+    assert.equal(read("src/domains/core/wallet/plugs/purchaseRequestCompleteHooks/x.ts"), OLD);
+    assert.deepEqual(run(root).map((r) => [r.changed, r.moved, r.stops.length]), [[false, null, 0], [false, null, 0], [false, null, 0]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("移し先に同じ名前があれば止める(書かない・移さない)、空になった古いフォルダは消す", () => {
+  const root = mkdtempSync(join(tmpdir(), "complete-hooks-"));
+  try {
+    const put = (rel, text) => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), text);
+    };
+    put("src/domains/shop/plugs/purchaseRequestCompleteHooks/a.ts", OLD);
+    put("src/domains/shop/plugs/purchaseRequestCompleted/a.ts", NEW);
+    const [clash] = run(root, { apply: true }).filter((r) => r.path.includes("CompleteHooks"));
+    assert.deepEqual([clash.changed, clash.moved, clash.stops.length], [false, null, 1]);
+    assert.equal(readFileSync(join(root, "src/domains/shop/plugs/purchaseRequestCompleteHooks/a.ts"), "utf8"), OLD);
+
+    put("src/domains/blog/plugs/purchaseRequestCompleteHooks/b.ts", OLD);
+    run(root, { apply: true });
+    assert.equal(existsSync(join(root, "src/domains/blog/plugs/purchaseRequestCompleteHooks")), false);
+    assert.equal(readFileSync(join(root, "src/domains/blog/plugs/purchaseRequestCompleted/b.ts"), "utf8"), NEW);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

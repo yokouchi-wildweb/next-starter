@@ -1,25 +1,29 @@
 #!/usr/bin/env node
 // .notices/20261229-111541-scene-hooks.complete-hooks.mjs
-// 購入完了ポストフック(受け口 purchaseRequestCompleteHooks)の項目を、場面『購入の完了』の項目の形に書き換える(区切り scene-hooks)。
+// 購入完了ポストフック(受け口 purchaseRequestCompleteHooks)の項目を、場面『購入の完了』の項目の形に書き換え、
+// 改名した受け口 purchaseRequestCompleted のフォルダへ移す(区切り scene-hooks)。
 // 使い方(fork のリポのルートで): node .notices/20261229-111541-scene-hooks.complete-hooks.mjs [--apply]
 //   既定は dry-run(書く所と止めた理由を出すだけ)。--apply で書く。何度走らせても同じ結果(書き換え済みの項目は触らない)
-// 書き換え: src/**/plugs/purchaseRequestCompleteHooks/<名前>.ts(x) か <名前>/index.ts(x) の
+// 移し: src/**/plugs/purchaseRequestCompleteHooks/<名前>.ts(x) → 同じドメインの plugs/purchaseRequestCompleted/<名前>.ts(x)、
+//   <名前>/ のフォルダ(index.ts(x) の項目)はフォルダごと。移し先に同じ名前があれば止める。移した後に古いフォルダが空なら消す
+// 書き換え: 古い・新しいフォルダの <名前>.ts(x) か <名前>/index.ts(x) の
 //   export const hook: PurchaseCompleteHook = { key, priority?, handler } →
 //   export const item: PurchaseCompletedItem = { required: false(今の動き = 失敗しても購入は止めない), order?: <priority>, tx: <handler> }
 //   - handler の引数の分割代入 ({ purchaseRequest, walletResult, tx }) は ({ purchaseRequest, walletResult }, tx) に(tx の別名もそのまま)
 //   - key は消す(label は <ドメイン>/<名前> になる)。import の型と取り込み元も新しい物に
-// 止める(そのファイルは書き換えずに理由を出す。手で直す): hook の値がオブジェクトの字面でない / spread / handler の引数が分割代入でない
+// 止める(そのファイルは書き換えも移しもせずに理由を出す。手で直す): hook の値がオブジェクトの字面でない / spread / handler の引数が分割代入でない
 //   (params.tx を読めない)か型の注釈がある / PurchaseCompleteHookParams など他の型を使う / 知らない鍵
 // 他の行・コメント・並びはそのまま(TypeScript の構文木で場所を決め、その所だけ書き換える)
 // fork の手順: 上流のこの区切りを /flux で取り込む → このコマンドを dry-run → 出た所を見て --apply(購入ごと戻したい項目は手で required: true に)
 
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
 
-const POINT = "purchaseRequestCompleteHooks";
+const OLD_POINT = "purchaseRequestCompleteHooks";
+const NEW_POINT = "purchaseRequestCompleted";
 const UPSTREAM_PREFIX = "src/domains/core/";
 const OLD_TYPE = "PurchaseCompleteHook";
 const NEW_TYPE = "PurchaseCompletedItem";
@@ -178,7 +182,7 @@ function walk(dir, out) {
   return out;
 }
 
-/** 項目のファイル(src の下の plugs/purchaseRequestCompleteHooks/<名前>.ts(x) か <名前>/index.ts(x)、試しは除く) */
+/** 項目のファイル(src の下の plugs/<古い点 | 新しい点>/<名前>.ts(x) か <名前>/index.ts(x)、試しは除く) */
 export function itemFiles(root) {
   const src = join(root, "src");
   if (!existsSync(src)) return [];
@@ -187,7 +191,7 @@ export function itemFiles(root) {
     .filter((rel) => {
       if (rel.startsWith(UPSTREAM_PREFIX) || /\.test\.|\.d\.ts$/.test(rel) || !/\.tsx?$/.test(rel)) return false;
       const parts = rel.split("/");
-      const at = parts.lastIndexOf(POINT);
+      const at = parts.findLastIndex((part) => part === OLD_POINT || part === NEW_POINT);
       if (at < 1 || parts[at - 1] !== "plugs") return false;
       const rest = parts.slice(at + 1);
       return rest.length === 1 || (rest.length === 2 && /^index\.tsx?$/.test(rest[1]));
@@ -195,25 +199,57 @@ export function itemFiles(root) {
     .sort();
 }
 
-/** リポのルートで走らせる(apply = 書く) */
+/** 古いフォルダの項目の移し先: { from, to }(リポのルートからの相対。<名前>/ のフォルダの項目はフォルダ)。新しいフォルダの項目は null */
+export function moveOf(rel) {
+  const parts = rel.split("/");
+  const at = parts.lastIndexOf(OLD_POINT);
+  if (at < 1 || parts[at - 1] !== "plugs") return null;
+  const fromParts = parts.slice(0, at + 2); // <名前>.ts(x) は自分、<名前>/index.ts(x) はフォルダ <名前>
+  const toParts = [...fromParts];
+  toParts[at] = NEW_POINT;
+  return { from: fromParts.join("/"), to: toParts.join("/") };
+}
+
+/** リポのルートで走らせる(apply = 書いて移す) */
 export function run(root, { apply = false } = {}) {
-  return itemFiles(root).map((rel) => {
+  const results = itemFiles(root).map((rel) => {
     const path = join(root, rel);
     const result = transformSource(readFileSync(path, "utf8"), rel);
-    if (apply && result.changed) writeFileSync(path, result.text);
-    return { path: rel, ...result };
+    const move = moveOf(rel);
+    if (move && result.stops.length === 0 && existsSync(join(root, move.to))) {
+      return { path: rel, text: result.text, changed: false, moved: null, stops: [`移し先 ${move.to} が既にある(手で一つにする)`] };
+    }
+    const moved = move && result.stops.length === 0 ? move.to : null;
+    if (apply && result.stops.length === 0) {
+      if (move) {
+        mkdirSync(dirname(join(root, move.to)), { recursive: true });
+        renameSync(join(root, move.from), join(root, move.to));
+      }
+      if (result.changed) writeFileSync(join(root, move ? rel.replace(move.from, move.to) : rel), result.text);
+    }
+    return { path: rel, ...result, moved };
   });
+  if (apply) {
+    for (const r of results) {
+      if (!r.moved) continue;
+      const parts = r.path.split("/");
+      const oldDir = join(root, ...parts.slice(0, parts.lastIndexOf(OLD_POINT) + 1));
+      if (existsSync(oldDir) && readdirSync(oldDir).length === 0) rmdirSync(oldDir);
+    }
+  }
+  return results;
 }
 
 function main() {
   const apply = process.argv.slice(2).includes("--apply");
   const results = run(process.cwd(), { apply });
-  console.log(`[complete-hooks] ${apply ? "apply" : "dry-run"}: fork の purchaseRequestCompleteHooks の項目 ${results.length} 本`);
+  console.log(`[complete-hooks] ${apply ? "apply" : "dry-run"}: fork の ${OLD_POINT} / ${NEW_POINT} の項目 ${results.length} 本`);
   for (const r of results) {
     if (r.changed) console.log(`  ${apply ? "書いた" : "書く"}: ${r.path}(export const item、required: false)`);
+    if (r.moved) console.log(`  ${apply ? "移した" : "移す"}: ${r.path} → ${r.moved}`);
     for (const line of r.stops) console.log(`  止: ${r.path}: ${line}`);
   }
-  if (!results.some((r) => r.changed || r.stops.length > 0)) console.log("  することなし(全部 新しい形)");
+  if (!results.some((r) => r.changed || r.moved || r.stops.length > 0)) console.log("  することなし(全部 新しい形・新しいフォルダ)");
   if (results.some((r) => r.stops.length > 0)) process.exitCode = 1;
 }
 
