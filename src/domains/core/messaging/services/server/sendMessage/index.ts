@@ -20,13 +20,14 @@ import { categories, channels, enrichers, layoutEmails, layouts, subscribers } f
 import { subscribedEventTypes } from "../events/internalEvents";
 import { promotionConsentGrantedUserIds } from "../promotionConsent";
 import { createMessageSender } from "./sender";
-import { drizzleMessageSendStore } from "./store";
+import { createDrizzleMessageSendStore, drizzleMessageSendStore } from "./store";
 import { drizzleMessageThrottleStore } from "./throttleStore";
 import type { MessageSendDeps } from "./types";
 
 /** 送る口の本物の部品(掃き出しの cron も同じ部品を使う) */
 export const sendMessageDeps: MessageSendDeps = {
   store: drizzleMessageSendStore,
+  storeFor: (tx) => createDrizzleMessageSendStore(tx),
   // 連絡のドメインが門で閉じていれば送らない(D77)
   domainOpen: messageDomainOpen,
   channels,

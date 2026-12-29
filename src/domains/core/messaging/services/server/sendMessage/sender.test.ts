@@ -8,7 +8,8 @@
 // - グループ宛て(D58): 送り始めに門・しまった・壊れた・人数の上限を確かめ(DomainError、送信を作らない)、定期計算の版を送信に固定する。見込みは数と上限
 // - 帳簿を読む送信チャンネルで送れた宛先は端末の帳簿の last_used_at を送信チャンネルごとに 1 回記録する(自前の引き方の送信チャンネル・送れなかった宛先は記録しない、記録の失敗は送信を変えない)
 // - 管理の定義の送信(sendResolved の options): 記録から埋める vars の鍵は受信者ごとに定義の zod で検査して差し込み、送信の vars はその鍵を除いて検査。
-//   編集した欄は送信の edited_fields(D202)。コードの送信はその鍵を受信者ごとの値で渡せない
+//   編集した欄は送信の edited_fields(D202)。コードの送信は recipientVarKeys で名指した鍵だけを受信者ごとの値で渡せる
+// - tx の道(D250): 取引の store に書き口の中では送らない(queued・processing)、sendInEntry・required・秘密は 400、storeFor が無ければ投げる
 // 実行: pnpm test src/domains/core/messaging/services/server/sendMessage
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,7 +23,7 @@ import { resolveDefinition } from "./definition";
 import { expandBroadcastChunk, resolveTargetChunk } from "./expand";
 import { hashAddress } from "./stops";
 import { createMessageSender } from "./sender";
-import { FIXED_NOW, createDeps, createMemoryStore, createTestChannel, defineTestMessage } from "./testHelpers";
+import { FIXED_NOW, TEST_CATEGORIES, createDeps, createMemoryStore, createTestChannel, defineTestMessage } from "./testHelpers";
 
 const notice = defineTestMessage({
   key: "shop.notice",
@@ -885,4 +886,91 @@ test("見込み: 宣伝のメールの経路は同意した人で数え(全員�
   // 門が閉 → 経路を選べないので数えない
   open = false;
   assert.equal((await sender.estimateRecipients({ target: { type: "all" } }, promotion)).promotionConsent, undefined);
+});
+
+// tx の道(D250): 呼び手の取引の store に書き、口の中では送らない(確定の後に cron が届ける)
+function setupTx() {
+  const base = setup();
+  const txStore = createMemoryStore();
+  txStore.users.push(...base.store.users);
+  txStore.endpoints.push(...base.store.endpoints);
+  const seen: unknown[] = [];
+  const deps = {
+    ...base.deps,
+    storeFor: (tx: unknown) => {
+      seen.push(tx);
+      return txStore;
+    },
+  };
+  return { ...base, txStore, seen, sender: createMessageSender(deps) };
+}
+const TX = {} as never;
+
+test("tx の道: 送信と配達を取引の store に書き、口の中では送らない(queued・next_attempt_at = 今、送信は processing)", async () => {
+  const { sender, store, txStore, channel, seen } = setupTx();
+  const result = await sender.sendMessageToMany(notice, { recipients: [{ userId: "u1" }, { userId: "u2" }], vars: { item: "靴" }, tx: TX });
+  assert.deepEqual(seen, [TX]);
+  assert.equal(store.dispatches.length, 0, "大域の store には書かない");
+  assert.equal(txStore.dispatches.length, 1);
+  assert.equal(txStore.dispatches[0].status, "processing");
+  assert.equal(txStore.dispatches[0].channel_counts.test.targeted, 2);
+  assert.ok(txStore.deliveries.every((row) => row.status === "queued" && row.next_attempt_at?.getTime() === FIXED_NOW.getTime()));
+  assert.equal(channel.calls.length, 0, "送信チャンネルの send を呼ばない");
+  assert.equal(result.status, "processing");
+  assert.equal(result.queuedCount, 2);
+  // 1 人の送信も同じ道
+  await sender.sendMessage(notice, { recipient: { userId: "u3" }, vars: { item: "鞄" }, tx: TX });
+  assert.equal(txStore.dispatches.length, 2);
+  assert.equal(channel.calls.length, 0);
+});
+
+test("tx の道: 口の中ですぐ送る種別・required・秘密の鍵の連絡は 400(行を書かない)", async () => {
+  const { sender, txStore, deps } = setupTx();
+  const secret = defineTestMessage({ ...notice, key: "auth.code", vars: z.object({ item: secretVar(z.string()) }) });
+  await assertDomainError(sender.sendMessage(secret, { recipient: { userId: "u1" }, vars: { item: "1234" }, tx: TX }), 400);
+  const required = defineTestMessage({ ...notice, key: "auth.verify", category: "accountEmail", required: true });
+  await assertDomainError(sender.sendMessage(required, { recipient: { userId: "u1" }, vars: { item: "x" }, tx: TX }), 400);
+  const securitySender = createMessageSender({
+    ...deps,
+    categories: { ...TEST_CATEGORIES, sec: { key: "sec", label: "セキュリティ", kind: "security", channels: ["email"] } },
+    storeFor: () => txStore,
+  });
+  const security = defineTestMessage({ ...notice, key: "auth.alert", category: "sec" });
+  await assertDomainError(securitySender.sendMessage(security, { recipient: { userId: "u1" }, vars: { item: "x" }, tx: TX }), 400);
+  assert.equal(txStore.dispatches.length, 0);
+});
+
+test("tx の道: storeFor の無い部品で tx を渡すと投げる", async () => {
+  const { sender } = setup();
+  await assert.rejects(sender.sendMessage(notice, { recipient: { userId: "u1" }, vars: { item: "x" }, tx: TX }), /storeFor/);
+});
+
+test("recipientVarKeys: 定義の vars の鍵を受信者ごとに渡す(送信の vars はその鍵を除いて検査、欠けた受信者・定義に無い鍵は 400)", async () => {
+  const { sender, channel } = setup();
+  const grant = defineTestMessage({ ...notice, key: "shop.grant", vars: z.object({ item: z.string(), amount: z.string() }) });
+  await sender.sendMessageToMany(grant, {
+    recipients: [{ userId: "u1" }, { userId: "u2" }],
+    vars: { item: "コイン" },
+    recipientVarKeys: ["amount"],
+    recipientVars: { "user:u1": { amount: "100" }, "user:u2": { amount: "250" } },
+  });
+  const amountOf = (userId: string) => channel.calls[0].find((target) => target.userId === userId)!.content.body;
+  assert.equal(amountOf("u1"), "利用者1 様 コイン");
+  const shown = defineTestMessage({ ...grant, key: "shop.grant2", values: { title: "{{item}}", body: "{{amount}}" } });
+  await sender.sendMessageToMany(shown, {
+    recipients: [{ userId: "u1" }, { userId: "u2" }],
+    vars: { item: "コイン" },
+    recipientVarKeys: ["amount"],
+    recipientVars: { "user:u1": { amount: "100" }, "user:u2": { amount: "250" } },
+  });
+  const bodies = channel.calls[1].map((target) => [target.userId, target.content.body]).sort();
+  assert.deepEqual(bodies, [["u1", "100"], ["u2", "250"]]);
+  await assertDomainError(
+    sender.sendMessageToMany(shown, { recipients: [{ userId: "u1" }, { userId: "u2" }], vars: { item: "コイン" }, recipientVarKeys: ["amount"], recipientVars: { "user:u1": { amount: "1" } } }),
+    400,
+  );
+  await assertDomainError(
+    sender.sendMessageToMany(shown, { recipients: [{ userId: "u1" }], vars: { item: "コイン", amount: "1" }, recipientVarKeys: ["nope"] }),
+    400,
+  );
 });

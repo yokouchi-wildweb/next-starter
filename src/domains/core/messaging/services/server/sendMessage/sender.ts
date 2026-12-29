@@ -7,6 +7,10 @@
 //   大きな送信・全員・ロール・グループ宛て: 送信の行だけ(status processing)。展開と送信は cron(次の指令)
 // required と秘密を差し込む連絡(noBody)はキューに置けないので、要求の中で全部を送り切る(小さな選んだ宛先だけ)
 // 予約(scheduledAt): 送信の行だけ(status scheduled、宛先の一覧は送信の target に置く)。cron の activateScheduled が時刻に processing にして展開する
+// tx の道(input.tx、D250): 送信・配達・内部の事件の行を呼び手の取引に書き(deps.storeFor(tx) の store)、口の中では送らない。
+//   配達は queued・next_attempt_at = 今、送信は processing のまま返し、確定の後に掃き出しの cron が届ける(間引きも cron の送りで当たる)。
+//   取引が戻れば行も残らない。口の中ですぐ送る種別(sendInEntry)と noBody は cron に任せられないので 400(tx なしで送る)
+// 受信者ごとの vars(input.recipientVarKeys): 定義の vars の鍵を受信者ごとに渡す。管理の記録から埋める鍵(recordVarKeys)と同じ検査の道
 // 会話の間引き(定義の throttle): 送信チャンネルの send の前に受信者ごとに当てる(throttle.ts。cron の送りも同じ)
 // 自由連絡(sendFreeMessage、D117・D125・D171): レイアウトを直に選んだ物も DB のテンプレートも同じ組み方。
 //   送信の message_key は null で、出どころはレイアウトだけか template_id + template_version と直した印(D128)
@@ -195,7 +199,10 @@ export function stopContextOf(resolved: AnyResolvedMessageDefinition): StopConte
   return { kind: resolved.kind, required: Boolean(resolved.required), category: resolved.category ?? null };
 }
 
-export function createMessageSender(deps: MessageSendDeps) {
+/** 送り手の作り方(inTx = tx の道の内側: deps.store が呼び手の取引の store で、口の中では送らない) */
+type SenderMode = { inTx?: boolean };
+
+export function createMessageSender(deps: MessageSendDeps, mode: SenderMode = {}) {
   /** @throws DomainError(400) 過ぎた時刻・遠すぎる時刻 */
   function checkSchedule(scheduledAt: Date | undefined): void {
     if (scheduledAt === undefined) return;
@@ -221,7 +228,13 @@ export function createMessageSender(deps: MessageSendDeps) {
       return null;
     }
     const channels = resolveChannels(resolved, input.channels);
-    const recordVarKeys = options.recordVarKeys ?? [];
+    const varKeys = Object.keys(resolved.vars.shape as Record<string, unknown>);
+    const unknownKeys = (input.recipientVarKeys ?? []).filter((key) => !varKeys.includes(key));
+    if (unknownKeys.length > 0) {
+      throw new DomainError(`recipientVarKeys に定義の vars に無い鍵があります: ${unknownKeys.join(", ")}(${resolved.key})`, { status: 400 });
+    }
+    // 受信者ごとに来る鍵 = 管理の記録から埋める鍵 + コードの送信が名指す鍵(同じ検査の道)
+    const recordVarKeys = [...new Set([...(options.recordVarKeys ?? []), ...(input.recipientVarKeys ?? [])])];
     const vars = parseVars(resolved, input.vars, recordVarKeys);
     // 受信者ごとの値: 記録から埋める鍵は定義の zod で検査した値に置き換える(ほかの鍵は上書きできない鍵の検査だけ)
     let recipientVars = input.recipientVars;
@@ -325,6 +338,16 @@ export function createMessageSender(deps: MessageSendDeps) {
     input: SendMessageToManyInput,
     options: ManyOptions = {},
   ): Promise<SendMessageResult> {
+    if (input.tx !== undefined && !mode.inTx) {
+      // tx の道: 呼び手の取引の store で作った送り手で送る(行の書き込みは全部その取引)
+      if (!deps.storeFor) throw new Error("[messaging] tx の道の store(deps.storeFor)がありません");
+      const { tx, ...rest } = input;
+      return createMessageSender({ ...deps, store: deps.storeFor(tx) }, { inTx: true }).sendToManyInTx(
+        definition,
+        rest as SendMessageToManyInput,
+        options,
+      );
+    }
     const prepared = await prepare(definition, input, options);
     if (!prepared) {
       return { dispatchId: null, status: "disabled", deliveries: [], queuedCount: 0, channelCounts: {} };
@@ -342,6 +365,12 @@ export function createMessageSender(deps: MessageSendDeps) {
       throw new DomainError(`種別 ${resolved.kind} の連絡は予約・宛先の集め方では送れません(選んだ宛先に今すぐ送る、${resolved.key})`, {
         status: 400,
       });
+    }
+    if (mode.inTx && (inEntry || policy.noBody)) {
+      throw new DomainError(
+        `口の中ですぐ送る種別・止められない連絡・秘密を差し込む連絡は取引(tx)に載せて送れません。tx なしで送ってください(${resolved.key})`,
+        { status: 400 },
+      );
     }
     // 口の中ですぐ送る種別は宛先が多くても展開して最初の束を口の中で送る(残りは cron)
     const large = !inEntry && (Boolean(input.target) || uniqueCount > deps.config.smallSendMaxRecipients);
@@ -437,6 +466,19 @@ export function createMessageSender(deps: MessageSendDeps) {
       // 止めた行(宛先なし・送信チャンネルが切・好み・宛先の停止)は delivery.suppressed
       types.size > 0 ? (created) => deliveryEvents(types, created, recordKey, deps.now()) : undefined,
     );
+    if (mode.inTx) {
+      // tx の道: 行を書いたところで返す(送るのも送信を閉じるのも確定の後の cron。置いた行が無ければ cron の閉じる段が閉じる)。
+      // 送信の数(対象・宛先なし・停止)は展開で決まったので今書く(口の中の道が送った後に書くのと同じ列)
+      const channelCounts = toChannelCounts(channels, expansion.counts, rows);
+      await deps.store.updateDispatch(dispatchId, { channel_counts: channelCounts, updatedAt: deps.now() });
+      return {
+        dispatchId,
+        status: "processing",
+        deliveries: rows.map((row) => toOutcome(row)),
+        queuedCount: rows.filter((row) => row.status === "queued").length,
+        channelCounts,
+      };
+    }
     const planByKey = new Map<string, PlannedDelivery>(
       expansion.planned.map((plan) => [`${plan.channel}|${plan.recipientKey}`, plan]),
     );
@@ -611,6 +653,9 @@ export function createMessageSender(deps: MessageSendDeps) {
       };
     },
 
+    /** tx の道の内側(送り手の中だけが呼ぶ。deps.store が呼び手の取引の store) */
+    sendToManyInTx: (definition: AnyMessageDefinition, input: SendMessageToManyInput, options: ManyOptions = {}) =>
+      sendToMany(definition, input, options),
     /** 1 通(1 人)を送る */
     async sendMessage(definition: AnyMessageDefinition, input: SendMessageInput): Promise<SendMessageResult> {
       const { recipient, recipientVars, ...rest } = input;

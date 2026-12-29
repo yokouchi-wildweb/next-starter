@@ -13,6 +13,8 @@ import type {
 
 import type { SQL } from "drizzle-orm";
 
+import type { TransactionClient } from "@/lib/drizzle";
+
 import type { MessagingConfig } from "../../../config";
 import type {
   MessageDelivery,
@@ -75,8 +77,17 @@ type CommonSendInput = {
   scheduledAt?: Date;
 };
 
+/**
+ * 呼び手の取引(tx の道、D250): 渡すと送信・配達・内部の事件の行をこの取引に書き、口の中では送らない
+ * (配達は queued のまま、確定の後に掃き出しの cron が届ける。取引が戻れば行も残らない)。
+ * 口の中ですぐ送る種別(性質 sendInEntry)と required・秘密の鍵の連絡は渡すと 400(tx なしの道で送る)
+ */
+type TxSendInput = {
+  tx?: TransactionClient;
+};
+
 /** 1 通(1 人)の送信 */
-export type SendMessageInput = CommonSendInput & {
+export type SendMessageInput = CommonSendInput & TxSendInput & {
   recipient: MessageRecipient;
   /** その受信者だけの値(定義の vars の鍵・共通の文脈の鍵は上書きできない) */
   recipientVars?: Record<string, unknown>;
@@ -84,12 +95,18 @@ export type SendMessageInput = CommonSendInput & {
 
 /** 一括の送信(選んだ宛先の一覧か、宛先の指定 target のどちらか 1 つ) */
 export type SendMessageToManyInput = CommonSendInput &
+  TxSendInput &
   (
     | { recipients: readonly MessageRecipient[]; target?: never }
     | { target: MessageTargetSpec; recipients?: never }
   ) & {
     /** 受信者ごとの値(鍵 = recipient_key: user:<id> | addr:<hash>) */
     recipientVars?: Readonly<Record<string, Record<string, unknown>>>;
+    /**
+     * 定義の vars の鍵のうち受信者ごとに違う値を渡す鍵(例 付けた額)。送信の vars はこの鍵を除いて検査し、
+     * recipientVars のこの鍵は受信者ごとに定義の zod で検査する(欠けた受信者は 400)
+     */
+    recipientVarKeys?: readonly string[];
     /** 後から登録した利用者にもお知らせを見せるか(既定 false) */
     showToLaterSignups?: boolean;
   };
@@ -102,7 +119,7 @@ export type MessageFreeOrigin = { layout: string } | { id: string; version: numb
  * 管理の送る画面・一括送信も fork のコードからの管理の送信も同じ口。
  * テンプレートは送る時の公開版を送信に固定する(予約なら予約の時の版)。テンプレートの埋め込み情報の値は送信に 1 組(受信者ごとの値は無い)
  */
-export type SendFreeMessageInput = Omit<SendMessageToManyInput, "recipientVars" | "vars"> & {
+export type SendFreeMessageInput = Omit<SendMessageToManyInput, "recipientVars" | "recipientVarKeys" | "vars" | "tx"> & {
   /** 出どころ(レイアウトか DB のテンプレート) */
   origin: MessageFreeOrigin;
   /** レイアウトの欄の中身(選んだレイアウト・DB のテンプレートの版のレイアウト。{{鍵}} / {{別名}} のまま) */
@@ -295,6 +312,8 @@ export type MessageSendDeps = {
    */
   domainOpen?: (messageKey: string) => boolean;
   store: MessageSendStore;
+  /** tx の道の store(呼び手の取引に書く)。無ければ tx を渡した送信は投げる */
+  storeFor?: (tx: TransactionClient) => MessageSendStore;
   channels: Readonly<Record<string, MessageChannel>>;
   /** レイアウトの受け口(server の一覧 layouts、D122)。定義の layout を照らし、欄の中身を検査して描く */
   layouts: Readonly<Record<string, MessageLayout>>;

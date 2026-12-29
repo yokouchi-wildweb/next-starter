@@ -8,6 +8,11 @@
 
 - `sendMessage(definition, { recipient, vars, idempotencyKey?, scheduledAt?, source?, … })`: 1 人（`{ userId }` か `{ channel, address }`）
 - `sendMessageToMany(definition, { target | recipients, vars, … })`: `target` = `MessageTargetSpec`（`{ type: "all" }` / `{ type: "role", roles }` / `{ type: "group", groupId }`）か `recipients: [{ userId }, …]`
+  - 人ごとに違う値（例 付けた額）: `recipientVarKeys: ["amount"]` + `recipientVars: { "user:<id>": { amount } }`。送信の `vars` はその鍵を除いて、`recipientVars` のその鍵は受信者ごとに定義の zod で検査する（欠けた受信者・定義に無い鍵は 400）
+- `tx`（`sendMessage` / `sendMessageToMany`、D250）: 呼び手の取引（`TransactionClient`）。送信・配達・内部の事件の行をその取引に書き、口の中では送らない（配達は `queued`、送信は `processing` で返る）。確定の後に掃き出しの cron が届け、取引が戻れば行も残らない
+  - 使い分け: 業務の取引の中で送る連絡（購入・付与の知らせなど）は `tx` を渡す / 取引の外の連絡・急ぎの連絡は渡さない
+  - 渡すと 400: 口の中ですぐ送る種別（性質 `sendInEntry` = security）と required・秘密の鍵の連絡（本文を残さないので cron に任せられない）。これらは `tx` なしで送る
+  - 届くまでの遅れ = 掃き出しの周期（毎分、hobby は 1 日 1 回）
 - `sendFreeMessage({ origin: { layout } | { id, version }, values, edited?, category, vars?, recipients | target, channels?, scheduledAt?, … })`: 自由連絡 = カテゴリー + レイアウトか DB のテンプレート + 欄の中身で送る（管理の送信、D117・D125・D171）。管理の送る画面・一括送信も fork のコードからの管理の送信も同じ口（下の「fork のコードから管理の送信」）
 - `previewMessage`（送信チャンネルごとの組んだ中身 `fields` と描いた結果）・`estimateRecipients({ target })` → `{ count, fixedAtSend: true, memberLimit?, overLimit? }`（グループは一員の数と人数の上限、利用できない人を外す前の数。送る時に展開で数え直す）
 - 戻り値は送信の id・状態・数。選んだ宛先で宛先の無い受信者・止めた受信者は理由つきで返る
@@ -30,7 +35,8 @@
 3. 送信を 1 行書く（`message_key`・`kind`・`category`・`target`・`record`・`headings`・`channel_counts` など）
 4. 小さな送信（選んだ宛先が `smallSendMaxRecipients` 人以下）: 受信者 × 送信チャンネルに展開して配達の行を作り、最初の束（`inRequestBatchSize`）を送信チャンネルの `send(targets)` へ。残りは `queued` + `next_attempt_at` で cron が送る
 5. 大きな送信と `target`（全員・ロール・グループ）: 送信だけを書き（`processing`）、展開と送信は cron が束ごとに行う（`expand.ts` の `expandBroadcastChunk`・`resolveTargetChunk`、グループの固定は ../sweep/README.md）
-6. 予約（`scheduledAt`）: 送信だけを `scheduled` + `scheduled_at` で書く（選んだ宛先の一覧も送信の `target` に）。cron が時刻に `processing` にして 5 と同じく送る。粒度は cron の周期
+6. tx の道（`tx`）: 3〜5 を呼び手の取引の store（`deps.storeFor(tx)`）で書く。小さな送信も展開と配達の行まで書いて止め（`queued`・`next_attempt_at` = 今、送信の数は書く）、間引き・送信チャンネルの `send`・送信の閉じは cron に任せる。冪等の鍵の重複は取引の中の savepoint で 409（呼び手の取引は壊さない）
+7. 予約（`scheduledAt`）: 送信だけを `scheduled` + `scheduled_at` で書く（選んだ宛先の一覧も送信の `target` に）。cron が時刻に `processing` にして 5 と同じく送る。粒度は cron の周期
 
 ### 送信の記録と組み直し（dispatchResolved.ts、D128）
 
@@ -113,4 +119,4 @@ await messagingService.sendFreeMessage({
 
 - `pnpm test src/domains/core/messaging/services/server/sendMessage`（`sender` / `content` / `stops` / `throttle` / `authoredSend` / `schedule`）
 - `messageRegistry.test.ts`: 生成の一覧の全件を上書きを重ねた後に検査（`checkMessageRegistry`、鍵の一致・カテゴリーの送信チャンネルの全部で描けるか）。出荷の前に通す
-- `store.db.test.ts` は `DATABASE_URL` がある時だけ
+- `store.db.test.ts`・`sendInTx.db.test.ts`（tx の道: 取引の中の行と、戻すと残らないこと）は `DATABASE_URL` がある時だけ
