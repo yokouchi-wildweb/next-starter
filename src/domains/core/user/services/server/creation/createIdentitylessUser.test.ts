@@ -11,6 +11,7 @@ import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { DomainError } from "@/lib/errors";
+import * as realDrizzle from "@/lib/drizzle";
 
 const calls: string[] = [];
 const state = {
@@ -36,7 +37,6 @@ const makeTx = (label: string) => ({
   }),
 });
 
-const realDrizzle = await import("@/lib/drizzle");
 mock.module("@/lib/drizzle", {
   namedExports: {
     ...realDrizzle,

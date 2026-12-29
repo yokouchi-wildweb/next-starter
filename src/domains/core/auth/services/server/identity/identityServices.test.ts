@@ -13,6 +13,7 @@ import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { DomainError } from "@/lib/errors";
+import * as realDrizzle from "@/lib/drizzle";
 
 const calls: string[] = [];
 const state = {
@@ -110,7 +111,6 @@ mock.module("@/domains/core/auth/services/server/credentials/intentStore", {
 });
 
 // 節目の TX は偽物(呼び手の tx をそのまま渡す)
-const realDrizzle = await import("@/lib/drizzle");
 mock.module("@/lib/drizzle", {
   namedExports: {
     ...realDrizzle,

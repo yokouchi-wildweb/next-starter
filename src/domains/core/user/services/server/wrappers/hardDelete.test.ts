@@ -6,6 +6,7 @@
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, mock, test } from "node:test";
 import assert from "node:assert/strict";
+import * as realDrizzle from "@/lib/drizzle";
 
 const records: Array<{ action: string; reason?: string | null }> = [];
 const user = { id: "u1", isDemo: false, email: "a@example.com", name: "a", status: "withdrawn" };
@@ -19,7 +20,6 @@ mock.module("@/domains/core/user/services/server/lifecycle", {
     runUserLifecycle: async () => {},
   },
 });
-const realDrizzle = await import("@/lib/drizzle");
 mock.module("@/lib/drizzle", {
   namedExports: { ...realDrizzle, withAfterCommit: async (_tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ tx: true }) },
 });
