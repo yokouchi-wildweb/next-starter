@@ -120,6 +120,8 @@ export async function runWithTransaction<T>(
 // ============================================================================
 
 export { afterCommitScopeActive, queueAfterCommit, runInAfterCommitScope, runInSavepoint, type AfterCommitTask } from "./afterCommit";
+// 入口の合図(./entryKick.ts、D252)
+export { queueEntryKick, runWithEntryKicks, type EntryKick } from "./entryKick";
 
 /**
  * 確定の後の待ち行列つきの取引。tx なし = 一番外: 範囲を開いて取引を開き、確定の後に積んだ処理を順に走らせる(戻れば捨てる)。

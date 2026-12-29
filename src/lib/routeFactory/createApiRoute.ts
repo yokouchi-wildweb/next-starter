@@ -12,7 +12,7 @@ import { BACKEND_NOT_CONFIGURED_CODE, BACKEND_NOT_SELECTED_CODE, isBackendNotCon
 import { readClientIp } from "@/lib/request";
 import { runWithUserDirtyTracking } from "@/lib/userDirty/server";
 import { runWithCacheTags } from "@/lib/cacheTags/server";
-import { WriteFrozenError } from "@/lib/drizzle";
+import { runWithEntryKicks, WriteFrozenError } from "@/lib/drizzle";
 
 import type { RouteGateDeps, RouteMaintenanceDeclaration, RouteRateLimitDeps, RouteServerErrorDeps, RouteUserBase, RouteUserDeps } from "./deps";
 import { accessDenialResponse } from "./enforceAccess";
@@ -452,8 +452,10 @@ export function makeRouteCore<TCategory extends string = string>(
           //
           // 共有の読みのキャッシュタグの範囲(cacheTags)も同じ所に敷く。handler の中の書き込みが積んだキャッシュタグを、
           // handler の後(成功でも throw でも)にまとめて revalidateTag(expire 0)する(src/lib/cacheTags)。
+          //
+          // 入口の合図(@/lib/drizzle runWithEntryKicks、D252): handler の中で積んだ合図(tx の道の送信・送り箱の行)を handler の後に出す。
           const result = await runWithAuditContext(auditContext, () =>
-            runWithCacheTags(() => runWithUserDirtyTracking(() => handler(req, { params }, grant))),
+            runWithEntryKicks(() => runWithCacheTags(() => runWithUserDirtyTracking(() => handler(req, { params }, grant)))),
           );
 
           // 将来の拡張ポイント:

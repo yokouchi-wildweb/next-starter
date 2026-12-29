@@ -17,7 +17,7 @@
 import { NextResponse, connection } from "next/server";
 import { runAsSystem } from "@/lib/audit/server";
 import { runWithCacheTags } from "@/lib/cacheTags/server";
-import { allowFrozenWrites, runWithWriteFreeze, WriteFrozenError } from "@/lib/drizzle";
+import { allowFrozenWrites, runWithEntryKicks, runWithWriteFreeze, WriteFrozenError } from "@/lib/drizzle";
 import { verifyCronRequest } from "./auth";
 import { skipsForMaintenance, type CronMaintenanceDeclaration, type CronMaintenanceLevel } from "./maintenance";
 import type { CronTaskDefinition } from "./types";
@@ -141,7 +141,7 @@ export function createCronRoute<T extends Record<string, unknown> = Record<strin
     const requestId = crypto.randomUUID();
     try {
       // 共有の読みのキャッシュタグ(cacheTags)の範囲も入口が敷く: タスクの書き込みが積んだキャッシュタグを終わりにまとめて消す
-      const result = await inScope(() => runAsSystem(() => runWithCacheTags(() => options.handler()), { requestId }));
+      const result = await inScope(() => runAsSystem(() => runWithEntryKicks(() => runWithCacheTags(() => options.handler())), { requestId }));
       const durationMs = Date.now() - startedAt;
       console.log(
         JSON.stringify({ level: "info", scope: "cron", task: options.name, ok: true, requestId, durationMs, ...result }),

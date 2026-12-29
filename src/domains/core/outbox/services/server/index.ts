@@ -7,7 +7,7 @@ import { after } from "next/server";
 
 import { gate } from "@/featureGate";
 import { createDeadline } from "@/lib/cron";
-import { db } from "@/lib/drizzle";
+import { db, queueEntryKick } from "@/lib/drizzle";
 
 import { outboxConfig } from "../../config";
 import { createOutboxDispatch, type OutboxReport } from "./dispatch";
@@ -26,6 +26,8 @@ const outbox = createOutbox({
   allHandlers,
   openHandlers,
   after: (task) => after(task),
+  // 入口の合図(D252): 入口の中で積んだ新しい行は入口の本体の後に押す(手で kickOutbox しなくてよい)
+  queueKick: (kick) => queueEntryKick(kick),
   retry: outboxConfig.retry,
 });
 

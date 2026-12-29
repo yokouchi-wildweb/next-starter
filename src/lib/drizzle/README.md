@@ -22,6 +22,9 @@
   - `queueAfterCommit({ label, run })`: 今の範囲に積む(範囲の外は投げる)・`afterCommitScopeActive()`: 範囲の中か
   - `runInSavepoint(tx, fn)`: savepoint(`tx.transaction` の入れ子)の中で `fn`。中で積んだ物は成功で外の範囲へ、投げれば捨てる
   - `runInAfterCommitScope(open)`: 取引を自分で開く呼び手向けの範囲だけ(ふつうは `withAfterCommit`)
+- 入口の合図(1 つ、`entryKick.ts`、D252): 入口の本体の後に出す、何度出しても・行が戻っていても壊れない合図(tx の道の送信の 1 束・送り箱の行)の置き場。確定の後の待ち行列とは別(あちらは戻れば捨てる)
+  - `runWithEntryKicks(body)`: 入口(routeFactory の createApiRoute・createDeviceRoute、lib/cron の createCronRoute、task の走らせ手)が本体を包む。本体の後(投げても)に積んだ合図を順に出す。失敗は記録して続け、投げない
+  - `queueEntryKick({ label, run })`: 今の入口に積む。入口の外は積まずに `false`(掃き出し・cron が届ける)
 - `executeWrite(相手, SQL, mark)`: 書き込みの SQL(INSERT・UPDATE・DELETE・MERGE・TRUNCATE、WITH の中の書き込み、書き込む関数の CALL・DO)を相手(`db` か取引の `tx`)で流し、名乗った登録の印を積む(`markCacheTags(登録, ids?)`、`@/lib/cacheTags`)。戻り値は `db.execute` と同じ行の列
   - `mark` = `{ registration: "<登録>", ids?: [...] }`(ids 無し = 登録の全部の行)か、複数の登録を書く文は `{ registration: ["<登録>", ...] }`
   - 登録は SQL の表の名前の登録(宣言の表の `tables`)。外部キーの連鎖の子は名乗らなくてよい(`cascades` の子は印も自動)
@@ -77,5 +80,6 @@ export default { max: 50, idleTimeout: 20, connectTimeout: 10 } satisfies Drizzl
 
 - `pnpm test src/lib/drizzle`(`config.test.ts`: 偽のドライバでオプションの届き方と検査。`writeGuard.test.mts`: 偽の postgres-js の client で cache の口の積み・crud の間の止め・答えの印・開発でない段階の記録)
 - `writeFreeze.test.mts`: 偽の client で凍結(範囲の外は今どおり・組み立て型と executeWrite は送る前に断る・素の execute と取引の読み取り専用・25006 の写し・許す書き手・失ってよい書き込み)
+- `entryKick.test.mts`: 入口の外は積まない・本体の後に順に出す・本体が投げても出す・合図の失敗は記録して続ける
 - `pnpm test --db src/lib/drizzle/afterCommit.db.test.mts`: 確定の後に走る・戻れば捨てる・savepoint の失敗で捨てる・範囲の外で投げる(表は書かない)
 - `pnpm test --db src/lib/drizzle/writeGuard.db.test.mts`: 開発の DB に試しの表を作り、見張りの判定(executeWrite・素の書き込み・WITH・TRUNCATE・複数の文・名乗りの取り違え・外部キーの連鎖・取引の中の savepoint)

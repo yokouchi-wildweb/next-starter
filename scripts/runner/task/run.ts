@@ -104,12 +104,15 @@ function activeMaintenanceLevel(): Promise<CronMaintenanceLevel | null> {
  * タスクの本体を書き込みの凍結の範囲で走らせる(D61 (2))。段は呼び手が 1 回読んで渡す。
  * 厳しい段: 本体の db の書き込みは WriteFrozenError(write_frozen)。凍結を抜けるのは、定期タスクの maintenance: "always"(「いつも通す」経路、cron の口と同じ)と、
  * 本体が自分で開く許し(切り替えの命令 auth:switch の allowFrozenWrites("switch-command"))だけ。
- * 実行の記録(task_runs)の書き込みはこの範囲の外(executeTask が本体の前後で書く)
+ * 実行の記録(task_runs)の書き込みはこの範囲の外(executeTask が本体の前後で書く)。入口の合図の範囲もここで敷く
  */
 async function runInFreeze(level: CronMaintenanceLevel | null, declaration: CronMaintenanceDeclaration | undefined, task: TaskFn): Promise<Record<string, unknown>> {
-  const { allowFrozenWrites, runWithWriteFreeze } = await import("@/lib/drizzle");
+  const { allowFrozenWrites, runWithEntryKicks, runWithWriteFreeze } = await import("@/lib/drizzle");
   const strict = level === "strict";
-  return runWithWriteFreeze({ strict }, () => (strict && declaration === "always" ? allowFrozenWrites("always-route", task) : task()));
+  // 入口の合図(D252): 本体の中で積んだ合図(tx の道の送信・送り箱の行)を本体の後に出す(要求の外なので合図はその場で走る)
+  return runWithEntryKicks(() =>
+    runWithWriteFreeze({ strict }, () => (strict && declaration === "always" ? allowFrozenWrites("always-route", task) : task())),
+  );
 }
 
 async function runTask(name: string, task: TaskFn): Promise<boolean> {

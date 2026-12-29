@@ -14,15 +14,14 @@
 ### 積む(業務の取引の中で)
 
 ```ts
-import { enqueueOutbox, kickOutbox } from "@/domains/core/outbox/services/server";
+import { enqueueOutbox } from "@/domains/core/outbox/services/server";
 
-const { id, duplicate } = await enqueueOutbox(tx, {
+await enqueueOutbox(tx, {
   kind: "auth.syncProvider",           // 処理の項目の kind
   payload: { v: 1, userId },           // 版の欄 v を持つ JSON、秘密を入れない
   idempotencyKey: `user:${userId}`,    // 同じ kind で同じ鍵は積まない
 });
-// コミットの後に
-if (!duplicate) kickOutbox([id]);
+// 押すのは入口の合図(routeFactory・cron の route・task の走らせ手が本体の後に出す)。手で kickOutbox しない
 ```
 
 ### まとめて(積む → コミット → 押す)
@@ -68,7 +67,8 @@ pnpm task outbox:reprocess -- --all                      # 隔離の全部
 ## API
 
 - `enqueueOutbox(tx, { kind, payload, idempotencyKey, notBefore? })` → `{ id, duplicate }`: tx は必須。kind の項目が無い・payload に数の `v` が無い・項目の `schema` に合わない時は投げる。同じ (kind, idempotencyKey) が在れば積まずにその id と `duplicate: true`
-- `kickOutbox(ids)`: その行だけをコミットの後に Next の `after()` で 1 回動かす。投げない・待たない・保証しない(要求の外で `after()` が使えない時も 1 行の記録だけ)
+- 入口の合図(D252): `enqueueOutbox` は新しい行(重複でない物)を入口の合図(`queueEntryKick`、`@/lib/drizzle`)に積む。入口(routeFactory・cron の route・task の走らせ手)が本体の後に 1 回押す: 要求の中は `after()`、要求の外はその場で。入口の外(seed・手書きの運用)は積まず定期処理が届ける。行が戻っていれば取れずに何もしない
+- `kickOutbox(ids)`: その行だけをコミットの後に Next の `after()` で 1 回動かす(入口の外の取引で今すぐ押したい時)。投げない・待たない・保証しない(要求の外で `after()` が使えない時も 1 行の記録だけ)
 - `withOutbox(fn)`: 1 つの取引で `fn({ tx, enqueue })` を回し、コミットの後に新しく積んだ行(重複でない物)を押して `fn` の値を返す。`fn` が投げれば巻き戻り、押さない
 - `processOutboxRow(id)` → `"done" | "failed" | "quarantined" | "held" | "skipped"`: 1 行を処理する唯一の入口(押す・定期処理の両方。定期処理は束で取った行を同じ処理 `processClaimedRow` に渡す)。時の来た pending(か貸しの切れた running)を `FOR UPDATE SKIP LOCKED` で取り、門で絞った処理の項目を呼ぶ
   - 届けた = done
@@ -105,7 +105,7 @@ pnpm task outbox:reprocess -- --all                      # 隔離の全部
   - `runBudgetedBatches` + `createDeadline(dispatch.budgetMs)`。締切で残した行は次の回(`truncated`)。メンテナンス中は飛ばす(`maintenance: "pass"` を書かない: 次の回で追いつく)
   - 最後に `outboxStats()` をしきい値と比べ、超えた kind ごとに 1 行を失敗の記録へ(scope `cron`・name `outbox-dispatch`、extra に kind と超えた指標の値)
   - 二重に動いても(鍵)・重なっても(SKIP LOCKED と貸し)・抜けても(次の回が拾う)壊れない。handle は冪等(少なくとも 1 回)
-- 押す(`kickOutbox`)が先に届けるので、定期処理は保証だけ。Hobby の 1 日 1 回でも遅れるだけで壊れない
+- 押す(入口の合図・`kickOutbox`)が先に届けるので、定期処理は保証だけ。Hobby の 1 日 1 回でも遅れるだけで壊れない
 - 未設定の基底の保留は隔離しない(env が入れば届く)。長く続けば監視の `oldestWaitSeconds` が知らせる
 - messaging の内部の事件(message_events)は吸収しない(D23)。形だけ同じ(同じ取引で書く・SKIP LOCKED)
 

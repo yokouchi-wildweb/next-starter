@@ -133,7 +133,13 @@ const boom: OutboxHandler = {
   },
 };
 
-function setup(options: { open?: OutboxHandler[]; all?: OutboxHandler[]; after?: (task: () => Promise<void>) => void; now?: () => Date } = {}) {
+function setup(options: {
+  open?: OutboxHandler[];
+  all?: OutboxHandler[];
+  after?: (task: () => Promise<void>) => void;
+  now?: () => Date;
+  queueKick?: (kick: { label: string; run: () => Promise<void> }) => boolean;
+} = {}) {
   const fake = fakeStore();
   const kicked: Array<() => Promise<void>> = [];
   const logs: string[] = [];
@@ -154,6 +160,7 @@ function setup(options: { open?: OutboxHandler[]; all?: OutboxHandler[]; after?:
       kicked.push(task);
     }),
     log: (line) => logs.push(line),
+    ...(options.queueKick ? { queueKick: options.queueKick } : {}),
   });
   const dispatch = createOutboxDispatch<Tx>({
     store: fake.store,
@@ -215,6 +222,25 @@ test("kickOutbox: after が投げても(要求の外)・処理が投げても投
   const empty = setup();
   empty.outbox.kickOutbox([]);
   assert.equal(empty.kicked.length, 0);
+});
+
+test("入口の合図: 新しい行だけ積み(duplicate は積まない)、要求の中は after・外(after が投げる)はその場で押す", async () => {
+  handled.length = 0;
+  const queued: Array<{ label: string; run: () => Promise<void> }> = [];
+  const inRequest = setup({ queueKick: (kick) => (queued.push(kick), true) });
+  await inRequest.outbox.enqueueOutbox({ name: "tx" }, { kind: "auth.sync", payload: { v: 1, to: "a" }, idempotencyKey: "k1" });
+  await inRequest.outbox.enqueueOutbox({ name: "tx" }, { kind: "auth.sync", payload: { v: 1, to: "a" }, idempotencyKey: "k1" });
+  assert.deepEqual(queued.map((k) => k.label), ["outbox auth.sync"]);
+  await queued[0].run();
+  assert.equal(inRequest.kicked.length, 1, "要求の中は after に渡す");
+  await inRequest.kicked[0]();
+  assert.deepEqual(handled.splice(0), ["row-1:a:1"]);
+
+  queued.length = 0;
+  const outside = setup({ after: () => { throw new Error("after() outside a request"); }, queueKick: (kick) => (queued.push(kick), true) });
+  await outside.outbox.enqueueOutbox({ name: "tx" }, { kind: "auth.sync", payload: { v: 1, to: "b" }, idempotencyKey: "k2" });
+  await queued[0].run();
+  assert.deepEqual(handled.splice(0), ["row-1:b:1"], "要求の外はその場で押す");
 });
 
 test("1 行の処理: 届けた → done、投げた → 試行を 1 足して待ち、閉じたドメインの kind → 数えずに戻す(保留)、取れない → skipped", async () => {

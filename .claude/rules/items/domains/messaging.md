@@ -14,7 +14,7 @@ using:
 - var_names: a definition gives varNames (alias, description) for every vars key | admin-entered values → adminVars, values read from the record → recordVars (both vars keys)
 - idempotency: new send screens and batches always pass idempotencyKey | 409 = already sent
 - system_send: cron / CLI sends run inside runAsSystem
-- send_in_tx: a send inside a business transaction passes `tx` (rows commit or roll back with it, the sweep delivers after commit) | sendInEntry kinds, required and secret-var messages are sent without tx (tx → 400)
+- send_in_tx: a send inside a business transaction passes `tx` (rows commit or roll back with it, the entry kick delivers after the entry body, the sweep otherwise) | sendInEntry kinds, required and secret-var messages are sent without tx (tx → 400)
 - category: every message has a category (one user-facing event) | new one → pnpm generate message
 - channels: set by the category, never per message (code sends pass none) | other channels → another category | a definition only fixes channels inside its category with channelModes (on / off / free)
 - no_reassign: a category's kind never changes (another kind → another category) | an upstream message moves to another category only through its override's category, never by editing it

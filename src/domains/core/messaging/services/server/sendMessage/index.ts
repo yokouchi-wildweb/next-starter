@@ -3,9 +3,12 @@
 // 新しい送る口(sendMessage / sendMessageToMany)。本物の部品(DB・受け口の一覧・生成の一覧・config)を結ぶ。
 // 呼び手は messagingService.sendMessage / sendMessageToMany を使う。
 
+import { after } from "next/server";
+
 import { business } from "@/business";
 import { gate } from "@/featureGate";
 import { getAuditContext } from "@/lib/audit/server";
+import { queueEntryKick } from "@/lib/drizzle";
 import { getAppBaseUrl } from "@/lib/url";
 import { messageRegistry } from "@/registry/messageRegistry";
 import { userGroupEvaluator } from "@/domains/core/userGroup/services/server";
@@ -22,7 +25,7 @@ import { promotionConsentGrantedUserIds } from "../promotionConsent";
 import { createMessageSender } from "./sender";
 import { createDrizzleMessageSendStore, drizzleMessageSendStore } from "./store";
 import { drizzleMessageThrottleStore } from "./throttleStore";
-import type { MessageSendDeps } from "./types";
+import type { MessageSendDeps, SendMessageInput, SendMessageResult, SendMessageToManyInput } from "./types";
 
 /** 送る口の本物の部品(掃き出しの cron も同じ部品を使う) */
 export const sendMessageDeps: MessageSendDeps = {
@@ -76,8 +79,41 @@ export const sendMessageDeps: MessageSendDeps = {
 
 const sender = createMessageSender(sendMessageDeps);
 
-export const sendMessage = sender.sendMessage;
-export const sendMessageToMany = sender.sendMessageToMany;
+/** 1 つの送信を 1 束進める(掃き出しの continueSending。sweep は送る口を読むので遅れて読む)。投げない: 既に閉じた・戻った送信は掃き出しに任せる */
+async function continueDispatch(dispatchId: string): Promise<void> {
+  try {
+    const { continueSending } = await import("../sweep");
+    await continueSending(dispatchId);
+  } catch (error) {
+    console.warn(JSON.stringify({ level: "warn", domain: "messaging", event: "send kick skipped", dispatchId, error: error instanceof Error ? error.name : "unknown" }));
+  }
+}
+
+/**
+ * 入口の合図(D252): tx の道で書いた送信(processing)は、入口の本体の後に 1 束進める。要求の中は after(応答を待たせない)、
+ * 要求の外(task の走らせ手)はその場で。入口の外・届かない時は掃き出しの cron が届ける(取引が戻っていれば送信の行が無く何もしない)
+ */
+function kickAfterEntry(input: { tx?: unknown }, result: SendMessageResult): SendMessageResult {
+  const { dispatchId } = result;
+  if (input.tx && dispatchId && result.status === "processing") {
+    queueEntryKick({
+      label: `messaging send ${dispatchId}`,
+      run: async () => {
+        try {
+          after(() => continueDispatch(dispatchId));
+        } catch {
+          await continueDispatch(dispatchId);
+        }
+      },
+    });
+  }
+  return result;
+}
+
+export const sendMessage: typeof sender.sendMessage = async (definition, input: SendMessageInput) =>
+  kickAfterEntry(input, await sender.sendMessage(definition, input));
+export const sendMessageToMany: typeof sender.sendMessageToMany = async (definition, input: SendMessageToManyInput) =>
+  kickAfterEntry(input, await sender.sendMessageToMany(definition, input));
 export const sendFreeMessage = sender.sendFreeMessage;
 export const previewMessage = sender.previewMessage;
 export const estimateRecipients = sender.estimateRecipients;

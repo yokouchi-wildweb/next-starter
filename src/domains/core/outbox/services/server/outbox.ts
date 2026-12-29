@@ -45,8 +45,10 @@ export type OutboxDeps<Tx> = {
   allHandlers: () => Promise<readonly OutboxHandler[]>;
   /** 門で閉じたドメインの項目を外した一覧(届ける時) */
   openHandlers: () => Promise<readonly OutboxHandler[]>;
-  /** コミットの後に回す(Next の after()) */
+  /** コミットの後に回す(Next の after()。要求の外では投げる) */
   after: (task: () => Promise<void>) => void;
+  /** 入口の合図に積む(@/lib/drizzle queueEntryKick、D252)。入口の外は false。省略 = 積まない */
+  queueKick?: (kick: { label: string; run: () => Promise<void> }) => boolean;
   /** 再試行の既定 */
   retry: OutboxRetryDefaults;
   now?: () => Date;
@@ -97,12 +99,15 @@ export function createOutbox<Tx>(deps: OutboxDeps<Tx>) {
     if (typeof input.payload?.v !== "number") throw new Error(`enqueueOutbox: ${input.kind} の payload に版の欄 v(数)が無い`);
     const parsed = handler.schema.safeParse(input.payload);
     if (!parsed.success) throw new Error(`enqueueOutbox: ${input.kind} の payload が schema に合わない`);
-    return deps.store.insert(tx, {
+    const result = await deps.store.insert(tx, {
       kind: input.kind,
       payload: parsed.data as Record<string, unknown>,
       idempotencyKey: input.idempotencyKey,
       ...(input.notBefore ? { notBefore: input.notBefore } : {}),
     });
+    // 入口の合図: 新しい行は入口の本体の後に 1 回押す(行が戻っていれば claim できず何もしない。届かなくても定期処理)
+    if (!result.duplicate) deps.queueKick?.({ label: `outbox ${input.kind}`, run: () => pushNow([result.id]) });
+    return result;
   }
 
   /** 取った(running の)行を 1 つ処理する。handlers = 門で絞った処理の項目(定期処理は 1 回の実行で 1 度だけ読む) */
@@ -144,27 +149,38 @@ export function createOutbox<Tx>(deps: OutboxDeps<Tx>) {
     return processClaimedRow(row, await deps.openHandlers(), handlerDeps);
   }
 
+  /** 渡した行を順に 1 回ずつ動かす(投げない) */
+  async function processKicked(ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      try {
+        await processOutboxRow(id);
+      } catch (error) {
+        log(JSON.stringify({ level: "warn", scope: "outbox", phase: "kick", id, error: error instanceof Error ? error.name : "unknown" }));
+      }
+    }
+  }
+
   /** 渡した行だけをコミットの後に 1 回動かす。投げない・待たない・保証しない */
   function kickOutbox(ids: readonly string[]): void {
     if (ids.length === 0) return;
-    const run = async () => {
-      for (const id of ids) {
-        try {
-          await processOutboxRow(id);
-        } catch (error) {
-          log(JSON.stringify({ level: "warn", scope: "outbox", phase: "kick", id, error: error instanceof Error ? error.name : "unknown" }));
-        }
-      }
-    };
     try {
-      deps.after(run);
+      deps.after(() => processKicked(ids));
     } catch (error) {
       // 要求の外(after が使えない)など: 定期処理が届ける
       log(JSON.stringify({ level: "warn", scope: "outbox", phase: "kick", error: error instanceof Error ? error.name : "unknown" }));
     }
   }
 
-  /** 積む → コミット → 押す。fn が投げれば巻き戻り、押さない */
+  /** 入口の合図の押し方: 要求の中は after(応答を待たせない)、要求の外(task の走らせ手)はその場で動かす */
+  async function pushNow(ids: readonly string[]): Promise<void> {
+    try {
+      deps.after(() => processKicked(ids));
+    } catch {
+      await processKicked(ids);
+    }
+  }
+
+  /** 積む → コミット → 押す。fn が投げれば巻き戻り、押さない(入口の中なら enqueueOutbox が積んだ合図も出るが、claim で 1 回になる) */
   async function withOutbox<T>(fn: (scope: { tx: Tx; enqueue: (input: OutboxEnqueueInput) => Promise<OutboxEnqueueResult> }) => Promise<T>): Promise<T> {
     const fresh: string[] = [];
     const value = await deps.transaction(async (tx) =>

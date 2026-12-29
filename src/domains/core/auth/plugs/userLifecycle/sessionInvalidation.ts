@@ -6,10 +6,9 @@
 // - 監査 auth.session.invalidated を同じ TX で記録する
 // - 提供元がアカウントを持つ行は送り箱に積む: auth.revokeSessions(提供元の側のログインの失効)、banned は auth.disableAccount(true)。
 //   banned から active に戻した時は auth.disableAccount(false)。security_locked は無効にしない(再設定で解くため)
-// 積んだ行はコミットの後に 1 回押す(保証は定期処理 outbox-dispatch)
+// 積んだ行は入口の合図が本体の後に 1 回押す(送り箱の enqueueOutbox が積む。保証は定期処理 outbox-dispatch)
 // ほかの利用者の行も同じアカウントを指す時(旧 separate の頃の重複、T106)は提供元へ積まず監査 auth.provider_account.call_skipped(境界・監査はそのまま)
 
-import { queueAfterCommit } from "@/lib/drizzle";
 import { randomUUID } from "node:crypto";
 
 import { auditLogger } from "@/domains/core/auditLog/services/server";
@@ -21,7 +20,7 @@ import type { DbTransaction } from "@/lib/crud/server";
 
 import { clearPasswordLockStateOfUser } from "../../services/server/connections/store";
 import { providerAccountForCall, type ProviderAccountCall } from "../../services/server/identity/sharedAccount";
-import { enqueueInTx, kickQueued } from "../../services/server/outboxScope";
+import { enqueueInTx } from "../../services/server/outboxScope";
 import type { DisableAccountPayload } from "../outboxHandlers/disableAccount";
 import type { RevokeSessionsPayload } from "../outboxHandlers/revokeSessions";
 
@@ -36,14 +35,13 @@ async function providerAccountId(userId: string, calls: readonly ProviderAccount
   return (await providerAccountForCall(userId, calls, tx))?.subject ?? null;
 }
 
-/** 遷移ごとに 1 行積んで、コミットの後に押す(鍵は遷移ごとに新しい: 同じ人の 2 度目の ban も積む) */
-async function enqueueAndKick(
+/** 遷移ごとに 1 行積む(鍵は遷移ごとに新しい: 同じ人の 2 度目の ban も積む。押すのは入口の合図) */
+async function enqueueTransition(
   tx: DbTransaction,
   input: { kind: "auth.revokeSessions"; payload: RevokeSessionsPayload } | { kind: "auth.disableAccount"; payload: DisableAccountPayload },
   userId: string,
 ): Promise<void> {
-  const { id, duplicate } = await enqueueInTx(tx, { ...input, idempotencyKey: `${userId}:${randomUUID()}` });
-  if (!duplicate) queueAfterCommit({ label: `auth/sessionInvalidation ${input.kind} kick`, run: async () => kickQueued([id]) });
+  await enqueueInTx(tx, { ...input, idempotencyKey: `${userId}:${randomUUID()}` });
 }
 
 export const item: UserLifecycleItem = {
@@ -76,12 +74,12 @@ export const item: UserLifecycleItem = {
       ];
       const accountId = await providerAccountId(event.userId, calls, tx);
       if (!accountId) return;
-      if (reason) await enqueueAndKick(tx, { kind: "auth.revokeSessions", payload: { v: 1, accountId } }, event.userId);
+      if (reason) await enqueueTransition(tx, { kind: "auth.revokeSessions", payload: { v: 1, accountId } }, event.userId);
       if (event.to === "banned") {
-        await enqueueAndKick(tx, { kind: "auth.disableAccount", payload: { v: 1, accountId, disabled: true } }, event.userId);
+        await enqueueTransition(tx, { kind: "auth.disableAccount", payload: { v: 1, accountId, disabled: true } }, event.userId);
       }
       if (reEnabled) {
-        await enqueueAndKick(tx, { kind: "auth.disableAccount", payload: { v: 1, accountId, disabled: false } }, event.userId);
+        await enqueueTransition(tx, { kind: "auth.disableAccount", payload: { v: 1, accountId, disabled: false } }, event.userId);
       }
     },
   },

@@ -9,7 +9,7 @@
 - `sendMessage(definition, { recipient, vars, idempotencyKey?, scheduledAt?, source?, … })`: 1 人（`{ userId }` か `{ channel, address }`）
 - `sendMessageToMany(definition, { target | recipients, vars, … })`: `target` = `MessageTargetSpec`（`{ type: "all" }` / `{ type: "role", roles }` / `{ type: "group", groupId }`）か `recipients: [{ userId }, …]`
   - 人ごとに違う値（例 付けた額）: `recipientVarKeys: ["amount"]` + `recipientVars: { "user:<id>": { amount } }`。送信の `vars` はその鍵を除いて、`recipientVars` のその鍵は受信者ごとに定義の zod で検査する（欠けた受信者・定義に無い鍵は 400）
-- `tx`（`sendMessage` / `sendMessageToMany`、D250）: 呼び手の取引（`TransactionClient`）。送信・配達・内部の事件の行をその取引に書き、口の中では送らない（配達は `queued`、送信は `processing` で返る）。確定の後に掃き出しの cron が届け、取引が戻れば行も残らない
+- `tx`（`sendMessage` / `sendMessageToMany`、D250）: 呼び手の取引（`TransactionClient`）。送信・配達・内部の事件の行をその取引に書き、口の中では送らない（配達は `queued`、送信は `processing` で返る）。取引が戻れば行も残らない。届けるのは入口の合図(D252): 入口(routeFactory・cron の route・task の走らせ手)の中なら、本体の後に 1 束進める(`continueSending`、要求の中は `after()`、外はその場で)。入口の外・届かない時は掃き出しの cron
   - 使い分け: 業務の取引の中で送る連絡（購入・付与の知らせなど）は `tx` を渡す / 取引の外の連絡・急ぎの連絡は渡さない
   - 渡すと 400: 口の中ですぐ送る種別（性質 `sendInEntry` = security）と required・秘密の鍵の連絡（本文を残さないので cron に任せられない）。これらは `tx` なしで送る
   - 届くまでの遅れ = 掃き出しの周期（毎分、hobby は 1 日 1 回）

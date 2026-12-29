@@ -356,6 +356,8 @@ export const POST = createApiRoute(
 
 ## Internals
 
+- 入口の合図(D252): createApiRoute・createDeviceRoute はハンドラを `runWithEntryKicks`(`@/lib/drizzle`)で包み、ハンドラの中で積んだ合図(tx の道の送信・送り箱の行)をハンドラの後に出す(投げても)
+
 - `createRouteFactories(deps)` が全 Factory を作る。
   - `deps` = `{ user: RouteUserDeps, device?: RouteDeviceDeps, rateLimit: RouteRateLimitDeps, domains: DomainRegistry, gate?: RouteGateDeps, serverError?: RouteServerErrorDeps, maintenance?: RouteMaintenanceDeps }`。
   - `device`(省略可)= 省略時は lib の「端末なし」(`noDevice.ts`: 端末を認証しない。端末だけのルートは 401、orUser のルートは利用者の枝だけ)。点 `routeFactoryDevice` が空(端末を差すドメインが閉じて門番が外した)ときの既定(D53)
@@ -384,6 +386,7 @@ export const POST = createApiRoute(
 | 型 | `RouteAccess` に `"custom"` が無い・ctx に `session` が無い・`ctx.user` の null 可は `"public"` だけ・`user: "skip"` は `"public"` だけ | `routeAccess.typecheck.ts`（`pnpm typecheck`） |
 
 テスト: `pnpm test src/wiring/routeFactory.test.mts`（Factory の契約）/ `pnpm test eslint-rules/route-http-export.test.mjs` / `pnpm test eslint-rules/import-boundaries.test.mjs` / `pnpm test src/lib/routeFactory/createDeviceRoute.test.mts src/lib/routeFactory/noDevice.test.mts src/domains/core/pairedDevice` / `pnpm test src/app/api/collectionEntriesRoute.test.mts` / `pnpm test src/lib/routeFactory/maintenance.test.mts`（メンテナンスの停止・宣言・GET で書く宣言の見せ方・バイパス・厳しい段の凍結・`WriteFrozenError` の写し）/ `pnpm test src/lib/routeFactory/unconfigured.test.mts`（外部の口の誤りの 500 / 501 と code、本文に口の名前を出さない）。webhook の鍵が無い時の 503 は `src/domains/core/messaging/services/server/webhooks/applyEvents.test.ts`。
+- 入口の合図: `pnpm test src/lib/routeFactory/entryKick.test.mts`(ハンドラの中で積んだ合図をハンドラの後に出す・throw でも)
 
 ## Related
 

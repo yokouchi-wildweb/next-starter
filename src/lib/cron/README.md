@@ -261,6 +261,8 @@ export const cronOverride: CronTaskOverride = {
 
 ## Internals
 
+- 入口の合図(D252): createCronRoute はタスクを `runWithEntryKicks`(`@/lib/drizzle`)で包み、タスクの中で積んだ合図(tx の道の送信・送り箱の行)をタスクの後に出す。`pnpm task` の走らせ手も同じ(`scripts/runner/task/run.ts` の `runInFreeze`)
+
 ### 仕組み
 
 ```
@@ -318,6 +320,7 @@ Vercel Cron ── 時刻どおりに各 /api/cron/<name> を直接呼ぶ
 
 ## Verification
 
+- `pnpm test src/lib/cron/entryKick.test.mts`(タスクの中で積んだ合図をタスクの後に出す)
 - `pnpm test src/lib/cron/expiry.test.mts`(期限の削除: 規則ごとの SQL・where・束の数・印の順と続き・締切・鍵・項目 0・字面の止め。remove の項目: 鍵の SELECT の字面・束ごとの呼び出しと条件・失敗の記録と先送り・次の回の選び直し・既定の束 50・remove の字面の止め)。上書きの止め(overrideRefuse)は `pnpm test scripts/structure/extensions/extensions.test.mjs`
 
 ### `pnpm test scripts/structure/cron/cronWiring.test.mjs` が検査すること

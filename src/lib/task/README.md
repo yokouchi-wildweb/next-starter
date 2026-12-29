@@ -101,6 +101,7 @@ const backup = await taskBackup.run(input); // { method, location, ... } をタ�
 ### 書き込みの凍結(メンテナンスの段、D61 (2))
 
 `pnpm task` はどの本体(ドメインのタスク・移行・名指しの定期タスク・`--due` の定期タスク)も書き込みの凍結の範囲 `runWithWriteFreeze({ strict })`(`@/lib/drizzle`)で走らせる。段はランナー(`scripts/runner/task/run.ts` の `runInFreeze`)が 1 回読んで渡す(点 cronMaintenance の項目、上流は setting。この lib は段を読まない)。
+- 入口の合図(D252): 同じ所で本体を `runWithEntryKicks`(`@/lib/drizzle`)で包み、本体の中で積んだ合図(tx の道の送信・送り箱の行)を本体の後にその場で出す(要求の外なので `after()` を使わない)
 
 - 通常の段・期間の外: 今どおり書ける
 - 厳しい段: 本体の db の書き込みは SQL を送る前に `WriteFrozenError`(`write_frozen`)で止まる。通るのは定期タスクの `maintenance: "always"`(「いつも通す」経路、cron の口と同じ `allowFrozenWrites("always-route")`)と、切り替えの命令 `auth:switch`(本体が自分で `allowFrozenWrites("switch-command")` を開く)・段を手で下ろす命令 `setting:maintenance-unlock`(`allowFrozenWrites("manual-unlock")`)だけ。ほかのタスクは許しを開かない

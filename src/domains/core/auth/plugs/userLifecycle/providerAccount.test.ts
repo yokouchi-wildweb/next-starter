@@ -38,7 +38,7 @@ mock.module("../../services/server/connections/store", {
   namedExports: { clearPasswordLockStateOfUser: async (userId: string, tx: unknown) => void calls.push(`clearCredentialLock:${userId}:${tx ? "tx" : "-"}`) },
 });
 mock.module("@/lib/drizzle", {
-  namedExports: { db: {}, queueAfterCommit: (task: { label: string }) => void calls.push(`afterCommit:${task.label}`) },
+  namedExports: { db: {} },
 });
 mock.module("../../services/server/outboxScope", {
   namedExports: {
@@ -53,7 +53,6 @@ mock.module("../../services/server/outboxScope", {
       calls.push(`enqueue:${input.kind}:${JSON.stringify(rest)}`);
       return { id: `job-${calls.length}`, duplicate: false };
     },
-    kickQueued: (ids: string[]) => void calls.push(`kick:${ids.join(",")}`),
   },
 });
 mock.module("@/domains/core/user/services/server/sessionBoundary", {
@@ -99,7 +98,7 @@ test("providerAccount: 選んだ実装のアカウントが無い利用者は積
 test("providerAccount: hardDeleting は auth.deleteAccount を積み、コミットの後の押しを順番待ちに積む", async () => {
   account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
   await providerAccount.hardDeleting?.tx?.(base, tx);
-  assert.deepEqual(calls, ['enqueue:auth.deleteAccount:{"accountId":"fb-1"}', "afterCommit:auth/providerAccount.hardDeleting kick"]);
+  assert.deepEqual(calls, ['enqueue:auth.deleteAccount:{"accountId":"fb-1"}']);
 });
 
 test("sessionInvalidation: banned は境界・監査(tx)・revokeSessions・disableAccount(true)、afterCommit の段は無い", async () => {
@@ -111,7 +110,7 @@ test("sessionInvalidation: banned は境界・監査(tx)・revokeSessions・disa
     'enqueue:auth.revokeSessions:{"accountId":"fb-1"}',
     'enqueue:auth.disableAccount:{"accountId":"fb-1","disabled":true}',
   ]);
-  assert.equal(calls.filter((c) => c.startsWith("afterCommit")).length, 2);
+  assert.equal(calls.filter((c) => c.startsWith("afterCommit")).length, 0, "押すのは入口の合図(項目は積むだけ)");
   assert.equal(sessionInvalidation.statusChanged?.afterCommit, undefined);
 });
 
@@ -143,7 +142,7 @@ test("providerAccount: ほかの利用者の行も同じアカウントを指す
   holders = ["u2"];
   await providerAccount.hardDeleting?.tx?.(base, tx);
   assert.deepEqual(calls, ["audit:auth.provider_account.call_skipped:u1:auth.deleteAccount:heldBy=u2:tx"]);
-  assert.ok(!calls.some((c) => c.startsWith("enqueue:") || c.startsWith("afterCommit:")), "提供元のアカウントの削除を積まない");
+  assert.ok(!calls.some((c) => c.startsWith("enqueue:")), "提供元のアカウントの削除を積まない");
 });
 
 test("sessionInvalidation: 共有のアカウントは banned でも提供元へ積まない(境界・監査はそのまま)", async () => {
@@ -165,13 +164,12 @@ test("providerAccount: Firebase の鍵がある時はカスタムトークンの
     assert.deepEqual(calls, [
       'enqueue:auth.deleteAccount:{"accountId":"fb-1"}',
       'enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}',
-      "afterCommit:auth/providerAccount.hardDeleting kick",
     ]);
     // 自前の実装(選んだ実装のアカウントが無い)でも鍵があればカスタムトークンのアカウントは積む
     calls.length = 0;
     account = null;
     await providerAccount.hardDeleting?.tx?.(base, tx);
-    assert.deepEqual(calls, ['enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}', "afterCommit:auth/providerAccount.hardDeleting kick"]);
+    assert.deepEqual(calls, ['enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}']);
   } finally {
     firebaseKeys = false;
   }
