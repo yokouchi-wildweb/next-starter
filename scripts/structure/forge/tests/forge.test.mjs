@@ -34,13 +34,13 @@ test("段の並び: 段階の forge:pre → 段階の生成(forge:pre・forge:po
   assert.equal(withLint.at(-3), "typecheck");
 });
 
-test("デプロイ先の検査: 段階 deploy(vercel.json が無ければ cron が飛ばして出す)、落ちたら pnpm generate cron -- --plan を案内", () => {
+test("デプロイ先の検査: 段階 deploy(vercel.json・vercel.plan は全部のリポに必須、無ければ cron が止まる)、落ちたら pnpm generate cron と vercel.plan の宣言を案内", () => {
   const check = buildSteps().at(-1);
   assert.equal(check.script, "check");
   assert.deepEqual(check.args, ["--phase=deploy"]);
   const errors = [];
   runSteps([check], { exec: () => false, io: { log: () => {}, error: (m) => errors.push(m) } });
-  assert.match(errors.join("\n"), /デプロイ先の検査「check --phase=deploy」.*pnpm generate cron -- --plan hobby\|pro/);
+  assert.match(errors.join("\n"), /デプロイ先の検査「check --phase=deploy」.*pnpm generate cron.*pnpm workflow repo-json set vercel\.plan <hobby\|pro>/);
 });
 
 test("止まり方: 落ちた段で止まり、後の段を回さない（事前検査で落ちれば生成の段は 1 つも回らない）", () => {
