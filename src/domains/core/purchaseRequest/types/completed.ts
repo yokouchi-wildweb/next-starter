@@ -1,6 +1,6 @@
 // src/domains/core/purchaseRequest/types/completed.ts
 // 場面『購入の完了』(lib/scenes、名前 "purchaseRequest.completed"、段 tx だけ)の出来事と項目の型。
-// 受け口 purchaseRequestCompleteHooks: <ドメイン>/plugs/purchaseRequestCompleteHooks/<名前>.ts の export const item。
+// 受け口 purchaseRequestCompleted: <ドメイン>/plugs/purchaseRequestCompleted/<名前>.ts の export const item。
 // 起こす所 = completePurchase(ウォレットの更新・クーポンの使用の後、マイルストーンの評価の前、購入の完了と同じ tx)。
 // 書き方: src/domains/core/purchaseRequest/README.md「購入の完了の場面」
 

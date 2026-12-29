@@ -1,5 +1,5 @@
 // src/domains/core/purchaseRequest/services/server/scenes/completed.ts
-// 場面『購入の完了』(purchaseRequest.completed、段 tx だけ)の宣言と起こす 1 行。一覧 = 生成物 purchaseRequest/extensions/purchaseRequestCompleteHooks.ts
+// 場面『購入の完了』(purchaseRequest.completed、段 tx だけ)の宣言と起こす 1 行。一覧 = 生成物 purchaseRequest/extensions/purchaseRequestCompleted.ts
 // (閉じたドメインの項目は gate.plugs で外す。項目の側は自分の enabled・when でも絞れる)。走らせ手は lib の runSceneItems
 
 import type { TransactionClient } from "@/lib/drizzle";
@@ -9,7 +9,7 @@ import { runSceneItems } from "@/lib/scenes/server";
 import type { PurchaseCompletedEvent, PurchaseCompletedItem } from "@/domains/core/purchaseRequest/types/completed";
 import { gate } from "@/featureGate";
 
-import { purchaseRequestCompleteHooks } from "@/domains/core/purchaseRequest/extensions/purchaseRequestCompleteHooks";
+import { purchaseRequestCompleted } from "@/domains/core/purchaseRequest/extensions/purchaseRequestCompleted";
 
 export const purchaseCompletedScene = defineScene<PurchaseCompletedEvent>({ name: "purchaseRequest.completed", stages: ["tx"] });
 
@@ -25,5 +25,5 @@ export function purchaseCompletedEntries(
 
 /** 場面を起こす(completePurchase の tx の中、ウォレット・クーポンの後、マイルストーンの評価の前) */
 export async function raisePurchaseCompleted(tx: TransactionClient, event: PurchaseCompletedEvent): Promise<void> {
-  await runSceneItems(purchaseCompletedScene, purchaseCompletedEntries(gate.plugs(purchaseRequestCompleteHooks)), event, tx);
+  await runSceneItems(purchaseCompletedScene, purchaseCompletedEntries(gate.plugs(purchaseRequestCompleted)), event, tx);
 }

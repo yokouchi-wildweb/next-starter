@@ -14,7 +14,7 @@ using:
 - locked_wallet_arg: pass a fetched `wallet` only while holding its row lock in the same tx
 - reserve_flow: reserve → consume, and releaseReservation when the work fails
 - undo_by_reverse: a wrong transaction is undone by reverseHistory, never by deleting rows
-- bonus_display_only: a purchase bonus provider only displays; the grant is a purchaseRequestCompleteHooks item sharing one pure amount function
+- bonus_display_only: a purchase bonus provider only displays; the grant is a purchaseRequestCompleted item sharing one pure amount function
 - lots_init: enabling expiration for a currency runs one lots init for that currency (--wallet-type) right after deploy; never --all while other currencies run; re-enabling re-inits
 - from_history_sweep: lots-init-from-history goes with sweepEnabled: true
 - notice_cron_first: the notice cron runs at least once before the first expiry date

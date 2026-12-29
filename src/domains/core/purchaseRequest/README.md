@@ -139,8 +139,8 @@ export const strategy: PurchaseCompletionStrategy = {
 
 - 設定: 持ち主 `config.ts`、上書き `src/config/domains/purchaseRequest.config.ts`(`payment` = 支払い方法・プロバイダ・Webhook の署名ヘッダー・`debugLog`、`purchaseType` = 購入の種類)。決済プロバイダの足し方は [services/server/payment/README.md](services/server/payment/README.md)
 - 点 `purchaseRequestCompletionStrategies`: `<ドメイン>/plugs/purchaseRequestCompletionStrategies/<name>.ts` の `strategy`(Usage「purchase_type を足す」)
-- 点 `purchaseRequestCompleteHooks` = 購入の完了の場面(lib/scenes、名前 `purchaseRequest.completed`、段 tx だけ、上流の項目は 0)
-  - 項目: `<ドメイン>/plugs/purchaseRequestCompleteHooks/<名前>.ts` に `export const item: PurchaseCompletedItem`(`types/completed.ts`)を置き `pnpm generate extensions`
+- 点 `purchaseRequestCompleted` = 購入の完了の場面(lib/scenes、名前 `purchaseRequest.completed`、段 tx だけ、上流の項目は 0)
+  - 項目: `<ドメイン>/plugs/purchaseRequestCompleted/<名前>.ts` に `export const item: PurchaseCompletedItem`(`types/completed.ts`)を置き `pnpm generate extensions`
   - 形: `{ required, order?, enabled?, when?, tx: async (event, tx) => … }`。出来事 `event` = `{ purchaseRequest, walletResult: { history } }`(`walletResult.history` は非ウォレット型で `null`)、`tx` = 購入の完了の取引
   - required(既定なし、必ず書く): `true` = 投げれば購入の完了ごと戻る / `false` = その項目だけ savepoint で戻して記録し、購入は完了させる
   - 並び: `order` の昇順(省略 0、同じ order は `<ドメイン>/<名前>` の順)。外への呼び出しは `enqueueOutbox(tx, …)` か `sendMessage({ …, tx })`(lib/scenes の札)

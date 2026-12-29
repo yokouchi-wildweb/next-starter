@@ -205,10 +205,10 @@ test("config: M4 は UI の場所全体(Screen・page・layout・_layout・guard
   for (const file of ["src/app/foo/_screen/loader.ts", "src/app/foo/route.ts", "src/app/api/foo/_shared/helper.ts", "src/domains/core/auth/components/AuthSessionProvider.tsx"]) {
     assert.deepEqual(await lintAt(file, USER_SERVICE), [], file);
   }
-  // サーバーのコードの hooks/ フォルダは UI の hooks ではない(domains/**/hooks の glob が services/server/**/hooks にも当たっていた)
+  // サーバーのコードの hooks/ フォルダは UI の hooks ではない(domains/**/hooks の glob が services/server/**/hooks にも当たっていた。パスは例、ファイルは無くてよい)
   for (const file of [
     "src/domains/sample/services/server/draw/hooks/drawHooks.ts",
-    "src/domains/core/purchaseRequest/services/server/hooks/purchaseCompleteHookRegistry.ts",
+    "src/domains/core/purchaseRequest/services/server/hooks/example.ts",
   ]) {
     assert.deepEqual(await lintAt(file, USER_SERVICE), [], file);
   }
@@ -250,7 +250,7 @@ test("config: M3 は src/app 全体(layout・_layout・loader・guard.ts・API �
   assert.deepEqual(await lintAt("src/domains/core/auth/components/AuthSessionProvider.tsx", SESSION), []);
   assert.deepEqual(await lintAt("src/domains/sample/services/server/fooService.ts", SESSION), []);
   // services/server/**/hooks: core は core のサービスとして M3 が掛かり続け、fork は他の fork のサービスと同じく対象外
-  assert.deepEqual(await lintAt("src/domains/core/purchaseRequest/services/server/hooks/purchaseCompleteHookRegistry.ts", SESSION), err);
+  assert.deepEqual(await lintAt("src/domains/core/purchaseRequest/services/server/hooks/example.ts", SESSION), err);
   assert.deepEqual(await lintAt("src/domains/core/auth/services/server/hooks/foo.ts", SESSION), [], "主体を解く基盤(auth)は従来どおり外す");
   assert.deepEqual(await lintAt("src/domains/sample/services/server/draw/hooks/drawHooks.ts", SESSION), []);
 });

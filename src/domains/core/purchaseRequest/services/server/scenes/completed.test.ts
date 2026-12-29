@@ -8,7 +8,7 @@ import { beforeEach, mock, test } from "node:test";
 import type { PurchaseCompletedEvent, PurchaseCompletedItem } from "@/domains/core/purchaseRequest/types/completed";
 
 const list: { domain: string | null; name: string; requires: readonly string[]; plug: PurchaseCompletedItem }[] = [];
-mock.module("@/domains/core/purchaseRequest/extensions/purchaseRequestCompleteHooks", { namedExports: { purchaseRequestCompleteHooks: list } });
+mock.module("@/domains/core/purchaseRequest/extensions/purchaseRequestCompleted", { namedExports: { purchaseRequestCompleted: list } });
 
 const { purchaseCompletedEntries, raisePurchaseCompleted } = await import("./completed");
 

@@ -1,6 +1,6 @@
 // src/domains/core/wallet/hooks/usePurchaseBonuses.ts
 //
-// 購入の特典の表示の値(点 walletPurchaseBonuses の提供元をまとめる。閉じたドメインの提供元は外す)。表示だけ: 付与はサーバーの purchaseRequestCompleteHooks。
+// 購入の特典の表示の値(点 walletPurchaseBonuses の提供元をまとめる。閉じたドメインの提供元は外す)。表示だけ: 付与はサーバーの場面『購入の完了』(点 purchaseRequestCompleted)の項目。
 // container(WalletBalance・CurrencyPurchase、fork の自前の container も)が呼び、表示の部品へ props で渡す。
 // 提供元が 0 なら全部空(部品は今まで通りに描く)。書き方: src/domains/core/wallet/Extension.md「購入の特典の表示（拡張点 walletPurchaseBonuses）」
 
