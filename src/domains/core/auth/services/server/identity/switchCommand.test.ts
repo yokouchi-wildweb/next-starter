@@ -1,6 +1,7 @@
 // src/domains/core/auth/services/server/identity/switchCommand.test.ts
 // 切り替えの命令の段の順と止まり方(偽物の依存、DB・HTTP なし): 開始の確かめで止めたら何も書かず段も上げない・
-// 確かめで 1 件でもあれば仮の行を消さない・incomplete・途中の誤りでも段を戻す
+// 確かめで 1 件でもあれば仮の行を消さない・incomplete・途中の誤りでも段を戻す・
+// 仮の行を消させない外部キーの行: 開始で見つければ段を上げず何も書かない、削除の直前で見つければ何も消さず段を戻す・試し走りは読むだけ
 // 実行: pnpm test src/domains/core/auth/services/server/identity/switchCommand.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -14,12 +15,14 @@ mock.module("@/lib/task/node", { namedExports: { taskBackup: {} } });
 mock.module("./backfill", { namedExports: { runIdentityBackfill: async () => ({}), runIdentityCheck: async () => ({}), SWITCH_TABLES: [] } });
 mock.module("./backfill/tables", { namedExports: { tableExists: async () => true } });
 mock.module("./pendingRows", { namedExports: { deletePendingUsers: async () => ({ deleted: 0, incomplete: false }) } });
+mock.module("./pendingBlockers", { namedExports: { findPendingBlockers: async () => ({ blockers: [], blockedUsers: 0 }), countPendingUsers: async () => 0 } });
 
 type Module = typeof import("./switchCommand");
 let createSwitchCommand: Module["createSwitchCommand"];
+let createSwitchDryRun: Module["createSwitchDryRun"];
 let TaskNotStartedError: typeof import("@/lib/task").TaskNotStartedError;
 before(async () => {
-  ({ createSwitchCommand } = await import("./switchCommand"));
+  ({ createSwitchCommand, createSwitchDryRun } = await import("./switchCommand"));
   ({ TaskNotStartedError } = await import("@/lib/task"));
 });
 
@@ -32,6 +35,13 @@ const state = {
   backfillIncomplete: false,
   checkOk: true,
   throwAt: null as string | null,
+  /** findBlockers の何回目から止める物を返すか(null = 返さない) */
+  blockFrom: null as number | null,
+  blockerCalls: 0,
+};
+const BLOCKERS = {
+  blockers: [{ table: "public.user_items", column: "user_id", onDelete: "restrict" as const, userIds: ["u1", "u2"], total: 2 }],
+  blockedUsers: 2,
 };
 beforeEach(() => {
   state.calls = [];
@@ -41,6 +51,8 @@ beforeEach(() => {
   state.backfillIncomplete = false;
   state.checkOk = true;
   state.throwAt = null;
+  state.blockFrom = null;
+  state.blockerCalls = 0;
 });
 
 function step(name: string): void {
@@ -83,6 +95,11 @@ function command() {
       step("check");
       return { ok: state.checkOk } as never;
     },
+    findBlockers: async () => {
+      state.blockerCalls += 1;
+      step(`blockers:${state.blockerCalls}`);
+      return state.blockFrom !== null && state.blockerCalls >= state.blockFrom ? BLOCKERS : { blockers: [], blockedUsers: 0 };
+    },
     deletePending: async () => {
       step("pending");
       return { deleted: 2, incomplete: false };
@@ -99,7 +116,7 @@ function command() {
 test("成功: 確かめ → 上げる → 待つ(上限 + 読みのメモ)→ バックアップ → 埋め戻し → 確かめ → 仮の行 → メールの正規化 → 戻す", async () => {
   const result = await command()();
   assert.equal(result.status, "succeeded");
-  assert.deepEqual(state.calls, ["backup.check:users,auth_identities", "raise", "sleep:310000", "backup.run", "backfill", "check", "pending", "emails", "restore"]);
+  assert.deepEqual(state.calls, ["backup.check:users,auth_identities", "blockers:1", "raise", "sleep:310000", "backup.run", "backfill", "check", "blockers:2", "pending", "emails", "restore"]);
   assert.deepEqual(result.status === "succeeded" ? result.emails : null, { scanned: 3, normalized: 1 });
 });
 
@@ -137,4 +154,26 @@ test("途中の誤り(バックアップの失敗)でも段を戻して投げる
   await assert.rejects(command()(), /backup.run failed/);
   assert.deepEqual(state.calls.slice(-2), ["backup.run", "restore"]);
   assert.equal(state.calls.includes("backfill"), false);
+});
+
+test("消させない外部キーの行を開始で見つければ blocked: 段を上げず何も書かない", async () => {
+  state.blockFrom = 1;
+  const result = await command()();
+  assert.equal(result.status, "blocked");
+  assert.deepEqual(result.status === "blocked" ? result.blockers : null, BLOCKERS);
+  assert.deepEqual(state.calls, ["backup.check:users,auth_identities", "blockers:1"]);
+});
+
+test("削除の直前で見つければ blocked: 何も消さず成功でない・段は戻す", async () => {
+  state.blockFrom = 2;
+  const result = await command()();
+  assert.equal(result.status === "blocked" ? result.at : null, "pending");
+  assert.equal(state.calls.includes("pending"), false);
+  assert.equal(state.calls.includes("emails"), false);
+  assert.deepEqual(state.calls.slice(-2), ["blockers:2", "restore"]);
+});
+
+test("試し走り: 止める物の一覧と仮の行の数だけ(書く依存を持たない)", async () => {
+  const result = await createSwitchDryRun({ findBlockers: async () => BLOCKERS, countPending: async () => 991 })();
+  assert.deepEqual(result, { dryRun: true, pending: 991, blockers: BLOCKERS });
 });
