@@ -1,6 +1,8 @@
 // src/domains/core/userProfile/utils/createProfileBase.db.test.ts
 // createProfileBase の audit と updateByUserId の実 DB テスト（audit_logs に行が入ること、空の配列が null になること）。
 // 開発 DB に専用の表 test_profile_audit_items を作り、終了時に DROP する。audit_logs には target_type `testProfileAudit` の行を作り、終了時に消す。
+// 数えるのは自分の行(target_type `testProfileAudit`)だけ: db の群では他の試験が同時に audit_logs に書くので、表の全体の件数は比べない。
+// 開発 DB は本番と同じ接続先なので、自分の行を残さないことを終わりに確かめる。
 // DATABASE_URL が無ければ全件 skip。先に audit_logs が push 済みであること。
 // 実行: pnpm test --db src/domains/core/userProfile/utils/createProfileBase.db.test.ts
 
@@ -35,9 +37,10 @@ describe("createProfileBase の audit（実 DB）", { skip }, () => {
   let executeWrite: typeof import("@/lib/drizzle").executeWrite;
   let runAsSystem: typeof import("@/lib/audit/server").runAsSystem;
   let base: import("../types").ProfileBase;
-  let before0 = 0;
 
-  const countAll = async () => Number((await db.execute(sql`select count(*)::int as n from audit_logs`))[0].n);
+  /** 自分の行(target_type `testProfileAudit`)の数 */
+  const ownCount = async () => Number((await db.execute(sql`select count(*)::int as n from audit_logs where target_type = ${TARGET_TYPE}`))[0].n);
+  const deleteOwn = () => executeWrite(db, sql`delete from audit_logs where target_type = ${TARGET_TYPE}`, { registration: "auditLog" });
   const rows = async (targetId: string) =>
     (await db.execute(sql`select action from audit_logs where target_type = ${TARGET_TYPE} and target_id = ${targetId}`)) as unknown as { action: string }[];
 
@@ -46,7 +49,8 @@ describe("createProfileBase の audit（実 DB）", { skip }, () => {
     ({ runAsSystem } = await import("@/lib/audit/server"));
     const { auditLogger } = await import("@/domains/core/auditLog/services/server");
     const { createProfileBase } = await import("./createProfileBase");
-    before0 = await countAll();
+    // 前の実行が途中で止まって残した自分の行があれば先に消す(数え始めを 0 に)
+    await deleteOwn();
     await db.execute(sql`drop table if exists test_profile_audit_items`);
     await db.execute(sql`create table test_profile_audit_items (
       id uuid primary key default gen_random_uuid(), user_id uuid not null unique, city text, memo text, tags text[],
@@ -58,11 +62,11 @@ describe("createProfileBase の audit（実 DB）", { skip }, () => {
   });
 
   after(async () => {
-    await executeWrite(db, sql`delete from audit_logs where target_type = ${TARGET_TYPE}`, { registration: "auditLog" });
+    await deleteOwn();
     await db.execute(sql`drop table if exists test_profile_audit_items`);
-    const count = await countAll();
+    const left = await ownCount();
     await (db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();
-    assert.equal(count, before0, "audit_logs の件数が前後で同じ");
+    assert.equal(left, 0, "自分の audit_logs の行を残さない");
   });
 
   test("追跡項目の更新で 1 行入り、追跡外だけの更新では増えない", async () => {
