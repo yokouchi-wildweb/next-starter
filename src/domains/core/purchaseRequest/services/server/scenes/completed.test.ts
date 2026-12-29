@@ -3,14 +3,19 @@
 // - 起こす: 項目は出来事と呼び手の tx を受ける / required の項目が投げれば投げる(購入の完了ごと戻る)/ 任意の項目の失敗は記録して続ける
 // 実行: pnpm test src/domains/core/purchaseRequest/services/server/scenes/completed.test.ts
 import assert from "node:assert/strict";
-import { beforeEach, mock, test } from "node:test";
+import { before, beforeEach, mock, test } from "node:test";
 
 import type { PurchaseCompletedEvent, PurchaseCompletedItem } from "@/domains/core/purchaseRequest/types/completed";
 
 const list: { domain: string | null; name: string; requires: readonly string[]; plug: PurchaseCompletedItem }[] = [];
 mock.module("@/domains/core/purchaseRequest/extensions/purchaseRequestCompleted", { namedExports: { purchaseRequestCompleted: list } });
 
-const { purchaseCompletedEntries, raisePurchaseCompleted } = await import("./completed");
+// .ts の試しは CJS として読まれるので頭の await は使えない → before() で import
+let purchaseCompletedEntries: typeof import("./completed").purchaseCompletedEntries;
+let raisePurchaseCompleted: typeof import("./completed").raisePurchaseCompleted;
+before(async () => {
+  ({ purchaseCompletedEntries, raisePurchaseCompleted } = await import("./completed"));
+});
 
 const calls: string[] = [];
 const fakeTx = { transaction: async <T,>(fn: (inner: unknown) => Promise<T>) => fn(fakeTx) } as never;

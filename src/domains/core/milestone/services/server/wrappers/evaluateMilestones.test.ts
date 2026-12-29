@@ -7,6 +7,8 @@
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
+import { runInSavepoint } from "@/lib/drizzle";
+
 import type { MilestoneAchievedParams, MilestoneDefinition, MilestoneSeriesOrder } from "../../../types/milestone";
 
 type Row = { id: string; user_id: string; milestone_key: string; metadata: unknown };
@@ -64,8 +66,7 @@ function makeExecutor(label: string) {
 
 const fakeDb = makeExecutor("db");
 let definitions: MilestoneDefinition[] = [];
-const realDrizzle = await import("@/lib/drizzle");
-mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb, runInSavepoint: realDrizzle.runInSavepoint } });
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb, runInSavepoint } });
 mock.module("../milestoneRegistry", { namedExports: { getMilestonesByTrigger: () => definitions } });
 
 let evaluateMilestones: typeof import("./evaluateMilestones").evaluateMilestones;
