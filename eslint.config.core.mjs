@@ -602,7 +602,7 @@ const config = [
   },
   // セッション・ガード API(authGuard・getSessionUser・requireCurrentUser 等)をページ層・UI・API で import しない(M3、D73 K4・K5)。
   // 対象 = src/app 全体(page・Screen・layout・_layout・loader.ts・guard.ts・_components・API)と UI 側。許可の場所は無い:
-  // ページの主体は guard.ts の createLoader が loader の ctx.user で渡し、範囲の守りは guard()。API の主体は Factory の ctx.user(D8 K4)。
+  // ページの主体は guard.ts の createLoader が loader の ctx.user で渡し、範囲の守りは隣の guard.ts の <Guard>{children}</Guard>。API の主体は Factory の ctx.user(D8 K4)。
   // proxy の骨組み(src/proxies/**)と項目(<ドメイン>/plugs/proxyHandlers・proxyDecorators・proxyRedirects、上流・fork)の主体は proxy.ts が渡す ctx.user()(D10)。解決器を作る src/proxy.ts と項目 plugs/proxyUser は対象外。
   // 門番(src/featureGate/**、規則と判定。proxy の鎖に載る)もセッションを解かない(規則は config だけを読む)。
   // AuthSessionProvider は認証基盤の名前付き例外(root layout の Provider)。

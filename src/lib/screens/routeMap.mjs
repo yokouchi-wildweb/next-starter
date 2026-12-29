@@ -35,7 +35,7 @@ export const ROUTE_STATE_VERIFIED = "verified";
 /** guard.ts のファイル名(範囲の方針。layout の隣) */
 export const GUARD_FILE = "guard.ts";
 
-/** layout が直接呼んではいけない旧方式のガード(範囲の守りは隣の guard.ts の guard() だけ) */
+/** layout が直接呼んではいけない旧方式のガード(範囲の守りは隣の guard.ts の <Guard>{children}</Guard> だけ) */
 export const LEGACY_GUARD_CALLS = [
   "authGuard",
   "requireCurrentUser",
@@ -148,7 +148,7 @@ function forbiddenEqualsLogin(stages) {
 }
 
 /**
- * layout(とスイッチ先)の守りの検査: 旧ガードの直接呼び出しは不可、隣に public でない guard.ts があれば guard() を呼ぶ
+ * layout(とスイッチ先)の守りの検査: 旧ガードの直接呼び出しは不可、隣に public でない guard.ts があれば <Guard> で中身を包む
  * @param {string} layoutFile
  * @param {Set<string>} fileSet
  * @param {ReadFile} read

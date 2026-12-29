@@ -232,6 +232,7 @@ BottomNavは固定表示のため、フッターなど下部コンテンツが�
 - `userOverlays`: 外枠の末尾に重ねる部品。上流は messaging の未読のお知らせのモーダル
 - `userMenuItems`: ヘッダー(PC のナビ・SP のメニュー)とボトムナビのメニュー項目。差す側は `<ドメイン>/plugs/userMenuItems/<名前>.ts` に `export const item`(型 `UserMenuPlugItem`、`@/app/(user)/_layout/points`)= `{ menu: "header" | "bottomNav", audience: "authenticated" | "guest" | "all", after?: <設定の項目の鍵>, entry: <そのメニューの項目> }`。自分のコード(一覧・カタログ)から `entry` を組み立ててよい(設定の上書きは字面の値だけのまま)
   - 並び: 設定の項目の後、`after` の鍵の項目の直後(無い・設定に無い鍵 = 末尾。ヘッダーはログアウトの前)。同じ位置は項目の `export const order` → `<差す側>/<名前>`。上流は項目を差さない(差さない fork は今のまま)
+  - `export const order = <数の字面>` は全部の項目に要る(点の宣言 order "declared"。無いと `pnpm generate extensions` が止まる)
   - 重ね方は `./hooks/mergeMenuItems.ts`、差した項目を門番で絞るのは `./hooks/usePluggedMenuItems.ts`(`useHeaderData` と `BottomNav/useBottomNavItems` が使う)
 - ログインの状態とログアウト(ヘッダーのメニュー・ボトムナビの出し分け)は根の枠の点 `frameSession`(ちょうど 1 つ、上流は auth)を `@/app/_layout/useFrameSession` で読む
 

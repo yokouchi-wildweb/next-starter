@@ -1,4 +1,4 @@
-// .claude/skills/flux/incoming.mjs — /flux の流入の発見と区間の組み立て(手順 SKILL.md「UNAPPLIED JUDGMENT」「BUILDING SEGMENTS」、多段 relay.md)
+// .claude/skills/flux/incoming.mjs — /flux の流入の発見と区間の組み立て(手順 SKILL.md「INCOMING TOOL」「SEGMENT CONTENTS」、多段 relay.md)
 // 上流の先端の履歴だけで決める(索引は持たない、D350): お知らせの一覧 = 先端の履歴で .notices/(done/ も)に足された本文の全部
 // (merge で足された本文も、改名の前の名前は除く)。欄はその本文の最後の版(先端の木に有ればその版、消えていれば消す 1 つ前の版)から、
 // 持ち主は本文の from:(own / 直上 / 祖父)。本文は区間が閉じたら消してよい(最後の版は履歴に残る)。

@@ -100,8 +100,10 @@ export type UserMenuAudience = "authenticated" | "guest" | "all";
  * 点 userMenuItems の項目(差す側の <ドメイン>/plugs/userMenuItems/<名前>.ts の export const item)。
  * 設定の項目(上の authenticatedMenuItems / guestMenuItems)の後に、after の鍵の項目の直後へ並ぶ(無い・知らない鍵 = 末尾。ヘッダーはログアウトの前)。
  * 同じ位置の項目は点の並び(export const order → <差す側>/<名前>)。差す側は自分のコード(一覧・カタログ)から item を組み立ててよい
+ * export const order = <数の字面> は全部の項目に要る(点の宣言 order "declared"。無いと pnpm generate extensions が止まる)
  *
  * @example
+ * export const order = 10;
  * export const item: UserMenuPlugItem = { menu: "header", audience: "authenticated", after: "home", entry: { key: "training", label: "トレーニング", children: buildChildren() } };
  */
 export type UserMenuPlugItem =

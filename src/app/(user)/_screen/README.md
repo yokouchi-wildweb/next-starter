@@ -19,10 +19,10 @@
 
 ```tsx
 // src/app/(user)/page.tsx
-export { HomeScreen as default } from "./_components/HomeScreen";
+export { HomeScreen as default, generateMetadata } from "./_components/HomeScreen";
 ```
 
-`metadata` や `dynamic` などページ設定が必要な場合も page.tsx に書いて構いません。
+page.tsx に書いてよいページ設定は `viewport` / `preferredRegion` / `maxDuration` だけです（`metadata`・自前の `generateMetadata`・`dynamic` などは書かない。題名は Screen の createScreen の metadata。core/screens.md segment_config）。
 上流は page.tsx をこれ以上編集しないので、下流側の変更が merge で衝突することはありません。
 既定画面を少しだけ変えたいときは `_screen/StarterHomeScreen.tsx` を `_components/` にコピーし、部品の import を `../_screen/StarterHome/...` に直してから手を入れます。
 

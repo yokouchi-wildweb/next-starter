@@ -25,7 +25,7 @@ test("classifyLayoutImport: services/server・DB(entities/drizzle を含む)を�
   assert.equal(classifyLayoutImport("./_screen/loader"), "loader");
   assert.equal(classifyLayoutImport("@/app/admin/setup/_screen/loader"), "loader");
   assert.equal(classifyLayoutImport("@/domains/core/user/entities/drizzle"), "db");
-  // authorization の例外は撤去(layout のセッション参照は隣の guard.ts の guard() だけ)
+  // authorization の例外は撤去(layout のセッション参照は隣の guard.ts の <Guard>{children}</Guard> だけ)
   assert.equal(classifyLayoutImport("@/domains/core/auth/services/server/authorization"), "serverService");
   // Screen(layout 以外)は同じルートの loader を呼ぶ
   assert.equal(classifyLayoutImport("./loader", false, { layout: false }), null);
@@ -199,7 +199,7 @@ test("config: M4 は UI の場所全体(Screen・page・layout・_layout・guard
   // DB(L1.20): entities/drizzle の表の値 import も UI では不可、型は可
   assert.deepEqual(await lintAt("src/app/foo/_screen/FooScreen.tsx", `import { UserTable } from "@/domains/core/user/entities/drizzle";\nexport const x = UserTable;\n`), err);
   assert.deepEqual(await lintAt("src/app/foo/_screen/FooScreen.tsx", `import type { UserTable } from "@/domains/core/user/entities/drizzle";\nexport type X = typeof UserTable;\n`), []);
-  // layout は隣の guard.ts の guard() を 1 行で呼ぶ
+  // layout は隣の guard.ts の <Guard>{children}</Guard> で中身を包む
   assert.deepEqual(await lintAt("src/app/admin/(protected)/layout.tsx", `import { guard } from "./guard";\nexport const x = guard;\n`), []);
   // 読んでよい場所
   for (const file of ["src/app/foo/_screen/loader.ts", "src/app/foo/route.ts", "src/app/api/foo/_shared/helper.ts", "src/domains/core/auth/components/AuthSessionProvider.tsx"]) {

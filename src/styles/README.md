@@ -98,7 +98,7 @@
 - `config.css`: レイアウト系トークン(幅・管理画面余白・枠の寸法)
 - `z-layer.css`: z-index トークン(層の名の TS の側 = src/lib/zLayer。名を足す・消すときは両方。zLayer.test.ts が突き合わせる)
 - `gradient.css`: `pnpm generate styles` で生成(上流の既定 src/lib/gradient/tokens.base.ts と角度ユーティリティ。fork でも上流と同じ中身)
-- `frame.css`: 枠の部位を隠す・fill の規則(手書き。外枠の属性 data-frame-hide / data-frame-fill を読む)
+- `frame.css`: 枠の部位を隠す・fill の規則(手書き。印 data-frame-hide / data-frame-fill を読む: 利用者の枠 = 部位ごとの包み [data-frame-part]、管理の枠 = 外枠 [data-frame-root])
 - `animations.css` / `base.css` / `components.css` / `utilities.css` / `admin.css`: 下の「upstream 側のファイルの役割」
 - `styleTokens.test.mjs`: `pnpm test src/styles/core/`
 

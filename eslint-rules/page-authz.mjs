@@ -14,14 +14,14 @@
 //   - `services/server` を含むパス(絶対・相対。管理画面の取得本体 domains/core/admin/services/server/screenData も含む)
 //   - DB(L1.20): @/lib/drizzle・drizzle-orm・@/lib/firebase/server・firebase-admin(配下も)・entities/drizzle(表の定義)
 //   - layout.tsx・_layout/** だけ loader(末尾が /loader のパス)も不可。Screen は同じルートの loader を呼ぶ(D21)
-//   (authorization の関数の例外は撤去した。layout がセッションに触れるのは隣の guard.ts の guard() だけ)
+//   (authorization の関数の例外は撤去した。layout がセッションに触れるのは隣の guard.ts の <Guard>{children}</Guard> だけ)
 // 理由: UI で取ったデータは範囲の守り(guard.ts)と loader の access を通った後のデータにならない。取得は loader に集める(D73)。
 // 名前付き例外: root layout(src/wiring/AppProviders.tsx)が描く AuthSessionProvider(Cookie の解析とセッション解決)。ignores に入れる。
 //
 // ── session-api-callsite(M3: セッション・ガード API を import しない場所) ──
 // 対象: src/app 全体(page・Screen・layout・_layout・loader.ts・guard.ts・_components・API の route と補助ファイル)と UI 側
 //   (src/components・src/domains/**/components・src/domains/**/hooks・src/hooks)。layout・_layout・loader.ts の許可は撤去した(D73 K4・K5)。
-//   ページの主体は guard.ts の createLoader が解いて loader の ctx.user で渡し、範囲の守りは guard()。API の主体は Factory の ctx.user(D8 K4)。
+//   ページの主体は guard.ts の createLoader が解いて loader の ctx.user で渡し、範囲の守りは隣の guard.ts の <Guard>{children}</Guard>。API の主体は Factory の ctx.user(D8 K4)。
 //   token だけのセッション・lib/jwt の Cookie の解析もここで止まる。
 //   proxy の骨組み(src/proxies/**)と項目(<ドメイン>/plugs/proxyHandlers・proxyDecorators・proxyRedirects、上流・fork)も対象: 主体は proxy.ts が渡す ctx.user()(D10)。解決器を作る src/proxy.ts は対象外。
 //   core の services/server も対象(主体を解く基盤の auth と pairedDevice の session は外す。UI の項目とは別の項目で当てる)。
@@ -174,7 +174,7 @@ const sessionApiCallsite = {
     docs: { description: "ページ層・UI・API・proxy の項目はセッション・ガード API を import しない(主体は guard.ts の createLoader / API の Factory / proxy.ts の ctx が渡す)" },
     messages: {
       named:
-        "{{names}} はセッション・ガード API です。ページ層(page・Screen・layout・loader・guard.ts)と部品・hooks では import しない。範囲の守りは隣の guard.ts の guard()、主体は loader の ctx.user(createLoader)。詳細: src/lib/pageGuard/README.md",
+        "{{names}} はセッション・ガード API です。ページ層(page・Screen・layout・loader・guard.ts)と部品・hooks では import しない。範囲の守りは隣の guard.ts の <Guard>{children}</Guard>、主体は loader の ctx.user(createLoader)。詳細: src/lib/pageGuard/README.md",
       module:
         '"{{source}}" はセッション API のモジュールです。ページ層と部品・hooks では import しない(主体は loader の ctx.user。詳細: src/lib/pageGuard/README.md)',
       namedApi:
