@@ -82,6 +82,32 @@ test("fork が手で変えたファイルの 3 方向がぶつかったら何も
   assert.equal(read(fork, "src/own.ts"), "mine\n");
 });
 
+test("遅れだけのぶつかり(fork が手で変えていない = merge-base の版のまま): 止めず lagging、足さずに後の区間へ(Overland F1)", () => {
+  const up = join(root, `up${++n}`);
+  const fork = join(root, `fork${n}`);
+  mkdirSync(up);
+  git(up, "init", "-q", "-b", "main");
+  write(up, "src/list.md", "a\nb\nc\nd\n");
+  write(up, "src/other.ts", "x\n");
+  commit(up, "base");
+  git(root, "clone", "-q", "-o", "upstream", up, fork);
+  // 上流の間の変更: 隣の行(fork はまだ取り込んでいない)
+  write(up, "src/list.md", "a\nb\nreinforce\nd\n");
+  commit(up, "between");
+  // 緊急修正: 隣の行のすぐ後に 1 行足す + 別のファイルを直す
+  write(up, "src/list.md", "a\nb\nreinforce\nitv\nd\n");
+  write(up, "src/other.ts", "X\n");
+  const hot = commit(up, "fix: 足す");
+  git(fork, "fetch", "-q", "upstream");
+  const r = hotfixApply(fork, hot);
+  assert.equal(r.status, "picked", r.message);
+  assert.deepEqual(r.lagging, ["src/list.md"]);
+  assert.deepEqual(r.merged, ["src/other.ts"]);
+  assert.equal(read(fork, "src/list.md"), "a\nb\nc\nd\n", "遅れたファイルは変えない(足すと次の区間の merge でぶつかる)");
+  assert.equal(read(fork, "src/other.ts"), "X\n");
+  assert.match(ledgerNotes(r), /lagging: src\/list\.md/);
+});
+
 test("作業ツリーが汚れていれば何もしない", () => {
   const { fork, hot } = setup();
   write(fork, "src/core.ts", "dirty\n");

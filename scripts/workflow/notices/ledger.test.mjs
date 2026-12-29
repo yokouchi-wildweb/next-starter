@@ -38,6 +38,24 @@ describe("pnpm workflow notices ledger", () => {
     closeTmp();
   });
 
+  test("平らな形の古い repo.json(先取りは入れ子への移行の区間より前に走る): 止めずに注意の 1 行を出し、repo_id を読んで書く", () => {
+    const { fork, target } = forkWithTarget({ tier: "leaf" });
+    write(fork, "repo.json", JSON.stringify({ repo_id: FORK_ID, tier: "leaf", "agent.server": "manual" }, null, 2) + "\n");
+    commitAll(fork, "flat repo.json");
+    const { code, out } = runLog(fork, ["--upstream=upstream/main", "--id=20261125-000000-a", "--picked=upstream/main"]);
+    assert.equal(code, 0, out);
+    assert.match(out, /平らな形/);
+    assert.equal(read(fork).trimEnd().split("\n").at(-1), `- id:20261125-000000-a | date:2026-11-25T01:02:03Z | commit:- | upstream:${target} | picked:${target} | notes:-`);
+  });
+
+  test("平らな形でも repo_id が読めなければ書かない(exit 2)", () => {
+    const { fork } = forkWithTarget({ tier: "leaf" });
+    write(fork, "repo.json", JSON.stringify({ tier: "leaf", "agent.server": "manual" }, null, 2) + "\n");
+    commitAll(fork, "flat repo.json without id");
+    const { code } = runLog(fork, ["--upstream=upstream/main", "--id=20261125-000000-a"]);
+    assert.equal(code, 2);
+  });
+
   test("--id: notice 1 つにつき 1 行、upstream: は完全な sha、下流を持つ fork は relay:", () => {
     const { fork, target } = forkWithTarget();
     const { code } = runLog(fork, ["--upstream=upstream/main", "--id=20261125-000000-a", "--id=20261125-000001-b", "--commit=abc1234", "--relay=none"]);

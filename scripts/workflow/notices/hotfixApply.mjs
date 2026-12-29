@@ -8,6 +8,8 @@
 //   - どのファイルもいつも 3 方向で当てる(D135): 基 = 元の commit の親の版、こちら = fork の HEAD、あちら = 元の commit の版
 //     - fork の版が元の commit の版と同じ → 何もしない
 //     - 変える直し: git merge-file で合わせ、通れば採る(merged)、ぶつかれば全部取り消して止まる
+//       ただし fork の版が merge-base の版と同じ(手で変えていない、取り込みが遅れているだけ)ぶつかりは止めず、後の区間に任せる
+//       (lagging)。足す直しでも足さない: fork が触っていないファイルに足すと、次の区間の merge で必ずぶつかる
 //     - 消す直し: fork の版が基と同じ時だけ消す(deleted)。違えば止まる(fork の変更を黙って消さない)
 //     - 足す直し: fork に無ければ足す(added)。同じ道に別の中身があれば止まる
 //     fork の版を「上流のどれかの版と同じ」で見分けて元の commit の版に丸ごと置き換える道は持たない: 直しの線が fork の
@@ -23,7 +25,7 @@
 // 実行: node <上流の先端から出した>/scripts/workflow/notices/hotfixApply.mjs <元の commit> [--upstream=<ref>](fork の checkout で)
 //   --upstream = 直接の親の ref(既定 upstream/main。merge-base を取る)。作業ツリーは綺麗であること
 // 出力(1 行ずつ、タブ区切り): picked <新しい sha> / merged <path> / deleted <path> / added <path> /
-//   left-out <path> / rename-candidate <path> <R の行> / gap <rules|scripts|paths|imports|libs> <物> / notes <台帳の notes に写す文>
+//   left-out <path> / lagging <path>(遅れだけのぶつかり、後の区間で届く)/ rename-candidate <path> <R の行> / gap <rules|scripts|paths|imports|libs> <物> / notes <台帳の notes に写す文>
 //   (台帳の notes の語 moved-merged は D476 から出ない。読み手の数えは 0 のまま)
 //   止まった時: conflict <path>(3 方向でぶつかった・fork が変えたファイルを消す直し・fork に別の中身がある足す直し)
 //   exit 0 = 取れた | 1 = ぶつかった(何も残さない) | 2 = 使い方・作業ツリー・commit の誤り
@@ -96,7 +98,7 @@ export function renameCandidates(repo, base, to, paths) {
  */
 export function plan(repo, orig, base) {
   const parent = `${orig}^`;
-  const r = { merged: [], deleted: [], added: [], leftOut: [], renameCandidates: [], conflicts: [], actions: [] };
+  const r = { merged: [], deleted: [], added: [], leftOut: [], lagging: [], renameCandidates: [], conflicts: [], actions: [] };
   for (const l of lines(git(repo, ["diff-tree", "--no-commit-id", "-r", "--no-renames", "--name-status", orig]))) {
     const [st, path] = l.split("\t");
     const status = st[0];
@@ -127,7 +129,8 @@ export function plan(repo, orig, base) {
     if (m.ok) {
       r.actions.push({ kind: "write", path, text: m.text });
       r.merged.push(path);
-    } else r.conflicts.push(path);
+    } else if (head === blobAt(repo, base, path)) r.lagging.push(path); // 遅れだけ: 止めず、後の区間で届く(足さない)
+    else r.conflicts.push(path);
   }
   r.renameCandidates = renameCandidates(repo, base, parent, r.leftOut.filter((x) => !isTipRead(x)));
   return r;
@@ -159,7 +162,7 @@ export function treeGaps(repo, orig, applied) {
  * @param {string} upstream 直接の親の ref
  */
 export function hotfixApply(repo, sha, upstream = "upstream/main") {
-  const empty = { status: "error", merged: [], deleted: [], added: [], leftOut: [], renameCandidates: [], conflicts: [], gaps: [] };
+  const empty = { status: "error", merged: [], deleted: [], added: [], leftOut: [], lagging: [], renameCandidates: [], conflicts: [], gaps: [] };
   const full = tryGit(repo, ["rev-parse", "--verify", `${sha}^{commit}`]);
   if (!full.ok) return { ...empty, message: `commit がありません: ${sha}` };
   const orig = full.out.trim();
@@ -195,6 +198,7 @@ export function ledgerNotes(r) {
   if (r.deleted.length) parts.push(`deleted: ${r.deleted.join(",")}`);
   if (r.added.length) parts.push(`added: ${r.added.join(",")}`);
   if (r.leftOut.length) parts.push(`left-out: ${r.leftOut.join(",")}`);
+  if (r.lagging.length) parts.push(`lagging: ${r.lagging.join(",")}`);
   if (r.gaps.length) parts.push(`gap: ${r.gaps.map((g) => g.item).join(",")}`);
   if (r.renameCandidates.length) parts.push(`rename-candidate: ${r.renameCandidates.map((c) => `${c.from}->${c.to}(${c.score})`).join(",")}`);
   return parts.join("; ");
@@ -214,6 +218,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const p of r.deleted) console.log(`deleted\t${p}`);
   for (const p of r.added) console.log(`added\t${p}`);
   for (const p of r.leftOut) console.log(`left-out\t${p}`);
+  for (const p of r.lagging) console.log(`lagging\t${p}`);
   for (const c of r.renameCandidates) console.log(`rename-candidate\t${c.path}\t${c.line}`);
   if (r.status === "picked") {
     for (const g of r.gaps) console.log(`gap\t${g.kind}\t${g.item}`);

@@ -22,7 +22,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lastUpstreamSha, readForkIdentity } from "../../../src/lib/forkOwnership/node.mjs";
+import { FLAT_FORM_HINT, lastUpstreamSha, readForkIdentity, REPO_JSON_FILE } from "../../../src/lib/forkOwnership/node.mjs";
 
 const tryGit = (repo, args) => {
   try {
@@ -54,7 +54,10 @@ export function planLedger(repo, argv, { now = () => new Date() } = {}) {
     if (!a.startsWith("--") || !known.has(name)) throw new Error(`知らない引数 ${a}`);
   }
   const identity = readForkIdentity(repo);
-  if (identity.errors.length > 0) throw new Error(identity.errors.join("、"));
+  // 平らな形の古い repo.json は止めない(要るのは repo_id と tier だけで、平らな形でも読める。緊急修正の先取りは入れ子への移行の区間より前に走る)
+  const flat = identity.errors.filter((e) => e.startsWith(`${REPO_JSON_FILE}: ${FLAT_FORM_HINT}`));
+  const identityErrors = identity.errors.filter((e) => !flat.includes(e));
+  if (identityErrors.length > 0) throw new Error(identityErrors.join("、"));
   if (!identity.own) throw new Error("repo.json の repo_id が読めない");
   if (identity.isTier1) throw new Error("Tier1 は台帳を持たない(上流が無い)");
   const withRelay = identity.downstream === "yes";
@@ -74,7 +77,7 @@ export function planLedger(repo, argv, { now = () => new Date() } = {}) {
   if (!tail && ids.length === 0) throw new Error("--id=<notice id> か --tail が要る");
   if (tail && picked) throw new Error("--tail と --picked は一緒に使えない");
 
-  const warn = [];
+  const warn = flat.map(() => `${REPO_JSON_FILE} が平らな形: repo_id と tier だけ読んで書きます(pnpm workflow repo-json migrate で入れ子に)`);
   // 行の欄に入らない字: | は /、改行・空白(id)は置き換えて書く
   const clean = (name, value) => {
     const next = name === "id" ? value.replace(/[|]/g, "/").replace(/\s+/g, "-") : value.replace(/[|]/g, "/").replace(/[\r\n]+/g, " ");
