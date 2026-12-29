@@ -21,6 +21,7 @@ import { type TransactionClient } from "./utils";
 import { db } from "@/lib/drizzle";
 import { eq, and, sql, gt, inArray } from "drizzle-orm";
 import { resolveWalletReason, toHistoryReason, type ResolvedWalletReason } from "./reasonKey";
+import { raiseWalletBalanceChanged } from "@/domains/core/wallet/services/server/scenes/balanceChanged";
 
 /** バッチサイズ: 1回のトランザクションで処理するウォレット数 */
 const BATCH_SIZE = 1000;
@@ -319,4 +320,17 @@ async function insertHistoryRecords(
   }));
 
   await tx.insert(WalletHistoryTable).values(historyValues);
+
+  // 場面『残高の変更』(同じ tx、この束で変わった全員の並びで 1 回)
+  await raiseWalletBalanceChanged(tx, {
+    walletType: params.walletType,
+    changeMethod: params.changeMethod,
+    amount,
+    sourceType: params.sourceType,
+    reason: params.reason ?? null,
+    reasonCategory: reason.reasonCategory,
+    reasonKey: reason.reasonKey,
+    requestBatchId,
+    changes: wallets.map((w) => ({ userId: w.user_id, walletId: w.id, balanceBefore: w.balance, balanceAfter: w.nextBalance })),
+  });
 }

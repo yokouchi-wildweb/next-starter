@@ -355,3 +355,28 @@ export const provider: PurchaseBonusProvider = {
 ```
 
 - 置いたら `pnpm generate extensions`。上の Tier の提供元を止める・並べ替えるのは隣に `<key>.override.ts`（`export const override: PurchaseBonusProviderOverride = { enabled: false }`）
+
+### 残高の変更の場面（拡張点 walletBalanceChanged）
+
+調整で残高が変わった時に、fork・他のドメインが自分の処理（例 自分の連絡を送る）を同じ取引の中で差し込む場面（lib/scenes、名前 `wallet.balanceChanged`、段は tx だけ）。上流の項目は 0（残高の変更の知らせは上流に無い。要る fork は自分の項目で送る）。
+
+- 項目 = `<ドメイン>/plugs/walletBalanceChanged/<名前>.ts` の `export const item: WalletBalanceChangedItem`（型は `@/domains/core/wallet/types/balanceChanged`）、置いたら `pnpm generate extensions`。閉じたドメインの項目は外れる
+- 起きる所: 調整の履歴を書いた後の同じ tx（`adjustBalance` の単件・`bulkAdjustByUsers`・`bulkAdjustByType` の一括。一括付与は `bulkAdjustByUsers` を額ごとに通る）。`skipHistory` の調整・消費・予約・取り消し・退会のクリア・失効では起きない
+- 出来事 `WalletBalanceChangedEvent`: 1 回の調整で変わった全員の並び `changes`（`userId`・`walletId`・`balanceBefore`・`balanceAfter`。単件は 1 件）と、`walletType`・`changeMethod`・`amount`（SET は設定した残高）・`sourceType`・`reason`・`reasonCategory`・`reasonKey`・`requestBatchId`
+- `required`（必須、既定なし）: `true` = 投げれば調整ごと戻る / `false` = その項目の書き込みだけ savepoint で戻して調整は続ける（知らせはふつう `false`）
+- `when(event, meta)`: `sourceType`・`reasonKey`（付与の種類）・`meta.within`（外側の場面。例 利用者の節目の中なら `user.cleanup`）を見て絞る
+- `tx(event, tx, meta)`: 渡された tx で書く。連絡は `sendMessageToMany({ …, tx, recipientVarKeys })` 1 回で全員へ（送信の行は同じ取引に入り、確定の後に届く。急ぎ・本文を残さない連絡は tx の道に乗らない: `src/domains/core/messaging/services/server/sendMessage/README.md`）。提供元の口は呼べない（投げる）
+- afterCommit の段は持てない（宣言に無い段は走らせ手が投げる）
+
+```typescript
+// src/domains/<domain>/plugs/walletBalanceChanged/<name>.ts
+import type { WalletBalanceChangedItem } from "@/domains/core/wallet/types/balanceChanged";
+
+export const item: WalletBalanceChangedItem = {
+  required: false,
+  when: (event) => event.sourceType === "admin_action" && event.changeMethod === "INCREMENT",
+  tx: async (event, tx) => {
+    // await messagingService.sendMessageToMany(<自分の連絡の定義>, { recipients: event.changes.map((c) => ({ userId: c.userId })), …, tx });
+  },
+};
+```

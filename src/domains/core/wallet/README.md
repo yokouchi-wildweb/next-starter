@@ -219,6 +219,7 @@ import { AdminWalletAdjustModal } from "@/domains/core/wallet/components/AdminWa
 - ロットの復元・対象通貨: `pnpm test src/domains/core/wallet/utils/lotPlanning.test.ts`・`utils/expiration.test.ts`
 - 文面: `pnpm test src/domains/core/wallet/messages`
 - 失効通知の送信処理: `pnpm test src/domains/core/wallet/services/server/notification/expirationNoticeSender.test.ts`
+- 残高の変更の場面（単件・一括で 1 回、required で戻る、任意の失敗は戻さない）: `pnpm test --db src/domains/core/wallet/services/server/scenes/balanceChanged.db.test.ts`
 
 ## Related
 

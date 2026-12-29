@@ -18,6 +18,7 @@ import { normalizeAmount, sanitizeMeta, resolveRequestBatchId } from "./utils";
 import type { TransactionClient } from "@/lib/drizzle";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { resolveWalletReason } from "./reasonKey";
+import { raiseWalletBalanceChanged } from "@/domains/core/wallet/services/server/scenes/balanceChanged";
 
 /** ウォレット系 audit retention（コンプライアンス対応で 2 年） */
 const WALLET_AUDIT_RETENTION_DAYS = 730;
@@ -183,6 +184,19 @@ export async function bulkAdjustByUsers(
     }));
 
     await tx.insert(WalletHistoryTable).values(historyValues);
+
+    // 場面『残高の変更』(同じ tx、変わった全員の並びで 1 回)
+    await raiseWalletBalanceChanged(tx, {
+      walletType: params.walletType,
+      changeMethod: params.changeMethod,
+      amount,
+      sourceType: params.sourceType,
+      reason: params.reason ?? null,
+      reasonCategory,
+      reasonKey,
+      requestBatchId,
+      changes: toUpdate.map((w) => ({ userId: w.user_id, walletId: w.id, balanceBefore: w.balance, balanceAfter: w.nextBalance })),
+    });
   }
 
   // 7. 「介入」ログ: チャンク単位で 1 行集約 audit。

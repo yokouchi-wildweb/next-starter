@@ -14,4 +14,14 @@ export const extensionPoints = {
     key: "key",
     overrideOf: ["enabled", "order"],
   },
+  // 場面『残高の変更』(lib/scenes、wallet.balanceChanged、段 tx だけ): <ドメイン>/plugs/walletBalanceChanged/<名前>.ts の export const item(上流の項目は 0)。
+  // 調整の履歴を書いた所(adjustBalance・bulkAdjustByUsers・bulkAdjustByType)が同じ tx で 1 回起こす。出来事 = 1 回の調整で変わった全員の並び。
+  // 例 fork の知らせ: 項目の tx の段で sendMessageToMany({ …, tx })(書き方: Extension.md「残高の変更の場面（拡張点 walletBalanceChanged）」)
+  walletBalanceChanged: {
+    change: "add",
+    plugs: true,
+    export: "item",
+    type: { from: "@/domains/core/wallet/types/balanceChanged", name: "WalletBalanceChangedItem" },
+    side: "server",
+  },
 } as const;
