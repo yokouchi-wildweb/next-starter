@@ -129,7 +129,7 @@ test("カテゴリーまるごとはカテゴリーが最初に出る送信チ�
   const view = await mount();
   const toggles = view.container.querySelectorAll('[aria-label$="をすべての通知方法で受け取らない"]');
   assert.equal(toggles.length, 2, "campaign と likes に 1 つずつ(LINE の campaign・categories に無い follows には出ない)");
-  assert.match(text(view.container), /このカテゴリーをすべての通知方法で受け取らない/);
+  assert.match(text(view.container), /このカテゴリーの全通知を無効化/);
   await act(async () => byLabel(view.container, "いいねをすべての通知方法で受け取らない")!.click());
   assert.deepEqual(calls[0], ["category", "likes", true]);
   await view.unmount();

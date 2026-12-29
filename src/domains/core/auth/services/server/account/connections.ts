@@ -24,7 +24,7 @@ export type AccountConnection = {
   connected: boolean;
   /** 提供元の側でのその人の名前(showNames が false・届いていない・つながっていなければ無い) */
   displayName?: string;
-  /** この身元がその人の最後のログインの方法(［解除］の代わりに『ほかのログイン方法を追加すると解除できます』) */
+  /** この身元がその人の最後のログインの方法(［解除］の代わりに『単独のログイン方法は解除できません』) */
   soleLogin: boolean;
   /** 解除で止まる物(付いている用途、1 用途 1 行。つながりが無ければ []) */
   stops: AccountConnectionStop[];
