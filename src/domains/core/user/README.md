@@ -36,7 +36,7 @@
 
 users の行を書くのは `services/server` だけ(状態の履歴と節目 userLifecycle を必ず通すため)。他のドメインは `userBase` も `UserTable` の書き込みも使わず、`userService` の名前のある入口を呼ぶ:
 
-- 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withUserLifecycleTransaction`。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
+- 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withAfterCommit`(`@/lib/drizzle`)。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
 - セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`(banned / security_locked への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
 - 提供元のアカウントの副作用(物理削除の時の削除・ban の時の取り消しと無効化)は user が呼ばない: auth の userLifecycle の項目が節目の TX で送り箱に積む。ログインの名前(メール・電話)は書き手が受け口 userProviderAccount の `setLoginEmail` / `setLoginPhone` を呼ぶ
 - アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userProviderAccount の項目を通す): 自前の身元 `localAccountOf`・選んだ実装のアカウント `providerAccountOf`・ログインの発行元 `loginIssuersOf`。ゲストのデモの条件は「is_demo かつメールなし かつ身元なし」(demo の `utils/guestDemoUser.ts`、身元の有無は auth の読み口)

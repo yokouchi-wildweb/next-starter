@@ -5,9 +5,8 @@ import { eq } from "drizzle-orm";
 import { userConfig } from "@/domains/user/config";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
-import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
-import { db } from "@/lib/drizzle";
+import { db, withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import { userBase } from "../userBase";
 
@@ -88,7 +87,7 @@ export async function recordFailedLogin(user: FailedLoginInput): Promise<FailedL
     // ログイン失敗応答を壊さないよう、監査ログ同様 best-effort で記録する。
     // ロックは上で確定させる(状態の履歴・節目 statusChanged の失敗でロックを戻さない)ので、履歴と節目は別の節目の TX
     try {
-      await withUserLifecycleTransaction(undefined, (tx) =>
+      await withAfterCommit(undefined, (tx) =>
         recordStatusTransition({
           userId: user.id,
           fromStatus: user.status,

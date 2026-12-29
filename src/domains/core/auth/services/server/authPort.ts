@@ -6,25 +6,34 @@
 import { getAuthAdapter, type AuthOperations } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { isBackendNotConfiguredError } from "@/lib/errors";
-
-// 節目の tx の段の印は末端のファイルから読む(節目の一覧の生成物 → auth の項目 → ここ、の輪を作らない)
-import { currentLifecycleTxStage, ProviderCallInLifecycleTxError } from "@/domains/core/user/services/server/lifecycle/txStage";
+import { currentSceneTxStage } from "@/lib/scenes/server";
 
 import { createCredentialStore } from "./credentialStore";
 
+/** 場面の tx の段で提供元の口を得ようとした誤り(プログラムの誤り: 外への副作用は enqueueOutbox(tx, …) で積む) */
+export class ProviderCallInSceneTxError extends Error {
+  constructor(label: string) {
+    super(
+      `auth: 場面の tx の段(${label})で提供元の口(getAuthOperations)を呼んだ。` +
+        "tx の段では提供元を呼ばず、外への副作用は送り箱に積む(enqueueOutbox(tx, …)、札 items/lib/scenes.md tx_stage_writes)",
+    );
+    this.name = "ProviderCallInSceneTxError";
+  }
+}
+
 /**
  * 口 auth の操作(tx を渡せば local の store はその中で読み書きする)。
- * 利用者の節目の tx の段の中では投げる(ProviderCallInLifecycleTxError): 提供元を取引の中で呼ばない、外への副作用は送り箱(D58 (4))
+ * どの場面(利用者の節目も)の tx の段の中でも投げる(ProviderCallInSceneTxError): 提供元を取引の中で呼ばない、外への副作用は送り箱
  */
 export function getAuthOperations(tx?: DbTransaction): AuthOperations {
-  const stage = currentLifecycleTxStage();
-  if (stage) throw new ProviderCallInLifecycleTxError(stage);
+  const stage = currentSceneTxStage();
+  if (stage) throw new ProviderCallInSceneTxError(stage);
   return getAuthAdapter().bind(createCredentialStore(tx));
 }
 
 /**
  * 選んだ実装のアカウントの身元の発行元(Firebase = securetoken の iss、自前 = "local")。提供元を呼ばない(字面を返すだけ)ので
- * 利用者の節目の tx の段の中でも読める。未設定(Firebase の projectId が無い等)は null
+ * 場面の tx の段の中でも読める。未設定(Firebase の projectId が無い等)は null
  */
 export function selectedAccountIssuer(): string | null {
   try {

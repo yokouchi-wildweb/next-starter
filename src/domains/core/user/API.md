@@ -124,7 +124,7 @@ const { user, isNewUser, isRejoin } = await userService.createSignupUser({
   existingUserId,           // 戻す利用者(退会者・古い仮の行)。省略 = 新規
   signup: { entry, method },// 登録の券の入口と本人確認の方法(節目 created)
   ip,                       // signupIp とログインの記録 signup（省略可）
-  tx,                       // 呼び手の tx（一番外は withUserLifecycleTransaction）
+  tx,                       // 呼び手の tx（一番外は withAfterCommit、@/lib/drizzle）
 });
 ```
 

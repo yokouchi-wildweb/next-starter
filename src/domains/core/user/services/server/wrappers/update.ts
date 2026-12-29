@@ -9,12 +9,12 @@ import { omitUndefined } from "@/lib/crud/server";
 import { hasRoleProfile, type UserRoleType } from "@/domains/core/user/constants";
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import { syncBelongsToManyRelations } from "@/lib/crud/server";
-import { db } from "@/lib/drizzle";
+import { db, withAfterCommit } from "@/lib/drizzle";
 import { assertEmailFree } from "../helpers/emailMatch";
 import { resolveUserNameForGuard, withUserNameGuard } from "../helpers/nameAvailability";
 import { assertSelfUpdateAllowed, selfUpdateSchema } from "../helpers/selfUpdate";
 import { userFacingValidationMessage } from "../helpers/validationMessage";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import type { UserLifecycleAttribute, UserProviderAccountIntent } from "@/domains/core/user/types";
 import { providerAccountItem } from "../creation/console/providerAccount";
 import { userConfig } from "@/domains/user/config";
@@ -118,7 +118,7 @@ async function applyUpdate(
   const updatedUser =
     Object.keys(updatePayload).length === 0
       ? current
-      : await withUserLifecycleTransaction(undefined, async (tx) => {
+      : await withAfterCommit(undefined, async (tx) => {
           const updated = await withUserNameGuard({ name: nameForGuard, excludeUserId: id, tx }, (guardTx) =>
             userBase.update(id, updatePayload, guardTx ?? tx),
           );

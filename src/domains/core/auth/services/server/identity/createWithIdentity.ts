@@ -12,9 +12,9 @@
 // 行を書くのは user の書き手 userService.createSignupUser(新規 = 節目 created via signup / 戻り = 同じ users.id を active に)。
 // 退会者を断るかは呼び手が先に決める(../signup/withdrawn.ts)。身元の無い利用者(デモ・シミュレーター・管理画面)はここを通らない
 
+import { withAfterCommit } from "@/lib/drizzle";
 import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
 import type { User } from "@/domains/core/user/entities";
-import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { UserLifecycleSignup } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";
@@ -43,7 +43,7 @@ export type CreateWithIdentityInput = {
   signup: UserLifecycleSignup;
   /** 新規・戻りのときの signupIp とログインの記録 signup */
   ip?: string;
-  /** 呼び手の tx(一番外は withUserLifecycleTransaction)。省略 = 自分で 1 つ開く */
+  /** 呼び手の tx(一番外は withAfterCommit)。省略 = 自分で 1 つ開く */
   tx?: DbTransaction;
 } & ({ identity: IdentityKey; account?: undefined } | { account: PreparedSignupAccount; identity?: undefined });
 
@@ -85,7 +85,7 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
     signup: input.signup,
     ip: input.ip,
   };
-  return withUserLifecycleTransaction(input.tx, async (tx) => {
+  return withAfterCommit(input.tx, async (tx) => {
     if (input.identity) {
       const identity = input.identity;
       const result = await userService.createSignupUser({ ...common, tx });

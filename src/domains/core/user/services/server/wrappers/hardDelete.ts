@@ -2,7 +2,8 @@
 // ハードデリート: DB レコードを物理削除し(提供元のアカウントは節目 hardDeleting の auth の項目が消す)、監査ログを記録。
 // アバターは users の storage binding が物理削除と同じ TX で外して消す。その人の未使用のアップロードは削除の後に取り消す（D41）
 
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { withAfterCommit } from "@/lib/drizzle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { storageObjectService } from "@/domains/core/storageObject/services/server/storageObjectService";
 import { DomainError } from "@/lib/errors";
@@ -40,7 +41,7 @@ export async function hardDelete(input: HardDeleteInput): Promise<void> {
 
   // 節目 hardDeleting(物理削除の直前、FK の cascade の前。提供元のアカウントの削除 = auth の項目もここ)と行の削除を 1 つの節目の TX で。
   // 行のファイルの片付け(storage binding の afterCommit)はこの TX の commit の後に走る(節目の順番待ち)
-  await withUserLifecycleTransaction(undefined, async (tx) => {
+  await withAfterCommit(undefined, async (tx) => {
     await runUserLifecycle("hardDeleting", lifecycleBaseOf(user), tx);
     await userBase.hardDelete(userId, tx);
   });

@@ -10,11 +10,11 @@
 import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";
-import { db } from "@/lib/drizzle";
+import { db, withAfterCommit } from "@/lib/drizzle";
 import { normalizeEmail } from "@/utils/normalizeEmail";
 
 import { withEmailUnique } from "./helpers/emailMatch";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "./lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "./lifecycle";
 import { userBase } from "./userBase";
 
 /** 1 回に読む行の数 */
@@ -44,7 +44,7 @@ export async function normalizeStoredEmails(): Promise<NormalizeStoredEmailsResu
       if (row.email === null) continue;
       const normalized = normalizeEmail(row.email);
       if (normalized === row.email) continue;
-      await withUserLifecycleTransaction(undefined, async (tx) => {
+      await withAfterCommit(undefined, async (tx) => {
         const [updated] = await withEmailUnique(() =>
           tx.update(UserTable).set({ email: normalized, updatedAt: new Date() }).where(eq(UserTable.id, row.id)).returning({ id: UserTable.id, isDemo: UserTable.isDemo }),
         );

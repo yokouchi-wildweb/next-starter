@@ -1,11 +1,11 @@
 // src/domains/core/user/services/server/wrappers/changeStatus.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import type { UserStatus } from "@/domains/core/user/types";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { writeStatusTransition } from "@/domains/core/user/services/server/statusTransition";
 import type { DbTransaction } from "@/lib/crud/server";
-import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { DomainError } from "@/lib/errors";
 import { userBase } from "../userBase";
 
@@ -44,8 +44,8 @@ export async function changeStatus(input: ChangeStatusInput, tx?: DbTransaction)
   // security_locked から別ステータスへ遷移するときは「管理者によるロック解除」。資格の行のロックの数は
   // 節目 statusChanged の auth の項目(sessionInvalidation)が同じ TX で消す
 
-  // 節目の TX(tx を渡すなら、その一番外は withUserLifecycleTransaction で開いてあること)
-  const updatedUser = await withUserLifecycleTransaction(tx, async (trx) => {
+  // 節目の TX(tx を渡すなら、その一番外は withAfterCommit で開いてあること)
+  const updatedUser = await withAfterCommit(tx, async (trx) => {
     const updated = await writeStatusTransition({
       userId,
       fromStatus: beforeStatus,

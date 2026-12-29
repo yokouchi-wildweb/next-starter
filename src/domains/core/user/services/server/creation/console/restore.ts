@@ -1,10 +1,11 @@
 // src/domains/core/user/services/server/creation/console/restore.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { createHash } from "@/utils/hash";
 import { userBase } from "../../userBase";
@@ -64,7 +65,7 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
 
   // restore（deletedAt を null に）+ 新しい情報での更新 (表示名の一意性ガード込み)・状態の履歴(節目 statusChanged)・
   // 節目 created(管理者からの再登録)・監査を 1 つの節目の TX で
-  const updatedUser = await withUserLifecycleTransaction(undefined, async (tx) => {
+  const updatedUser = await withAfterCommit(undefined, async (tx) => {
     const restored = await withUserNameGuard({ name, excludeUserId: existingUser.id, tx }, async (guardTx) => {
       await userBase.restore(existingUser.id, guardTx ?? tx);
       return userBase.update(existingUser.id, updatePayload, guardTx ?? tx);

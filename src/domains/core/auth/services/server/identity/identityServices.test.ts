@@ -110,9 +110,11 @@ mock.module("@/domains/core/auth/services/server/credentials/intentStore", {
 });
 
 // 節目の TX は偽物(呼び手の tx をそのまま渡す)
-mock.module("@/domains/core/user/services/server/lifecycle", {
+const realDrizzle = await import("@/lib/drizzle");
+mock.module("@/lib/drizzle", {
   namedExports: {
-    withUserLifecycleTransaction: async (tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(tx ?? { label: "lifecycle-tx" }),
+    ...realDrizzle,
+    withAfterCommit: async (tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(tx ?? { label: "lifecycle-tx" }),
     queueAfterCommit: () => {},
   },
 });

@@ -5,12 +5,13 @@
 // 身元を持つ利用者(ログインできる利用者)は auth の createWithIdentity が作る(ここは auth も提供元も呼ばない)。
 // 行(表示名の規則)・状態の履歴・節目 created(via)・監査 user.created を 1 つの節目の TX で
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User, UserStatusTransitionTrigger } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import { getPublicColumns, type DbTransaction } from "@/lib/crud/server";
@@ -50,7 +51,7 @@ export async function createIdentitylessUser(input: CreateIdentitylessUserInput)
     name: input.name,
   });
 
-  return withUserLifecycleTransaction(input.tx, async (tx) => {
+  return withAfterCommit(input.tx, async (tx) => {
     const [created] = (await withUserNameGuard({ name: values.name, tx }, (guardTx) =>
       (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
     )) as User[];

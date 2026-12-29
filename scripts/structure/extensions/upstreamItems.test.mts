@@ -1,6 +1,6 @@
 // scripts/structure/extensions/upstreamItems.test.mts
 // 拡張点へ移した上流の項目が、何も足さない状態で今までどおり動くことの回帰テスト(DB は使わない)。
-// - 利用者の節目 userLifecycle: 上流の項目の組(動きの検査は src/domains/core/user/services/server/lifecycle/runLifecycleItems.test.ts)
+// - 利用者の節目 userLifecycle: 上流の項目の組(動きの検査は src/domains/core/user/services/server/lifecycle/scenes.test.ts、走らせ方は src/lib/scenes/server.test.ts)
 // - コイン創出のソース: enabled false は外す。上流の項目の組(一覧の順 = ファイル名の順)
 // - 読み込み: 項目と読み手が互いを読み合っても、どの入口から読んでも壊れない(入口ごとに別プロセス)
 // fork でも走る: 動きの検査は全 Tier、上流の項目の組と既定の値の厳密な比較は Tier1 だけ(fork は項目を足し、config を書き換え、スイッチの向きを変え、機能を閉じる)

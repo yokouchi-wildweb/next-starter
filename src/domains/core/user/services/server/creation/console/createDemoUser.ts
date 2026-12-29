@@ -1,5 +1,6 @@
 // src/domains/core/user/services/server/creation/console/createDemoUser.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import { randomUUID } from "crypto";
 
 import type { User } from "@/domains/core/user/entities";
@@ -16,7 +17,7 @@ import { assertEmailAvailability } from "@/domains/core/user/services/server/hel
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 import { createHash } from "@/utils/hash";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import type { CreateDemoUserInput } from "../../../types";
@@ -149,7 +150,7 @@ function insertDemoUser(
   values: Awaited<ReturnType<typeof UserCoreSchema.parseAsync>>,
   settle: (user: User, tx: DbTransaction) => Promise<void>,
 ): Promise<User> {
-  return withUserLifecycleTransaction(undefined, async (tx) => {
+  return withAfterCommit(undefined, async (tx) => {
     const [user] = await withEmailUnique(() => tx.insert(UserTable).values(values).returning(getPublicColumns(UserTable)));
     userBase.invalidateRequestMemo();
 

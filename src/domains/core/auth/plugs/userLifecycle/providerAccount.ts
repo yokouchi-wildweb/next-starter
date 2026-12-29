@@ -9,7 +9,7 @@
 // 物理削除・user:hard-delete・切り替えの仮の行の削除が全部ここを通る(退会はアカウントを消さない)。
 // メール・電話の提供元への写しはここに無い: 書き換える user の書き手が受け口 userProviderAccount の setLoginEmail / setLoginPhone を呼ぶ(資格の操作の 3 段)
 
-import { queueAfterCommit } from "@/domains/core/user/services/server/lifecycle/transaction";
+import { queueAfterCommit } from "@/lib/drizzle";
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";
 

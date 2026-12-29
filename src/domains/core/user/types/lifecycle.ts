@@ -1,6 +1,6 @@
 // src/domains/core/user/types/lifecycle.ts
 // 利用者の節目の受け口 userLifecycle の項目と出来事の型(D30・D31)。項目 = <ドメイン>/plugs/userLifecycle/<名前>.ts の export const item。
-// 走らせ手: services/server/lifecycle/(runUserLifecycle・withUserLifecycleTransaction)
+// 節目 1 つ = 場面 1 つ(lib/scenes、名前 "user.<節目>")。走らせ手: services/server/lifecycle/(runUserLifecycle → runSceneItems、一番外の TX は withAfterCommit(@/lib/drizzle))
 
 import type { DbTransaction } from "@/lib/crud/server";
 
@@ -52,8 +52,11 @@ export type UserLifecycleStage<E> = {
 
 /** 受け口 userLifecycle の項目 */
 export type UserLifecycleItem = {
-  /** 既定 true: tx の段で投げると TX ごと戻る。false: 項目ごとの savepoint で包み、失敗はそこだけ戻して記録し続ける */
-  required?: boolean;
+  /**
+   * 必須(既定なし): true = tx の段で投げると TX ごと戻る。false = 項目ごとの savepoint で包み、失敗はそこだけ戻して記録し続ける
+   * (その項目の afterCommit の段と中で積んだ確定の後の処理は捨てる)
+   */
+  required: boolean;
   /** 閉じたドメインの項目は false を返す(省略 = 常に走る。受け口は門番を掛けずに読む) */
   enabled?: () => boolean;
 } & { [M in UserLifecycleMilestone]?: UserLifecycleStage<UserLifecycleEvents[M]> };

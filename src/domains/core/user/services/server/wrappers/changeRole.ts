@@ -1,10 +1,11 @@
 // src/domains/core/user/services/server/wrappers/changeRole.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import type { UserRoleType } from "@/domains/core/user/constants/role";
 import { assertRoleEnabled, hasRoleProfile } from "@/domains/core/user/utils/roleHelpers";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { DomainError } from "@/lib/errors";
 import { deleteProfile } from "@/domains/core/userProfile/services/server/operations/deleteProfile";
 import { userBase } from "../userBase";
@@ -42,7 +43,7 @@ export async function changeRole(input: ChangeRoleInput): Promise<User> {
 
   const updatePayload = { role: newRole } as Partial<User>;
   // 行の更新・節目 attributesChanged(role)・監査を 1 つの節目の TX で
-  const updatedUser = await withUserLifecycleTransaction(undefined, async (tx) => {
+  const updatedUser = await withAfterCommit(undefined, async (tx) => {
     const updated = await userBase.update(userId, updatePayload, tx);
     await runUserLifecycle("attributesChanged", { ...lifecycleBaseOf(updated), changed: ["role"] }, tx);
 

@@ -17,7 +17,7 @@ export type RecordStatusTransitionInput = {
   trigger: UserStatusTransitionTrigger;
   /**
    * 状態を書いた TX(必須: 本体の更新・履歴・節目 statusChanged を同じ TX に置く)。
-   * 一番外の TX は withUserLifecycleTransaction で開いてあること(節目の afterCommit の順番待ち)
+   * 一番外の TX は withAfterCommit で開いてあること(節目の afterCommit の順番待ち)
    */
   tx: DbTransaction;
 };

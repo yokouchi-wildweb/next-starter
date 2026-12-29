@@ -4,7 +4,7 @@
 // 積んだ行はコミットの後に 1 回押す(保証は定期処理 outbox-dispatch)。送り箱は ../../services/server/outboxScope.ts から読む(門番で確かめる)
 
 // user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
-import { queueAfterCommit } from "@/domains/core/user/services/server/lifecycle/transaction";
+import { queueAfterCommit } from "@/lib/drizzle";
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 
 import { withdrawConnections } from "../../services/server/connections/withdraw";

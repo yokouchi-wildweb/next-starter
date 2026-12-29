@@ -37,7 +37,9 @@ mock.module("../../services/server/identity/identityReads", {
 mock.module("../../services/server/connections/store", {
   namedExports: { clearPasswordLockStateOfUser: async (userId: string, tx: unknown) => void calls.push(`clearCredentialLock:${userId}:${tx ? "tx" : "-"}`) },
 });
-mock.module("@/lib/drizzle", { namedExports: { db: {} } });
+mock.module("@/lib/drizzle", {
+  namedExports: { db: {}, queueAfterCommit: (task: { label: string }) => void calls.push(`afterCommit:${task.label}`) },
+});
 mock.module("../../services/server/outboxScope", {
   namedExports: {
     enqueueInTx: async (_tx: unknown, input: { kind: string; payload: Record<string, unknown> }) => {
@@ -53,9 +55,6 @@ mock.module("../../services/server/outboxScope", {
     },
     kickQueued: (ids: string[]) => void calls.push(`kick:${ids.join(",")}`),
   },
-});
-mock.module("@/domains/core/user/services/server/lifecycle/transaction", {
-  namedExports: { queueAfterCommit: (task: { label: string }) => void calls.push(`afterCommit:${task.label}`) },
 });
 mock.module("@/domains/core/user/services/server/sessionBoundary", {
   namedExports: { invalidateSessionBoundary: async (userId: string, tx: unknown) => void calls.push(`boundary:${userId}:${tx ? "tx" : "-"}`) },

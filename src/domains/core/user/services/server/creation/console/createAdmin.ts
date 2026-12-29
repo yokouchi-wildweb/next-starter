@@ -1,5 +1,6 @@
 // src/domains/core/user/services/server/creation/console/createAdmin.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import { randomUUID } from "crypto";
 
 import type { User } from "@/domains/core/user/entities";
@@ -18,7 +19,7 @@ import { recordStatusTransition } from "@/domains/core/user/services/server/stat
 import { userBase } from "../../userBase";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { providerAccountItem } from "./providerAccount";
 
 export type CreateAdminInput = {
@@ -84,7 +85,7 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
   const passwordHash = await createHash(data.password);
 
   // 行・状態の履歴(節目 statusChanged)・節目 created・監査を 1 つの節目の TX で
-  const user = await withUserLifecycleTransaction(undefined, async (tx) => {
+  const user = await withAfterCommit(undefined, async (tx) => {
     const [created] = await withEmailUnique(
       () =>
         withUserNameGuard({ name: values.name, tx }, (guardTx) =>

@@ -1,8 +1,8 @@
 // src/domains/core/accountLifecycle/services/server/reactivate.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
-import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { DomainError } from "@/lib/errors";
 
@@ -35,7 +35,7 @@ export async function reactivate(userId: string): Promise<ReactivateResult> {
   const beforeStatus = user.status;
 
   // 状態・状態の履歴(節目 statusChanged、user の userService.reactivateUser)・監査を 1 つの節目の TX で
-  const updatedUser = await withUserLifecycleTransaction(undefined, async (tx) => {
+  const updatedUser = await withAfterCommit(undefined, async (tx) => {
     const updated = await userService.reactivateUser({ userId, fromStatus: beforeStatus, tx });
 
     await auditLogger.record({

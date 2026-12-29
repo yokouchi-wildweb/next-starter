@@ -10,11 +10,11 @@
 // - dryRun: 確かめと計画だけ(何も書かない)
 // 呼び手: 運用コマンド pnpm task user:bulk-change-status。後で管理画面からも同じ関数を呼ぶ(L1.34)
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import type { BulkChangeStatusParams, BulkChangeStatusResult } from "@/domains/core/user/types";
 import { BULK_STATUS_TARGETS } from "@/domains/core/user/constants/status";
 import { getRoleCategory } from "@/domains/core/user/utils/roleHelpers";
-import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { DomainError } from "@/lib/errors";
 import { userBase } from "../userBase";
 import { afterStatusChange, changeStatus } from "./changeStatus";
@@ -65,7 +65,7 @@ export async function bulkChangeStatus(params: BulkChangeStatusParams): Promise<
         continue;
       }
       try {
-        await withUserLifecycleTransaction(undefined, (trx) => changeStatus({ userId, newStatus: params.newStatus, reason }, trx));
+        await withAfterCommit(undefined, (trx) => changeStatus({ userId, newStatus: params.newStatus, reason }, trx));
         result.changed.push({ userId, from: current.status });
       } catch (error) {
         result.failed.push({ userId, error: error instanceof Error ? error.message : String(error) });

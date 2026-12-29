@@ -134,7 +134,8 @@ export const UserTable = pgTable("users", {
 
 user の書き手が節目を走らせる(項目の書き方は `Extension.md`「利用者の節目(拡張点 userLifecycle)」)。
 
-- 一番外の TX は `withUserLifecycleTransaction(tx?, fn)`(`services/server/lifecycle`): lib の確定の後の待ち行列(`withAfterCommit`、`@/lib/drizzle`)の上で afterCommit を一番外の commit の後に走らせる(ロールバックなら捨てる)。その中で tx を渡した crud の書き込みのファイルの片付け(storage binding の afterCommit)も同じ待ち行列に積まれる
+- 走らせ手: `runUserLifecycle(milestone, event, tx?)` が節目の場面(`lifecycle/scenes.ts`、`user.<節目>`)と、生成の一覧から写した場面の項目(`lifecycleEntries`、label `<ドメイン>/<名前>`)を lib の `runSceneItems`(`@/lib/scenes/server`)に渡す。順・savepoint・印は src/lib/scenes/README.md Internals
+- 一番外の TX は `withAfterCommit(tx?, fn)`(`@/lib/drizzle`、確定の後の待ち行列): afterCommit を一番外の commit の後に走らせる(ロールバックなら捨てる)。範囲の外の tx は投げる。その中で tx を渡した crud の書き込みのファイルの片付け(storage binding の afterCommit)も同じ待ち行列に積まれる
 - `created`: 作る所(createAdmin・createGeneralUser・createDemoUser・restore・createGuestDemoUser・seedCreate・createSignupUser の新規)が行・状態の履歴・監査と同じ TX で。`via` = admin / demo / seed / signup(signup は `signup: { entry, method }` も渡す)
 - `statusChanged`: `recordStatusTransition`(`statusHistory.ts`)が履歴の行と一緒に走らせる(tx 必須)。状態を書く所はどこでもこれを呼ぶので漏れない。ログインのロックだけは、ロックを先に確定させてから履歴と節目を別の TX で(履歴の失敗でロックを戻さない)
 - `attributesChanged`: `update`(名前・メール・電話・ロールのうち値が変わった鍵)・`changeRole`

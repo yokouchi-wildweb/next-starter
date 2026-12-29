@@ -1,10 +1,11 @@
 // src/domains/core/user/services/server/creation/createGuestDemoUser.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { userBase } from "../userBase";
 import { getPublicColumns } from "@/lib/crud/server";
 
@@ -23,7 +24,7 @@ export async function createGuestDemoUser(): Promise<User> {
   });
 
   // 行・状態の履歴(節目 statusChanged)・節目 created を 1 つの節目の TX で
-  return withUserLifecycleTransaction(undefined, async (tx) => {
+  return withAfterCommit(undefined, async (tx) => {
     const [user] = await tx.insert(UserTable).values(values).returning(getPublicColumns(UserTable));
     userBase.invalidateRequestMemo();
 

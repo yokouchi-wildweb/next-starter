@@ -82,12 +82,13 @@ export const override: MypageMenuItemOverride = { order: 90, title: "サイン�
 - 節目ごとに段は 2 つ
   - `tx(event, tx)`: 同じ TX の中。派生の行・同じ DB の付帯データを渡された tx で書く。外部への副作用(メール・提供元の API)は `enqueueOutbox(tx, …)` に積むだけ(core/outbox)
   - `afterCommit(event)`: 一番外のコミットの後、tx なし。失ってよい物だけ(キャッシュのタグ・印・計測)。失敗は記録して続ける。ロールバックなら走らない
-- `required`(既定 true): tx の段で投げると TX ごと戻る。`required: false` は項目ごとに savepoint で包み、失敗はその項目の書き込みだけ戻して記録し続ける
+- `required`(必須、既定なし。書かない項目は型の誤り、走らせ手も投げる): `true` = tx の段で投げると TX ごと戻る。`false` = 項目ごとに savepoint で包み、失敗はその項目の書き込みだけ戻して記録し続ける(その項目の afterCommit の段と、中で積んだ確定の後の処理は走らない)
 - `enabled?()`: 閉じたドメインの項目は false を返す(受け口は門番を掛けずに読む = `alwaysOn`)
+- 節目 1 つ = 場面 1 つ(lib/scenes、名前 `user.<節目>`、走らせ手 `runSceneItems`)。tx の段で提供元の口(`getAuthOperations`)を呼ぶと投げる
 - 順: tx の段の required → tx の段の任意 → afterCommit。同じ段の中は一覧の並び(`<ドメイン>/<名前>`)。項目どうしの順に頼らない
 - 一括の操作(一括の状態の変更など)も 1 人ずつ節目を呼ぶ: 項目は軽く、重い処理は送り箱へ
 - 失敗の目安: 失敗したらデータが食い違う物(残高・ポイントのクリア)は required、許せる物(未処理の依頼の取り消し)は `required: false`
-- 呼び手(user の書き手、走らせ方は `Internals.md`「利用者の節目の走らせ方」): `runUserLifecycle(milestone, event, tx?)`(`services/server/lifecycle`)。tx を渡すなら一番外の TX を `withUserLifecycleTransaction(tx?, fn)` で開く(afterCommit は一番外のコミットを待つ。範囲の外の tx は投げる)。tx を渡さなければ走らせ手が自分で節目の TX を開く
+- 呼び手(user の書き手、走らせ方は `Internals.md`「利用者の節目の走らせ方」): `runUserLifecycle(milestone, event, tx?)`(`services/server/lifecycle`)。tx を渡すなら一番外の TX を `withAfterCommit(tx?, fn)`(`@/lib/drizzle`)で開く(afterCommit は一番外のコミットを待つ。範囲の外の tx は投げる)。tx を渡さなければ走らせ手が自分で節目の TX を開く
 
 ```typescript
 // src/domains/<domain>/plugs/userLifecycle/<name>.ts

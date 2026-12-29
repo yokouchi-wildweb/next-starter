@@ -17,8 +17,11 @@ mock.module("@/domains/core/user/services/server/lifecycle", {
   namedExports: {
     lifecycleBaseOf: (u: { id: string; isDemo: boolean }) => ({ userId: u.id, isDemo: u.isDemo }),
     runUserLifecycle: async () => {},
-    withUserLifecycleTransaction: async (_tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ tx: true }),
   },
+});
+const realDrizzle = await import("@/lib/drizzle");
+mock.module("@/lib/drizzle", {
+  namedExports: { ...realDrizzle, withAfterCommit: async (_tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ tx: true }) },
 });
 mock.module("@/domains/core/storageObject/services/server/storageObjectService", {
   namedExports: { storageObjectService: { discardAllOwnedBy: async () => {} } },

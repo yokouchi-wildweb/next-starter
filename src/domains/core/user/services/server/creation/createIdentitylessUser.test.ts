@@ -36,12 +36,18 @@ const makeTx = (label: string) => ({
   }),
 });
 
-mock.module("@/domains/core/user/services/server/lifecycle", {
+const realDrizzle = await import("@/lib/drizzle");
+mock.module("@/lib/drizzle", {
   namedExports: {
-    withUserLifecycleTransaction: async (tx: unknown, handler: (tx: unknown) => Promise<unknown>) => {
+    ...realDrizzle,
+    withAfterCommit: async (tx: unknown, handler: (tx: unknown) => Promise<unknown>) => {
       calls.push(tx ? "lifecycleTx:outer" : "lifecycleTx:own");
       return handler(tx ?? makeTx("own"));
     },
+  },
+});
+mock.module("@/domains/core/user/services/server/lifecycle", {
+  namedExports: {
     lifecycleBaseOf: (user: { id: string; isDemo: boolean }) => ({ userId: user.id, isDemo: user.isDemo }),
     runUserLifecycle: async (milestone: string, event: Record<string, unknown>, tx: unknown) => {
       calls.push(`milestone:${milestone}`);

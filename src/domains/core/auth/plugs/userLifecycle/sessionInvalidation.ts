@@ -9,12 +9,12 @@
 // 積んだ行はコミットの後に 1 回押す(保証は定期処理 outbox-dispatch)
 // ほかの利用者の行も同じアカウントを指す時(旧 separate の頃の重複、T106)は提供元へ積まず監査 auth.provider_account.call_skipped(境界・監査はそのまま)
 
+import { queueAfterCommit } from "@/lib/drizzle";
 import { randomUUID } from "node:crypto";
 
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import type { SessionInvalidationReason } from "@/domains/core/auth/services/server/sessionInvalidation";
 // user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
-import { queueAfterCommit } from "@/domains/core/user/services/server/lifecycle/transaction";
 import { invalidateSessionBoundary } from "@/domains/core/user/services/server/sessionBoundary";
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";

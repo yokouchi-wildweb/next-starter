@@ -10,6 +10,7 @@
 // - 新規・戻りのとき、一番外のコミットの後にログインの記録 signup(best-effort)
 // 身元・login の許可・パスワードの資格は呼び手(auth)が同じ TX で書く。未認証の経路なので監査の actor は本人
 
+import { withAfterCommit } from "@/lib/drizzle";
 import { eq } from "drizzle-orm";
 
 import { auditLogger } from "@/domains/core/auditLog/services/server";
@@ -19,12 +20,7 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserActivationSchema, UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
-import {
-  lifecycleBaseOf,
-  queueAfterCommit,
-  runUserLifecycle,
-  withUserLifecycleTransaction,
-} from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, queueAfterCommit, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userBase } from "@/domains/core/user/services/server/userBase";
 import type { UserLifecycleSignup } from "@/domains/core/user/types";
@@ -49,7 +45,7 @@ export type CreateSignupUserInput = {
   /** 登録の券の入口と方法(節目 created に渡す) */
   signup: UserLifecycleSignup;
   ip?: string;
-  /** 呼び手の tx(一番外は withUserLifecycleTransaction) */
+  /** 呼び手の tx(一番外は withAfterCommit) */
   tx?: DbTransaction;
 };
 
@@ -64,7 +60,7 @@ export type CreateSignupUserResult = {
 
 export async function createSignupUser(input: CreateSignupUserInput): Promise<CreateSignupUserResult> {
   assertRoleEnabled(input.role);
-  const outcome = await withUserLifecycleTransaction(input.tx, (tx) =>
+  const outcome = await withAfterCommit(input.tx, (tx) =>
     input.existingUserId ? returnUser(tx, input, input.existingUserId) : insertUser(tx, input),
   );
   // ログインの記録 signup(db に直に書くので一番外のコミットの後。IP 無し・失敗は中で握る)

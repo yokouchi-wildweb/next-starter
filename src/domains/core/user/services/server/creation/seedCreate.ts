@@ -4,10 +4,11 @@
 // - 作るのは isDemo の利用者だけ(身元なし・パスワードなし・status active)。ログインできる利用者は作らない
 // - 状態の履歴は recordStatusTransition(demo_create)で残す(user_status_history の決まり)。節目 created(via seed)も同じ TX
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { getPublicColumns } from "@/lib/crud/server";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
@@ -36,7 +37,7 @@ export async function seedCreate(input: SeedUserInput): Promise<User> {
   });
 
   // 行・状態の履歴(節目 statusChanged)・節目 created を 1 つの節目の TX で
-  return withUserLifecycleTransaction(undefined, async (tx) => {
+  return withAfterCommit(undefined, async (tx) => {
     const [user] = await withEmailUnique(() => tx.insert(UserTable).values(values).returning(getPublicColumns(UserTable)));
     userBase.invalidateRequestMemo();
 

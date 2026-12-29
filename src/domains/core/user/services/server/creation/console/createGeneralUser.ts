@@ -1,5 +1,6 @@
 // src/domains/core/user/services/server/creation/console/createGeneralUser.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
@@ -17,7 +18,7 @@ import { userBase } from "../../userBase";
 import { providerAccountItem } from "./providerAccount";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
-import { lifecycleBaseOf, runUserLifecycle, withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
+import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 
@@ -90,7 +91,7 @@ export async function createGeneralUser(input: CreateGeneralUserInput): Promise<
       email: data.email,
       name: data.name,
     });
-    return withUserLifecycleTransaction(undefined, async (tx) => {
+    return withAfterCommit(undefined, async (tx) => {
       const [created] = await withEmailUnique(() =>
         withUserNameGuard({ name: values.name, tx }, (guardTx) =>
           (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),

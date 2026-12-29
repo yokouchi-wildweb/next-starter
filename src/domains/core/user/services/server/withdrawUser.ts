@@ -2,7 +2,7 @@
 //
 // 利用者を退会済み(withdrawn)にする user の 1 つの入口(本人の退会 accountLifecycle の withdraw・管理のソフトデリート)。
 // 状態の書き込み・状態の履歴(節目 statusChanged)・節目 cleanup(他ドメインの後片付け、受け口 userLifecycle)を呼び手の TX で行う。
-// 呼び手の一番外の TX は withUserLifecycleTransaction で開いてあること
+// 呼び手の一番外の TX は withAfterCommit で開いてあること
 
 import { eq } from "drizzle-orm";
 

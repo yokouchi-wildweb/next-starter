@@ -1,8 +1,8 @@
 // src/domains/core/accountLifecycle/services/server/withdraw.ts
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { User } from "@/domains/core/user/entities";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
-import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { DomainError } from "@/lib/errors";
 
@@ -36,7 +36,7 @@ export async function withdraw(userId: string): Promise<WithdrawResult> {
 
   const beforeStatus = user.status;
 
-  const updatedUser = await withUserLifecycleTransaction(undefined, async (tx) => {
+  const updatedUser = await withAfterCommit(undefined, async (tx) => {
     // 退会済み・状態の履歴(節目 statusChanged)・節目 cleanup(他ドメインの後片付け)は user の入口
     const updated = await userService.withdrawUser({ userId, fromStatus: beforeStatus, trigger: "self_withdraw", tx });
 

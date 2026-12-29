@@ -12,6 +12,7 @@
 // 6. 確かめた身元 → 利用者の 1 関数(bindVerifiedIdentity、認証時刻 = 券を開いた時刻)→ establishSession → 行き先
 // 失敗はどれも理由つきで audit_logs に残す(signupAudit)
 
+import { withAfterCommit } from "@/lib/drizzle";
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
 import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
@@ -22,7 +23,6 @@ import { recordTermsConsents } from "@/domains/core/legal/services/server";
 import { INVITE_CODE_REDEEM_SCOPE } from "@/domains/core/referral/constants/inviteCodeScope";
 import { hasRoleProfile, type UserRoleType } from "@/domains/core/user/constants";
 import type { User } from "@/domains/core/user/entities";
-import { withUserLifecycleTransaction } from "@/domains/core/user/services/server/lifecycle";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import type { AcquisitionExtras, AcquisitionTouch } from "@/domains/core/userAcquisition/entities/model";
@@ -133,7 +133,7 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
   // 4. 1 つの節目の取引
   let created: Awaited<ReturnType<typeof createWithIdentity>>;
   try {
-    created = await withUserLifecycleTransaction(undefined, async (tx) => {
+    created = await withAfterCommit(undefined, async (tx) => {
       if (!(await closeTicket(ticket.id, tx))) throw new TicketInvalidError();
       const external = ticket.identity && ticket.identity.issuer !== LOCAL_AUTH_ISSUER ? ticket.identity : null;
       const existedBefore = external ? await findIdentity(external, tx) : null;

@@ -1,5 +1,5 @@
 // src/lib/scenes/server.ts
-// 場面の走らせ手(1 つ。user の runLifecycleItems を持ち上げた物、D250)。一覧は渡す(lib は domain も生成の一覧も読まない)。
+// 場面の走らせ手(1 つ、D250。利用者の節目もこれで走る)。一覧は渡す(lib は domain も生成の一覧も読まない)。
 // 順: 項目の形の検査(宣言に無い段・required が boolean でない = プログラムの誤り、投げる)→ enabled と when で絞る →
 //   required の tx の段(一覧の順、投げれば呼び手の取引ごと戻る)→ 任意の tx の段(項目ごとに savepoint。失敗はそこだけ戻して記録し、
 //   その項目が積んだ確定の後の処理と自分の afterCommit の段は捨てる)→ 残った項目の afterCommit の段を確定の後の待ち行列に積む

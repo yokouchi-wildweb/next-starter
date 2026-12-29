@@ -191,7 +191,7 @@ export function buildSuffixedUserName(baseName: string, n: number, maxLength: nu
  * トランザクションを張らず write() をそのまま実行するため、既存挙動への影響はない。
  *
  * write に渡る tx は base.create / base.update / base.restore の第3引数にそのまま渡せる。
- * tx(呼び手の TX、例 節目の TX withUserLifecycleTransaction)を渡すと新しい TX を張らず、その中でロック・判定・write を行う
+ * tx(呼び手の TX、例 節目の TX withAfterCommit)を渡すと新しい TX を張らず、その中でロック・判定・write を行う
  * (write には常にその tx が渡る)。ロックは呼び手の TX の終わりで解ける
  */
 export async function withUserNameGuard<T>(
