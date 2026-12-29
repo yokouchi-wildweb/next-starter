@@ -5,7 +5,7 @@
 // - 1 人 1 回: milestones の user_id + milestone_key のユニーク(退会後の再登録など同じ users.id の
 //   2 度目の本登録では達成済みで走らない)
 // - 付与と記録は同じ tx: onAchieved に渡る tx で付与すれば、記録に失敗したとき(同時の 2 回目)付与も巻き戻る
-// - 失敗しても登録は止めない(登録は確定済み。ここで巻き戻さない)。定義ごとの失敗は evaluateMilestones の SAVEPOINT で分離
+// - 失敗しても登録は止めない(登録は確定済み。ここで巻き戻さない)。定義ごとの失敗は evaluateMilestones の savepoint(runInSavepoint)で分離
 // 詳細: src/domains/core/milestone/API.md「統合ポイント」
 
 import { gate } from "@/featureGate";

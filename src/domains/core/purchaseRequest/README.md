@@ -7,7 +7,7 @@
 - `wallet_histories` は「完了した残高変更」しか表せない。決済ページへ移る途中・決済の処理中・失敗という中間の状態を持つため、専用の表 `purchase_requests` を置く(定義: `entities/drizzle.ts`)
 - 完了の時だけ `wallet_histories` が作られ、`wallet_histories.request_batch_id = purchase_requests.id`、`purchase_requests.wallet_history_id` で互いに紐づく(`wallet_topup` の場合)
 - `purchase_type` が完了の処理の種別を決める。ビルトインは `wallet_topup` だけ。下流はダイレクト販売・物販・サブスク等を独自の `purchase_type` + 戦略として登録し、決済セッションの管理の基盤だけを使える。`wallet_type` は `requiresWalletType: false` の型では NULL 可
-- 公開のサービス `purchaseRequestService`(`services/server/purchaseRequestService.ts`、base CRUD + 購入の流れの関数)。流れの本体は `services/server/wrappers/`、完了戦略の読み手は `completion/`、ポストフックは `hooks/`、決済プロバイダは `payment/`
+- 公開のサービス `purchaseRequestService`(`services/server/purchaseRequestService.ts`、base CRUD + 購入の流れの関数)。流れの本体は `services/server/wrappers/`、完了戦略の読み手は `completion/`、場面『購入の完了』は `scenes/completed.ts`、決済プロバイダは `payment/`
 
 ### 状態遷移
 
@@ -139,7 +139,12 @@ export const strategy: PurchaseCompletionStrategy = {
 
 - 設定: 持ち主 `config.ts`、上書き `src/config/domains/purchaseRequest.config.ts`(`payment` = 支払い方法・プロバイダ・Webhook の署名ヘッダー・`debugLog`、`purchaseType` = 購入の種類)。決済プロバイダの足し方は [services/server/payment/README.md](services/server/payment/README.md)
 - 点 `purchaseRequestCompletionStrategies`: `<ドメイン>/plugs/purchaseRequestCompletionStrategies/<name>.ts` の `strategy`(Usage「purchase_type を足す」)
-- 点 `purchaseRequestCompleteHooks`(購入完了ポストフック): `<ドメイン>/plugs/purchaseRequestCompleteHooks/<名前>.ts` に `export const hook: PurchaseCompleteHook`(`{ key, priority?, handler }`)を置き `pnpm generate extensions`。`walletResult.history` は非ウォレット型で `null`
+- 点 `purchaseRequestCompleteHooks` = 購入の完了の場面(lib/scenes、名前 `purchaseRequest.completed`、段 tx だけ、上流の項目は 0)
+  - 項目: `<ドメイン>/plugs/purchaseRequestCompleteHooks/<名前>.ts` に `export const item: PurchaseCompletedItem`(`types/completed.ts`)を置き `pnpm generate extensions`
+  - 形: `{ required, order?, enabled?, when?, tx: async (event, tx) => … }`。出来事 `event` = `{ purchaseRequest, walletResult: { history } }`(`walletResult.history` は非ウォレット型で `null`)、`tx` = 購入の完了の取引
+  - required(既定なし、必ず書く): `true` = 投げれば購入の完了ごと戻る / `false` = その項目だけ savepoint で戻して記録し、購入は完了させる
+  - 並び: `order` の昇順(省略 0、同じ order は `<ドメイン>/<名前>` の順)。外への呼び出しは `enqueueOutbox(tx, …)` か `sendMessage({ …, tx })`(lib/scenes の札)
+  - 例(付与): `src/domains/core/wallet/Extension.md`「購入の特典の表示」
 - セッションのエンリッチャー(1 行スイッチ `sessionEnricher.ts`): 購入者の住所などをプロバイダに渡す(payment/README.md API)
 
 ## Internals
@@ -176,7 +181,7 @@ export const strategy: PurchaseCompletionStrategy = {
 1. `findByWebhookIdentifier(sessionId, providerName)`: `payment_session_id` → UUID なら `id` → プロバイダ固有のリゾルバー(Fincode)
 2. `completed` なら冪等に既存の結果を返す / `processing`・`failed` 以外は 400
 3. `paidAmount` があり `payment_amount` と違う → `markAsFatalFailure` で `failed` にしてから 400
-4. tx: 楽観ロック(`WHERE status IN ('processing','failed')`、0 行なら 409)→ `commitQuota` → `strategy.complete()`(戻り値に walletHistory があれば `wallet_history_id` を記録)→ クーポンの redeem(SAVEPOINT で隔離、失敗(例外、または期限切れ等で `success: false`)しても購入は完了させ `coupon_redeem_failed = true`)→ ポストフック(それぞれ SAVEPOINT で隔離、失敗はログだけ)→ マイルストーンの評価(達成分を `milestone_results` に保存、完了画面の通知に使う)
+4. tx: 楽観ロック(`WHERE status IN ('processing','failed')`、0 行なら 409)→ `commitQuota` → `strategy.complete()`(戻り値に walletHistory があれば `wallet_history_id` を記録)→ クーポンの redeem(savepoint(`runInSavepoint`)で隔離、失敗(例外、または期限切れ等で `success: false`)しても購入は完了させ `coupon_redeem_failed = true`)→ 場面『購入の完了』(`raisePurchaseCompleted`: required の項目は投げれば全体が戻る、任意の項目は savepoint で隔離し失敗はログだけ)→ マイルストーンの評価(達成分を `milestone_results` に保存、完了画面の通知に使う)
 5. コミットの後に `markUserDirty(user_id)`
 
 - `handleWebhook` は `DomainError` を 200 で飲み込むので、status を動かさずに throw すると `processing` のまま残り、ポーリングは 60 秒のタイムアウトまで待つ。`markAsFatalFailure(id, code, message)` は `WHERE status='processing'` つきで completed / failed を上書きしない
@@ -217,6 +222,7 @@ export const strategy: PurchaseCompletionStrategy = {
 ## Verification
 
 - `pnpm test src/domains/core/purchaseRequest`(`hooks/usePurchaseStatusPolling.test.ts`・`hooks/usePurchaseStatusPolling.render.test.tsx`: URL の組み立て、既定・指定のパスで completed / failed / expired / timeout)
+- `services/server/scenes/completed.test.ts`(場面『購入の完了』: 写しの label・order の並び・required、項目が出来事と tx を受ける、任意の項目の失敗は記録して続ける、required の失敗は投げる)
 - 決済の結合の確かめ(dummy・ngrok・本番前): [services/server/payment/README.md](services/server/payment/README.md) Verification
 
 ## Related

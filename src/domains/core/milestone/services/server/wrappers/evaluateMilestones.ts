@@ -8,7 +8,7 @@
 //   2. 記録を確定: insert … on conflict (user_id, milestone_key) do nothing returning。行が返らなければ
 //      並走が先に記録した = onAchieved を呼ばず結果にも出さない
 //   3. onAchieved(記録と同じ tx)→ 戻り値を metadata に update
-//   tx があるときは 1 件ごとに SAVEPOINT、無いときは 1 件ごとに db.transaction。onAchieved が投げると記録も戻る
+//   tx があるときは 1 件ごとに savepoint(runInSavepoint、@/lib/drizzle)、無いときは 1 件ごとに db.transaction。onAchieved が投げると記録も戻る
 //
 // シリーズ(order):
 //   - sequential: 段階の並び順に評価する。段階が達成したら、その下の未達成の段を下から順に先に達成させる
@@ -24,8 +24,8 @@
 // }, tx);
 // ```
 
-import { eq, and, sql, inArray } from "drizzle-orm";
-import { db } from "@/lib/drizzle";
+import { eq, and, inArray } from "drizzle-orm";
+import { db, runInSavepoint } from "@/lib/drizzle";
 import type { TransactionClient } from "@/lib/drizzle";
 import { MilestoneTable } from "@/domains/core/milestone/entities/drizzle";
 import { getMilestonesByTrigger } from "../milestoneRegistry";
@@ -67,7 +67,7 @@ function groupDefinitions(definitions: MilestoneDefinition[]): EvaluationGroup[]
  * 指定トリガーに紐づく全マイルストーンを評価し、
  * 未達成かつ条件を満たしたものを記録してから onAchieved を呼ぶ。
  *
- * tx がある場合、各マイルストーンの評価・記録は SAVEPOINT で分離される。
+ * tx がある場合、各マイルストーンの評価・記録は savepoint(runInSavepoint)で分離される。
  * 個別マイルストーンの DB エラーがトランザクション全体を汚染しない。
  *
  * @param trigger トリガー名（例: "purchase_completed"）
@@ -109,28 +109,11 @@ export async function evaluateMilestones(
     );
   const achievedKeys = new Set(achievedRows.map((r) => r.milestone_key));
 
-  let savepointSeq = 0;
+  /** tx があれば savepoint(runInSavepoint)、無ければ db.transaction の中で run する。失敗は戻して投げ直す */
+  const isolated = <T>(run: (inner: TransactionClient) => Promise<T>): Promise<T> =>
+    tx ? runInSavepoint(tx, run) : db.transaction((inner) => run(inner));
 
-  /** tx があれば SAVEPOINT、無ければ db.transaction の中で run する。失敗は戻して投げ直す */
-  const isolated = async <T>(run: (inner: TransactionClient | undefined) => Promise<T>): Promise<T> => {
-    if (!tx) return db.transaction(async (inner) => run(inner));
-    const name = `milestone_eval_${savepointSeq++}`;
-    await tx.execute(sql.raw(`SAVEPOINT ${name}`));
-    try {
-      const value = await run(tx);
-      await tx.execute(sql.raw(`RELEASE SAVEPOINT ${name}`));
-      return value;
-    } catch (error) {
-      try {
-        await tx.execute(sql.raw(`ROLLBACK TO SAVEPOINT ${name}`));
-      } catch (rollbackError) {
-        console.error(`[evaluateMilestones] SAVEPOINT ロールバック失敗:`, rollbackError);
-      }
-      throw error;
-    }
-  };
-
-  /** 条件の評価(tx がある時は SAVEPOINT の中)。投げたら false 扱いにしてログ */
+  /** 条件の評価(tx がある時は savepoint の中)。投げたら false 扱いにしてログ */
   const evaluate = async (definition: MilestoneDefinition): Promise<boolean> => {
     try {
       return await isolatedEvaluate(definition);
@@ -140,7 +123,7 @@ export async function evaluateMilestones(
     }
   };
   const isolatedEvaluate = (definition: MilestoneDefinition) =>
-    tx ? isolated(() => definition.evaluate(context, tx)) : definition.evaluate(context, undefined);
+    tx ? isolated((inner) => definition.evaluate(context, inner)) : definition.evaluate(context, undefined);
 
   /** 記録を確定してから onAchieved。記録が並走に取られていたら null。失敗は戻してログ(他を止めない) */
   const achieve = async (
@@ -149,8 +132,7 @@ export async function evaluateMilestones(
   ): Promise<boolean> => {
     try {
       const outcome = await isolated(async (inner) => {
-        const writer = inner ?? executor;
-        const inserted = await writer
+        const inserted = await inner
           .insert(MilestoneTable)
           .values({ user_id: context.userId, milestone_key: definition.key, achieved_at: new Date(), metadata: null })
           .onConflictDoNothing({ target: [MilestoneTable.user_id, MilestoneTable.milestone_key] })
@@ -165,7 +147,7 @@ export async function evaluateMilestones(
           ...(series ? { series } : {}),
         });
         if (metadata) {
-          await writer.update(MilestoneTable).set({ metadata }).where(eq(MilestoneTable.id, row.id));
+          await inner.update(MilestoneTable).set({ metadata }).where(eq(MilestoneTable.id, row.id));
         }
         return { metadata };
       });

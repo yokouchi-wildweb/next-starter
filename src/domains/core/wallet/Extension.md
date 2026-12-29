@@ -280,7 +280,7 @@ expiration: {
 
 ### 購入の特典の表示（拡張点 walletPurchaseBonuses）
 
-購入画面にランク特典・支払い方法の特典などを出す受け口。**表示だけ**で、特典の付与はサーバーの購入完了ポストフック（purchaseRequest の点 `purchaseRequestCompleteHooks`）が行う。上流の提供元は 0（特典を持たない fork の画面は今まで通り）。
+購入画面にランク特典・支払い方法の特典などを出す受け口。**表示だけ**で、特典の付与はサーバーの場面『購入の完了』の項目（purchaseRequest の点 `purchaseRequestCompleteHooks`）が行う。上流の提供元は 0（特典を持たない fork の画面は今まで通り）。
 
 ```
 <ドメイン>/plugs/walletPurchaseBonuses/<key>.ts           ← 提供元（export const provider: PurchaseBonusProvider）。fork が置く
@@ -317,13 +317,13 @@ export function rankBonusAmount(purchaseAmount: number, ratePercent: number): nu
 
 ```typescript
 // <ドメイン>/plugs/purchaseRequestCompleteHooks/rankBonus.ts（付与。サーバー）
-import type { PurchaseCompleteHook } from "@/domains/core/purchaseRequest/services/server/hooks/purchaseCompleteHookRegistry";
+import type { PurchaseCompletedItem } from "@/domains/core/purchaseRequest/types/completed";
 import { rankBonusAmount } from "@/domains/rankBonus/utils/rankBonusAmount";
 
-export const hook: PurchaseCompleteHook = {
-  key: "rank_bonus",
-  priority: 10,
-  handler: async ({ purchaseRequest, tx }) => {
+export const item: PurchaseCompletedItem = {
+  required: false, // 付与に失敗しても購入は完了させる(true = 購入ごと戻す)
+  order: 10,
+  tx: async ({ purchaseRequest }, tx) => {
     const rate = await findRankRate(purchaseRequest.user_id, tx); // fork のサービス
     const amount = rankBonusAmount(purchaseRequest.amount, rate);
     // amount を walletService で付与する(tx を使う)

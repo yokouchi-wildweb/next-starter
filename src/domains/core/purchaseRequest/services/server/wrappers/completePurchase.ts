@@ -1,8 +1,8 @@
 // src/domains/core/purchaseRequest/services/server/wrappers/completePurchase.ts
 // 購入完了処理（Webhook / ポーリングから呼び出し）
 
-import { and, eq, or, sql } from "drizzle-orm";
-import { db } from "@/lib/drizzle";
+import { and, eq, or } from "drizzle-orm";
+import { db, runInSavepoint, withAfterCommit } from "@/lib/drizzle";
 import { PurchaseRequestTable } from "@/domains/core/purchaseRequest/entities/drizzle";
 import type { PurchaseRequest } from "@/domains/core/purchaseRequest/entities/model";
 import { DomainError } from "@/lib/errors";
@@ -13,7 +13,7 @@ import { couponService } from "@/domains/core/coupon/services/server/couponServi
 import { gate } from "@/featureGate";
 import { PURCHASE_DISCOUNT_CATEGORY } from "../../../types/couponEffect";
 import { commitQuota } from "@/domains/core/purchaseQuota/services/server/wrappers/purchaseQuotaHelper";
-import { getPurchaseCompleteHooks } from "../hooks/purchaseCompleteHookRegistry";
+import { raisePurchaseCompleted } from "../scenes/completed";
 import { markUserDirty } from "@/lib/userDirty/server";
 import { getPurchaseCompletionStrategy } from "../completion";
 import { findByWebhookIdentifier } from "./purchaseHelpers";
@@ -80,7 +80,8 @@ export async function completePurchase(
   }
 
   // 5. トランザクションでウォレット更新とステータス更新を実行
-  const result = await db.transaction(async (tx: TransactionClient) => {
+  // 一番外の取引は確定の後の待ち行列の範囲で開く(場面・crud の片付けが積む物を一番外の確定の後に走らせる)
+  const result = await withAfterCommit(undefined, async (tx: TransactionClient) => {
     // 楽観的ロック: processing または failed（Webhook順序逆転の救済）の場合のみ更新
     const [updated] = await tx
       .update(PurchaseRequestTable)
@@ -142,8 +143,8 @@ export async function completePurchase(
     }
 
     // クーポン使用処理（クーポンコードが記録されている場合）
-    // SAVEPOINT で囲み、redeem / ハンドラー内で SQL エラーが起きても外側 tx が
-    // abort 状態にならないようにする（ポストフックと同じ隔離パターン）。
+    // savepoint(runInSavepoint)で囲み、redeem / ハンドラー内で SQL エラーが起きても外側 tx が
+    // abort 状態にならないようにする（場面『購入の完了』の任意の項目と同じ隔離）。
     // 囲まないと catch 内の coupon_redeem_failed 更新自体が失敗し、購入完了ごと巻き戻る。
     // クーポンの機能が閉じているときは消費を飛ばす（開始で断るので通常は来ない。閉じる前に始まった購入だけ）
     if (purchaseRequest.coupon_code && !gate.enabled("coupon")) {
@@ -151,43 +152,35 @@ export async function completePurchase(
         `[completePurchase] クーポンの機能が閉じているため消費を飛ばした: code=${purchaseRequest.coupon_code}, requestId=${purchaseRequest.id}`,
       );
     } else if (purchaseRequest.coupon_code) {
-      const couponSavepoint = "purchase_coupon_redeem";
+      const couponCode = purchaseRequest.coupon_code;
       // redeem が不成立（期限切れ・上限到達など success: false）でも例外と同じく失敗として記録する。
       // 記録しないと割引だけが適用され、使用履歴の無い購入になる
       let redeemFailed = false;
       try {
-        await tx.execute(sql.raw(`SAVEPOINT ${couponSavepoint}`));
         // 購入入口は purchase_discount カテゴリのみ受理（招待コード等の取り違えは category_mismatch で不成立）
-        const redeemResult = await couponService.redeemWithEffect(
-          purchaseRequest.coupon_code,
-          purchaseRequest.user_id,
-          {
-            purchaseRequestId: purchaseRequest.id,
-            // 割引適用後の実支払額。onRedeemed の計算基数になり、couponHistory.metadata にも残る
-            paymentAmount: purchaseRequest.payment_amount,
-          },
-          tx,
-          { scope: { categories: [PURCHASE_DISCOUNT_CATEGORY] } },
+        const redeemResult = await runInSavepoint(tx, (savepoint) =>
+          couponService.redeemWithEffect(
+            couponCode,
+            purchaseRequest.user_id,
+            {
+              purchaseRequestId: purchaseRequest.id,
+              // 割引適用後の実支払額。onRedeemed の計算基数になり、couponHistory.metadata にも残る
+              paymentAmount: purchaseRequest.payment_amount,
+            },
+            savepoint,
+            { scope: { categories: [PURCHASE_DISCOUNT_CATEGORY] } },
+          ),
         );
-        await tx.execute(sql.raw(`RELEASE SAVEPOINT ${couponSavepoint}`));
         if (!redeemResult.success) {
           redeemFailed = true;
           console.error(
-            `[completePurchase] クーポンredeem不成立: code=${purchaseRequest.coupon_code}, requestId=${purchaseRequest.id}, reason=${redeemResult.reason}`,
+            `[completePurchase] クーポンredeem不成立: code=${couponCode}, requestId=${purchaseRequest.id}, reason=${redeemResult.reason}`,
           );
         }
       } catch (error) {
-        try {
-          await tx.execute(sql.raw(`ROLLBACK TO SAVEPOINT ${couponSavepoint}`));
-        } catch (rollbackError) {
-          console.error("[completePurchase] クーポン SAVEPOINT ロールバック失敗:", rollbackError);
-        }
-        // クーポンredeem失敗は購入完了をブロックしない
+        // クーポンredeem失敗は購入完了をブロックしない(savepoint の中だけ戻る)
         // ただし失敗をDBに記録して管理者が後から検知・対応できるようにする
-        console.error(
-          `[completePurchase] クーポンredeem失敗: code=${purchaseRequest.coupon_code}, requestId=${purchaseRequest.id}`,
-          error,
-        );
+        console.error(`[completePurchase] クーポンredeem失敗: code=${couponCode}, requestId=${purchaseRequest.id}`, error);
         redeemFailed = true;
       }
       if (redeemFailed) {
@@ -201,28 +194,11 @@ export async function completePurchase(
     // 戦略結果から wallet_history_id を決定（非ウォレット戦略では null）
     const walletHistoryId = strategyResult.walletHistory?.id ?? null;
 
-    // ポストフック実行（登録済みフックがなければ何もしない）
-    const purchaseCompleteHooks = getPurchaseCompleteHooks();
-    for (let i = 0; i < purchaseCompleteHooks.length; i++) {
-      const hook = purchaseCompleteHooks[i];
-      const savepointName = `purchase_hook_${i}`;
-      try {
-        await tx.execute(sql.raw(`SAVEPOINT ${savepointName}`));
-        await hook.handler({
-          purchaseRequest: { ...updated, wallet_history_id: walletHistoryId } as PurchaseRequest,
-          walletResult: { history: strategyResult.walletHistory },
-          tx,
-        });
-        await tx.execute(sql.raw(`RELEASE SAVEPOINT ${savepointName}`));
-      } catch (error) {
-        try {
-          await tx.execute(sql.raw(`ROLLBACK TO SAVEPOINT ${savepointName}`));
-        } catch (rollbackError) {
-          console.error(`[completePurchase] SAVEPOINT ロールバック失敗 (hook: ${hook.key}):`, rollbackError);
-        }
-        console.error(`[completePurchase] ポストフック "${hook.key}" の実行中にエラー:`, error);
-      }
-    }
+    // 場面『購入の完了』(同じ tx。任意の項目の失敗はその項目だけ戻して記録、required の項目が投げれば購入の完了ごと戻る)
+    await raisePurchaseCompleted(tx, {
+      purchaseRequest: { ...updated, wallet_history_id: walletHistoryId } as PurchaseRequest,
+      walletResult: { history: strategyResult.walletHistory },
+    });
 
     // マイルストーン評価（登録済みマイルストーンがなければ何もしない）。
     // マイルストーンの機能が閉じているときは評価しない（結果は空。付け足しの連携、D47）

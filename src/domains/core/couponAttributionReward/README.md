@@ -176,7 +176,7 @@ await couponAttributionRewardService.getRecipientSummary(userId);
 grant の保証:
 
 - 冪等: 同じ `couponHistory.id` で何度呼んでも付与は 1 回（`already_fulfilled`）
-- 失敗隔離: 内部を SAVEPOINT で囲むため、付与失敗（ウォレット制約など）は外側 tx を abort させない。`failed` 行を残して `{ status: "failed" }` を返す。購入完了を止めない
+- 失敗隔離: 内部を savepoint(`runInSavepoint`、`@/lib/drizzle`)で囲むため、付与失敗（ウォレット制約など）は外側 tx を abort させない。`failed` 行を残して `{ status: "failed" }` を返す。購入完了を止めない
 - 自己帰属: `redeemer === recipient` は `skipped/self_attribution`（基底の `self_redeem_forbidden` が先に弾く前提の保険）
 - ウォレット付与は `walletService.adjustBalance`（`sourceType: "system"`, `requestBatchId = coupon_history_id`）。監査 `wallet.balance.adjusted` はそちらで記録される
 - 成功時 `markUserDirty(recipient)` を呼ぶ（コミット後の派生値再計算）

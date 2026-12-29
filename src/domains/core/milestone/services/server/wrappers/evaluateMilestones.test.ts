@@ -1,4 +1,4 @@
-// 評価エンジンの検査(DB は偽物: 記録の表を配列で持ち、SAVEPOINT / transaction の巻き戻しをまねる。読み手も偽物)。
+// 評価エンジンの検査(DB は偽物: 記録の表を配列で持ち、transaction(tx の上では savepoint = runInSavepoint)の巻き戻しをまねる。読み手も偽物)。
 // - 1 段階: 達成済みは skip、true で記録 → onAchieved → metadata、false は何もしない、エラーは他を止めない
 // - 記録が先: 記録が並走に取られていたら onAchieved を呼ばない / onAchieved が投げたら記録も戻る
 // - sequential: 並び順に評価、上の段の達成で下の未達成の段を下から先に達成(viaHigherStage)、既達成の段は評価しない
@@ -17,7 +17,6 @@ const log: string[] = [];
 let raceKeys = new Set<string>();
 
 function makeExecutor(label: string) {
-  const savepoints = new Map<string, Row[]>();
   let lastInsertedId: string | null = null;
   const executor = {
     select: () => ({
@@ -48,16 +47,10 @@ function makeExecutor(label: string) {
         },
       }),
     }),
-    execute: async (query: { queryChunks?: { value?: string[] }[] } | unknown) => {
-      const text = JSON.stringify(query);
-      const name = /milestone_eval_\d+/.exec(text)?.[0] ?? "";
-      if (text.includes("ROLLBACK TO SAVEPOINT")) rows = savepoints.get(name) ?? rows;
-      else if (text.includes("RELEASE SAVEPOINT")) savepoints.delete(name);
-      else if (text.includes("SAVEPOINT")) savepoints.set(name, rows.map((r) => ({ ...r })));
-    },
+    // 取引(db の上)も savepoint(tx の上の入れ子)も同じ巻き戻し。記録に出すのは db の上の取引だけ
     transaction: async <T,>(run: (inner: unknown) => Promise<T>): Promise<T> => {
       const snapshot = rows.map((r) => ({ ...r }));
-      log.push(`${label}:transaction`);
+      if (label === "db") log.push(`${label}:transaction`);
       try {
         return await run(makeExecutor(`${label}-inner`));
       } catch (error) {
@@ -71,7 +64,8 @@ function makeExecutor(label: string) {
 
 const fakeDb = makeExecutor("db");
 let definitions: MilestoneDefinition[] = [];
-mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb } });
+const realDrizzle = await import("@/lib/drizzle");
+mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb, runInSavepoint: realDrizzle.runInSavepoint } });
 mock.module("../milestoneRegistry", { namedExports: { getMilestonesByTrigger: () => definitions } });
 
 let evaluateMilestones: typeof import("./evaluateMilestones").evaluateMilestones;

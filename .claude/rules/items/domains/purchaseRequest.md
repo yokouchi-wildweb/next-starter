@@ -14,7 +14,8 @@ using:
 - null_wallet_urls: a type with wallet_type null implements buildCallbackUrls
 - strategy_hooks: onFail / onExpire are idempotent, onFail never throws
 - metadata: validate it yourself (core does not) | not the bankTransferImageJudgment key | FK / search / aggregate axes → a side table
-- wallet_hook: a wallet-only post hook returns early unless purchase_type is wallet_topup
+- completed_scene: work on a completed purchase = a purchaseRequestCompleteHooks item (scene purchaseRequest.completed, tx stage only, export const item, required written, order for the sequence) | true = a throw rolls the completion back, false = its savepoint only
+- wallet_hook: a wallet-only completed item returns early (when or the tx stage) unless purchase_type is wallet_topup
 - polling_values: usePurchaseStatusPolling takes paths, never functions or parts
 - prod_log: payment.debugLog stays false in production (PII)
 editing:

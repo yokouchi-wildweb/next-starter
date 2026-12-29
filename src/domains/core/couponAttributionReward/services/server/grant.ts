@@ -5,7 +5,7 @@
 //
 // 設計:
 //  - 冪等キー = coupon_history_id。同じ消込で何度呼んでも付与は 1 回
-//  - 呼び出し側 tx（購入完了 tx 等）に乗せられる。乗せた場合も、内部を SAVEPOINT で
+//  - 呼び出し側 tx（購入完了 tx 等）に乗せられる。乗せた場合も、内部を savepoint(runInSavepoint)で
 //    囲むことで付与失敗が外側 tx を abort させない（failed 行を残して外側は続行）
 //  - 金額・通貨の決定は呼び出し側（下流ハンドラー）の責務。ここは「渡された額を安全に付与する」だけ
 //  - 通知は内蔵しない（通知テーブルは tx に乗らず、外側ロールバック時に不整合になるため）。
@@ -13,7 +13,7 @@
 
 import { and, eq, sql } from "drizzle-orm";
 
-import { runWithTransaction, type TransactionClient } from "@/lib/drizzle";
+import { runInSavepoint, runWithTransaction, type TransactionClient } from "@/lib/drizzle";
 import { markUserDirty } from "@/lib/userDirty/server";
 import { DomainError } from "@/lib/errors";
 import { walletService } from "@/domains/core/wallet/services/server/walletService";
@@ -105,7 +105,7 @@ export async function grantAttributionReward(
       return { status: "already_fulfilled", reward };
     }
 
-    // 2. 付与（SAVEPOINT 隔離）
+    // 2. 付与（savepoint で隔離）
     return fulfillRewardRow(trx, reward, {
       reason: params.reason ?? DEFAULT_REASON,
       reasonCategory: params.reasonCategory ?? "bonus",
@@ -150,67 +150,60 @@ export async function retryAttributionReward(
 /**
  * 台帳行 1 件に対するウォレット付与 + 状態確定。
  *
- * SAVEPOINT で囲み、adjustBalance 内の SQL エラー等で外側 tx が abort 状態に
- * ならないようにする。失敗時は ROLLBACK TO の後に failed を記録して返す（throw しない）。
+ * savepoint(runInSavepoint、@/lib/drizzle)で囲み、adjustBalance 内の SQL エラー等で外側 tx が abort 状態に
+ * ならないようにする。失敗時は savepoint の中だけ戻した後に failed を記録して返す（throw しない）。
  */
 async function fulfillRewardRow(
   trx: TransactionClient,
   reward: CouponAttributionReward,
   options: { reason: string; reasonCategory: ReasonCategory; reasonKey: string | null },
 ): Promise<Exclude<GrantAttributionRewardResult, { status: "skipped" }>> {
-  const savepoint = `coupon_attr_reward_${reward.id.replace(/-/g, "_")}`;
   try {
-    await trx.execute(sql.raw(`SAVEPOINT ${savepoint}`));
-
-    const walletResult = await walletService.adjustBalance(
-      {
-        userId: reward.recipient_user_id,
-        walletType: reward.wallet_type,
-        changeMethod: "INCREMENT",
-        amount: reward.amount,
-        sourceType: "system",
-        requestBatchId: reward.coupon_history_id,
-        reason: options.reason,
-        reasonCategory: options.reasonCategory,
-        reasonKey: options.reasonKey,
-        meta: {
-          couponId: reward.coupon_id,
-          couponHistoryId: reward.coupon_history_id,
-          couponAttributionRewardId: reward.id,
+    const updated = await runInSavepoint(trx, async (savepoint) => {
+      const walletResult = await walletService.adjustBalance(
+        {
+          userId: reward.recipient_user_id,
+          walletType: reward.wallet_type,
+          changeMethod: "INCREMENT",
+          amount: reward.amount,
+          sourceType: "system",
+          requestBatchId: reward.coupon_history_id,
+          reason: options.reason,
+          reasonCategory: options.reasonCategory,
+          reasonKey: options.reasonKey,
+          meta: {
+            couponId: reward.coupon_id,
+            couponHistoryId: reward.coupon_history_id,
+            couponAttributionRewardId: reward.id,
+          },
         },
-      },
-      trx,
-    );
+        savepoint,
+      );
 
-    const [updated] = await trx
-      .update(CouponAttributionRewardTable)
-      .set({
-        status: "fulfilled",
-        wallet_history_id: walletResult.history?.id ?? null,
-        fulfilled_at: sql`now()`,
-        failure_reason: null,
-        updatedAt: sql`now()`,
-      })
-      .where(
-        and(
-          eq(CouponAttributionRewardTable.id, reward.id),
-          eq(CouponAttributionRewardTable.status, reward.status),
-        ),
-      )
-      .returning();
-
-    await trx.execute(sql.raw(`RELEASE SAVEPOINT ${savepoint}`));
+      const [row] = await savepoint
+        .update(CouponAttributionRewardTable)
+        .set({
+          status: "fulfilled",
+          wallet_history_id: walletResult.history?.id ?? null,
+          fulfilled_at: sql`now()`,
+          failure_reason: null,
+          updatedAt: sql`now()`,
+        })
+        .where(
+          and(
+            eq(CouponAttributionRewardTable.id, reward.id),
+            eq(CouponAttributionRewardTable.status, reward.status),
+          ),
+        )
+        .returning();
+      return row;
+    });
 
     // 受取人の派生値（残高キャッシュ等）をコミット後再計算対象にする
     markUserDirty(reward.recipient_user_id);
 
     return { status: "fulfilled", reward: updated as CouponAttributionReward };
   } catch (error) {
-    try {
-      await trx.execute(sql.raw(`ROLLBACK TO SAVEPOINT ${savepoint}`));
-    } catch (rollbackError) {
-      console.error("[couponAttributionReward] SAVEPOINT ロールバック失敗:", rollbackError);
-    }
     console.error(
       `[couponAttributionReward] 付与失敗: rewardId=${reward.id}, recipient=${reward.recipient_user_id}`,
       error,
