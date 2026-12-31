@@ -1,13 +1,14 @@
 // scripts/runner/task/discover.test.ts — pnpm test scripts/runner/task/discover.test.ts
-// ドメインのタスク・移行の走査(scan.mjs)と読み込み(discover.ts): 名前の形・種類・タスクでない物・止まる置き方・古い置き場の残り。
-// 一時のフォルダに木を作って確かめる(リポジトリの本物の木は最後の 1 件だけ)。
+// ドメインのタスク・移行の走査(scan.mjs)と読み込み(discover.ts): 名前の形・種類・タスクでない物・止まる置き方・古い置き場の残り・試し走りの宣言。
+// 一時のフォルダに木を作って確かめる(リポジトリの本物の木は名前に「本物の木」「上流の」が付く 2 件だけ)。
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
+import { stripComments } from "../../../src/lib/screens/node.mjs";
 import { listOneShotTasks, loadOneShotTask } from "./discover";
 import { cronTaskNames, scanTasks, taskNamesIn } from "./scan.mjs";
 
@@ -155,19 +156,50 @@ test("リポジトリの本物の木: 置き方の誤りが無く、全部のタ
   }
 });
 
-test("上流の作業の試し走りの宣言: dryRun: true を持つ作業(kind task)は --dry-run で書かない 7 つだけ(宣言を足す・外す時はこの表も)", async () => {
-  const repo = path.join(import.meta.dirname, "../../..");
-  // 移行(kind migration)は表に入れない: 流し終えたら消す(core/scripts.md migrations)ので、表が移行のたびに変わる(注文 117 と同じ向き、124)
-  const upstream = listOneShotTasks(repo).filter((t) => !t.local && t.kind === "task" && t.file.startsWith("src/domains/core/"));
-  const declared: string[] = [];
-  for (const f of upstream) if ((await loadOneShotTask(repo, f)).dryRun === true) declared.push(f.name);
-  assert.deepEqual(declared.sort(), [
-    "user:bulk-change-status",
-    "user:hard-delete",
-    "user:name-dedup",
-    "wallet:bulk-grant",
-    "wallet:lots-init-from-history",
-    "wallet:reverse-history",
-    "walletHistory:reason-key-backfill",
-  ]);
+/**
+ * 作業が引数 --dry-run を読むか: 作業のファイルと、そこから読む同じフォルダの部品 ./lib.* のコードに "--dry-run" の文字列があるか(コメント・使い方の文の中は数えない)
+ */
+function readsDryRun(root: string, file: string): boolean {
+  const code = stripComments(readFileSync(path.join(root, file), "utf8"));
+  const libs = [...code.matchAll(/["']\.\/(lib\.[\w.-]+?)(?:\.ts)?["']/g)].map((m) => path.join(root, path.dirname(file), `${m[1]}.ts`));
+  return [code, ...libs.map((lib) => stripComments(readFileSync(lib, "utf8")))].some((text) => /(["'])--dry-run\1/.test(text));
+}
+
+/** 試し走りの宣言(dryRun: true)と、--dry-run を読む作りの食い違い */
+async function dryRunMismatches(root: string, tasks: ReturnType<typeof listOneShotTasks>): Promise<string[]> {
+  const problems: string[] = [];
+  for (const task of tasks) {
+    const declared = (await loadOneShotTask(root, task)).dryRun === true;
+    const reads = readsDryRun(root, task.file);
+    if (declared && !reads) problems.push(`${task.file}: dryRun: true を宣言しているのに --dry-run を読んでいません(付けて走らせると本当に書く)`);
+    if (!declared && reads) problems.push(`${task.file}: --dry-run を読むのに dryRun: true の宣言がありません(ランナーが試し走りを止める)`);
+  }
+  return problems;
+}
+
+test("試し走りの宣言の食い違い: 宣言だけ・読むだけを名指し、部品 lib.* で読む物は合う、コメントと使い方の文は読んだと数えない", async () => {
+  const task = (name: string, declared: boolean, head: string, run: string) =>
+    `${head}\nexport const task = { name: "shop:${name}", ${declared ? "dryRun: true, " : ""}run: async () => (${run}) };\n`;
+  const inline = '{ dry: process.argv.includes("--dry-run") }';
+  const root = tree({
+    "src/domains/shop/scripts/tasks/both.ts": task("both", true, "", inline),
+    "src/domains/shop/scripts/tasks/declared-only.ts": task("declared-only", true, '// args.includes("--dry-run")\nconst USAGE = "pnpm task shop:declared-only -- [--dry-run]";', "{ USAGE }"),
+    "src/domains/shop/scripts/tasks/lib.args.ts": 'export const isDry = () => process.argv.includes("--dry-run");\n',
+    "src/domains/shop/scripts/tasks/neither.ts": task("neither", false, "", "{}"),
+    "src/domains/shop/scripts/tasks/reads-only.ts": task("reads-only", false, "", inline),
+    "src/domains/shop/scripts/tasks/via-lib.ts": task("via-lib", true, 'import { isDry } from "./lib.args";', "{ dry: isDry() }"),
+  });
+  const problems = await dryRunMismatches(root, listOneShotTasks(root));
+  assert.equal(problems.length, 2, problems.join("\n"));
+  assert.match(problems[0], /declared-only\.ts: dryRun: true を宣言しているのに/);
+  assert.match(problems[1], /reads-only\.ts: --dry-run を読むのに/);
+});
+
+test("上流の作業・移行: 試し走りの宣言(dryRun: true)と --dry-run を読む作りが一致する", async () => {
+  // ランナーは宣言を信じて本体を呼ぶので、読まない作業の宣言は本当に書く。名前の一覧は持たない(作業を足す・消すたびに古くなる)。
+  // 上流の作業だけ: fork の作業は services の中で読むことがあり、この読み方では追えない
+  const root = path.resolve(import.meta.dirname, "../../..");
+  const upstream = listOneShotTasks(root).filter((t) => !t.local && t.file.startsWith("src/domains/core/"));
+  const problems = await dryRunMismatches(root, upstream);
+  assert.deepEqual(problems, [], problems.join("\n"));
 });

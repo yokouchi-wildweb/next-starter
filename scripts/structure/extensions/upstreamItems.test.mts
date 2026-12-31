@@ -40,7 +40,6 @@ import { messageRegistry } from "@/registry/messageRegistry";
 import { messagingLayouts } from "@/domains/core/messaging/extensions/messagingLayouts";
 import { configEnabled } from "@/featureGate/node";
 import { assertUpstreamItems as assertUpstreamItemsIn, readForkIdentity } from "@/lib/forkOwnership/node.mjs";
-import { listOneShotTasks, loadOneShotTask } from "../../runner/task/discover";
 import { itemsOf, planExtensions } from "./extensions.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -143,28 +142,6 @@ test("提供元の出来事 connectionEvents: 上流の項目は auth の lineFr
   assert.equal(upstream.plug.provider, "line");
   assert.deepEqual([...upstream.plug.kinds], ["follow", "unfollow"]);
   if (isTier1) assert.deepEqual(connectionEvents.map((entry) => `${entry.domain}/${entry.name}`), ["auth/lineFriendStatus"]);
-});
-
-test("タスクの走査: 上流のドメインのタスク・移行 14 本、名前の一致と読み込み(置き方の誤りの形は scripts/runner/task/discover.test.ts)", async () => {
-  const tasks = listOneShotTasks(ROOT).filter((t) => t.file.startsWith("src/domains/core/"));
-  assert.deepEqual(tasks.map((t) => t.name), [
-    "analytics:rollup-backfill",
-    "messaging:overrides-to-simple",
-    "outbox:reprocess",
-    "pairedDevice:pair",
-    "purchaseQuota:cleanup",
-    "setting:maintenance-unlock",
-    "user:bulk-change-status",
-    "user:hard-delete",
-    "user:name-dedup",
-    "user:status-history-backfill",
-    "wallet:bulk-grant",
-    "wallet:lots-init",
-    "wallet:lots-init-from-history",
-    "wallet:reverse-history",
-    "walletHistory:reason-key-backfill",
-  ]);
-  for (const file of tasks) assert.equal((await loadOneShotTask(ROOT, file)).name, file.name);
 });
 
 test("システムの連絡: 上流の auth・user の連絡は生成の一覧にあり、レイアウトを持つ", async () => {
