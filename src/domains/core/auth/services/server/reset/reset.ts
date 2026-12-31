@@ -112,7 +112,6 @@ export function createPasswordReset<Bound, Established extends { requiresReactiv
       accountId: holder.identity.subject,
       issuer: holder.identity.issuer,
       email: link.email,
-      phoneNumber: null,
       authTime: Math.floor(now().getTime() / 1000),
       method: "pwd",
     });

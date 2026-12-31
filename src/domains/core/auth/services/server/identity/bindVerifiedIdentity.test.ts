@@ -59,7 +59,6 @@ const user = (sessionsInvalidatedAt: Date | null) => ({
 const verified = (authTime: number | null) => ({
   accountId: "fb-uid",
   email: "a@example.test",
-  phoneNumber: null,
   authTime,
   issuer: "https://securetoken.google.com/demo-project",
   method: "link" as const,

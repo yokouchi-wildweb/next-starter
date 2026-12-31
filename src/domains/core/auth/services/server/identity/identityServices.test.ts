@@ -140,9 +140,9 @@ before(async () => {
         accountIssuer: () => state.issuer || FIREBASE,
         findAccountByEmail: async (email: string) => {
           calls.push(`findAccountByEmail:${email}`);
-          return state.existing ? { accountId: "other", email, phoneNumber: null, disabled: false, hasPassword: true } : null;
+          return state.existing ? { accountId: "other", email, disabled: false, hasPassword: true } : null;
         },
-        getAccount: async (accountId: string) => ({ accountId, email: null, phoneNumber: null, disabled: false, hasPassword: state.hasPassword }),
+        getAccount: async (accountId: string) => ({ accountId, email: null, disabled: false, hasPassword: state.hasPassword }),
         updateAccount: async (accountId: string, input: { password?: string }) => {
           calls.push(`updateAccount:${accountId}:${input.password}`);
           if (state.createError) throw state.createError;
@@ -314,7 +314,7 @@ test("userProviderAccount の auth の項目: ログインの名前(メールは
   assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: null });
   state.hasPassword = true;
   state.accountSubject = null;
-  assert.deepEqual(await item.setLoginPhone({ userId: "u1", phoneNumber: null }), { intentId: null });
+  assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: null });
   state.accountSubject = "acc-1";
   // Google がつながったままパスワードを足したアカウント: メールはログインの名前なので提供元へ書く
   assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: "i1" });

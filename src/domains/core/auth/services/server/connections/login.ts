@@ -71,7 +71,6 @@ export async function completeConnectionLogin(input: ConnectionLoginInput): Prom
     bound = await bindVerifiedIdentity({
       accountId: verified.subject,
       email: verified.email,
-      phoneNumber: null,
       authTime: verified.authTime ?? input.exchangedAt,
       issuer: verified.issuer,
       method: "oauth",

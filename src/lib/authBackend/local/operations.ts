@@ -18,7 +18,6 @@ function toAccount(record: LocalCredentialRecord): AuthAccount {
   return {
     accountId: record.accountId,
     email: record.email,
-    phoneNumber: record.phoneNumber,
     disabled: record.disabled,
     hasPassword: record.passwordHash !== null,
   };
@@ -35,7 +34,6 @@ export function createLocalAuthOperations(store: LocalCredentialStore): AuthOper
         email,
         passwordHash: await hashPassword(password),
         displayName: displayName ?? null,
-        phoneNumber: null,
         disabled: false,
       });
     },
@@ -55,7 +53,6 @@ export function createLocalAuthOperations(store: LocalCredentialStore): AuthOper
       if (input.email !== undefined) patch.email = input.email;
       if (input.password !== undefined) patch.passwordHash = await hashPassword(input.password);
       if (input.displayName !== undefined) patch.displayName = input.displayName;
-      if (input.phoneNumber !== undefined) patch.phoneNumber = input.phoneNumber;
       if (input.disabled !== undefined) patch.disabled = input.disabled;
       await store.update(accountId, patch);
     },
@@ -88,7 +85,6 @@ export function createLocalAuthOperations(store: LocalCredentialStore): AuthOper
       return {
         accountId: record.accountId,
         email: record.email,
-        phoneNumber: record.phoneNumber,
         authTime: null,
         issuer: LOCAL_AUTH_ISSUER,
         method: "pwd",

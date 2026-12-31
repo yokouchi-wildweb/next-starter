@@ -4,8 +4,8 @@
 // (auth_password_credentials)の上の store。呼び手の TX を受ける。
 // - accountId = 自前の身元の subject、passwordHash = 資格のハッシュ(ハッシュのまま)
 // - メールで引く: user の末端のファインダー listActiveByEmail(同じメールの行の全部)→ 自前の身元を持つ最初の行(findLocalUserByEmail)
-// - 利用者の行(メール・電話・論理削除)は user の末端のファインダー findIdentityUser で読む
-// - ハッシュを書く = 資格の行だけ。利用者の行のメール・電話は user の localCredentials が書く(身元の利用者の id で指す)
+// - 利用者の行(メール・論理削除)は user の末端のファインダー findIdentityUser で読む
+// - ハッシュを書く = 資格の行だけ。利用者の行のメールは user の localCredentials が書く(身元の利用者の id で指す)
 // - disabled = 論理削除済み。状態(ban・ロック等)でのログインの可否はドメインの判定(localLogin)で、口では書かない
 // - 名前は書かない(users.name は withUserNameGuard の道だけ)。displayName の変更は無視する
 // - 行を作る・消すのは user の方針(作成の名前の守り・状態の履歴・監査)なので、口からは扱わない。自前のアカウントを作るのは資格の操作
@@ -34,7 +34,6 @@ function toRecord(user: User, identity: IdentityRow, passwordHash: string | null
     email: user.email ?? "",
     passwordHash,
     displayName: user.name ?? null,
-    phoneNumber: user.phoneNumber ?? null,
     disabled: user.deletedAt != null,
   };
 }
@@ -79,12 +78,11 @@ export function createCredentialStore(tx?: DbTransaction): LocalCredentialStore 
       if (patch.passwordHash !== undefined && patch.passwordHash !== null) {
         await upsertPasswordCredential(identity.id, patch.passwordHash, tx);
       }
-      // 利用者の行のメール・電話は user の localCredentials が書く(身元の利用者の id で指す)
+      // 利用者の行のメールは user の localCredentials が書く(身元の利用者の id で指す)
       await localCredentials.update(
         identity.user_id,
         {
           ...(patch.email !== undefined ? { email: patch.email } : {}),
-          ...(patch.phoneNumber !== undefined ? { phoneNumber: patch.phoneNumber } : {}),
         },
         tx,
       );

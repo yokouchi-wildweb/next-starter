@@ -1,7 +1,7 @@
 // src/lib/authBackend/clientAdapter.ts
 // 認証の口の画面の側(選ぶ点 authClient)の実装が持つ形と、操作が受け渡す値の型。
-// 口が扱うのは「自社の資格」(メールとパスワード・電話番号の確認)と、サーバーが発行したトークンでのログインだけ(メールリンクでのログインは無い、D67)。
-// 外部の提供元でのログインの開始(OAuth 等)はここに無い
+// 口が扱うのは「自社の資格」(メールとパスワード)と、サーバーが発行したトークンでのログインだけ(メールリンクでのログインは無い、D67)。
+// 外部の提供元でのログインの開始(OAuth 等)と電話番号の確認(口 phoneVerification、@/lib/phoneVerificationBackend)はここに無い
 
 import type { BackendAdapter } from "@/lib/backends";
 
@@ -9,7 +9,6 @@ import type { BackendAdapter } from "@/lib/backends";
 export type AuthClientSession = {
   accountId: string;
   email: string | null;
-  phoneNumber: string | null;
 };
 
 /**
@@ -28,26 +27,6 @@ export type AuthClientSignIn<R = never> = {
 export type PasswordSignInInput = {
   email: string;
   password: string;
-};
-
-/**
- * 電話番号を今のアカウントに結ぶ
- * - mode: add = まだ無い電話番号を足す / replace = 今の電話番号を外して付け替える
- * - challengeContainer: 提供元の人の確認(reCAPTCHA 等)を置く要素か、その id。見えない確認なら空の要素でよい
- */
-export type PhoneLinkInput = {
-  /** E.164 の形(+81…) */
-  phoneNumber: string;
-  mode: "add" | "replace";
-  challengeContainer: string | HTMLElement;
-  /** 人の確認(reCAPTCHA 等)の有効期限が切れた時に呼ぶ(任意)。呼ばれたら確認のコードを送り直す */
-  onChallengeExpired?: () => void;
-};
-
-/** 確認のコードを送った後の続き。confirm でコードを照らして結ぶ。clear で人の確認の部品を片づける(何度呼んでもよい) */
-export type PhoneLinkChallenge = {
-  confirm(code: string): Promise<AuthClientSignIn>;
-  clear(): void;
 };
 
 /** observeSession の任意の受け手 */
@@ -75,8 +54,6 @@ export type AuthClientOperations<R = never> = {
   observeSession(listener: (session: AuthClientSession | null) => void, options?: ObserveSessionOptions): () => void;
   /** 今のログインのトークン(ログインしていなければ null)。refresh: true = 提供元から読み直して新しいトークンを得る */
   getIdToken(options?: { refresh?: boolean }): Promise<string | null>;
-  /** 確認のコードを送る。番号が別のアカウントで使われていれば(送る時か confirm で)AuthAccountExistsError("phoneNumber") */
-  linkPhoneNumber(input: PhoneLinkInput): Promise<PhoneLinkChallenge>;
 };
 
 /**

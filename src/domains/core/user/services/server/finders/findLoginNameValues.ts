@@ -1,6 +1,6 @@
 // src/domains/core/user/services/server/finders/findLoginNameValues.ts
 //
-// ログインの名前になりうる欄(email・phone_number)と role だけを読むファインダー。呼び手の TX を受ける。
+// ログインの名前になる欄(email)と role だけを読むファインダー。呼び手の TX を受ける。
 // 読み手は auth の資格の照合(reconcile: 提供元のログインの名前を DB の値に合わせる)。
 // 論理削除済みの行も返す(アカウントは auth の身元の表)
 
@@ -11,12 +11,12 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import type { DbTransaction } from "@/lib/crud/server";
 import { db } from "@/lib/drizzle";
 
-export type UserLoginNameValues = Pick<User, "role" | "email" | "phoneNumber">;
+export type UserLoginNameValues = Pick<User, "role" | "email">;
 
 /** id の行のログインの名前の欄(無ければ null) */
 export async function findLoginNameValues(userId: string, tx?: DbTransaction): Promise<UserLoginNameValues | null> {
   const [row] = await (tx ?? db)
-    .select({ role: UserTable.role, email: UserTable.email, phoneNumber: UserTable.phoneNumber })
+    .select({ role: UserTable.role, email: UserTable.email })
     .from(UserTable)
     .where(eq(UserTable.id, userId))
     .limit(1);

@@ -43,7 +43,6 @@ export const extensionPoints = {
         "signOut",
         "observeSession",
         "getIdToken",
-        "linkPhoneNumber",
       ],
       compat: { from: "fixed", value: "firebase" },
     },

@@ -33,7 +33,6 @@ mock.module("./credentialStore", {
         email: "a@example.test",
         passwordHash: null,
         displayName: null,
-        phoneNumber: null,
         disabled: false,
       };
       return {

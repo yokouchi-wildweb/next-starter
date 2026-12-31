@@ -13,7 +13,6 @@ import type { AuthAdapter } from "./adapter";
 type FakeUser = {
   uid: string;
   email?: string;
-  phoneNumber?: string;
   disabled: boolean;
   providerData: { providerId: string; uid?: string }[];
 };
@@ -48,17 +47,6 @@ function createFakeFirebaseAuth() {
         user.email = props.email;
       }
       if (typeof props.disabled === "boolean") user.disabled = props.disabled;
-      if ("phoneNumber" in props) {
-        if (props.phoneNumber === null) {
-          delete user.phoneNumber;
-        } else {
-          user.phoneNumber = props.phoneNumber as string;
-          user.providerData.push({ providerId: "phone" });
-        }
-      }
-      if (Array.isArray(props.providersToUnlink)) {
-        user.providerData = user.providerData.filter((p) => !(props.providersToUnlink as string[]).includes(p.providerId));
-      }
       return user;
     },
     async deleteUser(uid: string) {

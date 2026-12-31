@@ -8,7 +8,7 @@
 - 文書の分け方: 口の契約・形・誤りのコードは `API.md`、仕組み(セッション・クレーム・身元と用途の表・ページの認可・置き場所の検査)は `Internals.md`
 - 提供元のアカウントへの副作用は節目の tx の段で送り箱に積むだけ(取引の中で提供元を呼ばない。どの場面の tx の段でも `getAuthOperations` を呼ぶと `ProviderCallInSceneTxError`、`authPort.ts`): 項目 `plugs/userLifecycle/providerAccount.ts` が hardDeleting で `auth.deleteAccount`(行が消える前に読んだ id)、`plugs/userLifecycle/sessionInvalidation.ts` が banned / security_locked で `auth.revokeSessions`、banned で `auth.disableAccount`(true)、banned → active で `auth.disableAccount`(false)。処理の項目は `plugs/outboxHandlers/`(在らないアカウントは成功 = 何度届いても同じ)。積むのは選んだ実装のアカウントを持つ利用者だけ(身元の表の `providerAccountOf`、API.md「利用者のアカウントの読み口」)。
   - カスタムトークンのアカウント(Firebase の uid = users.id。`createFirebaseToken`・`localLogin` が Storage・チャットの同期に発行): 物理削除の hardDeleting で同じ項目が `auth.deleteCustomTokenAccount` も積む。条件は発行と同じ(Firebase の鍵がある = `customTokenAccountsExist`、選んだ実装に依らない。uid は本人の id なので共有の守りは通さない)。在らなくても成功。送り箱が閉じている(開く条件は変えていない: 自前の認証で Firebase の鍵だけある fork)時は積まずに警告 `custom token account kept (outbox closed)` を残し、物理削除は止めない(アカウントは残る)
-- ログインの名前(メール・電話)の提供元への書き込みは節目に無い: 書き換える user の書き手(`userService.update` / `updateSelf`、`confirmEmailChange` もこれを通る)が受け口 userProviderAccount の `setLoginEmail` / `setLoginPhone`(資格の操作の 3 段)を呼び、節目の TX で settle する
+- ログインの名前(メール)の提供元への書き込みは節目に無い: 書き換える user の書き手(`userService.update` / `updateSelf`、`confirmEmailChange` もこれを通る)が受け口 userProviderAccount の `setLoginEmail`(資格の操作の 3 段)を呼び、節目の TX で settle する。電話番号は提供元へ書かない(利用者の行だけが持つ)
 - 送り箱は上流で既定の開(機能 outbox)。認証の口に firebase を選ぶと宣言の `requiresFeatures: ["outbox"]` で、閉じたままなら生成と検査が止まる。自前の local だけの fork は `src/config/featureGate/switches.config.ts` で閉じてよい
   - auth が送り箱を読むのは `services/server/outboxScope.ts` だけ(門番で確かめる: auth は常設、送り箱は閉じうる): 開 = `withOutbox`・`enqueueOutbox`(押すのは withOutbox のコミットの後か入口の合図、手で押さない)、閉 = ふつうの取引で回し、積むと `OutboxClosedError`(開く条件 D58 (5) が破れた設定 = 鍵を保存する用途を閉じた送り箱で使った)。節目の項目・つながりの道・セッションの失効はここから積む。処理の項目は道具を `ctx.requireDep(name)` で取る(送り箱の値を import しない)
 - 提供元(口 auth、[lib/authBackend](../../../lib/authBackend/README.md))はサーバーのサービスから `services/server/authPort.ts` の `getAuthOperations(tx?)` だけで呼ぶ(選んだ実装に local の store `credentialStore.ts` を束ねた操作)。サービスは Firebase Admin を直に呼ばない。例外はカスタムトークン(`createFirebaseToken`・`localLogin`。chatRoom の Firestore 用、口の外)
@@ -147,7 +147,7 @@ const { user, isNewUser } = await createWithIdentity({
 });
 
 // ③ 確かめた身元を利用者に結ぶ（同じ身元で引く）
-const identity = await bindVerifiedIdentity({ accountId: subject, email: null, phoneNumber: null, authTime, issuer, method: "oauth" });
+const identity = await bindVerifiedIdentity({ accountId: subject, email: null, authTime, issuer, method: "oauth" });
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 });
 
 // ④ セッションを出す（上の「セッションを出す」）

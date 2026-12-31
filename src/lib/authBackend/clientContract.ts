@@ -118,14 +118,4 @@ export const authClientContract = defineBackendContract<AuthClientAdapter>("auth
       await rejectsOrUnsupported(() => auth.signInWithToken("not-a-token"), "signInWithToken");
     },
   },
-  {
-    name: "電話番号: ログインしていなければ AuthCredentialRejectedError(扱わない実装は AuthOperationUnsupportedError)",
-    async run(adapter) {
-      const auth = ops(adapter);
-      await rejectsOrUnsupported(
-        () => auth.linkPhoneNumber({ phoneNumber: "+819012345678", mode: "add", challengeContainer: "recaptcha" }),
-        "linkPhoneNumber",
-      );
-    },
-  },
 ]);

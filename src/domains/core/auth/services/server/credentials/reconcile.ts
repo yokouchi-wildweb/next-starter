@@ -4,7 +4,8 @@
 // 呼ぶのは cron auth-intent-reconcile(src/app/api/cron/auth-intent-reconcile/、締切つきの束 runBudgetedBatches)。DB が正:
 // - create_account: その account_id の身元(選んだ実装の発行元、auth_identities)が在る → done | 無い → 提供元のアカウントを消して compensated
 //   (account_id が無い = id を足す前に止まった → 目標のメールで提供元を引き、行の無いアカウントを消す)
-// - set_login_email / set_login_phone: 提供元をその利用者の DB の値にする(「この値にする」)→ done
+// - set_login_email: 提供元をその利用者の DB の値にする(「この値にする」)→ done
+// - set_login_phone: 電話番号は提供元へ書かないので、提供元も利用者の行も見ずに done(積む操作は無い。残った行だけ)
 // - set_password: DB に見比べる値が無い(提供元のパスワードは提供元だけが持つ)→ failed(stale)
 // 1 件の失敗は記録して次へ(意図は pending のまま、次の回にまた拾う)
 
@@ -29,8 +30,8 @@ export type ReconcileDeps = {
   operations: () => AuthOperations;
   /** 作ったアカウント(account_id)の身元が在るか(作り手は行と同じ取引で身元を書く) */
   hasIdentity: (accountId: string) => Promise<boolean>;
-  /** 利用者の今のログインの名前(メール・電話)。行が無ければ null */
-  loginValues: (userId: string) => Promise<{ email: string | null; phoneNumber: string | null } | null>;
+  /** 利用者の今のログインの名前(メール)。行が無ければ null */
+  loginValues: (userId: string) => Promise<{ email: string | null } | null>;
   now?: () => Date;
 };
 
@@ -38,6 +39,10 @@ export type ReconcileResult = { processed: number; closed: number; errors: numbe
 
 /** 1 件を閉じる(閉じたら true) */
 async function reconcileOne(intent: AuthIntentRow, deps: ReconcileDeps): Promise<boolean> {
+  if (intent.operation === "set_login_phone") {
+    await deps.store.close(intent.id, "done", { error: "reconciled: phone numbers are not written to the provider" });
+    return true;
+  }
   const operations = deps.operations();
   switch (intent.operation) {
     case "create_account": {
@@ -53,18 +58,13 @@ async function reconcileOne(intent: AuthIntentRow, deps: ReconcileDeps): Promise
       await deps.store.close(intent.id, "compensated", { error: "reconciled: no user row" });
       return true;
     }
-    case "set_login_email":
-    case "set_login_phone": {
+    case "set_login_email": {
       const values = intent.user_id ? await deps.loginValues(intent.user_id) : null;
       if (!values || !intent.account_id) {
         await deps.store.close(intent.id, "failed", { error: "reconciled: no user row" });
         return true;
       }
-      if (intent.operation === "set_login_email") {
-        if (values.email) await operations.updateAccount(intent.account_id, { email: values.email });
-      } else {
-        await operations.updateAccount(intent.account_id, { phoneNumber: values.phoneNumber });
-      }
+      if (values.email) await operations.updateAccount(intent.account_id, { email: values.email });
       await deps.store.close(intent.id, "done", { error: "reconciled: provider set to the DB value" });
       return true;
     }
@@ -111,10 +111,10 @@ export function runIntentReconcile(): Promise<ReconcileResult> {
     store: intentStore,
     operations: () => getAuthOperations(),
     hasIdentity: async (accountId) => (await findIdentity({ issuer: getAuthOperations().accountIssuer(), subject: accountId })) !== null,
-    // ログインの名前(メール・電話)だけを読む(古い列は読まない)
+    // ログインの名前(メール)だけを読む
     loginValues: async (userId) => {
       const account = await findLoginNameValues(userId);
-      return account ? { email: account.email ?? null, phoneNumber: account.phoneNumber ?? null } : null;
+      return account ? { email: account.email ?? null } : null;
     },
   });
 }

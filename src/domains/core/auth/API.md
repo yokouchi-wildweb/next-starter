@@ -77,7 +77,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 
 - `passwordAccountOf(userId)`(`identity/passwordAccount.ts`): `providerAccountOf` のうち、提供元のアカウントがパスワードを持つ物(口の `AuthAccount.hasPassword`。Google などがつながっていても、足したパスワードは数える)。パスワードを持つ人の判断はどれもこれと `localCredentialOf`(再設定・ログインの断りの理由・重複の手段 password・本人の設定 / 変更・管理者の設定・要約・ログインのメールの写し)。提供元を呼ぶ(取引の外で)
 - 自前のログインのロック: 判定の決まり(しきい値・永続のロック = `users.status` security_locked・監査)は user の `lockoutPolicy`。auth は資格の行の数を渡し、結果を資格の行へ写す(成功で消す)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。ロックの数は資格の行だけ(D97)
-- 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行。メール・電話は自前の身元の利用者の行(user の `localCredentials`)
+- 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行。メールは自前の身元の利用者の行(user の `localCredentials`)
 - user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`、settle は作成の意図が作ったアカウントの身元を結ぶ(意図の無い settle は意図を閉じるだけ)。自前の作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`providerAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
 - 集計の口: `loginIssuersOf(userIds)`(利用者ごとのログインの発行元)・`countUsersByLoginIssuer(利用者の id の副問い合わせ)`(発行元ごとの数、身元の無い利用者は issuer null。analytics の登録の内訳が読む)
 
@@ -239,14 +239,13 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | `createdAccountOf` | `({ intentId }, tx?)` → `string \| null` | (提供元を呼ばない)作成の意図が作ったアカウントの id。③ の取引で身元を書く呼び手が読む |
 | `setPassword` | `({ userId, account, password })` → `{ intentId }` | パスワードにする |
 | `setLoginEmail` | `({ userId, account, email })` → `{ intentId }` | ログインの名前のメールにする |
-| `setLoginPhone` | `({ userId, account, phoneNumber \| null })` → `{ intentId }` | ログインの電話にする(null = 外す) |
 | `settle` | `({ intentId }, { userId?, tx? })` → `void` | ③ 意図を `done` で閉じる(`intentId` null は何もしない) |
 
 - `account` = `CredentialAccount` = 身元 `{ issuer, subject }`(subject = 提供元のアカウントの id)。意図の表の列 `provider_type` は発行元からの読み替え(意図の表の自分の列、照合は読まない)。照合の create_account は、その id の身元(選んだ実装の発行元)が在れば done
-- 提供元に写すのは資格だけ(メール・パスワード・ログインの電話)。表示名は写さない
+- 提供元に写すのは資格だけ(メール・パスワード)。表示名と電話番号は写さない
 - 自前(local)の実装は意図を積まない(`intentId` null。資格は自分の DB に呼び手の取引の中で書く)
-- user の書き手は受け口 `userProviderAccount` の auth の項目ごしに使う(`create` / `remove` / `setPassword` / `setLoginEmail` / `setLoginPhone` / `settle`。user は auth を読まない)
-- 表 `auth_intents`(`entities/authIntent/`): 操作・利用者・提供元の id・目標の値(メール・電話。秘密は書かない)・状態 `pending` | `done` | `failed` | `compensated`
+- user の書き手は受け口 `userProviderAccount` の auth の項目ごしに使う(`create` / `remove` / `setPassword` / `setLoginEmail` / `settle`。user は auth を読まない)
+- 表 `auth_intents`(`entities/authIntent/`): 操作・利用者・提供元の id・目標の値(メール。秘密は書かない)・状態 `pending` | `done` | `failed` | `compensated`
 
 ### 公開 hook
 

@@ -1,11 +1,11 @@
 // src/lib/authBackend/errors.ts
 // 口の操作が投げる事実の誤り。利用者への文言・状態コードは呼び手のドメインが決める(lib は事実だけ返す)
 
-/** メール・電話番号が別のアカウントで使われている */
+/** メールが別のアカウントで使われている */
 export class AuthAccountExistsError extends Error {
-  readonly field: "email" | "phoneNumber";
+  readonly field: "email";
 
-  constructor(field: "email" | "phoneNumber", options?: { cause?: unknown }) {
+  constructor(field: "email", options?: { cause?: unknown }) {
     super(`auth account already exists for ${field}`, options);
     this.name = "AuthAccountExistsError";
     this.field = field;

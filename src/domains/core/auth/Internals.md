@@ -47,7 +47,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 - ②と③の間で止まった意図(`pending` のまま 15 分)は cron `auth-intent-reconcile`(15 分ごと、締切つきの束 `runBudgetedBatches`)が提供元と DB を見比べて閉じる。DB が正(`services/server/credentials/reconcile.ts`)
 - `create_account`: その id を持つ users の行が在れば `done`、無ければ提供元のアカウントを消して `compensated`(id を足す前に止まった意図は目標のメールで提供元を引く)
-- `set_login_email` / `set_login_phone`: 提供元をその利用者の DB の値にして `done`(行が無ければ `failed`)| `set_password`: DB に見比べる値が無いので `failed`
+- `set_login_email`: 提供元をその利用者の DB の値にして `done`(行が無ければ `failed`)| ログインの電話の意図(積む操作は無く、残った行だけ): 提供元も利用者の行も見ずに `done`| `set_password`: DB に見比べる値が無いので `failed`
 - 1 件の失敗は記録して次へ(その意図は `pending` のまま次の回に拾う)
 - 閉じた意図は作ってから 30 日で増設点 expiryRules の項目 `plugs/expiryRules/authIntentsPrune.ts`(`pii: true`、cron `expiry-prune`)が消す
 

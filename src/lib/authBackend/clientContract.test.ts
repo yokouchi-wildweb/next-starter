@@ -23,7 +23,6 @@ function createFakeFirebaseClientSdk(accounts: readonly { accountId: string; ema
   const userOf = (account: { accountId: string; email: string }): FirebaseClientUser => ({
     uid: account.accountId,
     email: account.email,
-    phoneNumber: null,
     getIdToken: async () => `token-${account.accountId}`,
     reload: async () => {},
   });
@@ -52,20 +51,6 @@ function createFakeFirebaseClientSdk(accounts: readonly { accountId: string; ema
       listeners.add(listener);
       listener(current);
       return () => listeners.delete(listener);
-    },
-    createVerifier: () => ({ clear: () => {} }),
-    async linkWithPhoneNumber() {
-      return {
-        async confirm() {
-          throw firebaseError("auth/invalid-verification-code");
-        },
-      };
-    },
-    async verifyPhoneNumber() {
-      return "verification-id";
-    },
-    async replacePhoneNumber() {
-      throw firebaseError("auth/credential-already-in-use");
     },
   };
 }
@@ -114,19 +99,6 @@ test("local はログインとログアウトを渡したアプリのセッシ�
   await auth.signOut();
   assert.equal(app.current, null);
   assert.throws(() => auth.observeSession(() => {}), errors.AuthOperationUnsupportedError);
-});
-
-test("firebase: 電話番号の付け替えのぶつかりは AuthAccountExistsError(phoneNumber)、確認の部品は片づける", async () => {
-  const sdk = createFakeFirebaseClientSdk([authClientContractAccount]);
-  let cleared = 0;
-  sdk.createVerifier = () => ({ clear: () => void cleared++ });
-  const auth = ops.createFirebaseAuthClientOperations(async () => sdk);
-  await auth.signInWithPassword({ email: authClientContractAccount.email, password: authClientContractAccount.password });
-  const challenge = await auth.linkPhoneNumber({ phoneNumber: "+819012345678", mode: "replace", challengeContainer: "recaptcha" });
-  await assert.rejects(challenge.confirm("123456"), (error: unknown) => error instanceof errors.AuthAccountExistsError && error.field === "phoneNumber");
-  challenge.clear();
-  challenge.clear();
-  assert.equal(cleared, 1);
 });
 
 test("firebase: 聞くのを SDK を読む前にやめれば購読しない", async () => {

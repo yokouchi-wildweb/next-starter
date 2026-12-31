@@ -156,7 +156,6 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
     accountId: created.identity.subject,
     issuer: created.identity.issuer,
     email,
-    phoneNumber: null,
     authTime: Math.floor(ticket.createdAt.getTime() / 1000),
     method: sessionMethodOf(ticket),
   });

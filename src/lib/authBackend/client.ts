@@ -4,7 +4,6 @@
 
 export { getAuthClientAdapter, setAuthClientAdapterOverride } from "./clientOverride";
 export {
-  AuthAccountExistsError,
   AuthAccountNotFoundError,
   AuthCredentialRejectedError,
   AuthOperationUnsupportedError,
@@ -17,6 +16,4 @@ export type {
   AuthClientSignIn,
   ObserveSessionOptions,
   PasswordSignInInput,
-  PhoneLinkChallenge,
-  PhoneLinkInput,
 } from "./clientAdapter";

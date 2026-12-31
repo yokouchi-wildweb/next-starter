@@ -23,9 +23,9 @@ export type UserProviderAccountIntent = { intentId: string | null };
 export type UserProviderAccountHandle = UserProviderAccountRef & UserProviderAccountIntent & { localPasswordHash?: string };
 
 /**
- * 受け口の項目。提供元へ資格を書く操作は 3 段: ①② = 項目の create / setPassword / setLoginEmail / setLoginPhone(取引の外で呼ぶ)、
+ * 受け口の項目。提供元へ資格を書く操作は 3 段: ①② = 項目の create / setPassword / setLoginEmail(取引の外で呼ぶ)、
  * ③ = 呼び手が本体の取引で DB を書き、settle(intent, userId, tx) で意図を閉じる。行の作成が失敗したら remove(作ったアカウントを消す)。
- * 提供元に写すのは資格だけ(メール・パスワード・ログインの電話。表示名は写さない、D58 (3))
+ * 提供元に写すのは資格だけ(メール・パスワード。表示名と電話番号は写さない、D58 (3))
  */
 export type UserProviderAccountItem = {
   /**
@@ -42,8 +42,6 @@ export type UserProviderAccountItem = {
   setPassword(input: { userId: string; password: string }): Promise<UserProviderAccountIntent>;
   /** ログインの名前のメールを提供元に書く(「この値にする」)。提供元がアカウントを持たない行は何もしない。ぶつかりは 409、ほか 500 */
   setLoginEmail(input: { userId: string; email: string }): Promise<UserProviderAccountIntent>;
-  /** ログインの電話を提供元に書く(null = 外す)。提供元がアカウントを持たない行は何もしない。ぶつかりは 409、ほか 500 */
-  setLoginPhone(input: { userId: string; phoneNumber: string | null }): Promise<UserProviderAccountIntent>;
   /**
    * ③ 本体の取引(tx)で意図を閉じ、作ったアカウントの身元と用途 login の許可を書く(intentId null は何もしない)。
    * create の手がかり(UserProviderAccountHandle)を渡せば、自前の実装のアカウント(localPasswordHash)の身元とパスワードの資格も書く

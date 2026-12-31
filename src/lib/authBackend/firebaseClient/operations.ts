@@ -3,28 +3,20 @@
 // (項目を読んだだけではブラウザの SDK を読まない: 起動時の知らせが ./server から項目を読むため)。
 // Firebase の誤りの名前(auth/…)だけを口の誤りに写し(元の誤りは cause に残す)、それ以外はそのまま投げる
 
-import {
-  AuthAccountExistsError,
-  AuthCredentialRejectedError,
-} from "../errors";
+import { AuthCredentialRejectedError } from "../errors";
 import type {
   AuthClientOperations,
   AuthClientSession,
   AuthClientSignIn,
-  PhoneLinkChallenge,
 } from "../clientAdapter";
 
 /** SDK のユーザーのうち操作が使う所だけ */
 export type FirebaseClientUser = {
   uid: string;
   email: string | null;
-  phoneNumber: string | null;
   getIdToken(forceRefresh?: boolean): Promise<string>;
   reload(): Promise<void>;
 };
-
-/** 人の確認(reCAPTCHA)の部品。clear で片づける */
-export type FirebaseClientVerifier = { clear(): void };
 
 /**
  * 操作が呼ぶ SDK の口(auth を束ねた薄い関数だけ)。本物は ./sdk.ts、テストは偽物を渡す。
@@ -36,18 +28,6 @@ export type FirebaseClientSdk = {
   signInWithCustomToken(token: string): Promise<{ user: FirebaseClientUser }>;
   signOut(): Promise<void>;
   onAuthStateChanged(listener: (user: FirebaseClientUser | null) => void): () => void;
-  /** onExpired = 人の確認の有効期限切れ(reCAPTCHA の expired-callback) */
-  createVerifier(container: string | HTMLElement, onExpired?: () => void): FirebaseClientVerifier;
-  /** add: まだ無い電話番号を結ぶ確認を始める(confirm で結ぶ) */
-  linkWithPhoneNumber(
-    user: FirebaseClientUser,
-    phoneNumber: string,
-    verifier: FirebaseClientVerifier,
-  ): Promise<{ confirm(code: string): Promise<{ user: FirebaseClientUser }> }>;
-  /** replace: 確認のコードを送り verificationId を返す */
-  verifyPhoneNumber(phoneNumber: string, verifier: FirebaseClientVerifier): Promise<string>;
-  /** replace: 今の電話番号を外し(無ければ飛ばす)、verificationId とコードで新しい番号を結ぶ */
-  replacePhoneNumber(user: FirebaseClientUser, verificationId: string, code: string): Promise<{ user: FirebaseClientUser }>;
 };
 
 /** 資格が通らない名前 */
@@ -62,17 +42,7 @@ const REJECTED = new Set([
   "auth/custom-token-mismatch",
   "auth/invalid-action-code",
   "auth/expired-action-code",
-  "auth/invalid-verification-code",
-  "auth/code-expired",
   "auth/argument-error",
-]);
-
-/** 電話番号が別のアカウントで使われている名前 */
-const PHONE_EXISTS = new Set([
-  "auth/credential-already-in-use",
-  "auth/provider-already-linked",
-  "auth/phone-number-already-exists",
-  "auth/account-exists-with-different-credential",
 ]);
 
 function codeOf(error: unknown): string | null {
@@ -84,7 +54,6 @@ function codeOf(error: unknown): string | null {
 function mapError(error: unknown): unknown {
   const code = codeOf(error);
   if (code && REJECTED.has(code)) return new AuthCredentialRejectedError({ cause: error });
-  if (code && PHONE_EXISTS.has(code)) return new AuthAccountExistsError("phoneNumber", { cause: error });
   return error;
 }
 
@@ -97,19 +66,12 @@ async function mapped<T>(run: () => Promise<T>): Promise<T> {
 }
 
 function toSession(user: FirebaseClientUser): AuthClientSession {
-  return { accountId: user.uid, email: user.email ?? null, phoneNumber: user.phoneNumber ?? null };
+  return { accountId: user.uid, email: user.email ?? null };
 }
 
 /** 提供元でのログインの結果(アプリのセッションの操作は使わないので app は null) */
 async function toSignIn(user: FirebaseClientUser): Promise<AuthClientSignIn> {
   return { session: toSession(user), idToken: await user.getIdToken(), app: null };
-}
-
-/** 今のログインが要る操作: 無ければ資格が無いとして拒む */
-function requireUser(sdk: FirebaseClientSdk): FirebaseClientUser {
-  const user = sdk.currentUser();
-  if (!user) throw new AuthCredentialRejectedError({ cause: new Error("no signed-in user") });
-  return user;
 }
 
 /** 実装 firebase の操作。loadSdk = 呼ぶ時に SDK を読む(1 度読めば同じ物を返してよい。失敗は覚えずに次の呼び出しで読み直す: ./sharedLoad.ts) */
@@ -160,39 +122,6 @@ export function createFirebaseAuthClientOperations(loadSdk: () => Promise<Fireba
           return user.getIdToken(true);
         }
         return user.getIdToken();
-      }),
-
-    linkPhoneNumber: (input) =>
-      mapped(async (): Promise<PhoneLinkChallenge> => {
-        const sdk = await loadSdk();
-        const user = requireUser(sdk);
-        // サインアップ直後など状態が揃っていない時のために、読み直してからトークンを新しくする
-        await user.reload();
-        await user.getIdToken(true);
-        const verifier = sdk.createVerifier(input.challengeContainer, input.onChallengeExpired);
-        let cleared = false;
-        const clear = () => {
-          if (cleared) return;
-          cleared = true;
-          verifier.clear();
-        };
-        try {
-          if (input.mode === "add") {
-            const confirmation = await sdk.linkWithPhoneNumber(user, input.phoneNumber, verifier);
-            return {
-              confirm: (code) => mapped(async () => toSignIn((await confirmation.confirm(code)).user)),
-              clear,
-            };
-          }
-          const verificationId = await sdk.verifyPhoneNumber(input.phoneNumber, verifier);
-          return {
-            confirm: (code) => mapped(async () => toSignIn((await sdk.replacePhoneNumber(user, verificationId, code)).user)),
-            clear,
-          };
-        } catch (error) {
-          clear();
-          throw error;
-        }
       }),
   };
 }

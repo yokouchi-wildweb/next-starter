@@ -23,7 +23,6 @@ function toAccount(user: UserRecord): AuthAccount {
   return {
     accountId: user.uid,
     email: user.email ?? null,
-    phoneNumber: user.phoneNumber ?? null,
     disabled: user.disabled,
     hasPassword: user.providerData.some((p) => p.providerId === "password"),
   };
@@ -59,9 +58,6 @@ function rethrowConflict(error: unknown): never {
   if (hasFirebaseErrorCode(error, "auth/email-already-exists")) {
     throw new AuthAccountExistsError("email", { cause: error });
   }
-  if (hasFirebaseErrorCode(error, "auth/phone-number-already-exists")) {
-    throw new AuthAccountExistsError("phoneNumber", { cause: error });
-  }
   if (hasFirebaseErrorCode(error, "auth/user-not-found")) {
     throw new AuthAccountNotFoundError({ cause: error });
   }
@@ -91,24 +87,10 @@ export function createFirebaseAuthOperations(getAuth: () => Auth): AuthOperation
 
     async updateAccount(accountId, input) {
       const auth = getAuth();
-      const { phoneNumber, ...rest } = input;
-      const props = phoneNumber === undefined ? rest : { ...rest, phoneNumber };
       try {
-        await auth.updateUser(accountId, props);
+        await auth.updateUser(accountId, input);
       } catch (error) {
         rethrowConflict(error);
-      }
-      // 電話番号を外す時は phone のプロバイダーも外す(残ると再登録で auth/provider-already-linked)。
-      // updateUser の phoneNumber: null と providersToUnlink は同時に渡せないので分ける。外せなくても電話番号を外すこと自体は済んでいる
-      if (phoneNumber === null) {
-        try {
-          const user = await auth.getUser(accountId);
-          if (user.providerData.some((p) => p.providerId === "phone")) {
-            await auth.updateUser(accountId, { providersToUnlink: ["phone"] });
-          }
-        } catch {
-          // 無視(今までの user の更新と同じ)
-        }
       }
     },
 
@@ -145,7 +127,6 @@ export function createFirebaseAuthOperations(getAuth: () => Auth): AuthOperation
       return {
         accountId: decoded.uid,
         email: typeof decoded.email === "string" ? decoded.email : null,
-        phoneNumber: typeof decoded.phone_number === "string" ? decoded.phone_number : null,
         authTime: typeof decoded.auth_time === "number" ? decoded.auth_time : null,
         issuer: decoded.iss,
         method: methodOfSignInProvider(decoded.firebase?.sign_in_provider),
