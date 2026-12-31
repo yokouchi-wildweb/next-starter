@@ -179,3 +179,6 @@ URL ルール              ロール + ステータス + 行き先(親子 AND)  
 
 - root layout の Provider の束 `src/wiring/AppProviders.tsx` が描く `AuthSessionProvider`(server)が Cookie を `resolveSessionUser` で解決し、`AuthSessionClientProvider` に初期値として渡す
 - `AuthSessionClientProvider` は `useFirebaseAuthSync`(JWT はあるのに Firebase Auth が未サインインのとき `/api/auth/firebase-token` のカスタムトークンで再サインイン)と DAU 記録も担う
+  - 口 auth が `firebase` でない時、既定の Firebase アプリのサインインはセッションの写しだけになる。口のログアウトは Firebase に触れず、サインインはブラウザに残る
+  - そこで同じフックが合わせる: uid がセッションの `userId` と違えば外して入り直し、セッションが無ければ外す(前の人の身元、管理者なら `admin` のクレームを次の人に渡さない)
+  - 口 auth が `firebase` の時は触らない(提供元のログインの uid は `users.id` と違い、ログアウトは口が行う)

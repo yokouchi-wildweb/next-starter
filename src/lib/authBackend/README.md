@@ -169,7 +169,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 ### 共通
 
 - 誤り(事実だけ。利用者への文言と状態コードは呼び手が決める): `AuthAccountExistsError`(`field`: いつも email)・`AuthAccountNotFoundError`・`AuthCredentialRejectedError`・`AuthOperationUnsupportedError`(`implementation`・`operation`)。写した元の誤りは `cause`
-- 口の状態(`BackendStatus`、選んだ名前と `isConfigured` だけ): `authBackendStatus`(server の点)・`authClientBackendStatus`(画面の側の点)。生成物 `src/wiring/startup.ts` の起動時の知らせが `./server` から読む(2 行とも port `auth`)
+- 口の状態(`BackendStatus`、選んだ名前と `isConfigured` だけ): `authBackendStatus`(server の点)・`authClientBackendStatus`(画面の側の点。入口 `./client` からも読める)。生成物 `src/wiring/startup.ts` の起動時の知らせが `./server` から読む(2 行とも port `auth`)
 - 選んだ実装・差し替え口(`createBackendOverride`): `getAuthAdapter()` / `setAuthAdapterOverride(adapter | null)`、`getAuthClientAdapter()` / `setAuthClientAdapterOverride(adapter | null)`
 - 入口
   - `./server`: サーバーの点の使い口・自前の操作・口の状態(両方)・誤り・型

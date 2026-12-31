@@ -76,9 +76,15 @@ mock.module("./sessionInvalidation", {
 
 let setAccountPassword: typeof import("./setAccountPassword").setAccountPassword;
 let providerFails = false;
+/** 口の状態。提供元のアカウントの検査があるので、選択表の値に依らず検査の間は firebase にする */
+let backend: { selected: string | null };
+let selectedByTable: string | null;
 before(async () => {
   ({ setAccountPassword } = await import("./setAccountPassword"));
-  const { setAuthAdapterOverride } = await import("@/lib/authBackend/server");
+  const { setAuthAdapterOverride, authBackendStatus } = await import("@/lib/authBackend/server");
+  backend = authBackendStatus as { selected: string | null };
+  selectedByTable = backend.selected;
+  backend.selected = "firebase";
   setAuthAdapterOverride({
     isConfigured: () => ({ configured: true }),
     bind: () =>
@@ -94,6 +100,7 @@ before(async () => {
 after(async () => {
   const { setAuthAdapterOverride } = await import("@/lib/authBackend/server");
   setAuthAdapterOverride(null);
+  backend.selected = selectedByTable;
 });
 
 beforeEach(() => {
