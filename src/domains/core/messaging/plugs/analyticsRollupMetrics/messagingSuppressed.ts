@@ -1,4 +1,4 @@
-// src/domains/core/analytics/rollupMetrics/messagingSuppressed.ts
+// src/domains/core/messaging/plugs/analyticsRollupMetrics/messagingSuppressed.ts
 // 連絡の日まとめ messaging.suppressed(dims channel / messageKey / category)。中身: services/server/messagingAnalytics/rollup.ts
 
 import { gate } from "@/featureGate";

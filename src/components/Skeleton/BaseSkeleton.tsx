@@ -1,4 +1,4 @@
-// src/components/Feedback/Skeleton/BaseSkeleton.tsx
+// src/components/Skeleton/BaseSkeleton.tsx
 
 import { Skeleton as PrimitiveSkeleton } from "@/components/Primitives/Skeleton";
 import { cn } from "@/lib/cn";

@@ -1,4 +1,4 @@
-// src/components/Tables/RecordSelectionTable/index.tsx
+// src/lib/tableSuite/RecordSelectionTable/index.tsx
 
 "use client";
 

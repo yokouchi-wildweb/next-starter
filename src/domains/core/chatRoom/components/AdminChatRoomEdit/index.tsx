@@ -1,4 +1,4 @@
-// src/domains/chatRoom/components/AdminChatRoomEdit/index.tsx
+// src/domains/core/chatRoom/components/AdminChatRoomEdit/index.tsx
 
 import { Suspense } from "react";
 import EditChatRoomForm from "../common/EditChatRoomForm";

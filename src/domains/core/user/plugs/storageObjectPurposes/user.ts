@@ -1,4 +1,4 @@
-// src/domains/core/storageObject/purposes/user.ts
+// src/domains/core/user/plugs/storageObjectPurposes/user.ts
 // user のファイル用途。用途 ID は改名できない（ref とオブジェクトのパスに入るため）。型と規則: src/lib/storage/README.md
 
 import "server-only";

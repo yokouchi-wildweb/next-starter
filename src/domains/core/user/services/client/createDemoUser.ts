@@ -1,4 +1,4 @@
-// src/domains/user/services/client/createDemoUser.ts
+// src/domains/core/user/services/client/createDemoUser.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/components/Overlays/DetailModal/form.ts
+// src/components/Overlays/DetailModal/types.ts
 
 import { ReactNode } from "react";
 

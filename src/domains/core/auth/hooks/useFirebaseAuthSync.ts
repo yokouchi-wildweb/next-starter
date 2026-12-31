@@ -1,4 +1,4 @@
-// src/domains/auth/hooks/useFirebaseAuthSync.ts
+// src/domains/core/auth/hooks/useFirebaseAuthSync.ts
 
 "use client";
 

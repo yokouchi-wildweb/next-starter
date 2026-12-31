@@ -1,4 +1,4 @@
-// src/domains/core/storageObject/purposes/purchaseRequest.ts
+// src/domains/core/purchaseRequest/plugs/storageObjectPurposes/purchaseRequest.ts
 // purchaseRequest のファイル用途。用途 ID は改名できない（ref とオブジェクトのパスに入るため）。型と規則: src/lib/storage/README.md
 
 import "server-only";

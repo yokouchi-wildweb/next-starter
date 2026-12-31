@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/useChatMessages.ts
+// src/domains/core/chatRoom/hooks/firestore/useChatMessages.ts
 //
 // メッセージ一覧の管理 Hook。
 // 初回の過去メッセージ取得 + 新着メッセージのリアルタイム購読を統合する。

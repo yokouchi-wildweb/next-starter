@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/wrappers/getTotalBalancesByType.ts
+// src/domains/core/wallet/services/server/wrappers/getTotalBalancesByType.ts
 
 import { WalletTable } from "@/domains/core/wallet/entities/drizzle";
 import { UserTable } from "@/domains/core/user/entities/drizzle";

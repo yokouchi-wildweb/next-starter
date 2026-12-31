@@ -1,4 +1,4 @@
-// src/lib/adminCommand/core/index.ts
+// src/domains/core/adminCommand/base/index.ts
 
 // Components
 export { AdminCommandProvider } from "./AdminCommandProvider";

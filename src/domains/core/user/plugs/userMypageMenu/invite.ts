@@ -1,4 +1,4 @@
-// src/domains/core/user/mypageMenu/items/invite.ts
+// src/domains/core/user/plugs/userMypageMenu/invite.ts
 // 閉じた機能(招待 = 規則 referral)のカードは棚の Link が描かない
 
 import { GiftIcon } from "lucide-react";

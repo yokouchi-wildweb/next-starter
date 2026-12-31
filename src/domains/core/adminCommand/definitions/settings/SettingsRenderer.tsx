@@ -1,4 +1,4 @@
-// src/lib/adminCommand/definitions/settings/SettingsRenderer.tsx
+// src/domains/core/adminCommand/definitions/settings/SettingsRenderer.tsx
 
 "use client";
 

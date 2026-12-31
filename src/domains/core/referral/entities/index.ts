@@ -1,4 +1,4 @@
-// src/domains/referral/entities/index.ts
+// src/domains/core/referral/entities/index.ts
 
 export * from "./model";
 export * from "./drizzle";

@@ -1,4 +1,4 @@
-// src/domains/referral/services/server/referralService.ts
+// src/domains/core/referral/services/server/referralService.ts
 
 import { referralBase } from "./referralBase";
 import { createReferralFromRedemption } from "./wrappers/createReferralFromRedemption";

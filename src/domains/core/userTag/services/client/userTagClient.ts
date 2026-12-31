@@ -1,4 +1,4 @@
-// src/domains/userTag/services/client/userTagClient.ts
+// src/domains/core/userTag/services/client/userTagClient.ts
 
 import { createApiClient } from "@/lib/crud";
 import type { ApiClient } from "@/lib/crud";

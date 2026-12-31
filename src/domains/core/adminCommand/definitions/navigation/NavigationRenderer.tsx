@@ -1,4 +1,4 @@
-// src/lib/adminCommand/definitions/navigation/NavigationRenderer.tsx
+// src/domains/core/adminCommand/definitions/navigation/NavigationRenderer.tsx
 
 "use client";
 

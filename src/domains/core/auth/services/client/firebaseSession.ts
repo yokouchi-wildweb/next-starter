@@ -1,4 +1,4 @@
-// src/domains/auth/services/client/firebaseSession.ts
+// src/domains/core/auth/services/client/firebaseSession.ts
 
 "use client";
 

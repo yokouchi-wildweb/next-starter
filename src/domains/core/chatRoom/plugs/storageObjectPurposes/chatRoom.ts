@@ -1,4 +1,4 @@
-// src/domains/core/storageObject/purposes/chatRoom.ts
+// src/domains/core/chatRoom/plugs/storageObjectPurposes/chatRoom.ts
 // chatRoom のファイル用途。用途 ID は改名できない（ref とオブジェクトのパスに入るため）。型と規則: src/lib/storage/README.md
 
 import "server-only";

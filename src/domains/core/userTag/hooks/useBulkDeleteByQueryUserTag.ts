@@ -1,4 +1,4 @@
-// src/domains/userTag/hooks/useBulkDeleteByQueryUserTag.ts
+// src/domains/core/userTag/hooks/useBulkDeleteByQueryUserTag.ts
 
 "use client";
 

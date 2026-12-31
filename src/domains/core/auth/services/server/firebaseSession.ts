@@ -1,4 +1,4 @@
-// src/domains/auth/services/server/firebaseSession.ts
+// src/domains/core/auth/services/server/firebaseSession.ts
 
 import { z } from "zod";
 

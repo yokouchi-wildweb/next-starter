@@ -1,4 +1,4 @@
-// src/domains/core/user/mypageMenu/items/logout.ts
+// src/domains/core/user/plugs/userMypageMenu/logout.ts
 // 操作の項目: action "logout" は MainMenu が useLogout に結ぶ
 
 import { LogOutIcon } from "lucide-react";

@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/items/usersDemo.ts
+// src/domains/core/user/plugs/adminMenuItems/usersDemo.ts
 
 import { FlaskConical } from "lucide-react";
 

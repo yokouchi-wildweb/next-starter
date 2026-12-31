@@ -1,4 +1,4 @@
-// src/domains/core/user/adminBulkActions/userTags.tsx
+// src/domains/core/user/plugs/adminBulkActions/userTags.tsx
 // 一般ユーザーの一覧: 選んだユーザーのタグを一括で設定する(選んだタグの組に置き換える)。上流の既定の項目(D149)。
 // 足すだけにしたい fork は、自分の項目を bulkRelationAction(..., { mode: "add" }) で足し、これを userTags.override.ts で enabled: false にする
 

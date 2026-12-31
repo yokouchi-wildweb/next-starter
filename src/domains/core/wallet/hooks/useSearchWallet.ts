@@ -1,4 +1,4 @@
-// src/domains/wallet/hooks/useSearchWallet.ts
+// src/domains/core/wallet/hooks/useSearchWallet.ts
 
 "use client";
 

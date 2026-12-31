@@ -1,4 +1,4 @@
-// src/domains/wallet/components/AdminWalletAdjustModal/index.tsx
+// src/domains/core/wallet/components/AdminWalletAdjustModal/index.tsx
 
 "use client";
 

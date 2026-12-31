@@ -1,4 +1,4 @@
-// src/domains/purchaseRequest/services/client/purchaseRequestClient.ts
+// src/domains/core/purchaseRequest/services/client/purchaseRequestClient.ts
 
 import axios from "axios";
 import { createApiClient } from "@/lib/crud";

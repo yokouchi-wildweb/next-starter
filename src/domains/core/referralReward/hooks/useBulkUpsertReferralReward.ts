@@ -1,4 +1,4 @@
-// src/domains/referralReward/hooks/useBulkUpsertReferralReward.ts
+// src/domains/core/referralReward/hooks/useBulkUpsertReferralReward.ts
 
 "use client";
 

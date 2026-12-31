@@ -1,4 +1,4 @@
-// src/components/Feedback/Skeleton/ImageUploaderSkeleton.tsx
+// src/components/Skeleton/ImageUploaderSkeleton.tsx
 
 import { BaseSkeleton } from "./BaseSkeleton";
 import { cn } from "@/lib/cn";

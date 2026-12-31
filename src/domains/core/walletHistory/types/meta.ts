@@ -1,4 +1,4 @@
-// src/domains/walletHistory/types/meta.ts
+// src/domains/core/walletHistory/types/meta.ts
 
 export type WalletHistoryMeta = {
   productId?: string;

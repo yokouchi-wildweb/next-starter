@@ -1,4 +1,4 @@
-// src/domains/chatRoom/entities/message.ts
+// src/domains/core/chatRoom/entities/message.ts
 //
 // chatMessage（サブコレクション）の型定義。
 // entity.json では対応できないため手動で管理する。

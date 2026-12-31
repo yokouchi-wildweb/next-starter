@@ -1,4 +1,4 @@
-// src/domains/core/user/mypageMenu/items/account.ts
+// src/domains/core/user/plugs/userMypageMenu/account.ts
 
 import { UserCircleIcon } from "lucide-react";
 

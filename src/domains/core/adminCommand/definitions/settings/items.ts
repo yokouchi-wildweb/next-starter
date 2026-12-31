@@ -1,4 +1,4 @@
-// src/lib/adminCommand/definitions/settings/items.ts
+// src/domains/core/adminCommand/definitions/settings/items.ts
 
 import type { SettingFieldConfig } from "../../types";
 

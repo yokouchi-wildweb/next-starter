@@ -1,4 +1,4 @@
-// src/domains/referral/hooks/useBulkDeleteByQueryReferral.ts
+// src/domains/core/referral/hooks/useBulkDeleteByQueryReferral.ts
 
 "use client";
 

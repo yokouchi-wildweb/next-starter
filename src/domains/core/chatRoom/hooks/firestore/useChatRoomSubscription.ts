@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/useChatRoomSubscription.ts
+// src/domains/core/chatRoom/hooks/firestore/useChatRoomSubscription.ts
 //
 // 単一ルームのリアルタイム購読 Hook。
 // 手動実装（Firestore 直接購読）。

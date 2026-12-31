@@ -1,4 +1,4 @@
-// src/domains/setting/hooks/usePublicSetting.ts
+// src/domains/core/setting/hooks/usePublicSetting.ts
 
 "use client";
 

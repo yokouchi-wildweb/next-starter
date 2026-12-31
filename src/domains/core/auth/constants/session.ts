@@ -1,4 +1,4 @@
-// src/domains/auth/constants/session.ts
+// src/domains/core/auth/constants/session.ts
 
 import type { ResponseCookie } from "next/dist/compiled/@edge-runtime/cookies";
 

@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/walletService.ts
+// src/domains/core/wallet/services/server/walletService.ts
 
 import type { Wallet } from "@/domains/core/wallet/entities";
 import type { WalletTypeValue } from "@/domains/core/wallet/types/walletField";

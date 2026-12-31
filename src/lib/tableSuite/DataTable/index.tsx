@@ -1,4 +1,4 @@
-// src/components/Tables/DataTable/index.tsx
+// src/lib/tableSuite/DataTable/index.tsx
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/coupon/components/common/EditCouponForm.tsx
+// src/domains/core/coupon/components/common/EditCouponForm.tsx
 
 "use client";
 

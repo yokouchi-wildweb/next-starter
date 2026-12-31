@@ -1,4 +1,4 @@
-// src/domains/setting/services/client/adminSetupClient.ts
+// src/domains/core/setting/services/client/adminSetupClient.ts
 
 import axios from "axios";
 

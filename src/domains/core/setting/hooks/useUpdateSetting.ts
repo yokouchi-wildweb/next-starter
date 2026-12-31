@@ -1,4 +1,4 @@
-// src/domains/setting/hooks/useUpdateSetting.ts
+// src/domains/core/setting/hooks/useUpdateSetting.ts
 
 "use client";
 

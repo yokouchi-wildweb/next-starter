@@ -1,4 +1,4 @@
-// src/domains/user/components/admin/form/GeneralUserEditForm/index.tsx
+// src/domains/core/user/components/forms/AdminGeneralUserEditForm/index.tsx
 
 "use client";
 

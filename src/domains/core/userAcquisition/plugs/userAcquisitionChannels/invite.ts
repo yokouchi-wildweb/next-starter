@@ -1,4 +1,4 @@
-// src/domains/core/userAcquisition/channels/invite.ts
+// src/domains/core/userAcquisition/plugs/userAcquisitionChannels/invite.ts
 //
 // 招待リンク(?invite=CODE)を獲得経路の 1 つとして分類する行。
 // パラメータ名は referral の物(INVITE_LINK_PARAM)。紹介の機能が閉じている間は行を出さない

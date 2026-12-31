@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/wrappers/bulkAdjustByUsers.ts
+// src/domains/core/wallet/services/server/wrappers/bulkAdjustByUsers.ts
 
 import type { Wallet } from "@/domains/core/wallet/entities";
 import { WalletTable } from "@/domains/core/wallet/entities/drizzle";

@@ -1,4 +1,4 @@
-// src/domains/userTag/components/AdminUserTagCreate/index.tsx
+// src/domains/core/userTag/components/AdminUserTagCreate/index.tsx
 
 import { Suspense } from "react";
 import CreateUserTagForm from "../common/CreateUserTagForm";

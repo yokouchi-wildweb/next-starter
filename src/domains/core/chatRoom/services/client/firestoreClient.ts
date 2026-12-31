@@ -1,4 +1,4 @@
-// src/domains/chatRoom/services/client/firestoreClient.ts
+// src/domains/core/chatRoom/services/client/firestoreClient.ts
 //
 // チャットルームの Firestore クライアント操作。
 // リアルタイム購読・ルーム作成・既読更新など、REST API を経由しない直接操作を提供する。

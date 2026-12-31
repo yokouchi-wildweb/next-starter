@@ -1,4 +1,4 @@
-// src/domains/auth/hooks/useLogout.ts
+// src/domains/core/auth/hooks/useLogout.ts
 
 "use client";
 

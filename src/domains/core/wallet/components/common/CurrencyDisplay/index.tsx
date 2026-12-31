@@ -1,4 +1,4 @@
-// src/domains/core/wallet/components/CurrencyDisplay/index.tsx
+// src/domains/core/wallet/components/common/CurrencyDisplay/index.tsx
 "use client";
 
 import type { ReactNode } from "react";

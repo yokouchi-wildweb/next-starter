@@ -1,4 +1,4 @@
-// src/domains/coupon/hooks/useDuplicateCoupon.ts
+// src/domains/core/coupon/hooks/useDuplicateCoupon.ts
 
 "use client";
 

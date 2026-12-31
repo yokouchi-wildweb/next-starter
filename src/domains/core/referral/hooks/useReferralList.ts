@@ -1,4 +1,4 @@
-// src/domains/referral/hooks/useReferralList.ts
+// src/domains/core/referral/hooks/useReferralList.ts
 
 "use client";
 

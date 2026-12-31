@@ -1,4 +1,4 @@
-// src/domains/coupon/components/common/CouponDetailModal.tsx
+// src/domains/core/coupon/components/common/CouponDetailModal.tsx
 
 "use client";
 

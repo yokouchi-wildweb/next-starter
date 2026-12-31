@@ -1,4 +1,4 @@
-// src/domains/core/userGroup/criteria/inStaticGroup.ts
+// src/domains/core/userGroup/plugs/userGroupCriteria/inStaticGroup.ts
 // 上流の条件の部品: 静的グループの一員(user_group_members)。SQL で書けない条件を静的グループに書いて動的から使う口、
 // 画面の「例外の人を足す・外す」(持ち主つきの静的グループ + not)もこれで表す。指す先が静的グループかは定義を保存する時に確かめる
 

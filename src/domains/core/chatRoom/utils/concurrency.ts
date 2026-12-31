@@ -1,4 +1,4 @@
-// src/domains/chatRoom/utils/concurrency.ts
+// src/domains/core/chatRoom/utils/concurrency.ts
 //
 // 同時実行数を制限しながら非同期タスクを並行処理するユーティリティ。
 // 外部ライブラリ不要の軽量実装。

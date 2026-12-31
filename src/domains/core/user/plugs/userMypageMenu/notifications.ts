@@ -1,4 +1,4 @@
-// src/domains/core/user/mypageMenu/items/notifications.ts
+// src/domains/core/user/plugs/userMypageMenu/notifications.ts
 // 通知の設定(連絡の好み)のカード。住所は門 messagingPreferences(既定 閉)の物で、閉の間は描く RichMenuCard の棚の Link が描かない
 
 import { BellIcon } from "lucide-react";

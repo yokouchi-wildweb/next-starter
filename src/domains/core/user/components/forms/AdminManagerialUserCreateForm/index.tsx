@@ -1,4 +1,4 @@
-// src/domains/user/components/admin/form/ManagerialUserCreateForm/index.tsx
+// src/domains/core/user/components/forms/AdminManagerialUserCreateForm/index.tsx
 
 "use client";
 

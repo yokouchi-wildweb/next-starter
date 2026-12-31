@@ -1,4 +1,4 @@
-// src/domains/core/analytics/rollupMetrics/messagingBounced.ts
+// src/domains/core/messaging/plugs/analyticsRollupMetrics/messagingBounced.ts
 // 連絡の日まとめ messaging.bounced(dims channel / messageKey / category)。中身: services/server/messagingAnalytics/rollup.ts
 
 import { gate } from "@/featureGate";

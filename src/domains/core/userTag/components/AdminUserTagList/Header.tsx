@@ -1,4 +1,4 @@
-// src/domains/userTag/components/AdminUserTagList/Header.tsx
+// src/domains/core/userTag/components/AdminUserTagList/Header.tsx
 
 "use client";
 

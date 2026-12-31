@@ -1,4 +1,4 @@
-// src/domains/userTag/hooks/useUserTag.ts
+// src/domains/core/userTag/hooks/useUserTag.ts
 
 "use client";
 

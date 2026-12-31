@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/wrappers/releaseReservation.ts
+// src/domains/core/wallet/services/server/wrappers/releaseReservation.ts
 
 import type { ReleaseReservationParams, WalletOperationOptions } from "@/domains/core/wallet/services/types";
 import { WalletTable } from "@/domains/core/wallet/entities/drizzle";

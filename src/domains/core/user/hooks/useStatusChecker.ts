@@ -1,4 +1,4 @@
-// src/domains/user/hooks/useStatusChecker.ts
+// src/domains/core/user/hooks/useStatusChecker.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/core/userGroup/criteria/signupPeriod.ts
+// src/domains/core/userGroup/plugs/userGroupCriteria/signupPeriod.ts
 // 上流の条件の部品: 登録の時期(users.created_at)。from / to / 直近の日数のどれか(重ねると and)
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";

@@ -1,4 +1,4 @@
-// src/domains/walletHistory/services/client/walletHistoryBatchClient.ts
+// src/domains/core/walletHistory/services/client/walletHistoryBatchClient.ts
 
 import axios from "axios";
 import type { PaginatedResult } from "@/lib/crud";

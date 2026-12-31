@@ -1,4 +1,4 @@
-// src/domains/coupon/hooks/useUpsertCoupon.ts
+// src/domains/core/coupon/hooks/useUpsertCoupon.ts
 
 "use client";
 

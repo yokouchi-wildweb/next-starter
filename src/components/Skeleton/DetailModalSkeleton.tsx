@@ -1,4 +1,4 @@
-// src/components/Feedback/Skeleton/DetailModalSkeleton.tsx
+// src/components/Skeleton/DetailModalSkeleton.tsx
 
 "use client";
 

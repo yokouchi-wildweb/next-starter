@@ -1,4 +1,4 @@
-// src/domains/setting/hooks/useAdminSetup.ts
+// src/domains/core/setting/hooks/useAdminSetup.ts
 //
 // 管理者の初期セットアップ(/admin/setup。管理者がまだ居ないときだけ開く画面)。
 // - trigger / isMutating / error: 送信だけ(並列の trigger に安全、lib/crud/hooks/internal/useDomainMutation)

@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/firestore/useChatMessageSender.ts
+// src/domains/core/chatRoom/hooks/firestore/useChatMessageSender.ts
 //
 // メッセージ送信の統合 Hook。
 // Store（送信状態管理）+ ClientService（実送信）+ uploadToStorage（アップロード）を

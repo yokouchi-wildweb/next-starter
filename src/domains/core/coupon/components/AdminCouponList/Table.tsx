@@ -1,4 +1,4 @@
-// src/domains/coupon/components/AdminCouponList/Table.tsx
+// src/domains/core/coupon/components/AdminCouponList/Table.tsx
 // 処理は useAdminCouponListTable、列は createAdminCouponListColumns。ここは並べるだけ
 
 "use client";

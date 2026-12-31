@@ -1,4 +1,4 @@
-// src/domains/wallet/services/client/walletClient.ts
+// src/domains/core/wallet/services/client/walletClient.ts
 
 import axios from "axios";
 

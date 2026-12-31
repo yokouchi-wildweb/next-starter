@@ -1,4 +1,4 @@
-// src/domains/userTag/components/AdminUserTagList/index.tsx
+// src/domains/core/userTag/components/AdminUserTagList/index.tsx
 
 import type { UserTag } from "@/domains/core/userTag/entities";
 import Header from "./Header";

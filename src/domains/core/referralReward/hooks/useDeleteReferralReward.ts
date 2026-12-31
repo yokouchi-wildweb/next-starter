@@ -1,4 +1,4 @@
-// src/domains/referralReward/hooks/useDeleteReferralReward.ts
+// src/domains/core/referralReward/hooks/useDeleteReferralReward.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/core/bankTransferReview/adminBulkActions/sendEmail.tsx
+// src/domains/core/bankTransferReview/plugs/adminBulkActions/sendEmail.tsx
 // 振込レビューの管理一覧: 選んだレビューの申告者へ連絡定義を送る。上流の既定の項目(D86)。
 // 作成関数 definitionBulkAction(messaging)で定義連絡の汎用の送るモーダルを記録の入口で置く(D194)。
 // 送る連絡定義は記録の宛先 plugs/recordTargets/reviews.ts(鍵 bankTransferReview.reviews)の messages(お振込の確認のご連絡 transferCheck)から選ぶ。

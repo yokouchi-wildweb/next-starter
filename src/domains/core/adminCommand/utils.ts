@@ -1,4 +1,4 @@
-// src/lib/adminCommand/utils.ts
+// src/domains/core/adminCommand/utils.ts
 
 /**
  * 全角英数字を半角に変換

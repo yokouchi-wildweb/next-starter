@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/useUpsertChatRoom.ts
+// src/domains/core/chatRoom/hooks/useUpsertChatRoom.ts
 
 "use client";
 

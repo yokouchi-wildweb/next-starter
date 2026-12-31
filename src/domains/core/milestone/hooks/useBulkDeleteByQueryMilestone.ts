@@ -1,4 +1,4 @@
-// src/domains/milestone/hooks/useBulkDeleteByQueryMilestone.ts
+// src/domains/core/milestone/hooks/useBulkDeleteByQueryMilestone.ts
 
 "use client";
 

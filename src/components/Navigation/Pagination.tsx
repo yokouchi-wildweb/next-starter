@@ -1,4 +1,4 @@
-// src/components/Common/Pagination.tsx
+// src/components/Navigation/Pagination.tsx
 "use client";
 
 import { useState, type KeyboardEvent, type ReactNode } from "react";

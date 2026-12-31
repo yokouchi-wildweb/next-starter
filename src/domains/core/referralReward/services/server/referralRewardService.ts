@@ -1,4 +1,4 @@
-// src/domains/referralReward/services/server/referralRewardService.ts
+// src/domains/core/referralReward/services/server/referralRewardService.ts
 
 import { referralRewardBase } from "./referralRewardBase";
 import { fulfillReward } from "./wrappers/fulfillReward";

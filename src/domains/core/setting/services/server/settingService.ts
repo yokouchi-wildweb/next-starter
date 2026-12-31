@@ -1,4 +1,4 @@
-// src/domains/setting/services/server/settingService.ts
+// src/domains/core/setting/services/server/settingService.ts
 import type { Setting, SettingValues } from "@/domains/core/setting/entities";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import type { User } from "@/domains/core/user/entities";

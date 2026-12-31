@@ -1,4 +1,4 @@
-// src/domains/user/hooks/useUpdateUser.ts
+// src/domains/core/user/hooks/useUpdateUser.ts
 "use client";
 
 import { useUpdateDomain } from "@/lib/crud";

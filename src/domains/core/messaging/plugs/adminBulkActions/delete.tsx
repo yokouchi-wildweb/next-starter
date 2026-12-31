@@ -1,6 +1,6 @@
 "use client";
 
-// src/domains/core/messaging/adminBulkActions/delete.tsx
+// src/domains/core/messaging/plugs/adminBulkActions/delete.tsx
 // 送信一覧の一括操作: 選んだ送信を削除する(D88 D95)。上流の既定の項目。
 // 確認の Dialog に削除の見込み(DispatchDeleteSummary)を出し、確定で bulk-delete。100 件を超えると押せない。
 // 終わったら onDone(容器が選択を空にして一覧を取り直す)

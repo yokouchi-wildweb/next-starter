@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/categories/community.ts
+// src/domains/core/admin/plugs/adminMenuCategories/community.ts
 
 import { MessagesSquare } from "lucide-react";
 

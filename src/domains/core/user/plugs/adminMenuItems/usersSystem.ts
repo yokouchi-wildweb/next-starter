@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/items/usersSystem.ts
+// src/domains/core/user/plugs/adminMenuItems/usersSystem.ts
 
 import { ShieldCheck } from "lucide-react";
 

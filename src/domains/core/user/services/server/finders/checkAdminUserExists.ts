@@ -1,4 +1,4 @@
-// src/domains/user/services/server/finders/checkAdminUserExists.ts
+// src/domains/core/user/services/server/finders/checkAdminUserExists.ts
 
 import { inArray } from "drizzle-orm";
 

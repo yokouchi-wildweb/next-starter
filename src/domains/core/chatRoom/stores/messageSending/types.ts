@@ -1,4 +1,4 @@
-// src/domains/chatRoom/stores/messageSending/types.ts
+// src/domains/core/chatRoom/stores/messageSending/types.ts
 
 import type { UploadProgress } from "@/lib/storage";
 

@@ -1,4 +1,4 @@
-// src/domains/user/components/admin/GeneralUserList/Table.tsx
+// src/domains/core/user/components/admin/GeneralUserList/Table.tsx
 // 処理は useGeneralUserListTable、列は createGeneralUserListColumns。ここは並べるだけ
 
 "use client";

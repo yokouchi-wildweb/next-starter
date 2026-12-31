@@ -1,4 +1,4 @@
-// src/domains/user/components/admin/ManagerialUserList/Table.tsx
+// src/domains/core/user/components/admin/ManagerialUserList/Table.tsx
 
 "use client";
 

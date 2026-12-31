@@ -1,4 +1,4 @@
-// src/domains/userTag/entities/index.ts
+// src/domains/core/userTag/entities/index.ts
 
 export * from "./model";
 export * from "./drizzle";

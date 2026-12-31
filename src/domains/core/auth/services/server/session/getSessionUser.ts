@@ -1,4 +1,4 @@
-// src/domains/auth/services/server/session/getSessionUser.ts
+// src/domains/core/auth/services/server/session/getSessionUser.ts
 
 import { cache } from "react";
 import { cookies } from "next/headers";

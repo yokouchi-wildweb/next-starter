@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/wrappers/consumeReservedBalance.ts
+// src/domains/core/wallet/services/server/wrappers/consumeReservedBalance.ts
 
 import type { ConsumeReservationParams, WalletAdjustmentResult, WalletOperationOptions } from "@/domains/core/wallet/services/types";
 import { WalletHistoryTable } from "@/domains/core/walletHistory/entities/drizzle";

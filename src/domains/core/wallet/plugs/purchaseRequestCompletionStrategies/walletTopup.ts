@@ -1,4 +1,4 @@
-// src/domains/core/purchaseRequest/services/server/completion/strategies/walletTopup.ts
+// src/domains/core/wallet/plugs/purchaseRequestCompletionStrategies/walletTopup.ts
 // wallet_topup（ウォレット加算型購入）のビルトイン戦略
 //
 // 旧 completePurchase.ts 内にインライン記述されていたウォレット加算処理を戦略として切り出したもの。

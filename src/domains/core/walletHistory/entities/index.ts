@@ -1,4 +1,4 @@
-// src/domains/walletHistory/entities/index.ts
+// src/domains/core/walletHistory/entities/index.ts
 
 export * from "./model";
 export * from "./drizzle";

@@ -1,4 +1,4 @@
-// src/domains/userTag/hooks/useBulkUpsertUserTag.ts
+// src/domains/core/userTag/hooks/useBulkUpsertUserTag.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/core/userGroup/criteria/purchaseTotal.ts
+// src/domains/core/userGroup/plugs/userGroupCriteria/purchaseTotal.ts
 // 上流の条件の部品: 購入金額の合計(purchase_requests の完了した購入だけを合計し、下限以上の人)。
 // - 期間は完了日時(completed_at): 直近 N 日 か 開始〜終了(どちらか要る)
 // - 基準: 支払額(payment_amount、円、既定)か コイン数(amount、通貨 wallet_type を選ぶ)

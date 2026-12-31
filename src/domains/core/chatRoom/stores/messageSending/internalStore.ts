@@ -1,4 +1,4 @@
-// src/domains/chatRoom/stores/messageSending/internalStore.ts
+// src/domains/core/chatRoom/stores/messageSending/internalStore.ts
 "use client";
 
 import { create } from "zustand";

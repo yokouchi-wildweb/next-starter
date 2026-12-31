@@ -1,4 +1,4 @@
-// src/domains/user/services/server/wrappers/updateLastAuthenticated.ts
+// src/domains/core/user/services/server/wrappers/updateLastAuthenticated.ts
 
 import { eq } from "drizzle-orm";
 

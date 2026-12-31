@@ -1,4 +1,4 @@
-// src/domains/chatRoom/constants/chat.ts
+// src/domains/core/chatRoom/constants/chat.ts
 //
 // チャット機能の定数定義。手動管理。
 

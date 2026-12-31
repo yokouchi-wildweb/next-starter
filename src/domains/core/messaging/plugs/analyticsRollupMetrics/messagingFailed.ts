@@ -1,4 +1,4 @@
-// src/domains/core/analytics/rollupMetrics/messagingFailed.ts
+// src/domains/core/messaging/plugs/analyticsRollupMetrics/messagingFailed.ts
 // 連絡の日まとめ messaging.failed(dims channel / messageKey / category)。中身: services/server/messagingAnalytics/rollup.ts
 
 import { gate } from "@/featureGate";

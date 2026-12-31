@@ -1,4 +1,4 @@
-// src/domains/referralReward/services/client/referralRewardClient.ts
+// src/domains/core/referralReward/services/client/referralRewardClient.ts
 
 import { createApiClient } from "@/lib/crud";
 import type { ApiClient } from "@/lib/crud";

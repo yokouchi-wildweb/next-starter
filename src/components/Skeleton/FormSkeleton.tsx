@@ -1,4 +1,4 @@
-// src/components/Feedback/Skeleton/FormSkeleton.tsx
+// src/components/Skeleton/FormSkeleton.tsx
 import { Block } from "@/components/Layout/Block";
 import { Stack } from "@/components/Layout/Stack";
 import { BaseSkeleton } from "./BaseSkeleton";

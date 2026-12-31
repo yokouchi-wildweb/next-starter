@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/useBulkDeleteByQueryChatRoom.ts
+// src/domains/core/chatRoom/hooks/useBulkDeleteByQueryChatRoom.ts
 
 "use client";
 

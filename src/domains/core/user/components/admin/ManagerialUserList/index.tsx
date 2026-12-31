@@ -1,4 +1,4 @@
-// src/domains/user/components/admin/ManagerialUserList/index.tsx
+// src/domains/core/user/components/admin/ManagerialUserList/index.tsx
 
 import type { User } from "@/domains/core/user/entities";
 import { Section } from "@/components/Layout/Section";

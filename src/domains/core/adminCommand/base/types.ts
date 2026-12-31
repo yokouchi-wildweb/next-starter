@@ -1,4 +1,4 @@
-// src/lib/adminCommand/core/types.ts
+// src/domains/core/adminCommand/base/types.ts
 
 import type { ComponentType, ReactNode } from "react";
 import type { SessionUser } from "@/domains/core/auth/entities/session";

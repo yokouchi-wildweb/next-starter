@@ -1,4 +1,4 @@
-// src/components/Feedback/Spinner.tsx
+// src/components/Overlays/Loading/Spinner.tsx
 
 import {
   Loader2Icon,

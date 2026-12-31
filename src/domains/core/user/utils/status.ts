@@ -1,4 +1,4 @@
-// src/domains/user/utils/status.ts
+// src/domains/core/user/utils/status.ts
 
 import {
   USER_AVAILABLE_STATUSES,

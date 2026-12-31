@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/useBulkUpdateChatRoom.ts
+// src/domains/core/chatRoom/hooks/useBulkUpdateChatRoom.ts
 
 "use client";
 

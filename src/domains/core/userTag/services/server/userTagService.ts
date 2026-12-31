@@ -1,4 +1,4 @@
-// src/domains/userTag/services/server/userTagService.ts
+// src/domains/core/userTag/services/server/userTagService.ts
 
 import { userTagBase } from "./userTagBase";
 

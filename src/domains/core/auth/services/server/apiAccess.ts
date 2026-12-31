@@ -1,4 +1,4 @@
-// src/domains/auth/services/server/apiAccess.ts
+// src/domains/core/auth/services/server/apiAccess.ts
 // 汎用ドメイン API のアクセスルールをセッションと照合して評価する
 
 import type { SessionUser } from "@/domains/core/auth/entities/session";

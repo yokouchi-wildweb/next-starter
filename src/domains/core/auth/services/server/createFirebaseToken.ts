@@ -1,4 +1,4 @@
-// src/domains/auth/services/server/createFirebaseToken.ts
+// src/domains/core/auth/services/server/createFirebaseToken.ts
 
 import { getServerAuth, isFirebaseServerConfigured } from "@/lib/firebase/server";
 import type { SessionUser } from "@/domains/core/auth/entities/session";

@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/useHardDeleteChatRoom.ts
+// src/domains/core/chatRoom/hooks/useHardDeleteChatRoom.ts
 
 "use client";
 

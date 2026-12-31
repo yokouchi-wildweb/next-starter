@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/firestore/useMergedMessages.ts
+// src/domains/core/chatRoom/hooks/firestore/useMergedMessages.ts
 //
 // 実メッセージと pending メッセージを統合する Hook。
 // useChatMessages + useChatMessageSender を組み合わせて

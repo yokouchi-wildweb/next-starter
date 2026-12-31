@@ -1,4 +1,4 @@
-// src/domains/messaging/services/server/index.ts
+// src/domains/core/messaging/services/server/index.ts
 
 export { messagingService } from "./messagingService";
 export type { MessagingService } from "./messagingService";

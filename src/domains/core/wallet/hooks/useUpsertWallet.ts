@@ -1,4 +1,4 @@
-// src/domains/wallet/hooks/useUpsertWallet.ts
+// src/domains/core/wallet/hooks/useUpsertWallet.ts
 
 "use client";
 

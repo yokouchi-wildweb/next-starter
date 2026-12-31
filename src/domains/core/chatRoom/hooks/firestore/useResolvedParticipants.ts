@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/firestore/useResolvedParticipants.ts
+// src/domains/core/chatRoom/hooks/firestore/useResolvedParticipants.ts
 //
 // 参加者プロフィールの解決 Hook。
 // ルーム一覧の participants（userId 配列）から表示情報をバッチ取得する。

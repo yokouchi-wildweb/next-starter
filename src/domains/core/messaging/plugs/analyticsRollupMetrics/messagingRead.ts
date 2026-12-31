@@ -1,4 +1,4 @@
-// src/domains/core/analytics/rollupMetrics/messagingRead.ts
+// src/domains/core/messaging/plugs/analyticsRollupMetrics/messagingRead.ts
 // 連絡の日まとめ messaging.read(dims channel / messageKey / category)。中身: services/server/messagingAnalytics/rollup.ts
 
 import { gate } from "@/featureGate";

@@ -1,4 +1,4 @@
-// src/domains/auth/entities/schema.ts
+// src/domains/core/auth/entities/schema.ts
 
 import { UserNameSchema } from "@/domains/core/user/entities/userName";
 import { passwordRuleSchema } from "@/lib/passwordHash";

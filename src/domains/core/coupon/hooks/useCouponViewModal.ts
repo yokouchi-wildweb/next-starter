@@ -1,4 +1,4 @@
-// src/domains/coupon/hooks/useCouponViewModal.ts
+// src/domains/core/coupon/hooks/useCouponViewModal.ts
 
 "use client";
 

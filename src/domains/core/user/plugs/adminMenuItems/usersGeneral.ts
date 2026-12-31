@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/items/usersGeneral.ts
+// src/domains/core/user/plugs/adminMenuItems/usersGeneral.ts
 
 import { UserRound } from "lucide-react";
 

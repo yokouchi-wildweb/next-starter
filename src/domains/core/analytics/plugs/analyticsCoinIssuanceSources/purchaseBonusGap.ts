@@ -1,4 +1,4 @@
-// src/domains/core/analytics/services/server/coinIssuance/sources/purchaseBonusGap.ts
+// src/domains/core/analytics/plugs/analyticsCoinIssuanceSources/purchaseBonusGap.ts
 // coinIssuance ソース: コイン購入時にサービス側が負担した「上乗せボーナス全般」。
 //
 // 集計対象:

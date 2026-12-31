@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/firestore/useBulkMessageSender.ts
+// src/domains/core/chatRoom/hooks/firestore/useBulkMessageSender.ts
 //
 // 複数ユーザーへの一斉メッセージ送信フック。
 // 送信状態・進捗・結果を管理する。

@@ -1,4 +1,4 @@
-// src/domains/walletHistory/services/client/walletHistoryClient.ts
+// src/domains/core/walletHistory/services/client/walletHistoryClient.ts
 
 import { createApiClient } from "@/lib/crud";
 import type { ApiClient } from "@/lib/crud";

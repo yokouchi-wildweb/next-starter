@@ -1,4 +1,4 @@
-// src/domains/auth/services/server/localLogin.ts
+// src/domains/core/auth/services/server/localLogin.ts
 
 import { z } from "zod";
 

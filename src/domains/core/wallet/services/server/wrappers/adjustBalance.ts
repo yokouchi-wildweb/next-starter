@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/wrappers/adjustBalance.ts
+// src/domains/core/wallet/services/server/wrappers/adjustBalance.ts
 
 import type { AdjustWalletParams, WalletAdjustmentResult, AdjustBalanceOptions } from "@/domains/core/wallet/services/types";
 import { WalletHistoryTable } from "@/domains/core/walletHistory/entities/drizzle";

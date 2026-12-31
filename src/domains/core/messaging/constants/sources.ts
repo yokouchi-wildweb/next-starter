@@ -1,4 +1,4 @@
-// src/domains/messaging/constants/sources.ts
+// src/domains/core/messaging/constants/sources.ts
 //
 // source 識別子は「どの送信経路から送信されたか」を示す。
 // 管理画面の操作が起点のもの（<画面>.<操作種別>）と、cron 等のシステムが起点のもの

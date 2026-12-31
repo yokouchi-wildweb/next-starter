@@ -1,4 +1,4 @@
-// src/lib/adminCommand/index.ts
+// src/domains/core/adminCommand/index.ts
 
 /**
  * ========================================

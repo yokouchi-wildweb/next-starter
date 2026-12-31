@@ -1,4 +1,4 @@
-// src/domains/rateLimit/entities/index.ts
+// src/domains/core/rateLimit/entities/index.ts
 
 export * from "./model";
 export * from "./drizzle";

@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/items/chatRooms.ts
+// src/domains/core/chatRoom/plugs/adminMenuItems/chatRooms.ts
 
 import { MessageCircle } from "lucide-react";
 

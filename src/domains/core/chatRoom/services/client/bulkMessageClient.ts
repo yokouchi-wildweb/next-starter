@@ -1,4 +1,4 @@
-// src/domains/chatRoom/services/client/bulkMessageClient.ts
+// src/domains/core/chatRoom/services/client/bulkMessageClient.ts
 //
 // 複数ユーザーへの一斉メッセージ送信。
 // 各宛先に対して direct ルームの確保 → メッセージ送信を並行実行する。

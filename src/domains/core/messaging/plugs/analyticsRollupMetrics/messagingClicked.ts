@@ -1,4 +1,4 @@
-// src/domains/core/analytics/rollupMetrics/messagingClicked.ts
+// src/domains/core/messaging/plugs/analyticsRollupMetrics/messagingClicked.ts
 // 連絡の日まとめ messaging.clicked(dims channel / messageKey / category)。中身: services/server/messagingAnalytics/rollup.ts
 
 import { gate } from "@/featureGate";

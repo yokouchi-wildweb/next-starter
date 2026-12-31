@@ -1,4 +1,4 @@
-// src/domains/auth/entities/index.ts
+// src/domains/core/auth/entities/index.ts
 
 // NOTE:
 // セッション関連のエンティティ（./session）はユーザーエンティティを参照しており、

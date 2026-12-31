@@ -1,4 +1,4 @@
-// src/domains/core/userGroup/criteria/hasTag.ts
+// src/domains/core/userGroup/plugs/userGroupCriteria/hasTag.ts
 // 上流の条件の部品: タグを持つ(user_to_user_tag)。match any = どれか 1 つ / all = 全部
 
 import { and, eq, inArray, sql } from "drizzle-orm";

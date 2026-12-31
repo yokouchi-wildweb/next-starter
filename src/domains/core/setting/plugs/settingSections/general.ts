@@ -1,4 +1,4 @@
-// src/domains/core/setting/sections/general.ts
+// src/domains/core/setting/plugs/settingSections/general.ts
 
 import { Sliders } from "lucide-react";
 

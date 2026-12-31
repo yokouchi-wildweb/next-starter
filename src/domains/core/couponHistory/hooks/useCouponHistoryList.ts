@@ -1,4 +1,4 @@
-// src/domains/couponHistory/hooks/useCouponHistoryList.ts
+// src/domains/core/couponHistory/hooks/useCouponHistoryList.ts
 
 "use client";
 

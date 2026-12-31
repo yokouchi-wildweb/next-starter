@@ -1,4 +1,4 @@
-// src/domains/user/components/admin/ManagerialUserCreate/index.tsx
+// src/domains/core/user/components/admin/ManagerialUserCreate/index.tsx
 
 import { Suspense } from "react";
 

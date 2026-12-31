@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/categories/requests.ts
+// src/domains/core/admin/plugs/adminMenuCategories/requests.ts
 
 import { Inbox } from "lucide-react";
 

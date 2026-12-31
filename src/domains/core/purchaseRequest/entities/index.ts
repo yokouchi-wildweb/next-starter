@@ -1,4 +1,4 @@
-// src/domains/purchaseRequest/entities/index.ts
+// src/domains/core/purchaseRequest/entities/index.ts
 
 export * from "./model";
 export * from "./drizzle";

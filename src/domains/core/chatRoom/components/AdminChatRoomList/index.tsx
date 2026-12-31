@@ -1,4 +1,4 @@
-// src/domains/chatRoom/components/AdminChatRoomList/index.tsx
+// src/domains/core/chatRoom/components/AdminChatRoomList/index.tsx
 
 import type { ChatRoom } from "@/domains/core/chatRoom/entities";
 import Header from "./Header";

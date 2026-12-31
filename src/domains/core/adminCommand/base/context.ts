@@ -1,4 +1,4 @@
-// src/lib/adminCommand/core/context.ts
+// src/domains/core/adminCommand/base/context.ts
 
 "use client";
 

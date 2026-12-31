@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/categories/users.ts
+// src/domains/core/user/plugs/adminMenuCategories/users.ts
 
 import { Users } from "lucide-react";
 

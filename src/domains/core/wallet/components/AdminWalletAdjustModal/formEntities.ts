@@ -1,4 +1,4 @@
-// src/domains/wallet/components/AdminWalletAdjustModal/formEntities.ts
+// src/domains/core/wallet/components/AdminWalletAdjustModal/formEntities.ts
 
 import { z } from "zod";
 import { walletConfig, type WalletType } from "@/domains/wallet/config";

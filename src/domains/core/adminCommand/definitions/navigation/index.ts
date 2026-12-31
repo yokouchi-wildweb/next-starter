@@ -1,4 +1,4 @@
-// src/lib/adminCommand/definitions/navigation/index.ts
+// src/domains/core/adminCommand/definitions/navigation/index.ts
 
 export { NavigationRenderer } from "./NavigationRenderer";
 export { useNavigationItems } from "./items";

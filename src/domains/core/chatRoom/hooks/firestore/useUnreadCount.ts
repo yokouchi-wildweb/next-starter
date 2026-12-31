@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/firestore/useUnreadCount.ts
+// src/domains/core/chatRoom/hooks/firestore/useUnreadCount.ts
 //
 // 未読ルーム数のリアルタイム取得 Hook。
 // ヘッダーやボトムナビのバッジ表示用。

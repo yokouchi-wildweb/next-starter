@@ -1,4 +1,4 @@
-// src/domains/chatRoom/components/AdminChatRoomList/Table.tsx
+// src/domains/core/chatRoom/components/AdminChatRoomList/Table.tsx
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/milestone/services/client/milestoneClient.ts
+// src/domains/core/milestone/services/client/milestoneClient.ts
 
 import { createApiClient } from "@/lib/crud";
 import type { ApiClient } from "@/lib/crud";

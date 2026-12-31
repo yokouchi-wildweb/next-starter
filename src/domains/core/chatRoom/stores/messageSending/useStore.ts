@@ -1,4 +1,4 @@
-// src/domains/chatRoom/stores/messageSending/useStore.ts
+// src/domains/core/chatRoom/stores/messageSending/useStore.ts
 "use client";
 
 import { useCallback, useMemo } from "react";

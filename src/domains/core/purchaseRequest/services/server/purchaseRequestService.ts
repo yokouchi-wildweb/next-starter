@@ -1,4 +1,4 @@
-// src/domains/purchaseRequest/services/server/purchaseRequestService.ts
+// src/domains/core/purchaseRequest/services/server/purchaseRequestService.ts
 
 import { purchaseRequestBase } from "./purchaseRequestBase";
 import {

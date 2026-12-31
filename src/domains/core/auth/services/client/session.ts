@@ -1,4 +1,4 @@
-// src/domains/auth/services/client/session.ts
+// src/domains/core/auth/services/client/session.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/milestone/hooks/useMilestone.ts
+// src/domains/core/milestone/hooks/useMilestone.ts
 
 "use client";
 

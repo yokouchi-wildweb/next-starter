@@ -1,4 +1,4 @@
-// src/domains/user/services/server/wrappers/update.ts
+// src/domains/core/user/services/server/wrappers/update.ts
 
 import type { User } from "@/domains/core/user/entities";
 import { UserUpdateByAdminSchema } from "@/domains/core/user/entities";

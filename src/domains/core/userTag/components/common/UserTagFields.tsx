@@ -1,4 +1,4 @@
-// src/domains/userTag/components/common/UserTagFields.tsx
+// src/domains/core/userTag/components/common/UserTagFields.tsx
 
 "use client";
 

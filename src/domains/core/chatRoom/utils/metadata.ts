@@ -1,4 +1,4 @@
-// src/domains/chatRoom/utils/metadata.ts
+// src/domains/core/chatRoom/utils/metadata.ts
 //
 // メッセージメタデータの型安全な読み取りユーティリティ。
 // ダウンストリームがコアの MessageMetadata を変更せずに、

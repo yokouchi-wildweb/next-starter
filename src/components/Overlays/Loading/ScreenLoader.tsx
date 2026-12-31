@@ -1,4 +1,4 @@
-// src/components/Feedback/ScreenLoader.tsx
+// src/components/Overlays/Loading/ScreenLoader.tsx
 import { type ReactNode } from "react";
 
 import { FullscreenLayer } from "./FullscreenLayer";

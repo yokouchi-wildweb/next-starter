@@ -1,4 +1,4 @@
-// src/domains/core/user/mypageMenu/items/other.ts
+// src/domains/core/user/plugs/userMypageMenu/other.ts
 // 閉じた機能(その他の操作 = 規則 mypageOther: 休会・退会がどちらも無効)のカードは棚の Link が描かない
 
 import { EllipsisIcon } from "lucide-react";

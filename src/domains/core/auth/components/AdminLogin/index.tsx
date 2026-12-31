@@ -1,4 +1,4 @@
-// src/domains/auth/components/AdminLogin/index.tsx
+// src/domains/core/auth/components/AdminLogin/index.tsx
 
 "use client";
 

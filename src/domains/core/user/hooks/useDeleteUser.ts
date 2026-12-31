@@ -1,4 +1,4 @@
-// src/domains/user/hooks/useDeleteUser.ts
+// src/domains/core/user/hooks/useDeleteUser.ts
 
 "use client";
 

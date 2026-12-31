@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/categories/system.ts
+// src/domains/core/admin/plugs/adminMenuCategories/system.ts
 
 import { Settings } from "lucide-react";
 

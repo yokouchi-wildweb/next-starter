@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/categories/data.ts
+// src/domains/core/admin/plugs/adminMenuCategories/data.ts
 
 import { Database } from "lucide-react";
 

@@ -1,4 +1,4 @@
-// src/lib/adminCommand/core/AdminCommandPalette.tsx
+// src/domains/core/adminCommand/base/AdminCommandPalette.tsx
 
 "use client";
 

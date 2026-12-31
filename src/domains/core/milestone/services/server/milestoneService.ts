@@ -1,4 +1,4 @@
-// src/domains/milestone/services/server/milestoneService.ts
+// src/domains/core/milestone/services/server/milestoneService.ts
 
 import { milestoneBase } from "./milestoneBase";
 

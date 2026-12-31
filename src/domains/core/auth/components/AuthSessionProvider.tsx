@@ -1,4 +1,4 @@
-// src/domains/auth/components/AuthSessionProvider.tsx
+// src/domains/core/auth/components/AuthSessionProvider.tsx
 
 import type { ReactNode } from "react";
 

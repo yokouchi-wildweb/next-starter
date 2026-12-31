@@ -1,4 +1,4 @@
-// src/domains/core/adminCommand/navigationItems/admin.ts
+// src/domains/core/adminCommand/plugs/adminCommandNavigationItems/admin.ts
 
 import type { NavigationItemGroup } from "@/domains/core/adminCommand/types";
 

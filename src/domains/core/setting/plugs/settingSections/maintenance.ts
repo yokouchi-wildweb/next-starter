@@ -1,4 +1,4 @@
-// src/domains/core/setting/sections/maintenance.ts
+// src/domains/core/setting/plugs/settingSections/maintenance.ts
 
 import { Construction } from "lucide-react";
 

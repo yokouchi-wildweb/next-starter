@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/categories/marketing.ts
+// src/domains/core/admin/plugs/adminMenuCategories/marketing.ts
 
 import { Megaphone } from "lucide-react";
 

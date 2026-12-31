@@ -1,4 +1,4 @@
-// src/domains/milestone/hooks/useBulkUpsertMilestone.ts
+// src/domains/core/milestone/hooks/useBulkUpsertMilestone.ts
 
 "use client";
 

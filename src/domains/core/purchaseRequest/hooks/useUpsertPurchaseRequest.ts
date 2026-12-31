@@ -1,4 +1,4 @@
-// src/domains/purchaseRequest/hooks/useUpsertPurchaseRequest.ts
+// src/domains/core/purchaseRequest/hooks/useUpsertPurchaseRequest.ts
 
 "use client";
 

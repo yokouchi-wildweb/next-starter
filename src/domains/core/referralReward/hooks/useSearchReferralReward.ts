@@ -1,4 +1,4 @@
-// src/domains/referralReward/hooks/useSearchReferralReward.ts
+// src/domains/core/referralReward/hooks/useSearchReferralReward.ts
 
 "use client";
 

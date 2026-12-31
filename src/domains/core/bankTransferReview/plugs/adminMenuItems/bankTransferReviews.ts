@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/items/bankTransferReviews.ts
+// src/domains/core/bankTransferReview/plugs/adminMenuItems/bankTransferReviews.ts
 
 import { Banknote } from "lucide-react";
 

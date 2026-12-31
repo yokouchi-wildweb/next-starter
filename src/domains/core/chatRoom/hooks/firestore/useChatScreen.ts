@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/firestore/useChatScreen.ts
+// src/domains/core/chatRoom/hooks/firestore/useChatScreen.ts
 //
 // チャット画面の統合 Hook。
 // useChatMessages + useChatMessageSender + useMergedMessages + useReadAt を

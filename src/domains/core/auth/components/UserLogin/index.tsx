@@ -1,4 +1,4 @@
-// src/domains/auth/components/UserLogin/index.tsx
+// src/domains/core/auth/components/UserLogin/index.tsx
 
 // ログイン画面のセクションコンテナ。外部ログインの失敗の知らせ(LoginErrorMessage)・メールのフォーム(UserLoginEmailForm)・
 // 外部のログインの手段(LoginEntries。入口は loader が listLoginEntries で作って渡す)を並べる。

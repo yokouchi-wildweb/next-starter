@@ -1,4 +1,4 @@
-// src/domains/chatRoom/services/client/chatRoomClient.ts
+// src/domains/core/chatRoom/services/client/chatRoomClient.ts
 
 import { createApiClient } from "@/lib/crud";
 import type { ApiClient } from "@/lib/crud";

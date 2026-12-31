@@ -1,4 +1,4 @@
-// src/domains/chatRoom/utils/validation.ts
+// src/domains/core/chatRoom/utils/validation.ts
 //
 // チャットメッセージの送信前バリデーション。
 // サイズ上限と、用途と同じ許可種別(src/domains/core/chatRoom/config.ts の attachmentContentTypes)を見る。

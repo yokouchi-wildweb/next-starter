@@ -1,4 +1,4 @@
-// src/domains/auth/entities/session.ts
+// src/domains/core/auth/entities/session.ts
 //
 // セッションの値の 2 つの持ち方(auth.sessionTypes):
 // - SessionDbValues: リクエストごとに DB から読む値(userId・role・status・isDemo・name)。トークンのクレームは信用しない

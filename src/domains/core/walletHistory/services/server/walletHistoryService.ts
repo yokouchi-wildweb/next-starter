@@ -1,4 +1,4 @@
-// src/domains/walletHistory/services/server/walletHistoryService.ts
+// src/domains/core/walletHistory/services/server/walletHistoryService.ts
 
 import { walletHistoryBase } from "./walletHistoryBase";
 import { listBatchSummaries, type ListBatchSummariesParams } from "./listBatchSummaries";

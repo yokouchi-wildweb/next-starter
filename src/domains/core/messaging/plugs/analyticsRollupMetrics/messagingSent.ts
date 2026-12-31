@@ -1,4 +1,4 @@
-// src/domains/core/analytics/rollupMetrics/messagingSent.ts
+// src/domains/core/messaging/plugs/analyticsRollupMetrics/messagingSent.ts
 // 連絡の日まとめ messaging.sent(dims channel / messageKey / category)。中身: services/server/messagingAnalytics/rollup.ts
 
 import { gate } from "@/featureGate";

@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/items/coupons.ts
+// src/domains/core/coupon/plugs/adminMenuItems/coupons.ts
 
 import { Ticket } from "lucide-react";
 

@@ -1,4 +1,4 @@
-// src/domains/chatRoom/services/client/messageClient.ts
+// src/domains/core/chatRoom/services/client/messageClient.ts
 //
 // チャットメッセージの Firestore クライアント操作。
 // メッセージ送信・過去メッセージ取得・新着メッセージ購読を提供する。

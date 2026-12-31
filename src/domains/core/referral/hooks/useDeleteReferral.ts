@@ -1,4 +1,4 @@
-// src/domains/referral/hooks/useDeleteReferral.ts
+// src/domains/core/referral/hooks/useDeleteReferral.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/coupon/hooks/useSearchCoupon.ts
+// src/domains/core/coupon/hooks/useSearchCoupon.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/lib/jwt/form.ts
+// src/lib/jwt/types.ts
 
 /**
  * JWT ペイロードに含めるクレームのベース型。

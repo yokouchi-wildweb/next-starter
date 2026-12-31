@@ -1,4 +1,4 @@
-// src/domains/coupon/components/AdminCouponList/index.tsx
+// src/domains/core/coupon/components/AdminCouponList/index.tsx
 
 // セクションタブ（official / affiliate / invite ...）はここでは描画しない。
 // 配置はページの関心事なので Screen が AdminCouponSectionTabs を置く

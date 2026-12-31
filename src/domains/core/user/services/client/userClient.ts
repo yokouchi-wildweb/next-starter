@@ -1,4 +1,4 @@
-// src/domains/user/services/client/userClient.ts
+// src/domains/core/user/services/client/userClient.ts
 
 import { createApiClient } from "@/lib/crud";
 import type { ApiClient } from "@/lib/crud";

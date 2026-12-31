@@ -1,4 +1,4 @@
-// src/domains/core/storageObject/purposes/demo.ts
+// src/domains/core/demo/plugs/storageObjectPurposes/demo.ts
 // デモページのファイル用途（持ち主のドメインが無い、D61 U5 の除外）。用途 ID は改名できない（ref とオブジェクトのパスに入るため）。型と規則: src/lib/storage/README.md
 
 import "server-only";

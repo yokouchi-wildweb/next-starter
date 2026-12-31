@@ -1,4 +1,4 @@
-// src/domains/coupon/components/AdminCouponCreate/index.tsx
+// src/domains/core/coupon/components/AdminCouponCreate/index.tsx
 
 import { Suspense } from "react";
 import CreateCouponForm from "../common/CreateCouponForm";

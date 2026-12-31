@@ -1,4 +1,4 @@
-// src/domains/milestone/entities/index.ts
+// src/domains/core/milestone/entities/index.ts
 
 export * from "./model";
 export * from "./drizzle";

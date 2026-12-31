@@ -1,4 +1,4 @@
-// src/domains/chatRoom/utils/unread.ts
+// src/domains/core/chatRoom/utils/unread.ts
 //
 // 未読判定ユーティリティ。
 

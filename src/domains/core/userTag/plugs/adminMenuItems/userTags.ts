@@ -1,4 +1,4 @@
-// src/domains/core/admin/menu/items/userTags.ts
+// src/domains/core/userTag/plugs/adminMenuItems/userTags.ts
 
 import { Tag } from "lucide-react";
 

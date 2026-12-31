@@ -1,4 +1,4 @@
-// src/domains/coupon/components/AdminCouponList/Header.tsx
+// src/domains/core/coupon/components/AdminCouponList/Header.tsx
 
 "use client";
 

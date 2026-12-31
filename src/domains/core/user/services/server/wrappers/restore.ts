@@ -1,4 +1,4 @@
-// src/domains/user/services/server/wrappers/restore.ts
+// src/domains/core/user/services/server/wrappers/restore.ts
 
 import { eq } from "drizzle-orm";
 

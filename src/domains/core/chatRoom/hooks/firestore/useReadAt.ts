@@ -1,4 +1,4 @@
-// src/domains/chatRoom/hooks/useReadAt.ts
+// src/domains/core/chatRoom/hooks/firestore/useReadAt.ts
 //
 // 既読更新 Hook。
 // チャット画面の入室時・滞在中・退出時に readAt を更新する。

@@ -1,4 +1,4 @@
-// src/domains/coupon/services/client/couponClient.ts
+// src/domains/core/coupon/services/client/couponClient.ts
 
 import { createApiClient } from "@/lib/crud";
 import type { ApiClient } from "@/lib/crud";

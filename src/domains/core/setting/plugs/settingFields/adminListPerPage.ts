@@ -1,4 +1,4 @@
-// src/domains/core/setting/fields/adminListPerPage.ts
+// src/domains/core/setting/plugs/settingFields/adminListPerPage.ts
 
 import { z } from "zod";
 

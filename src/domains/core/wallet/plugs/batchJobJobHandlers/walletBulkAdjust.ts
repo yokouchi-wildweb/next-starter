@@ -1,4 +1,4 @@
-// src/domains/core/batchJob/jobHandlers/walletBulkAdjust.ts
+// src/domains/core/wallet/plugs/batchJobJobHandlers/walletBulkAdjust.ts
 // ウォレット一括調整のジョブ(ジョブの作成は wallet の createWalletBulkAdjustJob)
 
 import { gate } from "@/featureGate";

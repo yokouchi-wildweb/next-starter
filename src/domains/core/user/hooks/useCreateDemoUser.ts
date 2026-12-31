@@ -1,4 +1,4 @@
-// src/domains/user/hooks/useCreateDemoUser.ts
+// src/domains/core/user/hooks/useCreateDemoUser.ts
 
 "use client";
 

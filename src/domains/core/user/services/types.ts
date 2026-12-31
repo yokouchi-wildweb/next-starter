@@ -1,4 +1,4 @@
-// src/domains/user/services/form.ts
+// src/domains/core/user/services/types.ts
 
 import type { UserOptionalFields, User } from "@/domains/core/user/entities";
 import type { UserBulkUpdateField } from "@/domains/user/config";

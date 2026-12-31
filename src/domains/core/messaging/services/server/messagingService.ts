@@ -1,4 +1,4 @@
-// src/domains/messaging/services/server/messagingService.ts
+// src/domains/core/messaging/services/server/messagingService.ts
 //
 // messaging ドメインの公開 API。本ファイルから import して使うのが基本（個別ファイル直接 import は避ける）。
 

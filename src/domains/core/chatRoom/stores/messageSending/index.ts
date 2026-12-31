@@ -1,4 +1,4 @@
-// src/domains/chatRoom/stores/messageSending/index.ts
+// src/domains/core/chatRoom/stores/messageSending/index.ts
 
 export { useMessageSendingStore } from "./useStore";
 export type { UseMessageSendingStoreReturn } from "./useStore";

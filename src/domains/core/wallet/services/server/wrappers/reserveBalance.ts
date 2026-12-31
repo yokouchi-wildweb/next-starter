@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/wrappers/reserveBalance.ts
+// src/domains/core/wallet/services/server/wrappers/reserveBalance.ts
 
 import type { ReserveWalletParams, WalletOperationOptions } from "@/domains/core/wallet/services/types";
 import { WalletTable } from "@/domains/core/wallet/entities/drizzle";

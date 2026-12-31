@@ -1,4 +1,4 @@
-// src/domains/walletHistory/hooks/useUpdateWalletHistory.ts
+// src/domains/core/walletHistory/hooks/useUpdateWalletHistory.ts
 
 "use client";
 

@@ -1,4 +1,4 @@
-// src/domains/core/userGroup/criteria/lastLoginPeriod.ts
+// src/domains/core/userGroup/plugs/userGroupCriteria/lastLoginPeriod.ts
 // 上流の条件の部品: 最後のログインの時期(users.last_authenticated_at)。from / to / 直近の日数、または N 日ログインしていない
 // (notWithinDays。一度もログインしていない人も含む)
 

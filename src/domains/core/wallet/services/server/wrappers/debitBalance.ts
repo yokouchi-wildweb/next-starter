@@ -1,4 +1,4 @@
-// src/domains/wallet/services/server/wrappers/debitBalance.ts
+// src/domains/core/wallet/services/server/wrappers/debitBalance.ts
 
 import type { DebitBalanceParams, WalletAdjustmentResult } from "@/domains/core/wallet/services/types";
 import type { Wallet } from "@/domains/core/wallet/entities";

@@ -1,4 +1,4 @@
-// src/lib/adminCommand/types.ts
+// src/domains/core/adminCommand/types.ts
 
 /**
  * ========================================

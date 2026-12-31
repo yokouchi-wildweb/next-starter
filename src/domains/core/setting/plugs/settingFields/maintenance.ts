@@ -1,4 +1,4 @@
-// src/domains/core/setting/fields/maintenance.ts
+// src/domains/core/setting/plugs/settingFields/maintenance.ts
 // メンテナンスの入切と期間(1 つのキー: 片方だけ変えると意味が壊れる値は部分を持つ 1 つのキーにする)。
 // 判定は ../utils/maintenanceWindow.ts の activeMaintenanceLevel(期間の中なら段、外なら null)。読み手は settingService と /maintenance の loader。
 // 段 level: normal(通常: 今までのメンテ) | strict(厳しい: 書き込みは maintenance: "always" の route だけ、cron も "always" だけ。画面は同じ)。

@@ -1,4 +1,4 @@
-// src/domains/coupon/services/server/couponService.ts
+// src/domains/core/coupon/services/server/couponService.ts
 
 import { couponBase } from "./couponBase";
 import { duplicate } from "./wrappers/duplicate";

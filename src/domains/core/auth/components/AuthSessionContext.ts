@@ -1,4 +1,4 @@
-// src/domains/auth/components/AuthSessionContext.ts
+// src/domains/core/auth/components/AuthSessionContext.ts
 
 import { createContext } from "react";
 
