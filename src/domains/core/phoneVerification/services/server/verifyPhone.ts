@@ -6,6 +6,7 @@ import { updatePhoneVerified } from "@/domains/core/user/services/server/phoneVe
 import { DomainError } from "@/lib/errors";
 import { getPhoneVerificationAdapter, type ConfirmedPhone } from "@/lib/phoneVerificationBackend/server";
 
+import { phoneCodeStore } from "./codeStore";
 import { errorNameOf, toCallerError } from "./portErrors";
 
 export type VerifyPhoneParams = {
@@ -37,7 +38,7 @@ export async function verifyPhone({ userId, input }: VerifyPhoneParams): Promise
 
   let confirmed: ConfirmedPhone;
   try {
-    confirmed = await getPhoneVerificationAdapter().confirm({ userId, phoneNumber, proof });
+    confirmed = await getPhoneVerificationAdapter().bind(phoneCodeStore).confirm({ userId, phoneNumber, proof });
   } catch (error) {
     throw toCallerError(error, "confirm");
   }

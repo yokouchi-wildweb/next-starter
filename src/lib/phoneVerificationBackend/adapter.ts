@@ -3,7 +3,7 @@
 // 口の単位 = コードを送り、照合し、確かめた番号を返すまで。パスワードの持ち方(口 auth)とは独立で、番号をアカウントに結ばない。
 // 送る側で 2 つの形があり、どちらも同じ型に収まる:
 // - 提供元が送って照合する(firebase): start = { kind: "client" }、証し = 提供元のトークン
-// - サーバーがコードを作って照合し、送信だけを業者に頼む: start = { kind: "sent" }、証し = challengeId とコード
+// - サーバーがコードを作って照合し、送信だけを業者に頼む: start = { kind: "sent" }、証し = challengeId とコード。実装は ./codeSender.ts の道具で作る
 
 import type { BackendAdapter } from "@/lib/backends";
 
@@ -14,6 +14,8 @@ export type PhoneVerificationStartInput = {
   phoneNumber: string;
   /** 送る人の IP。分からなければ null */
   ip: string | null;
+  /** 同じ番号へもう一度送れるようになる時刻(送る間隔は呼び手が決める)。コードを送った結果の resendAt にそのまま返る */
+  resendAt: Date;
 };
 
 /**
@@ -52,15 +54,54 @@ export type ConfirmedPhone = {
   discard(input: PhoneVerificationDiscardInput): Promise<void>;
 };
 
-/** サーバーの側の実装(<lib>/plugs/phoneVerification/<名前>.ts の export const adapter) */
-export type PhoneVerificationAdapter = BackendAdapter & {
-  /** 送れる回数を超えた時は PhoneVerificationRateLimitedError */
+/** サーバーが照らすコードの 1 件。番号もコードも digest を通した値だけを持つ */
+export type PhoneCodeRecord = {
+  /** 続きの id(UUID) */
+  id: string;
+  userId: string;
+  numberHash: string;
+  codeHash: string;
+  triesLeft: number;
+  createdAt: Date;
+  expiresAt: Date;
+  /** 使った・送れなかった・新しいコードに替わった時刻。null = 生きている */
+  endedAt: Date | null;
+};
+
+/**
+ * サーバーが照らすコードの置き場。呼び手のドメインが表と秘密の上に作って bind に渡す(lib は表も秘密も知らない)。
+ * takeTry と use は、それぞれ条件つきの 1 文の書き込みで行う(読んでから書くと、同時の要求が回数の上限と 1 回限りをすり抜ける)
+ */
+export type PhoneCodeStore = {
+  /** サーバーの秘密を使う鍵つきの hash。番号もコードも桁が少なく、鍵の無い hash では総当たりで元が分かる。いつも同じ長さの文字列を返す */
+  digest(value: string): string;
+  create(record: Omit<PhoneCodeRecord, "endedAt">): Promise<void>;
+  find(id: string): Promise<PhoneCodeRecord | null>;
+  /** 生きていて回数が残る時だけ 1 回分を取り、残りの回数を返す。取れなければ null */
+  takeTry(id: string, now: Date): Promise<number | null>;
+  /** 生きている時だけ終わらせる。true = この呼び出しが終わらせた */
+  use(id: string, now: Date): Promise<boolean>;
+  end(id: string, now: Date): Promise<void>;
+  /** その利用者の、createdAt より前に作った物を全部終わらせる */
+  endOlder(target: { userId: string; createdAt: Date }, now: Date): Promise<void>;
+};
+
+export type PhoneVerificationOperations = {
+  /** 送れる回数を超えた時は PhoneVerificationRateLimitedError、サーバーから送れなかった時は PhoneVerificationFailedError */
   start(input: PhoneVerificationStartInput): Promise<PhoneVerificationStartResult>;
   /**
    * 証しを照らす。通らなければ PhoneVerificationRejectedError、試せる回数を超えた時は PhoneVerificationRateLimitedError、
    * 扱わない種類の証しは PhoneVerificationUnsupportedError
    */
   confirm(input: PhoneVerificationConfirmInput): Promise<ConfirmedPhone>;
+};
+
+/**
+ * サーバーの側の実装(<lib>/plugs/phoneVerification/<名前>.ts の export const adapter)。bind が操作を得るただ 1 つの道。
+ * store を読み書きするのは、サーバーがコードを照合する形の実装だけ(firebase は触らない)
+ */
+export type PhoneVerificationAdapter = BackendAdapter & {
+  bind(store: PhoneCodeStore): PhoneVerificationOperations;
 };
 
 export type PhoneVerificationClientStartInput = {

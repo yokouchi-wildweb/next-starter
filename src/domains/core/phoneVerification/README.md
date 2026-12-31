@@ -2,7 +2,8 @@
 
 ## Overview
 
-- SMS 認証(電話番号の認証)。表を持たない core ドメインで、利用者の電話番号を確かめ、認証済みの印を user の列(`phoneNumber`・`phoneVerifiedAt`)に書く
+- SMS 認証(電話番号の認証)。利用者の電話番号を確かめ、認証済みの印を user の列(`phoneNumber`・`phoneVerifiedAt`)に書く core ドメイン
+- 表は `phone_verification_codes` の 1 つ。サーバーがコードを作って照合する実装を選んだ時だけ使い、firebase・`none` では読み書きしない
 - コードを送って照合するのは口 `phoneVerification`(lib [phoneVerificationBackend](../../../lib/phoneVerificationBackend/README.md)、上流の実装は firebase)。パスワードの持ち方(口 `auth`)とは独立で、番号をログインのアカウントに結ばない
 - 実装 firebase を選んだ時の Firebase 側の準備は [SMS認証（電話番号認証）のセットアップ方法](../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)
 - 使う時・直す時の決まりは札 .claude/rules/items/domains/phoneVerification.md にある
@@ -10,7 +11,7 @@
 ### 入切
 
 - 使うかどうかは機能 `phoneVerification` の入切だけ(規則 `src/featureGate/rules/phoneVerification.ts`、上流の既定 閉)。開けるのは `pnpm ops features set phoneVerification on`(fork は `src/config/featureGate/switches.config.ts` に書かれる)
-- 閉じると: API `/api/phone-verification/**` が 404
+- 閉じると: API `/api/phone-verification/**` が 404、表は push で作られず、期限の削除の項目も外れる
 - 外の読み手(どれも自分で入切を確かめる): マイページのアカウントの電話番号の行(`AccountDetails`、未認証の出し分け)・`EditPhone`(SMS の手順か SMS なしの入力か)・`PATCH /api/me/phone`(開なら 404)・財布の残高の「SMS 認証が要る」案内(`PhoneVerificationRequired`、閉なら出さず購入の欄を出す)・財布の購入の制限のサーバーでの強制(wallet の `assertWalletPurchaseAllowed`、`requirePhoneVerification` で 403。閉なら 403 で断る)
 - 電話番号の画面(`/mypage/account/phone`、規則 `pageMypage` の pathPatterns)を出すかは user の設定 `account.editableItems` に `"phone"` があるか。この機能が開なら SMS の手順、閉なら user の SMS なしの入力(`PATCH /api/me/phone`、未認証で保存。`src/domains/core/user/README.md`)
 
@@ -27,7 +28,7 @@
 | `POST /api/phone-verification/start` | authenticated | `{ phoneNumber }`(E.164)。宛先の国・番号の重なり(自分は除く)・回数の上限を確かめ、口の `start` の結果をそのまま返す |
 | `POST /api/phone-verification/verify` | authenticated | `{ phoneNumber, proof }`。証し(`{ kind: "token", token }` か `{ kind: "code", challengeId, code }`)を口の `confirm` で照らし、番号と認証日時を保存して返す |
 
-- 断り: 400 = 入力の誤り・送れない国の番号・証しが通らない(理由ごとの文)/ 409 = 番号がほかの利用者の物 / 429 = 送る間隔・回数の上限(次に送れるまでの待ち時間を言う。どの上限かは言わない)か、提供元の上限 / 503 = 使えない(`none`、サーバーと画面の実装の食い違い)。提供元の障害と設定の不足は隠さず 500
+- 断り: 400 = 入力の誤り・送れない国の番号・証しが通らない(理由ごとの文)/ 409 = 番号がほかの利用者の物 / 429 = 送る間隔・回数の上限(次に送れるまでの待ち時間を言う。どの上限かは言わない)か、提供元の上限 / 503 = 使えない(`none`、サーバーから送れなかった、サーバーと画面の実装の食い違い)。提供元の障害と設定の不足は隠さず 500
 
 - client: `services/client/phoneVerification.ts` の `startPhoneVerification`・`verifyPhone`(axios)
 - 判定: `utils/phoneVerificationGuard.ts` の `isPhoneVerified`・`requirePhoneVerification`(403)・`getPhoneVerificationStatus`
@@ -56,7 +57,28 @@ export default { allowedCallingCodes: ["81", "886"] } satisfies PhoneVerificatio
 - 1 つの国番号が複数の国を含むことがある(`"1"` = 米国・カナダ・カリブ海の国々)。続く番号まで書けば狭められる
 - 国を外しても、確認済みの人の印はそのまま残る
 
+### 自分の業者で SMS を送る
+
+- 送る関数だけを書いて実装を足す(lib [phoneVerificationBackend](../../../lib/phoneVerificationBackend/README.md) の「自分の業者で送る」)。このドメインに書く物は無い
+
 ## Internals
+
+### 表 phone_verification_codes
+
+| 列 | 中身 |
+|---|---|
+| `id` | 続きの id(uuid) |
+| `user_id` | 利用者。利用者の行を消すと一緒に消える |
+| `number_hash`・`code_hash` | 番号とコードの HMAC(秘密 = `AUTH_JWT_SECRET`)。元の値は残さない |
+| `tries_left` | 残りの試せる回数 |
+| `expires_at`・`ended_at`・`created_at` | 期限 / 使った・送れなかった・新しいコードに替わった時刻 / 作った時刻 |
+
+- 読み書きは `services/server/codeStore.ts` だけ。口の `bind` に渡し、コードの決まり(桁・期限・回数・順)は lib が持つ
+- 期限を過ぎた行は増設点 expiryRules の項目 `plugs/expiryRules/phoneVerificationCodesPrune.ts` が消す(1 日 1 回)
+- 機能を開けているリポは、実装が firebase でもデプロイの前に `pnpm db:push` で表を作る。表が無い間は期限の削除 `expiry-prune` がこの項目で止まり、ほかの表の期限の行も消えない
+- 秘密を替えると、送ってあるコードは通らなくなる(送り直せば通る)
+
+### 流れ
 
 - フック: `usePhoneVerification`(手順の状態と口の呼び出し)・`usePhoneVerificationModal`(Promise で認証を求める)
   - 画面の側の口 `getPhoneVerificationClientAdapter().bind({ requestCode })` だけを使う。`requestCode` = `/start` を呼ぶ `startPhoneVerification`(どの実装も、コードを送る前に呼ぶ)
@@ -68,12 +90,13 @@ export default { allowedCallingCodes: ["81", "886"] } satisfies PhoneVerificatio
 - サーバー: `startPhoneVerification`(送る前の守り → 口の `start`)・`verifyPhone`(口の `confirm` → 書き込み → 片づけ)
   - 送る前の守りの順: 番号の形 → 宛先の国 → 番号の重なり → 上限(`services/server/sendGuards.ts`)。上限は全部を読んでから、通る時だけ間隔・番号・利用者・IP の順に数える。1 つでも断る時は何も数えない
   - 同時の要求が先に数えた時は、数える途中で断る(その前に数えた分は残る)。口が送れなかった 1 回も数えたままになる
-  - 数え方は rateLimit の固定の窓(最初の 1 回から始まる)、scope は `phoneVerification.interval`・`.number`・`.user`・`.ip`。番号と IP は `AUTH_JWT_SECRET` の HMAC で残し、元の値を残さない(秘密を替えると数えは始めからになる)
+  - 数え方は rateLimit の固定の窓(最初の 1 回から始まる)、scope は `phoneVerification.interval`・`.number`・`.user`・`.ip`。番号と IP は `AUTH_JWT_SECRET` の HMAC(`services/server/keyedHash.ts`)で残し、元の値を残さない(秘密を替えると数えは始めからになる)
   - 守りの届く範囲: アプリを通る送信。実装 firebase は SMS を画面から Firebase に頼むので、Firebase の側の「SMS を送れる地域」の設定も必ず行う(手順は上のセットアップ方法)。サーバーがコードを作って送る形の実装なら、全部の送信がこの守りを通る
   - 証しが示すのは「その番号を持っている」ことだけで、書く相手はいつもセッションの利用者
   - 書き込みが成功しても失敗しても、確かめた番号の `discard` を答えの前に待って呼ぶ(一時のアカウントを残すと、次の確認からは前からある物に見えて消せない)。片づけの失敗は答えを変えない
   - 消してよいかの判断 `isAppAccount` は auth が答える(`@/domains/core/auth/services/server/identity`)
   - 口の誤りの写しは `services/server/portErrors.ts`。提供元の障害は、操作と誤りの名前だけを持つ誤りに替えて投げる(元の文には番号やトークンが入りうる)
+- 送り直せる時刻 `resendAt` は、送る間隔の上限が空く時刻を `countSend` が返し、口の `start` に渡す
 - 書き込みは user が持つ: `verifyPhone` が user の `updatePhoneVerified`(`@/domains/core/user/services/server/phoneVerification`、重複の確認と base.update で監査を通す)を呼ぶ。番号の形式(`E164_PHONE_REGEX`・`formatToE164`・`formatForDisplay`)も user の `utils/phoneNumber`(札 pv_write_via_user / pv_phone_format)
 - reCAPTCHA の置き場(`<Block id="phone-verification-recaptcha" />`)はこのドメインの根の常駐の部品 `plugs/rootMounts/recaptchaSlot.tsx`(根の枠の点 rootMounts、モーダルの外に 1 度だけ。閉じたドメインでは門番が外す。札 pv_recaptcha_slot)
 
@@ -81,7 +104,8 @@ export default { allowedCallingCodes: ["81", "886"] } satisfies PhoneVerificatio
 
 - `pnpm test "src/app/(user)/(protected)/mypage/account/phone"`(loader の入切)
 - `pnpm test src/domains/core/phoneVerification`(始める・証しを照らすサービスの断りと片づけ、送る前の守り、待ち時間の文、画面に出す文)
-- `pnpm test src/lib/phoneVerificationBackend`(口の契約と firebase の実装)
+- `pnpm test --db src/domains/core/phoneVerification/services/server/codeStore.db.test.ts`(表の条件つきの書き込みと同時の書き込み。DB と表が要る)
+- `pnpm test src/lib/phoneVerificationBackend`(口の契約・コードの核・firebase の実装)
 - `FEATURE_GATE_CHECK=all pnpm test src/featureGate scripts/structure/proxies`(規則と依存の検査)
 
 ## Related

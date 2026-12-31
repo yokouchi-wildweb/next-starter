@@ -13,9 +13,11 @@ import type {
   PhoneVerificationAdapter,
   PhoneVerificationChallenge,
   PhoneVerificationClientAdapter,
+  PhoneVerificationOperations,
   PhoneVerificationProof,
 } from "./adapter";
 import { PhoneVerificationRejectedError, PhoneVerificationUnsupportedError, type PhoneVerificationRejectedReason } from "./errors";
+import { createMemoryPhoneCodeStore } from "./memoryStore";
 
 /** 契約を流す組(サーバーと画面の実装)。組そのものの isConfigured は契約の形のためで、見るのは両側の物 */
 export type PhoneVerificationContractSubject = BackendAdapter & {
@@ -26,18 +28,29 @@ export type PhoneVerificationContractSubject = BackendAdapter & {
 };
 
 const USER_ID = "contract-user";
-const WRONG_CODE = "000000";
+const RESEND_AT = new Date("2100-01-01T00:00:00.000Z");
+/** 届いたコードと必ず違うコード(コードは乱数なので、決まった値では偶然に当たりうる) */
+const wrongCodeFor = (code: string) => `${code.slice(0, -1)}${(Number(code.slice(-1)) + 1) % 10}`;
 const notAppAccount = { isAppAccount: async () => false };
 
-function start(subject: PhoneVerificationContractSubject, phoneNumber: string): Promise<PhoneVerificationChallenge> {
+/** コードの置き場つきの組。1 つの試しの start と confirm は同じ置き場を使う */
+type Bound = Omit<PhoneVerificationContractSubject, "server"> & { server: PhoneVerificationOperations };
+const bound = (subject: PhoneVerificationContractSubject): Bound => ({
+  isConfigured: subject.isConfigured,
+  client: subject.client,
+  receivedCode: (phoneNumber) => subject.receivedCode(phoneNumber),
+  server: subject.server.bind(createMemoryPhoneCodeStore()),
+});
+
+function start(subject: Bound, phoneNumber: string): Promise<PhoneVerificationChallenge> {
   return subject.client
-    .bind({ requestCode: (phone) => subject.server.start({ userId: USER_ID, phoneNumber: phone, ip: null }) })
+    .bind({ requestCode: (phone) => subject.server.start({ userId: USER_ID, phoneNumber: phone, ip: null, resendAt: RESEND_AT }) })
     .start({ phoneNumber, container: "contract-container" });
 }
 
 /** コードを入れて確かめ終わるまで(画面 → サーバー) */
 async function submit(
-  subject: PhoneVerificationContractSubject,
+  subject: Bound,
   challenge: PhoneVerificationChallenge,
   phoneNumber: string,
   code: string,
@@ -61,19 +74,21 @@ export const phoneVerificationContract = defineBackendContract<PhoneVerification
   },
   {
     name: "サーバーの start の結果は JSON で往復できる",
-    async run({ server }) {
-      const started = await server.start({ userId: USER_ID, phoneNumber: "+819000000001", ip: "192.0.2.1" });
+    async run(pair) {
+      const { server } = bound(pair);
+      const started = await server.start({ userId: USER_ID, phoneNumber: "+819000000001", ip: "192.0.2.1", resendAt: RESEND_AT });
       assert.deepEqual(JSON.parse(JSON.stringify(started)), started);
       if (started.kind === "sent") {
         assert.ok(started.challengeId);
         assert.ok(!Number.isNaN(Date.parse(started.expiresAt)));
-        assert.ok(!Number.isNaN(Date.parse(started.resendAt)));
+        assert.equal(started.resendAt, RESEND_AT.toISOString());
       }
     },
   },
   {
     name: "正しいコードで、確かめた番号が返る。discard は何度呼んでも投げない",
-    async run(subject) {
+    async run(pair) {
+      const subject = bound(pair);
       const phoneNumber = "+819000000002";
       const challenge = await start(subject, phoneNumber);
       const confirmed = await submit(subject, challenge, phoneNumber, await subject.receivedCode(phoneNumber));
@@ -85,10 +100,11 @@ export const phoneVerificationContract = defineBackendContract<PhoneVerification
   },
   {
     name: "コードの誤りは invalid で拒み、同じ続きで打ち直せる",
-    async run(subject) {
+    async run(pair) {
+      const subject = bound(pair);
       const phoneNumber = "+819000000003";
       const challenge = await start(subject, phoneNumber);
-      await assert.rejects(submit(subject, challenge, phoneNumber, WRONG_CODE), rejectedWith("invalid"));
+      await assert.rejects(submit(subject, challenge, phoneNumber, wrongCodeFor(await subject.receivedCode(phoneNumber))), rejectedWith("invalid"));
       const confirmed = await submit(subject, challenge, phoneNumber, await subject.receivedCode(phoneNumber));
       assert.equal(confirmed.phoneNumber, phoneNumber);
       challenge.clear();
@@ -96,7 +112,8 @@ export const phoneVerificationContract = defineBackendContract<PhoneVerification
   },
   {
     name: "別の番号の証しは mismatch で拒む",
-    async run(subject) {
+    async run(pair) {
+      const subject = bound(pair);
       const phoneNumber = "+819000000004";
       const challenge = await start(subject, phoneNumber);
       await assert.rejects(
@@ -108,10 +125,12 @@ export const phoneVerificationContract = defineBackendContract<PhoneVerification
   },
   {
     name: "壊れた証しは invalid で拒み、扱わない種類の証しは PhoneVerificationUnsupportedError",
-    async run({ server }) {
+    async run(pair) {
+      const { server } = bound(pair);
       const broken: PhoneVerificationProof[] = [
         { kind: "token", token: "not-a-token" },
-        { kind: "code", challengeId: "missing", code: WRONG_CODE },
+        { kind: "code", challengeId: "missing", code: "000000" },
+        { kind: "code", challengeId: "00000000-0000-4000-8000-000000000000", code: "000000" },
       ];
       let handled = 0;
       for (const proof of broken) {
@@ -126,7 +145,8 @@ export const phoneVerificationContract = defineBackendContract<PhoneVerification
   },
   {
     name: "clear は何度呼んでもよく、その後の confirm は expired で拒む",
-    async run(subject) {
+    async run(pair) {
+      const subject = bound(pair);
       const phoneNumber = "+819000000007";
       const challenge = await start(subject, phoneNumber);
       challenge.clear();
@@ -136,7 +156,8 @@ export const phoneVerificationContract = defineBackendContract<PhoneVerification
   },
   {
     name: "requestCode の誤りは start からそのまま出る(コードは送らない)",
-    async run(subject) {
+    async run(pair) {
+      const subject = bound(pair);
       const phoneNumber = "+819000000008";
       const refused = new Error("refused by the caller");
       const operations = subject.client.bind({

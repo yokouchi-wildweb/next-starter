@@ -3,6 +3,8 @@
 
 export type {
   ConfirmedPhone,
+  PhoneCodeRecord,
+  PhoneCodeStore,
   PhoneVerificationAdapter,
   PhoneVerificationChallenge,
   PhoneVerificationClientAdapter,
@@ -11,6 +13,7 @@ export type {
   PhoneVerificationClientStartInput,
   PhoneVerificationConfirmInput,
   PhoneVerificationDiscardInput,
+  PhoneVerificationOperations,
   PhoneVerificationProof,
   PhoneVerificationStartInput,
   PhoneVerificationStartResult,

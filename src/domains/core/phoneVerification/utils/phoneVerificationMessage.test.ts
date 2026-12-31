@@ -28,7 +28,7 @@ test("自分の API の断り(400 番台・503)はサーバーの文、障害・
 });
 
 test("画面の側の口の失敗は理由で表を引く。none・扱わない形は unavailable、知らない誤りは代わりの文", () => {
-  for (const reason of ["invalid", "expired", "mismatch"] as const) {
+  for (const reason of ["invalid", "expired", "mismatch", "exhausted"] as const) {
     assert.equal(message(new client.PhoneVerificationRejectedError(reason)), texts[reason]);
   }
   for (const reason of ["invalidNumber", "humanCheckFailed", "unavailable", "network"] as const) {

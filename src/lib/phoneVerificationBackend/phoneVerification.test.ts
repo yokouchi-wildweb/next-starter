@@ -122,7 +122,7 @@ const configured = () => ({ configured: true }) as const;
 function firebaseSubject(standIn: ReturnType<typeof createStandInFirebase>) {
   return {
     isConfigured: configured,
-    server: { isConfigured: configured, ...server.createFirebasePhoneVerificationOperations(standIn.getAuth, { now: () => NOW }) },
+    server: { isConfigured: configured, bind: () => server.createFirebasePhoneVerificationOperations(standIn.getAuth, { now: () => NOW }) },
     client: { isConfigured: configured, bind: client.createFirebasePhoneVerificationClient(async () => standIn.sdk) },
     receivedCode(phoneNumber: string) {
       const code = standIn.codes.get(phoneNumber);
@@ -132,6 +132,12 @@ function firebaseSubject(standIn: ReturnType<typeof createStandInFirebase>) {
   };
 }
 
+/** firebase のサーバーの操作。コードの置き場はどの操作を読んでも投げる(表が無くても動く) */
+const untouchedStore = new Proxy({} as import("./adapter").PhoneCodeStore, {
+  get: (_target, name) => assert.fail(`the code store was read: ${String(name)}`),
+});
+const serverOf = (standIn: ReturnType<typeof createStandInFirebase>) => firebaseSubject(standIn).server.bind(untouchedStore);
+
 const clientOf = (standIn: ReturnType<typeof createStandInFirebase>) =>
   firebaseSubject(standIn).client.bind({ requestCode: async () => ({ kind: "client" }) });
 
@@ -140,7 +146,7 @@ const failed = (reason: string, cause: unknown) => (error: unknown) =>
 
 const rejected = (reason: string) => (error: unknown) => error instanceof errors.PhoneVerificationRejectedError && error.reason === reason;
 
-test("fake は契約を満たす(サーバーがコードを照合する形)", async () => {
+test("fake は契約を満たす(サーバーがコードを照合する形。サーバーと画面の道具 codeSender.ts で作る)", async () => {
   const report = await contractModule.phoneVerificationContract.run({ isConfigured: configured, ...fakeModule.createFakePhoneVerification() });
   assert.deepEqual(report.results.filter((r) => r.status !== "pass"), []);
 });
@@ -150,20 +156,15 @@ test("firebase は契約を満たす(提供元が照合する形、偽の Fireba
   assert.deepEqual(report.results.filter((r) => r.status !== "pass"), []);
 });
 
-test("fake: 期限の切れたコードは expired、別の利用者の証しは mismatch", async () => {
-  let now = NOW;
-  const fake = fakeModule.createFakePhoneVerification({ now: () => now });
-  const started = await fake.server.start({ userId: "u1", phoneNumber: PHONE, ip: null });
-  assert.ok(started.kind === "sent");
-  const proof = { kind: "code", challengeId: started.challengeId, code: fake.receivedCode(PHONE) } as const;
-  await assert.rejects(fake.server.confirm({ userId: "u2", phoneNumber: PHONE, proof }), rejected("mismatch"));
-  now = Date.parse(started.expiresAt);
-  await assert.rejects(fake.server.confirm({ userId: "u1", phoneNumber: PHONE, proof }), rejected("expired"));
+test("firebase のサーバー: 始めても確かめても、コードの置き場を読まない", async () => {
+  const standIn = createStandInFirebase();
+  const adapter = serverOf(standIn);
+  assert.deepEqual(await adapter.start({ userId: "u", phoneNumber: PHONE, ip: null, resendAt: new Date(NOW) }), { kind: "client" });
 });
 
 test("firebase のサーバー: 電話のログインの新しいトークンだけを通す", async () => {
   const standIn = createStandInFirebase();
-  const { server: adapter } = firebaseSubject(standIn);
+  const adapter = serverOf(standIn);
   standIn.accounts.set("a", { uid: "a", providerData: [], metadata: { creationTime: at(0) } });
   const good: Claims = { uid: "a", phone_number: PHONE, auth_time: NOW_SECONDS, firebase: { sign_in_provider: "phone" } };
   const confirm = (claims: Claims) => {
@@ -186,7 +187,7 @@ test("firebase のサーバー: 電話のログインの新しいトークンだ
 
 test("firebase のサーバー: 期限切れ・失効・無効化のトークンは拒み、通信の障害はそのまま投げる。code の証しは扱わない", async () => {
   const standIn = createStandInFirebase();
-  const { server: adapter } = firebaseSubject(standIn);
+  const adapter = serverOf(standIn);
   const confirm = () => adapter.confirm({ userId: "u", phoneNumber: PHONE, proof: { kind: "token", token: "t" } });
   standIn.fail.verify = firebaseError("auth/id-token-expired");
   await assert.rejects(confirm(), rejected("expired"));
@@ -218,7 +219,7 @@ test("firebase の discard: この確認で出来た電話だけのアカウン�
     const standIn = createStandInFirebase();
     standIn.accounts.set("a", { uid: "a", ...account });
     standIn.tokens.set("t", { uid: "a", phone_number: PHONE, auth_time: NOW_SECONDS, firebase: { sign_in_provider: "phone" } });
-    const confirmed = await firebaseSubject(standIn).server.confirm({ userId: "u", phoneNumber: PHONE, proof: { kind: "token", token: "t" } });
+    const confirmed = await serverOf(standIn).confirm({ userId: "u", phoneNumber: PHONE, proof: { kind: "token", token: "t" } });
     assert.equal(standIn.accounts.has("a"), true, `${name}: confirm だけでは消さない`);
     await confirmed.discard({
       async isAppAccount(accountId) {
@@ -235,7 +236,7 @@ test("firebase の discard: 失敗は投げずログに 1 行、番号・トー�
   const standIn = createStandInFirebase();
   standIn.accounts.set("account-id", { uid: "account-id", phoneNumber: PHONE, providerData: [{ providerId: "phone" }], metadata: { creationTime: at(NOW_SECONDS) } });
   standIn.tokens.set("secret-token", { uid: "account-id", phone_number: PHONE, auth_time: NOW_SECONDS, firebase: { sign_in_provider: "phone" } });
-  const confirmed = await firebaseSubject(standIn).server.confirm({ userId: "user-id", phoneNumber: PHONE, proof: { kind: "token", token: "secret-token" } });
+  const confirmed = await serverOf(standIn).confirm({ userId: "user-id", phoneNumber: PHONE, proof: { kind: "token", token: "secret-token" } });
   await confirmed.discard({
     async isAppAccount() {
       throw new Error(`db failed for ${PHONE}`);

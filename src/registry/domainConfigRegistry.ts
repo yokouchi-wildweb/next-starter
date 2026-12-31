@@ -57,6 +57,7 @@ import milestoneConfig from "@/domains/core/milestone/entities/milestone/entity.
 import outboxConfig from "@/domains/core/outbox/entities/outbox/entity.json";
 import devicePairingConfig from "@/domains/core/pairedDevice/entities/devicePairing/entity.json";
 import pairedDeviceConfig from "@/domains/core/pairedDevice/entities/pairedDevice/entity.json";
+import phoneVerificationConfig from "@/domains/core/phoneVerification/entities/phoneVerificationCode/entity.json";
 import providerEventConfig from "@/domains/core/providerEvent/entities/providerEventReceipt/entity.json";
 import purchaseQuotaConfig from "@/domains/core/purchaseQuota/entities/purchaseQuota/entity.json";
 import purchaseRequestConfig from "@/domains/core/purchaseRequest/entities/purchaseRequest/entity.json";
@@ -141,6 +142,7 @@ export const domainConfigMap = {
   outbox: { ...outboxConfig, singular: "outbox", label: "送り箱", fields: [] },
   device_pairing: { ...devicePairingConfig, singular: "device_pairing", label: "devicePairing", fields: [] },
   paired_device: { ...pairedDeviceConfig, singular: "paired_device", label: "登録端末", fields: [] },
+  phone_verification: { ...phoneVerificationConfig, singular: "phone_verification_code", label: "電話番号の確認", fields: [] },
   provider_event: { ...providerEventConfig, singular: "provider_event_receipt", label: "提供元の出来事", fields: [] },
   purchase_quota: purchaseQuotaConfig,
   purchase_request: { ...purchaseRequestConfig, singular: "purchase_request", label: "購入", fields: [] },
@@ -227,6 +229,7 @@ export const coreRegistrations: readonly string[] = [
   "outbox",
   "devicePairing",
   "pairedDevice",
+  "phoneVerification",
   "providerEvent",
   "purchaseQuota",
   "purchaseRequest",

@@ -6,7 +6,8 @@ import type { Auth, DecodedIdToken, UserRecord } from "firebase-admin/auth";
 
 import { hasFirebaseErrorCode } from "@/lib/firebase";
 
-import type { PhoneVerificationAdapter, PhoneVerificationDiscardInput } from "../adapter";
+import type { PhoneVerificationDiscardInput, PhoneVerificationOperations } from "../adapter";
+import { errorName } from "../errorName";
 import { PhoneVerificationRejectedError, PhoneVerificationUnsupportedError } from "../errors";
 
 const IMPLEMENTATION = "firebase";
@@ -56,13 +57,6 @@ function isTemporaryAccount(user: UserRecord, authTime: number): boolean {
   return Math.abs(createdAt - authTime) <= NEW_ACCOUNT_WINDOW_SECONDS;
 }
 
-/** ログに書ける誤りの名前だけ(文や中身には番号・id が入りうる) */
-function errorName(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === "string") return code;
-  return error instanceof Error ? error.name : "unknown";
-}
-
 async function discardAccount(getAuth: () => Auth, accountId: string, authTime: number, { isAppAccount }: PhoneVerificationDiscardInput) {
   try {
     const auth = getAuth();
@@ -81,7 +75,7 @@ async function discardAccount(getAuth: () => Auth, accountId: string, authTime: 
 export function createFirebasePhoneVerificationOperations(
   getAuth: () => Auth,
   { now = Date.now }: { now?: () => number } = {},
-): Pick<PhoneVerificationAdapter, "start" | "confirm"> {
+): PhoneVerificationOperations {
   return {
     async start() {
       // 未設定なら SMS を送る前に止める(送った後では照らせない)
