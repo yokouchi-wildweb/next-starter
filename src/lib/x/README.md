@@ -159,7 +159,7 @@ import { connectionStartUrl } from "@/domains/core/auth/services/client/connecti
 
 ### X 連携解除
 
-- `DELETE /api/me/connections/x/api`(本人だけ)。画面はマイページの連携サービスの画面 `/mypage/connections` が出す
+- `DELETE /api/me/connections/x`(本人だけ)。X の用途を全部外す。画面はマイページの連携サービスの画面 `/mypage/connections` が出す
 - 鍵は auth が使えない印を付け、送り箱 `auth.revokeProviderKey` で X の側を取り消してから消す
 
 ### ユーザーとして投稿する(推奨: userXProfileService)
