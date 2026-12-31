@@ -99,7 +99,7 @@ test("変える(提供元): 同じアカウントの新しいトークンでも�
     isConfigured: () => ({ configured: true }),
     bind: () =>
       ({
-        verifyCredential: async () => ({ accountId: "fb-1", email: null, phoneNumber: null, authTime: nowSec - 30, issuer: providerHolder.identity.issuer, method }),
+        verifyCredential: async () => ({ accountId: "fb-1", email: null, authTime: nowSec - 30, issuer: providerHolder.identity.issuer, method }),
       }) as unknown as AuthOperations,
   });
   const real = createOwnPassword<string>({ ...deps, verifyIdToken: passwordIdTokenOrNull });

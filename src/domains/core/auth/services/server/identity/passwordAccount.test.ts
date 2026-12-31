@@ -20,7 +20,7 @@ mock.module("../authPort", {
   namedExports: {
     getAuthOperations: () => ({
       getAccount: async (accountId: string) =>
-        state.remote ? { accountId, email: "a@example.com", phoneNumber: null, disabled: false, ...state.remote } : null,
+        state.remote ? { accountId, email: "a@example.com", disabled: false, ...state.remote } : null,
     }),
   },
 });

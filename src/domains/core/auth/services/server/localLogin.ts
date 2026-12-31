@@ -267,7 +267,6 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   const identity = await bindVerifiedIdentity({
     accountId: localIdentity.subject,
     email: user.email,
-    phoneNumber: user.phoneNumber,
     authTime: Math.floor(Date.now() / 1000),
     issuer: LOCAL_AUTH_ISSUER,
     method: "pwd",

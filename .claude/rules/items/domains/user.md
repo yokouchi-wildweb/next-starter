@@ -29,7 +29,7 @@ using:
   - each milestone is a scene (lib/scenes, user.<milestone>) | required is mandatory (true or false, no default) | a failed optional item skips its afterCommit
 - lifecycle_tx: a writer that runs userLifecycle inside its own tx opens the outermost tx with withAfterCommit (@/lib/drizzle) (else runUserLifecycle throws) | never run afterCommit work inside the tx
 - provider_account: the revoke on banned / security_locked, the disable on banned (enable on banned → active) and the provider delete on hard delete = auth's userLifecycle items enqueueing auth.* outbox jobs, never a user writer | the items read the account from auth's identity tables (providerAccountOf)
-  - login-name email / phone: the user writer that changes it calls the userProviderAccount item's setLoginEmail / setLoginPhone before its lifecycle TX and settles the intent inside it
+  - login-name email: the user writer that changes it calls the userProviderAccount item's setLoginEmail before its lifecycle TX and settles the intent inside it | the phone number lives only in users.phone_number, never written to the provider; a writer checks assertPhoneAvailability first
 - status_milestone: recordStatusTransition takes the tx and fires statusChanged itself | withdrawing a user → userService.withdrawUser (status, history, cleanup milestone)
 - account_kind: account kind, local account and login methods come from the userProviderAccount item (auth's identity tables), never a users column
 - identity_create: a creator of a login-capable user writes its identity in the same lifecycle TX through the userProviderAccount item: linkLocalAccount (own password: subject = a new random id, hash) or settle (provider account) | guest / seed demo users stay identity-less

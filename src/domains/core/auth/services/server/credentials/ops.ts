@@ -6,7 +6,7 @@
 //   ③ 呼び手が本体の取引で DB を書き、settle(intent, { userId }, tx) で意図を閉じる
 // ②と③の間で落ちた意図は照合(./reconcile.ts、cron auth-intent-reconcile)が閉じる(作ったアカウントは消す)。
 // 操作は繰り返してよい形: 「この値にする」(update)・「無ければ成功」(delete)。
-// 提供元に写すのは資格だけ(D58 (3)): メール・パスワード・ログインの電話。表示名は写さない。
+// 提供元に写すのは資格だけ(D58 (3)): メール・パスワード。表示名と電話番号は写さない。
 // 自前(local)の実装は提供元が自分の DB なので意図を積まない(intentId null。呼び手の取引の中で今の通り書く)。
 // 作る時は ② で何も書かない: 同じメールを確かめ(口の findAccountByEmail = 自前の身元)、アカウントの id(新しい UUID = 自前の身元の subject)と
 // パスワードのハッシュ(口 local と同じ @/lib/passwordHash)を返す。③ の呼び手が行と同じ取引で自前の身元・login の許可・資格を書く
@@ -119,21 +119,6 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
           target: input.email,
         },
         (operations) => operations.updateAccount(input.account.subject, { email: input.email }),
-      );
-      return { intentId };
-    },
-
-    /** ログインの名前の電話を変える(null = 外す。「この値にする」) */
-    async setLoginPhone(input: { userId: string; account: CredentialAccount; phoneNumber: string | null }): Promise<CredentialIntent> {
-      const { intentId } = await run(
-        {
-          operation: "set_login_phone",
-          issuer: input.account.issuer,
-          userId: input.userId,
-          accountId: input.account.subject,
-          target: input.phoneNumber,
-        },
-        (operations) => operations.updateAccount(input.account.subject, { phoneNumber: input.phoneNumber }),
       );
       return { intentId };
     },

@@ -20,8 +20,6 @@ export type {
   AuthClientSignIn,
   ObserveSessionOptions,
   PasswordSignInInput,
-  PhoneLinkChallenge,
-  PhoneLinkInput,
 } from "./clientAdapter";
 export type {
   ConnectionEvent,

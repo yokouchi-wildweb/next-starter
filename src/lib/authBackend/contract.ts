@@ -52,13 +52,10 @@ export const authContract = defineBackendContract<AuthAdapter>("auth", [
       assert.equal(typeof auth.accountIssuer(), "string");
       assert.equal((await auth.findAccountByEmail("a@example.com"))?.accountId, accountId);
       assert.equal(await auth.findAccountByEmail("none@example.com"), null);
-      await auth.updateAccount(accountId, { email: "b@example.com", disabled: true, phoneNumber: "+819012345678" });
+      await auth.updateAccount(accountId, { email: "b@example.com", disabled: true });
       const updated = await auth.getAccount(accountId);
       assert.equal(updated?.email, "b@example.com");
       assert.equal(updated?.disabled, true);
-      assert.equal(updated?.phoneNumber, "+819012345678");
-      await auth.updateAccount(accountId, { phoneNumber: null });
-      assert.equal((await auth.getAccount(accountId))?.phoneNumber, null);
       await auth.deleteAccount(accountId);
       assert.equal(await auth.getAccount(accountId), null);
       await auth.deleteAccount(accountId); // 2 度目も成功

@@ -14,7 +14,7 @@ const PASSWORD = "pw-fixture-123";
 const OLD =
   "00112233445566778899aabbccddeeff:e137f000ebad2f114d8060a4e3008c83dd99f29c703b7bed69bc1ab3ce7efca77535284432577a050588a2cea8d0eafe47d08e2c9fd125a4a09296977643776a";
 
-const user = { id: "u-admin", role: "admin", status: "active", email: "a@example.test", phoneNumber: null };
+const user = { id: "u-admin", role: "admin", status: "active", email: "a@example.test" };
 const state = {
   /** 資格の行のハッシュ */
   hash: OLD,

@@ -8,7 +8,6 @@ import type { BackendAdapter } from "@/lib/backends";
 export type AuthAccount = {
   accountId: string;
   email: string | null;
-  phoneNumber: string | null;
   disabled: boolean;
   /**
    * メールとパスワードでログインできるか(Firebase = providerData に password、自前 = パスワードの資格がある)。
@@ -23,12 +22,11 @@ export type CreateAccountInput = {
   displayName?: string;
 };
 
-/** 渡した欄だけを変える。phoneNumber: null = 電話番号を外す */
+/** 渡した欄だけを変える */
 export type UpdateAccountInput = {
   email?: string;
   password?: string;
   displayName?: string;
-  phoneNumber?: string | null;
   disabled?: boolean;
 };
 
@@ -59,7 +57,6 @@ export const LOCAL_AUTH_ISSUER = "local";
 export type VerifiedCredential = {
   accountId: string;
   email: string | null;
-  phoneNumber: string | null;
   authTime: number | null;
   issuer: string;
   method: AuthMethod | null;
@@ -69,7 +66,7 @@ export type VerifiedCredential = {
 export type AuthOperations = {
   /** 同じメールのアカウントが在れば AuthAccountExistsError */
   createAccount(input: CreateAccountInput): Promise<{ accountId: string }>;
-  /** 在らなければ AuthAccountNotFoundError。メール・電話のぶつかりは AuthAccountExistsError */
+  /** 在らなければ AuthAccountNotFoundError。メールのぶつかりは AuthAccountExistsError */
   updateAccount(accountId: string, input: UpdateAccountInput): Promise<void>;
   /** 在らなくても成功する(何度呼んでも同じ) */
   deleteAccount(accountId: string): Promise<void>;
@@ -95,7 +92,6 @@ export type LocalCredentialRecord = {
   /** @/lib/passwordHash の hashPassword が返す文字列。未設定 = null */
   passwordHash: string | null;
   displayName: string | null;
-  phoneNumber: string | null;
   disabled: boolean;
 };
 

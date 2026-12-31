@@ -1,7 +1,7 @@
 // src/lib/authBackend/local/clientOperations.ts
 // 画面の側の口(選ぶ点 authClient)の実装 local の操作。資格はサーバーの自前の表にあり、ログイン・ログアウトは
 // 呼び手が渡すアプリのセッションの操作で行う(提供元のトークンは無い: アプリのセッションの cookie がそのままログイン)。
-// 提供元の SDK の操作(トークンでのログイン・ログインの監視・コード・メールリンク・電話)は扱わない
+// 提供元の SDK の操作(トークンでのログイン・ログインの監視)は扱わない
 
 import type { AuthClientAppSession, AuthClientOperations } from "../clientAdapter";
 import { AuthOperationUnsupportedError } from "../errors";
@@ -23,6 +23,5 @@ export function createLocalAuthClientOperations<R>(app: AuthClientAppSession<R>)
     getIdToken: async () => null,
     signInWithToken: async () => unsupported("signInWithToken"),
     observeSession: () => unsupported("observeSession"),
-    linkPhoneNumber: async () => unsupported("linkPhoneNumber"),
   };
 }

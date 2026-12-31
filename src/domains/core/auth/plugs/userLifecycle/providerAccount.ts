@@ -6,7 +6,7 @@
 // 発行と同じ条件(Firebase の鍵がある = customTokenAccountsExist、選んだ実装に依らない)。uid は本人の id。
 // 送り箱が閉じていれば(開く条件 D58 (5) の外: 自前の認証で Firebase の鍵だけある)積まずに警告を 1 行残し、物理削除は止めない(アカウントは残る)
 // 管理の物理削除・user:hard-delete が全部ここを通る(退会はアカウントを消さない)。
-// メール・電話の提供元への写しはここに無い: 書き換える user の書き手が受け口 userProviderAccount の setLoginEmail / setLoginPhone を呼ぶ(資格の操作の 3 段)
+// メールの提供元への写しはここに無い: 書き換える user の書き手が受け口 userProviderAccount の setLoginEmail を呼ぶ(資格の操作の 3 段)。電話番号は提供元へ写さない
 
 import type { UserLifecycleItem } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";

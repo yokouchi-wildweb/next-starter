@@ -16,7 +16,6 @@ export const declaration = {
     "auth.signOut",
     "auth.observeSession",
     "auth.getIdToken",
-    "auth.linkPhoneNumber",
   ],
   requires: [],
   billing: [{ kind: "mau" }],

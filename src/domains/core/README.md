@@ -23,7 +23,7 @@ README があるものはリンク先が一次資料。README が無いものは
 | [pairedDevice](pairedDevice/README.md) | 共有端末（店舗タブレット・キオスク）をユーザーとは別の認証主体として登録し、端末トークンで動かす（createDeviceRoute / deviceGuard） |
 | [userLoginEvent](userLoginEvent/README.md) | ログイン・サインアップ・ログアウトの記録（IP 軸の突き合わせ） |
 | [accountLifecycle](accountLifecycle/README.md) | 休会・退会・休会からの復帰（本人の手続き）。表なし、状態は user の列。機能 pause・withdraw が住所を閉じ、復帰は常に開 |
-| [phoneVerification](phoneVerification/README.md) | SMS 認証（電話番号の認証、Firebase Phone Auth）。表なし、認証済みの印は user の列。機能 phoneVerification（上流の既定 閉） |
+| [phoneVerification](phoneVerification/README.md) | SMS 認証（電話番号の認証。送信と照合は口 phoneVerification の選んだ実装）。表なし、認証済みの印は user の列。機能 phoneVerification（上流の既定 閉） |
 | [userAcquisition](userAcquisition/README.md) | サインアップまでの流入経路（UTM・広告 ID・リファラー） |
 | [referral](referral/README.md) | 招待コードと紹介関係 |
 | [referralReward](referralReward/README.md) | 紹介成立時の報酬配布の状態管理 |

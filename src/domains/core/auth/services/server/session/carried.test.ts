@@ -56,7 +56,6 @@ test("照合の結果から: 時刻・手段・身元(iss と id)", () => {
   const verified = {
     accountId: "fb-uid",
     email: null,
-    phoneNumber: null,
     authTime: 1_700_000_200,
     issuer: "https://securetoken.google.com/demo-project",
     method: "pwd" as const,

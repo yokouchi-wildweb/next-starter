@@ -1,9 +1,9 @@
 // src/domains/core/auth/plugs/userProviderAccount/providerAccount.ts
 // user の受け口 userProviderAccount(0〜1 個)の auth の項目: 管理画面の一般利用者・デモの一般利用者の作成と復元、
-// ログインの名前(メール・電話)を書く user の書き手が頼む提供元のアカウント。
+// ログインの名前(メール)を書く user の書き手が頼む提供元のアカウント。
 // 資格の操作の 3 段(@/domains/core/auth/services/server/credentials、D58 (1)): 項目の操作が ①②、呼び手が本体の取引で settle = ③。
-// 提供元に写すのは資格だけ(表示名は写さない、D58 (3))。文言と状態は今までの user の作成の道と同じ:
-// 作成の同じメール 409・ほか 500、復元のパスワードの書き込みの失敗 500、メール・電話のぶつかり 409・ほか 500
+// 提供元に写すのは資格だけ(表示名と電話番号は写さない、D58 (3))。文言と状態は今までの user の作成の道と同じ:
+// 作成の同じメール 409・ほか 500、復元のパスワードの書き込みの失敗 500、メールのぶつかり 409・ほか 500
 // 相手のアカウントは身元の表から引く(providerAccountOf: 選んだ実装の発行元の身元、02-6)。身元の無い利用者(自前・デモ・外部ログインだけ)は提供元を呼ばない
 // settle(③)は同じ取引で、作成の意図が作ったアカウントの身元(auth_identities)と用途 login の許可を書く(在れば何もしない)。
 // 自前(local)の実装の create は何も書かずに id とハッシュ(localPasswordHash)を返し、settle がその手がかりで自前の身元・login の許可・資格を書く。
@@ -65,12 +65,6 @@ export const item: UserProviderAccountItem = {
       { conflict: "同じメールアドレスのユーザーが既に存在します", failed: "メールアドレスの更新に失敗しました" },
       (account) => credentialOps.setLoginEmail({ userId, account, email }),
       passwordAccountOf,
-    ),
-  setLoginPhone: ({ userId, phoneNumber }) =>
-    writeLoginName(
-      userId,
-      { conflict: "同じ電話番号のユーザーが既に存在します", failed: "電話番号の更新に失敗しました" },
-      (account) => credentialOps.setLoginPhone({ userId, account, phoneNumber }),
     ),
   async settle(intent, userId, tx) {
     // 自前の実装が作ったアカウント(意図なし): 手がかりの id とハッシュで身元と資格を書く

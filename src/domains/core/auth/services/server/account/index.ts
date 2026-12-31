@@ -78,7 +78,6 @@ export const { setOwnPassword, changeOwnPassword } = createOwnPassword<ResponseC
       accountId: holder.identity.subject,
       issuer: holder.identity.issuer,
       email,
-      phoneNumber: null,
       authTime: Math.floor(Date.now() / 1000),
       method: "pwd",
     });

@@ -18,7 +18,7 @@ export function createMemoryAppSession(
     async signInWithPassword({ email, password }) {
       const account = accounts.find((a) => a.email === email);
       if (!account || account.password !== password) throw new AuthCredentialRejectedError();
-      state.current = { accountId: account.accountId, email: account.email, phoneNumber: null };
+      state.current = { accountId: account.accountId, email: account.email };
       return { session: state.current, result: { accountId: account.accountId } };
     },
     async signOut() {
