@@ -64,6 +64,7 @@
 - src/lib/realtimeRoom — ホットパス・リアルタイム基盤の SDK(servers/room 接続、購読フック、サーバー dispatch)
 - src/lib/recaptcha — Google reCAPTCHA v3 / v2 ハイブリッドのボット対策(RecaptchaProvider は src/wiring/AppProviders が置く)。閉じた lib: 入口 "."(client の部品・フック・アクション名・サイトキー)・"./server"(検証・版ごとの設定)、キーは上書き src/config/lib/recaptcha.config.ts
 - src/lib/request — リクエスト情報の取得(getClientIp、ヘッダーを受け取る純粋版 readClientIp、ページの遷移かの判定 isPageNavigation)
+- src/lib/phoneVerificationBackend — 電話番号の確認の口 phoneVerification(コードを送り、照合し、確かめた番号を返す。選ぶ点 phoneVerification(サーバー)と phoneVerificationClient(画面の側)、実装 firebase、none も選べる)の操作の型・選んだ実装の使い口・口の状態・誤り。番号をアカウントに結ばない。閉じた lib: 入口 "./server"・"./client"・"./points"(型)・"./node"(契約と fake)
 - src/lib/plainObject — 素のオブジェクトの判定 isPlainObject の 1 つ(prototype が Object か null。lib・ドメイン・画面・Node の道具から同じ物を読む .mjs、入口 ".")
 - src/lib/requestMemo — リクエストスコープの無効化可能なメモ化(同一リクエスト内の重複読み取りを圧縮)
 - src/lib/routeFactory — 全 API ルートの生成ファクトリの汎用版(主体の解き方・access の評価・登録表を差し込む。値 import は src/wiring だけ、route は @/wiring/apiRoute)
