@@ -4,7 +4,7 @@
 // (単体テストは偽物、本物の束は ./index.ts)。つながりは提供元ごとに 1 つ: 選べるのは［連携する］(開いた用途の足りない分を足す)と［解除］(全部外す)だけ。
 // - listConnections: 開いた提供元(組の一覧に用途が 1 つでもある提供元。閉じた提供元は行を出さない D150)を 1 行ずつ、設定 connections の順で:
 //   { provider, label, connected(開いた用途が全部付いている), displayName?(提供元の側でのその人の名前、設定 connectionsDisplay.showNames、D59),
-//     soleLogin(この身元が最後のログインの方法 = 解除できない), stops(解除で止まる物 = 付いている用途の名前と label、1 用途 1 行),
+//     soleLogin(この身元が最後のログインの方法 = 解除できない), stops(解除で止まる物 = 付いている用途の名前と label、1 用途 1 行。閉じた用途も label で出す),
 //     missing(開いているのに付いていない用途), inAppBrowserUsable }。日付は出さない(D147)。メールは使わない
 // - removeMyConnection: 提供元の名前 → その発行元の本人の身元 → removeConnection(理由 user: 用途の許可を全部外す)。無い 404・最後のログイン 409
 
@@ -40,12 +40,14 @@ export type OpenConnectionProvider = {
   label: string;
   issuer: string;
   inAppBrowserUsable: boolean;
-  /** 開いた用途とその label(用途の項目の label、無ければ名前) */
-  uses: Array<{ use: string; label: string }>;
+  /** 開いた用途の名前 */
+  uses: string[];
 };
 
 export type AccountConnectionsDeps = {
   openProviders: () => OpenConnectionProvider[];
+  /** 用途の label(閉じた用途も。許可は用途を閉じた後も残るので、開いた用途の一覧からは引けない) */
+  labelOfUse: (use: string) => string;
   listIdentities: (userId: string) => Promise<Array<{ id: string; issuer: string; created_at: Date }>>;
   listGrants: (userId: string) => Promise<Array<{ identity_id: string; use: string; granted_at: Date }>>;
   listNames: (userId: string) => Promise<Array<{ identity_id: string; value: unknown; copied_at: Date }>>;
@@ -69,14 +71,13 @@ export function createAccountConnections(deps: AccountConnectionsDeps) {
     return deps.openProviders().map((provider) => {
       const identity = identities.find((row) => row.issuer === provider.issuer) ?? null;
       const granted = identity ? grants.filter((grant) => grant.identity_id === identity.id).map((grant) => grant.use) : [];
-      const labelOf = (use: string) => provider.uses.find((item) => item.use === use)?.label ?? use;
-      const missing = provider.uses.map((item) => item.use).filter((use) => !granted.includes(use));
+      const missing = provider.uses.filter((use) => !granted.includes(use));
       const entry: AccountConnection = {
         provider: provider.name,
         label: provider.label,
         connected: identity !== null && missing.length === 0,
         soleLogin: identity !== null && logins.length === 1 && logins[0] === identity.id,
-        stops: granted.map((use) => ({ use, label: labelOf(use) })),
+        stops: granted.map((use) => ({ use, label: deps.labelOfUse(use) })),
         missing,
         inAppBrowserUsable: provider.inAppBrowserUsable,
       };

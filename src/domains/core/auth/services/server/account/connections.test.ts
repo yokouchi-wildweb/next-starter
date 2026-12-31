@@ -18,27 +18,28 @@ const open: OpenConnectionProvider[] = [
     label: "LINE",
     issuer: "https://access.line.me",
     inAppBrowserUsable: true,
-    uses: [
-      { use: "login", label: "ログイン" },
-      { use: "notify", label: "通知" },
-    ],
+    uses: ["login", "notify"],
   },
-  { name: "x", label: "X", issuer: "https://x.com", inAppBrowserUsable: true, uses: [{ use: "login", label: "ログイン" }, { use: "api", label: "X への投稿" }] },
-  { name: "google", label: "Google", issuer: "https://accounts.google.com", inAppBrowserUsable: false, uses: [{ use: "login", label: "ログイン" }] },
+  { name: "x", label: "X", issuer: "https://x.com", inAppBrowserUsable: true, uses: ["login", "api"] },
+  { name: "google", label: "Google", issuer: "https://accounts.google.com", inAppBrowserUsable: false, uses: ["login"] },
 ];
+const LABELS: Record<string, string> = { login: "ログイン", notify: "通知", api: "X への投稿" };
 const state = {
+  open,
   showNames: true,
   logins: ["idn-line", "idn-local"],
   removed: [] as unknown[],
 };
 beforeEach(() => {
+  state.open = open;
   state.showNames = true;
   state.logins = ["idn-line", "idn-local"];
   state.removed = [];
 });
 
 const service = createAccountConnections({
-  openProviders: () => open,
+  openProviders: () => state.open,
+  labelOfUse: (use) => LABELS[use] ?? use,
   listIdentities: async () => [
     { id: "idn-local", issuer: "local", created_at: T1 },
     { id: "idn-line", issuer: "https://access.line.me", created_at: T1 },
@@ -79,6 +80,17 @@ test("一覧: 開いた提供元ごとに 1 行(設定の順)。連携中・足�
     { provider: "x", label: "X", connected: false, soleLogin: false, stops: [{ use: "api", label: "X への投稿" }], missing: ["login"], inAppBrowserUsable: true },
     { provider: "google", label: "Google", connected: false, soleLogin: false, stops: [], missing: ["login"], inAppBrowserUsable: false },
   ]);
+});
+
+test("一覧: 閉じた用途の許可も、止まる物には内部の名前でなく label で出す(足りない用途には数えない)", async () => {
+  state.open = open.map((provider) => ({ ...provider, uses: provider.uses.filter((use) => use !== "notify") }));
+  const [line] = await service.listConnections("u1");
+  assert.deepEqual(line.stops, [
+    { use: "login", label: "ログイン" },
+    { use: "notify", label: "通知" },
+  ]);
+  assert.deepEqual(line.missing, []);
+  assert.equal(line.connected, true);
 });
 
 test("一覧: showNames false は表示名を出さない・最後のログインの身元は soleLogin", async () => {
