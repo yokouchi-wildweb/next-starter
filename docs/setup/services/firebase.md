@@ -1,9 +1,15 @@
 # Firebase（認証のクライアント）
 
-セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `auth` で `firebase` を選んだ時に出る（サーバーの `auth` と画面の `authClient` の両方）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
+セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `auth` か `phoneVerification` で `firebase` を選んだ時に出る（どちらもサーバーと画面の両方の実装）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
 
 ## 仕組み
 
+- 要る時（どれか 1 つ）。どれも使わないリポは、このページの手順を飛ばしてよい（既に旧バケットがあるプロジェクトの手順 5 は別）
+  - 口 `auth` が `firebase`: 一般の利用者のメールとパスワードを Firebase が持つ。上流の版は `local`（自前のパスワード）で、この用では要らない
+  - 口 `phoneVerification` が `firebase`（上流の版）で、機能 `phoneVerification`（SMS 認証、上流の既定は閉）を開く: SMS の送信と照合。手順は [SMS 認証](../SMS認証（電話番号認証）のセットアップ方法.md)
+  - Firebase をブラウザで使う機能（チャット chatRoom、上流の既定は閉）を開く: `auth` が `local` でも要る。セットアップ定義はこの機能を見ないので、上の 2 つを選んでいないと `pnpm ops setup status` には「対象外」と出る
+- 定義が出るかは選択表だけで決まる。SMS 認証を閉じたままでも、`phoneVerification` が `firebase` の間は出る
+- 手順のうち **auth: firebase だけ** と書いた所は、口 `auth` が `firebase` のリポだけが行う
 - Firebase のプロジェクト = 同じ ID の GCP プロジェクト。Firebase を足すと GCP プロジェクトに Firebase の機能が付く。サービスアカウントの鍵（[gcpServiceAccount](gcpServiceAccount.md)）とファイルのバケット（[gcs](gcs.md)）も同じプロジェクトに置く
 - 箱の関係
   - プロジェクト: Authentication・Firestore・旧バケット（Firebase の既定バケット）を持つ
@@ -11,9 +17,8 @@
 - 値の読み手: 上書き `src/config/lib/firebase.config.ts` が `process.env.NEXT_PUBLIC_FIREBASE_*` を読み、lib `src/lib/firebase` に渡す（[README](../../../src/lib/firebase/README.md)）
   - `NEXT_PUBLIC_` の値はビルド時にブラウザのコードへ埋め込まれる。秘密ではない（守りは Firebase のルールと承認済みドメイン）。変えたら再ビルド / 開発サーバーの再起動が要る
   - 6 つのどれかが空なら、画面側の Firebase は「未設定」として動く（`isFirebaseClientConfigured()`。`auth` と `fstore` に触れると `FirebaseNotConfiguredError`）。全部空でもアプリは起動する
-- このテンプレートが Firebase で使うのは、認証・Firestore（リアルタイム配信だけ）・旧バケットの読み取りだけ。Hosting は使わない（ホスティングは Vercel）。Cloud Functions も使わない
+- このテンプレートが Firebase で使うのは、認証（`auth` が `local` でも、ブラウザのログインをアプリのセッションに合わせるカスタムトークンに使う）・電話番号の確認・Firestore（リアルタイム配信だけ）・旧バケットの読み取りだけ。Hosting は使わない（ホスティングは Vercel）。Cloud Functions も使わない
 - 旧バケット（`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`）: 新しいファイルは置かず、過去の URL の読み取りと、サーバー内部の旧位置（import・複製のコピー元など）にだけ使う。新しいファイルの置き場は [gcs](gcs.md) の 2 バケット
-- 選択表で `auth` に `local` を選んだリポはこのセットアップ定義が出ない。チャット（chatRoom）・電話番号認証（phoneVerification）など Firebase の画面側を直に使う機能を開くなら、この値が要る
 
 ## 持ち帰る値
 
@@ -48,13 +53,15 @@
 
 ### 3. Authentication
 
-1. 「Authentication」の Get started で開始し、「ログイン方法」（Sign-in method）で使うプロバイダを有効にする
-   - メール / パスワード: Email/Password → Enable → Save。テンプレートメールの送信者名・返信先は「テンプレート」で決める（要確認: 画面の名前）
-   - Google・X など外部のログイン: 各サービスのページ（[google](google.md)・[x](x.md)）に従う。Firebase の承認済みリダイレクト URI は `https://<project-id>.firebaseapp.com/__/auth/handler`
+1. 「Authentication」の Get started で開始する。「ログイン方法」（Sign-in method）で有効にするプロバイダは次のとおり
+   - メール / パスワード（**auth: firebase だけ**）: Email/Password → Enable → Save。テンプレートメールの送信者名・返信先は「テンプレート」で決める（要確認: 画面の名前）
+   - 電話番号: [SMS 認証](../SMS認証（電話番号認証）のセットアップ方法.md)の手順に従う
+   - Google・LINE・X のログインは Firebase のプロバイダを使わない（アプリが直につなぐ）。各サービスのページ（[google](google.md)・[line](line.md)・[x](x.md)）に従う
 2. 「設定」→「承認済みドメイン」に、アプリを開くドメイン（本番の独自ドメイン、プレビューのドメイン）を足す。既定で `localhost`・`<project-id>.firebaseapp.com`・`<project-id>.web.app` が入っている
-3. 独自ドメインに切り替えたら、外部ログインのプロバイダ側の許可リダイレクト URI も独自ドメイン版へ直す。ドメインの追加そのものは Vercel（[新規プロジェクトの立ち上げ](../新規プロジェクトの立ち上げ_フォークからデプロイまで.md)「Vercel へのデプロイ」）
+3. 独自ドメインに切り替えたら、2 に独自ドメインを足す。ドメインの追加そのものは Vercel（[新規プロジェクトの立ち上げ](../新規プロジェクトの立ち上げ_フォークからデプロイまで.md)「Vercel へのデプロイ」）
 4. 本番の前にテストのユーザーで 1 度ログインし、「Users」に想定どおり出ることを見る
-   - メールで登録した人はメールの行で出る。外部ログイン（Google・LINE）や管理者のセッションでも、アプリが `/api/auth/firebase-token` でカスタムトークンのアカウントを作るので、識別子が `-` の行が増える（uid = アプリの `users.id`）。退会と hard-delete の後始末（outbox）でこの行も消える
+   - **auth: firebase だけ**: メールで登録した人はメールの行で出る
+   - どの `auth` でも: アプリのセッションがあると、アプリが `/api/auth/firebase-token` でカスタムトークンのアカウントを作るので、識別子が `-` の行が増える（uid = アプリの `users.id`）。この行は利用者の物理削除の後始末（outbox）で消える。退会では消えない
 
 `/__/*` は `next.config` が `https://<NEXT_PUBLIC_FIREBASE_PROJECT_ID>.web.app/__/*` へ流す（プロジェクト ID が空なら流さない）。
 
@@ -101,7 +108,8 @@ firebase deploy --only storage --project <project-id>
 
 ## 確かめ方
 
-- env の 6 つを入れて開発サーバーを起動し直し、ログイン画面からメール / パスワードでログインできる（6 つのどれかが空なら `FirebaseNotConfiguredError`）
+- どの `auth` でも: env の 6 つを入れて開発サーバーを起動し直し、ログインすると「Users」に識別子が `-` の行（uid = `users.id`）が出る
+- **auth: firebase だけ**: ログイン画面からメール / パスワードでログインできる（6 つのどれかが空なら `FirebaseNotConfiguredError`）
 - `firebase deploy --only firestore:rules` / `--only storage` が成功を表示する
 - 管理画面のチャットルーム一覧がエラーにならない（複合インデックス）
 

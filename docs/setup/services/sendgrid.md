@@ -17,7 +17,7 @@
 2. 送信元を認証する: Settings の Sender Authentication でドメインを認証する(表示される DNS レコードをドメインの DNS に足す)。ドメインを使えない間は単一の送信元の認証(Single Sender)でも送れる(要確認)
 3. Settings の API Keys(https://app.sendgrid.com/settings/api_keys)で API キーを作り(権限は Mail Send があれば足りる、要確認)、`SENDGRID_API_KEY` として `.env.development` / `.env.production` に入れる。キーは作った時に 1 度だけ表示される
 4. 選択表を `sendgrid` にする: `pnpm workflow backend-selection set mail sendgrid`
-5. 送信元を設定 `src/config/lib/mail.config.ts` の `defaultFrom` / `defaultFromName` で確かめる(2 で認証したドメインのアドレスにする)
+5. 送信元を `src/business/business.ts` の `mail.defaultFrom` / `mail.defaultFromName` で決める(2 で認証したドメインのアドレスにする。`src/config/lib/mail.config.ts` がこの値を写す)
 6. 任意: 配達の事件を受けるなら、Event Webhook の送り先に `https://<your-domain>/api/webhook/messaging/email/sendgrid` を足して署名を有効にし、表示される検証の公開鍵を `SENDGRID_WEBHOOK_PUBLIC_KEY` に入れる。無くても送信はできる(受け口が 503 を返すだけ)
 
 ## 人にしかできない場面
@@ -33,6 +33,7 @@
 
 ## 落とし穴
 
+- 差出人の初めの値は例の `noreply@example.com`。直すのは `src/business/business.ts` の `mail.defaultFrom`(`/settle` の答えに `domain` があれば `noreply@<domain>` が入る)。`pnpm ops setup status` は API キーの有無だけを見るので、例のままでも「設定済み」と出る。そのまま送ると SendGrid が断り、会員登録とパスワード再設定のメールが届かず、画面には送れなかった誤りが出る
 - 選択表を `sendgrid` にせず鍵だけ入れても使われない(`resend` のまま送り、`RESEND_API_KEY` が無いと止まる)
 - env `MAIL_PROVIDER` が残っていて選択表と食い違うと、送る前に `MailProviderMismatchError` で止まる。選ぶのは選択表だけ
 - 送信元の認証が済んでいないと SendGrid が送信を断る

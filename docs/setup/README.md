@@ -26,11 +26,11 @@
 - [gcpServiceAccount](services/gcpServiceAccount.md) — GCP のサービスアカウントの鍵
 - [gcs](services/gcs.md) — Google Cloud Storage(ファイルの置き場)
 
-選んだ実装で出る定義(firebase・resend・sendgrid・twilio)と、使うと決めた時の定義(google・line・x、外部ログイン):
+選択表 `backend-selection.json` で選んだ実装で出る定義(firebase・resend・sendgrid・twilio。見る・選ぶ: `pnpm workflow backend-selection show` / `set`、[README](../../scripts/workflow/backend-selection/README.md))と、使うと決めた時の定義(google・line・x、外部ログイン):
 
-- [firebase](services/firebase.md) — Firebase(認証のクライアント)
-- [resend](services/resend.md) — Resend(メールの送信)
-- [sendgrid](services/sendgrid.md) — SendGrid(メールの送信)
+- [firebase](services/firebase.md) — Firebase。口 `auth` か `phoneVerification` で `firebase` を選んだ時に出る。`auth` が `local`(上流の版)なら、ログインには要らない
+- [resend](services/resend.md) — Resend(メールの送信)。会員登録とパスワード再設定の前に、送り元のドメインの認証が要る
+- [sendgrid](services/sendgrid.md) — SendGrid(メールの送信)。同上
 - [twilio](services/twilio.md) — Twilio(SMS の送信)
 - [google](services/google.md) — Google のログイン(OAuth)
 - [line](services/line.md) — LINE のログイン

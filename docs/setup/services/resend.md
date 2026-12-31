@@ -17,7 +17,7 @@
 1. https://resend.com でアカウントを作る(人がログインする)。チームが既にあれば作らずにそのチームを使う
 2. 管理画面の Domains で送信元のドメインを足す。表示される DNS レコード(DKIM・SPF など)をドメインの DNS に足し、「Verify」で認証する
 3. 管理画面の API Keys(https://resend.com/api-keys)で API キーを作り、`RESEND_API_KEY` として `.env.development` / `.env.production` に入れる。作成のダイアログの権限は Full access / Sending access の 2 つで、送るだけなら Sending access で足りる。キーは Add の後に 1 度だけ表示される: その場で env に入れる(チャットに出さない)
-4. 送信元を設定 `src/config/lib/mail.config.ts` の `defaultFrom` / `defaultFromName` で確かめる(2 で認証したドメインのアドレスにする)
+4. 送信元を `src/business/business.ts` の `mail.defaultFrom` / `mail.defaultFromName` で決める(2 で認証したドメインのアドレスにする。`src/config/lib/mail.config.ts` がこの値を写す)
 5. 任意: 配達の事件(届いた・跳ね返った・苦情)を受けるなら、Webhooks に `https://<your-domain>/api/webhook/messaging/email/resend` を足し、表示される署名の秘密(`whsec_` で始まる)を `RESEND_WEBHOOK_SECRET` に入れる。無くても送信はできる(受け口が 503 を返すだけ)
 
 - 公式の CLI `resend-cli`(bin `resend`、node ≥22)で API キーの作成・ドメインの追加と認証・webhook の作成もできる。ログインはブラウザか API キー
@@ -35,6 +35,7 @@
 
 ## 落とし穴
 
+- 差出人の初めの値は例の `noreply@example.com`。直すのは `src/business/business.ts` の `mail.defaultFrom`(`/settle` の答えに `domain` があれば `noreply@<domain>` が入る)。`pnpm ops setup status` は API キーの有無だけを見るので、例のままでも「設定済み」と出る。そのまま送ると Resend が 403 で断り、会員登録とパスワード再設定のメールが届かず、画面には送れなかった誤りが出る
 - ドメインを認証する前は送信元を Resend の試しのアドレス `onboarding@resend.dev` にすれば送れる。ただし届くのは Resend のアカウントのアドレスだけ(他の宛先は断られる)。会員登録の試しもそのアドレスでしかできない
 - DNS の伝播に 24〜48 時間かかることがあり、直後は Verified と Pending を行き来する
 - 届かない時: ドメインが Verified か・迷惑メールのフォルダ・管理画面の Emails の誤りを見る
