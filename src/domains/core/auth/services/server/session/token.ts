@@ -118,10 +118,12 @@ export async function resolveSessionUserOutcome(token: string): Promise<SessionU
     return { user: null };
   }
 
-  // 全セッション失効チェック: パスワード変更や status=banned/security_locked への
+  // 全セッション失効チェック: パスワード変更や status=banned/security_locked/withdrawn への
   // 遷移で sessionsInvalidatedAt が更新されている場合、それより前に発行された
   // JWT (= jwt.iat < invalidatedAt) は失効とみなす。
-  // 発火元: invalidateSessionsForUser (src/domains/core/auth/services/server/sessionInvalidation.ts)
+  // 退会者が同じ id に戻っても境目は残るので、退会の前の JWT は生き返らない。
+  // 発火元: invalidateSessionsForUser (src/domains/core/auth/services/server/sessionInvalidation.ts) と
+  // 状態の遷移の項目 (src/domains/core/auth/plugs/userLifecycle/sessionInvalidation.ts)
   // 比較は ./invalidationBoundary.ts(Firebase の ID トークンの交換と同じ境目)
   if (isBeforeSessionInvalidation(payload.iat, dbUser.sessionsInvalidatedAt)) {
     return { user: null };

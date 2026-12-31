@@ -4,7 +4,8 @@
 // 順:
 // 1. 登録の券(Cookie)を読む(無い・期限切れ → 400 ticket_invalid)→ メールの券はスイッチ userEmailPassword(切 → 403 email_password_closed、
 //    ../emailPassword.ts。設定による断りなので監査の失敗に数えない)→ フォームの形(SignupSubmitSchema)→ ロール
-// 2. 相手をもう一度決める(./target.ts: 本登録済み → 409 already_registered / 退会者は 1 か所の判断 / 戻す・新規)
+// 2. 相手をもう一度決める(./target.ts: 本登録済み → 409 already_registered / 退会者は 1 か所の判断 / 戻す・新規。
+//    戻す人の退会(失効の境目)より前に開いた券 → 400 ticket_invalid、何も書かず提供元も呼ばない)
 // 3. メールで登録する時だけパスワード(D89): 取引の外で提供元のアカウントを用意(資格の操作の ①②。自前で戻る人はハッシュだけ)
 // 4. 1 つの節目の取引: 券を消す(同じ券の 2 回目 → 400)→ 利用者を作る・戻す + 身元 + login の許可(+ 意図を閉じる)→
 //    外部の身元は登録の認証で頼んだ用途の全部(D149)の許可・鍵・情報の入れ物と新しい許可の granted(./externalGrants.ts) → 規約の同意の行(legal、D109)→ 同意の差し込み(増設点 signupConsents、D110)
@@ -110,9 +111,10 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
 
   let target: Awaited<ReturnType<typeof resolveSignupTarget>>;
   try {
-    target = await resolveSignupTarget({ email, identity: ticket.identity, providers: input.providers });
+    target = await resolveSignupTarget({ email, identity: ticket.identity, providers: input.providers, ticketOpenedAt: ticket.createdAt });
   } catch (error) {
-    throw error instanceof AlreadyRegisteredError ? await fail("already_registered", error) : error;
+    if (error instanceof AlreadyRegisteredError) throw await fail("already_registered", error);
+    throw error instanceof TicketInvalidError ? await fail("session_invalidated", error) : error;
   }
   const existingUserId = target.kind === "return" ? target.userId : null;
   const signup = { entry: ticket.entry, method: methodOfTicket(ticket, input.providers) };

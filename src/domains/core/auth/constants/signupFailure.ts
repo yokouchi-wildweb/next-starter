@@ -18,7 +18,7 @@
  * - role_disabled: 求めたロールが使えない
  * - token_invalid / credential_mismatch / email_mismatch: 02-6 までの ID トークンの本登録の理由(前の記録の値として残す)
  * - not_pre_registered: 登録の券が無い・期限切れ・使用済み(02-6 から。前は仮登録が無い)
- * - session_invalidated: 全セッション失効の境目より前の認証
+ * - session_invalidated: 全セッション失効の境目より前の認証(退会より前に開いた登録の券の送信も)
  * - already_registered: すでに本登録済み(409)
  * - password_missing / password_set_failed: パスワードが無い / 提供元のアカウント・パスワードの用意に失敗
  * - user_not_found: パスワード再設定でパスワードを持つ利用者が無い(404 account_not_found、D79)

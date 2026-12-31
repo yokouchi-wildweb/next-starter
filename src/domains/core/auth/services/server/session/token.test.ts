@@ -2,6 +2,7 @@
 //
 // セッションの検証と出し直しの検査(DB・秘密鍵なし)。
 // - resolveSessionUserOutcome: 利用者は DB の現在値、運ぶ値は検証したトークンのクレームから(運ぶ値のクレームの無いトークンは利用者なし = ログインし直す、D105)
+// - 失効の境目より前に出したトークンは利用者なし(退会から戻って active でも)、同じ秒は通る
 // - refreshSession: 運ぶ値をそのまま写す、DB の値で署名、デモは短い期限(身元なし)
 // 実行: pnpm test src/domains/core/auth/services/server/session/token.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -84,6 +85,15 @@ test("検証: 利用者は DB の現在値、運ぶ値はトークンのクレ�
   const withoutClaims = await m.resolveSessionUserOutcome("t");
   assert.ok(!withoutClaims.unavailable);
   assert.equal(withoutClaims.user, null);
+});
+
+test("検証: 退会から戻った人(active)でも、境目より前のトークンは利用者なし。同じ秒は通る", async () => {
+  dbUser = { ...row, sessionsInvalidatedAt: new Date(claims.iat * 1000 + 900) };
+  const token = { ...claims, auth_time: claims.iat, amr: ["link"], idn: { iss: carried.identity.issuer, sub: "fb-uid" } };
+  tokenPayload = { ...token, iat: claims.iat - 1 };
+  assert.deepEqual(await m.resolveSessionUserOutcome("t"), { user: null });
+  tokenPayload = token;
+  assert.equal((await m.resolveSessionUserOutcome("t")).user?.userId, USER_ID);
 });
 
 test("出し直し: 運ぶ値をそのまま写し、DB の値で署名する", async () => {

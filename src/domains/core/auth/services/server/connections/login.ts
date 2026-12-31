@@ -133,7 +133,7 @@ async function handToSignup(input: ConnectionLoginInput, status: string | null):
     keys: sealConnectionKeys(verified.keys),
   };
   try {
-    await resolveSignupTarget({ email, identity: identityKey, providers: input.providers });
+    await resolveSignupTarget({ email, identity: identityKey, providers: input.providers, ticketOpenedAt: null });
   } catch (error) {
     if (error instanceof AlreadyRegisteredError) {
       const { token, ticket } = await openTicket({

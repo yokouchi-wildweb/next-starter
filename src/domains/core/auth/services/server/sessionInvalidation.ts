@@ -6,7 +6,7 @@
 //   2. 監査 auth.session.invalidated を同じ取引で記録する
 //   3. 提供元がアカウントを持つ行は送り箱に auth.revokeSessions を積む(提供元の側のログインの失効 = Firebase のリフレッシュトークンの revoke)
 // 取引の中で提供元を呼ばない(D58 (2)): 積んだ行はコミットの後に 1 回押し、保証は定期処理 outbox-dispatch。取引が戻れば積んだ行も戻る。
-// banned / security_locked への遷移は auth の userLifecycle の項目 plugs/userLifecycle/sessionInvalidation.ts が遷移の取引の中で同じ 3 つを行う
+// banned / security_locked / withdrawn への遷移は auth の userLifecycle の項目 plugs/userLifecycle/sessionInvalidation.ts が遷移の取引の中で同じ 3 つを行う
 
 import { randomUUID } from "node:crypto";
 
@@ -24,6 +24,7 @@ import type { RevokeSessionsPayload } from "../../plugs/outboxHandlers/revokeSes
  * - password_change: 本人 or 管理者によるパスワード変更
  * - status_ban: status=banned への遷移
  * - status_lock: status=security_locked への遷移 (連続失敗による自動 or 管理者手動)
+ * - status_withdrawn: status=withdrawn への遷移 (本人の退会・管理者の論理削除・管理者の状態の変更)
  *
  * 追加する場合は SQL 集計クエリ・admin UI ラベルも同期して更新すること。
  */
@@ -31,6 +32,7 @@ export const SESSION_INVALIDATION_REASONS = [
   "password_change",
   "status_ban",
   "status_lock",
+  "status_withdrawn",
 ] as const;
 
 export type SessionInvalidationReason =

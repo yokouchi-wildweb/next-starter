@@ -37,7 +37,7 @@
 users の行を書くのは `services/server` だけ(状態の履歴と節目 userLifecycle を必ず通すため)。他のドメインは `userBase` も `UserTable` の書き込みも使わず、`userService` の名前のある入口を呼ぶ:
 
 - 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withAfterCommit`(`@/lib/drizzle`)。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
-- セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`(banned / security_locked への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
+- セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。提供元の側の失効と監査は auth の `invalidateSessionsForUser`(banned / security_locked / withdrawn への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
 - 提供元のアカウントの副作用(物理削除の時の削除・ban の時の取り消しと無効化)は user が呼ばない: auth の userLifecycle の項目が節目の TX で送り箱に積む。ログインの名前(メール)は書き手が受け口 userProviderAccount の `setLoginEmail` を呼ぶ。電話番号は `users.phone_number` だけが持ち、提供元へ書かない
 - アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userProviderAccount の項目を通す): 自前の身元 `localAccountOf`・選んだ実装のアカウント `providerAccountOf`・ログインの発行元 `loginIssuersOf`。ゲストのデモの条件は「is_demo かつメールなし かつ身元なし」(demo の `utils/guestDemoUser.ts`、身元の有無は auth の読み口)
 - ログインできる利用者の作り手(管理者・管理画面の一般利用者・デモの管理者と一般利用者・復元)は行と同じ節目の TX で身元を書く: 自前のパスワード = `linkLocalAccount({ userId, subject, passwordHash }, tx)`(自前の身元・login の許可・パスワードの資格)、提供元のアカウント = `settle`。ゲスト・シードのデモ利用者は身元を持たない(D97)
@@ -112,7 +112,7 @@ fork で親の持ち物（基準にある JSON。持ち主は所有の道具の 
 // <fork のドメイン>/plugs/adminBulkActions/userStatus.tsx
 export const bulkAction: UserAdminBulkActionItem = { ...bulkUserStatusAction<User, AdminBulkActionAccess>({ key: "userStatus", lists: ["general"], order: 50 }), domain: "user" };
 ```
-- 1 人ずつ `changeStatus` と同じ道: users の更新・遷移の履歴(trigger `admin_change_status`)・監査 `user.status.changed` を 1 人 1 transaction で書き、確定の後にロック解除の監査(`afterStatusChange`)。banned / security_locked のセッション失効は節目 statusChanged の auth の項目(境界時刻は同じ transaction、提供元の失効と監査は確定の後)。1 人の失敗は他の人を戻さない
+- 1 人ずつ `changeStatus` と同じ道: users の更新・遷移の履歴(trigger `admin_change_status`)・監査 `user.status.changed` を 1 人 1 transaction で書き、確定の後にロック解除の監査(`afterStatusChange`)。banned / security_locked のセッション失効は節目 statusChanged の auth の項目(境界時刻と監査は同じ transaction、提供元の失効は同じ transaction で送り箱に積む)。1 人の失敗は他の人を戻さない
 - 変えられる先: `active` / `inactive` / `suspended` / `banned` / `security_locked`。`withdrawn`(退会の流れ `withdraw` がある)と `pending`(登録の途中)は先に止める
 - 飛ばす: 知らない id・削除済み・既にその状態・`--from` でない・管理者のカテゴリのロール(管理者は 1 人ずつの画面で)
 - `changeStatus(input, tx?)`: tx を渡すと更新・履歴・監査はその transaction の中で書き、確定の後の処理はしない(呼び手が commit の後に `afterStatusChange(before, newStatus, reason)` を呼ぶ)

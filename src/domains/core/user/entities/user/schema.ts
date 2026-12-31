@@ -35,7 +35,7 @@ export const UserCoreSchema = z.object({
     .string()
     .nullish()
     .transform((value) => emptyToNull(value)),
-  // セッション失効境界時刻。user の invalidateSessionBoundary(auth の invalidateSessionsForUser が呼ぶ)だけが書く。
+  // セッション失効境界時刻。user の invalidateSessionBoundary(auth の invalidateSessionsForUser と userLifecycle の項目が呼ぶ)だけが書く。
   sessionsInvalidatedAt: z.coerce.date().nullish(),
   user_tag_ids: z.array(z.string()).optional(),
 });

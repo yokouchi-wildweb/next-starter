@@ -6,7 +6,7 @@
 // - 戻り(existingUserId、退会者 withdrawn・古い仮の行 pending): 同じ users.id を active に戻す(名前・メール・ロールはフォームの値)→
 //   状態の履歴(節目 statusChanged)→ 監査 withdrawn は user.rejoined / pending は user.registered(D63 (3)、Q9)
 // - メールは呼び手が正規化した値(auth の normalizeEmail)
-// - メールは 1 メール 1 アカウント(D73): ぶつかった書き込みは 409(helpers/emailMatch.ts の withEmailUnique)
+// - メールは 1 メール 1 アカウント(D73): ぶつかった書き込みは 409(新規 = helpers/emailMatch.ts の withEmailUnique / 戻り = userBase.update の crud の 409)
 // - 新規・戻りのとき、一番外のコミットの後にログインの記録 signup(best-effort)
 // 身元・login の許可・パスワードの資格は呼び手(auth)が同じ TX で書く。未認証の経路なので監査の actor は本人
 
