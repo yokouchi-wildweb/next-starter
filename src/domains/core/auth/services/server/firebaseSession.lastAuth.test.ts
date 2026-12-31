@@ -1,8 +1,8 @@
 // src/domains/core/auth/services/server/firebaseSession.lastAuth.test.ts
 //
-// メール / OAuth のログイン(createFirebaseSession)の最終ログインの更新の検査(DB・Firebase なし。口 auth は差し替え口で偽物)。
+// メール + パスワードのログイン(createFirebaseSession)の最終ログインの更新の検査(DB・Firebase なし。口 auth は差し替え口で偽物)。
 // 他のログインと同じ userService.updateLastAuthenticated(ip)を使う(user_login_events の記録・ロックアウトの数の解除)。
-// 拒否(403)なら呼ばない。トークンは通常の maxAge。手段 pwd はメール + パスワードの判断(./emailPassword.ts、偽物)が断れば 403 email_password_closed
+// 拒否(401・403)なら呼ばない。手段が pwd でない・分からない証明は、利用者を引く前に 401(./passwordIdToken.ts)。トークンは通常の maxAge。手段 pwd はメール + パスワードの判断(./emailPassword.ts、偽物)が断れば 403 email_password_closed
 // 実行: pnpm test src/domains/core/auth/services/server/firebaseSession.lastAuth.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -26,7 +26,10 @@ mock.module("./emailPassword", {
 mock.module("./connections/store", {
   namedExports: {
     LOGIN_USE: "login",
-    findIdentity: async () => (currentUser !== null ? { id: "idn-1", user_id: "u1" } : null),
+    findIdentity: async () => {
+      calls.push("findIdentity");
+      return currentUser !== null ? { id: "idn-1", user_id: "u1" } : null;
+    },
     findGrant: async () => ({ id: "g-1" }),
     findIdentityOfUser: async () => (currentUser !== null ? { id: "idn-1", subject: "provider-uid" } : null),
     linkIdentity: async () => ({ id: "idn-1" }),
@@ -50,7 +53,10 @@ mock.module("@/domains/core/user/services/server/userService", {
 mock.module("@/lib/jwt", {
   namedExports: {
     SESSION_DEFAULT_MAX_AGE_SECONDS: 1000,
-    signUserToken: async () => ({ token: "t", expiresAt: new Date("2030-01-01T00:00:00Z") }),
+    signUserToken: async () => {
+      calls.push("token");
+      return { token: "t", expiresAt: new Date("2030-01-01T00:00:00Z") };
+    },
   },
 });
 
@@ -92,7 +98,7 @@ const input = { idToken: "id-token", ip: "198.51.100.7" };
 test("許可: updateLastAuthenticated(ip)を呼び、通常の maxAge のトークン", async () => {
   currentUser = row("active");
   const result = await createFirebaseSession(input);
-  assert.deepEqual(calls, [`lastAuth:${row("active").id}:198.51.100.7`]);
+  assert.deepEqual(calls, ["findIdentity", `lastAuth:${row("active").id}:198.51.100.7`, "token"]);
   assert.equal(result.session.maxAge, 1000);
   assert.equal(result.requiresReactivation, false);
   currentUser = row("inactive");
@@ -104,18 +110,35 @@ test("拒否(withdrawn・security_locked)は最終ログインを更新しない
     currentUser = row(status);
     await assert.rejects(createFirebaseSession(input));
   }
+  assert.deepEqual(calls, ["findIdentity", "findIdentity"]);
+});
+
+test("手段が pwd でない・分からない証明は 401 で、利用者を引かず、最終ログインもセッションも書かない", async () => {
+  currentUser = row("active");
+  for (const refused of ["sms", "link", "oauth", "token", null]) {
+    method = refused;
+    await assert.rejects(
+      createFirebaseSession(input),
+      (error: { status?: number; message?: string }) => error.status === 401 && error.message === "認証情報の検証に失敗しました",
+      `method ${refused}`,
+    );
+  }
+  // 管理者も、メール + パスワードのスイッチが切の時も同じ
+  method = "sms";
+  currentUser = { ...row("active"), role: "admin" };
+  await assert.rejects(createFirebaseSession(input), (error: { status?: number }) => error.status === 401);
+  switchOn = false;
+  currentUser = row("active");
+  await assert.rejects(createFirebaseSession(input), (error: { status?: number }) => error.status === 401);
   assert.deepEqual(calls, []);
 });
 
-test("スイッチが切: 一般の利用者の手段 pwd は 403 email_password_closed で最終ログインを更新しない。外部の手段・管理者は通る", async () => {
+test("スイッチが切: 一般の利用者の手段 pwd は 403 email_password_closed で最終ログインを更新しない。管理者は通る", async () => {
   switchOn = false;
   currentUser = row("active");
   await assert.rejects(createFirebaseSession(input), (error: unknown) => error instanceof FakeClosedError);
-  assert.deepEqual(calls, []);
-  method = "oauth";
-  await createFirebaseSession(input);
-  method = "pwd";
+  assert.deepEqual(calls, ["findIdentity"]);
   currentUser = { ...row("active"), role: "admin" };
   await createFirebaseSession(input);
-  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.slice(1), ["findIdentity", `lastAuth:${row("active").id}:198.51.100.7`, "token"]);
 });

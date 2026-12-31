@@ -29,7 +29,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
   - `auth_time` = 認証した時刻(秒)→ `authTime`
   - `amr` = 手段の短い名前の配列 → `methods`。語彙は lib/authBackend の `AUTH_METHODS`: `pwd`(パスワード)・`link`(メールのリンク)・`sms`(電話の確認コード)・`oauth`(外部の提供元)・`token`(発行済みのトークン)
   - `idn` = `{ iss, sub }` → `identity { issuer, subject }` = 身元の一意の鍵(D4)。iss は検証したトークンの iss をそのまま(Firebase = `https://securetoken.google.com/<projectId>`)、自前 = 予約の `"local"`(`LOCAL_AUTH_ISSUER`)、iss の無い手段 = 項目が宣言した固定の文字列。`firebase:` / `line:` のような短い名前は作らない
-- 発行する道ごとの値: Firebase のログイン・本登録 = 照合した ID トークンの時刻(無ければ照合した今)・手段(sign_in_provider から、分からなければ空)・身元(`carriedOfVerifiedCredential`)| 自前のログイン = 今・`pwd`・`local` + 自前の身元の subject | デモ = 今・`token`・身元なし(`systemTrustCarried`、身元の証しが無い)
+- 発行する道ごとの値: Firebase のログイン = 照合した ID トークンの時刻(無ければ照合した今)・手段 `pwd`(ほかの手段・分からない手段は 401、`services/server/passwordIdToken.ts`)・身元(`carriedOfVerifiedCredential`)| 本登録の送信 = 登録の券を開いた時刻・券の手段(`sessionMethodOf`)・作った身元 | 自前のログイン = 今・`pwd`・`local` + 自前の身元の subject | デモ = 今・`token`・身元なし(`systemTrustCarried`、身元の証しが無い)
 - 必須(D105): `auth_time` と `amr` はどのトークンにも、`idn` はデモ(`isDemo`)以外のトークンに要る。無いトークン(K1 より前に出した物)は検証で落ちて利用者なし = 1 回ログインし直す(notice とメンテの告知に書く)。旧 2 クレームは読まない。ローリングの再発行(`refreshSession(cookies, { user, carried })`)・復帰の後の出し直し(`refreshSessionForUser(cookies, user)`、route は行を渡すだけ)は旧トークンの運ぶ値をそのまま写す(検証できるセッションが無ければ 401、時刻・手段を作らない)
 
 ### セッションを出す口
@@ -39,7 +39,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 拒否(403)なら何も書かない(最終ログインも Cookie も)。Cookie は分岐を通った後でしか出ないので迂回できない
 - 退会者(`withdrawn`)は 403 `account_unavailable`(`AccountUnavailableError`、文言 `authConfig.login.texts.accountUnavailable`、D124)。戻るのは登録の券 → 本登録フォームの道だけ(パスワードのログイン・外部の提供元の入口 login も同じ断り、券は開かない)
 - 上流のログイン(`firebaseSession`・`localLogin`)と本登録の送信(`signup/submit.ts`、`establishSession`)は `bindVerifiedIdentity` で結んだ身元から、デモ(`demoLogin`)は `trustSystemIdentity` から、`issueBoundSessionToken(identity, { maxAge? })`(route が Cookie を書く形のため、route と service の戻り値は変えていない)。署名の部品 `issueSessionToken` を呼ぶのは `establishSession.ts` と出し直しの `refreshSession` だけ。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物
-- メール / OAuth のログイン(`createFirebaseSession`)も最終ログインの更新は `updateLastAuthenticated`(`user_login_events` に行が残り、成功でパスワードのロックアウトの数が消える)
+- 選んだ実装のパスワードのログイン(`createFirebaseSession`)も最終ログインの更新は `updateLastAuthenticated`(`user_login_events` に行が残り、成功でパスワードのロックアウトの数が消える)
 
 ### 資格の操作の照合
 
@@ -73,7 +73,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 - 判断は `services/server/emailPassword.ts` の 1 か所: `emailPasswordOpenFor(role)` = 区分 admin か、スイッチ `authConfig.userEmailPassword` が入 / `ownPasswordOpenFor(role)` = 区分 admin か、口 auth が local でスイッチが入 / `emailSignupOpen()` = スイッチだけ(新規登録は一般の利用者を作る)
 - パスワードの置き場は選んだ口 auth の実装(`authBackendStatus.selected`): local = 全ての区分が自前の資格(`POST /api/auth/local/login`)、firebase = 管理者だけ自前、一般の利用者は Firebase のパスワード(`POST /api/auth/firebase/login` の手段 pwd)
-- 切の時に断る所: 自前のログイン(今までの 403、監査の理由 `not_admin_role`)・Firebase のログインの手段 pwd(状態の判断の後、何も書かずに 403 `email_password_closed`)・`POST /api/auth/links/signup` と券の見せ方・送信のメールの券(403 `email_password_closed`、設定の断りなので登録の失敗の監査に数えない)・忘れた / 再設定(持たない人と同じ 404 `account_not_found`、送らない。区分を明かさない)・本人のパスワードの設定 / 変更(403 `email_password_closed`)
+- 切の時に断る所: 自前のログイン(今までの 403、監査の理由 `not_admin_role`)・Firebase のログイン(手段 pwd だけを受ける。状態の判断の後、何も書かずに 403 `email_password_closed`)・`POST /api/auth/links/signup` と券の見せ方・送信のメールの券(403 `email_password_closed`、設定の断りなので登録の失敗の監査に数えない)・忘れた / 再設定(持たない人と同じ 404 `account_not_found`、送らない。区分を明かさない)・本人のパスワードの設定 / 変更(403 `email_password_closed`)
 - 変えない所: `POST /api/auth/password/account-status`・管理者が利用者のパスワードを決める `setAccountPassword`
 - 利用者の引きは user の末端の finder `findUserById`(集約 userService を読むと reset から auth ↔ user の値の輪になる)
 

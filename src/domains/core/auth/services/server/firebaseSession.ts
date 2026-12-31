@@ -9,9 +9,10 @@ import type { VerifiedCredential } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
 
-import { getAuthOperations, rethrowIfNotConfigured } from "./authPort";
+import { rethrowIfNotConfigured } from "./authPort";
 import { EmailPasswordClosedError, emailPasswordOpenFor } from "./emailPassword";
 import { bindVerifiedIdentity } from "./identity";
+import { verifyPasswordIdToken } from "./passwordIdToken";
 import { issueBoundSessionToken } from "./session/establishSession";
 import { assertSessionStatus } from "./session/sessionToken";
 
@@ -34,6 +35,7 @@ export type FirebaseSessionResult = {
 
 /**
  * Firebase ID トークンを検証し、既存ユーザーのセッションを発行する。
+ * 受けるのはメール + パスワードで入った証明(手段 pwd)だけ。ほかの手段・分からない手段は 401 で、利用者を引く前に断る(./passwordIdToken.ts)。
  */
 export async function createFirebaseSession(input: unknown): Promise<FirebaseSessionResult> {
   // 受け取ったリクエストを検証し、不足や余計な値が含まれていないか確認する。
@@ -48,8 +50,8 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
 
   let verified: VerifiedCredential;
   try {
-    // ID トークンを口 auth で検証する(署名・有効期限。失効済み・無効化されたアカウントのトークンも拒む)。
-    verified = await getAuthOperations().verifyCredential({ kind: "idToken", token: idToken });
+    // ID トークンを口 auth で検証する(署名・有効期限・手段 pwd。失効済み・無効化されたアカウントのトークンも拒む)。
+    verified = await verifyPasswordIdToken(idToken);
   } catch (error) {
     rethrowIfNotConfigured(error);
     console.error("Failed to verify ID token in createFirebaseSession", error);
@@ -75,14 +77,14 @@ export async function createFirebaseSession(input: unknown): Promise<FirebaseSes
   // suspended・banned はセッション発行後に /restricted へ誘導)。establishSession と同じ部品
   const { requiresReactivation } = assertSessionStatus(user);
 
-  // メール + パスワード(手段 pwd)は一般の利用者にスイッチ userEmailPassword が入の時だけ(管理者はいつも。./emailPassword.ts)。断る時は何も書かない
-  if (verified.method === "pwd" && !emailPasswordOpenFor(user.role)) throw new EmailPasswordClosedError();
+  // メール + パスワード(ここへ来るのは手段 pwd だけ)は一般の利用者にスイッチ userEmailPassword が入の時だけ(管理者はいつも。./emailPassword.ts)。断る時は何も書かない
+  if (!emailPasswordOpenFor(user.role)) throw new EmailPasswordClosedError();
 
   // 最終ログインを更新する(ログインの記録 user_login_events と、成功によるロックアウトの数の解除も。他のログインと同じ)
   await userService.updateLastAuthenticated(user.id, { ip });
 
   // セッションで扱うユーザー情報を組み立ててトークンを署名する(通常の maxAge)
-  // 運ぶ値 = 照合した ID トークンの時刻・手段(sign_in_provider)・身元(iss と uid)。結んだ身元から(identity が持つ)
+  // 運ぶ値 = 照合した ID トークンの時刻・手段(pwd)・身元(iss と uid)。結んだ身元から(identity が持つ)
   const { sessionUser, token, expiresAt, maxAge } = await issueBoundSessionToken(identity, {
     maxAge: SESSION_DEFAULT_MAX_AGE_SECONDS,
   });

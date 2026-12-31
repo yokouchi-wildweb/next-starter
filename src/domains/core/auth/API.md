@@ -20,6 +20,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
 - `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(口 auth の照合の結果 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
+- `verifyPasswordIdToken(token)` → `VerifiedCredential`(`@/domains/core/auth/services/server/passwordIdToken`): 選んだ実装の ID トークンを、パスワードで入った証明(手段 `pwd`)としてだけ通す。ほかの手段・分からない手段は `AuthCredentialRejectedError`。`passwordIdTokenOrNull` = 通らなければ null
 - `bindVerifiedIdentity(verified)` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。身元(`verified.issuer` と `accountId`)で身元の表を `findByIdentity` と同じに引く。居なければ null、用途 login の許可が無ければ `LoginGrantMissingError`(403、`identity/bindVerifiedIdentity.ts`)、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
 
 ### 外部の提供元の流れ(startConnection・completeConnection・removeConnection)
@@ -174,7 +175,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
 | `setOwnPassword` | `({ userId, password })` | 外部ログインだけの人がパスワードを足す(D89 D101)。決まり `passwordRuleSchema` → 持つ人 409 `password_exists` → メールが無い 400 `email_required`(先に『メールを登録』)→ 資格の操作 1 つ(`attachPassword`: 自前 = 自前の身元 + login の許可 + 資格 / 提供元 = 持つアカウント・同じメールのアカウント(ほかの人の物は 409 `account_taken`、D111 (d))・新しく作る、の 3 段)→ `auth.loginAdded`(メールのある人)。セッションは触らない |
-| `changeOwnPassword` | `({ userId, currentPassword?, currentIdToken?, newPassword, cookies, ip? })` | 今のパスワード: 自前 = `currentPassword` をハッシュで / 提供元 = 画面が口 authClient で今のパスワードからログインし直したトークン `currentIdToken`(`verifyCredential`、持つアカウントと同じ・認証が 5 分以内)。違えば 400 `wrong_password`、持たない 400 `no_password` → `setAccountPassword`(全セッションを失効)→ 今の端末へ出し直す → `auth.passwordChanged` |
+| `changeOwnPassword` | `({ userId, currentPassword?, currentIdToken?, newPassword, cookies, ip? })` | 今のパスワード: 自前 = `currentPassword` をハッシュで / 提供元 = 画面が口 authClient で今のパスワードからログインし直したトークン `currentIdToken`(`passwordIdTokenOrNull` = 手段 pwd だけ、持つアカウントと同じ・認証が 5 分以内)。違えば 400 `wrong_password`、持たない 400 `no_password` → `setAccountPassword`(全セッションを失効)→ 今の端末へ出し直す → `auth.passwordChanged` |
 | `accountConnectionsOf(providers).listConnections` | `(userId)` → `[{ provider, label, connected, displayName?, soleLogin, stops: [{ use, label }], missing, inAppBrowserUsable }]` | 開いた提供元を 1 行ずつ(設定 `connections` の順、閉じた提供元は出ない D150)。`connected` = 開いた用途が全部付いている、`missing` = 付いていない開いた用途、`stops` = 解除で止まる物(付いている用途と用途の項目の `label`)、`soleLogin` = この身元が最後のログインの方法。表示名 = 情報の入れ物の `name`、設定 `connectionsDisplay.showNames` が false なら出さない(D59、メール・日付は出さない D147) |
 | `accountConnectionsOf(providers).removeMyConnection` | `({ userId, provider })` | 本人のその提供元の身元を `removeConnection`(理由 user、許可を全部)で解く。無い 404・最後のログイン 409 |
 | `claimTicketIdentity` | `({ userId, ticketToken, providers })` → `{ provider }` | 外部ログインが本登録済みのメールに当たった時の券(入口 login、提供元の身元)を本人に結ぶ(D91 (c))。`addConnectionUses` で券の頼んだ用途(古い券は login だけ、login が要る)を全部(ほかの人の身元 409 `held_by_other`・上限 409 `limit_reached`)→ 券を消す。無い・期限切れ 400 `ticket_invalid` |

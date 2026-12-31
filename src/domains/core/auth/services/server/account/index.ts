@@ -16,12 +16,12 @@ import { connectionUses } from "../../../extensions/connectionUses";
 import { message as emailChangedMessage } from "../../../plugs/messages/emailChanged";
 import { message as loginAddedMessage } from "../../../plugs/messages/loginAdded";
 import { message as passwordChangedMessage } from "../../../plugs/messages/passwordChanged";
-import { getAuthOperations } from "../authPort";
 import { connectionCatalogOf } from "../connections/catalogOf";
 import { removeConnection } from "../connections/removeUse";
 import { findIdentityOfUser, listGrantsOfUser, listIdentitiesOfUser, listInfosOfUser, loginIdentityIdsOfUser } from "../connections/store";
 import { emailPasswordOpenForUser } from "../emailPassword";
 import { bindVerifiedIdentity } from "../identity";
+import { passwordIdTokenOrNull } from "../passwordIdToken";
 import { holderOfUser } from "../reset";
 import { establishSession } from "../session/establishSession";
 import { securityNoticeContact } from "../securityNoticeContact";
@@ -69,14 +69,8 @@ export const { setOwnPassword, changeOwnPassword } = createOwnPassword<ResponseC
   },
   attachPassword,
   verifyLocalPassword: (userId, password) => verifyCurrentUserPassword(userId, password),
-  verifyIdToken: async (token) => {
-    try {
-      const verified = await getAuthOperations().verifyCredential({ kind: "idToken", token });
-      return { accountId: verified.accountId, issuer: verified.issuer, authTime: verified.authTime };
-    } catch {
-      return null;
-    }
-  },
+  // パスワードで入った証明(手段 pwd)だけ。ほかの手段は今のパスワードの確かめにならない
+  verifyIdToken: passwordIdTokenOrNull,
   setPassword: setAccountPassword,
   reissueSession: async ({ holder, email, cookies, ip }) => {
     // 失効の境目(今)と同じ秒の認証は通る(invalidationBoundary)。停止中などの判断は 1 関数と establishSession

@@ -1,5 +1,5 @@
 // src/app/api/auth/firebase/login/route.ts
-// 選んだ実装(Firebase)の ID トークンでセッションを出す。手段 pwd(メール + パスワード)は一般の利用者にスイッチ authConfig.userEmailPassword が
+// 選んだ実装(Firebase)の ID トークンでセッションを出す。受けるのは手段 pwd(メール + パスワード)だけ、ほかは 401。一般の利用者にはスイッチ authConfig.userEmailPassword が
 // 切なら 403 email_password_closed(管理者はいつも通る。auth の services/server/emailPassword.ts)
 
 import { NextResponse } from "next/server";

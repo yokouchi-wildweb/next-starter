@@ -1,14 +1,16 @@
 // src/domains/core/auth/services/server/account/password.test.ts
-// 本人のパスワード(偽物の依存、DB 不要): 足す = 持つ人 409・メール無し 400・足して loginAdded / 変える = 自前は今のパスワード・提供元はトークン(同じアカウント・5 分以内)、
+// 本人のパスワード(偽物の依存、DB 不要): 足す = 持つ人 409・メール無し 400・足して loginAdded / 変える = 自前は今のパスワード・提供元はトークン(パスワードで入った証明・同じアカウント・5 分以内)、
 // 通れば設定 → セッションの出し直し → passwordChanged / スイッチ userEmailPassword が切の一般の利用者はどちらも 403 email_password_closed
 // 実行: pnpm test src/domains/core/auth/services/server/account/password.test.ts
-import { beforeEach, test } from "node:test";
+import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 
+import { setAuthAdapterOverride, type AuthOperations } from "@/lib/authBackend/server";
 import { DomainError } from "@/lib/errors";
 
+import { passwordIdTokenOrNull } from "../passwordIdToken";
 import type { PasswordHolder } from "../reset/holder";
-import { createOwnPassword } from "./password";
+import { createOwnPassword, type OwnPasswordDeps } from "./password";
 
 const NOW = new Date("2026-12-03T10:00:00Z");
 const nowSec = NOW.getTime() / 1000;
@@ -33,7 +35,7 @@ beforeEach(() => {
   state.calls = [];
 });
 
-const service = createOwnPassword<string>({
+const deps: OwnPasswordDeps<string> = {
   holderOfUser: async () => state.holder,
   passwordOpenFor: async () => state.open,
   emailOf: async () => state.email,
@@ -45,7 +47,10 @@ const service = createOwnPassword<string>({
   notifyLoginAdded: () => void state.calls.push("loginAdded"),
   notifyPasswordChanged: () => void state.calls.push("passwordChanged"),
   now: () => NOW,
-});
+};
+const service = createOwnPassword<string>(deps);
+
+after(() => setAuthAdapterOverride(null));
 
 const codeOf = (code: string) => (error: unknown) => error instanceof DomainError && error.code === code;
 
@@ -84,6 +89,29 @@ test("変える(提供元): トークンは同じアカウント・5 分以内�
   await assert.rejects(service.changeOwnPassword(input), codeOf("wrong_password"));
   state.token = { accountId: "fb-1", issuer: providerHolder.identity.issuer, authTime: nowSec - 30 };
   await service.changeOwnPassword(input);
+  assert.deepEqual(state.calls, ["set:new-pass-123", "session:fb-1:c", "passwordChanged"]);
+});
+
+test("変える(提供元): 同じアカウントの新しいトークンでも、手段が pwd でない・分からない物は 400 wrong_password で何もしない", async () => {
+  // 本物の照らし方(../passwordIdToken.ts)を、口 auth の偽物の上で使う
+  let method: string | null = null;
+  setAuthAdapterOverride({
+    isConfigured: () => ({ configured: true }),
+    bind: () =>
+      ({
+        verifyCredential: async () => ({ accountId: "fb-1", email: null, phoneNumber: null, authTime: nowSec - 30, issuer: providerHolder.identity.issuer, method }),
+      }) as unknown as AuthOperations,
+  });
+  const real = createOwnPassword<string>({ ...deps, verifyIdToken: passwordIdTokenOrNull });
+  state.holder = providerHolder;
+  const input = { userId: "u1", currentIdToken: "tok", newPassword: "new-pass-123", cookies: "c" };
+  for (const refused of ["sms", "link", "oauth", "token", null]) {
+    method = refused;
+    await assert.rejects(real.changeOwnPassword(input), codeOf("wrong_password"), `method ${refused}`);
+  }
+  assert.deepEqual(state.calls, []);
+  method = "pwd";
+  await real.changeOwnPassword(input);
   assert.deepEqual(state.calls, ["set:new-pass-123", "session:fb-1:c", "passwordChanged"]);
 });
 

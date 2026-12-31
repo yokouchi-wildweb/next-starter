@@ -6,7 +6,7 @@
 //   資格の操作 1 つ(deps.attachPassword: 選んだ実装の保存先へ。持つアカウント / 同じメールのアカウント / 新しく作る、D111 (d))→
 //   ログインの方法を足した知らせ auth.loginAdded(メールのある人へ、送りっぱなし)。セッションは触らない
 // - changeOwnPassword: 今のパスワードを確かめる(自前 = currentPassword をハッシュで / 提供元 = 画面が今のパスワードでログインし直したトークン currentIdToken を
-//   verifyCredential で、アカウントが持つ物と同じ・認証が 5 分以内)→ setAccountPassword(決まり・ロックの数を戻す・全セッションを失効)→
+//   ../passwordIdToken.ts で = パスワードで入った証明だけ、アカウントが持つ物と同じ・認証が 5 分以内)→ setAccountPassword(決まり・ロックの数を戻す・全セッションを失効)→
 //   今の端末へセッションを出し直す(bindVerifiedIdentity → establishSession)→ auth.passwordChanged(送りっぱなし)
 // - どちらも先にスイッチ userEmailPassword(../emailPassword.ts): 切で一般の利用者なら 403 email_password_closed。管理者はいつも通る
 
@@ -39,7 +39,7 @@ export type OwnPasswordDeps<Cookies> = {
   attachPassword: (input: { userId: string; email: string; password: string }) => Promise<void>;
   /** 自前のパスワードを照らす */
   verifyLocalPassword: (userId: string, password: string) => Promise<boolean>;
-  /** 提供元のトークンを照らす(通らなければ null) */
+  /** 提供元のトークンをパスワードで入った証明として照らす(通らない・手段が pwd でなければ null) */
   verifyIdToken: (token: string) => Promise<{ accountId: string; issuer: string; authTime: number | null } | null>;
   setPassword: (userId: string, password: string) => Promise<void>;
   /** 今の端末へセッションを出し直す */

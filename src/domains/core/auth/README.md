@@ -65,12 +65,14 @@ const { sessionUser, requiresReactivation, expiresAt } = await establishSession(
 
 ```ts
 import { bindVerifiedIdentity } from "@/domains/core/auth/services/server/identity";
+import { verifyPasswordIdToken } from "@/domains/core/auth/services/server/passwordIdToken";
 
-const verified = await getAuthOperations().verifyCredential({ kind: "idToken", token: idToken }); // 照合(401 は呼び手)
+const verified = await verifyPasswordIdToken(idToken); // 照合 + パスワードで入った証明(手段 pwd)だけ(401 は呼び手)
 const identity = await bindVerifiedIdentity(verified);
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 }); // 居ない時の扱いは呼び手(404・400・作る)
 ```
 
+- `bindVerifiedIdentity` は手段を見ない(運ぶだけ)。ログインに使ってよい手段かは呼び手が結ぶ前に確かめる。口の `verifyCredential` はどの手段のトークンも通すので、その結果をそのまま渡さない(選んだ実装の ID トークンは `verifyPasswordIdToken`)
 - 利用者を引く(身元 = 照合した iss と accountId を `findByIdentity` で)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は users の行、carried は照合の資格の時刻・手段・身元)
 - 状態の分岐はしない。セッションの分岐は `establishSession` の `assertSessionStatus`
 - 本登録の送信は作った後に 1 回結ぶ(認証時刻 = 登録の券を開いた時刻 = 本人を確かめた時)
