@@ -30,7 +30,7 @@ const headerContainer = cva(
 export type AdminHeaderProps = {
   /** 行の題の位置(ロゴの右隣、sm 以上で表示)に描く物(AdminPage は title から圧縮の題を渡す) */
   readonly title?: ReactNode;
-  /** 行の中央に描く物(タブ・検索など) */
+  /** 行の中央に描く物(タブ・検索など)。AdminPage が渡す物は sm 以上だけ見える(sm 未満は本文の題の下の行。./AdminPageCenter) */
   readonly center?: ReactNode;
   /** 行の右(明暗の切り替えの前)に描く操作 */
   readonly actions?: ReactNode;
@@ -83,7 +83,7 @@ export function AdminHeader({ title, center, actions, className }: AdminHeaderPr
         {title}
       </Flex>
 
-      {/* 中央: タブ・検索など */}
+      {/* 中央: タブ・検索など(sm 未満は空。中身は AdminPage が本文の題の下に描く) */}
       <Flex data-slot="admin-header-center" align="center" justify="center" className="min-w-0 flex-1 overflow-hidden">
         {center}
       </Flex>

@@ -11,16 +11,20 @@
 
 ### AdminPage(ヘッダーの行・題・中央の差し込み)
 
-- AdminPage はヘッダーの行も描く: 行 = `./AdminHeader` の部品(ロゴの Link・明暗の切り替え。利用者のメニューは無い)。props `center` / `actions` は行の中央・右(明暗の切り替えの前)の位置に入る。`title` は下の「題」。ページごとに変わる中身はページが props で渡す(ヘッダーへ外から差し込む仕組みは無い)
+- AdminPage はヘッダーの行も描く: 行 = `./AdminHeader` の部品(ロゴの Link・明暗の切り替え。利用者のメニューは無い)。props `actions` は行の右(明暗の切り替えの前)、`center` は sm 以上で行の中央・sm 未満で本文の題の下に入る(下の「中央の差し込み」)。`title` は下の「題」。ページごとに変わる中身はページが props で渡す(ヘッダーへ外から差し込む仕組みは無い)
 - 行の置き方は利用者の枠のヘッダーと同じ: 上端に固定(`fixed inset-x-0 top-0 header-layer`、全幅でサイドバーの上)、高さは AdminLayout の器が `pt-[var(--app-header-height,0px)]` で空ける
 - 行の高さは端末ごとに決まった値 `--admin-header-row-height`(中身で伸び縮みしない、はみ出しは切る)。中身はこの高さに収める: 画面ごとに高い行を宣言する特例は作らない。編集画面の ItemNavigator は SP だけ選択欄を h-8 に詰める(`AdminEditItemNavigator` の `selectClassName`)、PC は既定の大きさのまま。ロゴの箱は読み込みの前から大きさを持つ(`h-6 sm:h-12` + 縦横比 300:61)
 - 行の横幅に入りきらないときの決まり(上流が持つ。画面ごとの対応はしない): ロゴと明暗の切り替えは縮めない(`shrink-0`)。題の欄・中央は縮み(`min-w-0`)、題は末尾を … で省く。右の操作(`actions`)は切らない: PC(sm 以上)は縮めず、SP だけ縮む。中に置く部品は縮める先を持つ: 編集画面の ItemNavigator は SP だけ選択欄の最小幅を外して項目名を … で省き、ラベル「切り替え」を見た目だけ隠す(`max-sm:sr-only`、読み上げには残る。`AdminEditItemNavigator` の `selectClassName` / `labelClassName`)
 - `main`(既定 true): false = 行だけを描き、children をそのまま続ける。自分のスクロール領域と Main を持つ login・setup だけが使う(未ログインの行はロゴと明暗の切り替えだけ)。管理のページは全部 AdminPage を返す(loader が転送する settings の入口も題だけの AdminPage。`AdminFrame.test.tsx` が検査)
-- AdminPage の本文: padding md(sm 以上 lg)/ paddingBlock lg(sm 以上 2xl)の通常ページ。`tabs` は本文の前に下余白 mb-6 で描く。固定ヘッダー直下の残り高さにスナップする非スクロールのページは、ページの隣の枠の宣言に `page: { fill: true }` を書く(下の「枠の宣言」。説明は AdminPage.tsx の JSDoc)
+- AdminPage の本文: padding md(sm 以上 lg)/ paddingBlock lg(sm 以上 2xl)の通常ページ。`tabs` は本文の前に下余白 mb-6 で描く(並びは 題 → sm 未満の `center` の行 → `tabs` → 本文)。固定ヘッダー直下の残り高さにスナップする非スクロールのページは、ページの隣の枠の宣言に `page: { fill: true }` を書く(下の「枠の宣言」。説明は AdminPage.tsx の JSDoc)
 - 題: 管理画面の題は必ず `<AdminPage title="…">` に渡す(位置を選ぶ選択肢は無い。login・setup も)。h1 は 1 つ = 本文の先頭(タブの前)の大見出し `AdminPageTitleBody`(SP で見え、PC は `sm:sr-only` で見た目から消して支援技術向けに残す)。PC で見える題はヘッダーの行のロゴの右隣の `AdminPageTitleCompact`(飾りの文字、aria-hidden)。`main={false}` のときの本文の大見出しは children の前(login・setup では自分のスクロール領域の上)
 - 本文の中の見出しはページの題とは別の普通の見出しの部品(`SecTitle` など)。題の無い AdminPage は無い
 - 前後の項目へ移る(編集画面): `<AdminPage title="…" actions={<AdminEditItemNavigator domain={domainDisplay} current={record} />}>`(domain = `<domain>/entities/display.ts` の domainDisplay、current = loader の行)。候補は検索の既定の並びの先頭 10 件 + 今の行(`src/lib/crud` の `useDomainItemNavigation`)、選ぶと編集画面へ移るだけで保存しない(未保存の守りは移動の仕組みの側)。雛形(`_template`)の編集画面も同じ形
 - 中央の差し込みもページが props で渡す: 銀行振込のレビューの status タブ = `<AdminPage center={<BankTransferStatusTabs />}>`(件数は route の `_screen/useStatusCounts.ts` を一覧の本体と共有)、クーポンのタブ = `<AdminPage center={<AdminCouponSectionTabs variant="header" />}>`
+  - 置き場所は画面の幅で決まる(`./AdminPageCenter`、境目 = sm の 40rem): sm 以上 = ヘッダーの行の中央、sm 未満 = 本文の題の下・`tabs` の前の自分の行(本文の幅いっぱい、下余白 mb-6、ページと一緒に送られる)。ページが端末ごとに隠したり、スマホ用の写しを本文に描いたりしない
+  - 幅が 40rem をまたぐと(例: スマホを横に向ける)`center` の中身は作り直される。中だけで持つ値(選んだがまだ適用していない日付、入力途中の文字)とフォーカスは消え、URL・store・`center` の外で持つ値は残る → 残したい値はそちらに持つ
+  - 最初の表示の間だけ中身は 2 つある(サーバーは幅を知らない。合わない方は `display: none` で、直後に消える)。中の部品は「1 回だけ」の処理(通信・URL の書き換え・フォーカス)を、置かれた時の効果に書かない
+  - スマホでもヘッダーの行に残したい小さい操作は `actions` に渡す
 
 ### サイドバー・フッター((protected))
 
@@ -35,6 +39,7 @@
   - `AdminLayout`: 外枠の既定の組み立て(ヘッダーを描かない器 + 子領域)。admin/layout.tsx が 1 行スイッチで描く
   - `AdminHeader.default` / `AdminHeader`: ヘッダーの行の上流の既定(ロゴの Link + 題 / 中央 / 右の位置 + 明暗の切り替え)と、それを指す 1 行スイッチ。AdminPage が描く
   - `AdminPage`: ページコンテナ(default export。ヘッダーの行 title / center / actions・tabs・main)。Screen が使う
+  - `AdminPageCenter`: `center` の置き場所(行の中央 / 題の下の行)を画面の幅で選ぶ部品。AdminPage が使う
   - `AdminEditItemNavigator`: 編集画面の「前後の項目へ移る」(useDomainItemNavigation + 移るだけの ItemNavigator)。編集の Screen が AdminPage actions に置く
   - `AdminPageTitle`: 題の部品(本文の大見出し AdminPageTitleBody・ヘッダーの圧縮の題 AdminPageTitleCompact・見た目 adminPageTitleVariants)。AdminPage が使う
   - `Sidebar/MenuButton`(サイドバーのボタン)・`Sidebar/AdminSidebarFrame`(サイドバーの殻が中身に渡す状態 useAdminSidebarFrame)

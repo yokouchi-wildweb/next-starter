@@ -302,16 +302,28 @@ test("AdminPage title = ページの題: h1 は本文の先頭の 1 つ(SP は�
   assert.equal(TITLE_BODY.replace(" sm:sr-only", " sm:hidden").replace(' data-slot="admin-page-title"', ""), BEFORE_TITLE_HEADER);
 });
 
-test("AdminPage の center / actions は行の中央・右の位置(data-slot admin-header-center / -right の要素)に描く", tier1Only, () => {
+/** 幅の分からない最初の HTML での center の包み: 行の中央(sm 未満は隠す)と、本文の題の下の行(sm 以上は隠す) */
+const CENTER_HEADER = (inner: string) => `<div data-component="Block" class="hidden sm:contents">${inner}</div>`;
+const CENTER_BODY = (inner: string) => `<div data-component="Block" class="block mb-6 sm:hidden">${inner}</div>`;
+
+test("AdminPage の center / actions は行の中央・右の位置(data-slot admin-header-center / -right の要素)に描く。center は本文の先頭の sm 未満の行にも描き、CSS が片方を隠す", tier1Only, () => {
   const html = page(
     <AdminPage center={<b id="pc" />} actions={<b id="pa" />}>
       CHILD
     </AdminPage>,
   );
-  assert.ok(html.includes(withWrappers('<div data-slot="admin-header-center" class="flex min-w-0 flex-1 items-center justify-center overflow-hidden"><b id="pc"></b></div>')));
+  assert.ok(html.includes(withWrappers('<div data-slot="admin-header-center" class="flex min-w-0 flex-1 items-center justify-center overflow-hidden"><b id="pc"></b></div>').replace('<b id="pc"></b>', CENTER_HEADER('<b id="pc"></b>'))));
   assert.ok(html.includes(withWrappers('<div data-slot="admin-header-right" class="flex min-w-0 items-center gap-3"><b id="pa"></b></div><x-button data-variant="outline" aria-label="Switch to dark mode" aria-pressed="false" class="shrink-0"></x-button>')));
-  const withoutProps = html.replace('<b id="pc"></b>', "").replace('<b id="pa"></b>', "");
+  assert.ok(html.includes(`>${CENTER_BODY('<b id="pc"></b>')}CHILD<`), html);
+  const withoutProps = html.replace(CENTER_HEADER('<b id="pc"></b>'), "").replace(CENTER_BODY('<b id="pc"></b>'), "").replace('<b id="pa"></b>', "");
   assert.equal(withoutProps, BEFORE_LOGO_PRELOAD + PAGE_HEADER + PAGE_MAIN, "props の中身のほかは props なしと同じ DOM");
+});
+
+test("sm 未満の center の行は 題 → center → tabs → 本文 の順。center が無い(null / false)と行も包みも描かない", tier1Only, () => {
+  const html = page(<AdminPage title="T" center={<b id="pc" />} tabs={<i id="t" />}>CHILD</AdminPage>);
+  assert.ok(html.includes(`${TITLE_BODY}${CENTER_BODY('<b id="pc"></b>')}${TABS_OPEN}<i id="t"></i></div>CHILD</main>`), html);
+  const none = page(<AdminPage title="T">CHILD</AdminPage>);
+  for (const center of [null, false]) assert.equal(page(<AdminPage title="T" center={center}>CHILD</AdminPage>), none, String(center));
 });
 
 test("main={false} + title: ヘッダーの題に加え、本文の大見出しは children の前(login・setup の自分のスクロール領域の上)", tier1Only, () => {

@@ -6,6 +6,7 @@ import { Block } from "@/components/Layout/Block";
 import { Main } from "@/components/Layout/Main";
 
 import { AdminHeader } from "./AdminHeader";
+import { AdminPageCenter } from "./AdminPageCenter";
 import { AdminPageTitleBody, AdminPageTitleCompact } from "./AdminPageTitle";
 
 export type AdminPageProps = PropsWithChildren<{
@@ -14,11 +15,14 @@ export type AdminPageProps = PropsWithChildren<{
    * PC で見える題はヘッダーの行のロゴの右隣の圧縮の題(飾りの文字)。省略 = 題なし
    */
   title?: ReactNode;
-  /** ヘッダーの行の中央に描く物(タブ・検索など) */
+  /**
+   * タブ・検索など、ページの上に出す物。sm 以上 = ヘッダーの行の中央、sm 未満 = 本文の題の下(tabs の前)の自分の行(./AdminPageCenter)。
+   * 画面の幅が sm をまたぐと作り直されるので、残したい値は URL・store・center の外に持つ
+   */
   center?: ReactNode;
   /** ヘッダーの行の右(明暗の切り替えの前)に描く操作 */
   actions?: ReactNode;
-  /** 本文の前に描くタブ(下に余白 mb-6)。省略 = 無し */
+  /** 本文の前(題と、sm 未満では center の行の後)に描くタブ(下に余白 mb-6)。省略 = 無し */
   tabs?: ReactNode;
   /**
    * 本文を AdminPage の Main(padding lg / paddingBlock xl)で包むか。既定 true。
@@ -47,9 +51,11 @@ const HEADER_PLACEMENT = "fixed inset-x-0 top-0 header-layer";
 
 export default function AdminPage({ title, center, actions, tabs, children, main = true }: AdminPageProps) {
   const hasTitle = title !== undefined && title !== null && title !== false;
+  const hasCenter = center !== undefined && center !== null && center !== false;
   const body = (
     <>
       {hasTitle && <AdminPageTitleBody>{title}</AdminPageTitleBody>}
+      {hasCenter && <AdminPageCenter place="body">{center}</AdminPageCenter>}
       {tabs && <Block className="mb-6">{tabs}</Block>}
       {children}
     </>
@@ -59,7 +65,7 @@ export default function AdminPage({ title, center, actions, tabs, children, main
     <>
       <AdminHeader
         title={hasTitle ? <AdminPageTitleCompact>{title}</AdminPageTitleCompact> : undefined}
-        center={center}
+        center={hasCenter ? <AdminPageCenter place="header">{center}</AdminPageCenter> : undefined}
         actions={actions}
         className={HEADER_PLACEMENT}
       />
