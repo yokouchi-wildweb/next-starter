@@ -163,6 +163,8 @@ useEffect(() => {
 
 - `getAuthUser(uid)` — 存在しなければ null
 - `deleteAuthUser(uid)` / `disableAuthUser(uid)` / `enableAuthUser(uid)` / `revokeAuthTokens(uid)` — 対象ユーザーが既に存在しない場合は警告ログのみで正常終了
+  - 正常終了にする誤りは `auth/user-not-found` だけ。権限の不足・API の停止・通信の失敗などは投げたまま
+  - Firebase Auth を一度も用意していないプロジェクトの誤りも投げたまま。`auth/configuration-not-found` と見られるが、SDK の説明は「指定した ID の設定が無い」だけで、そうと言い切れる公式の記述が見つかっていない
 
 ### 誤り(`@/lib/firebase`。`errors.ts`)
 
