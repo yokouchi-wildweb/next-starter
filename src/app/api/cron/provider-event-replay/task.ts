@@ -3,7 +3,7 @@
 // 処理本体はドメイン providerEvent(services/server/replay.ts)。どの記録をどう処理するかは増設点 providerEventProcessors の項目
 // (auth の "connection:"・messaging の "messaging:"。決済は項目を持たない)。vercel.json のエントリは pnpm generate cron がこのファイルから生成する
 // 機能の門は持たない(providerEvent は常設)
-// メンテナンス "pass": 通常の段では走る、厳しい段(切り替えの凍結)では飛ばす(凍結の間は受け口が記録だけ、解けた後のこの回で流す)
+// メンテナンス "pass": 通常の段では走る、厳しい段(書き込みの凍結)では飛ばす(凍結の間は受け口が記録だけ、解けた後のこの回で流す)
 
 import type { CronTaskDefinition } from "@/lib/cron";
 

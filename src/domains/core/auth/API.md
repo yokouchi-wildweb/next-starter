@@ -21,7 +21,6 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
 - `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(口 auth の照合の結果 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
 - `bindVerifiedIdentity(verified)` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。身元(`verified.issuer` と `accountId`)で身元の表を `findByIdentity` と同じに引く。居なければ null、用途 login の許可が無ければ `LoginGrantMissingError`(403、`identity/bindVerifiedIdentity.ts`)、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
-- `assertSwitchDone()` / `isSwitchDone()`(`identity/switchGate.ts`、D103): 切り替えの命令の成功の記録が無く身元の行の無い古い利用者が在る間は 503 `auth_switch_pending`(`AuthSwitchPendingError`、メンテと同じ形)。`bindVerifiedIdentity`・資格の操作・`submitSignup`・`addConnectionUses` が先に呼ぶ。済めば process の間は読まない。手順は `Internals.md`「切り替えを待つ守り」
 
 ### 外部の提供元の流れ(startConnection・completeConnection・removeConnection)
 
@@ -52,7 +51,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 - 発行元(issuer)の字面: 照合したトークンの `iss` そのもの(Firebase = `https://securetoken.google.com/<projectId>`)、iss の範囲より subject の範囲が狭い提供元は項目が範囲を足した字面(LINE = `https://access.line.me#provider=<提供者の ID>`、`@/lib/line` の `lineIssuer()`)、iss の無い提供元は項目の宣言した字面(X = `https://x.com`)、自前 = `"local"`(`LOCAL_AUTH_ISSUER`)。`firebase:` `line:` のような短い名前は作らない
 - 引く(`findByIdentity`)・絞る(`listByIssuer`)は身元の表 `auth_identities`。作る・戻す(`createWithIdentity`、呼び手は本登録の送信だけ)は行と同じ取引で身元の行と用途 login の許可も書く
-- 利用者の行は身元を持たない(身元は `auth_identities` だけ。users の古い列は 02-9 の形で宣言だけ残り、読むのは切り替えだけ、D121)。メールの登録は `account` の枝、自前の身元は退会者の戻りだけ
+- 利用者の行は身元を持たない(身元は `auth_identities` だけ。users の古い列は宣言だけで、読み手も書き手も無い)。メールの登録は `account` の枝、自前の身元は退会者の戻りだけ
 - `account`: メールで登録するパスワード。`prepareSignupAccount({ email, password, existingUserId? })` を取引の外で(意図 → 口 auth で提供元のアカウントを作る。戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える)→ `createWithIdentity({ …, account: prepared })` が行・身元・意図を閉じるのを同じ取引で → 失敗したら `discardSignupAccount(prepared)`(作ったアカウントを消す、消す失敗は記録だけ)
 - 入力: `email`(正規化済み)・`name`(フォームの値)・`role?`・`existingUserId?`(戻す退会者・古い仮の行)・`signup: { entry, method }`(節目 `created`)・`ip?`・`tx?`。戻り値 `{ user, isNewUser, isRejoin, identity }`(identity = セッションを出す身元)
 - 行を書くのは user の書き手 `userService.createSignupUser`(auth だけが呼ぶ。新規 = 節目 `created` via signup、戻り = 同じ users.id を `active`・監査 `user.rejoined` は [user API](../user/API.md#本登録フォームの送信の書き手createsignupuser))
@@ -73,7 +72,6 @@ auth と電話の確認は利用者のアカウントを身元の表から読む
 | `localCredentialOf` | `(userId, tx?)` → `{ identity, credential }` \| null | 自前の身元(発行元 `"local"`)とパスワードの資格(ハッシュ・失敗の数・一時のロック、無ければ null) |
 | `withoutIdentitySql` | `(users.id の SQL)` → SQL | 身元を 1 つも持たない利用者の条件(`NOT EXISTS`、他のドメインが users の行を絞る。例 demo のゲスト) |
 | `providerAccountOf` | `(userId, tx?)` → `{ issuer, subject }` \| null | 選んだ実装(Firebase など)のアカウント = その発行元の身元。自前の実装・身元の無い利用者(デモ・外部ログインだけ)は null。提供元を呼ばない(節目の tx の段でも読める) |
-| `providerAccountForCall` | `(userId, calls, tx)` → `{ issuer, subject }` \| null(`identity/sharedAccount.ts`) | 提供元を呼ぶ節目の項目の入口: `providerAccountOf` のうち、ほかの利用者の行も同じアカウントを指す(古い列の `provider_uid`・身元の行、旧 separate の頃の重複)時は監査 `auth.provider_account.call_skipped`(`heldBy` = ほかの人の id・`calls`)を同じ tx に残して null。古い列を消す計画書 03 で古い列の読みも消す |
 
 - `passwordAccountOf(userId)`(`identity/passwordAccount.ts`): `providerAccountOf` のうち、提供元のアカウントがパスワードを持つ物(口の `AuthAccount.hasPassword`。Google などがつながっていても、足したパスワードは数える)。パスワードを持つ人の判断はどれもこれと `localCredentialOf`(再設定・ログインの断りの理由・重複の手段 password・本人の設定 / 変更・管理者の設定・要約・ログインのメールの写し)。提供元を呼ぶ(取引の外で)
 - 自前のログインのロック: 判定の決まり(しきい値・永続のロック = `users.status` security_locked・監査)は user の `lockoutPolicy`。auth は資格の行の数を渡し、結果を資格の行へ写す(成功で消す)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。ロックの数は資格の行だけ(D97)

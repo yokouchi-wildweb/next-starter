@@ -11,7 +11,6 @@
 // 作る時は ② で何も書かない: 同じメールを確かめ(口の findAccountByEmail = 自前の身元)、アカウントの id(新しい UUID = 自前の身元の subject)と
 // パスワードのハッシュ(口 local と同じ @/lib/passwordHash)を返す。③ の呼び手が行と同じ取引で自前の身元・login の許可・資格を書く
 // (../identity/linkLoginIdentity.ts の linkCreatedAccount。身元の行は利用者の行が要るので口の store.create では作れない)
-// 切り替えを待つ間(D103、../identity/switchGate.ts)は始める操作(作る・パスワード・メール・電話)を 503 で断る。始めた物を閉じる settle・compensate は通す
 
 import { randomUUID } from "crypto";
 
@@ -20,7 +19,6 @@ import type { DbTransaction } from "@/lib/crud/server";
 import { hashPassword } from "@/lib/passwordHash/server";
 
 import { getAuthOperations } from "../authPort";
-import { assertSwitchDone } from "../identity/switchGate";
 import { describeIntentError, intentStore, type IntentStore } from "./intentStore";
 
 /** 意図の手がかり(local の実装では null = 積んでいない) */
@@ -40,12 +38,9 @@ export type CredentialOpsDeps = {
   isLocal: () => boolean;
   /** 選んだ実装のアカウントの発行元(作ったアカウントの身元) */
   accountIssuer: () => string;
-  /** 切り替えを待つ守り(省略 = 守らない。本物の束は assertSwitchDone) */
-  assertReady?: () => Promise<void>;
 };
 
 export function createCredentialOps(deps: CredentialOpsDeps) {
-  const ready = deps.assertReady ?? (async () => {});
   /** ①②: 意図を積んで提供元を呼ぶ。断られたら failed で閉じて元の誤りを投げる */
   async function run<T>(
     open: Parameters<IntentStore["open"]>[0],
@@ -83,7 +78,6 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
      * local の実装は何も書かずに id とハッシュを返す(意図なし。③ が身元と資格を書く)。同じメールは AuthAccountExistsError のまま投げる
      */
     async createAccount(input: { email: string; password: string }, tx?: DbTransaction): Promise<CreatedCredentialAccount> {
-      await ready();
       if (deps.isLocal()) {
         if (await deps.operations(tx).findAccountByEmail(input.email)) throw new AuthAccountExistsError("email");
         return { accountId: randomUUID(), intentId: null, localPasswordHash: await hashPassword(input.password) };
@@ -107,7 +101,6 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
 
     /** パスワードを決める・変える(「この値にする」)。local は呼ばない(ハッシュは呼び手が自分の取引で書く) */
     async setPassword(input: { userId: string | null; account: CredentialAccount; password: string }): Promise<CredentialIntent> {
-      await ready();
       const { intentId } = await run(
         { operation: "set_password", issuer: input.account.issuer, userId: input.userId, accountId: input.account.subject },
         (operations) => operations.updateAccount(input.account.subject, { password: input.password }),
@@ -117,7 +110,6 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
 
     /** ログインの名前のメールを変える(「この値にする」) */
     async setLoginEmail(input: { userId: string; account: CredentialAccount; email: string }): Promise<CredentialIntent> {
-      await ready();
       const { intentId } = await run(
         {
           operation: "set_login_email",
@@ -133,7 +125,6 @@ export function createCredentialOps(deps: CredentialOpsDeps) {
 
     /** ログインの名前の電話を変える(null = 外す。「この値にする」) */
     async setLoginPhone(input: { userId: string; account: CredentialAccount; phoneNumber: string | null }): Promise<CredentialIntent> {
-      await ready();
       const { intentId } = await run(
         {
           operation: "set_login_phone",
@@ -168,5 +159,4 @@ export const credentialOps: CredentialOps = createCredentialOps({
   operations: (tx) => getAuthOperations(tx),
   isLocal: () => authBackendStatus.selected === "local",
   accountIssuer: () => getAuthOperations().accountIssuer(),
-  assertReady: assertSwitchDone,
 });

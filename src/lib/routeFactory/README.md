@@ -88,7 +88,7 @@ export const POST = createApiRoute(
 
 止めるかは HTTP の方法ではなく、ルートの設定 `maintenance` の宣言で決まる（D61）。段は要求ごとに 1 回読む。
 
-| 宣言 | 書ける方法 | 通常（`normal`） | 厳しい（`strict`、切り替えの凍結） |
+| 宣言 | 書ける方法 | 通常（`normal`） | 厳しい（`strict`、書き込みの凍結） |
 |---|---|---|---|
 | なし（読む経路） | `GET`・`HEAD`・`OPTIONS` | 通る | 通る（DB の凍結の中。書けば 503） |
 | なし（書く経路） | `POST`・`PUT`・`PATCH`・`DELETE` | 503（バイパスできる利用者は通る） | 503（バイパスできる利用者も） |
@@ -106,7 +106,7 @@ export const POST = createApiRoute(
 - 通らない物: `user: "skip"` のルート（利用者を解かない）と端末の主体（利用者がいない）
 - 通す宣言: そのルート自身が設定に書く（中央の一覧は無い）
   - `"pass"`: 止めると困る経路: ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）。厳しい段では止まる
-  - `"always"`: 切り替えの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）と、購入の状態の問い合わせ。それ以外に書かない（凍結の意味がなくなる）
+  - `"always"`: 書き込みの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）と、購入の状態の問い合わせ。それ以外に書かない（凍結の意味がなくなる）
 - 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みはいつも止まる（通常の段では管理者は通る）
 - Tier1 で `"always"` を書いているルート: `git grep -n 'maintenance: "always"' -- src/app`。`"pass"` / `{ write, display }`: `git grep -n -E 'maintenance: ("pass"|\{)' -- src/app`
 - 既定で止まる例: `wallet/purchase/initiate`・`auth/links/signup`・`auth/signup/submit`・`webhook/messaging/**`（provider は 503 を受けて自分の方針で再送する）・端末のルート

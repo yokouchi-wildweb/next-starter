@@ -17,7 +17,6 @@ import { getAppBaseUrl } from "@/lib/url";
 
 import { addConnectionUses } from "../addUse";
 import { connectionCatalogOf } from "../catalogOf";
-import { AuthSwitchPendingError } from "../../identity/switchGate";
 import { WithdrawnRefusedError } from "../../signup/withdrawn";
 import { completeConnectionLogin } from "../login";
 import {
@@ -55,7 +54,6 @@ export type CompleteConnectionResult = {
 function errorCodeOf(error: unknown): LoginErrorCode | ConnectionErrorCode {
   if (error instanceof ConnectionFlowError) return error.code;
   if (error instanceof WithdrawnRefusedError) return "withdrawn";
-  if (error instanceof AuthSwitchPendingError) return "auth_switch_pending";
   if (error instanceof AuthCredentialRejectedError) return "rejected";
   if (error instanceof DomainError) {
     if (error.status === 401) return "rejected";
