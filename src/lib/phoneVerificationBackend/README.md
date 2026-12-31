@@ -9,8 +9,8 @@
 - パスワードの持ち方(口 `auth`)とは独立: どちらも相手の選択を求めない。番号をログインのアカウントに結ばず、電話の証しをログインの資格にしない
 - 送る側で 2 つの形があり、同じ型と契約に収まる
   - 提供元が送って照合する(`firebase`): `start` は `{ kind: "client" }`、証しは `{ kind: "token" }`
-  - サーバーがコードを作って照合し、送信だけを業者に頼む: `start` は `{ kind: "sent" }`、証しは `{ kind: "code" }`。コードを作る・照らす核と、送る関数から実装を作る道具をこの lib が持つ(下の「自分の業者で送る」)。上流に本物の業者の実装はまだ無く、テスト用の fake がこの形
-- 利用者の表への書き込み・番号の重なり・回数の上限・宛先の国・文言は呼び手のドメインが持つ。この lib は `@/domains`・`@/config`・lib `authBackend` を読まない
+  - サーバーがコードを作って照合し、送信だけを業者に頼む: `start` は `{ kind: "sent" }`、証しは `{ kind: "code" }`。コードを作る・照らす核と、送る関数から実装を作る道具をこの lib が持つ(下の「自分の業者で送る」)。上流の `twilio` と、テスト用の fake がこの形
+- 利用者の表への書き込み・番号の重なり・回数の上限・宛先の国・文言は呼び手のドメインが持つ。この lib は `@/domains`・lib `authBackend` を読まず、値は自分の設定(`@lib-config/phoneVerificationBackend`)だけから受ける
 - 使う時の決まりは札 .claude/rules/items/lib/phoneVerificationBackend.md にある
 
 ## Usage
@@ -63,7 +63,7 @@ try {
 
 ### 実装を選ぶ
 
-- 選択表 `backend-selection.json` の `phoneVerification`(両方の点に効く)。書くのは `pnpm workflow backend-selection set phoneVerification <firebase | none>` だけ。鍵が無いリポは `fill` が `firebase` を書く(compat fixed)
+- 選択表 `backend-selection.json` の `phoneVerification`(両方の点に効く)。書くのは `pnpm workflow backend-selection set phoneVerification <firebase | twilio | none>` だけ。鍵が無いリポは `fill` が `firebase` を書く(compat fixed)
 - `none` を選ぶと、どの操作も `BackendNoneSelectedError` を投げる(写さなければ API では 501。画面の側は `bind` が投げる)
 
 ### テストで fake を入れる
@@ -121,22 +121,29 @@ const report = await phoneVerificationContract.run({ isConfigured: () => ({ conf
 - `PhoneVerificationRateLimitedError`(`retryAt: Date | null`): 回数の上限。null = 提供元が時刻を教えない
 - `PhoneVerificationFailedError`(`reason`): 送る・確かめる操作の失敗。画面の側と、サーバーから送る形の `start`(`invalidNumber` か `unavailable`)が投げる。`invalidNumber` = 番号の形 / `humanCheckFailed` = 人の確認が通らない / `unavailable` = 使えない(許されていない・設定が無い・SDK を読めない・知らない誤り)/ `network` = 通信の失敗
 - `PhoneVerificationUnsupportedError`(`implementation`・`operation`): 選んだ実装が扱わない証し・始め方
-- 提供元の元の誤りは `cause`(サーバーから送る形では付けない。業者の誤りの文に番号やコードが入りうる)。画面の側の失敗は上の 4 つの型のどれかになる(`requestCode` が投げた誤りだけはそのまま)。サーバーの側は、未設定(`FirebaseNotConfiguredError`)と通信の障害をそのまま投げる
+- 提供元の元の誤りは `cause`(サーバーから送る形では付けない。業者の誤りの文に番号やコードが入りうる)。画面の側の失敗は上の 4 つの型のどれかになる(`requestCode` が投げた誤りだけはそのまま)。サーバーの側は、未設定(`FirebaseNotConfiguredError`・`SmsNotConfiguredError`)と、firebase の通信の障害をそのまま投げる
 
 ### 実装
 
 | 実装 | 形 | 課金 | env |
 | --- | --- | --- | --- |
 | firebase | 提供元が送って照合 | usage(sms) | サーバー: MY_SERVICE_ACCOUNT_KEY / 画面: NEXT_PUBLIC_FIREBASE_API_KEY・AUTH_DOMAIN・PROJECT_ID・STORAGE_BUCKET・MESSAGING_SENDER_ID・APP_ID |
+| twilio | サーバーがコードを作って照合し、lib [sms](../sms/README.md) の Twilio で送る | usage(sms) | サーバー: TWILIO_ACCOUNT_SID・TWILIO_API_KEY_SID・TWILIO_API_KEY_SECRET・TWILIO_SENDER / 画面: なし |
 
 ### 送る関数から実装を作る道具(入口 `@/lib/phoneVerificationBackend`)
 
 - `createCodeSenderAdapter({ implementation, isConfigured, deliver })` → サーバーの側の実装
   - `deliver({ phoneNumber, code, expiresAt })`: 業者が受け付けたら返り、受け付けなければ投げる
 - `createCodeSenderClientAdapter({ implementation })` → 画面の側の実装
+- `phoneCodeText(code)` → SMS の文。`【<サービス名>】認証コード: 123456(改行)5分間有効です。他の人に教えないでください。`
+  - サービス名は設定 `serviceName`。どの名前でも全体を 70 字(1 通)に収め、長い名前だけを「…」で縮める(今の文なら 32 字まで)。空なら【】ごと出さない
 - `PHONE_CODE_LENGTH`(6)・`PHONE_CODE_TTL_SECONDS`(300)・`PHONE_CODE_MAX_TRIES`(5)と、`deliver` が投げる誤り `PhoneVerificationRateLimitedError`・`PhoneVerificationFailedError`
 
 ## Extension
+
+### 送る文のサービス名
+
+- 設定 `src/config/lib/phoneVerificationBackend.config.ts` の `serviceName`。上流は `@/business` の `serviceNameShort` を写す。電話番号や URL の入った名前にしない(そのまま文に出る)
 
 ### 自分の業者で送る
 
@@ -145,7 +152,7 @@ const report = await phoneVerificationContract.run({ isConfigured: () => ({ conf
 ```ts
 // <自分の lib>/plugs/phoneVerification/mySms.ts
 import type { BackendDeclaration } from "@/lib/backends";
-import { createCodeSenderAdapter, PhoneVerificationRateLimitedError } from "@/lib/phoneVerificationBackend";
+import { createCodeSenderAdapter, phoneCodeText, PhoneVerificationRateLimitedError } from "@/lib/phoneVerificationBackend";
 
 export const declaration = {
   provides: ["phoneVerification.start", "phoneVerification.confirm"],
@@ -158,7 +165,8 @@ export const adapter = createCodeSenderAdapter({
   implementation: "mySms",
   isConfigured: () => (process.env.MY_SMS_KEY ? { configured: true } : { configured: false, missing: ["MY_SMS_KEY"] }),
   async deliver({ phoneNumber, code }) {
-    const result = await sendMySms(phoneNumber, `認証コード: ${code}`); // 文はここで決める
+    const result = await sendMySms(phoneNumber, phoneCodeText(code)); // 上流と同じ文(1 通に収まる)
+    if (result.unclear) return; // 受け付けたか分からない: 返る(下の説明)
     if (result.limited) throw new PhoneVerificationRateLimitedError(null);
     if (!result.accepted) throw new Error("mySms refused"); // 名前の無い誤りは unavailable(503)
   },
@@ -169,6 +177,8 @@ export const adapter = createCodeSenderClientAdapter({ implementation: "mySms" }
 ```
 
 - `deliver` は、業者の答えを待ってから返す。待つ時間の上限も `deliver` が持つ
+- 結果が分からない時(時間切れ・途中の切断)は、投げずに返る。SMS は届くことが多く、投げるとそのコードが終わって、届いても使えない。届かなければ利用者が間隔の後に送り直せる
+  - 投げるのは、はっきり断られた時と、つながらなかったと分かる時だけ。業者に同じ要求を見分ける鍵が無ければ、自分で送り直さない
 - `deliver` の中で番号・コードをログに書かない
 - 選ぶ前に、表 `phone_verification_codes` を `pnpm db:push` で作る(ドメイン phoneVerification の README)
 
@@ -193,6 +203,13 @@ export const adapter = createCodeSenderClientAdapter({ implementation: "mySms" }
 - 残す値は `digest("number:<id>:<番号>")` と `digest("code:<id>:<コード>")`。id も混ぜるので、同じ番号の行どうしも見分けられない
 - 道具を入口 `.` に置くのは、`./server`・`./client` が選んだ実装を読むため(実装の項目がそこから道具を読むと輪になる)。`.` は画面の側からも読めるので、核は node の部品を使わず Web Crypto を使う
 
+### twilio の送り方(smsDelivery.ts)
+
+- lib sms の結果を口の答えに直す: 受け付けた・分からない = 返る(コードが生きる) / 断られた = 上限・番号の誤り・`unavailable`
+- 遅れて届かないように、コードの期限までの残りの秒数を業者に渡す
+- ログは、分からない時が `result unknown`(実装の名前と理由)、断られた時が `refused by the provider`(加えて業者の誤りの番号)
+- 本物の Twilio への送信はまだ確かめていない([手順](../../../docs/setup/services/twilio.md))
+
 ### firebase の画面の側
 
 - 確認ごとに名前の違う Firebase のインスタンスを作り、ログインを記憶の中だけに持つ。既定のインスタンスからは公開の設定だけを借り、そのログインは読まず書かない
@@ -214,5 +231,7 @@ export const adapter = createCodeSenderClientAdapter({ implementation: "mySms" }
 ## Verification
 
 - `codeCore.test.ts`: コードを作る・照らす核(同時の要求・送り直し・送れない時・残す値)
+- `codeText.test.ts`: 送る文と長い名前の縮め方
+- `smsDelivery.test.ts`: SMS の送り手の結果ごとの口の答えとログ、twilio の未設定
 - `phoneVerification.test.ts`: fake と firebase(偽の Firebase)に同じ契約を流す・拒むトークン・残すアカウントの種類・インスタンスの片づけ・ログに番号やトークンが出ないこと
 - 本物の SDK の口 `firebaseClient/sdk.ts` はブラウザと Firebase が要るので、テストは通らない

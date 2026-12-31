@@ -64,7 +64,7 @@
 - src/lib/realtimeRoom — ホットパス・リアルタイム基盤の SDK(servers/room 接続、購読フック、サーバー dispatch)
 - src/lib/recaptcha — Google reCAPTCHA v3 / v2 ハイブリッドのボット対策(RecaptchaProvider は src/wiring/AppProviders が置く)。閉じた lib: 入口 "."(client の部品・フック・アクション名・サイトキー)・"./server"(検証・版ごとの設定)、キーは上書き src/config/lib/recaptcha.config.ts
 - src/lib/request — リクエスト情報の取得(getClientIp、ヘッダーを受け取る純粋版 readClientIp、ページの遷移かの判定 isPageNavigation)
-- src/lib/phoneVerificationBackend — 電話番号の確認の口 phoneVerification(コードを送り、照合し、確かめた番号を返す。選ぶ点 phoneVerification(サーバー)と phoneVerificationClient(画面の側)、実装 firebase、none も選べる)の操作の型・選んだ実装の使い口・口の状態・誤りと、送る関数だけから実装を作る道具(コードを作る・照らす核)。番号をアカウントに結ばない。閉じた lib: 入口 "."(道具)・"./server"・"./client"・"./points"(型)・"./node"(契約と fake)
+- src/lib/phoneVerificationBackend — 電話番号の確認の口 phoneVerification(コードを送り、照合し、確かめた番号を返す。選ぶ点 phoneVerification(サーバー)と phoneVerificationClient(画面の側)、実装 firebase・twilio、none も選べる)の操作の型・選んだ実装の使い口・口の状態・誤りと、送る関数だけから実装を作る道具(コードを作る・照らす核・送る文)。番号をアカウントに結ばない。閉じた lib: 入口 "."(道具)・"./server"・"./client"・"./points"(型)・"./node"(契約と fake)
 - src/lib/plainObject — 素のオブジェクトの判定 isPlainObject の 1 つ(prototype が Object か null。lib・ドメイン・画面・Node の道具から同じ物を読む .mjs、入口 ".")
 - src/lib/requestMemo — リクエストスコープの無効化可能なメモ化(同一リクエスト内の重複読み取りを圧縮)
 - src/lib/routeFactory — 全 API ルートの生成ファクトリの汎用版(主体の解き方・access の評価・登録表を差し込む。値 import は src/wiring だけ、route は @/wiring/apiRoute)
@@ -72,6 +72,7 @@
 - src/lib/scrollRestore — 戻る・進むの後のスクロールの合わせ直し。root に 1 回置く ScrollRestoreRoot が履歴の項目ごとに window と印 data-scroll-restore の要素の位置を覚え、popstate で届くまで合わせ直す(上限 @lib-config/scrollRestore、ブラウザの復元に触らない)。履歴の目印 currentHistoryEntryKey・isHistoryTraversal
 - src/lib/screens — page 層の構造(1 行スイッチ + _screen/ + loader)の型 ScreenProps と規律テスト、src/app 全体のページ発見とルート地図(pnpm generate routes)
 - src/lib/seamlessVideo — 変換済み fmp4 を MSE で継ぎ目なく連結再生(映像 + 音声・A/V 同期・BGM)。閉じた lib: 入口 "."(再生・フック・部品・検証・マニフェスト・保存の ClientService)・"./server"(マニフェストの Firestore の保存)
+- src/lib/sms — 1 つの番号へ SMS を 1 通送る送り手の型 SmsSender(結果 = 受け付けた・分からない・断られた)と Twilio の実装。用途を知らない。閉じた lib: 入口 "./server"・"./node"(fake)
 - src/lib/serverErrorReport — サーバーの失敗の既定の記録(console.error に JSON 1 行)と送り先の項目への独立した配送(待ち時間の上限)。一覧と結び目は生成物 src/wiring/serverErrorReport.ts、入口は src/instrumentation.ts
 - src/lib/setup — 外部サービスのセットアップ定義: 定義の型 SetupService(出る条件 need・環境変数の手に入れ方・確かめる命令・人にしかできない場面・手順の文書)、区分の語彙 SETUP_CATEGORIES(状況の表の行)、増設点 setupServices(1 定義 = 1 サービス、一覧は生成物 src/wiring/setup.ts、実行時の読み手なし)
 - src/lib/siteTheme — エリア別のライト / ダーク解決と SSR 時のちらつき防止(設定 @lib-config/siteTheme、<html> を書く唯一の SiteThemeSync、切替の useSiteThemeStore)

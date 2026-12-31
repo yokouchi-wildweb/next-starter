@@ -61,6 +61,7 @@ export const service: SetupService = {
 | `cloudKey` | クラウドの鍵 | one | gcpServiceAccount(認証とファイル保管の両方の前提) |
 | `storage` | ファイル保管 | one | gcs |
 | `mail` | メール配信 | one | resend・sendgrid(採用は選択表で決まる 1 つ) |
+| `sms` | SMS 送信 | one | twilio |
 | `login` | ログイン | each | google・line・x |
 | `url` | 公開 URL | one | appBaseUrl |
 | `secret` | 秘密鍵 | one(自動生成) | jwt・encryption・cron・unsubscribe(手元で作る値) |

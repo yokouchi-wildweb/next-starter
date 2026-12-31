@@ -49,6 +49,15 @@
       ],
       "@/lib/setup/*": [
         "../setup/*"
+      ],
+      "@/lib/sms": [
+        "../sms"
+      ],
+      "@/lib/sms/*": [
+        "../sms/*"
+      ],
+      "@lib-config/phoneVerificationBackend": [
+        "../../config/lib/phoneVerificationBackend.config.ts"
       ]
     }
   },

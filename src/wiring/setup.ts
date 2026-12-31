@@ -14,6 +14,7 @@ import { service as setupServices_line_line } from "@/lib/line/plugs/setupServic
 import { service as setupServices_mail_resend } from "@/lib/mail/plugs/setupServices/resend";
 import { service as setupServices_mail_sendgrid } from "@/lib/mail/plugs/setupServices/sendgrid";
 import { service as setupServices_messaging_unsubscribe } from "@/domains/core/messaging/plugs/setupServices/unsubscribe";
+import { service as setupServices_phoneVerificationBackend_twilio } from "@/lib/phoneVerificationBackend/plugs/setupServices/twilio";
 import { service as setupServices_storage_gcs } from "@/lib/storage/plugs/setupServices/gcs";
 import { service as setupServices_url_appBaseUrl } from "@/lib/url/plugs/setupServices/appBaseUrl";
 import { service as setupServices_x_x } from "@/lib/x/plugs/setupServices/x";
@@ -30,6 +31,7 @@ export const setupServices: { domain: string | null; name: string; requires: rea
   { domain: null, name: "resend", requires: [], plug: setupServices_mail_resend },
   { domain: null, name: "sendgrid", requires: [], plug: setupServices_mail_sendgrid },
   { domain: "messaging", name: "unsubscribe", requires: [], plug: setupServices_messaging_unsubscribe },
+  { domain: null, name: "twilio", requires: [], plug: setupServices_phoneVerificationBackend_twilio },
   { domain: null, name: "gcs", requires: [], plug: setupServices_storage_gcs },
   { domain: null, name: "appBaseUrl", requires: [], plug: setupServices_url_appBaseUrl },
   { domain: null, name: "x", requires: [], plug: setupServices_x_x },
