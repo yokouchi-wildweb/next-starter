@@ -269,7 +269,7 @@ export function AuthTabContent({ user, onClose }: Props) {
             {err(credentialsError, "認証情報の取得に失敗しました")}
           </Para>
         ) : (
-          credentials?.hasPassword && <PasswordSection user={user} onSuccess={handleSuccess} />
+          credentials?.canSetPassword && <PasswordSection user={user} onSuccess={handleSuccess} />
         )}
         <PhoneSection user={user} onSuccess={handleSuccess} />
       </Stack>

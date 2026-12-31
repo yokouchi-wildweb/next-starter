@@ -76,6 +76,8 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 | `providerAccountOf` | `(userId, tx?)` → `{ issuer, subject }` \| null | 選んだ実装(Firebase など)のアカウント = その発行元の身元。自前の実装・身元の無い利用者(デモ・外部ログインだけ)は null。提供元を呼ばない(節目の tx の段でも読める) |
 
 - `passwordAccountOf(userId)`(`identity/passwordAccount.ts`): `providerAccountOf` のうち、提供元のアカウントがパスワードを持つ物(口の `AuthAccount.hasPassword`。Google などがつながっていても、足したパスワードは数える)。パスワードを持つ人の判断はどれもこれと `localCredentialOf`(再設定・ログインの断りの理由・重複の手段 password・本人の設定 / 変更・管理者の設定・要約・ログインのメールの写し)。提供元を呼ぶ(取引の外で)
+- `formerAccountOf(userId, tx?)`(`identity/formerAccount.ts`)→ `{ issuer, subject }` \| null: 以前の土台の人 = 口 auth が local の時、前の実装(Firebase)の login の許可のある身元を持つ本登録済みの人。発行元の字面だけで決め、提供元も env も読まない。ほかの実装を選んでいれば何も読まずに null。自前の資格の有無は見ない(呼び手が先に見る)。メールで引くのは `findFormerUserByEmail(email)`
+- `giveOwnCredential({ userId, hash, overwrite }, tx)`(`identity/ownCredential.ts`)→ `{ identity, written }`: 居る利用者に自前の身元・login の許可・パスワードを持たせるただ 1 つの道。利用者の行の鍵を取るので、取引の最初に呼ぶ([Internals.md](Internals.md) の「自前の資格は 1 人に 1 つ」)
 - 自前のログインのロック: 決まりと数えは auth(値 `authConfig.authLockout`、`services/server/lockout`)、数と一時のロックは資格の行、永久のロックは `users.status` security_locked(移すのは user の `userService.lockForSecurity`)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。仕組みは [Internals.md](Internals.md) の「自前のパスワードのロック」
 - 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行。メールは自前の身元の利用者の行(user の `localCredentials`)
 - user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`、settle は作成の意図が作ったアカウントの身元を結ぶ(意図の無い settle は意図を閉じるだけ)。自前の作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`providerAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
@@ -102,19 +104,19 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 
 ### パスワードの再設定とログインの失敗の理由(auth.reset、02-6)
 
-『パスワードを忘れた』はパスワードを持つ人の機能(D78 D89)。パスワードを持つ人 = 本登録済みの利用者のうち、自前の資格(`localCredentialOf`)か選んだ実装のパスワードを持つアカウント(`passwordAccountOf`、提供元の `hasPassword` を読む)を持つ人。外部ログインだけの人・未登録は『このメールアドレスのアカウントはありません』(D79 D82)。入口 `@/domains/core/auth/services/server/reset`。
+『パスワードを忘れた』はパスワードを持つ人の機能(D78 D89)。パスワードを持つ人 = 本登録済みの利用者のうち、自前の資格(`localCredentialOf`)か選んだ実装のパスワードを持つアカウント(`passwordAccountOf`、提供元の `hasPassword` を読む)を持つ人と、以前の土台の人(`formerAccountOf`。再設定で自前のパスワードを決める)。外部ログインだけの人・未登録は『このメールアドレスのアカウントはありません』(D79 D82)。入口 `@/domains/core/auth/services/server/reset`。
 
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
-| `passwordHolderOf` / `holderOfUser` | `(email \| userId, tx?)` → `{ userId, kind: local \| provider, identity: { issuer, subject } } \| null` | パスワードを持つ人と、パスワードでログインする身元。重複の確かめの手段 `password` も同じ判定 |
+| `passwordHolderOf` / `holderOfUser` | `(email \| userId, tx?)` → `{ userId, kind: local \| provider \| former, identity: { issuer, subject } } \| null` | パスワードを持つ人と、パスワードでログインする身元(`former` = 以前の土台の身元で、ログインはまだできない)。同じメールに何人か居れば former は最後。重複の確かめの手段 `password` も同じ判定 |
 | `requestPasswordReset` | `({ email, destination? })` → `{ expiresAt }` | 持つ人に再設定のリンク(`issueLink` kind reset、行き先をリンクの値に)。居なければ `AccountNotFoundError`(404 `account_not_found`) |
-| `completePasswordReset` | `({ body: { token, password }, cookies, ip? })` → `{ destination, requiresReactivation }` | 形(パスワードは本登録と同じ決まり)→ リンクを使い切る → `setAccountPassword`(資格を設定・ロックの数とそのメールのログインの失敗の数を戻す・全セッションを失効 = `sessions_invalidated_at`)→ `bindVerifiedIdentity`(認証時刻 = 今)→ `establishSession`(今の端末へ出し直す)→ `auth.passwordChanged`(D80 D91 (d)) |
+| `completePasswordReset` | `({ body: { token, password }, cookies, ip? })` → `{ destination, requiresReactivation }` | 形(パスワードは本登録と同じ決まり)→ リンクを使い切る → `setAccountPassword`(資格を設定・ロックの数とそのメールのログインの失敗の数を戻す・全セッションを失効 = `sessions_invalidated_at`)→ 返った身元(以前の土台の人なら新しい自前の身元)で `bindVerifiedIdentity`(認証時刻 = 今)→ `establishSession`(今の端末へ出し直す)→ `auth.passwordChanged`(D80 D91 (d)) |
 | `accountStatusOf` | `(email)` → `account_not_found \| wrong_password` | パスワードのログインを断られた理由(D82) |
 
 - `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found`(スイッチ `userEmailPassword` が切の一般の利用者も同じ答えで送らない。`POST /api/auth/password/reset` も 404)/ 429 `link_email_limited`
 - `POST /api/auth/password/reset` `{ token, password }`(rateLimit `passwordReset`): 200 `{ destination, requiresReactivation }` + セッションの Cookie / 400 `link_invalid`・入力 / 404 `account_not_found` / 403 セッションを出せない状態。リンクは GET では使わない(着地の画面の『続ける』の後に新しいパスワードと送る)
 - `POST /api/auth/password/account-status` `{ email }`(rateLimit `signupEmail`): 200 `{ code, message }`。選んだ実装のパスワードをクライアントで確かめて断られた後に画面が聞く
-- ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す。メール + パスワードを使えない人(スイッチ `userEmailPassword`、`services/server/emailPassword.ts`)は、自前のログインが 403『このアカウントではログインできません』、Firebase のログインの手段 pwd が 403 `email_password_closed`
+- ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す。以前の土台の人は、何を入れても `wrong_password`(画面が再設定へ案内する)。メール + パスワードを使えない人(スイッチ `userEmailPassword`、`services/server/emailPassword.ts`)は、自前のログインが 403『このアカウントではログインできません』、Firebase のログインの手段 pwd が 403 `email_password_closed`
 - ロック中(D87): 自前のログインは 403 `{ code: "account_locked", details: { permanent, minutesLeft, lockedUntil } }`(`LOGIN_LOCKED_CODE`・`LoginLockedDetails`。message は `services/server/lockout/policy.ts` の文 = 管理者のログインがそのまま出す)。利用者の画面は `authConfig.login.texts` の `locked`(`{minutes}`)/ `lockedPermanent` を出し、ロック中に wrong_password は出さない
 - 失敗の回数の上限: 自前のログインは 429 `{ code: "login_limited", message }`(`LOGIN_LIMITED_CODE`)。message は `authConfig.login.texts.limited` に待つ分を入れた文で、どの上限かは言わない。利用者の画面(`failure.kind` = `failed`)も管理者のログインもそのまま出す。`Retry-After` は付かない(付くのは Factory が断った 429 だけ)
 
@@ -176,8 +178,8 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
-| `setOwnPassword` | `({ userId, password })` | 外部ログインだけの人がパスワードを足す(D89 D101)。決まり `passwordRuleSchema` → 持つ人 409 `password_exists` → メールが無い 400 `email_required`(先に『メールを登録』)→ 資格の操作 1 つ(`attachPassword`: 自前 = 自前の身元 + login の許可 + 資格 / 提供元 = 持つアカウント・同じメールのアカウント(ほかの人の物は 409 `account_taken`、D111 (d))・新しく作る、の 3 段)→ `auth.loginAdded`(メールのある人)。セッションは触らない |
-| `changeOwnPassword` | `({ userId, currentPassword?, currentIdToken?, newPassword, cookies, ip? })` | 今のパスワード: 自前 = `currentPassword` をハッシュで / 提供元 = 画面が口 authClient で今のパスワードからログインし直したトークン `currentIdToken`(`passwordIdTokenOrNull` = 手段 pwd だけ、持つアカウントと同じ・認証が 5 分以内)。違えば 400 `wrong_password`、持たない 400 `no_password` → `setAccountPassword`(全セッションを失効)→ 今の端末へ出し直す → `auth.passwordChanged` |
+| `setOwnPassword` | `({ userId, password })` | パスワードをまだ持たない人(外部ログインだけの人・以前の土台の人)が足す(D89 D101)。決まり `passwordRuleSchema` → 持つ人 409 `password_exists` → メールが無い 400 `email_required`(先に『メールを登録』)→ 資格の操作 1 つ(`attachPassword`: 自前 = `giveOwnCredential`、間に再設定が決めていれば 409 `password_exists` / 提供元 = 持つアカウント・同じメールのアカウント(ほかの人の物は 409 `account_taken`、D111 (d))・新しく作る、の 3 段)→ `auth.loginAdded`(メールのある人)。セッションは触らない |
+| `changeOwnPassword` | `({ userId, currentPassword?, currentIdToken?, newPassword, cookies, ip? })` | 今のパスワード: 自前 = `currentPassword` をハッシュで / 提供元 = 画面が口 authClient で今のパスワードからログインし直したトークン `currentIdToken`(`passwordIdTokenOrNull` = 手段 pwd だけ、持つアカウントと同じ・認証が 5 分以内)。違えば 400 `wrong_password`、持たない(以前の土台の人も)400 `no_password` → `setAccountPassword`(全セッションを失効)→ 今の端末へ出し直す → `auth.passwordChanged` |
 | `accountConnectionsOf(providers).listConnections` | `(userId)` → `[{ provider, label, connected, displayName?, soleLogin, stops: [{ use, label }], missing, inAppBrowserUsable }]` | 開いた提供元を 1 行ずつ(設定 `connections` の順、閉じた提供元は出ない D150)。`connected` = 開いた用途が全部付いている、`missing` = 付いていない開いた用途、`stops` = 解除で止まる物(付いている用途と用途の項目の `label`)、`soleLogin` = この身元が最後のログインの方法。表示名 = 情報の入れ物の `name`、設定 `connectionsDisplay.showNames` が false なら出さない(D59、メール・日付は出さない D147) |
 | `accountConnectionsOf(providers).removeMyConnection` | `({ userId, provider })` | 本人のその提供元の身元を `removeConnection`(理由 user、許可を全部)で解く。無い 404・最後のログイン 409 |
 | `claimTicketIdentity` | `({ userId, ticketToken, providers })` → `{ provider }` | 外部ログインが本登録済みのメールに当たった時の券(入口 login、提供元の身元)を本人に結ぶ(D91 (c))。`addConnectionUses` で券の頼んだ用途(古い券は login だけ、login が要る)を全部(ほかの人の身元 409 `held_by_other`・上限 409 `limit_reached`)→ 券を消す。無い・期限切れ 400 `ticket_invalid` |
@@ -211,10 +213,10 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 |------|------|------|------|
 | `getCredentialSummary` | `@/domains/core/auth/services/server/credentialSummary` | `userId` → `{ hasPassword, methods: AuthMethod[], selfPasswordChange, passwordHolder, loginIssuers: string[] }` \| null(loginIssuers = login の許可のある身元の発行元、管理画面の認証の方法の表示) | 居なければ null |
 | `GET /api/me/credentials` | `createMeRoute`（本人） | → 要約そのもの | 行が無ければ 404 |
-| `getAdminCredentialSummary` | 同上 | `userId` → 要約 + `lock: { failedLoginCount, lockedUntil, lastFailedLoginAt } \| null`(自前の資格のロックの状態、ISO の文字列。資格の無い利用者は null) \| null | 居なければ null |
+| `getAdminCredentialSummary` | 同上 | `userId` → 要約 + `lock: { failedLoginCount, lockedUntil, lastFailedLoginAt } \| null`(自前の資格のロックの状態、ISO の文字列。資格の無い利用者は null)+ `canSetPassword`(管理者がパスワードを設定できるか = パスワードを持つ、または以前の土台の人。管理の認証のタブのパスワードの欄) \| null | 居なければ null |
 | `GET /api/admin/user/[userId]/credentials` | `createApiRoute`（`roleCategories: ["admin"]`） | → `getAdminCredentialSummary`(管理画面の認証・状態のタブ) | 居なければ 404 |
 
-- `hasPassword`: パスワードの資格を持つか(管理の認証のタブのパスワードの欄)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(= パスワードを持つ。持たない人は『パスワードを設定』)。`passwordHolder`: 持ち方 `own`(自前の資格)\| `provider`(選んだ実装のアカウント)\| null(持たない)。順は `holderOfUser` と同じ(自前が先)、変更の画面が今のパスワードの確かめ方を選ぶ。`methods`: 使える方法(セッションのクレーム amr と同じ語)
+- `hasPassword`: パスワードの資格を持つか(以前の土台の人は false: マイページは『パスワードを設定』)。`selfPasswordChange`: 本人がマイページの手順でパスワードを変えられるか(= パスワードを持つ。持たない人は『パスワードを設定』)。`passwordHolder`: 持ち方 `own`(自前の資格)\| `provider`(選んだ実装のアカウント)\| null(持たない)。順は `holderOfUser` と同じ(自前が先)、変更の画面が今のパスワードの確かめ方を選ぶ。`methods`: 使える方法(セッションのクレーム amr と同じ語)
 - 身元と資格の表から(`summarizeCredentials`、02-6): 自前の資格にハッシュ → `pwd` | 選んだ実装のパスワードを持つアカウント(`passwordAccountOf`)→ `pwd`・`link`、本人が変えられる | ほかの身元の login の許可 → `oauth` | デモ → `token`。重ねて並べる(`hasPassword` = 前の 2 つのどれか)
 - ハッシュは読むだけで返さない。client の読み手: 本人 = `useCredentialSummary()` → `{ summary, isLoading, error }`(`@/domains/core/auth/hooks/useCredentialSummary`、client の口 `fetchCredentialSummary`、SWR のキー `hooks/keys.ts`)、管理 = `useAdminCredentialSummary`
 - サーバーで描く画面は loader で `getCredentialSummary` を読んで渡す: `/mypage/account` の loader → `AccountDetails` の `credentialSummary`(パスワードの項目 = `selfPasswordChange`)、`/mypage/account/password` の loader(メール無しは `/mypage/account` へ。持つ = mode change と `passwordHolder`、持たない = mode set)

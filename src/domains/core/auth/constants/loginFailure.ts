@@ -4,6 +4,7 @@
  * ログイン失敗理由 (audit_logs の metadata.reason に格納される値の集合)。
  *
  * - wrong_password: パスワード不一致 (既知ユーザー)
+ * - own_password_unset: 以前の土台の人(口 auth を自前に移した後、自前のパスワードをまだ決めていない)
  * - user_not_found: 該当メールアドレスのユーザーが存在しない
  * - not_admin_role: 管理者ロール以外のユーザー
  * - status_pending: 仮登録状態
@@ -15,6 +16,7 @@
  */
 export const LOGIN_FAILURE_REASONS = [
   "wrong_password",
+  "own_password_unset",
   "user_not_found",
   "not_admin_role",
   "status_pending",
@@ -28,7 +30,7 @@ export type LoginFailureReason = (typeof LOGIN_FAILURE_REASONS)[number];
 /**
  * メール + パスワードのログインの失敗を利用者へ伝える理由(D82: 分けて出す)。応答の code(鍵だけ。文は authConfig.login.texts.failures)。
  * - account_not_found: そのメールでパスワードを持つアカウントが無い(未登録・外部ログインだけの人も同じ、D78 D89)
- * - wrong_password: アカウントはあるがパスワードが違う
+ * - wrong_password: アカウントはあるがパスワードが違う(自前のパスワードをまだ決めていない以前の土台の人も: 再設定で入れる)
  * 読み手: services/server/localLogin.ts(自前のパスワード)・POST /api/auth/password/account-status(選んだ実装のパスワードを
  * クライアントで確かめて断られた後に、どちらかを聞く)・パスワードの再設定(POST /api/auth/password/forgot の account_not_found)
  */

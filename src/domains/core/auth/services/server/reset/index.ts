@@ -10,6 +10,7 @@ import { USER_REGISTERED_STATUSES } from "@/domains/core/user/constants";
 import { message as passwordChangedMessage } from "../../../plugs/messages/passwordChanged";
 import { emailPasswordOpenForUser } from "../emailPassword";
 import { bindVerifiedIdentity } from "../identity";
+import { formerAccountOf } from "../identity/formerAccount";
 import { passwordAccountOf } from "../identity/passwordAccount";
 import { localCredentialOf } from "../identity/identityReads";
 import { establishSession } from "../session/establishSession";
@@ -25,6 +26,7 @@ export const { holderOfUser, passwordHolderOf } = createPasswordHolders({
   isRegistered: (status) => (USER_REGISTERED_STATUSES as readonly string[]).includes(status),
   localCredentialOf: (userId, tx) => localCredentialOf(userId, tx),
   passwordAccountOf: (userId) => passwordAccountOf(userId),
+  formerAccountOf: (userId, tx) => formerAccountOf(userId, tx),
 });
 
 export const { requestPasswordReset, completePasswordReset, accountStatusOf } = createPasswordReset({

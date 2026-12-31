@@ -13,11 +13,9 @@ import {
   AuthCredentialRejectedError,
   AuthOperationUnsupportedError,
 } from "../errors";
+import { FIREBASE_ISSUER_PREFIX } from "./issuer";
 
 const IMPLEMENTATION = "firebase";
-
-/** Firebase Auth の ID トークンの iss の頭(後ろは projectId) */
-const FIREBASE_ISSUER_PREFIX = "https://securetoken.google.com/";
 
 function toAccount(user: UserRecord): AuthAccount {
   return {

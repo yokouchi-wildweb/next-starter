@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/account/password.ts
 //
 // 本人のパスワードを決める・変える(auth.account、D89 D101 D111 (d) D112 D80)。依存は createOwnPassword に渡す(単体テストは偽物、本物の束は ./index.ts)。
-// - setOwnPassword: 外部ログインだけの人がパスワードを足す(本人確認のやり直しもメールの確かめのやり直しも無い、D89 D112)。
+// - setOwnPassword: パスワードをまだ持たない人(外部ログインだけの人・以前の土台の人 = 持ち方 former)がパスワードを足す(本人確認のやり直しもメールの確かめのやり直しも無い、D89 D112)。
 //   決まり(passwordRuleSchema)→ もう持つ 409 password_exists(変えるのは changeOwnPassword)→ メールが無い 400 email_required(先に『メールを登録』、D91 (f))→
 //   資格の操作 1 つ(deps.attachPassword: 選んだ実装の保存先へ。持つアカウント / 同じメールのアカウント / 新しく作る、D111 (d))→
 //   ログインの方法を足した知らせ auth.loginAdded(メールのある人へ、送りっぱなし)。セッションは触らない
@@ -20,6 +20,14 @@ import type { PasswordHolder } from "../reset/holder";
 export const CURRENT_TOKEN_MAX_AGE_SECONDS = 5 * 60;
 
 export const WRONG_CURRENT_PASSWORD_MESSAGE = "現在のパスワードが違います";
+
+/** パスワードをもう持つ人が足そうとした(変えるのは changeOwnPassword) */
+export class PasswordExistsError extends DomainError {
+  constructor() {
+    super("パスワードは設定済みです。変更はパスワードの変更から行ってください", { status: 409, code: "password_exists" });
+    this.name = "PasswordExistsError";
+  }
+}
 
 export type ChangeOwnPasswordInput = {
   userId: string;
@@ -41,7 +49,7 @@ export type OwnPasswordDeps<Cookies> = {
   verifyLocalPassword: (userId: string, password: string) => Promise<boolean>;
   /** 提供元のトークンをパスワードで入った証明として照らす(通らない・手段が pwd でなければ null) */
   verifyIdToken: (token: string) => Promise<{ accountId: string; issuer: string; authTime: number | null } | null>;
-  setPassword: (userId: string, password: string) => Promise<void>;
+  setPassword: (userId: string, password: string) => Promise<unknown>;
   /** 今の端末へセッションを出し直す */
   reissueSession: (input: { holder: PasswordHolder; email: string | null; cookies: Cookies; ip?: string }) => Promise<void>;
   notifyLoginAdded: (userId: string) => void;
@@ -62,13 +70,17 @@ function wrongCurrent(): DomainError {
 export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
   const now = deps.now ?? (() => new Date());
 
-  /** 外部ログインだけの人がパスワードを足す */
+  /** 今のパスワードを持つ人。以前の土台の人は、決めるまで持たない人 */
+  async function currentHolderOf(userId: string): Promise<PasswordHolder | null> {
+    const holder = await deps.holderOfUser(userId);
+    return holder?.kind === "former" ? null : holder;
+  }
+
+  /** パスワードをまだ持たない人がパスワードを足す */
   async function setOwnPassword(input: { userId: string; password: string }): Promise<void> {
     if (!(await deps.passwordOpenFor(input.userId))) throw new EmailPasswordClosedError();
     const password = checkRule(input.password);
-    if (await deps.holderOfUser(input.userId)) {
-      throw new DomainError("パスワードは設定済みです。変更はパスワードの変更から行ってください", { status: 409, code: "password_exists" });
-    }
+    if (await currentHolderOf(input.userId)) throw new PasswordExistsError();
     const email = await deps.emailOf(input.userId);
     if (email === undefined) throw new DomainError("ユーザーが見つかりません", { status: 404 });
     if (!email) {
@@ -82,7 +94,7 @@ export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
   async function changeOwnPassword(input: ChangeOwnPasswordInput & { cookies: Cookies; ip?: string }): Promise<void> {
     if (!(await deps.passwordOpenFor(input.userId))) throw new EmailPasswordClosedError();
     const newPassword = checkRule(input.newPassword);
-    const holder = await deps.holderOfUser(input.userId);
+    const holder = await currentHolderOf(input.userId);
     if (!holder) throw new DomainError("パスワードが設定されていません", { status: 400, code: "no_password" });
 
     if (holder.kind === "local") {

@@ -97,6 +97,17 @@ test("firebase は口 auth の契約を満たす(偽の Admin Auth)", async () =
   assertAllPass(await authContract.run(adapter));
 });
 
+test("発行元の見分け: どの実装の accountIssuer() も自分の名前になり、外部の提供元と知らない発行元は null", async () => {
+  const { accountBaseOf } = await import("./accountBase");
+  const { createMemoryCredentialStore } = await import("./memoryStore");
+  const firebase = createFirebaseAuthOperations(() => createFakeFirebaseAuth() as unknown as import("firebase-admin/auth").Auth);
+  assert.equal(accountBaseOf(firebase.accountIssuer()), "firebase");
+  assert.equal(accountBaseOf(localAdapter.bind(createMemoryCredentialStore()).accountIssuer()), "local");
+  for (const issuer of ["https://accounts.google.com", "https://access.line.me#provider=1", "https://x.com", "local2", ""]) {
+    assert.equal(accountBaseOf(issuer), null, issuer);
+  }
+});
+
 test("local は store の外を読まない: 渡した store だけに書く", async () => {
   const { createMemoryCredentialStore } = await import("./memoryStore");
   const store = createMemoryCredentialStore();

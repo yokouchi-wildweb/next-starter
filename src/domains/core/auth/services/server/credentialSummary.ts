@@ -12,12 +12,15 @@
 // - デモの利用者(身元を持たない、サーバーの発行するトークン)→ token
 // - loginIssuers = login の許可のある身元の発行元(重なりなし・字面の順)。管理画面の認証の方法の表示に使う
 // - 管理者の要約(getAdminCredentialSummary)だけ、自前の資格のロックの状態 lock を足す(管理画面の状態のタブ。ロックは資格の行が持つ、D97)
+//   と canSetPassword = 管理者がパスワードを設定できるか(パスワードを持つ人と、以前の土台の人 ./identity/formerAccount.ts)を足す。
+//   以前の土台の人は、本人の要約ではパスワードを持たない人(マイページは『パスワードを設定』)
 // ハッシュは読むだけで返さない
 
 import { userService } from "@/domains/core/user/services/server/userService";
 import { LOCAL_AUTH_ISSUER, type AuthMethod } from "@/lib/authBackend/server";
 
 import { LOGIN_USE, listGrantsOfUser } from "./connections/store";
+import { formerAccountOf } from "./identity/formerAccount";
 import { passwordAccountOf } from "./identity/passwordAccount";
 import { localCredentialOf } from "./identity/identityReads";
 
@@ -88,8 +91,13 @@ export type CredentialLockState = {
   lastFailedLoginAt: string | null;
 };
 
-/** 管理者が見る資格の要約 = 要約 + 自前の資格のロックの状態(自前の資格の無い利用者は null) */
-export type AdminCredentialSummary = CredentialSummary & { lock: CredentialLockState | null };
+/** 管理者が見る資格の要約 */
+export type AdminCredentialSummary = CredentialSummary & {
+  /** 自前の資格のロックの状態(自前の資格の無い利用者は null) */
+  lock: CredentialLockState | null;
+  /** 管理者がパスワードを設定できるか(パスワードを持つ、または以前の土台の人) */
+  canSetPassword: boolean;
+};
 
 /** 管理者が見る利用者の資格の要約。居なければ null */
 export async function getAdminCredentialSummary(userId: string): Promise<AdminCredentialSummary | null> {
@@ -103,5 +111,6 @@ export async function getAdminCredentialSummary(userId: string): Promise<AdminCr
         lastFailedLoginAt: credential.last_failed_login_at?.toISOString() ?? null,
       }
     : null;
-  return { ...summary, lock };
+  const canSetPassword = summary.hasPassword || (await formerAccountOf(userId)) !== null;
+  return { ...summary, lock, canSetPassword };
 }

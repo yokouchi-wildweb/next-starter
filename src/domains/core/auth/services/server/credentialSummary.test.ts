@@ -12,6 +12,7 @@ const state = {
   user: null as Record<string, unknown> | null,
   local: null as unknown,
   passwordAccount: null as { issuer: string; subject: string } | null,
+  former: null as { issuer: string; subject: string } | null,
   grants: [] as Array<{ use: string; issuer: string; subject: string }>,
 };
 mock.module("@/domains/core/user/services/server/userService", {
@@ -19,6 +20,7 @@ mock.module("@/domains/core/user/services/server/userService", {
 });
 mock.module("./identity/identityReads", { namedExports: { localCredentialOf: async () => state.local } });
 mock.module("./identity/passwordAccount", { namedExports: { passwordAccountOf: async () => state.passwordAccount } });
+mock.module("./identity/formerAccount", { namedExports: { formerAccountOf: async () => state.former } });
 mock.module("./connections/store", { namedExports: { LOGIN_USE: "login", listGrantsOfUser: async () => state.grants } });
 
 let m: typeof import("./credentialSummary");
@@ -59,4 +61,19 @@ test("getCredentialSummary: 居なければ null、ハッシュは返さない�
   assert.deepEqual((await m.getCredentialSummary("u1"))?.methods, ["pwd", "link", "oauth"]);
   // login の許可のある身元の発行元だけ(notify は数えない)、字面の順
   assert.deepEqual((await m.getCredentialSummary("u1"))?.loginIssuers, ["https://accounts.google.com", "https://securetoken.google.com/p"]);
+});
+
+test("以前の土台の人: 本人の要約では持たない人、管理者の要約では canSetPassword。外部ログインだけの人はどちらも無い", async () => {
+  const google = { use: "login", issuer: "https://accounts.google.com", subject: "g1" };
+  Object.assign(state, { user: { id: "u1", isDemo: false }, local: null, passwordAccount: null, grants: [google], former: null });
+  assert.equal((await m.getAdminCredentialSummary("u1"))?.canSetPassword, false);
+
+  state.former = { issuer: "https://securetoken.google.com/p", subject: "f1" };
+  const admin = await m.getAdminCredentialSummary("u1");
+  assert.deepEqual([admin?.canSetPassword, admin?.hasPassword, admin?.lock], [true, false, null]);
+  const own = await m.getCredentialSummary("u1");
+  assert.deepEqual([own?.selfPasswordChange, own?.passwordHolder, own && "canSetPassword" in own], [false, null, false]);
+
+  Object.assign(state, { former: null, passwordAccount: { issuer: "https://securetoken.google.com/p", subject: "f1" } });
+  assert.equal((await m.getAdminCredentialSummary("u1"))?.canSetPassword, true);
 });

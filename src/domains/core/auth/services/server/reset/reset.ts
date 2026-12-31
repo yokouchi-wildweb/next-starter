@@ -21,7 +21,7 @@ import { DomainError } from "@/lib/errors";
 import { sanitizeRedirectPath } from "@/lib/url";
 
 import type { ConsumedLink, IssueLinkInput } from "../verificationLinks/types";
-import type { PasswordHolder } from "./holder";
+import type { HolderIdentity, PasswordHolder } from "./holder";
 
 /** パスワードを持つアカウントが無い(404 account_not_found、D79 D82) */
 export class AccountNotFoundError extends DomainError {
@@ -38,8 +38,8 @@ export type PasswordResetDeps<Bound, Established extends { requiresReactivation:
   passwordOpenFor: (userId: string) => Promise<boolean>;
   issueLink: (input: IssueLinkInput<"reset">) => Promise<{ expiresAt: Date }>;
   consumeLink: (token: string, kind: "reset") => Promise<ConsumedLink<"reset">>;
-  /** 新しいパスワードを設定し、全セッションを失効させる(setAccountPassword) */
-  setPassword: (userId: string, password: string) => Promise<void>;
+  /** 新しいパスワードを設定し、全セッションを失効させる(setAccountPassword)。返すのは、そのパスワードでログインする身元 */
+  setPassword: (userId: string, password: string) => Promise<HolderIdentity>;
   bindVerifiedIdentity: (verified: VerifiedCredential) => Promise<Bound | null>;
   establishSession: (params: { cookies: ResponseCookies; identity: Bound; ip?: string }) => Promise<Established>;
   /** 『パスワードが変更されました』(送りっぱなし。失敗で再設定を止めない) */
@@ -105,12 +105,13 @@ export function createPasswordReset<Bound, Established extends { requiresReactiv
       throw new AccountNotFoundError();
     }
 
-    await deps.setPassword(holder.userId, parsed.data.password);
+    // 以前の土台の人はここで自前の身元ができるので、holder の身元ではなく返った身元でセッションを出す
+    const identity = await deps.setPassword(holder.userId, parsed.data.password);
 
     // 失効の境目(今)と同じ秒の認証は通る(invalidationBoundary)。退会・停止中・2 つ目の要素の判断は 1 関数と establishSession
     const bound = await deps.bindVerifiedIdentity({
-      accountId: holder.identity.subject,
-      issuer: holder.identity.issuer,
+      accountId: identity.subject,
+      issuer: identity.issuer,
       email: link.email,
       authTime: Math.floor(now().getTime() / 1000),
       method: "pwd",
