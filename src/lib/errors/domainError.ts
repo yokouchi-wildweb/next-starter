@@ -11,6 +11,8 @@ export type DomainErrorOptions = {
   code?: string;
   /** 分類に付く補足情報（JSON にできる値）。指定するとルートの応答 body に `details` として載る */
   details?: unknown;
+  /** 元の失敗（サーバーの記録と、上の層が原因を見分けるため）。ルートの応答 body には載らない */
+  cause?: unknown;
 };
 
 /**
@@ -28,7 +30,7 @@ export class DomainError extends Error {
   readonly details?: unknown;
 
   constructor(message: string, options: DomainErrorOptions = {}) {
-    super(message);
+    super(message, options.cause !== undefined ? { cause: options.cause } : undefined);
     this.name = "DomainError";
     this.status = options.status ?? 400;
     this.code = options.code;

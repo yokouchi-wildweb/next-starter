@@ -55,6 +55,7 @@ try {
 - ユーザーへ伝えるべき失敗（ビジネスルール違反・権限不足・存在しない等）を表す例外
 - `status` を省略すると `400`
 - `code`（機械可読な分類）・`details`（補足の値）は省略可。指定するとルートの応答 body に `code` / `details` として載る。body の組み立ては `toDomainErrorBody(error)`
+- `cause`（元の失敗）も省略可。サーバーの記録と上の層の見分けのためで、応答の body には載らない
 - 判定は `isDomainError(error)`
 
 ### `BackendNotConfiguredError`（`backendNotConfiguredError.ts`、client / server 共通）

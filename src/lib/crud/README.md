@@ -401,12 +401,12 @@ const inserted = await service.replaceByQuery(
 
 ### エラーハンドリング
 
-PostgreSQL 制約違反を `DomainError` に変換:
+PostgreSQL 制約違反を `DomainError` に変換（元の失敗は `cause`。応答には載らない）:
 
 | コード | 制約 | ステータス | メッセージ |
 |--------|------|-----------|-----------|
 | 23503 | 外部キー | 409 | 関連レコードが存在（delete 時）/ 参照先が不在（write 時） |
-| 23502 | NOT NULL | 409 | 必須フィールドが未入力 |
+| 23502 | NOT NULL | 409 | 必須の項目が空（write 時）/ 関連レコードが空の値を許さない（delete 時） |
 | 23505 | UNIQUE | 409 | 値が重複 |
 
 ## Related

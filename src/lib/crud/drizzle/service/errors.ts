@@ -1,14 +1,15 @@
 // src/lib/crud/drizzle/service/errors.ts
 // PostgreSQL の制約違反を DomainError に変える処理と、書き込みを包む CRUD のミドルウェア
 
-import { DomainError } from "@/lib/errors";
+import { DomainError, isDomainError } from "@/lib/errors";
 
 /**
  * エラーオブジェクトからPostgreSQLエラーコードを抽出する
  * Drizzleはエラーをラップするため、直接またはcause経由で確認
+ * 変換済みの DomainError は対象外（元の失敗を cause に持つが、二度変換しない）
  */
 export const extractPgErrorCode = (error: unknown): string | undefined => {
-  if (!error || typeof error !== "object") return undefined;
+  if (!error || typeof error !== "object" || isDomainError(error)) return undefined;
 
   // 直接codeを持つ場合
   if ("code" in error && typeof error.code === "string") {
@@ -39,10 +40,10 @@ export const isPgUniqueViolation = (error: unknown): boolean => {
 type CrudOperationType = "write" | "delete";
 
 /**
- * 制約違反エラーを検出してDomainErrorに変換する
+ * 制約違反エラーを検出してDomainErrorに変換する（元の失敗は cause に残す）
  * PostgreSQL エラーコード:
  * - 23503 = foreign_key_violation（RESTRICT違反）
- * - 23502 = not_null_violation（SET_NULL + NOT NULL制約違反）
+ * - 23502 = not_null_violation（write: 必須の列が空 / delete: SET_NULL + NOT NULL制約違反）
  * - 23505 = unique_violation（ユニーク制約違反）
  *
  * @param error - キャッチしたエラー
@@ -58,23 +59,25 @@ export const handleConstraintError = (
     if (operationType === "write") {
       throw new DomainError(
         "参照先のレコードが存在しません",
-        { status: 409 }
+        { status: 409, cause: error }
       );
     } else {
       throw new DomainError(
         "このレコードは他のデータから参照されているため削除できません",
-        { status: 409 }
+        { status: 409, cause: error }
       );
     }
   }
   if (pgCode === "23502") {
     throw new DomainError(
-      "削除するには関連レコードで空の値を許容する必要があります",
-      { status: 409 }
+      operationType === "write"
+        ? "必須の項目が空です"
+        : "削除するには関連レコードで空の値を許容する必要があります",
+      { status: 409, cause: error }
     );
   }
   if (pgCode === "23505") {
-    throw new DomainError("この値は既に使用されています", { status: 409 });
+    throw new DomainError("この値は既に使用されています", { status: 409, cause: error });
   }
   throw error;
 };
