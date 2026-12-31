@@ -14,9 +14,12 @@ export const declaration = {
   env: { required: ["MY_SERVICE_ACCOUNT_KEY"] },
 } as const satisfies BackendDeclaration;
 
+const operations = createFirebasePhoneVerificationOperations(getServerAuth);
+
 export const adapter: PhoneVerificationAdapter = {
   // 鍵の有無だけを見る(SDK を初期化しない)
   isConfigured: () =>
     isFirebaseServerConfigured() ? { configured: true } : { configured: false, missing: ["MY_SERVICE_ACCOUNT_KEY"] },
-  ...createFirebasePhoneVerificationOperations(getServerAuth),
+  // コードは Firebase が照合するので、コードの置き場は使わない
+  bind: () => operations,
 };

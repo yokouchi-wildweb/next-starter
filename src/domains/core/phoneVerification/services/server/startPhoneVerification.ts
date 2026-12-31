@@ -6,6 +6,7 @@ import { DomainError } from "@/lib/errors";
 import { getPhoneVerificationAdapter, type PhoneVerificationStartResult } from "@/lib/phoneVerificationBackend/server";
 
 import { PHONE_VERIFICATION_TEXTS } from "../../constants/texts";
+import { phoneCodeStore } from "./codeStore";
 import { toCallerError } from "./portErrors";
 import { assertAllowedCountry, countSend } from "./sendGuards";
 
@@ -34,10 +35,10 @@ export async function startPhoneVerification({ userId, input, ip }: StartPhoneVe
 
   assertAllowedCountry(phoneNumber);
   await assertPhoneAvailability({ phoneNumber, excludeUserId: userId });
-  await countSend({ userId, phoneNumber, ip });
+  const { resendAt } = await countSend({ userId, phoneNumber, ip });
 
   try {
-    return await getPhoneVerificationAdapter().start({ userId, phoneNumber, ip });
+    return await getPhoneVerificationAdapter().bind(phoneCodeStore).start({ userId, phoneNumber, ip, resendAt });
   } catch (error) {
     throw toCallerError(error, "start");
   }

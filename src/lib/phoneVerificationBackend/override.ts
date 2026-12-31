@@ -8,7 +8,7 @@ import { adapter } from "./extensions/phoneVerification";
 
 const slot = createBackendOverride<PhoneVerificationAdapter>(() => adapter);
 
-/** 選択表が選んだ実装(差し替え中はそれ) */
+/** 選択表が選んだ実装(差し替え中はそれ)。操作は .bind(store) で得る */
 export const getPhoneVerificationAdapter = slot.get;
 /** テスト用。null で既定に戻す */
 export const setPhoneVerificationAdapterOverride = slot.set;

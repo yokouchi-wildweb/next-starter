@@ -101,6 +101,14 @@ const TODAY: Record<string, { from: string; table: string; where: string; order:
     order: `"expires_at"`,
     pii: true,
   },
+  // 新しい項目(電話番号の確認コード、指令 65): 期限を過ぎた行(使った行も)
+  "phoneVerification/phoneVerificationCodesPrune": {
+    from: "phone_verification_codes (expires_at < now)",
+    table: "phone_verification_codes",
+    where: `"expires_at" < $1::timestamptz`,
+    order: `"expires_at"`,
+    pii: true,
+  },
   "providerEvent/processedReceipts": {
     from: "provider_event_receipts (processed, processed_at + 30 days < now)",
     table: "provider_event_receipts",

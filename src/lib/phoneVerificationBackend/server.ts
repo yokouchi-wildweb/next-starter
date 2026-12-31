@@ -12,9 +12,12 @@ export {
 export type { PhoneVerificationFailedReason, PhoneVerificationRejectedReason } from "./errors";
 export type {
   ConfirmedPhone,
+  PhoneCodeRecord,
+  PhoneCodeStore,
   PhoneVerificationAdapter,
   PhoneVerificationConfirmInput,
   PhoneVerificationDiscardInput,
+  PhoneVerificationOperations,
   PhoneVerificationProof,
   PhoneVerificationStartInput,
   PhoneVerificationStartResult,

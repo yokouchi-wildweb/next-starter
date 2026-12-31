@@ -1,5 +1,6 @@
 {
   "exports": {
+    ".": "./index.ts",
     "./server": "./server.ts",
     "./client": "./client.ts",
     "./node": "./node.ts",
@@ -7,6 +8,7 @@
   },
   "libs": [
     "backends",
+    "errors",
     "firebase"
   ]
 }

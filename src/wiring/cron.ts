@@ -15,6 +15,7 @@ import { rule as expiryRules_fingerprintChallenge_fingerprintChallengeAccessPrun
 import { rule as expiryRules_interactionTracking_interactionEventPrune } from "@/domains/core/interactionTracking/plugs/expiryRules/interactionEventPrune";
 import { rule as expiryRules_messaging_messagePromotionConsentEvents } from "@/domains/core/messaging/plugs/expiryRules/messagePromotionConsentEvents";
 import { rule as expiryRules_pairedDevice_pairedDevicePairingsPrune } from "@/domains/core/pairedDevice/plugs/expiryRules/pairedDevicePairingsPrune";
+import { rule as expiryRules_phoneVerification_phoneVerificationCodesPrune } from "@/domains/core/phoneVerification/plugs/expiryRules/phoneVerificationCodesPrune";
 import { rule as expiryRules_providerEvent_processedReceipts } from "@/domains/core/providerEvent/plugs/expiryRules/processedReceipts";
 import { rule as expiryRules_rateLimit_rateLimitsExpired } from "@/domains/core/rateLimit/plugs/expiryRules/rateLimitsExpired";
 import { rule as expiryRules_userCounter_userDailyCounterPrune } from "@/domains/core/userCounter/plugs/expiryRules/userDailyCounterPrune";
@@ -36,6 +37,7 @@ export const expiryRules: { domain: string | null; name: string; requires: reado
   { domain: "interactionTracking", name: "interactionEventPrune", requires: [], plug: expiryRules_interactionTracking_interactionEventPrune },
   { domain: "messaging", name: "messagePromotionConsentEvents", requires: [], plug: expiryRules_messaging_messagePromotionConsentEvents },
   { domain: "pairedDevice", name: "pairedDevicePairingsPrune", requires: [], plug: expiryRules_pairedDevice_pairedDevicePairingsPrune },
+  { domain: "phoneVerification", name: "phoneVerificationCodesPrune", requires: [], plug: expiryRules_phoneVerification_phoneVerificationCodesPrune },
   { domain: "providerEvent", name: "processedReceipts", requires: [], plug: expiryRules_providerEvent_processedReceipts },
   { domain: "rateLimit", name: "rateLimitsExpired", requires: [], plug: expiryRules_rateLimit_rateLimitsExpired },
   { domain: "userCounter", name: "userDailyCounterPrune", requires: [], plug: expiryRules_userCounter_userDailyCounterPrune },

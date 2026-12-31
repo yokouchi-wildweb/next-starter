@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 
 import { createNoneAdapter } from "@/lib/backends";
 import { DomainError } from "@/lib/errors";
-import type { PhoneVerificationAdapter, PhoneVerificationConfirmInput } from "@/lib/phoneVerificationBackend/server";
+import type { PhoneCodeStore, PhoneVerificationAdapter, PhoneVerificationConfirmInput, PhoneVerificationOperations } from "@/lib/phoneVerificationBackend/server";
 
 const PHONE = "+819012345678";
 const USED = "+819000000009";
@@ -35,6 +35,7 @@ mock.module("@/domains/core/user/services/server/phoneVerification", {
     },
   },
 });
+const INTERVAL_RESET = new Date(Date.now() + 98 * 3_600_000);
 type LimitInput = import("@/domains/core/rateLimit/services/server").ConsumeRateLimitInput;
 /** 上限の偽物: scope → 断る時の resetAt。peek と consume(同時の要求が先に数えた時)で別に置く */
 const limits = { peek: new Map<string, Date>(), consume: new Map<string, Date>() };
@@ -44,7 +45,8 @@ const limitFake = (seen: LimitInput[], refusing: Map<string, Date>) => async (in
   seen.push(input);
   const resetAt = refusing.get(input.key.scope);
   // 通る上限の resetAt は遠くに置く(待ち時間に混ざれば文で分かる)
-  return { allowed: !resetAt, remaining: 0, count: 1, resetAt: resetAt ?? new Date(Date.now() + 99 * 3_600_000) };
+  const free = input.key.scope === "phoneVerification.interval" ? INTERVAL_RESET : new Date(Date.now() + 99 * 3_600_000);
+  return { allowed: !resetAt, remaining: 0, count: 1, resetAt: resetAt ?? free };
 };
 mock.module("@/domains/core/rateLimit/services/server", {
   namedExports: { peekRateLimit: limitFake(peeked, limits.peek), consumeRateLimit: limitFake(counted, limits.consume) },
@@ -67,6 +69,7 @@ before(async () => {
 beforeEach(() => {
   state.writeError = null;
   calls.length = 0;
+  stores.length = 0;
   peeked.length = 0;
   counted.length = 0;
   limits.peek.clear();
@@ -79,10 +82,12 @@ after(() => {
   else process.env.AUTH_JWT_SECRET = savedSecret;
 });
 
+/** 口に渡ったコードの置き場(表に触らず、作った物を見るだけ) */
+const stores: PhoneCodeStore[] = [];
+
 /** 口の偽物。渡した操作だけを差し替える */
-function useBackend(overrides: Partial<PhoneVerificationAdapter> = {}) {
-  backend.setPhoneVerificationAdapterOverride({
-    isConfigured: () => ({ configured: true }),
+function useBackend(overrides: Partial<PhoneVerificationOperations> = {}) {
+  const operations: PhoneVerificationOperations = {
     start: async () => ({ kind: "client" }),
     confirm: async ({ phoneNumber }) => ({
       phoneNumber,
@@ -92,6 +97,13 @@ function useBackend(overrides: Partial<PhoneVerificationAdapter> = {}) {
       },
     }),
     ...overrides,
+  };
+  backend.setPhoneVerificationAdapterOverride({
+    isConfigured: () => ({ configured: true }),
+    bind: (store) => {
+      stores.push(store);
+      return operations;
+    },
   });
 }
 const throwing = (error: unknown) => async (): Promise<never> => {
@@ -118,7 +130,8 @@ test("start: 空いている番号なら口の start の結果をそのまま返
     },
   });
   assert.deepEqual(await start(), sent);
-  assert.deepEqual(asked, [{ userId: "u1", phoneNumber: PHONE, ip: "192.0.2.1" }]);
+  // resendAt = 送る間隔の上限が空く時刻(ほかの上限の物ではない)
+  assert.deepEqual(asked, [{ userId: "u1", phoneNumber: PHONE, ip: "192.0.2.1", resendAt: INTERVAL_RESET }]);
   assert.deepEqual(calls, ["available:u1"]);
 });
 
@@ -235,7 +248,7 @@ test("verify: 形の誤った証しは 400 で、口を呼ばない", async () =
 });
 
 test("口の名前つきの誤りは理由の文で断り、何も書かない", async () => {
-  for (const reason of ["invalid", "expired", "mismatch"] as const) {
+  for (const reason of ["invalid", "expired", "mismatch", "exhausted"] as const) {
     useBackend({ confirm: throwing(new backend.PhoneVerificationRejectedError(reason)) });
     await assert.rejects(verify(), refusedWith(400, texts[reason]));
   }
@@ -249,6 +262,26 @@ test("口の名前つきの誤りは理由の文で断り、何も書かない",
   await assert.rejects(verify(), refusedWith(503, texts.unavailable));
   assert.deepEqual(warned.mock.calls[0]?.arguments[1], { implementation: "fake", operation: "confirm(token)" });
   assert.ok(!calls.some((call) => call.startsWith("write") || call === "discard"));
+});
+
+test("口にコードの置き場を渡す。番号・コードを残す hash は秘密を使い、送る上限の鍵とも重ならない", async () => {
+  useBackend();
+  await start();
+  await verify();
+  assert.equal(stores.length, 2);
+  assert.equal(stores[0], stores[1]);
+  const value = `number:${PHONE}`;
+  const hashed = stores[0]?.digest(value) ?? "";
+  assert.match(hashed, /^[0-9a-f]{64}$/);
+  assert.notEqual(hashed, createHash("sha256").update(value).digest("hex"));
+  assert.ok(!counted.some(({ key }) => key.identifier === hashed));
+});
+
+test("start: 口が送れない時は 503、番号を受け付けない時は 400", async () => {
+  useBackend({ start: throwing(new backend.PhoneVerificationFailedError("unavailable")) });
+  await assert.rejects(start(), refusedWith(503, texts.unavailable));
+  useBackend({ start: throwing(new backend.PhoneVerificationFailedError("invalidNumber")) });
+  await assert.rejects(start(), refusedWith(400, texts.invalidNumber));
 });
 
 test("none を選んでいれば、どちらも 503 で断る", async () => {

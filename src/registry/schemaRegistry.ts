@@ -53,6 +53,7 @@ export * from "@/domains/core/milestone/entities/milestone/drizzle";
 export * from "@/domains/core/outbox/entities/outbox/drizzle";
 export * from "@/domains/core/pairedDevice/entities/devicePairing/drizzle";
 export * from "@/domains/core/pairedDevice/entities/pairedDevice/drizzle";
+export * from "@/domains/core/phoneVerification/entities/phoneVerificationCode/drizzle";
 export * from "@/domains/core/providerEvent/entities/providerEventReceipt/drizzle";
 export * from "@/domains/core/purchaseQuota/entities/purchaseQuota/drizzle";
 export * from "@/domains/core/purchaseRequest/entities/purchaseRequest/drizzle";

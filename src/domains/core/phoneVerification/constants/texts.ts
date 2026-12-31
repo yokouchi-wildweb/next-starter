@@ -10,6 +10,7 @@ export const PHONE_VERIFICATION_TEXTS: Record<PhoneVerificationTextKey, string> 
   invalid: "認証コードが正しくありません。",
   expired: "認証コードの有効期限が切れました。再送信してください。",
   mismatch: "電話番号が一致しません",
+  exhausted: "認証コードを入力できる回数を超えました。再送信してください。",
   // 提供元の回数の上限(アプリの上限の断りは下の sendAgainText)
   rateLimited: "リクエストが多すぎます。しばらく経ってからお試しください。",
   // 送ってよい国の番号ではない
