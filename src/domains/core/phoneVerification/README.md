@@ -4,8 +4,8 @@
 
 - SMS 認証(電話番号の認証)。利用者の電話番号を確かめ、認証済みの印を user の列(`phoneNumber`・`phoneVerifiedAt`)に書く core ドメイン
 - 表は `phone_verification_codes` の 1 つ。サーバーがコードを作って照合する実装を選んだ時だけ使い、firebase・`none` では読み書きしない
-- コードを送って照合するのは口 `phoneVerification`(lib [phoneVerificationBackend](../../../lib/phoneVerificationBackend/README.md)、上流の実装は firebase)。パスワードの持ち方(口 `auth`)とは独立で、番号をログインのアカウントに結ばない
-- 実装 firebase を選んだ時の Firebase 側の準備は [SMS認証（電話番号認証）のセットアップ方法](../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)
+- コードを送って照合するのは口 `phoneVerification`(lib [phoneVerificationBackend](../../../lib/phoneVerificationBackend/README.md)、上流の実装は firebase と twilio)。パスワードの持ち方(口 `auth`)とは独立で、番号をログインのアカウントに結ばない
+- 業者の側の準備: firebase は [SMS認証（電話番号認証）のセットアップ方法](../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)、twilio は [Twilio(SMS の送信)](../../../../docs/setup/services/twilio.md)
 - 使う時・直す時の決まりは札 .claude/rules/items/domains/phoneVerification.md にある
 
 ### 入切
@@ -91,7 +91,7 @@ export default { allowedCallingCodes: ["81", "886"] } satisfies PhoneVerificatio
   - 送る前の守りの順: 番号の形 → 宛先の国 → 番号の重なり → 上限(`services/server/sendGuards.ts`)。上限は全部を読んでから、通る時だけ間隔・番号・利用者・IP の順に数える。1 つでも断る時は何も数えない
   - 同時の要求が先に数えた時は、数える途中で断る(その前に数えた分は残る)。口が送れなかった 1 回も数えたままになる
   - 数え方は rateLimit の固定の窓(最初の 1 回から始まる)、scope は `phoneVerification.interval`・`.number`・`.user`・`.ip`。番号と IP は `AUTH_JWT_SECRET` の HMAC(`services/server/keyedHash.ts`)で残し、元の値を残さない(秘密を替えると数えは始めからになる)
-  - 守りの届く範囲: アプリを通る送信。実装 firebase は SMS を画面から Firebase に頼むので、Firebase の側の「SMS を送れる地域」の設定も必ず行う(手順は上のセットアップ方法)。サーバーがコードを作って送る形の実装なら、全部の送信がこの守りを通る
+  - 守りの届く範囲: アプリを通る送信。実装 firebase は SMS を画面から Firebase に頼むので、Firebase の側の「SMS を送れる地域」の設定も必ず行う(手順は上のセットアップ方法)。サーバーがコードを作って送る形の実装(twilio)なら、全部の送信がこの守りを通る
   - 証しが示すのは「その番号を持っている」ことだけで、書く相手はいつもセッションの利用者
   - 書き込みが成功しても失敗しても、確かめた番号の `discard` を答えの前に待って呼ぶ(一時のアカウントを残すと、次の確認からは前からある物に見えて消せない)。片づけの失敗は答えを変えない
   - 消してよいかの判断 `isAppAccount` は auth が答える(`@/domains/core/auth/services/server/identity`)

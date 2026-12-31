@@ -26,11 +26,12 @@
 - [gcpServiceAccount](services/gcpServiceAccount.md) — GCP のサービスアカウントの鍵
 - [gcs](services/gcs.md) — Google Cloud Storage(ファイルの置き場)
 
-選んだ実装で出る定義(firebase・resend・sendgrid)と、使うと決めた時の定義(google・line・x、外部ログイン):
+選んだ実装で出る定義(firebase・resend・sendgrid・twilio)と、使うと決めた時の定義(google・line・x、外部ログイン):
 
 - [firebase](services/firebase.md) — Firebase(認証のクライアント)
 - [resend](services/resend.md) — Resend(メールの送信)
 - [sendgrid](services/sendgrid.md) — SendGrid(メールの送信)
+- [twilio](services/twilio.md) — Twilio(SMS の送信)
 - [google](services/google.md) — Google のログイン(OAuth)
 - [line](services/line.md) — LINE のログイン
 - [x](services/x.md) — X のログイン(OAuth 2.0)
@@ -38,7 +39,7 @@
 ### サービスをまたぐ文書(上の段)
 
 - [新規プロジェクトの立ち上げ_フォークからデプロイまで](新規プロジェクトの立ち上げ_フォークからデプロイまで.md) — fork の立ち上げの通し手順
-- [SMS認証（電話番号認証）のセットアップ方法](SMS認証（電話番号認証）のセットアップ方法.md) — 電話番号の確かめ(phoneVerification・Firebase Phone Auth)
+- [SMS認証（電話番号認証）のセットアップ方法](SMS認証（電話番号認証）のセットアップ方法.md) — 電話番号の確かめ(phoneVerification)の実装ごとの手順の案内と、firebase(Firebase Phone Auth)の手順
 - [StorageのCORS設定（リモートメディア読み取りの基盤前提）](StorageのCORS設定（リモートメディア読み取りの基盤前提）.md) — バケットの CORS(storage・storageCors・seamlessVideo)
 
 ## Extension

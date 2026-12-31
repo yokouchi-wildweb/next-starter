@@ -16,6 +16,7 @@ export const SETUP_CATEGORIES = /** @type {const} */ ([
   { id: "cloudKey", label: "クラウドの鍵", rows: "one" },
   { id: "storage", label: "ファイル保管", rows: "one" },
   { id: "mail", label: "メール配信", rows: "one" },
+  { id: "sms", label: "SMS 送信", rows: "one" },
   { id: "login", label: "ログイン", rows: "each" },
   { id: "url", label: "公開 URL", rows: "one" },
   { id: "secret", label: "秘密鍵", rows: "one", summary: "generated" },

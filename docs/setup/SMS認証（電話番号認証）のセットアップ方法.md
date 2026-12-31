@@ -1,9 +1,13 @@
 # SMS認証（電話番号認証）のセットアップ方法
 
-このドキュメントでは、Firebase Phone Authentication を利用した SMS 認証機能のセットアップ手順をまとめます。
-Firebase Console と Google Cloud Console の両方で設定が必要です。
+SMS 認証の準備は、選択表 `backend-selection.json` の `phoneVerification` で選んだ実装で変わります。
 
-選択表 `backend-selection.json` の `phoneVerification` で `firebase` を選んだ時の手順です。パスワードの持ち方（`auth`）は `firebase` でも `local` でもかまいません。
+| 実装 | コードを作って照合する側 | 手順 |
+| --- | --- | --- |
+| `firebase`（上流の既定） | Firebase | このドキュメント |
+| `twilio` | このアプリ（Twilio は送るだけ） | [Twilio（SMS の送信）](services/twilio.md) |
+
+ここから下は `firebase` を選んだ時の手順です。Firebase Phone Authentication を使い、Firebase Console と Google Cloud Console の両方で設定します。パスワードの持ち方（`auth`）は `firebase` でも `local` でもかまいません。
 
 ## 仕組み
 
@@ -184,7 +188,7 @@ MY_SERVICE_ACCOUNT_KEY
   - 同じ番号へは 60 秒に 1 回、24 時間に 5 回まで
   - 1 人の利用者は 24 時間に 10 回まで、同じ IP からは 1 時間に 100 回まで
 - `firebase` を選んだ時、この上限が効くのはアプリを通る送信だけです。SMS を送れる地域の設定（2.4）を必ず行ってください
-- サーバーがコードを作って送る形の実装なら、全部の送信がアプリの上限を通ります（口の性質。今この形の実装は無い）
+- サーバーがコードを作って送る形の実装（`twilio`）なら、全部の送信がアプリの上限を通ります
 
 ---
 
@@ -206,6 +210,7 @@ MY_SERVICE_ACCOUNT_KEY
 
 ## 関連ドキュメント
 
+- [Twilio（SMS の送信）](services/twilio.md)
 - [Firebase（認証のクライアント）](services/firebase.md)
 - [GCP のサービスアカウントの鍵](services/gcpServiceAccount.md)
 - [Firebase Phone Authentication 公式ドキュメント](https://firebase.google.com/docs/auth/web/phone-auth)

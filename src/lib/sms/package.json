@@ -1,0 +1,10 @@
+{
+  "exports": {
+    "./server": "./server.ts",
+    "./node": "./node.ts"
+  },
+  "libs": [
+    "defineConfig",
+    "errors"
+  ]
+}
