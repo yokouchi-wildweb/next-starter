@@ -12,6 +12,8 @@
 - 送り箱は上流で既定の開(機能 outbox)。認証の口に firebase を選ぶと宣言の `requiresFeatures: ["outbox"]` で、閉じたままなら生成と検査が止まる。自前の local だけの fork は `src/config/featureGate/switches.config.ts` で閉じてよい
   - auth が送り箱を読むのは `services/server/outboxScope.ts` だけ(門番で確かめる: auth は常設、送り箱は閉じうる): 開 = `withOutbox`・`enqueueOutbox`(押すのは withOutbox のコミットの後か入口の合図、手で押さない)、閉 = ふつうの取引で回し、積むと `OutboxClosedError`(開く条件 D58 (5) が破れた設定 = 鍵を保存する用途を閉じた送り箱で使った)。節目の項目・つながりの道・セッションの失効はここから積む。処理の項目は道具を `ctx.requireDep(name)` で取る(送り箱の値を import しない)
 - 提供元(口 auth、[lib/authBackend](../../../lib/authBackend/README.md))はサーバーのサービスから `services/server/authPort.ts` の `getAuthOperations(tx?)` だけで呼ぶ(選んだ実装に local の store `credentialStore.ts` を束ねた操作)。サービスは Firebase Admin を直に呼ばない。例外はカスタムトークン(`createFirebaseToken`・`localLogin`。chatRoom の Firestore 用、口の外)
+  - 運用のタスク `pnpm task auth:phone-provider-unlink`(`scripts/tasks/`)も Admin を直に呼ぶ: アプリの利用者のアカウントから電話番号を外す(前の番号は提供元に要らない)。旗なし = 試し走り、`-- --apply` = 本実行。出すのは件数だけで、何度でも打てる
+    - 持ち主は同じ段階の DB に聞くので段階ごとに 1 回打つ。`notOurs` が多い時は、同じ Firebase を使う別の段階のアカウントのことがある
 - 画面の側の提供元(口 auth の点 authClient、`@/lib/authBackend/client`)はフックから `services/client/authClientPort.ts` の `getAuthClientOperations()` だけで呼ぶ(選んだ実装に local の時のアプリのセッションの操作 = 自前のログイン `localLogin`・`logout` を束ねた操作。local のログインの応答は `AuthClientSignIn.app` で戻り、`requiresReactivation` をそこから読む)
   - 載せたフック: `useEmailPasswordLogin`・`useLogout`・`useChangeOwnPassword`(提供元が持つパスワードの確かめ直し)
   - 文言の表は提供元の誤りの名前で引く: 口の誤りは元の誤りを `cause` に持つので `providerErrorCode(error)` で読む。画面に出す HttpError は `toAuthHttpError`(cause のサーバーの文言を優先)
