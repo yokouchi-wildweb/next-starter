@@ -7,28 +7,36 @@
 //   createWithIdentity(呼び手の取引の中: 行の作成と意図を閉じる)→ 失敗したら discardSignupAccount(作ったアカウントを消す)。
 //   選んだ口の実装に提供元のアカウントを作る(同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500、未設定はそのまま)。
 //   戻る利用者(existingUserId)が選んだ実装のアカウントを持つなら、作らずにパスワードを替える。
-//   自前(local)の実装では ② は何も書かず(id とハッシュだけ)、行と同じ TX で自前の身元・login の許可・パスワードの資格を書く(linkCreatedAccount)
+//   自前(local)で戻る利用者は、持っている身元によらず ② でハッシュだけを作り、行を戻した後の同じ TX で giveOwnCredential が
+//   自前の身元と資格を 1 つにする(前のパスワードは消える)。ロックの状態も同じ TX、そのメールのログインの失敗の数は確定の後に消す。
+//   自前で新しい人は ② は何も書かず(id とハッシュだけ)、行と同じ TX で自前の身元・login の許可・パスワードの資格を書く(linkCreatedAccount)
 // どちらの枝も、行と同じ TX で身元の行(auth_identities)と用途 login の許可を書く(./linkLoginIdentity.ts)。
 // 行を書くのは user の書き手 userService.createSignupUser(新規 = 節目 created via signup / 戻り = 同じ users.id を active に)。
 // 退会者を断るかは呼び手が先に決める(../signup/withdrawn.ts)。身元の無い利用者(デモ・シミュレーター・管理画面)はここを通らない
 
-import { withAfterCommit } from "@/lib/drizzle";
+import { queueAfterCommit, withAfterCommit } from "@/lib/drizzle";
 import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registration";
 import type { User } from "@/domains/core/user/entities";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { UserLifecycleSignup } from "@/domains/core/user/types";
+import { authBackendStatus } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
+import { hashPassword } from "@/lib/passwordHash/server";
 
+import { clearPasswordLockStateOfUser } from "../connections/store";
 import { credentialOps, type CredentialIntent } from "../credentials";
+import { clearLoginFailures } from "../loginLimit";
 import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import type { IdentityKey } from "./findByIdentity";
 import { providerAccountOf } from "./identityReads";
 import { linkCreatedAccount, linkLoginIdentity } from "./linkLoginIdentity";
+import { giveOwnCredential } from "./ownCredential";
 
-/** 取引の外で用意したメールの登録のアカウント */
+/** 取引の外で用意したメールの登録のアカウント(created = 作った / held = 在る物のパスワードを替えた / own = 自前で戻る人のハッシュだけ) */
 export type PreparedSignupAccount =
   | { kind: "created"; intentId: string | null; accountId: string; localPasswordHash?: string }
-  | { kind: "held"; intent: CredentialIntent; account: IdentityKey };
+  | { kind: "held"; intent: CredentialIntent; account: IdentityKey }
+  | { kind: "own"; hash: string };
 
 export type CreateWithIdentityInput = {
   /** 確かめたメール(正規化済み) */
@@ -60,6 +68,10 @@ export type CreateWithIdentityResult = {
 
 /** メールの登録のアカウントを取引の外で用意する(①② 意図 → 提供元。表示名は提供元に写さない) */
 export async function prepareSignupAccount(input: { email: string; password: string; existingUserId?: string | null }): Promise<PreparedSignupAccount> {
+  // 自前で戻る人: 同じメールの確かめはしない(当たるのは本人の行)。ほかの人のメールなら users の一意が行を戻す時に 409
+  if (input.existingUserId && authBackendStatus.selected === "local") {
+    return { kind: "own", hash: await hashPassword(input.password) };
+  }
   const held = input.existingUserId ? await providerAccountOf(input.existingUserId) : null;
   if (held && input.existingUserId) {
     const intent = await credentialOps.setPassword({ userId: input.existingUserId, account: held, password: input.password });
@@ -69,7 +81,7 @@ export async function prepareSignupAccount(input: { email: string; password: str
   return { kind: "created", ...created };
 }
 
-/** 用意したアカウントを片づける(行の作成が失敗した時。作ったアカウントは消す、替えたパスワードは意図の照らし合わせに任せる) */
+/** 用意したアカウントを片づける(行の作成が失敗した時。作ったアカウントは消す、替えたパスワードは意図の照らし合わせに任せる、自前で戻る人は何も書いていない) */
 export async function discardSignupAccount(prepared: PreparedSignupAccount): Promise<void> {
   if (prepared.kind !== "created") return;
   await removeProviderAccountQuietly({ accountId: prepared.accountId, intentId: prepared.intentId });
@@ -98,6 +110,14 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
       await linkLoginIdentity({ userId: result.user.id, issuer: prepared.account.issuer, subject: prepared.account.subject }, tx);
       await credentialOps.settle(prepared.intent, { userId: result.user.id, tx });
       return { ...result, identity: prepared.account };
+    }
+    if (prepared.kind === "own") {
+      // 行を先に戻す(giveOwnCredential は論理削除の行を断る。鍵の順も users が先)
+      const result = await userService.createSignupUser({ ...common, tx });
+      const { identity } = await giveOwnCredential({ userId: result.user.id, hash: prepared.hash, overwrite: true }, tx);
+      await clearPasswordLockStateOfUser(result.user.id, tx);
+      queueAfterCommit({ label: "auth.createWithIdentity clear login failures", run: () => clearLoginFailures(input.email) });
+      return { ...result, identity };
     }
     const result = await userService.createSignupUser({ ...common, tx });
     const linked = await linkCreatedAccount(

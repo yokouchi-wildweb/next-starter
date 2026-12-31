@@ -31,7 +31,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 |------|------|------|
 | `startConnection` | `{ registry, providerName, intent?, redirectAfter, sessionUserId, cookies }` → `{ location }`(提供元の認可の URL。ログイン中で足りない用途が無ければサイト内の戻り先。流れの cookie を `cookies` に置く) | 知らない提供元・開いた用途の無い提供元は 404、セッションが無く login が閉なら 404 |
 | `completeConnection` | `{ registry, providerName, query, requestCookies, responseCookies, sessionUserId, ip? }` → `{ redirectTo, error }`(ログインならセッションの cookie を書く、足すなら許可を書く) | 知らない提供元は 404。ほかは投げずに `redirectTo` にコード(`LOGIN_ERROR_CODES` / `CONNECTION_ERROR_CODES`) |
-| `removeConnection` | `{ userId, identityId, reason, providers }` → なし(身元の許可を全部外す) | 無い・他人の身元・許可の無い身元は 404、最後のログインの方法は 409 |
+| `removeConnection` | `{ userId, identityId, reason, providers }` → なし(身元の許可を全部外す) | 無い・他人の身元・許可の無い身元は 404、最後のログインの方法は 409(ログインに使える身元の数え = `connections/store.ts` の `loginIdentityIdsOfUser`。`listConnections` の `soleLogin` も同じ) |
 | `addConnectionUses`(`connections/addUse.ts`) | `{ userId, provider, pairs, verified }` → `{ created: string[] }` | 別の利用者の身元 `held_by_other`・1 人の上限 `limit_reached`(`ConnectionFlowError`、何も書かない) |
 | `connectionStartUrl`(`services/client/connectionStartUrl.ts`、純関数) | `(provider, { redirectAfter?, intent? })` → サイト内のパス | 開始の URL を作るただ 1 つの関数 |
 
@@ -53,7 +53,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 発行元(issuer)の字面: 照合したトークンの `iss` そのもの(Firebase = `https://securetoken.google.com/<projectId>`)、iss の範囲より subject の範囲が狭い提供元は項目が範囲を足した字面(LINE = `https://access.line.me#provider=<提供者の ID>`、`@/lib/line` の `lineIssuer()`)、iss の無い提供元は項目の宣言した字面(X = `https://x.com`)、自前 = `"local"`(`LOCAL_AUTH_ISSUER`)。`firebase:` `line:` のような短い名前は作らない
 - 引く(`findByIdentity`)・絞る(`listByIssuer`)は身元の表 `auth_identities`。作る・戻す(`createWithIdentity`、呼び手は本登録の送信だけ)は行と同じ取引で身元の行と用途 login の許可も書く
 - 利用者の行は身元を持たない(身元は `auth_identities` だけ。users の古い列は宣言だけで、読み手も書き手も無い)。メールの登録は `account` の枝、自前の身元は退会者の戻りだけ
-- `account`: メールで登録するパスワード。`prepareSignupAccount({ email, password, existingUserId? })` を取引の外で(意図 → 口 auth で提供元のアカウントを作る。戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える)→ `createWithIdentity({ …, account: prepared })` が行・身元・意図を閉じるのを同じ取引で → 失敗したら `discardSignupAccount(prepared)`(作ったアカウントを消す、消す失敗は記録だけ)
+- `account`: メールで登録するパスワード。`prepareSignupAccount({ email, password, existingUserId? })` を取引の外で(意図 → 口 auth で提供元のアカウントを作る。戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える。口が自前なら、戻る利用者は持つ身元によらずハッシュを作るだけ)→ `createWithIdentity({ …, account: prepared })` が行・身元・意図を閉じるのを同じ取引で(自前で戻る利用者は `giveOwnCredential` で資格を書き換え、ロックを消し、確定の後にそのメールのログインの失敗の数も消す) → 失敗したら `discardSignupAccount(prepared)`(作ったアカウントを消す、消す失敗は記録だけ)
 - 入力: `email`(正規化済み)・`name`(フォームの値)・`role?`・`existingUserId?`(戻す退会者・古い仮の行)・`signup: { entry, method }`(節目 `created`)・`ip?`・`tx?`。戻り値 `{ user, isNewUser, isRejoin, identity }`(identity = セッションを出す身元)
 - 行を書くのは user の書き手 `userService.createSignupUser`(auth だけが呼ぶ。新規 = 節目 `created` via signup、戻り = 同じ users.id を `active`・監査 `user.rejoined` は [user API](../user/API.md#本登録フォームの送信の書き手createsignupuser))
 - `trustSystemIdentity(user, { reason: "demo" })` → `BoundIdentity`: 身元の証しの無い道(運ぶ値は強さ不明)。`isBoundIdentity(x)` = 作り手 2 つの物か

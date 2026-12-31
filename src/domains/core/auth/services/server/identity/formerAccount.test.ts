@@ -87,3 +87,11 @@ test("メールで引く: 以前の土台の人が居ればその人、居なけ
   state.users = ["u0"];
   assert.equal(await m.findFormerUserByEmail("a@example.com"), null);
 });
+
+test("発行元の判断: 自前を選んだ時だけ、ほかの実装の発行元が以前の土台", async () => {
+  const { isFormerBaseIssuer } = await import("./formerBase");
+  assert.equal(isFormerBaseIssuer(FIREBASE), true);
+  for (const issuer of ["local", "https://accounts.google.com", "https://access.line.me#provider=1", "https://x.com"]) assert.equal(isFormerBaseIssuer(issuer), false, issuer);
+  status.selected = "firebase";
+  assert.equal(isFormerBaseIssuer(FIREBASE), false);
+});

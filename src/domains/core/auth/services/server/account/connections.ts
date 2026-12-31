@@ -51,7 +51,7 @@ export type AccountConnectionsDeps = {
   listIdentities: (userId: string) => Promise<Array<{ id: string; issuer: string; created_at: Date }>>;
   listGrants: (userId: string) => Promise<Array<{ identity_id: string; use: string; granted_at: Date }>>;
   listNames: (userId: string) => Promise<Array<{ identity_id: string; value: unknown; copied_at: Date }>>;
-  /** login の許可を持つ身元の id(自前のパスワードの身元も) */
+  /** 今ログインに使える身元の id(自前のパスワードの身元も。以前の土台の身元は除く) */
   loginIdentityIds: (userId: string) => Promise<string[]>;
   showNames: () => boolean;
   findProvider: (name: string) => { name: string; issuer: string } | null;
