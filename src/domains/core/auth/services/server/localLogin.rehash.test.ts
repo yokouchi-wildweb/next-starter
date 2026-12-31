@@ -66,6 +66,8 @@ mock.module("./connections/store", {
 });
 mock.module("@/domains/core/auditLog/services/server", { namedExports: { auditLogger: { record: async () => {} } } });
 mock.module("@/domains/core/messaging/services/server", { namedExports: { messagingService: { sendMessage: async () => ({ deliveries: [] }) } } });
+mock.module("./loginLimit", { namedExports: { assertLoginNotLimited: async () => {}, countLoginFailure: async () => {}, clearLoginFailures: async () => {} } });
+mock.module("./lockout/notice", { namedExports: { noticeTime: () => "", notifyFirstShortLock: async () => {} } });
 mock.module("./loginAudit", { namedExports: { recordLoginFailure: async () => {} } });
 mock.module("./session/establishSession", {
   namedExports: {

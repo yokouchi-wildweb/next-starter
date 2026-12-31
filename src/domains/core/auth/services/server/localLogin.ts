@@ -14,7 +14,7 @@ import {
   type LoginFailureCode,
   type LoginLockedDetails,
 } from "@/domains/core/auth/constants/loginFailure";
-import { recordLoginFailure } from "./loginAudit";
+import { recordLoginFailure, type RecordLoginFailureInput } from "./loginAudit";
 import { DomainError } from "@/lib/errors";
 import { getServerAuth } from "@/lib/firebase/server";
 import { SESSION_DEFAULT_MAX_AGE_SECONDS } from "@/lib/jwt";
@@ -26,7 +26,9 @@ import { ownPasswordOpenFor } from "./emailPassword";
 import { bindVerifiedIdentity } from "./identity";
 import { replacePasswordHash } from "./connections/store";
 import { localCredentialOf } from "./identity/identityReads";
+import { assertLoginNotLimited, clearLoginFailures, countLoginFailure, type LoginAttemptSource } from "./loginLimit";
 import { clearAfterSuccess, giveBackAttempt, recordShortLock, takeLoginAttempt, type TakenAttempt } from "./lockout/attempt";
+import { noticeTime, notifyFirstShortLock } from "./lockout/notice";
 import { formatShortLockMessage, PERMANENT_LOCK_MESSAGE } from "./lockout/policy";
 import { issueBoundSessionToken } from "./session/establishSession";
 import { AccountUnavailableError } from "./signup/withdrawn";
@@ -53,6 +55,12 @@ function lockedFailure(lockedUntil: Date | null): DomainError {
     code: LOGIN_LOCKED_CODE,
     details,
   });
+}
+
+/** 数える失敗(アカウントが無い・使えないロールか状態・パスワード違い)を監査に残し、回数の制限に 1 回数える。ロックと制限の断りは数えない */
+async function recordCountedFailure(source: LoginAttemptSource, failure: Omit<RecordLoginFailureInput, "email">): Promise<void> {
+  await recordLoginFailure({ ...failure, email: source.email });
+  await countLoginFailure(source);
 }
 
 export type LocalLoginInput = z.infer<typeof LocalLoginSchema> & {
@@ -89,19 +97,19 @@ export type LocalLoginResult = {
 };
 
 // 自前のパスワードで入れる人か(./emailPassword.ts: 管理者はいつも、一般の利用者は口 auth が local でスイッチ userEmailPassword が入の時)を確かめ、
-// ほかはログインを遮断する。違反時は recordLoginFailure で監査ログを残してから throw する(理由の語は監査の語彙のため not_admin_role のまま)。
-async function assertOwnPasswordRole(user: User, email: string): Promise<void> {
+// ほかはログインを遮断する。違反時は監査ログを残してから throw する(理由の語は監査の語彙のため not_admin_role のまま)。
+async function assertOwnPasswordRole(user: User, source: LoginAttemptSource): Promise<void> {
   if (!ownPasswordOpenFor(user.role)) {
-    await recordLoginFailure({ user, email, reason: "not_admin_role" });
+    await recordCountedFailure(source, { user, reason: "not_admin_role" });
     throw new DomainError("このアカウントではログインできません", { status: 403 });
   }
 }
 
 // 利用ステータスを検証し、ログイン可否を判定する。
 // ロック(security_locked と一時のロック)は assertNotSecurityLocked と takeLoginAttempt で扱う。
-async function assertLoginableStatus(user: User, email: string): Promise<void> {
+async function assertLoginableStatus(user: User, source: LoginAttemptSource): Promise<void> {
   if (user.status === "pending") {
-    await recordLoginFailure({ user, email, reason: "status_pending" });
+    await recordCountedFailure(source, { user, reason: "status_pending" });
     throw new DomainError("このアカウントは利用できません", { status: 403 });
   }
   // withdrawn はパスワードを確かめた後に 1 か所の判断(rejoinOrRefuse: 戻す = 登録の券 / 断る)
@@ -122,7 +130,7 @@ function sendAccountLocked(user: User): void {
   messagingService
     .sendMessage(accountLockedMessage, {
       recipient: { userId: user.id },
-      vars: { occurredAt: new Date().toLocaleString("ja-JP") },
+      vars: { occurredAt: noticeTime(new Date()) },
     })
     .then((result) => {
       const delivery = result.deliveries.find((item) => item.channel === "email");
@@ -136,8 +144,8 @@ function sendAccountLocked(user: User): void {
 }
 
 // パスワードが違った: 個別の失敗を監査に残し、取った時に決まっていた結果(数えただけ / 一時のロック / 永久のロック)で断る。
-async function rejectWrongPassword(user: User, email: string, attempt: TakenAttempt): Promise<never> {
-  await recordLoginFailure({ user, email, reason: "wrong_password" });
+async function rejectWrongPassword(user: User, source: LoginAttemptSource, attempt: TakenAttempt): Promise<never> {
+  await recordCountedFailure(source, { user, reason: "wrong_password" });
   if (attempt.outcome === "permanent_locked") {
     // 全セッションの失効は security_locked への遷移の節目 statusChanged で auth の項目(plugs/userLifecycle/sessionInvalidation.ts)が行う
     const moved = await userService.lockForSecurity({
@@ -152,6 +160,7 @@ async function rejectWrongPassword(user: User, email: string, attempt: TakenAtte
   }
   if (attempt.outcome === "short_locked") {
     await recordShortLock(attempt, user.id);
+    await notifyFirstShortLock(user, attempt);
     throw lockedFailure(attempt.next.lockedUntil);
   }
   throw loginFailure("wrong_password");
@@ -185,13 +194,17 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // IPアドレスはスキーマ外で渡される
   const ip = (input as { ip?: string })?.ip;
 
+  // 失敗の回数の上限(IP・サブネット・メール)。利用者を読む前に断る
+  const source: LoginAttemptSource = { email, ip: ip ?? null };
+  await assertLoginNotLimited(source);
+
   // 自前のアカウント = そのメールの行が自前の身元(発行元 local)を持つ時だけ
   const user = (await findLocalUserByEmail(email))?.user ?? null;
 
   // 該当ユーザーが存在しなければ認証失敗とする。
   // 不明 email への試行パターン検知のため targetId=unknown:<hash> で監査ログ記録。
   if (!user) {
-    await recordLoginFailure({ user: null, email, reason: "user_not_found" });
+    await recordCountedFailure(source, { user: null, reason: "user_not_found" });
     throw loginFailure("account_not_found");
   }
 
@@ -199,19 +212,19 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // 身元か資格が無い(外部ログインだけの人)= 自前のアカウントが無いのと同じ 401 account_not_found(D78 D82)
   const local = await localCredentialOf(user.id);
   if (!local?.credential) {
-    await recordLoginFailure({ user, email, reason: "user_not_found" });
+    await recordCountedFailure(source, { user, reason: "user_not_found" });
     throw loginFailure("account_not_found");
   }
 
   // 権限・永久のロック・ステータスのチェックを先に行い、以降の処理を早期に中断する。
-  await assertOwnPasswordRole(user, email);
+  await assertOwnPasswordRole(user, source);
   await assertNotSecurityLocked(user, email);
-  await assertLoginableStatus(user, email);
+  await assertLoginableStatus(user, source);
 
   // 照らす前に 1 回分を取る(./lockout/attempt.ts)。一時のロック中は照らさず、数えず、期限も延ばさない
   const attempt = await takeLoginAttempt(local.identity.id, user.role);
   if (!attempt) {
-    await recordLoginFailure({ user, email, reason: "user_not_found" });
+    await recordCountedFailure(source, { user, reason: "user_not_found" });
     throw loginFailure("account_not_found");
   }
   if (attempt.kind === "locked") {
@@ -227,10 +240,11 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
     await giveBackAttempt(attempt);
     throw error;
   }
-  if (!passwordMatched) return rejectWrongPassword(user, email, attempt);
+  if (!passwordMatched) return rejectWrongPassword(user, source, attempt);
 
   // 合った: 取った 1 回も含めて数とロックを消す(退会者も。消さないと正しいパスワードでロックに届く)
   await clearAfterSuccess(attempt, user.id);
+  await clearLoginFailures(email);
 
   // 退会者(D124): ログインは断る(403 account_unavailable。券もセッションも出さず、ほかの案内も無い)。戻るのは登録の道だけ
   if (user.status === "withdrawn") {

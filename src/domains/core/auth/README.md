@@ -180,6 +180,11 @@ return response;
 - 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(connectionProviderRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じで、そこでは `LoginEntries` に `intent="signup"`。使える組が無ければ何も出ない)。`email_unavailable` の知らせは問い合わせの道も出す。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
 - 管理者ログイン: `AdminLogin` + `useAdminLogin` → `POST /api/auth/local/login`(自前のパスワードで入れる人だけ: 管理者の区分はいつも、一般の利用者は口 auth が local でスイッチ `userEmailPassword` が入の時。ほかは 403。失敗は `loginAudit` で記録)
 - 自前のパスワードの続けての失敗のロック: 値は `authConfig.authLockout`(ロールの区分ごと、上書き `src/config/domains/auth.config.ts`)。上流の値 = 管理者は 5 回から毎回 30 分・15 回で永久(管理者が解く)、一般の利用者は 5 回から 1・5・15・30・60 分(60 を繰り返す)で永久にはしない。抜け道はパスワードの再設定。仕組みは [Internals.md](Internals.md) の「自前のパスワードのロック」
+  - 一般の利用者には、続くロックの最初の 1 回だけメール `auth.loginLocked` で知らせる(数が 0 に戻った後のロックでまた 1 回)。退会者・メールの無い人・管理者には送らない
+  - 送り箱(機能 `outbox`)から送る。送り箱を閉じた fork では応答の後に 1 回だけ試し、失敗は warn だけ(届かないことがある)
+- 自前のログインの回数の制限: 失敗だけを IP(15 分 20 回)・サブネット(15 分 100 回)・入力されたメール(1 時間 20 回)ごとに数え、届いたら 429。値は rateLimit の規則 `loginFailureIp`・`loginFailureSubnet`・`loginFailureEmail`(上書き `src/config/domains/rateLimit.config.ts`)
+  - 上流の値では、1 つのアカウントで 1 時間に起きる失敗は一般の利用者で最大 9 回、管理者で 6 回なので、先にロックが掛かる。`authLockout` をゆるめる fork は、この数が `loginFailureEmail` より小さいことを確かめる
+  - パスワードの再設定はこの制限に掛からない(別の規則 `passwordReset`)。仕組みは [Internals.md](Internals.md) の「自前のログインの回数の制限」
 - 登録まわりの失敗の記録: メールリンク・先行登録リンク・本登録・パスワード再設定の失敗は `signupAudit.recordSignupFailure` が理由つきで audit_logs に残す(`auth.signup.failed` / `auth.password_reset.failed`、流れと理由 = `constants/signupFailure.ts`、`loginAudit` と同じ形・個人情報の方針・保持 90 日・bestEffort)。黙った止め(使い捨てメール・Hide My Email)も記録し、利用者への答えは変えない
 - 画面を作り替える fork は同じルートの `_components/` の Screen で公開 hook を呼び、返る `form` を `AppForm` + 任意の markup(`FieldRenderer` 等)で描く(hook の契約は `API.md`)
 
@@ -203,12 +208,13 @@ return response;
 | `auth.emailChange` | `issueLink`(kind email_change、`requestEmailChange`・`POST /api/me/email/change`。メールの登録も同じ) | 新しいアドレス | required・リンクは `secretVar` |
 | `auth.emailChanged` | `confirmEmailChange`(変更を使い切った後。前のアドレスがある時だけ。送りっぱなし、失敗は warn だけ) | 古いアドレス | required・セキュリティの知らせ・`record: "meta"`(新しいアドレスは出さない) |
 | `auth.accountLocked` | `localLogin`（永続ロックの時。送りっぱなし、失敗は warn だけ） | 利用者（`users.email`） | 取引の連絡・`record: "meta"` |
+| `auth.loginLocked` | 送り箱の処理 `auth.notifyLoginLocked`(一般の利用者の最初の一時のロックの時。積むのは `lockout/notice.ts`) | 利用者(`users.email`) | セキュリティの知らせ・`record: "meta"` |
 | `auth.loginAdded` | `addConnectionUses`（用途 login を新しく足した時。送りっぱなし、失敗は warn だけ） | 利用者（メールのある人だけ） | セキュリティの知らせ・`record: "meta"` |
 
 - required の 4 本は要求の中で短く送り直し、メールの配達が `sent` でなければ(失敗・不明・宛先の停止)DomainError(500)「…の送信に失敗しました: <理由>」(`sendMailMessage.ts`)
 - 見た目はレイアウト(`src/domains/core/messaging/plugs/messagingLayouts/`、欄は意味で名づけ)
-  - 8 本ともレイアウト `simple`(シンプル、D241): `heading` → `body`(段落は空行で区切る)→ 表 `details` → ボタン `button`(押せない時の URL はボタンの部品が下に出す)
-  - リンクの 4 本: 本文 = 受付の文 + ボタンの案内 + 心当たりがない場合の文。セキュリティの知らせ 4 本(`accountLocked`・`loginAdded`・`passwordChanged`・`emailChanged`): 本文 = 説明 + 心当たりがない場合の文、表 = 発生時刻・提供元(アクセス元 IP は載せない、D131)。心当たりがある場合の段落は無い(D130)
+  - 9 本ともレイアウト `simple`(シンプル、D241): `heading` → `body`(段落は空行で区切る)→ 表 `details` → ボタン `button`(押せない時の URL はボタンの部品が下に出す)
+  - リンクの 4 本: 本文 = 受付の文 + ボタンの案内 + 心当たりがない場合の文。セキュリティの知らせ 5 本(`accountLocked`・`loginLocked`・`loginAdded`・`passwordChanged`・`emailChanged`): 本文 = 説明 + 心当たりがない場合の文、表 = 発生時刻・提供元・制限の長さと終わり(アクセス元 IP は載せない、D131)。心当たりがある場合の段落は無い(D130)
   - `loginAdded`・`passwordChanged`・`emailChanged`: 心当たりがない場合 = 固定の文『第三者による不正な操作のおそれがあります。…下記のお問い合わせ先までご連絡ください。』(D129)+ 表の行『お問い合わせ先』= `{{contactEmail}}`。送り手が `securityNoticeContact()`(`@/business` の `company.email`)で埋め、空なら表の行を出さない
   - メール全体に通じる決まり文句(自動送信・返信不可など)は連絡に書かない: メールの共通設定の末尾の文(D236・D237)
 

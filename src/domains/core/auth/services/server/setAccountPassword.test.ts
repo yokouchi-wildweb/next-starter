@@ -75,6 +75,7 @@ mock.module("./connections/store", {
     clearPasswordLockStateOfUser: async (userId: string, tx?: unknown) => void calls.push(`clearCredentialLock:${userId}:${tx === TX ? "tx" : "-"}`),
   },
 });
+mock.module("./loginLimit", { namedExports: { clearLoginFailures: async (email: string) => void calls.push(`clearLoginFailures:${email}`) } });
 mock.module("./sessionInvalidation", {
   namedExports: {
     invalidateSessionsForUser: async (input: { userId: string; reason: string }) => {
@@ -113,19 +114,19 @@ beforeEach(() => {
 const user = (local: string | null, email: string | null) => {
   accounts.local = local;
   accounts.email = email;
-  return { id: "u1" };
+  return { id: "u1", email: "a@example.test" };
 };
 
-test("自前の身元: ハッシュを書き、ロックアウトの数(users と資格)を同じ TX で戻し、失効する", async () => {
+test("自前の身元: ハッシュを書き、ロックアウトの数(users と資格)を同じ TX で戻し、そのメールのログインの失敗の数を消し、失効する", async () => {
   currentUser = user("local-uid", null);
   await setAccountPassword("u1", "pw-12345");
-  assert.deepEqual(calls, ["store.update:local-uid:hashed:tx", "clearCredentialLock:u1:tx", "invalidate:u1:password_change"]);
+  assert.deepEqual(calls, ["store.update:local-uid:hashed:tx", "clearCredentialLock:u1:tx", "clearLoginFailures:a@example.test", "invalidate:u1:password_change"]);
 });
 
 test("メールとパスワードのアカウント: 意図 → 口 auth の updateAccount(値は削らない、間の空白もそのまま)→ 意図を閉じる、失敗は意図を failed で閉じ 500 で失効しない", async () => {
   currentUser = user(null, "fb-uid");
   await setAccountPassword("u1", "pw 12345");
-  assert.deepEqual(calls, ["intent.open:set_password:u1", "provider.update:fb-uid:pw 12345", "intent.done:i1", "invalidate:u1:password_change"]);
+  assert.deepEqual(calls, ["intent.open:set_password:u1", "provider.update:fb-uid:pw 12345", "intent.done:i1", "clearLoginFailures:a@example.test", "invalidate:u1:password_change"]);
 
   calls.length = 0;
   providerFails = true;

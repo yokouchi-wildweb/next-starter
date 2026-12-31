@@ -5,6 +5,7 @@
 
 import { authConfig, type AuthLockoutPolicy } from "@/domains/core/auth/config";
 import { getRoleCategory } from "@/domains/core/user/constants";
+import { formatDateJa } from "@/utils/date";
 
 /** 資格の行が持つロックの状態 */
 export type LockoutState = { failedLoginCount: number; lockedUntil: Date | null; lastFailedLoginAt: Date | null };
@@ -63,12 +64,9 @@ export function decideAttempt(state: LockoutState, policy: AuthLockoutPolicy, no
   };
 }
 
-/** 一時のロック中の文(管理者のログインが出す。利用者の画面は authConfig.login.texts) */
+/** 一時のロック中の文(管理者のログインが出す。利用者の画面は authConfig.login.texts)。時刻は日本時間 */
 export function formatShortLockMessage(lockedUntil: Date): string {
-  const time = lockedUntil.toLocaleTimeString("ja-JP", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = formatDateJa(lockedUntil, { format: "HH:mm" });
   return `アカウントが一時的にロックされています。${time} 以降に再試行してください。`;
 }
 

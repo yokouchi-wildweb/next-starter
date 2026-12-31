@@ -108,7 +108,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 | --- | --- | --- |
 | `passwordHolderOf` / `holderOfUser` | `(email \| userId, tx?)` → `{ userId, kind: local \| provider, identity: { issuer, subject } } \| null` | パスワードを持つ人と、パスワードでログインする身元。重複の確かめの手段 `password` も同じ判定 |
 | `requestPasswordReset` | `({ email, destination? })` → `{ expiresAt }` | 持つ人に再設定のリンク(`issueLink` kind reset、行き先をリンクの値に)。居なければ `AccountNotFoundError`(404 `account_not_found`) |
-| `completePasswordReset` | `({ body: { token, password }, cookies, ip? })` → `{ destination, requiresReactivation }` | 形(パスワードは本登録と同じ決まり)→ リンクを使い切る → `setAccountPassword`(資格を設定・ロックの数を戻す・全セッションを失効 = `sessions_invalidated_at`)→ `bindVerifiedIdentity`(認証時刻 = 今)→ `establishSession`(今の端末へ出し直す)→ `auth.passwordChanged`(D80 D91 (d)) |
+| `completePasswordReset` | `({ body: { token, password }, cookies, ip? })` → `{ destination, requiresReactivation }` | 形(パスワードは本登録と同じ決まり)→ リンクを使い切る → `setAccountPassword`(資格を設定・ロックの数とそのメールのログインの失敗の数を戻す・全セッションを失効 = `sessions_invalidated_at`)→ `bindVerifiedIdentity`(認証時刻 = 今)→ `establishSession`(今の端末へ出し直す)→ `auth.passwordChanged`(D80 D91 (d)) |
 | `accountStatusOf` | `(email)` → `account_not_found \| wrong_password` | パスワードのログインを断られた理由(D82) |
 
 - `POST /api/auth/password/forgot` `{ email, destination? }`(rateLimit `signupEmail` = 新規登録と同じ + 宛先ごと): 200 `{ status: "sent" }` / 404 `account_not_found`(スイッチ `userEmailPassword` が切の一般の利用者も同じ答えで送らない。`POST /api/auth/password/reset` も 404)/ 429 `link_email_limited`
@@ -116,6 +116,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 - `POST /api/auth/password/account-status` `{ email }`(rateLimit `signupEmail`): 200 `{ code, message }`。選んだ実装のパスワードをクライアントで確かめて断られた後に画面が聞く
 - ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す。メール + パスワードを使えない人(スイッチ `userEmailPassword`、`services/server/emailPassword.ts`)は、自前のログインが 403『このアカウントではログインできません』、Firebase のログインの手段 pwd が 403 `email_password_closed`
 - ロック中(D87): 自前のログインは 403 `{ code: "account_locked", details: { permanent, minutesLeft, lockedUntil } }`(`LOGIN_LOCKED_CODE`・`LoginLockedDetails`。message は `services/server/lockout/policy.ts` の文 = 管理者のログインがそのまま出す)。利用者の画面は `authConfig.login.texts` の `locked`(`{minutes}`)/ `lockedPermanent` を出し、ロック中に wrong_password は出さない
+- 失敗の回数の上限: 自前のログインは 429 `{ code: "login_limited", message }`(`LOGIN_LIMITED_CODE`)。message は `authConfig.login.texts.limited` に待つ分を入れた文で、どの上限かは言わない。利用者の画面(`failure.kind` = `failed`)も管理者のログインもそのまま出す。`Retry-After` は付かない(付くのは Factory が断った 429 だけ)
 
 ### 登録の流れ(auth.signupFlow、02-6)
 
@@ -182,7 +183,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | `claimTicketIdentity` | `({ userId, ticketToken, providers })` → `{ provider }` | 外部ログインが本登録済みのメールに当たった時の券(入口 login、提供元の身元)を本人に結ぶ(D91 (c))。`addConnectionUses` で券の頼んだ用途(古い券は login だけ、login が要る)を全部(ほかの人の身元 409 `held_by_other`・上限 409 `limit_reached`)→ 券を消す。無い・期限切れ 400 `ticket_invalid` |
 
 - `POST /api/me/password/set` `{ password }` → 200 `{ ok: true }`(set・change とも、スイッチ `userEmailPassword` が切の一般の利用者は 403 `email_password_closed`、管理者は通る)
-- `POST /api/me/password/change` `{ currentPassword?, currentIdToken?, newPassword }`(rateLimit `login`)→ 200 `{ ok: true }` + セッションの Cookie
+- `POST /api/me/password/change` `{ currentPassword?, currentIdToken?, newPassword }`(rateLimit `passwordChange`)→ 200 `{ ok: true }` + セッションの Cookie
 - `GET /api/me/connections` → 200 `{ connections }` / `DELETE /api/me/connections/[provider]` → 200 `{ ok: true }`(その提供元の用途を全部外す)
 - `POST /api/me/connections/claim-ticket`(券は Cookie `reg_ticket`)→ 200 `{ provider }` + Cookie を消す。外部ログインの戻りは already_registered の時に券を開いて Cookie を置いてから `/login?login_error=already_registered` へ送る
 

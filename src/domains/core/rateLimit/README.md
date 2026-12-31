@@ -38,12 +38,12 @@ import type { RateLimitOverride, RateLimitRule } from "@/domains/rateLimit/confi
 export type Extra = { winReportVerify: RateLimitRule };
 
 export default {
-  login: { maxRequests: 10 }, // 上流のカテゴリの値を変える
+  passwordReset: { maxRequests: 10 }, // 上流のカテゴリの値を変える
   winReportVerify: { windowSeconds: 300, maxRequests: 5 }, // 自分のカテゴリ(5 分に 5 回)
 } satisfies RateLimitOverride<Extra>;
 ```
 
-### 鍵・規則・重みで数える(consumeRateLimit / peekRateLimit)
+### 鍵・規則・重みで数える(consumeRateLimit / peekRateLimit / clearRateLimit)
 
 ```ts
 import { consumeRateLimit, peekRateLimit } from "@/domains/core/rateLimit/services/server";
@@ -62,6 +62,14 @@ if (!result.allowed) throw new DomainError("上限です", { status: 429 });
 
 // 読むだけ(画面に残りを出す)
 const { remaining } = await peekRateLimit({ key: { scope: "gachaRaid.play", identifier: `${machineId}:${userId}` }, rule: { window: "sliding", windowSeconds: 3600, bucketSeconds: 60, limit: 30 } });
+```
+
+```ts
+// 失敗だけを数える: 先に読み、失敗したら数え、成功したら 0 に戻す(例: auth の services/server/loginLimit.ts)
+const limit = { key: { scope: "loginFailureEmail", identifier: hashedEmail }, rule: "loginFailureEmail" } as const;
+if (!(await peekRateLimit(limit)).allowed) throw new DomainError("上限です", { status: 429 });
+if (await tryLogin()) await clearRateLimit({ key: limit.key });
+else await consumeRateLimit(limit);
 ```
 
 - scope はカテゴリの名前か `"<地区>.<名前>"`(自分の地区の名前を先頭に。ほかの形は投げる)
@@ -97,6 +105,7 @@ const result = await checkRateLimit("apiGeneral", `${ip}:/api/specific`);
   - `weight` は 1 以上の整数、`count` = 窓の内の重みの和、`remaining = limit − count`
   - `tx` を渡すとその取引で数える(滑る窓は鍵の lock も取引の終わりまで持つ)
 - `peekRateLimit(同じ入力)` → `RateLimitResult`: 読むだけ。`allowed` = 今 `weight` を足しても `limit` の内か
+- `clearRateLimit({ key, tx? })` → `void`: その鍵の数えを 0 に戻す(固定の窓の行も滑る窓の bucket も消す。規則は要らない)
 
 ### カテゴリで数える関数(`services/server/wrappers/rateLimitHelper.ts`、上の関数の上に乗る)
 
@@ -144,11 +153,11 @@ const result = await checkRateLimit("signupEmail", "192.168.1.1");
 
 - API の Factory への差し方: 点 `routeFactoryRateLimit`(`src/lib/routeFactory/extensionPoints.ts`、ちょうど 1 つ)の上流の項目 `plugs/routeFactoryRateLimit/ipRate.ts`(1 行スイッチ、既定 `ipRate.default.ts`。fork は差替点 `rateLimitRouteFactoryRateLimit` で `ipRate.replace.ts` に替える)
 - 数え方(`services/server/store.ts`): 固定の窓は 1 文の `INSERT … ON CONFLICT (id) DO UPDATE … WHERE (窓が過ぎた OR count + weight ≤ limit) RETURNING`(行が返らない = 拒否)。滑る窓は 1 つの取引で `pg_advisory_xact_lock(hashtextextended(key, 0))` を取り、窓の内の bucket の和を数えてから今の bucket に足す
-- メンテナンスの厳しい段の凍結: 数えは失ってよい書き込み(`@/lib/drizzle` の `runLossyWrite("rateLimit.consume", …)`)。凍結の中では数えず `peekRateLimit` と同じ答え(既に上限なら拒否、足さない)を返す。凍結の許しの中(`"always"` のルート等)は今の通り数える
+- メンテナンスの厳しい段の凍結: 数えは失ってよい書き込み(`@/lib/drizzle` の `runLossyWrite("rateLimit.consume", …)`)。凍結の中では数えず `peekRateLimit` と同じ答え(既に上限なら拒否、足さない)を返す。凍結の許しの中(`"always"` のルート等)は今の通り数える。`clearRateLimit` も同じ扱い(凍結の中では消さない)
 - 判定の形と入力の確かめは `services/server/consume.ts` の `createRateLimit`(表を渡す。本物の束は `services/server/rateLimit.ts`)
 - カテゴリの型の渡し方: `RateLimitCategory` は項目の型に残り、`src/wiring/apiRoute.ts` が生成された一覧の型から取り出して `lib/routeFactory` に型引数で渡す(lib も wiring も domains の型を読まない)
 
 ## Verification
 
 - `pnpm test src/domains/core/rateLimit/services/server/consume.test.mts`(入力の確かめ・規則の解き方、偽物の表)
-- `pnpm test --db src/domains/core/rateLimit/services/server/rateLimit.db.test.mts`(実 DB: 固定の窓の同時の数え・weight・窓の数え直し・tx・peek、滑る窓の bucket の和、checkRateLimit / getRateLimitStatus の回数と戻り値)
+- `pnpm test --db src/domains/core/rateLimit/services/server/rateLimit.db.test.mts`(実 DB: 固定の窓の同時の数え・weight・窓の数え直し・tx・peek、滑る窓の bucket の和、clearRateLimit、checkRateLimit / getRateLimitStatus の回数と戻り値)

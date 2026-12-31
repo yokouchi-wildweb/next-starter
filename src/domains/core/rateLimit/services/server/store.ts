@@ -6,7 +6,7 @@
 //   足しても上限の内なら今の bucket の行に足す
 // - 生の sql に JS の Date を入れない(toISOString を ::timestamptz で、core/services.md raw_sql)
 
-import { and, eq, gt, ne, sql, sum, min } from "drizzle-orm";
+import { and, eq, gt, ne, or, sql, sum, min } from "drizzle-orm";
 
 import { db, runWithTransaction, type TransactionClient } from "@/lib/drizzle";
 
@@ -23,6 +23,7 @@ export type RateLimitStore = {
   peekFixed(input: FixedInput): Promise<RateLimitCount>;
   consumeSliding(input: SlidingInput): Promise<RateLimitCount>;
   peekSliding(input: SlidingInput): Promise<RateLimitCount>;
+  clear(input: { key: string; tx?: TransactionClient }): Promise<void>;
 };
 
 type Executor = TransactionClient | typeof db;
@@ -123,5 +124,10 @@ export const drizzleRateLimitStore: RateLimitStore = {
       count,
       resetAt: plus(oldest ?? bucketStartOf(input.now, input.bucketSeconds), input.windowSeconds),
     };
+  },
+
+  // 固定の窓の行は id = key(前からの行は列 key が null)、滑る窓の bucket は列 key
+  async clear({ key, tx }) {
+    await (tx ?? db).delete(RateLimitTable).where(or(eq(RateLimitTable.id, key), eq(RateLimitTable.key, key)));
   },
 };

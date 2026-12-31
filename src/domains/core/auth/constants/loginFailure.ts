@@ -42,6 +42,12 @@ export type LoginFailureCode = (typeof LOGIN_FAILURE_CODES)[number];
  */
 export const LOGIN_LOCKED_CODE = "account_locked";
 
+/**
+ * 自前のログインの失敗の回数が上限に届いた断り(429)の応答の code。message は authConfig.login.texts.limited に待つ分を入れた文で、
+ * 画面はそのまま出す
+ */
+export const LOGIN_LIMITED_CODE = "login_limited";
+
 export type LoginLockedDetails = {
   permanent: boolean;
   minutesLeft: number | null;

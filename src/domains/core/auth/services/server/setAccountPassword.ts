@@ -7,7 +7,7 @@
 //   - 選んだ実装のメールとパスワードのアカウント: 資格の操作の 3 段 ./credentials(意図 → 提供元 → 意図を閉じる。DB に書く値は無いので ③ は閉じるだけ)
 //   - その他: パスワードの概念が無いので 400(黙って成功しない)
 // パスワードは決まり(lib passwordHash の passwordRuleSchema、登録・再設定と同じ)で検査し、削らずに保存する(前は trim していた)。
-// 設定の後は全セッションを失効させる(invalidateSessionsForUser、reason password_change)。
+// 設定の後は、そのメールのログインの失敗の数(./loginLimit.ts)を 0 に戻し、全セッションを失効させる(invalidateSessionsForUser、reason password_change)。
 
 import { userService } from "@/domains/core/user/services/server/userService";
 import { createLocalAuthOperations } from "@/lib/authBackend/server";
@@ -22,6 +22,7 @@ import { credentialOps } from "./credentials";
 import { createCredentialStore } from "./credentialStore";
 import { passwordAccountOf } from "./identity/passwordAccount";
 import { localCredentialOf } from "./identity/identityReads";
+import { clearLoginFailures } from "./loginLimit";
 import { invalidateSessionsForUser } from "./sessionInvalidation";
 
 export async function setAccountPassword(userId: string, password: string): Promise<void> {
@@ -65,5 +66,6 @@ export async function setAccountPassword(userId: string, password: string): Prom
     }
   }
 
+  if (user.email) await clearLoginFailures(user.email);
   await invalidateSessionsForUser({ userId, reason: "password_change" });
 }

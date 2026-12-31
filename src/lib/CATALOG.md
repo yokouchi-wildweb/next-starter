@@ -48,7 +48,7 @@
 - src/lib/gradient — グラデーションのデザイントークン(TS と CSS の単一ソース)とカラー値モデル
 - src/lib/httpDefaults — client の HTTP の既定。既定の axios に、自分のタイムアウトを持たない呼び出しだけへ既定のタイムアウトを付ける interceptor(設定 @lib-config/httpDefaults の timeoutMs、既定 null = 付けない。外す印 defaultTimeout: false)
 - src/lib/isClient — クライアントで描画できる状態か(ハイドレーション後に true)を返す useIsClient
-- src/lib/jwt — JWT の署名・検証・Cookie 抽出の薄いラッパ
+- src/lib/jwt — JWT の署名・検証・Cookie 抽出の薄いラッパと、同じ秘密を使う HMAC(keyedHash)
 - src/lib/libPackage — lib の package.json(入口 exports・読む lib の一覧 libs・棚 peers・sideEffects)の唯一の読み手と形の検査(lint entry/only-entries・単体用 tsconfig・閉じたかの検査が読む)
 - src/lib/line — LINE 連携(Push 通知・Bot 応答・LIFF・Webhook 検証)と LINE の connectionProviders の項目(plugs/connectionProviders/line.ts、用途 login・notify)。閉じた lib(入口 "."、チャネルの値は上書き src/config/lib/line.config.ts の env の関数)
 - src/lib/mail — メール送信(Resend / SendGrid)と React Email テンプレート
@@ -63,7 +63,7 @@
 - src/lib/pathPattern — 住所のパターン照合(セグメント境界の前方一致と = の完全一致、ルートを覆うか)
 - src/lib/realtimeRoom — ホットパス・リアルタイム基盤の SDK(servers/room 接続、購読フック、サーバー dispatch)
 - src/lib/recaptcha — Google reCAPTCHA v3 / v2 ハイブリッドのボット対策(RecaptchaProvider は src/wiring/AppProviders が置く)。閉じた lib: 入口 "."(client の部品・フック・アクション名・サイトキー)・"./server"(検証・版ごとの設定)、キーは上書き src/config/lib/recaptcha.config.ts
-- src/lib/request — リクエスト情報の取得(getClientIp、ヘッダーを受け取る純粋版 readClientIp、ページの遷移かの判定 isPageNavigation)
+- src/lib/request — リクエスト情報の取得(getClientIp、ヘッダーを受け取る純粋版 readClientIp、IP → サブネット subnetOf、ページの遷移かの判定 isPageNavigation)
 - src/lib/phoneVerificationBackend — 電話番号の確認の口 phoneVerification(コードを送り、照合し、確かめた番号を返す。選ぶ点 phoneVerification(サーバー)と phoneVerificationClient(画面の側)、実装 firebase・twilio、none も選べる)の操作の型・選んだ実装の使い口・口の状態・誤りと、送る関数だけから実装を作る道具(コードを作る・照らす核・送る文)。番号をアカウントに結ばない。閉じた lib: 入口 "."(道具)・"./server"・"./client"・"./points"(型)・"./node"(契約と fake)
 - src/lib/plainObject — 素のオブジェクトの判定 isPlainObject の 1 つ(prototype が Object か null。lib・ドメイン・画面・Node の道具から同じ物を読む .mjs、入口 ".")
 - src/lib/requestMemo — リクエストスコープの無効化可能なメモ化(同一リクエスト内の重複読み取りを圧縮)

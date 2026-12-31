@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import { authConfigDef } from "@/domains/core/auth/config";
 
-import { decideAttempt, lockoutPolicyOf, type LockoutState } from "./policy";
+import { decideAttempt, formatShortLockMessage, lockoutPolicyOf, type LockoutState } from "./policy";
 
 const { admin, user } = authConfigDef.defaults.authLockout;
 const NOW = new Date("2030-01-01T00:00:00.000Z");
@@ -82,4 +82,14 @@ test("設定の検査: 空の並びと 0 は落ち、管理者の永久の null 
   assert.throws(() => authConfigDef.compose({ authLockout: { user: { shortLockThreshold: 0 } } }));
   const composed = authConfigDef.compose({ authLockout: { admin: { permanentLockThreshold: null } } });
   assert.equal(composed.authLockout.admin.permanentLockThreshold ?? null, null);
+});
+
+test("ロック中の文の時刻は、サーバーの時間帯が UTC でも日本時間", (t) => {
+  const zone = process.env.TZ;
+  t.after(() => (zone === undefined ? delete process.env.TZ : (process.env.TZ = zone)));
+  process.env.TZ = "UTC";
+  assert.equal(
+    formatShortLockMessage(new Date("2030-01-01T15:05:00.000Z")),
+    "アカウントが一時的にロックされています。00:05 以降に再試行してください。",
+  );
 });

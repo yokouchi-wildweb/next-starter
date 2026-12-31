@@ -18,6 +18,7 @@ import { message as earlyRegistration } from "./earlyRegistration";
 import { message as emailChange } from "./emailChange";
 import { message as emailChanged } from "./emailChanged";
 import { message as loginAdded } from "./loginAdded";
+import { message as loginLocked } from "./loginLocked";
 import { message as passwordChanged } from "./passwordChanged";
 import { message as passwordReset } from "./passwordReset";
 import { message as verification } from "./verification";
@@ -120,6 +121,15 @@ test("accountLocked: 件名と文面(アクセス元 IP の行・心当たりが
   );
 });
 
+test("loginLocked: 件名と文面。時刻・長さ・終わりを表に出し、再設定の道を書く", tier1Only, async () => {
+  const drawn = await draw(loginLocked, { lockedAt: "2026/12/31 9:00:00", minutes: "1", lockedUntil: "2026/12/31 9:01:00" });
+  assert.equal(drawn.subject, "【重要】ログインを一時的に制限しました");
+  assert.equal(
+    drawn.text,
+    "ログインを一時的に制限しました パスワードの間違いが続いたため、安全のためログインを一時的に制限しました。制限は下の「制限の終わり」までです。このメールが届いた時には、もう終わっていることがあります。 パスワードをお忘れの場合は、ログイン画面からパスワードを再設定できます。再設定すると、制限中でもログインできるようになります。 お心当たりがない場合: 第三者がログインを試みた可能性があります。パスワードの再設定をおすすめします。 制限した時刻 2026/12/31 9:00:00 制限の長さ 1分間 制限の終わり 2026/12/31 9:01:00",
+  );
+});
+
 const NOT_YOU = "お心当たりがない場合: 第三者による不正な操作のおそれがあります。お手数ですが、下記のお問い合わせ先までご連絡ください。";
 
 test("セキュリティの知らせ 3 本: 心当たりがない場合 = 固定の文 + 表のお問い合わせ先(D129)、ある場合の段落・IP は無い(D130 D131)", tier1Only, async () => {
@@ -153,6 +163,8 @@ test("秘密の印・required・記録・カテゴリー: リンクの 4 本は 
   assert.equal(accountLocked.required, undefined);
   assert.equal(accountLocked.record, "meta");
   assert.equal(accountLocked.category, "accountLocked");
+  assert.equal(loginLocked.required, undefined);
+  assert.equal(loginLocked.category, "accountLocked");
   assert.equal(categories.accountLocked.kind, "security");
   assert.deepEqual(categories.accountLocked.channels, ["email"]);
   // 出来事の粒のカテゴリー(D79): 1 本ずつ別のカテゴリー
@@ -162,14 +174,14 @@ test("秘密の印・required・記録・カテゴリー: リンクの 4 本は 
   );
 });
 
-test("レイアウト: 8 本ともシンプル(D241)", () => {
-  for (const definition of [verification, earlyRegistration, passwordReset, emailChange, accountLocked, loginAdded, passwordChanged, emailChanged]) {
+test("レイアウト: 9 本ともシンプル(D241)", () => {
+  for (const definition of [verification, earlyRegistration, passwordReset, emailChange, accountLocked, loginLocked, loginAdded, passwordChanged, emailChanged]) {
     assert.equal(definition.layout, "simple", definition.key);
   }
 });
 
 test("説明(D247): どれもいつ送られるかの説明(description)を持つ(管理画面のシステム通知の一覧に出す)", () => {
-  for (const definition of [accountLocked, earlyRegistration, emailChange, emailChanged, loginAdded, passwordChanged, passwordReset, verification]) {
+  for (const definition of [accountLocked, earlyRegistration, emailChange, emailChanged, loginAdded, loginLocked, passwordChanged, passwordReset, verification]) {
     assert.ok(typeof definition.description === "string" && definition.description.trim() !== "", definition.key);
   }
 });
