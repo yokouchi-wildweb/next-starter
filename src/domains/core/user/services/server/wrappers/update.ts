@@ -154,7 +154,7 @@ async function applyUpdate(
 /**
  * 変わったログインの名前(メール・電話)を提供元に書く(①②)。意図を返し、呼び手が本体の TX で settle する(③)。
  * メールは値がある時だけ(項目がメールとパスワードのアカウントに絞る)、電話は null = 外す。変わらない値は呼ばない。
- * 提供元のアカウントを持たない利用者は項目が何もしない(身元の表で決める、古い列は読まない)
+ * 提供元のアカウントを持たない利用者は項目が何もしない(身元の表で決める)
  */
 async function writeLoginNames(current: User, updatePayload: Partial<User>): Promise<UserProviderAccountIntent[]> {
   const emailChanged = typeof updatePayload.email === "string" && updatePayload.email.length > 0 && updatePayload.email !== current.email;

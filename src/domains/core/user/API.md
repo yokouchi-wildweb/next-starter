@@ -134,7 +134,7 @@ const { user, isNewUser, isRejoin } = await userService.createSignupUser({
 |------|------|------|
 | 新規 | `active`・`email`・`isDemo` false・`signupIp` → 状態の履歴 `null → active`(`signup_activate`)→ 節目 `created`(via `signup`、`signup: { entry, method }`)→ 監査 `user.registered` | `isNewUser: true` |
 | 戻り(`withdrawn`) | 同じ users.id を `active` に(フォームの名前・メール・ロール、`deletedAt` null、`signupIp`)→ 状態の履歴 `withdrawn → active`(節目 `statusChanged`)→ 監査 `user.rejoined` | `isRejoin: true` |
-| 戻り(古い仮の行 `pending`、02-9 で消える) | 同じく `active` に → 監査 `user.registered` | `isNewUser: false` |
+| 戻り(古い仮の行 `pending`) | 同じく `active` に → 監査 `user.registered` | `isNewUser: false` |
 | 戻せない状態 | 409 | - |
 
 - 戻りの行は TX の中で `FOR UPDATE` で押さえて読む(同じ人の 2 つの送信は 1 つだけ通る)。メールのぶつかりは 409(`withEmailUnique`)

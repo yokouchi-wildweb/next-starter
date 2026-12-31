@@ -7,7 +7,7 @@
 //   hiddenColumns は createCrudService の戻り値とリレーション展開からは自動で null 置換されるが、
 //   生 drizzle（db.select / insert().returning() 等）はサービスを経由しないため素通りする。
 //   生クエリの行を HTTP レスポンスや Client Component の props に載せると秘匿値が漏れる
-//   （例: 管理画面の一覧 loader が localPassword を select して RSC payload に乗せていた）。
+//   （例: 管理画面の一覧 loader がパスワードのハッシュを select して RSC payload に乗せる）。
 //
 // 検出ロジック（error）:
 //   ① select / selectDistinct / selectDistinctOn / returning の引数オブジェクトに

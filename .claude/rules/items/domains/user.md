@@ -14,7 +14,6 @@ using:
 - identityless_create: a user with no login identity (demo, simulator rows without a password, admin-side records; the row id is the only handle) → userService.createIdentitylessUser (via demo | seed | admin) | never createWithIdentity or a raw insert for them
 - self_update: routes with user input → userService.updateSelf, not update
 - no_secrets_on_users: passwords, lock counts and login identities live in auth's tables (auth_password_credentials, auth_identities), never a users column
-  - the old provider_type / provider_uid / local_password / lock columns are declared only, with no reader and no writer | never read or write them
 - ip_search: IP lookups → userLoginEvent, not metadata
 - user_name: names from outside → sanitizeUserName, no own forbidden-char list
 - name_write (MANDATORY): every write path to users.name uses the shared schemas (entities/userName.ts) and withUserNameGuard, never name rules inline | uniqueness = an app-layer check, not a DB constraint

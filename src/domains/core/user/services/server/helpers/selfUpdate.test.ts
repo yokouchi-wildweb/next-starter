@@ -32,7 +32,7 @@ before(async () => {
 const admin = { userId: "a", role: "admin" };
 const member = { userId: "u", role: "user" };
 
-test("非管理者の自前の身元の利用者は 400、管理者と自前の身元の無い利用者は通す(古い列は読まない)", async () => {
+test("非管理者の自前の身元の利用者は 400、管理者と自前の身元の無い利用者は通す", async () => {
   await assert.rejects(assertSelfUpdateAllowed({ ...member, userId: "u-local" }), (e: { status?: number }) => e.status === 400);
   await assert.doesNotReject(assertSelfUpdateAllowed(member));
   await assert.doesNotReject(assertSelfUpdateAllowed({ ...admin, userId: "a-local" }));
