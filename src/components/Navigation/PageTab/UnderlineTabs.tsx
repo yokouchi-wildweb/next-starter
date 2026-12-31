@@ -2,6 +2,7 @@
 
 import { Link } from "../Link"
 
+import { TabsScroller } from "@/components/Primitives/Tabs"
 import { Flex } from "@/components/Layout/Flex"
 import { Span } from "@/components/TextBlocks/Span"
 import { cn } from "@/lib/cn"
@@ -61,48 +62,50 @@ export function UnderlineTabs({
   const sizeClassName = UNDERLINE_SIZE_STYLES[size]
 
   return (
-    <nav aria-label={ariaLabel} className={cn("w-full border-b border-border", className)}>
-      <ul className="flex list-none">
-        {tabs.map((tab) => {
-          const isActive = tab.value === resolvedValue
+    <nav aria-label={ariaLabel} className={cn("flow-root w-full border-b border-border", className)}>
+      <TabsScroller>
+        <ul className="flex min-w-max list-none">
+          {tabs.map((tab) => {
+            const isActive = tab.value === resolvedValue
 
-          return (
-            <li key={tab.value} className="relative flex-1 min-w-0">
-              <Link
-                href={tab.href}
-                prefetch={tab.prefetch}
-                replace={tab.replace}
-                scroll={tab.scroll}
-                target={tab.target}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "block transition-colors",
-                  sizeClassName,
-                  isActive ? activeTextClassName : inactiveTextClassName,
-                  tab.className
-                )}
-              >
-                <Flex align="center" justify="center" gap="xs">
-                  {tab.icon}
-                  <Span weight={isActive ? "medium" : "normal"} tone="inherit" className="min-w-0 truncate">
-                    {tab.label}
-                  </Span>
-                </Flex>
-              </Link>
-              {/* アクティブ時の下線 */}
-              {isActive && (
-                <span
+            return (
+              <li key={tab.value} className="relative flex-1">
+                <Link
+                  href={tab.href}
+                  prefetch={tab.prefetch}
+                  replace={tab.replace}
+                  scroll={tab.scroll}
+                  target={tab.target}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "absolute bottom-0 left-0 right-0 h-0.5",
-                    activeUnderlineClassName
+                    "block transition-colors",
+                    sizeClassName,
+                    isActive ? activeTextClassName : inactiveTextClassName,
+                    tab.className
                   )}
-                  aria-hidden="true"
-                />
-              )}
-            </li>
-          )
-        })}
-      </ul>
+                >
+                  <Flex align="center" justify="center" gap="xs">
+                    {tab.icon}
+                    <Span weight={isActive ? "medium" : "normal"} tone="inherit" className="min-w-0 truncate">
+                      {tab.label}
+                    </Span>
+                  </Flex>
+                </Link>
+                {/* アクティブ時の下線 */}
+                {isActive && (
+                  <span
+                    className={cn(
+                      "absolute bottom-0 left-0 right-0 h-0.5",
+                      activeUnderlineClassName
+                    )}
+                    aria-hidden="true"
+                  />
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </TabsScroller>
     </nav>
   )
 }

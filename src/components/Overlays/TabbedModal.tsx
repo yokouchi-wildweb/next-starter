@@ -138,7 +138,7 @@ export default function TabbedModal({
     <nav aria-label={ariaLabel} className="mt-1 w-full">
       <TabsList
         className={cn(
-          "!w-full justify-start overflow-x-auto overflow-y-hidden bg-muted/60 p-1.5 text-muted-foreground rounded-lg border border-border/60",
+          "!w-full justify-start bg-muted/60 p-1.5 text-muted-foreground rounded-lg border border-border/60",
           tabListClassName,
         )}
       >
@@ -148,7 +148,7 @@ export default function TabbedModal({
             value={tab.value}
             disabled={tab.disabled}
             className={cn(
-              "flex-1 min-w-0 whitespace-nowrap data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border-primary data-[state=active]:shadow-sm",
+              "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border-primary data-[state=active]:shadow-sm",
               tabTriggerClassName,
               tab.triggerClassName,
             )}

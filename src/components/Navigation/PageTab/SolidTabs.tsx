@@ -76,7 +76,7 @@ export function SolidTabs({
                 key={tab.value}
                 value={tab.value}
                 asChild
-                className={cn("min-w-0", sizeClassName, activeTriggerClassName, tab.className)}
+                className={cn(sizeClassName, activeTriggerClassName, tab.className)}
               >
                 <Link
                   href={tab.href}

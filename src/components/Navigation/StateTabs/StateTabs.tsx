@@ -88,7 +88,7 @@ type StateTabsProps = {
   activeLabelClassName?: string
   /** 見た目(既定 "segment" = 今の形)。外観のクラスを渡せばそれが勝つ */
   variant?: StateTabsVariant
-  /** タブの列と同じ行の右端に置く物(絞り込みのボタン・追加の入力等)。列は残りの幅で縮む */
+  /** タブの列と同じ行の右端に置く物(絞り込みのボタン・追加の入力等)。列は残りの幅に収まり、入りきらない分は横に送れる */
   listEnd?: ReactNode
 }
 

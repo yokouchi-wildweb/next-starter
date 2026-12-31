@@ -1,5 +1,5 @@
 // StateTabs の横の差し込み(listEnd)と下線の見た目(variant="underline")の検査。
-// - どちらも渡さない時: 既定・size と listClassName・制御の出力が変更の前に記録した出力(__fixtures__/stateTabs.before.json)と同じ
+// - どちらも渡さない時: 既定・size と listClassName・制御の出力が記録した出力(__fixtures__/stateTabs.before.json)と同じ
 // - listEnd: タブの列と同じ行の右端(列は min-w-0 flex-1)
 // - variant="underline": 列は下の境界線だけ、選んだタブは文字 primary と下線。外観のクラスを渡せばそれが勝つ
 // 実行: pnpm test src/components/Navigation/StateTabs
@@ -46,7 +46,7 @@ test("listEnd はタブの列と同じ行の右端に置かれ、列は残りの
   const out = html({ listEnd: <b>filter</b> });
   assert.match(
     out,
-    /<nav aria-label="タブ切り替え"><div[^>]*class="[^"]*flex[^"]*w-full[^"]*"[^>]*><div class="min-w-0 flex-1"><div role="tablist"/,
+    /<nav aria-label="タブ切り替え"><div[^>]*class="[^"]*flex[^"]*w-full[^"]*"[^>]*><div class="min-w-0 flex-1"><div [^>]*data-slot="tabs-scroller"><div role="tablist"/,
   );
   assert.match(out, /<\/div><\/div><div class="shrink-0"><b>filter<\/b><\/div><\/div><\/nav>/);
   // 列の中身は前と同じ

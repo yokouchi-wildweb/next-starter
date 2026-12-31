@@ -499,6 +499,7 @@ type TextAlign = "left" | "center" | "right";
 ### TabbedModal の構造
 
 - 本体スクロール領域は全タブで共有され、タブ切替時に先頭へ戻る（Modal の `bodyRef` 経由）。
+- タブの列は、入りきらない時は横に送れ、選んだタブが見える所へ来る（`Primitives/Tabs` の `TabsScroller`）。`triggerClassName` / `tabTriggerClassName` に `min-w-0` を渡さない（名前より細く縮んで重なる）。
 - 閉じるときは Modal と同じく Radix の閉じアニメーションとトリガーへのフォーカス復帰が働く（`onCloseAutoFocus` 有効）。
 - 開いた直後の自動フォーカスも Modal と同じく `onOpenAutoFocus` で制御できる（Modal の props を継承して透過）。
 - `Tabs.Root` は呼び出し元ツリーに `display: contents` で置かれ、Stack 等の flex/gap レイアウトを消費しない。
