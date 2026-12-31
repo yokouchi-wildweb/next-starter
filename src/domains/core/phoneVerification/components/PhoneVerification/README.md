@@ -2,8 +2,8 @@
 
 ## Overview
 
-- 電話番号の SMS 認証の部品。Firebase Phone Authentication を使う
-- Firebase 側の設定（Phone プロバイダ有効化・reCAPTCHA 等）は [SMS認証（電話番号認証）のセットアップ方法](../../../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)。使うかどうかは機能 `phoneVerification` の入切(上流の既定 閉)。ドメイン全体は [phoneVerification README](../../README.md)
+- 電話番号の SMS 認証の部品。コードを送って照合するのは口 `phoneVerification`(lib [phoneVerificationBackend](../../../../../lib/phoneVerificationBackend/README.md))で、部品は提供元を知らない
+- 実装 firebase を選んだ時の Firebase 側の設定（Phone プロバイダ有効化・reCAPTCHA・SMS を送れる地域）は [SMS認証（電話番号認証）のセットアップ方法](../../../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)。使うかどうかは機能 `phoneVerification` の入切(上流の既定 閉)。ドメイン全体は [phoneVerification README](../../README.md)
 - `PhoneVerification` = ページ内に直接埋め込む基本の部品 | `PhoneVerificationModal` = モーダルで包んだ物(特定アクション前の認証要求) | `usePhoneVerificationModal` = モーダルの管理フック(Promise で認証の結果を返す)
 - 中は手順ごとの部品(電話番号の入力 `PhoneNumberStep`・OTP の入力 `OtpStep`・完了 `CompleteStep`)と、認証のロジックのフック `usePhoneVerification`
 

@@ -100,7 +100,7 @@ export function usePhoneVerification(
 
   // コードを送った後の続き(confirm でコードから証しを得る)
   const challengeRef = useRef<PhoneVerificationChallenge | null>(null);
-  // 今の試みの番号。送り直し・リセット・画面を離れると進み、前の試みの結果は捨てる
+  // 今の試みの番号。サーバーが送り直しを受けた時・確認できた時・リセット・画面を離れる時に進み、前の試みの結果は捨てる
   const attemptRef = useRef(0);
 
   // 今の試みを終える: 続きを片づけ、待っている途中の結果を受け取らない。次の試みの番号を返す
@@ -118,17 +118,22 @@ export function usePhoneVerification(
     };
   }, [endAttempt]);
 
-  // コードを送る(初めても送り直しも同じ)。番号の重なりと回数の上限は、口が送る前に呼ぶ requestCode のサーバーが見る
+  // コードを送る(初めても送り直しも同じ)。宛先の国・番号の重なり・回数の上限は、口が送る前に呼ぶ requestCode のサーバーが見る。
+  // サーバーが断ったら何も送られていないので、前の試みはそのまま続く(届いているコードを打てる)。受けたら、口が次の部品を置く前に前の続きを片づける
   const send = useCallback(
     async (e164PhoneNumber: string, operation: string, fallback: string) => {
-      const attempt = endAttempt();
+      let attempt = attemptRef.current;
       const isCurrent = () => attemptRef.current === attempt;
       setIsLoading(true);
       setError(null);
 
       try {
         const operations = getPhoneVerificationClientAdapter().bind({
-          requestCode: (target) => startPhoneVerification({ phoneNumber: target }),
+          requestCode: async (target) => {
+            const started = await startPhoneVerification({ phoneNumber: target });
+            if (isCurrent()) attempt = endAttempt();
+            return started;
+          },
         });
         const challenge = await operations.start({
           phoneNumber: e164PhoneNumber,
@@ -160,7 +165,7 @@ export function usePhoneVerification(
   // OTP送信
   const sendOtp = useCallback(() => send(formatToE164(phoneNumber), "sendOtp", SEND_FAILED), [send, phoneNumber]);
 
-  // OTP再送信(前の続きを片づけて、同じ番号へもう一度送る)
+  // OTP再送信(同じ番号へもう一度送る)
   const resendOtp = useCallback(() => send(phoneNumber, "resendOtp", RESEND_FAILED), [send, phoneNumber]);
 
   // OTP検証
@@ -180,10 +185,11 @@ export function usePhoneVerification(
         const result = await verifyPhone({ phoneNumber, proof });
         if (!isCurrent()) return;
 
+        // 待っている途中の送り直しがあれば、その結果も捨てる
+        endAttempt();
         setPhoneVerifiedAt(new Date(result.phoneVerifiedAt));
         setStep("complete");
-        challenge.clear();
-        challengeRef.current = null;
+        setIsLoading(false);
       } catch (cause) {
         if (!isCurrent()) return;
         const displayError = toDisplayError("verifyOtp", cause, VERIFY_FAILED);
@@ -193,7 +199,7 @@ export function usePhoneVerification(
         if (isCurrent()) setIsLoading(false);
       }
     },
-    [phoneNumber],
+    [endAttempt, phoneNumber],
   );
 
   // リセット

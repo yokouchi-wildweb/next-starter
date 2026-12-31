@@ -1,10 +1,11 @@
 // src/domains/core/phoneVerification/services/server/phoneVerificationServices.test.ts
 //
-// 確認を始める startPhoneVerification と証しを照らす verifyPhone(DB・提供元なし。口は偽物、user の書き手と auth の判定も偽物)
+// 確認を始める startPhoneVerification(送る前の守りも)と証しを照らす verifyPhone(DB・提供元なし。口は偽物、user の書き手・auth の判定・rateLimit も偽物)
 // 実行: pnpm test src/domains/core/phoneVerification/services/server/phoneVerificationServices.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
 import { createNoneAdapter } from "@/lib/backends";
 import { DomainError } from "@/lib/errors";
@@ -34,15 +35,31 @@ mock.module("@/domains/core/user/services/server/phoneVerification", {
     },
   },
 });
+type LimitInput = import("@/domains/core/rateLimit/services/server").ConsumeRateLimitInput;
+/** 上限の偽物: scope → 断る時の resetAt。peek と consume(同時の要求が先に数えた時)で別に置く */
+const limits = { peek: new Map<string, Date>(), consume: new Map<string, Date>() };
+const peeked: LimitInput[] = [];
+const counted: LimitInput[] = [];
+const limitFake = (seen: LimitInput[], refusing: Map<string, Date>) => async (input: LimitInput) => {
+  seen.push(input);
+  const resetAt = refusing.get(input.key.scope);
+  // 通る上限の resetAt は遠くに置く(待ち時間に混ざれば文で分かる)
+  return { allowed: !resetAt, remaining: 0, count: 1, resetAt: resetAt ?? new Date(Date.now() + 99 * 3_600_000) };
+};
+mock.module("@/domains/core/rateLimit/services/server", {
+  namedExports: { peekRateLimit: limitFake(peeked, limits.peek), consumeRateLimit: limitFake(counted, limits.consume) },
+});
 const isAppAccount = async () => false;
 mock.module("@/domains/core/auth/services/server/identity", { namedExports: { isAppAccount } });
 
 let backend: typeof import("@/lib/phoneVerificationBackend/server");
 let services: typeof import("./index");
 let texts: typeof import("../../constants/texts").PHONE_VERIFICATION_TEXTS;
+const savedSecret = process.env.AUTH_JWT_SECRET;
 const warned = mock.method(console, "warn", () => {});
 
 before(async () => {
+  process.env.AUTH_JWT_SECRET = "test-secret";
   backend = await import("@/lib/phoneVerificationBackend/server");
   services = await import("./index");
   texts = (await import("../../constants/texts")).PHONE_VERIFICATION_TEXTS;
@@ -50,9 +67,17 @@ before(async () => {
 beforeEach(() => {
   state.writeError = null;
   calls.length = 0;
+  peeked.length = 0;
+  counted.length = 0;
+  limits.peek.clear();
+  limits.consume.clear();
   warned.mock.resetCalls();
 });
-after(() => backend.setPhoneVerificationAdapterOverride(null));
+after(() => {
+  backend.setPhoneVerificationAdapterOverride(null);
+  if (savedSecret === undefined) delete process.env.AUTH_JWT_SECRET;
+  else process.env.AUTH_JWT_SECRET = savedSecret;
+});
 
 /** 口の偽物。渡した操作だけを差し替える */
 function useBackend(overrides: Partial<PhoneVerificationAdapter> = {}) {
@@ -73,7 +98,8 @@ const throwing = (error: unknown) => async (): Promise<never> => {
   throw error;
 };
 
-const start = (phoneNumber: unknown = PHONE) => services.startPhoneVerification({ userId: "u1", input: { phoneNumber }, ip: "192.0.2.1" });
+const IP = "192.0.2.1";
+const start = (phoneNumber: unknown = PHONE, ip: string | null = IP) => services.startPhoneVerification({ userId: "u1", input: { phoneNumber }, ip });
 const TOKEN = { kind: "token", token: "secret-token" } as const;
 const verify = (proof: unknown = TOKEN) => services.verifyPhone({ userId: "u1", input: { phoneNumber: PHONE, proof } });
 const refusedWith = (status: number, message: string) => (error: unknown) => {
@@ -100,6 +126,89 @@ test("start: 使われている番号は 409、形の誤りは 400。どちら�
   useBackend({ start: async () => assert.fail("the port was called") });
   await assert.rejects(start(USED), refusedWith(409, "この電話番号は既に使用されています"));
   await assert.rejects(start("09012345678"), refusedWith(400, texts.invalidNumber));
+});
+
+const SCOPES = ["interval", "number", "user", "ip"].map((name) => `phoneVerification.${name}`);
+const scopesOf = (inputs: LimitInput[]) => inputs.map(({ key }) => key.scope);
+const untilReset = (seconds: number) => new Date(Date.now() + seconds * 1000);
+const noPort = () => useBackend({ start: async () => assert.fail("the port was called") });
+
+test("start: 通る時は全部の上限を読んでから、間隔・番号・利用者・IP の順に 1 回ずつ数える", async () => {
+  useBackend();
+  await start();
+  assert.deepEqual(scopesOf(peeked), SCOPES);
+  assert.deepEqual(scopesOf(counted), SCOPES);
+  assert.deepEqual(counted.map(({ rule }) => rule), [
+    { window: "fixed", windowSeconds: 60, limit: 1 },
+    { window: "fixed", windowSeconds: 86_400, limit: 5 },
+    { window: "fixed", windowSeconds: 86_400, limit: 10 },
+    { window: "fixed", windowSeconds: 3_600, limit: 100 },
+  ]);
+});
+
+test("start: 送ってよい国でない番号は 400 で、番号の重なりも上限も見ず、口を呼ばない", async () => {
+  noPort();
+  for (const phoneNumber of ["+14155550100", "+8210000000", "+886900000000"]) {
+    await assert.rejects(start(phoneNumber), refusedWith(400, texts.countryNotAllowed));
+  }
+  assert.deepEqual([calls, peeked, counted], [[], [], []]);
+});
+
+test("start: どの上限も 1 つで断り(429)、何も数えず、口を呼ばない", async () => {
+  noPort();
+  for (const scope of SCOPES) {
+    limits.peek.clear();
+    limits.peek.set(scope, untilReset(270));
+    await assert.rejects(start(), refusedWith(429, "続けて送信できません。約5分後にもう一度お試しください。"));
+  }
+  assert.deepEqual(counted, []);
+});
+
+test("start: 幾つもの上限が断る時は、一番長い待ち時間を言う", async () => {
+  noPort();
+  limits.peek.set("phoneVerification.interval", untilReset(30));
+  limits.peek.set("phoneVerification.number", untilReset(3 * 3_600 - 60));
+  limits.peek.set("phoneVerification.ip", untilReset(600));
+  await assert.rejects(start(), refusedWith(429, "続けて送信できません。約3時間後にもう一度お試しください。"));
+  assert.deepEqual(counted, []);
+});
+
+test("start: 読んだ後に同時の要求が先に数えた時も同じ文で断り、残りを数えず、口を呼ばない", async () => {
+  noPort();
+  for (const [index, scope] of SCOPES.entries()) {
+    counted.length = 0;
+    limits.consume.clear();
+    limits.consume.set(scope, untilReset(270));
+    await assert.rejects(start(), refusedWith(429, "続けて送信できません。約5分後にもう一度お試しください。"));
+    assert.deepEqual(scopesOf(counted), SCOPES.slice(0, index + 1));
+  }
+});
+
+test("start: IP が分からない時は IP の上限だけを飛ばす", async () => {
+  useBackend();
+  await start(PHONE, null);
+  assert.deepEqual(scopesOf(peeked), SCOPES.slice(0, 3));
+  assert.deepEqual(scopesOf(counted), SCOPES.slice(0, 3));
+});
+
+test("start: 数える鍵に番号・IP もその鍵の無い hash も入らず、+810… と +81… は同じ鍵になる", async () => {
+  useBackend();
+  await start();
+  const identifiers = counted.map(({ key }) => key.identifier);
+  const [interval, number, user, ip] = identifiers;
+  assert.equal(interval, number);
+  assert.equal(user, "u1");
+  for (const identifier of [number, ip]) assert.match(identifier ?? "", /^[0-9a-f]{64}$/);
+  for (const value of [PHONE, PHONE.slice(1), IP]) {
+    assert.ok(!identifiers.some((identifier) => identifier.includes(value) || identifier === createHash("sha256").update(value).digest("hex")));
+  }
+
+  counted.length = 0;
+  await start("+8109012345678");
+  assert.equal(counted[1]?.key.identifier, number);
+  counted.length = 0;
+  await start("+819012345679");
+  assert.notEqual(counted[1]?.key.identifier, number);
 });
 
 test("verify: token と code の証しを口に渡し、セッションの利用者に書いた後で片づける", async () => {
