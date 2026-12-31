@@ -3,7 +3,6 @@
 // SDK を読み込む物は "./client"(ブラウザの SDK)と "./server"(Admin SDK)。
 export {
   FirebaseNotConfiguredError,
-  getFirebasePhoneAuthErrorMessage,
   hasFirebaseErrorCode,
 } from "./errors";
 export { firebaseClientMissing, isFirebaseClientConfigured } from "./client/configured";

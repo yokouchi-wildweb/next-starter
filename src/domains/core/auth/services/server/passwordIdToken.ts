@@ -4,7 +4,7 @@
 // 口 auth の照合(verifyCredential)は手段を選ばずに通すので、パスワードの証明が要る所はここを通る:
 // ログイン(./firebaseSession.ts)・本人のパスワードの変更(./account/index.ts)。
 // 手段が pwd でない物(sms・link・oauth・token)と分からない物(null)は、照合の拒否と同じ AuthCredentialRejectedError。
-// 電話番号の確認は電話の証明を受けるので、ここを通らない(phoneVerification の verifyPhoneOtp)
+// 電話番号の確認は電話の証明を受けるので、ここを通らない(phoneVerification の verifyPhone)
 
 import { AuthCredentialRejectedError, type VerifiedCredential } from "@/lib/authBackend/server";
 

@@ -4,23 +4,12 @@
 
 import axios from "axios";
 import { normalizeHttpError } from "@/lib/errors";
+import type { PhoneVerificationStartResult } from "@/lib/phoneVerificationBackend/client";
 
-const CHECK_ENDPOINT = "/api/phone-verification/check";
+import type { PhoneVerificationInput, PhoneVerificationStartInput } from "../../entities/phoneVerification";
+
+const START_ENDPOINT = "/api/phone-verification/start";
 const VERIFY_ENDPOINT = "/api/phone-verification/verify";
-
-export type CheckPhonePayload = {
-  phoneNumber: string;
-};
-
-export type CheckPhoneResponse = {
-  available: boolean;
-  phoneNumber: string;
-};
-
-export type VerifyPhonePayload = {
-  phoneNumber: string;
-  idToken: string;
-};
 
 export type VerifyPhoneResponse = {
   phoneNumber: string;
@@ -28,25 +17,21 @@ export type VerifyPhoneResponse = {
 };
 
 /**
- * 電話番号が使用可能かどうかをチェックする
+ * 電話番号の確認を始める。結果は画面の側の口の requestCode がそのまま返す
  */
-export async function checkPhoneAvailability(
-  payload: CheckPhonePayload
-): Promise<CheckPhoneResponse> {
+export async function startPhoneVerification(payload: PhoneVerificationStartInput): Promise<PhoneVerificationStartResult> {
   try {
-    const response = await axios.post<CheckPhoneResponse>(CHECK_ENDPOINT, payload);
+    const response = await axios.post<PhoneVerificationStartResult>(START_ENDPOINT, payload);
     return response.data;
   } catch (error) {
-    throw normalizeHttpError(error, "電話番号のチェックに失敗しました");
+    throw normalizeHttpError(error, "電話番号の確認を始められませんでした");
   }
 }
 
 /**
- * 電話番号検証を完了し、DBを更新する
+ * 証しをサーバーで照らし、電話番号を保存する
  */
-export async function verifyPhone(
-  payload: VerifyPhonePayload
-): Promise<VerifyPhoneResponse> {
+export async function verifyPhone(payload: PhoneVerificationInput): Promise<VerifyPhoneResponse> {
   try {
     const response = await axios.post<VerifyPhoneResponse>(VERIFY_ENDPOINT, payload);
     return response.data;

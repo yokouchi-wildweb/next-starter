@@ -1,4 +1,4 @@
 // src/domains/core/phoneVerification/services/server/index.ts
 
-export * from "./verifyPhoneOtp";
-export * from "./checkPhoneAvailability";
+export * from "./startPhoneVerification";
+export * from "./verifyPhone";

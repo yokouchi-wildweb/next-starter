@@ -2,8 +2,9 @@
 
 ## Overview
 
-- SMS 認証(電話番号の認証)。表を持たない core ドメインで、Firebase Phone Auth で利用者の電話番号を確かめ、認証済みの印を user の列(`phoneNumber`・`phoneVerifiedAt`)に書く
-- Firebase 側の準備は [SMS認証（電話番号認証）のセットアップ方法](../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)
+- SMS 認証(電話番号の認証)。表を持たない core ドメインで、利用者の電話番号を確かめ、認証済みの印を user の列(`phoneNumber`・`phoneVerifiedAt`)に書く
+- コードを送って照合するのは口 `phoneVerification`(lib [phoneVerificationBackend](../../../lib/phoneVerificationBackend/README.md)、上流の実装は firebase)。パスワードの持ち方(口 `auth`)とは独立で、番号をログインのアカウントに結ばない
+- 実装 firebase を選んだ時の Firebase 側の準備は [SMS認証（電話番号認証）のセットアップ方法](../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)
 - 使う時・直す時の決まりは札 .claude/rules/items/domains/phoneVerification.md にある
 
 ### 入切
@@ -13,6 +14,8 @@
 - 外の読み手(どれも自分で入切を確かめる): マイページのアカウントの電話番号の行(`AccountDetails`、未認証の出し分け)・`EditPhone`(SMS の手順か SMS なしの入力か)・`PATCH /api/me/phone`(開なら 404)・財布の残高の「SMS 認証が要る」案内(`PhoneVerificationRequired`、閉なら出さず購入の欄を出す)・財布の購入の制限のサーバーでの強制(wallet の `assertWalletPurchaseAllowed`、`requirePhoneVerification` で 403。閉なら 403 で断る)
 - 電話番号の画面(`/mypage/account/phone`、規則 `pageMypage` の pathPatterns)を出すかは user の設定 `account.editableItems` に `"phone"` があるか。この機能が開なら SMS の手順、閉なら user の SMS なしの入力(`PATCH /api/me/phone`、未認証で保存。`src/domains/core/user/README.md`)
 
+- 口を使わない(選択表で `none`)リポでは、始めるのも確かめるのも 503 で断り、画面は「電話番号認証が現在利用できません。」を出す。`none` のまま購入に電話の確認を求める(wallet の `purchaseRestriction: "phoneVerified"`)と、未確認の利用者は購入できないままになる
+
 ## Usage
 
 - 手順の部品とフックの使い方: `components/PhoneVerification/README.md`
@@ -21,35 +24,38 @@
 
 | メソッド・パス | 呼び手 | 処理 |
 |---|---|---|
-| `POST /api/phone-verification/check` | authenticated | 番号が他の利用者に使われていないか(自分は除く) |
-| `POST /api/phone-verification/verify` | authenticated | OTP の後の ID トークンを検証し、番号と認証日時を保存 |
+| `POST /api/phone-verification/start` | authenticated | `{ phoneNumber }`(E.164)。番号の重なりを確かめ(自分は除く)、口の `start` の結果をそのまま返す |
+| `POST /api/phone-verification/verify` | authenticated | `{ phoneNumber, proof }`。証し(`{ kind: "token", token }` か `{ kind: "code", challengeId, code }`)を口の `confirm` で照らし、番号と認証日時を保存して返す |
 
-- client: `services/client/phoneVerification.ts` の `checkPhoneAvailability`・`verifyPhone`(axios)
+- 断り: 400 = 入力の誤り・証しが通らない(理由ごとの文)/ 409 = 番号がほかの利用者の物 / 429 = 回数の上限 / 503 = 使えない(`none`、サーバーと画面の実装の食い違い)。提供元の障害と設定の不足は隠さず 500
+
+- client: `services/client/phoneVerification.ts` の `startPhoneVerification`・`verifyPhone`(axios)
 - 判定: `utils/phoneVerificationGuard.ts` の `isPhoneVerified`・`requirePhoneVerification`(403)・`getPhoneVerificationStatus`
-- スキーマ: `entities/phoneVerification.ts` の `PhoneCheckSchema`・`PhoneVerificationSchema`。OTP の桁数・有効期限は `constants/`
+- スキーマ: `entities/phoneVerification.ts` の `PhoneVerificationStartSchema`・`PhoneVerificationSchema`。OTP の桁数・有効期限は `constants/`、失敗の文言は `constants/texts.ts`
 - `index.ts` は client でも読める物(定数・スキーマ・判定)
 
 ## Internals
 
-- フック: `usePhoneVerification`(手順の状態と認証の口の呼び出し)・`usePhoneVerificationModal`(Promise で認証を求める)
-  - 画面の側の口の操作は auth の `getAuthClientOperations()`(`@/domains/core/auth/services/client/authClientPort`)から得る。`firebase/auth` は読まない(口は `src/lib/authBackend` の点 authClient)
-  - 送る = `linkPhoneNumber`(登録 = add、変更 = replace、人の確認は reCAPTCHA の置き場の id、期限切れは `onChallengeExpired`)・再送 = 前の続きを `clear` して同じ操作をもう一度・照らす = 続きの `confirm`(ID トークンを返す)・ログインの待ちは `observeSession`(5 秒。聞き始められなければ `onError` ですぐ失敗)
-  - 文言は提供元の誤りの名前で引く(口の誤りは cause に持つ: auth の `providerErrorCode` を `getFirebasePhoneAuthErrorMessage` に渡す)
-- サーバー: `checkPhoneAvailability`(重複の確認)・`verifyPhoneOtp`(ID トークンを認証の口 `verifyCredential` で照合し(失効・無効化も拒む)、照合結果の番号との一致を確かめる)
-  - 口の操作は auth の `getAuthOperations`(`@/domains/auth/services/server/authPort`)から得る。Firebase Admin は直接読まない(口は `src/lib/authBackend`)
-  - 照合の失敗はどれも 401(提供元の未設定・通信の障害も今は 401 に含めている)
-  - 照合の後、証明がログイン中の利用者自身のアカウントのものかを確かめ、違えば 403(`ownProviderAccount.ts` の `isOwnProviderAccount`。注文 10 のただ 1 つの振る舞いの変化: 前は他人のアカウントで確かめた番号も通った)
-    - 通すのは (a) uid = `users.id`(アプリのカスタムトークンのアカウント)・(b) セッションが運ぶ身元(発行者・subject)と同じ・(c) 身元を運ばない古いトークンなら、証明の発行元でのその利用者の身元(auth の `identityFor`、身元の表)と同じ、のどれか
-    - (a) を通す訳: 根の `useFirebaseAuthSync` が Firebase のセッションの無い利用者(LINE などの外部ログイン・自前のパスワード・Firebase のセッションが切れた後)を `createFirebaseToken`(uid = `users.id`)でサインインさせるので、その人の証明の uid は `users.id` になる
-    - 身元はサービスの中で auth の `getSessionCarried` から読む(ルートはセッションの API を読まない)
-- 書き込みは user が持つ: `verifyPhoneOtp` が user の `updatePhoneVerified`(`@/domains/core/user/services/server/phoneVerification`、重複の確認と base.update で監査を通す)を呼ぶ。番号の形式(`E164_PHONE_REGEX`・`formatToE164`・`formatForDisplay`)も user の `utils/phoneNumber`(札 pv_write_via_user / pv_phone_format)
+- フック: `usePhoneVerification`(手順の状態と口の呼び出し)・`usePhoneVerificationModal`(Promise で認証を求める)
+  - 画面の側の口 `getPhoneVerificationClientAdapter().bind({ requestCode })` だけを使う。`requestCode` = `/start` を呼ぶ `startPhoneVerification`(どの実装も、コードを送る前に呼ぶ)
+  - 送る・再送 = 前の続きを `clear` して口の `start`、照らす = 続きの `confirm` で得た証しを `/verify` へ。登録と変更の違いは画面の文だけ
+  - 続きは、画面を離れる時・リセット・送り直しの前に片づける。送っている間に画面を離れたら、後から届いた続きもすぐ片づける
+  - ログインしているかは自分で確かめない(API の 401 の文が出る)
+- 文言: 口の中立な理由 → 文の表は `constants/texts.ts` の 1 つだけで、サーバーの `DomainError` と画面の両方が引く。提供元の誤りの名前はこのドメインに出てこない
+  - 画面に出す文は `utils/phoneVerificationMessage.ts` が選ぶ: 自分の API の断り(400 番台・503)= サーバーの文 / 画面の側の口の失敗 = 表の文 / ほか = 操作ごとの代わりの文
+- サーバー: `startPhoneVerification`(番号の重なり → 口の `start`)・`verifyPhone`(口の `confirm` → 書き込み → 片づけ)
+  - 証しが示すのは「その番号を持っている」ことだけで、書く相手はいつもセッションの利用者
+  - 書き込みが成功しても失敗しても、確かめた番号の `discard` を答えの前に待って呼ぶ(一時のアカウントを残すと、次の確認からは前からある物に見えて消せない)。片づけの失敗は答えを変えない
+  - 消してよいかの判断 `isAppAccount` は auth が答える(`@/domains/core/auth/services/server/identity`)
+  - 口の誤りの写しは `services/server/portErrors.ts`。提供元の障害は、操作と誤りの名前だけを持つ誤りに替えて投げる(元の文には番号やトークンが入りうる)
+- 書き込みは user が持つ: `verifyPhone` が user の `updatePhoneVerified`(`@/domains/core/user/services/server/phoneVerification`、重複の確認と base.update で監査を通す)を呼ぶ。番号の形式(`E164_PHONE_REGEX`・`formatToE164`・`formatForDisplay`)も user の `utils/phoneNumber`(札 pv_write_via_user / pv_phone_format)
 - reCAPTCHA の置き場(`<Block id="phone-verification-recaptcha" />`)はこのドメインの根の常駐の部品 `plugs/rootMounts/recaptchaSlot.tsx`(根の枠の点 rootMounts、モーダルの外に 1 度だけ。閉じたドメインでは門番が外す。札 pv_recaptcha_slot)
 
 ## Verification
 
 - `pnpm test "src/app/(user)/(protected)/mypage/account/phone"`(loader の入切)
-- `pnpm test src/domains/core/auth/services/server/verifyIdTokenRevoked.test.ts`(verifyPhoneOtp の失効の検証)
-- `pnpm test src/domains/core/phoneVerification/services/server/ownProviderAccount.test.ts`(証明が本人のアカウントかの判定)
+- `pnpm test src/domains/core/phoneVerification`(始める・証しを照らすサービスの断りと片づけ、画面に出す文)
+- `pnpm test src/lib/phoneVerificationBackend`(口の契約と firebase の実装)
 - `FEATURE_GATE_CHECK=all pnpm test src/featureGate scripts/structure/proxies`(規則と依存の検査)
 
 ## Related

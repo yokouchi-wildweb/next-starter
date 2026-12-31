@@ -3,20 +3,18 @@
 このドキュメントでは、Firebase Phone Authentication を利用した SMS 認証機能のセットアップ手順をまとめます。
 Firebase Console と Google Cloud Console の両方で設定が必要です。
 
-## アーキテクチャ（ハイブリッド方式）
+選択表 `backend-selection.json` の `phoneVerification` で `firebase` を選んだ時の手順です。パスワードの持ち方（`auth`）は `firebase` でも `local` でもかまいません。
 
-本テンプレートでは「ハイブリッド方式」を採用しています：
+## 仕組み
 
-1. **Firebase側**: 既存ユーザー（メール認証済み）に電話番号プロバイダをリンク
-   - `linkWithPhoneNumber()` を使用
-   - 将来的なMFA（多要素認証）対応が可能
-   - アカウントリカバリーの手段として利用可能
+1. **Firebase 側**: SMS の送信とコードの照合だけを受け持つ
+   - 確認ごとに、アプリのログインとは別の一時的な Firebase のログインで確かめる
+   - 電話番号はログインのアカウントに結ばない
+   - 確認で新しく出来た電話番号だけのアカウントは、番号を保存した後にサーバーが消す
 
 2. **自前DB側**: `phoneNumber` と `phoneVerifiedAt` を保存
    - ビジネスロジックでの信用度判定に使用
    - 1電話番号1アカウントの制約を管理
-
-この方式により、Firebase の認証基盤の恩恵を受けつつ、自前のビジネスロジックにも対応できます。
 
 ---
 
@@ -88,18 +86,22 @@ Firebase Phone Authentication では reCAPTCHA Enterprise を使用して不正�
 
 ### 4.1 環境変数の確認
 
-SMS 認証に追加の環境変数は不要です。既存の Firebase 設定が正しく行われていれば動作します。
+画面の側は Firebase の公開の設定、サーバーの側はサービスアカウントの鍵を使います。`auth` に `local` を選んだリポでも、この 7 つが要ります。
 
 確認すべき環境変数：
 ```
 NEXT_PUBLIC_FIREBASE_API_KEY
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
 NEXT_PUBLIC_FIREBASE_PROJECT_ID
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+NEXT_PUBLIC_FIREBASE_APP_ID
+MY_SERVICE_ACCOUNT_KEY
 ```
 
 ### 4.2 reCAPTCHA コンテナの配置
 
-アプリケーション内で reCAPTCHA の invisible モードを使用するため、DOM 内に reCAPTCHA 用のコンテナ要素が必要です。本テンプレートでは `usePhoneVerification` フックが自動的に処理しますが、コンテナ ID（`phone-verification-recaptcha`）の要素がレンダリングされていることを確認してください。
+アプリケーション内で reCAPTCHA の invisible モードを使用するため、DOM 内に reCAPTCHA 用のコンテナ要素が必要です。コンテナ（ID `phone-verification-recaptcha`）は、機能 `phoneVerification` を開けると画面の根に自動で置かれます。
 
 ---
 
@@ -138,7 +140,7 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID
 
 ### 5.4 「この電話番号は既に使用されています」エラー
 
-**原因**: 別のユーザーアカウントで同じ電話番号が既に認証済み。
+**原因**: 別のユーザーが同じ電話番号を保存している（自前 DB の `phoneNumber`。Firebase に残っている番号は関係しない）。
 
 **解決方法**:
 - 本テンプレートでは1つの電話番号は1つのアカウントにのみ紐付け可能な仕様です
@@ -164,7 +166,7 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID
 
 - reCAPTCHA Enterprise による自動防御が有効
 - 異常な送信パターンは Firebase により自動的にブロックされる場合があります
-- アプリ側でもレート制限（再送信間隔など）を実装済み
+- アプリ側に送信回数の上限はまだ無い。Firebase 側の上限と、SMS を送れる地域の設定（Authentication の Settings）で抑える
 
 ---
 
@@ -172,6 +174,7 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID
 
 セットアップ完了後、以下の項目を確認してください：
 
+- [ ] 選択表の `phoneVerification` が `firebase`(`pnpm workflow backend-selection set phoneVerification firebase`)
 - [ ] 機能 `phoneVerification` を開けた(`pnpm ops features set phoneVerification on`。上流の既定は閉。中身は `src/domains/core/phoneVerification/README.md`)
 - [ ] Firebase Authentication で電話番号プロバイダが有効
 - [ ] Google Cloud Console で reCAPTCHA Enterprise API が有効
