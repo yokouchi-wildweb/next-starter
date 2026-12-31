@@ -3,6 +3,7 @@ from: git@github.com:yokouchi-wildweb/next-starter.git | branch:build/20261111-1
 date: 2026-12-31T14:00:00+09:00
 severity: breaking
 checkpoint: legacy-drop-final
+checkpoint_at: 110a825a5
 change: the leftovers of the auth switch are gone. Tables / columns: users.provider_type, provider_uid, local_password, failed_login_count, locked_until, last_failed_login_at, the enum user_provider_type, the index users_provider_type_uid_idx, the tables user_line_profiles and user_x_profiles (the data lives in auth_identities, auth_password_credentials, auth_use_grants, auth_provider_keys, auth_provider_infos). Tools: the tasks auth:switch, auth:identity-backfill, auth:identity-check and the 503 auth_switch_pending gate that held an unswitched project. The domain and feature userLineProfile are gone; userXProfile keeps the X API use and its service, without a table. Kept: users_email_uq and normalizeEmail, taskBackup, user:hard-delete, setting:maintenance-unlock, the strict maintenance level
 why: sheet 06 of the backend-auth council (orders 56 57, D154): the final form of the auth base; it does not wait for every fork's switch
 required_actions:
