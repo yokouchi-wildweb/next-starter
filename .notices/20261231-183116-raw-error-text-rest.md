@@ -1,0 +1,12 @@
+# DOWNSTREAM NOTICE id:20261231-183116-raw-error-text-rest
+from: git@github.com:yokouchi-wildweb/next-starter.git | branch:build/20261026-152333-shared-shelf.4r | commit:- (this commit)
+date: 2026-12-31T18:31:16+09:00
+severity: info
+checkpoint: raw-error-text-rest
+change: (1) coin purchase: any failure to start the payment (paypal, paidy, redirect, unknown launcher) shows 「購入処理の開始に失敗しました」 instead of raw SDK or config text; closed by the user and rejected are unchanged. `executePaymentLaunch` no longer throws and returns `failed` with an `HttpError` (the raw failure in `cause` and the console) | (2) admin data import / export: every failure is a Japanese sentence, with the file, data row or column where known; SQL, values, axios, JSZip, zod and csv-parse text stay in the server log or the console | (3) the three `/api/data-migration/*` routes answer a failure as `{ message, code, details? }` (was `{ error, code, details? }`), status codes and `code` values unchanged | (4) lib/crud: a NOT NULL violation on a write says 「必須の項目が空です」, on a delete the old sentence stays | (5) lib/errors: `DomainError` takes an optional `cause`, never in the response body; the CRUD constraint errors carry the raw failure there
+why: users and admins read English, internal identifiers or the SQL statement with its values, and a write with an empty required column was told a sentence about deleting
+required_actions: none
+verify: `pnpm test src/domains/core/purchaseRequest/hooks/useCoinPurchase.render.test.tsx src/lib/dataMigration src/lib/crud/drizzle/service/errors.test.ts` passes
+manual_steps: -
+refs: src/domains/core/purchaseRequest/services/client/launchers/index.ts, src/lib/dataMigration/README.md (失敗の文), src/lib/dataMigration/import/importFailure.ts, src/lib/crud/drizzle/service/errors.ts, src/lib/errors/domainError.ts
+notes: the changes are the three commits right before this one | direct sale of oripa-do and pandora: src/domains/directSale/hooks/useDirectSalePurchase.ts:87 prints `launchResult.error.message`; it gets 「決済を開始できませんでした」 without an edit. Optional: `err(launchResult.error, "<own sentence>")` from @/lib/errors shows the screen's own sentence | own code that reads `error` from a /api/data-migration answer must read `message`; none found on the HEAD of 88-base, TriQ, boardgame-site, next-vnx, oripa-do, pandora on 2026-12-31. `chunkResults[].error` in the 200 answer of /api/data-migration/import keeps its key | an own launch handler may return any raw value as `error` (`LaunchHandlerResult`)
