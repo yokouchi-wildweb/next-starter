@@ -1,0 +1,12 @@
+# DOWNSTREAM NOTICE id:20261231-181736-admin-center-phone-row
+from: git@github.com:yokouchi-wildweb/next-starter.git | branch:build/20261026-152333-shared-shelf.4r | commit:- (this commit)
+date: 2026-12-31T18:17:36+09:00
+severity: info
+checkpoint: admin-center-phone-row
+change: below 640px (sm) AdminPage draws `center` as its own row in the page body, under the page title and before `tabs`, as wide as the body; the header row's center is empty there. From 640px on `center` stays in the middle of the header row and nothing moves. The header row keeps its height at every width
+why: on phones the admin tabs move from the header row to under the title, the body starts 60px lower and the row scrolls away with the page
+required_actions: none
+verify: `pnpm test src/app/admin/_layout/` passes
+manual_steps: -
+refs: src/app/admin/_layout/AdminPageCenter.tsx, src/app/admin/_layout/AdminPage.tsx, src/app/admin/_layout/README.md
+notes: the change is the commit right before this one, props unchanged | no switch back to the old place: a small part that must stay in the header row on phones goes into `actions` | `center` is mounted again when the width crosses 640px (e.g. a phone turned sideways): what it holds only inside itself (text being typed, a date chosen but not applied) and the focus are lost, what is in the URL or a store stays. Known case: the dashboard date fields of oripa-do and pandora (useAnalyticsSearchParams keeps the dates not yet applied in useState). To avoid it, hold the value above `center`, in the URL or in a store | right after the page opens `center` is mounted twice for a moment (the one of the other width is display:none and goes away): a part placed there must not send a one-time request, write the URL or take the focus in a mount effect | optional: a fork that hides `center` on phones itself (`hidden sm:block`) and draws its own phone copy in the body can drop both, the row does it now. Nothing shows twice until then, but on a page with frame fill the empty row adds 24px above the body: in oripa-do and pandora gacha-machines edit, gacha-prize, gacha-effect and raid-monitor (the dashboard has the pattern too, without a gap) | a fork with its own AdminHeader.replace.tsx gets the row without work, the `center` it receives draws nothing on phones | seen on the HEAD of 88-base, TriQ, boardgame-site, next-vnx, oripa-do, pandora on 2026-12-31: none replaces AdminHeader or AdminPage, none passes both `center` and `tabs`
