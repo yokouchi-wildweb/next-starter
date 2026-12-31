@@ -15,6 +15,7 @@ import { JSDOM } from "jsdom";
 import { useController, type Control } from "react-hook-form";
 
 import type { ScheduledEditDispatch } from "@/domains/core/messaging/hooks/useScheduledEdit";
+import { createHttpError } from "@/lib/errors";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
 const g = globalThis as Record<string, unknown>;
@@ -56,7 +57,7 @@ mock.module("@/domains/core/messaging/services/client/adminMessagingClient", {
   namedExports: {
     editAdminScheduledDispatch: async (id: string, body: Record<string, unknown>) => {
       patches.push({ id, body });
-      if (failWith) throw new Error(failWith);
+      if (failWith) throw createHttpError({ message: failWith, status: 409 });
       return { ...DISPATCH, scheduledAt: (body.scheduledAt as string) ?? DISPATCH.scheduledAt };
     },
     getAdminDispatchEditOptions: async (id: string) => {

@@ -8,6 +8,7 @@ import { createElement } from "react";
 import { JSDOM } from "jsdom";
 
 import type { User } from "@/domains/core/user/entities";
+import { createHttpError } from "@/lib/errors";
 
 import type { UseGeneralUserListTableOptions, UseGeneralUserListTableReturn } from "./useGeneralUserListTable";
 
@@ -71,7 +72,7 @@ mock.module("@/domains/core/user/hooks/useSoftDeleteUser", {
     useSoftDeleteUser: () => ({
       trigger: async ({ userId }: { userId: string }) => {
         deleted.push(userId);
-        if (deleteFails) throw new Error("削除できません(テスト)");
+        if (deleteFails) throw createHttpError({ message: "削除できません(テスト)" });
       },
       isMutating: false,
     }),

@@ -12,6 +12,8 @@ import assert from "node:assert/strict";
 import { createElement, type ReactNode } from "react";
 import { JSDOM } from "jsdom";
 
+import { createHttpError } from "@/lib/errors";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
@@ -424,7 +426,7 @@ test("読み込み中・取れない時は普通の Modal(書く欄なし)", asy
   assert.equal(formArgs, null, "書く欄の hook はまだ呼ばない");
   await loading.unmount();
 
-  modalState = { ...baseModal(), state: "error", options: null, error: new Error("見つかりません") };
+  modalState = { ...baseModal(), state: "error", options: null, error: createHttpError({ message: "見つかりません" }) };
   const failed = await render(createElement(AdminMessageTemplateModal, { ...open, templateId: "t1" }));
   assert.match(failed.container.textContent ?? "", /見つかりません/);
   assert.equal(failed.container.querySelector("[data-slot=template-editor]"), null);

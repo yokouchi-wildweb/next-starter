@@ -8,6 +8,9 @@ import assert from "node:assert/strict";
 import { createElement, type ReactNode } from "react";
 import { JSDOM } from "jsdom";
 
+import { createHttpError } from "@/lib/errors";
+import { ChunkRunError } from "@/utils/runInChunks";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
@@ -151,7 +154,7 @@ test("確かめた後に入力を変えると実行が消える", async () => {
 });
 
 test("失敗はその message を出し、onDone しない", async () => {
-  failure = new Error("1 回に付けられるのは 1000 人までです(2 束のうち 1 束まで済み)");
+  failure = new ChunkRunError(createHttpError({ message: "1 回に付けられるのは 1000 人までです" }), 1, 2, []);
   const view = await render(["u1", "u2"]);
   await click(view.container, "まとめて付与");
   await fill(view.container);

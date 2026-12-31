@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import { createElement, type ReactNode } from "react";
 import { JSDOM } from "jsdom";
 
+import { createHttpError } from "@/lib/errors";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
@@ -138,7 +140,7 @@ test("確かめた後に入力を変えると実行が消える。失敗は mess
   assert.ok(byText(view.container, "実行"));
   await click(view.container, `pick:${TARGET}:有効`);
   assert.equal(byText(view.container, "実行"), undefined);
-  failure = new Error("管理者のみ操作できます");
+  failure = createHttpError({ message: "管理者のみ操作できます" });
   await click(view.container, "確かめる");
   assert.match(view.container.textContent ?? "", /管理者のみ操作できます/);
   assert.deepEqual(events, []);

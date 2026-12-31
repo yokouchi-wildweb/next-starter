@@ -3,8 +3,13 @@
 // 済んだ束の結果と何束目まで済んだかを ChunkRunError に持たせて投げる(済んだ束は戻さない。呼び手が結果を見て打ち直す)。
 // 例: 1 回の上限のある管理の一括 API を、上限を超える選択に対して呼ぶ hook(useBulkGrantWallet・useBulkChangeUserStatus)
 
-/** 途中の束で止まった時の失敗。message は元の失敗の message に済んだ束の数を足した物 */
-export class ChunkRunError<R> extends Error {
+import { HttpError, normalizeHttpError } from "@/lib/errors";
+
+/**
+ * 途中の束で止まった時の失敗。message は元の失敗の見せる文に済んだ束の数を足した物。
+ * 見せる文なので HttpError を継ぐ(素の Error の文は err が画面に出さない)。元の失敗が HttpError でなければ既定の文を使い、生の文は cause に残す
+ */
+export class ChunkRunError<R> extends HttpError {
   /** 済んだ束の数(= results の長さ) */
   readonly doneChunks: number;
   /** 束の総数 */
@@ -13,8 +18,8 @@ export class ChunkRunError<R> extends Error {
   readonly results: R[];
 
   constructor(cause: unknown, doneChunks: number, totalChunks: number, results: R[]) {
-    const base = cause instanceof Error ? cause.message : String(cause);
-    super(`${base}(${totalChunks} 束のうち ${doneChunks} 束まで済み)`, { cause });
+    const base = normalizeHttpError(cause).message;
+    super({ message: `${base}(${totalChunks} 束のうち ${doneChunks} 束まで済み)`, cause });
     this.name = "ChunkRunError";
     this.doneChunks = doneChunks;
     this.totalChunks = totalChunks;

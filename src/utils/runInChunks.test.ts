@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { createHttpError, err } from "@/lib/errors";
+
 import { ChunkRunError, chunksOf, runInChunks } from "./runInChunks";
 
 test("chunksOf: 決まった大きさに分け、最後は短い。空なら束 0。大きさは正の整数", () => {
@@ -30,7 +32,7 @@ test("runInChunks: 束ごとに順に(並列にせず)呼び、結果を束の�
 
 test("runInChunks: 途中の束で失敗したらそこで止め、済んだ束の結果と何束目までを持って投げる", async () => {
   const calls: number[] = [];
-  const failure = new Error("上限を超えています");
+  const failure = createHttpError({ message: "上限を超えています" });
   await assert.rejects(
     runInChunks([1, 2, 3, 4, 5], 2, async (chunk, index) => {
       calls.push(index);
@@ -44,8 +46,16 @@ test("runInChunks: 途中の束で失敗したらそこで止め、済んだ束�
       assert.deepEqual(error.results, [2]);
       assert.equal(error.cause, failure);
       assert.match(error.message, /上限を超えています\(3 束のうち 1 束まで済み\)/);
+      assert.equal(err(error, "付与に失敗しました"), error.message, "何束まで済んだかは画面に出る");
       return true;
     },
   );
   assert.deepEqual(calls, [0, 1], "失敗の後の束は送らない");
+});
+
+test("ChunkRunError: 元の失敗が生の英語でも、画面の文は日本語と済んだ束の数。生の失敗は cause に残る", () => {
+  const raw = new Error("Network Error");
+  const error = new ChunkRunError(raw, 1, 2, []);
+  assert.equal(err(error, "付与に失敗しました"), "リクエストに失敗しました(2 束のうち 1 束まで済み)");
+  assert.equal(error.cause, raw);
 });

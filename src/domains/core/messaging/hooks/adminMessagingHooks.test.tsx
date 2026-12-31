@@ -12,6 +12,8 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { JSDOM } from "jsdom";
 
+import { createHttpError } from "@/lib/errors";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>");
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
@@ -41,7 +43,7 @@ mock.module("@/domains/core/messaging/services/client/adminMessagingClient", {
     },
     bulkDeleteAdminDispatches: async (ids: readonly string[]) => {
       operations.push(["bulkDelete", [...ids]]);
-      if (failBulk) throw new Error("だめ");
+      if (failBulk) throw createHttpError({ message: "だめ" });
       return {
         results: ids.map((id) =>
           id === "locked"

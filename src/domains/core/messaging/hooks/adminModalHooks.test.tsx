@@ -16,6 +16,8 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { JSDOM } from "jsdom";
 
+import { createHttpError } from "@/lib/errors";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>");
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
@@ -67,7 +69,7 @@ let nextUnchanged = false;
 const maybeFail = () => {
   if (failNext) {
     failNext = false;
-    throw new Error("だめ");
+    throw createHttpError({ message: "だめ" });
   }
 };
 mock.module("@/domains/core/messaging/services/client/templateClient", {

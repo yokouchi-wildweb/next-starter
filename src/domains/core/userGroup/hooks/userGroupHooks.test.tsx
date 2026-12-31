@@ -12,6 +12,8 @@ import assert from "node:assert/strict";
 import { createElement, useState } from "react";
 import { JSDOM } from "jsdom";
 
+import { createHttpError } from "@/lib/errors";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>");
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
@@ -109,7 +111,7 @@ mock.module("@/domains/core/userGroup/services/client/userGroupAdminClient", {
     updateStaticMembers: async (id: string, input: Record<string, unknown>) => {
       calls.push(["members", id, input]);
       if (input.mode === "remove") return { memberCount: 1 };
-      if (input.mode === "add" && (input.userIds as string[]).includes("over")) throw new Error("人数の上限を超えます");
+      if (input.mode === "add" && (input.userIds as string[]).includes("over")) throw createHttpError({ message: "人数の上限を超えます" });
       if (input.mode === "add") return { group: detail({ id, kind: "static" }), members: { status: "added", added: 1, skipped: 0, memberCount: 2 } };
       return { group: detail({ id, kind: "static", name: "固定" }), members: staticRounds.shift() };
     },
@@ -399,7 +401,7 @@ test("useUserGroupEstimate: 押した時だけ数える、理由はサーバー�
   assert.equal(e().stale, false);
   await act(async () => view.value().setDefinition({ part: "role", args: { roles: ["user"] } }));
   assert.equal(e().stale, true);
-  estimateError = new Error("時間の上限で数えられませんでした");
+  estimateError = createHttpError({ message: "時間の上限で数えられませんでした" });
   await act(async () => e().run());
   assert.equal(e().reason, "時間の上限で数えられませんでした");
   assert.equal(e().result, null);

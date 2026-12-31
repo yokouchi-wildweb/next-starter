@@ -9,6 +9,8 @@ import { createElement, useEffect } from "react";
 import { JSDOM } from "jsdom";
 import { z } from "zod";
 
+import { createHttpError } from "@/lib/errors";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>");
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
@@ -34,7 +36,7 @@ mock.module("./useUpdateSetting", {
       isMutating: false,
       trigger: async (arg: unknown) => {
         saved.push(arg);
-        if (fail) throw new Error("保存できませんでした");
+        if (fail) throw createHttpError({ message: "保存できませんでした" });
       },
     }),
   },
@@ -44,7 +46,7 @@ mock.module("../services/client/adminSetupClient", {
     adminSetupClient: {
       initialize: async (input: unknown) => {
         saved.push(input);
-        if (fail) throw new Error("作れませんでした");
+        if (fail) throw createHttpError({ message: "作れませんでした" });
         return {};
       },
     },
