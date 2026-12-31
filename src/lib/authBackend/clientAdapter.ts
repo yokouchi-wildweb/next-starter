@@ -50,6 +50,12 @@ export type PhoneLinkChallenge = {
   clear(): void;
 };
 
+/** observeSession の任意の受け手 */
+export type ObserveSessionOptions = {
+  /** 聞き始められなかった(やめた後は呼ばない) */
+  onError?: (error: unknown) => void;
+};
+
 /**
  * 画面の側の口の操作。どの実装を選んでも呼び手は同じ操作を呼ぶ。扱わない操作は AuthOperationUnsupportedError。
  * R = bind で渡したアプリのセッションの操作のログインの結果(signInWithPassword の app で返る)
@@ -61,8 +67,12 @@ export type AuthClientOperations<R = never> = {
   signInWithToken(token: string): Promise<AuthClientSession>;
   /** ログインしていなくても成功する */
   signOut(): Promise<void>;
-  /** 今のログインの変わり目を聞く。listener は今の状態ですぐ 1 回呼ばれる。戻り値 = 聞くのをやめる */
-  observeSession(listener: (session: AuthClientSession | null) => void): () => void;
+  /**
+   * 今のログインの変わり目を聞く。listener は今の状態ですぐ 1 回呼ばれる。戻り値 = 聞くのをやめる。
+   * 聞き始められなかった時(提供元の SDK を読めない等)は listener を呼ばず onError を 1 回呼ぶ(null は「ログインしていない」の意味なので渡さない)。
+   * onError が無ければ console.error に 1 回出す。聞き直すには、もう一度呼ぶ
+   */
+  observeSession(listener: (session: AuthClientSession | null) => void, options?: ObserveSessionOptions): () => void;
   /** 今のログインのトークン(ログインしていなければ null)。refresh: true = 提供元から読み直して新しいトークンを得る */
   getIdToken(options?: { refresh?: boolean }): Promise<string | null>;
   /** 確認のコードを送る。番号が別のアカウントで使われていれば(送る時か confirm で)AuthAccountExistsError("phoneNumber") */

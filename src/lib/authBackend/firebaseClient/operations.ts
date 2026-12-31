@@ -112,7 +112,7 @@ function requireUser(sdk: FirebaseClientSdk): FirebaseClientUser {
   return user;
 }
 
-/** 実装 firebase の操作。loadSdk = 呼ぶ時に SDK を読む(1 度読めば同じ物を返してよい) */
+/** 実装 firebase の操作。loadSdk = 呼ぶ時に SDK を読む(1 度読めば同じ物を返してよい。失敗は覚えずに次の呼び出しで読み直す: ./sharedLoad.ts) */
 export function createFirebaseAuthClientOperations(loadSdk: () => Promise<FirebaseClientSdk>): AuthClientOperations {
   return {
     signInWithPassword: (input) =>
@@ -131,13 +131,20 @@ export function createFirebaseAuthClientOperations(loadSdk: () => Promise<Fireba
 
     signOut: () => mapped(async () => (await loadSdk()).signOut()),
 
-    observeSession(listener) {
+    observeSession(listener, options) {
       let stopped = false;
       let unsubscribe: (() => void) | null = null;
-      void loadSdk().then((sdk) => {
-        if (stopped) return;
-        unsubscribe = sdk.onAuthStateChanged((user) => listener(user ? toSession(user) : null));
-      });
+      loadSdk().then(
+        (sdk) => {
+          if (stopped) return;
+          unsubscribe = sdk.onAuthStateChanged((user) => listener(user ? toSession(user) : null));
+        },
+        (error: unknown) => {
+          if (stopped) return;
+          if (options?.onError) options.onError(mapError(error));
+          else console.error("[authBackend] failed to load the auth SDK; observeSession is not observing", error);
+        },
+      );
       return () => {
         stopped = true;
         unsubscribe?.();

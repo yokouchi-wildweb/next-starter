@@ -6,7 +6,8 @@ import type { BackendDeclaration } from "@/lib/backends";
 import { firebaseClientMissing, type FirebaseClientRequiredKey } from "@/lib/firebase";
 
 import type { AuthClientAdapter } from "../../points";
-import { createFirebaseAuthClientOperations, type FirebaseClientSdk } from "../../firebaseClient/operations";
+import { createFirebaseAuthClientOperations } from "../../firebaseClient/operations";
+import { createSharedLoad } from "../../firebaseClient/sharedLoad";
 
 export const declaration = {
   provides: [
@@ -42,8 +43,7 @@ const ENV_OF: Record<FirebaseClientRequiredKey, string> = {
   appId: "NEXT_PUBLIC_FIREBASE_APP_ID",
 };
 
-let sdk: Promise<FirebaseClientSdk> | null = null;
-const loadSdk = () => (sdk ??= import("../../firebaseClient/sdk").then((m) => m.firebaseClientSdk));
+const loadSdk = createSharedLoad(() => import("../../firebaseClient/sdk").then((m) => m.firebaseClientSdk));
 
 const operations = createFirebaseAuthClientOperations(loadSdk);
 

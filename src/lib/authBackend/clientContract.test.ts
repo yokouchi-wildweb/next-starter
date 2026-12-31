@@ -74,12 +74,14 @@ let authClientContract: typeof import("./clientContract").authClientContract;
 let authClientContractAccount: typeof import("./clientContract").authClientContractAccount;
 let localAdapter: AuthClientAdapter;
 let ops: typeof import("./firebaseClient/operations");
+let sharedLoad: typeof import("./firebaseClient/sharedLoad");
 let errors: typeof import("./errors");
 
 before(async () => {
   ({ authClientContract, authClientContractAccount } = await import("./clientContract"));
   ({ adapter: localAdapter } = await import("./plugs/authClient/local"));
   ops = await import("./firebaseClient/operations");
+  sharedLoad = await import("./firebaseClient/sharedLoad");
   errors = await import("./errors");
 });
 
@@ -140,4 +142,59 @@ test("firebase: 聞くのを SDK を読む前にやめれば購読しない", as
   stop();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(subscribed, 0);
+});
+
+/** 待っている約束の続きを流す */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("firebase: SDK の読み込みに 1 度失敗しても、次の操作は読み直して通る。同時の操作は 1 度の読み込みを分け合う", async () => {
+  const sdk = createFakeFirebaseClientSdk([authClientContractAccount]);
+  const offline = new Error("Failed to load chunk");
+  let loads = 0;
+  const auth = ops.createFirebaseAuthClientOperations(
+    sharedLoad.createSharedLoad(async () => {
+      loads++;
+      if (loads === 1) throw offline;
+      return sdk;
+    }),
+  );
+  const failed = await Promise.allSettled([auth.signOut(), auth.getIdToken()]);
+  assert.deepEqual(failed.map((r) => r.status === "rejected" && r.reason), [offline, offline]);
+  assert.equal(loads, 1);
+
+  await Promise.all([auth.signOut(), auth.getIdToken()]);
+  await auth.signOut();
+  assert.equal(loads, 2);
+});
+
+test("firebase: SDK を読めなければ observeSession は listener を呼ばず onError に 1 回伝え、無ければ console.error に 1 回出す", async (t) => {
+  const offline = new Error("Failed to load chunk");
+  const auth = ops.createFirebaseAuthClientOperations(async () => {
+    throw offline;
+  });
+  const logged = t.mock.method(console, "error", () => {});
+  const sessions: unknown[] = [];
+  const failures: unknown[] = [];
+  auth.observeSession((session) => sessions.push(session), { onError: (error) => failures.push(error) });
+  await settle();
+  assert.deepEqual(failures, [offline]);
+  assert.equal(logged.mock.callCount(), 0);
+
+  auth.observeSession((session) => sessions.push(session));
+  await settle();
+  assert.equal(logged.mock.callCount(), 1);
+  assert.deepEqual(sessions, []);
+});
+
+test("firebase: 聞くのを読み込みの失敗の前にやめれば、onError も console.error も呼ばない", async (t) => {
+  const auth = ops.createFirebaseAuthClientOperations(async () => {
+    throw new Error("Failed to load chunk");
+  });
+  const logged = t.mock.method(console, "error", () => {});
+  let failures = 0;
+  auth.observeSession(() => {}, { onError: () => void failures++ })();
+  auth.observeSession(() => {})();
+  await settle();
+  assert.equal(failures, 0);
+  assert.equal(logged.mock.callCount(), 0);
 });

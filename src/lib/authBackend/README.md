@@ -54,7 +54,10 @@ const { session, idToken, app } = await auth.signInWithPassword({ email, passwor
 if (idToken !== null) await createSession({ idToken }); // 提供元のトークンをアプリのセッションに替える(firebase)
 // idToken === null → 実装がもうアプリのセッションを作った(local)。app = 渡した操作が返した result
 
-const stop = auth.observeSession((session) => { /* 今の状態ですぐ 1 回、変わるたびに */ });
+const stop = auth.observeSession(
+  (session) => { /* 今の状態ですぐ 1 回、変わるたびに */ },
+  { onError: (error) => { /* 聞き始められなかった(任意) */ } },
+);
 ```
 
 - 選んだ実装が扱わない操作は `AuthOperationUnsupportedError` を投げる(local の `observeSession` は同期で投げる)
@@ -132,7 +135,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `signInWithPassword({ email, password })` → `AuthClientSignIn<R>` = `{ session, idToken, app }`(idToken = サーバーの `verifyCredential({ kind: "idToken" })` に渡すトークン、null = 実装がもうアプリのセッションを作った。app = アプリのセッションの操作でログインした時のその結果 R、提供元でのログインは null)
   - `signInWithToken(token)` → `AuthClientSession`(サーバーが発行したトークン(Firebase のカスタムトークン等)でのログイン)
   - `signOut()`(ログインしていなくても成功)
-  - `observeSession(listener)` → 聞くのをやめる関数(listener は今の状態ですぐ 1 回)
+  - `observeSession(listener, { onError? }?)` → 聞くのをやめる関数(listener は今の状態ですぐ 1 回)。聞き始められなかった時(SDK を読めない等)は listener を呼ばず `onError(error)` を 1 回(無ければ `console.error` を 1 回)。null は「ログインしていない」の意味だけに使う
   - `getIdToken({ refresh? })` → トークンか null(`refresh: true` = 読み直して新しく)
   - `linkPhoneNumber({ phoneNumber, mode: "add" | "replace", challengeContainer, onChallengeExpired? })` → `PhoneLinkChallenge` = `{ confirm(code) → AuthClientSignIn, clear() }`(人の確認(reCAPTCHA)は `challengeContainer` の要素か id に置く。その有効期限が切れると `onChallengeExpired` を呼ぶ。ログインしていなければ `AuthCredentialRejectedError`、番号のぶつかりは `AuthAccountExistsError("phoneNumber")`)
   - 電話の `AuthClientSignIn` は提供元でのログインなので `app` はいつも null
@@ -188,8 +191,8 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 - サーバーの firebase の操作は `firebase/operations.ts` の `createFirebaseAuthOperations(getAuth)`。Auth は呼ぶ時に得る(未設定なら `FirebaseNotConfiguredError` を素通し)。Firebase の誤りの名前(`auth/…`)だけを口の誤りに写し、通信の障害はそのまま投げる
 - 電話番号を外す時は phone のプロバイダーも外す(`phoneNumber: null` と `providersToUnlink` は同時に渡せないので 2 回に分ける)
 - local の照合は在らない・未設定・無効化を同じ拒否にする(どれかを外に漏らさない)
-- 画面の側の firebase の操作は `firebaseClient/operations.ts` の `createFirebaseAuthClientOperations(loadSdk)`。SDK の口 `FirebaseClientSdk`(auth を束ねた薄い関数)の本物は `firebaseClient/sdk.ts` だけがブラウザの SDK(`@/lib/firebase/client`)を読み、項目が遅い import で 1 度だけ読む。設定済みの判定は純粋な `isFirebaseClientConfigured`(`@/lib/firebase`)
-  - `observeSession` は SDK を読んでから購読する。読む前にやめれば購読しない
+- 画面の側の firebase の操作は `firebaseClient/operations.ts` の `createFirebaseAuthClientOperations(loadSdk)`。SDK の口 `FirebaseClientSdk`(auth を束ねた薄い関数)の本物は `firebaseClient/sdk.ts` だけがブラウザの SDK(`@/lib/firebase/client`)を読み、項目が遅い import で 1 度だけ読む(`firebaseClient/sharedLoad.ts`: 同時の呼び出しは 1 つにまとめ、失敗は覚えずに次の操作で読み直す)。設定済みの判定は純粋な `isFirebaseClientConfigured`(`@/lib/firebase`)
+  - `observeSession` は SDK を読んでから購読する。読む前にやめれば購読せず、読めなくても `onError` を呼ばない
   - `linkPhoneNumber` は読み直してトークンを新しくしてから、add = `linkWithPhoneNumber`、replace = `verifyPhoneNumber` → 今の phone を外す(無ければ飛ばす) → `linkWithCredential`
   - 写す誤りの名前: 資格の拒否 = wrong-password・invalid-credential・user-not-found・user-disabled・invalid-custom-token・invalid-verification-code ほか、電話番号のぶつかり = credential-already-in-use・provider-already-linked ほか(一覧は operations.ts)。ほかは素通し(電話の文言は呼び手が cause の名前から決める)
 

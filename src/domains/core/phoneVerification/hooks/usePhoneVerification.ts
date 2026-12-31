@@ -87,13 +87,23 @@ const waitForSession = (): Promise<AuthClientSession> => {
     }, AUTH_READY_TIMEOUT);
 
     try {
-      unsubscribe = getAuthClientOperations().observeSession((session) => {
-        if (session && !settled) {
-          finish();
-          debugLog("Auth session is ready");
-          resolve(session);
-        }
-      });
+      unsubscribe = getAuthClientOperations().observeSession(
+        (session) => {
+          if (session && !settled) {
+            finish();
+            debugLog("Auth session is ready");
+            resolve(session);
+          }
+        },
+        {
+          // 聞き始められなかった(提供元の SDK を読めない等): タイムアウトを待たずに失敗にする
+          onError: (error) => {
+            if (settled) return;
+            finish();
+            reject(error);
+          },
+        },
+      );
       // すぐ呼ばれて済んでいたら、ここで聞くのをやめる
       if (settled) unsubscribe();
     } catch (error) {

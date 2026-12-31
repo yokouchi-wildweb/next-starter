@@ -18,6 +18,7 @@ export type {
   AuthClientOperations,
   AuthClientSession,
   AuthClientSignIn,
+  ObserveSessionOptions,
   PasswordSignInInput,
   PhoneLinkChallenge,
   PhoneLinkInput,
