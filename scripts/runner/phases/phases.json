@@ -39,6 +39,7 @@
       "cron",
       "routes",
       "admin-menu",
+      "user-menu",
       "proxies",
       "styles",
       "bundle",

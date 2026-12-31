@@ -16,6 +16,8 @@ import type {
 import type { AdminDashboardSectionDefinition } from "@/domains/core/admin/dashboard/types";
 import { matchesPath } from "@/lib/pathPattern/index.mjs";
 
+import { pathOf, routeExists } from "../routes/pages";
+
 /** 受け口の 1 項目(ファイル名 = 名前、定義、隣の上書き) */
 export type MenuEntry<T> = {
   name: string;
@@ -40,26 +42,8 @@ export type DashboardSnapshot = {
 /** 門番の規則の要るところだけ(名前・住所・今の開閉) */
 export type GateRuleView = { name: string; pathPatterns: readonly string[]; enabled: boolean };
 
-const pathOf = (href: string): string => href.replace(/[?#].*$/, "") || "/";
-
 const merged = <T>(entry: MenuEntry<T>): T | null =>
   entry.definition === null ? null : ({ ...entry.definition, ...(entry.override?.value ?? {}) } as T);
-
-/** ルート地図の住所(動的セグメント [x]・[...x]・[[...x]] を含む)に当たるか */
-export function routeExists(href: string, routePaths: readonly string[]): boolean {
-  const segments = pathOf(href).split("/").filter(Boolean);
-  return routePaths.some((route) => {
-    const parts = route.split("/").filter(Boolean);
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-      if (/^\[\[\.\.\..+\]\]$/.test(part)) return true;
-      if (/^\[\.\.\..+\]$/.test(part)) return segments.length > i;
-      if (i >= segments.length) return false;
-      if (!/^\[.+\]$/.test(part) && part !== segments[i]) return false;
-    }
-    return parts.length === segments.length;
-  });
-}
 
 /** 住所に当たる規則(並びの順)。内部の住所だけ(外部 URL・// は当たらない) */
 export const matchingRules = (href: string, rules: readonly GateRuleView[]): GateRuleView[] =>

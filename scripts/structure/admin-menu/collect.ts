@@ -1,10 +1,10 @@
 // scripts/structure/admin-menu/collect.ts
 // 管理メニューの点(adminMenuCategories・adminMenuItems)・管理ダッシュボードの点(adminDashboardSections)の項目
 // (差す側の <ドメイン か lib>/plugs/<点>/、段 3 注文 26)・
-// ルート地図・門番の規則・設定の節を集める(読むだけ)。
+// 門番の規則・設定の節を集める(読むだけ。ルート地図は ../routes/pages.ts)。
 // 受け口の項目は生成の一覧でなく素のファイルから読む(上書きの前の上流の値で allowRoles の広がりを見るため)。中身の判定は ./inspect.ts
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -33,7 +33,6 @@ function plugsDirs(repoRoot: string, point: string): string[] {
     .filter((dir) => existsSync(join(repoRoot, dir)))
     .sort();
 }
-const ROUTE_MAP = "src/app/route-map.jsonl";
 
 const ITEM_FILE = /^([A-Za-z][A-Za-z0-9]*)\.tsx?$/;
 const OVERRIDE_FILE = /^([A-Za-z][A-Za-z0-9]*)\.override\.tsx?$/;
@@ -111,14 +110,6 @@ export async function readMenuSnapshot(repoRoot = REPO_ROOT): Promise<MenuSnapsh
 export async function readDashboardSnapshot(repoRoot = REPO_ROOT): Promise<DashboardSnapshot> {
   const sections = await readPoint<DashboardSnapshot["sections"][number]["definition"] & object>(repoRoot, DASHBOARD_SECTIONS, "section");
   return { sections: sections.entries, orphans: sections.orphans };
-}
-
-/** ルート地図のページの住所(1 行 1 JSON の path) */
-export function readRoutePaths(repoRoot = REPO_ROOT): string[] {
-  return readFileSync(join(repoRoot, ROUTE_MAP), "utf8")
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map((line) => (JSON.parse(line) as { path: string }).path);
 }
 
 export const readGateRules = (): GateRuleView[] =>

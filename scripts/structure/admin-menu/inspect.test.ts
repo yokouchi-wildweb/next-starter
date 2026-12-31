@@ -10,8 +10,9 @@ import { test } from "node:test";
 
 import { adminDomains } from "@/registry/adminDomains";
 
-import { readDashboardSnapshot, readMenuSnapshot, readRoutePaths } from "./collect";
-import { checkAdminDashboard, checkAdminMenu, coveringRule, routeExists, type DashboardSnapshot, type MenuSnapshot } from "./inspect";
+import { readRoutePaths, routeExists } from "../routes/pages";
+import { readDashboardSnapshot, readMenuSnapshot } from "./collect";
+import { checkAdminDashboard, checkAdminMenu, coveringRule, type DashboardSnapshot, type MenuSnapshot } from "./inspect";
 
 const routes = [
   "/admin",

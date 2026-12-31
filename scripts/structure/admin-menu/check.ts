@@ -9,7 +9,8 @@
 import { USER_ROLES } from "@/domains/core/user/constants";
 import { adminDomains } from "@/registry/adminDomains";
 
-import { readDashboardSnapshot, readGateRules, readMenuSnapshot, readRoutePaths, readSettingRows } from "./collect";
+import { readRoutePaths } from "../routes/pages";
+import { readDashboardSnapshot, readGateRules, readMenuSnapshot, readSettingRows } from "./collect";
 import { buildForRole, checkAdminDashboard, checkAdminMenu, renderForRole, type ShowMode } from "./inspect";
 
 const args = process.argv.slice(2).filter((a) => a !== "--");

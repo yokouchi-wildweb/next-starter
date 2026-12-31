@@ -260,8 +260,12 @@ fork だけのキーは上書きファイルの `export type Extra` に型を足
 | `header.authenticatedMenuItems` | config.ui.ts | ログイン中ユーザー用メニュー(`HeaderMenuItem[]`) |
 | `header.guestMenuItems` | config.ui.ts | 未ログインユーザー用メニュー |
 
-メニューの配列は上書きで丸ごと置き換わる。バッジは項目の `badge`(固定の ReactNode)で渡す。自分のコードから作る項目は点 `userMenuItems`(上の「名前付きの増設点」)で差す。
+既定の項目: ログイン中 = ホーム・マイページ、未ログイン = ホーム・ログイン・会員登録(ボトムナビも同じ)。メニューの配列は上書きで丸ごと置き換わる。バッジは項目の `badge`(固定の ReactNode)で渡す。自分のコードから作る項目は点 `userMenuItems`(上の「名前付きの増設点」)で差す。
 
+- 閉じた機能への項目は、子(`children`)・アクション(`menu`)も含めて数える前に外れる(`hooks/dropHiddenItems.ts`。ボトムナビとフッターのリンクも同じ。判定は棚の `Link` と同じ)。子が全部消えて自分の行き先も無い項目は、項目ごと外れる
+- 行き先のページが無い項目は `pnpm check user-menu` が止める(段階 ship = /sluice の検査)。見る物: ヘッダー・ボトムナビ・フッターのリンクと SNS・`logoLink`・`logout.redirectTo`・差した項目の、`/` で始まる住所
+  - 既定の値も fork の上書きも見る。fork が足した自分の鍵(`Extra`)と slot で替えた部品の中は見ない
+  - ページは `src/app/route-map.jsonl` で確かめる(`public/` のファイルは通す)。転送だけの住所や `/api` は、行き先のページの住所を書く
 - 今の認証の状態の項目が空(`[]`)なら、ナビの部品(PC のナビ・SP の開閉ボタンとメニューのパネル)を描かない。ヘッダー・ブランド・右の CTA は残る(例: ログイン中のメニューをボトムナビだけに出す)
 
 ### Footer の設定
@@ -273,9 +277,11 @@ fork だけのキーは上書きファイルの `export type Extra` に型を足
 | `footer.enabled` | config.ts | `false` でフッター全体を非表示 |
 | `footer.visibility` | config.ts | SP/PC 別の表示制御(`{ sp, pc }`) |
 | `footer.sns.enabled` | config.ts | SNS リンクの表示 |
-| `footer.sns.links` | config.ui.ts | SNS リンク一覧(`SocialLinkItem[]`、react-icons を使用) |
+| `footer.sns.links` | config.ui.ts | SNS リンク一覧(`SocialLinkItem[]`、react-icons を使用)。既定は空 = 行を描かない。自分のアカウントの URL を書く |
 | `footer.linksEnabled` / `footer.links` / `footer.linkSeparator` | config.ts | フッターリンクの表示・一覧(利用規約等)・区切り |
 | `footer.copyright.enabled` / `.year` / `.format` / `.customText` | config.ts | コピーライト(format = `simple` / `allRights` / `full` / `custom`) |
+
+描く行(SNS・リンク・コピーライト)が 1 つも無いときは、フッターの帯ごと描かない。
 
 ### BottomNav の設定
 
@@ -385,4 +391,5 @@ fork の CSS はこの名前で狙う(`[data-slot="header-shell"]` など)。
 
 - `pnpm test 'src/app/(user)/_layout/'`(slot と props なしの描画・部品の slot・UserPage の幅の既定・data-slot の一覧と要素の照合 `UserFrame.test.tsx`)
 - `pnpm test src/app/_layout/frame/`(部位の一覧と CSS の規則の一致・読み手の行の選び方)
+- `pnpm check user-menu`(メニューの行き先)と `pnpm test scripts/structure/user-menu`
 - `pnpm test scripts/structure/routes/screens.test.mjs`(1 行スイッチ・孤立した `.replace`)

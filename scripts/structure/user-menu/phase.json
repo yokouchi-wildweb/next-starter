@@ -1,0 +1,1 @@
+{ "check": "check.ts", "phases": ["ship"], "after": ["extensions", "routes"], "watch": ["src/**", "public/**", "eslint-rules/resolve-import.mjs", "scripts/structure/user-menu/**", "scripts/structure/routes/pages.ts", "tsconfig.json", "package.json", "pnpm-lock.yaml", "scripts/runner/phases/**", "scripts/runner/preload/**"] }
