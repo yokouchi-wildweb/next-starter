@@ -32,12 +32,8 @@ mock.module("./emailPassword", { namedExports: { ownPasswordOpenFor: () => true 
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
-      checkLockState: () => ({ kind: "none" }),
       updateLastAuthenticated: async () => {},
-      recordFailedLogin: async () => ({ kind: "none", failedLoginCount: 1 }),
     },
-    formatShortLockMessage: () => "locked",
-    PERMANENT_LOCK_MESSAGE: "permanent",
   },
 });
 mock.module("./identity/identityReads", {
@@ -51,6 +47,11 @@ mock.module("./identity/identityReads", {
 mock.module("./identity", { namedExports: { bindVerifiedIdentity: async () => (state.bound ? { user } : null) } });
 mock.module("./connections/store", {
   namedExports: {
+    takePasswordAttempt: async (_id: string, decide: (state: unknown, now: Date) => { decision: unknown }) => ({
+      credential: { hash: state.hash, failed_login_count: 0, locked_until: null, last_failed_login_at: null },
+      decision: decide({ failedLoginCount: 0, lockedUntil: null, lastFailedLoginAt: null }, new Date()).decision,
+    }),
+    returnPasswordAttempt: async () => {},
     writePasswordLockState: async () => {},
     replacePasswordHash: async (identityId: string, { verifiedHash, newHash }: { verifiedHash: string; newHash: string }) => {
       state.replaceCalls += 1;

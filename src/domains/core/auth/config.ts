@@ -4,6 +4,8 @@
 // ほかの置き場: サインアップの入切 = 門番の規則 signup・mode = user/config.ts の signupMode・セッション Cookie = lib/jwt・メールチェック = lib/spamGuard・
 // reCAPTCHA の閾値 = lib/routeFactory の設定(src/lib/routeFactory/config.ts、上書き src/config/lib/routeFactory.config.ts)
 
+import { z } from "zod";
+
 import override, { type Extra } from "@/config/domains/auth.config";
 import type { LoginFailureCode } from "@/domains/core/auth/constants/loginFailure";
 import type { ConnectionErrorCode } from "@/domains/core/auth/services/server/connections/flow/errors";
@@ -26,6 +28,18 @@ export type WithdrawnPolicy = "rejoin" | "refuse";
 
 /** 提供元 × 用途の設定 1 つ(D54 (3)): enabled = 入切、info = 求める情報(省略 = 用途の項目の infoAsked) */
 export type ConnectionUseSetting = { enabled: boolean; info?: readonly string[] };
+
+/** 自前のパスワードのロックの決まり(ロールの区分 1 つ分) */
+export type AuthLockoutPolicy = {
+  /** 一時のロックが始まる、続けての失敗の数。ここから先は失敗 1 回ごとにロックする */
+  shortLockThreshold: number;
+  /** 一時のロックの長さ(秒)を順に。線に届いた失敗が 1 つ目、次の失敗が 2 つ目…、最後を繰り返す。1 つ以上 */
+  shortLockDurationsSeconds: readonly number[];
+  /** 永久のロック(users.status = security_locked、解くのは管理者)になる失敗の数。null・無し = 永久にはしない(上書きの null はキーを消すので同じ意味) */
+  permanentLockThreshold?: number | null;
+  /** 最後の失敗からこの秒数がたっていれば、次の失敗を 1 回目から数える */
+  countResetWindowSeconds: number;
+};
 
 export type AuthConfig = {
   /**
@@ -185,6 +199,12 @@ export type AuthConfig = {
     title: string;
     bodyLines: readonly string[];
   };
+  /**
+   * 自前のパスワードの続けての失敗のロック(ロールの区分ごと。知らないロールは admin の値)。Firebase のパスワードのロックは Firebase の物
+   * - 数えとロックの期限は資格の行 auth_password_credentials。ロック中の試みは照らさず、数えず、期限も延ばさない
+   * - 数が 0 に戻る時: 正しいパスワード・パスワードの再設定 / 設定・管理者の security_locked の解除・countResetWindowSeconds
+   */
+  authLockout: { admin: AuthLockoutPolicy; user: AuthLockoutPolicy };
   /**
    * メール + パスワードのログインの文言(D82 D87、fork の値)。応答の code(constants/loginFailure.ts)ごとの文
    * - failures: account_not_found / wrong_password(自前のログインの 401・account-status・再設定の 404 もこの文を返す)
@@ -403,6 +423,20 @@ const defaults: AuthConfig = {
     title: "重複したユーザー登録が確認されました。",
     bodyLines: ["同一人物による複数アカウントの作成は", "重大な利用規約違反となります。"],
   },
+  authLockout: {
+    admin: {
+      shortLockThreshold: 5,
+      shortLockDurationsSeconds: [30 * 60],
+      permanentLockThreshold: 15,
+      countResetWindowSeconds: 24 * 60 * 60,
+    },
+    user: {
+      shortLockThreshold: 5,
+      shortLockDurationsSeconds: [60, 5 * 60, 15 * 60, 30 * 60, 60 * 60],
+      permanentLockThreshold: null,
+      countResetWindowSeconds: 24 * 60 * 60,
+    },
+  },
   login: {
     texts: {
       failures: {
@@ -494,7 +528,17 @@ const defaults: AuthConfig = {
   },
 };
 
-export const authConfigDef = defineConfig(defaults, { label: "auth" });
+const positive = z.number().int().positive();
+const lockoutSchema = z.object({
+  shortLockThreshold: positive,
+  shortLockDurationsSeconds: z.array(positive).min(1),
+  permanentLockThreshold: positive.nullish(),
+  countResetWindowSeconds: positive,
+});
+// 検査はロックの値だけ(空の並びや 0 はロックが無いのと同じになる)
+const schema = z.object({ authLockout: z.object({ admin: lockoutSchema, user: lockoutSchema }) });
+
+export const authConfigDef = defineConfig(defaults, { label: "auth", schema });
 
 /** 上書きのファイルの型(`export default { ... } satisfies AuthOverride`)。fork 独自の鍵は上書きの `export type Extra` */
 export type AuthOverride<E extends object = Record<never, never>> = OverrideOf<typeof authConfigDef, E>;

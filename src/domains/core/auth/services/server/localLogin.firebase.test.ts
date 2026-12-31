@@ -44,12 +44,8 @@ mock.module("@/domains/core/user/services/server/userService", {
     userService: {
       // 確かめた身元を結ぶ bindVerifiedIdentity の引き(身元の表の user_id → 行)
       findIdentityUser: async () => admin,
-      checkLockState: () => ({ kind: "none" }),
       updateLastAuthenticated: async () => {},
-      recordFailedLogin: async () => ({ kind: "none" }),
     },
-    formatShortLockMessage: () => "locked",
-    PERMANENT_LOCK_MESSAGE: "permanent",
   },
 });
 // 身元の表は偽物(身元の行が在れば login の許可も在る)
@@ -61,6 +57,11 @@ mock.module("./connections/store", {
     findIdentityOfUser: async () => (true ? { id: "idn-1", subject: LOCAL_SUBJECT } : null),
     // 自前の資格(ハッシュ・ロックの状態)は資格の行から
     findPasswordCredential: async () => ({ hash: "hash", failed_login_count: 0, locked_until: null, last_failed_login_at: null }),
+    takePasswordAttempt: async (_id: string, decide: (state: unknown, now: Date) => { decision: unknown }) => ({
+      credential: { hash: "hash", failed_login_count: 0, locked_until: null, last_failed_login_at: null },
+      decision: decide({ failedLoginCount: 0, lockedUntil: null, lastFailedLoginAt: null }, new Date()).decision,
+    }),
+    returnPasswordAttempt: async () => {},
     writePasswordLockState: async () => {},
     replacePasswordHash: async () => true,
     linkIdentity: async () => ({ id: "idn-1" }),

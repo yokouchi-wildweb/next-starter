@@ -35,11 +35,26 @@ auth の README の Internals を分けた文書。セッション・クレー�
 ### セッションを出す口
 
 - 受けるのは `BoundIdentity` だけ(作り手 2 つの外の物は 500。失効の境目の比べを飛ばした利用者ではセッションを出せない)
-- 順番: ① 状態の分岐 `assertSessionStatus`(`security_locked` / `pending` / `withdrawn` は 403、`inactive` は `requiresReactivation: true`、`suspended` / `banned` はセッションを出して画面が `/restricted` へ)→ ② `userService.updateLastAuthenticated`(最終ログイン・`metadata.loginHistory`・`user_login_events`・ロックアウトの数の解除)→ ③ `issueSessionToken(user, carried, options?)`(`SessionUser` を組み立てて、運ぶ値のクレームと一緒に署名。既定の maxAge は `isDemo` でデモの短い時間 / 通常)→ ④ `issueSessionCookie`
+- 順番: ① 状態の分岐 `assertSessionStatus`(`security_locked` / `pending` / `withdrawn` は 403、`inactive` は `requiresReactivation: true`、`suspended` / `banned` はセッションを出して画面が `/restricted` へ)→ ② `userService.updateLastAuthenticated`(最終ログイン・`metadata.loginHistory`・`user_login_events`)→ ③ `issueSessionToken(user, carried, options?)`(`SessionUser` を組み立てて、運ぶ値のクレームと一緒に署名。既定の maxAge は `isDemo` でデモの短い時間 / 通常)→ ④ `issueSessionCookie`
 - 拒否(403)なら何も書かない(最終ログインも Cookie も)。Cookie は分岐を通った後でしか出ないので迂回できない
 - 退会者(`withdrawn`)は 403 `account_unavailable`(`AccountUnavailableError`、文言 `authConfig.login.texts.accountUnavailable`、D124)。戻るのは登録の券 → 本登録フォームの道だけ(パスワードのログイン・外部の提供元の入口 login も同じ断り、券は開かない)
 - 上流のログイン(`firebaseSession`・`localLogin`)と本登録の送信(`signup/submit.ts`、`establishSession`)は `bindVerifiedIdentity` で結んだ身元から、デモ(`demoLogin`)は `trustSystemIdentity` から、`issueBoundSessionToken(identity, { maxAge? })`(route が Cookie を書く形のため、route と service の戻り値は変えていない)。署名の部品 `issueSessionToken` を呼ぶのは `establishSession.ts` と出し直しの `refreshSession` だけ。ローカルログインの状態の分岐は失敗の記録とロックアウトを伴う別の物
-- 選んだ実装のパスワードのログイン(`createFirebaseSession`)も最終ログインの更新は `updateLastAuthenticated`(`user_login_events` に行が残り、成功でパスワードのロックアウトの数が消える)
+- 選んだ実装のパスワードのログイン(`createFirebaseSession`)も最終ログインの更新は `updateLastAuthenticated`(`user_login_events` に行が残る。自前のパスワードのロックの数には触れない)
+
+### 自前のパスワードのロック
+
+`localLogin` だけが使う。決まり = `services/server/lockout/policy.ts`(純粋な判断)、試み 1 回の取引 = `lockout/attempt.ts`、行の読み書き = `connections/store.ts` の `takePasswordAttempt` / `returnPasswordAttempt`。値と意味は `authConfig.authLockout` の型の説明
+
+- 照らす前に 1 回分を取る: 資格の行の鍵を取り、ロック中なら何も書かずに断る。ほかは数を 1 つ足し、線に届いたらロックの期限も同じ取引で書く。照らすのは取引の外
+  - 同時に何件来ても、上流の値で照らされるのは最初のロックまでに 5 件、その後はロックが明けるたびに 1 件。線を越えて照らされる物は無い
+  - 照らした後に数える形は採らない: 照らす数に上限が無く、間にロックが掛かると正しいパスワードの人も落ちる
+- 合った: 数とロックを消す(退会者も)。1 回分を取れた本人は、照らす間にほかの試みがロックを掛けても通る。ロック中に来た本人は待つか、再設定・ほかの方法で入る
+- 違った: 取った時に決まった結果で断る。照らす計算が投げた時は取った 1 回を戻す(正しいパスワードを誤りと数えない)
+- ロック中の試みは数えず、期限も延ばさない
+- 永久の線: 取った時は一時のロックを止めとして書き、誤りと分かってから `userService.lockForSecurity` で移す。線の 1 回を取れるのは 1 件で、移せた時だけ知らせ `auth.accountLocked` を送るので、履歴・監査・知らせは 1 回
+  - 行の一時のロックは永久のロックの後も残す(古い状態を読んだ試みの止め)。管理者の解除と再設定が消す
+- security_locked はロールの区分に関わらず管理者が解くまで断る(一般の利用者でも、管理者が付けたら解くまで)
+- 知らないロールは管理者の値(厳しい側)
 
 ### 資格の操作の照合
 
