@@ -31,21 +31,21 @@ export const POST = createApiRoute(
     // バリデーション
     if (!domain || typeof domain !== "string") {
       return NextResponse.json(
-        { error: "domain is required", code: "VALIDATION_ERROR" },
+        { message: "ドメインが指定されていません", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     if (!chunkName || typeof chunkName !== "string") {
       return NextResponse.json(
-        { error: "chunkName is required", code: "VALIDATION_ERROR" },
+        { message: "チャンク名が指定されていません", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     if (!csvContent || typeof csvContent !== "string") {
       return NextResponse.json(
-        { error: "csvContent is required", code: "VALIDATION_ERROR" },
+        { message: "data.csv の中身が空です", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -60,7 +60,7 @@ export const POST = createApiRoute(
     const uploadedRefs: unknown = uploadedRefsRaw ? JSON.parse(uploadedRefsRaw) : [];
     if (!Array.isArray(uploadedRefs) || uploadedRefs.some((ref) => typeof ref !== "string")) {
       return NextResponse.json(
-        { error: "uploadedRefs must be a string array", code: "VALIDATION_ERROR" },
+        { message: "アップロードしたファイルの一覧の形が正しくありません", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -98,7 +98,7 @@ export const POST = createApiRoute(
     if (!result.success) {
       return NextResponse.json(
         {
-          error: result.error,
+          message: result.error,
           code: "IMPORT_ERROR",
         },
         { status: 500 }

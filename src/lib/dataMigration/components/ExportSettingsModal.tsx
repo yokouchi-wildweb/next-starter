@@ -11,6 +11,7 @@ import { Label } from "@/components/Input/Label";
 import { Flex } from "@/components/Layout/Flex";
 import { Block } from "@/components/Layout/Block";
 import { Span } from "@/components/TextBlocks/Span";
+import { exportErrorText } from "./exportErrorText";
 import type { DomainDisplayField } from "@/lib/domain";
 
 /** 書き出す項目 = 写しの項目(DomainDisplayField)の name・label・fieldType(型変換用) + 画像の印 */
@@ -122,21 +123,9 @@ export function ExportSettingsModal({
       window.URL.revokeObjectURL(url);
 
       onOpenChange(false);
-    } catch (err) {
-      console.error("Export failed:", err);
-      if (axios.isAxiosError(err) && err.response?.data) {
-        // Blob を JSON に変換してエラーメッセージを取得
-        const blob = err.response.data as Blob;
-        try {
-          const text = await blob.text();
-          const json = JSON.parse(text);
-          setError(json.error || "エクスポートに失敗しました");
-        } catch {
-          setError("エクスポートに失敗しました");
-        }
-      } else {
-        setError("エクスポートに失敗しました");
-      }
+    } catch (error) {
+      console.error("Export failed:", error);
+      setError(await exportErrorText(error));
     } finally {
       setIsExporting(false);
     }

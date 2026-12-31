@@ -14,6 +14,7 @@
 import "server-only";
 
 import type { CrudStorageField } from "@/lib/crud/server";
+import { isDomainError } from "@/lib/errors";
 import { isStorageRef } from "@/lib/storage";
 import { parseLegacyStorageUrl } from "@/lib/storage/server";
 
@@ -32,6 +33,13 @@ export class MediaValueError extends Error {
     super(`データ行 ${rowNumber}: ${field}: ${reason}（値: ${value}）`);
     this.name = "MediaValueError";
   }
+}
+
+/** 理由として添える文。見せる文を持つ失敗（DomainError）だけで、保存先などの生の文はサーバーの記録に残す */
+function reasonOf(error: unknown): string {
+  if (isDomainError(error)) return `（${error.message}）`;
+  console.error("[Import] ファイルの操作に失敗しました:", error);
+  return "";
 }
 
 export type MediaValueKind = "empty" | "keep" | "asset" | "uploaded" | "copy" | "invalid";
@@ -122,8 +130,7 @@ export async function resolveMediaRow(input: ResolveMediaRowInput): Promise<Reco
               await media.putAsset({ purpose: field.purpose, body, contentType: contentTypeFromFilename(filename), scopeId }),
             );
           } catch (error) {
-            const reason = error instanceof Error ? error.message : "保存に失敗しました";
-            throw new MediaValueError(rowNumber, field.name, value, `同梱ファイルを保存できません（${reason}）`);
+            throw new MediaValueError(rowNumber, field.name, value, `同梱ファイルを保存できません${reasonOf(error)}`);
           }
           continue;
         }
@@ -131,8 +138,7 @@ export async function resolveMediaRow(input: ResolveMediaRowInput): Promise<Reco
           try {
             next.push(await media.copy({ source: value, purpose: field.purpose, scopeId }));
           } catch (error) {
-            const reason = error instanceof Error ? error.message : "複製に失敗しました";
-            throw new MediaValueError(rowNumber, field.name, value, `複製できません（${reason}）`);
+            throw new MediaValueError(rowNumber, field.name, value, `複製できません${reasonOf(error)}`);
           }
           continue;
         case "invalid":

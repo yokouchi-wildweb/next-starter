@@ -24,3 +24,8 @@ export function getDataMigrationConfig(): DataMigrationConfig {
     maxRecordLimit: dataMigrationConfig.maxRecordLimit,
   };
 }
+
+/** 件数の上限を超えた時の文（書き出しは超えた所で数えるのを止めるので「以上」） */
+export function recordLimitText(recordCount: number, limit: number): string {
+  return `件数が上限を超えています（上限 ${limit} 件、${recordCount} 件以上あります）`;
+}

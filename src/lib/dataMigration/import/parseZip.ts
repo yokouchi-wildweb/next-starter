@@ -54,7 +54,7 @@ export function parseZip(
   } catch {
     return {
       success: false,
-      error: "Invalid ZIP file",
+      error: "ZIP ファイルを読めません（壊れているか、ZIP ではありません）",
       code: "INVALID_ZIP",
     };
   }
@@ -64,7 +64,7 @@ export function parseZip(
   if (!manifestEntry) {
     return {
       success: false,
-      error: "manifest.json not found in ZIP",
+      error: "manifest.json が見つかりません",
       code: "MISSING_MANIFEST",
     };
   }
@@ -78,7 +78,7 @@ export function parseZip(
     if (parsed.version === "1.1") {
       return {
         success: false,
-        error: "Multi-domain import (v1.1) is not supported in legacy import. Use chunked import.",
+        error: "関連を含む ZIP（v1.1）はこの経路では取り込めません。管理画面の取り込みを使ってください",
         code: "UNSUPPORTED_VERSION",
       };
     }
@@ -86,7 +86,7 @@ export function parseZip(
     if (!validateManifestV1(parsed)) {
       return {
         success: false,
-        error: "Invalid manifest.json structure",
+        error: "manifest.json の内容が正しくありません",
         code: "INVALID_MANIFEST",
       };
     }
@@ -94,7 +94,7 @@ export function parseZip(
   } catch {
     return {
       success: false,
-      error: "Failed to parse manifest.json",
+      error: "manifest.json を読めません",
       code: "INVALID_MANIFEST",
     };
   }
@@ -103,7 +103,7 @@ export function parseZip(
   if (manifest.domain !== expectedDomain) {
     return {
       success: false,
-      error: `Domain mismatch: expected "${expectedDomain}", got "${manifest.domain}"`,
+      error: `ドメインが一致しません: ${manifest.domain} !== ${expectedDomain}`,
       code: "DOMAIN_MISMATCH",
     };
   }
@@ -122,7 +122,7 @@ export function parseZip(
   if (chunkFolders.size === 0) {
     return {
       success: false,
-      error: "No chunk folders found in ZIP",
+      error: "ZIP にチャンクのフォルダー（chunk_001 など）がありません",
       code: "NO_CHUNKS",
     };
   }

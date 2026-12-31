@@ -11,6 +11,7 @@ export type ParseCsvResult = {
 
 export type ParseCsvError = {
   success: false;
+  /** 管理者に見せる文 */
   error: string;
 };
 
@@ -124,9 +125,12 @@ export function parseCsv(csvContent: string): ParseCsvResult | ParseCsvError {
       headers,
     };
   } catch (error) {
+    console.error("[Import] CSV を読めません:", error);
+    // csv-parse の失敗は、止まった行の番号（1 始まり、見出しを含む）を lines に持つ
+    const line = (error as { lines?: unknown } | null)?.lines;
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Failed to parse CSV",
+      error: `data.csv を読めません（CSV の形が正しくありません${typeof line === "number" ? `。${line} 行目の近く` : ""}）`,
     };
   }
 }

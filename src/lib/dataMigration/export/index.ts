@@ -1,7 +1,7 @@
 // src/lib/dataMigration/export/index.ts
 
 import "server-only";
-import { getDataMigrationConfig, CHUNK_SIZE } from "../limits";
+import { getDataMigrationConfig, recordLimitText, CHUNK_SIZE } from "../limits";
 import { generateCsv, csvToBuffer } from "./generateCsv";
 import {
   createZip,
@@ -16,6 +16,7 @@ import {
   type ExportDomainInfo,
 } from "../relations";
 import { db } from "@/lib/drizzle";
+import { isDomainError } from "@/lib/errors";
 import { toCamelCase } from "@/lib/stringCase/index.mjs";
 import type { CrudStorageField } from "@/lib/crud/server";
 import { withoutCollectionFields } from "../collectionFields";
@@ -117,6 +118,11 @@ export type ExportError = {
   };
 };
 
+/** 書き出しの失敗を管理者に見せる文にする（DomainError の文だけ。生の失敗はサーバーの記録に残す） */
+function exportFailureText(error: unknown): string {
+  return isDomainError(error) ? error.message : "エクスポートに失敗しました";
+}
+
 /**
  * システムフィールドの順序
  */
@@ -187,7 +193,7 @@ export async function exportData(
   if (!service) {
     return {
       success: false,
-      error: `Invalid domain: ${domain}`,
+      error: `ドメインが見つかりません: ${domain}`,
       code: "INVALID_DOMAIN",
     };
   }
@@ -199,7 +205,7 @@ export async function exportData(
   if (!hasSearchWithDeleted && !hasListWithDeleted) {
     return {
       success: false,
-      error: `Domain ${domain} does not support export (no searchWithDeleted or listWithDeleted)`,
+      error: `このドメインは書き出しに対応していません: ${domain}`,
       code: "INVALID_DOMAIN",
     };
   }
@@ -255,7 +261,7 @@ export async function exportData(
       if (totalRecordCount > config.maxRecordLimit) {
         return {
           success: false,
-          error: `Record count exceeds limit`,
+          error: recordLimitText(totalRecordCount, config.maxRecordLimit),
           code: "TOO_MANY_RECORDS",
           details: {
             recordCount: totalRecordCount,
@@ -353,7 +359,7 @@ export async function exportData(
     console.error("Export error:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Unknown export error",
+      error: exportFailureText(error),
       code: "EXPORT_ERROR",
     };
   }
@@ -399,7 +405,7 @@ async function exportDomainRecords(
     if (!junctionTable) {
       return {
         success: false,
-        error: `Junction table not found: ${domain}`,
+        error: `中間テーブルが見つかりません: ${domain}`,
         code: "INVALID_DOMAIN",
       };
     }
@@ -412,7 +418,7 @@ async function exportDomainRecords(
     if (allRecords.length > config.maxRecordLimit) {
       return {
         success: false,
-        error: `Record count exceeds limit`,
+        error: recordLimitText(allRecords.length, config.maxRecordLimit),
         code: "TOO_MANY_RECORDS",
         details: {
           recordCount: allRecords.length,
@@ -455,7 +461,7 @@ async function exportDomainRecords(
   if (!service) {
     return {
       success: false,
-      error: `Invalid domain: ${domain}`,
+      error: `ドメインが見つかりません: ${domain}`,
       code: "INVALID_DOMAIN",
     };
   }
@@ -466,7 +472,7 @@ async function exportDomainRecords(
   if (!hasSearchWithDeleted && !hasListWithDeleted) {
     return {
       success: false,
-      error: `Domain ${domain} does not support export`,
+      error: `このドメインは書き出しに対応していません: ${domain}`,
       code: "INVALID_DOMAIN",
     };
   }
@@ -507,7 +513,7 @@ async function exportDomainRecords(
     if (allRecords.length > config.maxRecordLimit) {
       return {
         success: false,
-        error: `Record count exceeds limit`,
+        error: recordLimitText(allRecords.length, config.maxRecordLimit),
         code: "TOO_MANY_RECORDS",
         details: {
           recordCount: allRecords.length,
@@ -673,7 +679,7 @@ export async function exportDataWithRelations(
     console.error("Export error:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Unknown export error",
+      error: exportFailureText(error),
       code: "EXPORT_ERROR",
     };
   }

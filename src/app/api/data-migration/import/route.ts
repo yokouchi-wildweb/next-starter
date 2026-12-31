@@ -28,14 +28,14 @@ export const POST = createApiRoute(
     // バリデーション
     if (!file) {
       return NextResponse.json(
-        { error: "file is required", code: "VALIDATION_ERROR" },
+        { message: "ZIP ファイルが指定されていません", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     if (!domain || typeof domain !== "string") {
       return NextResponse.json(
-        { error: "domain is required", code: "VALIDATION_ERROR" },
+        { message: "ドメインが指定されていません", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -68,7 +68,7 @@ export const POST = createApiRoute(
         result.code === "TOO_MANY_RECORDS" || result.code === "DOMAIN_MISMATCH" ? 400 : 500;
       return NextResponse.json(
         {
-          error: result.error,
+          message: result.error,
           code: result.code,
           details: result.details,
         },

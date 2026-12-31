@@ -8,7 +8,7 @@
 // （existingRows "keep"。毎回全行を upsert すると、変わっていない行の updatedAt まで書き換わるため）。
 
 import "server-only";
-import type { CrudStorageField } from "@/lib/crud/server";
+import { handleConstraintError, type CrudStorageField } from "@/lib/crud/server";
 import type { DomainField } from "@/lib/domain";
 import { toCamelCase } from "@/lib/stringCase/index.mjs";
 import { importValueShape, isArrayFieldType } from "@/lib/domain";
@@ -16,7 +16,8 @@ import { parseCsv } from "./parseCsv";
 import { db } from "@/lib/drizzle";
 import type { DataMigrationMediaResolver } from "../media";
 import type { DataMigrationJunctionResolver, DataMigrationServiceResolver } from "../serviceResolver";
-import { MediaValueError, resolveMediaRow } from "./mediaValues";
+import { resolveMediaRow } from "./mediaValues";
+import { importFailureLog, importFailureText } from "./importFailure";
 import { assertNoCollectionFields } from "../collectionFields";
 
 /** 型変換に使う項目の情報 = entity.json の項目(DomainField)の name と fieldType */
@@ -103,47 +104,9 @@ export type ImportChunkResult =
   | {
       success: false;
       chunkName: string;
+      /** 管理者に見せる文（生の失敗はサーバーの記録だけ） */
       error: string;
     };
-
-/**
- * エラーオブジェクトから構造化された情報を抽出
- * drizzle のエラーは cause にネストされていることがある
- */
-function extractErrorInfo(error: unknown): Record<string, unknown> {
-  const info: Record<string, unknown> = {};
-
-  if (!error || typeof error !== "object") {
-    info.message = String(error);
-    return info;
-  }
-
-  const err = error as Record<string, unknown>;
-  info.type = err.constructor?.name;
-  info.message = err.message;
-
-  // PostgreSQL エラー情報（直接またはcause経由）
-  const pgSource = err.cause && typeof err.cause === "object" ? err.cause as Record<string, unknown> : err;
-  if (pgSource.code) info.pgCode = pgSource.code;
-  if (pgSource.detail) info.pgDetail = pgSource.detail;
-  if (pgSource.hint) info.pgHint = pgSource.hint;
-  if (pgSource.constraint) info.pgConstraint = pgSource.constraint;
-  if (pgSource.column) info.pgColumn = pgSource.column;
-  if (pgSource.table) info.pgTable = pgSource.table;
-  if (pgSource.dataType) info.pgDataType = pgSource.dataType;
-
-  // さらにネストされた cause をチェック
-  if (err.cause && typeof err.cause === "object") {
-    const cause = err.cause as Record<string, unknown>;
-    if (cause.cause && typeof cause.cause === "object") {
-      const deepCause = cause.cause as Record<string, unknown>;
-      if (deepCause.code && !info.pgCode) info.pgCode = deepCause.code;
-      if (deepCause.detail && !info.pgDetail) info.pgDetail = deepCause.detail;
-    }
-  }
-
-  return info;
-}
 
 /** CSV の値の読み方ごとの項目名（getFieldTypes の結果） */
 export type ImportFieldTypes = {
@@ -256,10 +219,11 @@ async function importJunctionChunk(options: {
     return {
       success: false,
       chunkName,
-      error: `Junction table not found: ${domain}`,
+      error: `中間テーブルが見つかりません: ${domain}`,
     };
   }
 
+  let headers: readonly string[] = [];
   try {
     // CSV パース
     const csvResult = parseCsv(csvContent);
@@ -267,11 +231,12 @@ async function importJunctionChunk(options: {
       return {
         success: false,
         chunkName,
-        error: `CSV parse error: ${csvResult.error}`,
+        error: csvResult.error,
       };
     }
 
     const { records } = csvResult;
+    headers = csvResult.headers;
 
     if (records.length === 0) {
       return {
@@ -283,10 +248,15 @@ async function importJunctionChunk(options: {
 
     // 既存レコードを削除してから挿入（upsert の代わりに置換）
     // 中間テーブルは複合主キーで upsert が複雑なため、onConflictDoNothing を使用
-    await db
-      .insert(junctionTable as any)
-      .values(records as any[])
-      .onConflictDoNothing();
+    // CRUD のサービスを通らないので、制約違反（親の行が無い・キーが空）の文はここで揃える
+    try {
+      await db
+        .insert(junctionTable as any)
+        .values(records as any[])
+        .onConflictDoNothing();
+    } catch (error) {
+      handleConstraintError(error, "write");
+    }
 
     return {
       success: true,
@@ -294,12 +264,8 @@ async function importJunctionChunk(options: {
       recordCount: records.length,
     };
   } catch (error) {
-    console.error(`[Import] Junction chunk ${chunkName} failed:`, error);
-    return {
-      success: false,
-      chunkName,
-      error: error instanceof Error ? error.message : "Unknown error",
-    };
+    console.error(`[Import] Junction chunk ${chunkName} failed:`, JSON.stringify(importFailureLog(error), null, 2));
+    return { success: false, chunkName, error: importFailureText(error, headers) };
   }
 }
 
@@ -330,7 +296,7 @@ export async function importChunk(
     return {
       success: false,
       chunkName,
-      error: `Invalid domain: ${domain}`,
+      error: `ドメインが見つかりません: ${domain}`,
     };
   }
 
@@ -365,7 +331,7 @@ export async function importServiceChunk(
     return {
       success: false,
       chunkName,
-      error: `Domain ${domain} does not support import (no bulkUpsert)`,
+      error: `このドメインは取り込みに対応していません: ${domain}`,
     };
   }
 
@@ -382,7 +348,7 @@ export async function importServiceChunk(
       return {
         success: false,
         chunkName,
-        error: `CSV parse error: ${csvResult.error}`,
+        error: csvResult.error,
       };
     }
 
@@ -502,17 +468,12 @@ export async function importServiceChunk(
       recordCount: records.length,
     };
   } catch (error) {
-    if (error instanceof MediaValueError) {
-      console.error(`[Import] ❌ Chunk ${chunkName} failed: ${error.message}`);
-      return { success: false, chunkName, error: error.message };
-    }
-    // エラー情報を構造化して出力
-    const errorInfo = extractErrorInfo(error);
-    console.error(`[Import] ❌ Chunk ${chunkName} failed:`, JSON.stringify(errorInfo, null, 2));
+    // 原因の全部はサーバーの記録に、画面には管理者に見せる文だけを返す
+    console.error(`[Import] ❌ Chunk ${chunkName} failed:`, JSON.stringify(importFailureLog(error), null, 2));
     return {
       success: false,
       chunkName,
-      error: typeof errorInfo.message === "string" ? errorInfo.message : "Unknown error",
+      error: importFailureText(error, csvResult.success ? csvResult.headers : []),
     };
   }
 }

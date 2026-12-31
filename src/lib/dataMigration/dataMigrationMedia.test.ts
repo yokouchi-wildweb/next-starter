@@ -444,6 +444,6 @@ describe("中間表の注入", () => {
       },
     });
     assert.deepEqual(asked, ["nope_to_nope"]);
-    assert.deepEqual(result, { success: false, chunkName: "chunk_001", error: "Junction table not found: nope_to_nope" });
+    assert.deepEqual(result, { success: false, chunkName: "chunk_001", error: "中間テーブルが見つかりません: nope_to_nope" });
   });
 });

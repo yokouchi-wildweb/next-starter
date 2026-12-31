@@ -25,7 +25,7 @@ export async function denyUnlessDomainDataOperationAllowed(
   for (const domain of domains) {
     const access = getDomainAccess(toCamelCase(domain));
     if (!access) {
-      return NextResponse.json({ error: `Invalid domain: ${domain}`, code: "INVALID_DOMAIN" }, { status: 404 });
+      return NextResponse.json({ message: `ドメインが見つかりません: ${domain}`, code: "INVALID_DOMAIN" }, { status: 404 });
     }
     const denied = await enforceAccessRule(resolveAccessRule(access, operation, "write"), user, {
       domain: toCamelCase(domain),

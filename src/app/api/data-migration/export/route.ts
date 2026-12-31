@@ -34,14 +34,14 @@ export const POST = createApiRoute(
     // バリデーション
     if (!domain || typeof domain !== "string") {
       return NextResponse.json(
-        { error: "domain is required", code: "VALIDATION_ERROR" },
+        { message: "ドメインが指定されていません", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
 
     if (!Array.isArray(selectedFields) || selectedFields.length === 0) {
       return NextResponse.json(
-        { error: "selectedFields is required", code: "VALIDATION_ERROR" },
+        { message: "書き出す項目を選んでください", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
@@ -74,7 +74,7 @@ export const POST = createApiRoute(
       const status = result.code === "TOO_MANY_RECORDS" ? 400 : 500;
       return NextResponse.json(
         {
-          error: result.error,
+          message: result.error,
           code: result.code,
           details: result.details,
         },

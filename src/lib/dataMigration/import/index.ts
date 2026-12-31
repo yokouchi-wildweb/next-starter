@@ -5,7 +5,7 @@
 
 import "server-only";
 import { toCamelCase } from "@/lib/stringCase/index.mjs";
-import { getDataMigrationConfig } from "../limits";
+import { getDataMigrationConfig, recordLimitText } from "../limits";
 import type { DataMigrationMediaResolver } from "../media";
 import type { DataMigrationJunctionResolver, DataMigrationServiceResolver } from "../serviceResolver";
 import { assertNoCollectionFields } from "../collectionFields";
@@ -80,7 +80,7 @@ export async function importData(
   if (!service) {
     return {
       success: false,
-      error: `Invalid domain: ${domain}`,
+      error: `ドメインが見つかりません: ${domain}`,
       code: "INVALID_DOMAIN",
     };
   }
@@ -89,7 +89,7 @@ export async function importData(
   if (typeof service.bulkUpsert !== "function") {
     return {
       success: false,
-      error: `Domain ${domain} does not support import (no bulkUpsert)`,
+      error: `このドメインは取り込みに対応していません: ${domain}`,
       code: "INVALID_DOMAIN",
     };
   }
@@ -114,7 +114,7 @@ export async function importData(
   if (manifest.totalRecords > config.maxRecordLimit) {
     return {
       success: false,
-      error: `Record count exceeds limit`,
+      error: recordLimitText(manifest.totalRecords, config.maxRecordLimit),
       code: "TOO_MANY_RECORDS",
       details: {
         recordCount: manifest.totalRecords,

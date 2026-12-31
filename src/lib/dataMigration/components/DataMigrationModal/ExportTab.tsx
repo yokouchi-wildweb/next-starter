@@ -13,6 +13,7 @@ import { Block } from "@/components/Layout/Block";
 import { Span } from "@/components/TextBlocks/Span";
 import { useToast } from "@/lib/toast";
 import { MEDIA_SKIPPED_EXAMPLES_HEADER, MEDIA_SKIPPED_HEADER } from "../../media";
+import { exportErrorText } from "../exportErrorText";
 import type { ExportTabContentProps, ExportField } from "./types";
 
 /** ZIP に入らなかったメディア値のヘッダを読む（件数 0 なら null） */
@@ -143,21 +144,9 @@ export function ExportTab({
       }
 
       onOpenChange(false);
-    } catch (err) {
-      console.error("Export failed:", err);
-      if (axios.isAxiosError(err) && err.response?.data) {
-        // Blob を JSON に変換してエラーメッセージを取得
-        const blob = err.response.data as Blob;
-        try {
-          const text = await blob.text();
-          const json = JSON.parse(text);
-          setError(json.error || "エクスポートに失敗しました");
-        } catch {
-          setError("エクスポートに失敗しました");
-        }
-      } else {
-        setError("エクスポートに失敗しました");
-      }
+    } catch (error) {
+      console.error("Export failed:", error);
+      setError(await exportErrorText(error));
     } finally {
       setIsExporting(false);
     }

@@ -52,6 +52,8 @@
 - `POST /api/data-migration/import-chunk`
 - `POST /api/data-migration/import`(サーバーで ZIP を丸ごと受け取る経路、v1.0 のみ)もチャンクごとに同じ中核(`importChunk`)を使う。同梱ファイルはサーバーから `putFromServer` で書く
 
+- 失敗の応答は 3 つとも `{ message, code, details? }`(`message` は管理者に見せる日本語の文。`src/lib/errors` の読み方と同じ)
+
 ### manifest
 
 - v1.0: 単一ドメイン
@@ -94,6 +96,19 @@ lib は登録表を import しない。API ルートが `src/wiring/domainRegist
 - 最初に失敗したチャンクで全体を止め、後のチャンク（同じドメインの残りと、後に続くドメイン）は流さない。後のドメイン（main・hasMany・中間テーブル）は前のドメインの行を前提にするため、親のチャンクが欠けたまま進めない
 - 結果画面は「インポート失敗（途中で停止）」として、DB に入ったもの（チャンク数・件数）と入っていないもの（失敗したチャンク + 流さなかったチャンク）を分けて出す（`ImportResultData` の `stoppedAt` / `notRunChunks`）
 - `onImportSuccess`（一覧の再取得）は DB が変わったとき（途中で止まった場合も、入ったチャンクがあれば）に呼ぶ。成否の表示は結果画面が持つ
+
+### 失敗の文
+
+管理者に見せる文に、SQL・値・ライブラリ(axios・JSZip・zod・csv-parse)の生の文は入れない。元の失敗はサーバーの記録かブラウザのコンソールに残る。
+
+- サーバー(`import/importFailure.ts` の `importFailureText`)がチャンクの失敗を文にする:
+  - `DomainError`(制約違反・サービスの断り)とメディアの値の失敗: その文。DB が列の名前を返した時は `（列: name）` を添える(CSV の見出しの書き方)
+  - zod: `値が正しくない列があります: price、name`
+  - DB の失敗(SQLSTATE がある): `データベースに書き込めませんでした`。値が原因の種類(22・23 で始まる)だけ `CSV の値を確かめてください` を足す
+  - それ以外(保存先の障害・不具合): `取り込みに失敗しました（原因はサーバーの記録にあります）`
+- 中間表は CRUD のサービスを通らないので、`handleConstraintError(error, "write")` を通してから文にする
+- 画面: サーバーの `message` があればそれ、無ければ画面の文(`@/lib/errors` の `err`)。自前の断り(ZIP・manifest.json・ドメインの不一致)は `createHttpError` で作る
+- 書き出しは応答を Blob で受けるので、`components/exportErrorText.ts` が失敗の本文を JSON に読み直してから `err` に渡す(`ExportTab` と `ExportSettingsModal` の両方)
 
 ### 関連ドメイン（related）は無い行だけ足す
 
@@ -139,6 +154,7 @@ lib は登録表を import しない。API ルートが `src/wiring/domainRegist
 
 - `pnpm test src/lib/dataMigration src/domains/core/storageObject/dataMigrationResolver.test.ts`: 値の分類・解決、export のメディア取得、注入する resolver（DB なし）
 - `pnpm test --db src/domains/core/storageObject/dataMigrationImport.db.test.ts`: 実 DB の import（旧 URL の copy・同梱・外部 URL の失敗と巻き戻し・copy 失敗・同じ値の保持・bulkUpsert にメディア列が渡らない）
+- 失敗の文(偽の失敗、DB なし): `pnpm test src/lib/dataMigration/import/importFailure.test.ts src/lib/dataMigration/components`
 - 取り込み中の守りの判定: `pnpm test src/lib/`(`ImportTab/hooks/importGuard.ts`)
 
 ## Related
