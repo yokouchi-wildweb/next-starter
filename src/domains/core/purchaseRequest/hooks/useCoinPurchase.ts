@@ -12,6 +12,9 @@ import { walletConfig, type WalletType } from "@/domains/wallet/config";
 // walletConfig.currency の最初のキーをデフォルト値として使用
 const defaultWalletType = Object.keys(walletConfig.currency)[0] as WalletType;
 
+/** サーバーの文が無い失敗（SDK の読み込み・設定・通信など）の時に出す文 */
+const START_FAILED_MESSAGE = "購入処理の開始に失敗しました";
+
 type UseCoinPurchaseParams = {
   walletType?: WalletType;
   amount: number;
@@ -104,12 +107,12 @@ export function useCoinPurchase({
           lockRef.current = false;
           setIsLoading(false);
         } else if (launchResult.kind === "failed") {
-          setError(launchResult.error.message);
+          setError(err(launchResult.error, START_FAILED_MESSAGE));
           lockRef.current = false;
           setIsLoading(false);
         }
       } catch (e) {
-        const message = err(e, "購入処理の開始に失敗しました");
+        const message = err(e, START_FAILED_MESSAGE);
         setError(message);
         lockRef.current = false;
         setIsLoading(false);

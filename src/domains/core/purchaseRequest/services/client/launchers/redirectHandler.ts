@@ -6,10 +6,10 @@
 "use client";
 
 import type { LaunchRedirect } from "@/domains/core/purchaseRequest/types/payment";
-import type { LaunchContext, LaunchHandler, LaunchResult } from "./types";
+import type { LaunchContext, LaunchHandler, LaunchHandlerResult } from "./types";
 
 export const redirectHandler: LaunchHandler<LaunchRedirect> = {
-  async execute(instruction: LaunchRedirect, _context: LaunchContext): Promise<LaunchResult> {
+  async execute(instruction: LaunchRedirect, _context: LaunchContext): Promise<LaunchHandlerResult> {
     // ブラウザ遷移を即時開始。url が空ならば失敗扱い。
     if (!instruction.url) {
       return {

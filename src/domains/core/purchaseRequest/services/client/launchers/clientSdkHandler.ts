@@ -14,13 +14,13 @@
 
 import type { LaunchClientSdk } from "@/domains/core/purchaseRequest/types/payment";
 import { getSdkLauncher } from "../sdkLaunchers";
-import type { LaunchContext, LaunchHandler, LaunchResult } from "./types";
+import type { LaunchContext, LaunchHandler, LaunchHandlerResult } from "./types";
 
 export const clientSdkHandler: LaunchHandler<LaunchClientSdk> = {
   async execute(
     instruction: LaunchClientSdk,
     context: LaunchContext,
-  ): Promise<LaunchResult> {
+  ): Promise<LaunchHandlerResult> {
     const launcher = getSdkLauncher(instruction.sdkName);
     if (!launcher) {
       return {
@@ -34,20 +34,14 @@ export const clientSdkHandler: LaunchHandler<LaunchClientSdk> = {
     try {
       await launcher.load();
     } catch (e) {
-      return {
-        kind: "failed",
-        error: e instanceof Error ? e : new Error(String(e)),
-      };
+      return { kind: "failed", error: e };
     }
 
     let outcome;
     try {
       outcome = await launcher.launch(instruction.config);
     } catch (e) {
-      return {
-        kind: "failed",
-        error: e instanceof Error ? e : new Error(String(e)),
-      };
+      return { kind: "failed", error: e };
     }
 
     if (outcome.status === "closed") {
@@ -83,10 +77,7 @@ export const clientSdkHandler: LaunchHandler<LaunchClientSdk> = {
       });
     } catch (e) {
       // fetch そのものが同期 throw するケース（URL 不正等）の防御
-      return {
-        kind: "failed",
-        error: e instanceof Error ? e : new Error(String(e)),
-      };
+      return { kind: "failed", error: e };
     }
 
     if (context.successUrl) {
