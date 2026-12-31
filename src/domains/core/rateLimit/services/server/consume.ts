@@ -3,7 +3,8 @@
 // - 鍵 = { scope, identifier }。scope はカテゴリの名前か "<地区>.<名前>"(どちらでもなければ投げる)
 // - 規則 = カテゴリの名前(固定の窓・windowSeconds・limit = maxRequests)か { window: "fixed" | "sliding", windowSeconds, bucketSeconds?, limit }
 // - limit 回まで通す(カテゴリで数える checkRateLimit も同じ、D21)
-// - 数えは失ってよい書き込み(@/lib/drizzle の runLossyWrite): メンテナンスの厳しい段の凍結では数えず、peek の答え(既に上限なら拒否)を返す
+// - clearRateLimit は鍵の数えを全部消す(窓の形に依らない)
+// - 数えは失ってよい書き込み(@/lib/drizzle の runLossyWrite): メンテナンスの厳しい段の凍結では数えず、peek の答え(既に上限なら拒否)を返す。消すのも同じ(凍結の中では消さない)
 // 依存は createRateLimit に渡す(単体テストは偽物の表)。本物の束は ./index.ts
 
 import { runLossyWrite, type TransactionClient } from "@/lib/drizzle";
@@ -42,12 +43,16 @@ const SCOPE_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*\.[A-Za-z][A-Za-z0-9_-]*$/;
 export function createRateLimit(deps: RateLimitDeps) {
   const now = deps.now ?? (() => new Date());
 
-  function resolve(input: ConsumeRateLimitInput): { rule: RateLimitWindowRule; weight: number; key: string } {
-    const { scope, identifier } = input.key;
+  function keyOf({ scope, identifier }: RateLimitKey): string {
     if (!Object.hasOwn(deps.categories, scope) && !SCOPE_PATTERN.test(scope)) {
       throw new Error(`rateLimit: scope "${scope}" はカテゴリの名前か "<地区>.<名前>" にする`);
     }
     if (!identifier) throw new Error(`rateLimit: ${scope} の identifier が空`);
+    return `${scope}:${identifier}`;
+  }
+
+  function resolve(input: ConsumeRateLimitInput): { rule: RateLimitWindowRule; weight: number; key: string } {
+    const key = keyOf(input.key);
     const weight = input.weight ?? 1;
     if (!Number.isInteger(weight) || weight < 1) throw new Error(`rateLimit: weight は 1 以上の整数(${weight})`);
     let rule: RateLimitWindowRule;
@@ -63,7 +68,7 @@ export function createRateLimit(deps: RateLimitDeps) {
     if (rule.window === "sliding" && !(rule.bucketSeconds > 0 && rule.bucketSeconds <= rule.windowSeconds)) {
       throw new Error(`rateLimit: sliding の bucketSeconds は 0 < bucketSeconds ≤ windowSeconds(${rule.bucketSeconds})`);
     }
-    return { rule, weight, key: `${scope}:${identifier}` };
+    return { rule, weight, key };
   }
 
   const toResult = (limit: number, counted: RateLimitCount): RateLimitResult => ({
@@ -94,5 +99,11 @@ export function createRateLimit(deps: RateLimitDeps) {
     return toResult(rule.limit, counted);
   }
 
-  return { consumeRateLimit, peekRateLimit };
+  /** 鍵の数えを 0 に戻す(固定の窓の行も滑る窓の bucket も消す)。凍結の中は消さない */
+  async function clearRateLimit({ key, tx }: { key: RateLimitKey; tx?: TransactionClient }): Promise<void> {
+    const target = keyOf(key);
+    await runLossyWrite("rateLimit.clear", () => deps.store.clear({ key: target, tx }));
+  }
+
+  return { consumeRateLimit, peekRateLimit, clearRateLimit };
 }

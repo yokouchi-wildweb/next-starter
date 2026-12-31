@@ -3,6 +3,7 @@
 // DATABASE_URL が無ければ skip。列 key が無ければ失敗する(先に pnpm db:push)。
 // - 固定の窓: 1 文の upsert で、並んだ要求でもちょうど limit 回だけ通る / weight / 窓が過ぎれば数え直し / peek は書かない / tx が戻れば数えも戻る
 // - 滑る窓: bucket の行の和で判定、窓の外の bucket は数えない、上限は weight ごと
+// - clearRateLimit: 固定の窓の行と滑る窓の bucket を全部消し、ほかの鍵は残す、tx が戻れば消えない
 // - checkRateLimit / getRateLimitStatus: カテゴリの maxRequests 回まで通す(D21)
 // 実行: pnpm test --db src/domains/core/rateLimit/services/server/rateLimit.db.test.mts
 import assert from "node:assert/strict";
@@ -86,6 +87,36 @@ describe("レート制限の数え(実 DB、書いた行は消す)", { skip }, (
     const parallel = { scope: "rateLimit.test", identifier: `sliding-par-${RUN}` };
     const results = await Promise.all(Array.from({ length: 12 }, () => rl.consumeRateLimit({ key: parallel, rule })));
     assert.equal(results.filter((r) => r.allowed).length, 10, "同時でも鍵の lock で上限を超えない");
+  });
+
+  test("clearRateLimit: 固定の窓の行と滑る窓の bucket を全部消し、ほかの鍵は残す、tx が戻れば消えない", async () => {
+    const { createRateLimit } = await import("./consume");
+    const { drizzleRateLimitStore } = await import("./store");
+    const { db } = await import("@/lib/drizzle");
+    let clock = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 5_000);
+    const rl = createRateLimit({ store: drizzleRateLimitStore, categories: {}, now: () => clock });
+    const fixed = { window: "fixed" as const, windowSeconds: 600, limit: 5 };
+    const sliding = { window: "sliding" as const, windowSeconds: 600, bucketSeconds: 60, limit: 5 };
+    const key = { scope: "rateLimit.test", identifier: `clear-${RUN}` };
+    const longer = { scope: "rateLimit.test", identifier: `clear-${RUN}:x` };
+    await rl.consumeRateLimit({ key: longer, rule: fixed });
+    await rl.consumeRateLimit({ key, rule: fixed });
+    await rl.consumeRateLimit({ key, rule: sliding });
+    clock = new Date(clock.getTime() + 60_000);
+    await rl.consumeRateLimit({ key, rule: sliding });
+    const counts = async () => [(await rl.peekRateLimit({ key, rule: fixed })).count, (await rl.peekRateLimit({ key, rule: sliding })).count];
+    assert.deepEqual(await counts(), [1, 2]);
+    await assert.rejects(
+      db.transaction(async (tx) => {
+        await rl.clearRateLimit({ key, tx });
+        throw new Error("rollback");
+      }),
+      /rollback/,
+    );
+    assert.deepEqual(await counts(), [1, 2]);
+    await rl.clearRateLimit({ key });
+    assert.deepEqual(await counts(), [0, 0]);
+    assert.equal((await rl.peekRateLimit({ key: longer, rule: fixed })).count, 1);
   });
 
   test("checkRateLimit / getRateLimitStatus: maxRequests 回まで通す", async () => {

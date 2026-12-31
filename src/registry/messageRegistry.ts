@@ -28,6 +28,10 @@ export const messageRegistry: MessageRegistry = {
     key: "auth.loginAdded",
     definition: () => import("@/domains/core/auth/plugs/messages/loginAdded"),
   },
+  "auth.loginLocked": {
+    key: "auth.loginLocked",
+    definition: () => import("@/domains/core/auth/plugs/messages/loginLocked"),
+  },
   "auth.passwordChanged": {
     key: "auth.passwordChanged",
     definition: () => import("@/domains/core/auth/plugs/messages/passwordChanged"),

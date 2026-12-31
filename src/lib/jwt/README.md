@@ -82,6 +82,7 @@ if (result) {
 - `verifyUserToken(token, { claimsParser?, currentDate? })` → `{ subject, claims, expiresAt } | null`。署名と有効期限を確かめ、`claimsParser` でドメイン固有の型へ正規化した結果を返す。`claimsParser` が `null` を返すとトークンは無効。token が空・検証の失敗も `null`(投げない)
 - `parseSessionCookie(source, cookieName?)` → Cookie ヘッダーの文字列か `RequestCookies` / `ResponseCookies` 相当からセッショントークン値を取り出す(無ければ `null`)
 - `getAuthJwtSecret()` → 署名の鍵。環境変数 `AUTH_JWT_SECRET` を読み、空なら投げる(1 プロセスで覚える)
+- `keyedHash(label, value)` → 署名の鍵を使う HMAC-SHA256(16 進)。取りうる値が少ない物(メール・電話番号・IP・短いコード)を比べる・数えるためだけに残す時に使う。`label` = 用途の札 `"<地区>.<用途>"`(用途ごとに別の値になる)。鍵を替えると残した値とは一致しなくなる
 - 定数: `SESSION_COOKIE_NAME`・`SESSION_DEFAULT_MAX_AGE_SECONDS`(設定の値)・`SESSION_JWT_ALGORITHM`(`"HS256"`)
 - 型: `SignUserTokenParams` / `SignUserTokenOptions` / `SignUserTokenResult` / `VerifyUserTokenOptions` / `VerifyUserTokenResult` / `SessionTokenClaims`・`JwtConfig` / `JwtOverride`
 

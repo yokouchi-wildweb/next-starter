@@ -210,6 +210,7 @@ export type AuthConfig = {
    * - failures: account_not_found / wrong_password(自前のログインの 401・account-status・再設定の 404 もこの文を返す)
    * - locked: 一時のロック中({minutes} = 残りの分、切り上げ)/ lockedNoTime: 残りの分が分からないロック(選んだ実装の提供元のロック)/
    *   lockedPermanent: 永続のロック(security_locked、再設定では戻らない)。ロック中は wrong_password を出さない
+   * - limited: 失敗の回数の上限に届いた断り(429 login_limited、{minutes} = 待つ分)。どの上限(IP・サブネット・メール)かは書かない
    * - failed: 理由の分からない失敗 / forgotLabel: 再設定への道 / otherMeansHint: ほかの方法(外部のログインの入口)への案内
    * - accountUnavailable: 退会した利用者のログイン(メール + パスワード・外部の提供元)を断る文(D124。券もセッションも出さない、戻るのは登録の道だけ)
    */
@@ -219,6 +220,7 @@ export type AuthConfig = {
       locked: string;
       lockedNoTime: string;
       lockedPermanent: string;
+      limited: string;
       failed: string;
       forgotLabel: string;
       otherMeansHint: string;
@@ -446,6 +448,7 @@ const defaults: AuthConfig = {
       locked: "ログインの試行回数が多すぎます。{minutes}分後にもう一度お試しください。パスワードの再設定もできます。",
       lockedNoTime: "ログインの試行回数が多すぎます。しばらくしてからもう一度お試しください。パスワードの再設定もできます。",
       lockedPermanent: "セキュリティ上の理由でアカウントがロックされています。サポートまでご連絡ください。",
+      limited: "ログインの試行回数が多すぎます。{minutes}分後にもう一度お試しください。",
       failed: "ログインに失敗しました。しばらくしてからもう一度お試しください。",
       forgotLabel: "パスワードを再設定する",
       otherMeansHint: "下のほかの方法でもログインできます。",

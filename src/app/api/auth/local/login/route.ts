@@ -15,8 +15,7 @@ export const POST = createApiRoute(
     operationType: "write",
     access: "public",
     skipForDemo: false,
-    rateLimit: "login",
-    rateLimitSubnet: "loginSubnet",
+    // 回数の制限はサービスが失敗だけを数える(services/server/loginLimit.ts)
   },
   async (req) => {
     const body = await req.json();

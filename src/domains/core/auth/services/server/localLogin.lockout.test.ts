@@ -1,9 +1,11 @@
 // src/domains/core/auth/services/server/localLogin.lockout.test.ts
 //
-// 自前のログインのロックの検査(DB・Firebase なし。決まり ./lockout は本物、資格の行は偽物)。
+// 自前のログインのロックと、失敗の回数の制限・知らせの呼び方の検査(DB・Firebase なし。決まり ./lockout は本物、資格の行・制限・送り箱は偽物)。
 // - ロック中: 照らさず、書かず、期限も延びない / security_locked は一般の利用者も断る
 // - 正しいパスワードで数が 0 に戻る / 照らす計算が投げたら取った 1 回を戻す
 // - 永久のロックは移せた時だけ知らせを送る
+// - 回数の制限: 数えるのは失敗だけ、断られたら利用者を読まない、合ったらメールの数を消す
+// - 一時のロックの知らせ: 一般の利用者に、続くロックの最初の 1 回だけ。頼めなくても答えは同じ
 // 実行: pnpm test src/domains/core/auth/services/server/localLogin.lockout.test.ts
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,9 +14,12 @@ import type { PasswordLockState } from "./connections/store";
 
 const user = { id: "u-1", role: "user", status: "active", email: "a@example.test" };
 const row = { hash: "hash", failed_login_count: 0, locked_until: null as Date | null, last_failed_login_at: null as Date | null };
-const seen = { verified: 0, writes: 0, locks: [] as unknown[], mails: 0, returned: 0 };
+const seen = { verified: 0, writes: 0, locks: [] as unknown[], mails: 0, returned: 0, lookups: 0, counted: 0, cleared: [] as string[], jobs: [] as Array<{ kind: string; payload: { userId: string } }> };
 let verify: () => boolean = () => true;
 let moves = true;
+let found = true;
+let limited = false;
+let enqueueFails = false;
 
 const write = (next: PasswordLockState) => {
   seen.writes += 1;
@@ -23,8 +28,8 @@ const write = (next: PasswordLockState) => {
 
 mock.module("@/lib/firebase/server", { namedExports: { isFirebaseServerConfigured: () => false, getServerAuth: () => assert.fail() } });
 mock.module("./createFirebaseToken", { namedExports: { customTokenAccountsExist: () => false } });
-mock.module("./credentialStore", { namedExports: { findLocalUserByEmail: async () => ({ user }) } });
-mock.module("./emailPassword", { namedExports: { ownPasswordOpenFor: () => true } });
+mock.module("./credentialStore", { namedExports: { findLocalUserByEmail: async () => { seen.lookups += 1; return found ? { user } : null; } } });
+mock.module("./emailPassword", { namedExports: { ownPasswordOpenFor: (role: string) => role !== "closed" } });
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {
@@ -74,6 +79,26 @@ mock.module("@/domains/core/messaging/services/server", {
     },
   },
 });
+mock.module("./loginLimit", {
+  namedExports: {
+    assertLoginNotLimited: async () => {
+      if (limited) throw Object.assign(new Error("limited"), { status: 429, code: "login_limited" });
+    },
+    countLoginFailure: async () => void (seen.counted += 1),
+    clearLoginFailures: async (email: string) => void seen.cleared.push(email),
+  },
+});
+mock.module("@/lib/drizzle", { namedExports: { db: { transaction: async (fn: (tx: unknown) => unknown) => fn({}) } } });
+mock.module("@/domains/core/user/services/server/finders/findUserById", { namedExports: { findUserById: async () => user } });
+mock.module("./outboxScope", {
+  namedExports: {
+    enqueueInTxIfOpen: async (_tx: unknown, job: (typeof seen.jobs)[number]) => {
+      if (enqueueFails) throw new Error("outbox down");
+      seen.jobs.push(job);
+      return { id: "job-1", duplicate: false };
+    },
+  },
+});
 mock.module("./loginAudit", { namedExports: { recordLoginFailure: async () => {} } });
 mock.module("./session/establishSession", {
   namedExports: {
@@ -88,7 +113,10 @@ before(async () => {
 beforeEach(() => {
   Object.assign(user, { role: "user", status: "active" });
   Object.assign(row, { failed_login_count: 0, locked_until: null, last_failed_login_at: null });
-  Object.assign(seen, { verified: 0, writes: 0, locks: [], mails: 0, returned: 0 });
+  Object.assign(seen, { verified: 0, writes: 0, locks: [], mails: 0, returned: 0, lookups: 0, counted: 0, cleared: [], jobs: [] });
+  found = true;
+  limited = false;
+  enqueueFails = false;
   verify = () => true;
   moves = true;
 });
@@ -163,4 +191,84 @@ test("照らす計算が投げたら取った 1 回を戻し、元のエラー�
   };
   await assert.rejects(login(), /argon2 failed/);
   assert.equal(seen.returned, 1);
+});
+
+test("回数の制限: 数えるのは、アカウントなし・使えないロール・仮登録・パスワード違い(ロックになった 1 回も)", async () => {
+  verify = () => false;
+  for (let i = 0; i < 5; i++) await refusal();
+  assert.equal(seen.counted, 5);
+
+  Object.assign(row, { failed_login_count: 0, locked_until: null });
+  verify = () => true;
+  found = false;
+  assert.equal((await refusal()).code, "account_not_found");
+  found = true;
+  user.role = "closed";
+  await refusal();
+  Object.assign(user, { role: "user", status: "pending" });
+  await refusal();
+  assert.deepEqual([seen.counted, seen.cleared], [8, []]);
+});
+
+test("回数の制限: 成功・ロックの断り・退会者の正しいパスワード・形の誤りは数えない。合ったらメールの数を消す", async () => {
+  await login();
+  user.status = "withdrawn";
+  await refusal();
+  assert.deepEqual(seen.cleared, [user.email, user.email]);
+
+  user.status = "active";
+  Object.assign(row, { failed_login_count: 5, locked_until: new Date(Date.now() + 60_000), last_failed_login_at: new Date() });
+  await refusal();
+  user.status = "security_locked";
+  await refusal();
+  await assert.rejects(localLogin({ email: "broken", password: "pw" }));
+  assert.deepEqual([seen.counted, seen.cleared.length], [0, 2]);
+});
+
+test("回数の制限に届いていれば、利用者を読まず、数えずに断る", async () => {
+  limited = true;
+  assert.equal((await refusal()).code, "login_limited");
+  assert.deepEqual([seen.lookups, seen.verified, seen.writes, seen.counted], [0, 0, 0, 0]);
+});
+
+test("知らせ: 続くロックの最初の 1 回だけ。数が 0 に戻った後のロックでもう 1 回", async () => {
+  const failTimes = async (times: number) => {
+    verify = () => false;
+    for (let i = 0; i < times; i++) {
+      row.locked_until = null;
+      await refusal();
+    }
+  };
+  await failTimes(4);
+  assert.equal(seen.jobs.length, 0);
+  await failTimes(6);
+  assert.deepEqual(seen.jobs.map(({ kind, payload }) => [kind, payload.userId]), [["auth.notifyLoginLocked", "u-1"]]);
+
+  row.locked_until = null;
+  verify = () => true;
+  await login();
+  await failTimes(5);
+  assert.equal(seen.jobs.length, 2);
+});
+
+test("知らせ: 管理者・知らないロール・退会者・メールの無い人には送らない", async () => {
+  verify = () => false;
+  const { email } = user;
+  for (const who of [{ role: "admin" }, { role: "no-such-role" }, { status: "withdrawn" }, { email: "" }]) {
+    Object.assign(user, { role: "user", status: "active", email }, who);
+    Object.assign(row, { failed_login_count: 4, locked_until: null, last_failed_login_at: new Date() });
+    const { code } = await localLogin({ email, password: "pw" }).catch((error: Refusal) => error) as Refusal;
+    assert.equal(code, "account_locked");
+  }
+  user.email = email;
+  assert.deepEqual([seen.jobs.length, seen.mails], [0, 0]);
+});
+
+test("知らせを頼めなくても、ログインの答えは同じ 403", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  enqueueFails = true;
+  verify = () => false;
+  Object.assign(row, { failed_login_count: 4, last_failed_login_at: new Date() });
+  const { status, code, details } = await refusal();
+  assert.deepEqual([status, code, details?.minutesLeft, warn.mock.callCount()], [403, "account_locked", 1, 1]);
 });

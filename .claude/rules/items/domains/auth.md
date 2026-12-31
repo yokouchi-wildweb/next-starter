@@ -15,7 +15,7 @@ using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
   - one email = one account across every users row (users_email_uq) | the old users provider / password / lock columns have no reader and no writer
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind
-  - own password lock: authConfig.authLockout per role category, services/server/lockout, auth_password_credentials | admin unlock: sessionInvalidation
+  - own password: lock = authConfig.authLockout per role category, services/server/lockout | login limit = failures only, services/server/loginLimit.ts, rateLimit rules loginFailure*
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (start / callback routes + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only)
   - login screen entries = listLoginEntries (the live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in an in-app browser, InAppBrowserGuide over the providers whose inAppBrowserUsable is false (lib inAppBrowser)
   - one connection per provider: connect / login / signup ask all its open uses in one consent, granting only missing ones; disconnect removes all | start URL = connectionStartUrl only
@@ -47,7 +47,7 @@ using:
 - email_password: config userEmailPassword = general users (category not admin) may use email + password (login, email signup, reset, own password); off → server refuses | admins always | own password: local auth = all, firebase = admins | judge: emailPassword.ts
 - account_connections: GET /api/me/connections lists open providers, DELETE /api/me/connections/[provider] removes every use | names only while connectionsDisplay.showNames | an already_registered identity joins the logged-in user via POST /api/me/connections/claim-ticket
 - connection_reads: other domains read connections only via services/server/connectionReads (listNotifyRecipients, readInfos, readKey; never the connections index) with their lib's provider item | never copy identities, keys or infos, never decrypt keys | readKey refresh → API
-- connection_withdraw: on withdrawal the auth userLifecycle item connections removes non-login grants (reason withdrawn), revokes their keys via the outbox and deletes identities left empty; login grants stay for the rejoin
+- connection_withdraw: on withdrawal the auth userLifecycle item connections removes non-login grants, revokes their keys via the outbox, deletes emptied identities; login grants stay
 - registration_ticket: between a verified email / identity and the form submit = registrationTicket (auth_registration_tickets + httpOnly cookie reg_ticket) | no users row before the submit
 - email_normalize: every compare and store of an email = normalizeEmail (@/utils/normalizeEmail: trim + NFC + lower, Gmail dots / + kept) | the same-email check = duplicates findAccountsByEmail (guidance by the hit user's means)
 - connection_uses: an external connection's use = an item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the concept's owner domain | a provider × use request is built by one side only | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only

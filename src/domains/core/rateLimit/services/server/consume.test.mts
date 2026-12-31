@@ -1,5 +1,5 @@
 // src/domains/core/rateLimit/services/server/consume.test.mts
-// consumeRateLimit / peekRateLimit の入力の確かめと規則の解き方を偽物の表で回す(SQL の数え方は rateLimit.db.test.mts)。
+// consumeRateLimit / peekRateLimit / clearRateLimit の入力の確かめと規則の解き方を偽物の表で回す(SQL の数え方は rateLimit.db.test.mts)。
 // 実行: pnpm test src/domains/core/rateLimit/services/server/consume.test.mts
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,6 +11,7 @@ import type { FixedInput, RateLimitStore, SlidingInput } from "./store";
 
 function fakeStore() {
   const calls: Array<{ op: string; input: FixedInput | SlidingInput }> = [];
+  const cleared: string[] = [];
   const counts = new Map<string, number>();
   const answer = (input: FixedInput, add: boolean) => {
     const count = counts.get(input.key) ?? 0;
@@ -23,8 +24,9 @@ function fakeStore() {
     async peekFixed(input) { calls.push({ op: "peekFixed", input }); return answer(input, false); },
     async consumeSliding(input) { calls.push({ op: "consumeSliding", input }); return answer(input, true); },
     async peekSliding(input) { calls.push({ op: "peekSliding", input }); return answer(input, false); },
+    async clear({ key }) { cleared.push(key); counts.delete(key); },
   };
-  return { store, calls };
+  return { store, calls, cleared };
 }
 
 const NOW = new Date("2026-01-01T00:00:00Z");
@@ -98,4 +100,23 @@ test("メンテナンスの厳しい段の凍結: 数えずに peek の答え(�
   } finally {
     console.warn = original;
   }
+});
+
+test("clearRateLimit: 鍵の数えだけを 0 に戻す。scope の確かめは同じ、凍結の中では消さない", async () => {
+  const { rl, cleared } = setup();
+  const input = (identifier: string) => ({ key: { scope: "signup", identifier }, rule: "signup" }) as const;
+  await rl.consumeRateLimit(input("a"));
+  await rl.consumeRateLimit(input("b"));
+  const original = console.warn;
+  console.warn = () => {};
+  try {
+    await runWithWriteFreeze({ strict: true }, () => rl.clearRateLimit({ key: input("a").key }));
+  } finally {
+    console.warn = original;
+  }
+  assert.deepEqual(cleared, []);
+  await rl.clearRateLimit({ key: input("a").key });
+  assert.deepEqual(cleared, ["signup:a"]);
+  assert.deepEqual([(await rl.peekRateLimit(input("a"))).count, (await rl.peekRateLimit(input("b"))).count], [0, 1]);
+  await assert.rejects(rl.clearRateLimit({ key: { scope: "nope", identifier: "a" } }), /scope/);
 });
