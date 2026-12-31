@@ -281,7 +281,7 @@ ControlledField / ManualField / ControlledFieldGroup / ManualFieldGroup / Config
 
 ### 独自の入力部品の登録(点 formInputs)
 
-- 1 部品 1 ファイル。欄の定義に `formInput: "<name>"` と書ける(entity.json・profile.json・setting の欄・手書きの FieldConfig)
+- 1 部品 1 ファイル。欄の定義に `formInput: "<name>"` と書ける(entity.json・setting の欄・手書きの FieldConfig)
 - `pnpm generate extensions`(forge が回す)が一覧と結び目を生成物 `src/wiring/formSuite.ts` に書く。結び目 `FormInputsRoot`(client)が門番で閉じたドメインの項目を外して(`useGate().plugs`)`FormInputsProvider` に渡し、`src/wiring/AppProviders.tsx` が包む
 - 登録は描画だけ。初期値・Zod・列は `fieldType` が決め、一覧の表示(presenter)は含めない
 - 部品は `{ field, fieldConfig, inputClassName, id, "aria-describedby", "aria-invalid" }` を受ける(`FormInputProps`)。`id`・`aria-*` を入力要素に渡すとラベルと結び付く。Form/Input の部品(`SelectInput`・`AsyncComboboxInput`・`UserAsyncCombobox` など)を包むときは 3 つをそのまま部品へ渡す

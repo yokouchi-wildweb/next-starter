@@ -15,7 +15,7 @@ export function getProfileSchema(role: string): z.ZodType | null {
 /**
  * スキーマから指定フィールドのみを抽出
  * @param schema - 全フィールドを含むZodスキーマ
- * @param tagFields - 抽出するフィールド名の配列（profile.json の tags から取得）
+ * @param tagFields - 抽出するフィールド名の配列（プロフィールの登録の entity.json の profile.tags から取得）
  */
 export function pickSchemaByTag(
   schema: z.ZodObject<Record<string, z.ZodTypeAny>>,

@@ -83,7 +83,7 @@ createProfileBase(ContributorProfileTable, {
 });
 ```
 
-`profile.json` に `searchFields` や `relations` を記述すると、自動生成時に `extensions/profileBases.ts` へ反映される。
+プロフィールの登録の `entity.json`（`entities/<role>Profile/`）に `searchFields` や `relations`（belongsTo だけ）を書くと、`pnpm generate domain` が `services/server/<role>ProfileBase.ts` の `createProfileBase` に渡す（`extensions/profileBases.ts` はそれを読む）。
 リレーションを設定すると `search()` / `list()` で `withRelations` / `withCount` オプションが使用可能になる。
 
 #### query() による自由な JOIN

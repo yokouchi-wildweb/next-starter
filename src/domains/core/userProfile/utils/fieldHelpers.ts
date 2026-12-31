@@ -13,8 +13,8 @@ const snakeToCamel = (str: string): string =>
 
 /**
  * フィールド配列から指定タグに属するフィールドのみを抽出
- * @param fields - 全フィールド配列（profile.json の fields）
- * @param tagFields - 抽出するフィールド名の配列（profile.json の tags[tag]）
+ * @param fields - 全フィールド配列（プロフィールの登録の entity.json の fields）
+ * @param tagFields - 抽出するフィールド名の配列（プロフィールの登録の entity.json の profile.tags[tag]）
  * @param excludeHidden - hidden フィールドを除外するか（デフォルト: true）
  */
 export function pickFieldsByTag(

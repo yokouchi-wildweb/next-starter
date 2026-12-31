@@ -10,7 +10,7 @@ import type { ProfileBase } from "../types";
 
 /** createProfileBase のオプション */
 type CreateProfileBaseOptions = {
-  /** サービスの身元(createCrudService の registration、D127)。プロフィールは登録表の行を持たないので "<ロール ID>Profile"(pnpm generate role が書く) */
+  /** サービスの身元(createCrudService の registration、D127)= プロフィールの登録の名前 "<ロール ID>Profile"(登録表の鍵と同じ。pnpm generate domain が書く) */
   registration: string;
   /** keyword検索対象のカラム名 */
   defaultSearchFields?: string[];
@@ -22,7 +22,7 @@ type CreateProfileBaseOptions = {
   belongsToManyObjectRelations?: BelongsToManyObjectRelation[];
   /** カウント取得対象リレーション（withCount 用） */
   countableRelations?: CountableRelation[];
-  /** 監査ログの設定（createCrudService の audit をそのまま渡す。pnpm generate role が profile.json から書く） */
+  /** 監査ログの設定（createCrudService の audit をそのまま渡す。pnpm generate domain がプロフィールの登録の entity.json から書く） */
   audit?: CrudServiceOptions<any>["audit"];
 };
 

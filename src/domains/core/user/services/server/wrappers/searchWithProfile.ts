@@ -29,7 +29,7 @@ export type SearchWithProfileParams = BoundedSearchParams & WithOptions & ExtraW
  *
  * searchQuery が指定された場合:
  * - ユーザーテーブルの searchFields（登録の entity.json）で ILIKE 検索
- * - 指定ロールのプロフィールテーブルの searchFields（profile.json）で EXISTS + ILIKE 検索
+ * - 指定ロールのプロフィールテーブルの searchFields（プロフィールの登録の entity.json）で EXISTS + ILIKE 検索
  * - これらを OR で結合
  *
  * profileWhere が指定された場合:

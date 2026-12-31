@@ -1,4 +1,4 @@
-// 検査: audit の形（登録の entity.json と profile.json・profile override で共用）。
+// 検査: audit の形（登録の entity.json。プロフィールの登録とその entity.override.ts も同じ）。
 // 書き間違いは監査ログが黙って残らない・実行時に落ちる形で出るので、生成の前に止める。
 // 規則の正: src/domains/core/auditLog/README.md
 

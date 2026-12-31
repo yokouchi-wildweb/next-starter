@@ -209,7 +209,7 @@ const result = await userClient.searchWithProfile("contributor", {
 - 両方指定時は AND 結合。いずれも未指定の場合は通常の `userService.search()` にフォールバック
 
 > API エンドポイント: `GET /api/admin/user/search-with-profile?role=contributor&searchQuery=田中&profileWhere={"field":"prefecture","op":"eq","value":"東京都"}`
-> 検索対象のプロフィールフィールドは `profile.json` の `searchFields` で設定する。`profileWhere` の DSL 詳細は `src/domains/core/userProfile/README.md` を参照。
+> 検索対象のプロフィールフィールドは、プロフィールの登録の `entity.json`（`src/domains/core/userProfile/entities/<role>Profile/`）の `searchFields` で設定する。`profileWhere` の DSL 詳細は `src/domains/core/userProfile/README.md` を参照。
 
 ### 一括更新
 
