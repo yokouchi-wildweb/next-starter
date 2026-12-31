@@ -183,7 +183,7 @@ describe("書き込む前の断り", () => {
 
   test("ドメイン・件数の上限(取り込みと書き出し)", async () => {
     const service = { bulkUpsert: async () => ({ results: [] }) };
-    const importError = async (services: () => Promise<unknown>, zipBuffer = Buffer.alloc(0)) => {
+    const importError = async (services: () => Promise<unknown>, zipBuffer: Buffer = Buffer.alloc(0)) => {
       const result = await importData({ domain: "sample", zipBuffer, services: services as never, ...inject });
       return result.success ? "" : result.error;
     };
