@@ -485,6 +485,60 @@ export async function writePasswordLockState(identityId: string, state: Password
     .where(eq(AuthPasswordCredentialTable.identity_id, identityId));
 }
 
+/**
+ * パスワードを照らす前に 1 回分を取る: 資格の行の鍵を取り、decide の返す next を書く(null = 書かない)。判断と書き込みが 1 つの取引なので、
+ * 同時の試みは 1 つずつ並び、後の物は前の結果を見る。now は鍵を取った後の時刻。返す credential は書く前の行。行が無ければ null
+ */
+export async function takePasswordAttempt<D>(
+  identityId: string,
+  decide: (state: PasswordLockState, now: Date) => { decision: D; next: PasswordLockState | null },
+): Promise<{ credential: PasswordCredentialRow; decision: D } | null> {
+  return db.transaction(async (tx) => {
+    const [credential] = await tx
+      .select()
+      .from(AuthPasswordCredentialTable)
+      .where(eq(AuthPasswordCredentialTable.identity_id, identityId))
+      .limit(1)
+      .for("update");
+    if (!credential) return null;
+    const { decision, next } = decide(
+      {
+        failedLoginCount: credential.failed_login_count,
+        lockedUntil: credential.locked_until,
+        lastFailedLoginAt: credential.last_failed_login_at,
+      },
+      new Date(),
+    );
+    if (next) await writePasswordLockState(identityId, next, tx as DbTransaction);
+    return { credential, decision };
+  });
+}
+
+/** 取った 1 回を戻す(数を 1 つ減らす。ロックは、その 1 回が書いた期限のままの時だけ前の値に戻す) */
+export async function returnPasswordAttempt(
+  identityId: string,
+  { writtenLock, previousLock }: { writtenLock: Date | null; previousLock: Date | null },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ count: AuthPasswordCredentialTable.failed_login_count, lockedUntil: AuthPasswordCredentialTable.locked_until })
+      .from(AuthPasswordCredentialTable)
+      .where(eq(AuthPasswordCredentialTable.identity_id, identityId))
+      .limit(1)
+      .for("update");
+    if (!row) return;
+    const lockIsOurs = writtenLock !== null && row.lockedUntil?.getTime() === writtenLock.getTime();
+    await tx
+      .update(AuthPasswordCredentialTable)
+      .set({
+        failed_login_count: Math.max(row.count - 1, 0),
+        locked_until: lockIsOurs ? previousLock : row.lockedUntil,
+        updated_at: new Date(),
+      })
+      .where(eq(AuthPasswordCredentialTable.identity_id, identityId));
+  });
+}
+
 /** 利用者の自前の資格のロックの状態を消す(失敗 0・期限なし。資格が無ければ何もしない) */
 export async function clearPasswordLockStateOfUser(userId: string, tx?: DbTransaction): Promise<void> {
   const local = await findIdentityOfUser(userId, LOCAL_AUTH_ISSUER, tx);

@@ -76,7 +76,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 | `providerAccountOf` | `(userId, tx?)` → `{ issuer, subject }` \| null | 選んだ実装(Firebase など)のアカウント = その発行元の身元。自前の実装・身元の無い利用者(デモ・外部ログインだけ)は null。提供元を呼ばない(節目の tx の段でも読める) |
 
 - `passwordAccountOf(userId)`(`identity/passwordAccount.ts`): `providerAccountOf` のうち、提供元のアカウントがパスワードを持つ物(口の `AuthAccount.hasPassword`。Google などがつながっていても、足したパスワードは数える)。パスワードを持つ人の判断はどれもこれと `localCredentialOf`(再設定・ログインの断りの理由・重複の手段 password・本人の設定 / 変更・管理者の設定・要約・ログインのメールの写し)。提供元を呼ぶ(取引の外で)
-- 自前のログインのロック: 判定の決まり(しきい値・永続のロック = `users.status` security_locked・監査)は user の `lockoutPolicy`。auth は資格の行の数を渡し、結果を資格の行へ写す(成功で消す)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。ロックの数は資格の行だけ(D97)
+- 自前のログインのロック: 決まりと数えは auth(値 `authConfig.authLockout`、`services/server/lockout`)、数と一時のロックは資格の行、永久のロックは `users.status` security_locked(移すのは user の `userService.lockForSecurity`)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。仕組みは [Internals.md](Internals.md) の「自前のパスワードのロック」
 - 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行。メールは自前の身元の利用者の行(user の `localCredentials`)
 - user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`、settle は作成の意図が作ったアカウントの身元を結ぶ(意図の無い settle は意図を閉じるだけ)。自前の作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`providerAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
 - 集計の口: `loginIssuersOf(userIds)`(利用者ごとのログインの発行元)・`countUsersByLoginIssuer(利用者の id の副問い合わせ)`(発行元ごとの数、身元の無い利用者は issuer null。analytics の登録の内訳が読む)
@@ -115,7 +115,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 - `POST /api/auth/password/reset` `{ token, password }`(rateLimit `passwordReset`): 200 `{ destination, requiresReactivation }` + セッションの Cookie / 400 `link_invalid`・入力 / 404 `account_not_found` / 403 セッションを出せない状態。リンクは GET では使わない(着地の画面の『続ける』の後に新しいパスワードと送る)
 - `POST /api/auth/password/account-status` `{ email }`(rateLimit `signupEmail`): 200 `{ code, message }`。選んだ実装のパスワードをクライアントで確かめて断られた後に画面が聞く
 - ログインの失敗の理由(D82)= `constants/loginFailure.ts` の `LOGIN_FAILURE_CODES`(鍵だけ、文は `authConfig.login.texts.failures`): `account_not_found`『このメールアドレスのアカウントはありません』/ `wrong_password`『パスワードが違います』。自前のパスワードのログイン(`POST /api/auth/local/login`)は 401 でこの code を返す。メール + パスワードを使えない人(スイッチ `userEmailPassword`、`services/server/emailPassword.ts`)は、自前のログインが 403『このアカウントではログインできません』、Firebase のログインの手段 pwd が 403 `email_password_closed`
-- ロック中(D87): 自前のログインは 403 `{ code: "account_locked", details: { permanent, minutesLeft, lockedUntil } }`(`LOGIN_LOCKED_CODE`・`LoginLockedDetails`。message は user のロックの決まりの文のまま = 管理者のログインが出す)。利用者の画面は `authConfig.login.texts` の `locked`(`{minutes}`)/ `lockedPermanent` を出し、ロック中に wrong_password は出さない
+- ロック中(D87): 自前のログインは 403 `{ code: "account_locked", details: { permanent, minutesLeft, lockedUntil } }`(`LOGIN_LOCKED_CODE`・`LoginLockedDetails`。message は `services/server/lockout/policy.ts` の文 = 管理者のログインがそのまま出す)。利用者の画面は `authConfig.login.texts` の `locked`(`{minutes}`)/ `lockedPermanent` を出し、ロック中に wrong_password は出さない
 
 ### 登録の流れ(auth.signupFlow、02-6)
 

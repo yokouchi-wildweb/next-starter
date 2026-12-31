@@ -15,7 +15,7 @@ using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
   - one email = one account across every users row (users_email_uq) | the old users provider / password / lock columns have no reader and no writer
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind
-  - lock state of own passwords lives in auth_password_credentials (policy = user lockoutPolicy; admin unlock via the sessionInvalidation item)
+  - own password lock: authConfig.authLockout per role category, services/server/lockout, auth_password_credentials | admin unlock: sessionInvalidation
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (start / callback routes + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only)
   - login screen entries = listLoginEntries (the live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in an in-app browser, InAppBrowserGuide over the providers whose inAppBrowserUsable is false (lib inAppBrowser)
   - one connection per provider: connect / login / signup ask all its open uses in one consent, granting only missing ones; disconnect removes all | start URL = connectionStartUrl only

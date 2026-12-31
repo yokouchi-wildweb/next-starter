@@ -18,7 +18,7 @@
 | `inactive` | 休会中 | ユーザー自身による一時休止 | `active` から本人操作（accountLifecycle の `pause.ts`） |
 | `suspended` | 処分保留 | 管理者による一時的な利用制限（復帰可能） | 管理者のステータス変更 |
 | `banned` | 永久追放 | 規約違反等による恒久的な利用停止 | 管理者のステータス変更 |
-| `security_locked` | セキュリティロック | 不正ログイン試行の検知等によるロック | ローカルログインのロックアウト（`wrappers/lockoutPolicy.ts`）等 |
+| `security_locked` | セキュリティロック | 不正ログイン試行の検知等によるロック | 自前のパスワードの続けての失敗（移すのは `userService.lockForSecurity`、数える決まりは auth の `authConfig.authLockout`。上流の値では管理者だけ）・管理者の変更 |
 | `withdrawn` | 退会済み | 退会済み（再サインアップで `pending` に戻り再入会できる） | `active` から本人退会（accountLifecycle の `withdraw.ts`）、管理者のソフトデリート |
 
 | 定数 | 値 | 用途 |

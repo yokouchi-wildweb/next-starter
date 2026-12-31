@@ -34,17 +34,11 @@ import { changeRole } from "./wrappers/changeRole";
 import { softDelete } from "./wrappers/softDelete";
 import { searchWithProfile } from "./wrappers/searchWithProfile";
 import { bulkUpdate, bulkUpdateByIds } from "./wrappers/bulkUpdate";
-import { checkLockState, recordFailedLogin } from "./wrappers/lockoutPolicy";
+import { lockForSecurity } from "./wrappers/lockForSecurity";
 
 export type { UserLoginNameValues } from "./finders/findLoginNameValues";
 export type { GrantBlock } from "./finders/grantBlockOf";
 export { requireUserRecord } from "./resolvers/requireUserRecord";
-export {
-  formatShortLockMessage,
-  PERMANENT_LOCK_MESSAGE,
-  type LockState,
-  type FailedLoginOutcome,
-} from "./wrappers/lockoutPolicy";
 
 // 行を作る一括書き込み・複製系は update ラッパー (表示名の一意性ガード / ステータス履歴 / Firebase 同期 /
 // セッション失効) を通らないため公開しない。汎用 /api/user/** の該当ルートは 404、CSV インポートも拒否される。
@@ -101,9 +95,8 @@ export const userService = {
   searchWithProfile,
   bulkUpdate,
   bulkUpdateByIds,
-  // lockout policy
-  checkLockState,
-  recordFailedLogin,
+  // 続けてのログインの失敗で security_locked に移す(auth の localLogin だけが呼ぶ。数える決まりは auth)
+  lockForSecurity,
   // creation (console)
   createAdmin,
   createGeneralUser,

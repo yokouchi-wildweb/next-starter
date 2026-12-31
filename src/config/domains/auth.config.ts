@@ -7,6 +7,7 @@
 // 連携サービスの一覧に提供元の側の名前を出さない(提供元だけを出す。日付は出さない): `export default { connectionsDisplay: { showNames: false } } satisfies AuthOverride<Extra>;`
 // アプリ内ブラウザのログインの案内の文言を変える(ページ全体の帯は src/config/layout/root.config.ts): `export default { inAppBrowser: { texts: { reopenLabel: "ブラウザで開く" } } } satisfies AuthOverride<Extra>;`
 // ログインの失敗・ロックの文言を変える: `export default { login: { texts: { locked: "{minutes}分後にお試しください。" } } } satisfies AuthOverride<Extra>;`
+// 自前のパスワードのロック(ロールの区分ごと。管理者の永久のロックをやめる・一般の利用者の待ち時間を変える): `export default { authLockout: { admin: { permanentLockThreshold: null }, user: { shortLockDurationsSeconds: [60, 600] } } } satisfies AuthOverride<Extra>;`
 // マイページのアカウント・連携サービスの文言を変える: `export default { account: { texts: { emailSubmitLabel: "送信" } }, connectionsDisplay: { texts: { connectLabel: "連携" } } } satisfies AuthOverride<Extra>;`
 // /entry(事前登録)から来た人のようこその文言・行き先を変える: `export default { signup: { entryWelcomeDestination: "/news", texts: { entryWelcomeTitle: "事前登録ありがとうございます" } } } satisfies AuthOverride<Extra>;`
 // 本登録フォームの進み具合の段の見出しを変える: `export default { signup: { texts: { stepIdentityLabel: "メール認証", stepFormLabel: "基本情報設定" } } } satisfies AuthOverride<Extra>;`
