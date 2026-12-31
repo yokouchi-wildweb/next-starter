@@ -8,6 +8,7 @@ import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
 import { normalizeEmail } from "@/utils/normalizeEmail";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
+import { generalAccountKind } from "@/domains/core/user/services/server/helpers/accountKind";
 import {
   assertUserNameAvailable,
   withUserNameGuard,
@@ -57,8 +58,10 @@ export async function createGeneralUser(input: CreateGeneralUserInput): Promise<
   await assertUserNameAvailable(data.name);
 
   // ソフトデリート済みユーザーを検索（提供元のアカウントを作る前に実行）
+  const accountKind = generalAccountKind();
   const softDeletedUser = await findSoftDeletedUser({
-    account: "provider",
+    account: accountKind,
+    role,
     email: data.email,
   });
 
@@ -68,7 +71,7 @@ export async function createGeneralUser(input: CreateGeneralUserInput): Promise<
       name: data.name,
       password: data.password,
       role,
-      account: "provider",
+      account: accountKind,
     });
   }
 

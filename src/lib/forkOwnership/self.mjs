@@ -11,7 +11,7 @@
 /**
  * 必ず持つ self。直下のコードの設定 3 本(D299)は Tier1 の本体 <道具>.config.core.<拡張子> を読み、足す・包む・外す
  * (playwright は読まなくてよい)。Tier1 の版は本体をそのまま使う。backend-selection.json = バックエンドの選択表(口 → 実装の名前)、
- * 書くのは pnpm workflow backend-selection fill / set(Tier1 の版は {})。vercel.json = 全部の fork が Vercel にデプロイする(D393、
+ * 書くのは pnpm workflow backend-selection fill / set(Tier1 の版も自分の選択を持つ)。vercel.json = 全部の fork が Vercel にデプロイする(D393、
  * デプロイ前のリポも持つ)。crons は pnpm generate cron の出力、プランは repo.json の vercel.plan
  */
 export const SELF_REQUIRED = [".claude/rules/project.md", ".claude/rules/behavior.md", ".claude/rules/shortcuts.md", "repo.json", "next.config.ts", "eslint.config.mjs", "playwright.config.ts", "backend-selection.json", "vercel.json"];

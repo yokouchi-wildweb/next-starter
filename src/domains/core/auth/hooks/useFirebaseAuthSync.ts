@@ -65,7 +65,7 @@ export function useFirebaseAuthSync(user: SessionUser | null) {
       try {
         await sync(checksStale);
       } catch {
-        // サイレントに失敗。Storage 使用時にエラーが表示される。
+        // 黙って失敗する。アプリのログインは Firebase のサインインに頼らない
       } finally {
         isSyncing = false;
       }

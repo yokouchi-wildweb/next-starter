@@ -17,7 +17,7 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 
 - メール（D73 D91 (a)）: 保存する形は `normalizeEmail`（前後の空白・NFC・小文字。スキーマの `email` が書く前にそろえる）。1 メール 1 アカウント = 部分一意 `users_email_uq`（メールの在る行の全部、退会・論理削除の行も。アドレスを空けるのは物理削除だけ）。書く前の確かめと書いた時のぶつかりは `helpers/emailMatch.ts`（`assertEmailFree`・`withEmailUnique`）で同じ 409「同じメールアドレスのユーザーが既に存在します」
 
-- 更新の入口: `userService.update(id, data)` = 認可済みの呼び手用（汎用 API は管理者限定、サーバー内の処理。管理者のスキーマで検証し、セッションは読まない）。`userService.updateSelf(actor, data)` = 本人用（`actor` は route の `ctx.user`。本人のスキーマ、非管理者のローカル認証は 400）。
+- 更新の入口: `userService.update(id, data)` = 認可済みの呼び手用（汎用 API は管理者限定、サーバー内の処理。管理者のスキーマで検証し、セッションは読まない）。`userService.updateSelf(actor, data)` = 本人用（`actor` は route の `ctx.user`。本人のスキーマ = 管理者専用の項目は落とす。管理者が自分を直す時は管理者のスキーマ。パスワードの持ち方では分けない）。
   - どちらも status とパスワードは書かない: data に `status` があると 400（状態は `changeStatus` / `withdrawUser` / `pauseUser` / `reactivateUser`。README「他のドメインから users を書く」）。
 
 - 状態とセッションの境界の入口（他のドメイン用。シグネチャ）:

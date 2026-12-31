@@ -12,7 +12,8 @@ export const customTokenAccountsExist = (): boolean => isFirebaseServerConfigure
 
 /**
  * セッションユーザーに対して Firebase カスタムトークンを発行する。
- * Firebase Storage のセキュリティルールで認証を通すために使用する。
+ * 既定の Firebase アプリ(useFirebaseAuthSync)と chatRoom 専用のアプリが、セッションの写し(uid = users.id)としてサインインするのに使う。
+ * ファイルの保存と読み取りには使わない(storage.rules は全部を断り、判定はアプリのサーバーだけが行う)。
  */
 export async function createFirebaseToken(user: SessionUser): Promise<string> {
   const firebaseCustomToken = await getServerAuth().createCustomToken(

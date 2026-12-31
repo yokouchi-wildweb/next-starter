@@ -42,6 +42,7 @@ users の行を書くのは `services/server` だけ(状態の履歴と節目 us
 - アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userProviderAccount の項目を通す): 自前の身元 `localAccountOf`・選んだ実装のアカウント `providerAccountOf`・ログインの発行元 `loginIssuersOf`。ゲストのデモの条件は「is_demo かつメールなし かつ身元なし」(demo の `utils/guestDemoUser.ts`、身元の有無は auth の読み口)
 - ログインできる利用者の作り手(管理者・管理画面の一般利用者・デモの管理者と一般利用者・復元)は行と同じ節目の TX で身元を書く: 自前のパスワード = `linkLocalAccount({ userId, subject, passwordHash }, tx)`(自前の身元・login の許可・パスワードの資格)、提供元のアカウント = `settle`。ゲスト・シードのデモ利用者は身元を持たない(D97)
 - 提供元のアカウントを作る・消す・パスワードを書くのも user は提供元(Firebase など)を直に呼ばない: 管理画面の一般利用者の作成(`createGeneralUser`)・デモの一般利用者の作成(`createDemoUser`)・ソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`、auth の資格の操作を通す)に頼む。同じメールは 409・ほかの提供元の誤りは 500・復元のパスワードの書き込みの失敗は 500(今までと同じ)。行の作成が失敗したら作ったアカウントを消す(`remove`)。項目が無い構成では一般利用者をパスワードで作れない(500)
+  - ソフトデリートからの復元で拾う行(`findSoftDeletedUser`): 同じメール・作るロールと同じ区分・その区分の種類のアカウントを持つ行だけ。管理者 = 自前の身元、一般 = 口 auth が `local` なら自前の身元、ほかは選んだ実装のアカウント(`generalAccountKind`)。区分が違う行には触れず、同じメールの 409 になる
   - 資格の操作の 3 段: 項目の `create` / `setPassword` / `setLoginEmail` は取引の外で呼び(意図 → 提供元)、書き手は自分の節目の TX の中で `settle(intent, userId, tx)` を呼んで意図を閉じる。提供元に写すのは資格だけ(表示名と電話番号は渡さない)。詳細: src/domains/core/auth/API.md「資格の操作」
 - 身元つきの利用者は本登録フォームの送信で auth の `createWithIdentity` が作る(user の書き手 `createSignupUser` を auth だけが呼ぶ)。身元を持たない利用者(デモ・シミュレーター・管理の側の記録)は user の公開の `createIdentitylessUser`(API.md)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
 - `update` / `updateSelf` は status を書かない: status を渡すと 400(黙って捨てない)

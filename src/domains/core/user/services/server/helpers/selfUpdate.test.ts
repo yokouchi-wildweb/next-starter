@@ -10,32 +10,61 @@ import { z } from "zod";
 
 import { userConfig } from "@/domains/user/config";
 import { UserSelfUpdateSchema } from "@/domains/core/user/entities";
+import * as realDrizzle from "@/lib/drizzle";
 
 import { userFacingValidationMessage } from "./validationMessage";
 
-// 自前の身元は受け口 userProviderAccount の項目(上流は auth)から: 偽物で「u-local は自前の身元を持つ」
+// updateSelf は DB・提供元なしで通す(行の土台・節目・名前の規則は偽物)。
+// 受け口 userProviderAccount の項目は「だれもが自前の身元を持つ」(口 auth が local の一般の利用者)
+const written: Record<string, unknown>[] = [];
 mock.module("../creation/console/providerAccount", {
   namedExports: {
-    providerAccountItem: () => ({
-      localAccountOf: async (userId: string) => (userId.endsWith("-local") ? { subject: "s" } : null),
-      providerAccountOf: async () => null,
-    }),
+    providerAccountItem: () => ({ localAccountOf: async () => ({ subject: "s" }), providerAccountOf: async () => null }),
+  },
+});
+mock.module("@/lib/drizzle", {
+  namedExports: { ...realDrizzle, withAfterCommit: async (_tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ tx: true }) },
+});
+mock.module("../userBase", {
+  namedExports: {
+    baseOptions: { belongsToManyRelations: [] },
+    userBase: {
+      get: async (id: string) => ({ id, role: "user", status: "active", isDemo: false, name: "前の名前", email: "u@example.com", avatarUrl: null }),
+      update: async (id: string, values: Record<string, unknown>) => {
+        written.push(values);
+        return { id, role: "user", ...values };
+      },
+    },
+  },
+});
+mock.module("@/domains/core/user/services/server/lifecycle", {
+  namedExports: { lifecycleBaseOf: (u: { id: string }) => ({ userId: u.id }), runUserLifecycle: async () => {} },
+});
+mock.module("@/domains/core/userProfile/services/server/userProfileService", {
+  namedExports: { userProfileService: { upsertProfile: async () => {} } },
+});
+mock.module("./nameAvailability", {
+  namedExports: {
+    resolveUserNameForGuard: () => null,
+    withUserNameGuard: async (_input: unknown, write: (tx: unknown) => Promise<unknown>) => write(undefined),
   },
 });
 
-let assertSelfUpdateAllowed: typeof import("./selfUpdate").assertSelfUpdateAllowed;
 let selfUpdateSchema: typeof import("./selfUpdate").selfUpdateSchema;
+let updateSelf: typeof import("../wrappers/update").updateSelf;
 before(async () => {
-  ({ assertSelfUpdateAllowed, selfUpdateSchema } = await import("./selfUpdate"));
+  ({ selfUpdateSchema } = await import("./selfUpdate"));
+  ({ updateSelf } = await import("../wrappers/update"));
 });
 
 const admin = { userId: "a", role: "admin" };
 const member = { userId: "u", role: "user" };
 
-test("非管理者の自前の身元の利用者は 400、管理者と自前の身元の無い利用者は通す", async () => {
-  await assert.rejects(assertSelfUpdateAllowed({ ...member, userId: "u-local" }), (e: { status?: number }) => e.status === 400);
-  await assert.doesNotReject(assertSelfUpdateAllowed(member));
-  await assert.doesNotReject(assertSelfUpdateAllowed({ ...admin, userId: "a-local" }));
+test("自前の身元を持つ一般の利用者は自分の名前を保存でき、管理者専用の項目は書かれない", async () => {
+  written.length = 0;
+  const saved = await updateSelf(member, { name: "新しい名前", role: "admin", adminMemo: "x", phoneNumber: "+819011112222" } as never);
+  assert.equal(saved.name, "新しい名前");
+  assert.deepEqual(written, [{ name: "新しい名前" }]);
 });
 
 test("本人のスキーマは管理者専用の項目を落とす", async () => {

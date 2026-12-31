@@ -56,6 +56,7 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
 
   const softDeletedUser = await findSoftDeletedUser({
     account: "local",
+    role,
     email: data.email,
   });
 
