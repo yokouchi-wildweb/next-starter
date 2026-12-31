@@ -63,6 +63,18 @@ Firebase Console と Google Cloud Console の両方で設定が必要です。
    - 本番ドメイン（例: `example.com`）
    - Firebase のデフォルトドメイン（`<project-id>.firebaseapp.com`）
 
+### 2.4 SMS を送れる地域の設定（必須）
+
+SMS は画面から Firebase に頼むので、アプリの送信の上限が効くのはアプリを通る送信だけです。宛先の地域は Firebase の側でも必ず絞ります。
+
+1. **Authentication** > **Settings**（設定）タブを開きます。
+2. SMS の地域のポリシー（SMS region policy）を開き、許可する地域だけを指定する方式（Allow）を選びます。
+3. 必要な国だけを選んで保存します（上流の既定に合わせるなら日本だけ）。
+
+新しい Firebase プロジェクトはどの地域も許可していないので、この設定をするまで SMS は送れません。公式の手順: [SMS の地域の設定](https://docs.cloud.google.com/identity-platform/docs/admin/sms-regions)
+
+アプリの側の国の一覧（`src/config/domains/phoneVerification.config.ts` の `allowedCallingCodes`）と同じ国にします。国を足す時は両方を変えます。
+
 ---
 
 ## 3. Google Cloud Console での設定
@@ -132,6 +144,7 @@ MY_SERVICE_ACCOUNT_KEY
 - テスト用電話番号を使用している（テスト番号には実際の SMS は送信されない）
 - 電話番号の形式が正しくない
 - SMS 送信クォータの上限に達している
+- 宛先の国が、SMS を送れる地域の設定（2.4）に入っていない
 
 **解決方法**:
 1. 本番テスト時は実際の電話番号を使用
@@ -166,7 +179,12 @@ MY_SERVICE_ACCOUNT_KEY
 
 - reCAPTCHA Enterprise による自動防御が有効
 - 異常な送信パターンは Firebase により自動的にブロックされる場合があります
-- アプリ側に送信回数の上限はまだ無い。Firebase 側の上限と、SMS を送れる地域の設定（Authentication の Settings）で抑える
+- アプリは、コードを送る前に宛先の国と回数を確かめます。初めの値は次のとおりです（変え方: `src/domains/core/phoneVerification/README.md` の Extension）
+  - 送れるのは日本の番号だけ
+  - 同じ番号へは 60 秒に 1 回、24 時間に 5 回まで
+  - 1 人の利用者は 24 時間に 10 回まで、同じ IP からは 1 時間に 100 回まで
+- `firebase` を選んだ時、この上限が効くのはアプリを通る送信だけです。SMS を送れる地域の設定（2.4）を必ず行ってください
+- サーバーがコードを作って送る形の実装なら、全部の送信がアプリの上限を通ります（口の性質。今この形の実装は無い）
 
 ---
 
@@ -179,6 +197,7 @@ MY_SERVICE_ACCOUNT_KEY
 - [ ] Firebase Authentication で電話番号プロバイダが有効
 - [ ] Google Cloud Console で reCAPTCHA Enterprise API が有効
 - [ ] 承認済みドメインに `localhost` と本番ドメインが含まれている
+- [ ] SMS を送れる地域を必要な国だけにした（2.4。アプリの `allowedCallingCodes` と同じ国）
 - [ ] 開発環境用のテスト電話番号が登録されている
 - [ ] テスト用電話番号で認証フローが完了することを確認
 - [ ] データベースに `phoneNumber` と `phoneVerifiedAt` が正しく保存されることを確認

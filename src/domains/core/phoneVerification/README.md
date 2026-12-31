@@ -24,26 +24,52 @@
 
 | メソッド・パス | 呼び手 | 処理 |
 |---|---|---|
-| `POST /api/phone-verification/start` | authenticated | `{ phoneNumber }`(E.164)。番号の重なりを確かめ(自分は除く)、口の `start` の結果をそのまま返す |
+| `POST /api/phone-verification/start` | authenticated | `{ phoneNumber }`(E.164)。宛先の国・番号の重なり(自分は除く)・回数の上限を確かめ、口の `start` の結果をそのまま返す |
 | `POST /api/phone-verification/verify` | authenticated | `{ phoneNumber, proof }`。証し(`{ kind: "token", token }` か `{ kind: "code", challengeId, code }`)を口の `confirm` で照らし、番号と認証日時を保存して返す |
 
-- 断り: 400 = 入力の誤り・証しが通らない(理由ごとの文)/ 409 = 番号がほかの利用者の物 / 429 = 回数の上限 / 503 = 使えない(`none`、サーバーと画面の実装の食い違い)。提供元の障害と設定の不足は隠さず 500
+- 断り: 400 = 入力の誤り・送れない国の番号・証しが通らない(理由ごとの文)/ 409 = 番号がほかの利用者の物 / 429 = 送る間隔・回数の上限(次に送れるまでの待ち時間を言う。どの上限かは言わない)か、提供元の上限 / 503 = 使えない(`none`、サーバーと画面の実装の食い違い)。提供元の障害と設定の不足は隠さず 500
 
 - client: `services/client/phoneVerification.ts` の `startPhoneVerification`・`verifyPhone`(axios)
 - 判定: `utils/phoneVerificationGuard.ts` の `isPhoneVerified`・`requirePhoneVerification`(403)・`getPhoneVerificationStatus`
 - スキーマ: `entities/phoneVerification.ts` の `PhoneVerificationStartSchema`・`PhoneVerificationSchema`。OTP の桁数・有効期限は `constants/`、失敗の文言は `constants/texts.ts`
 - `index.ts` は client でも読める物(定数・スキーマ・判定)
 
+## Extension
+
+### コードを送る前の守りの値
+
+- 既定と型は `config.ts`、変えるのは上書き `src/config/domains/phoneVerification.config.ts`。誤った値(空の国の一覧・`+` つきの国番号・1 未満の上限)は読み込みの時に落ちる
+
+| 鍵 | 既定 | 意味 |
+|---|---|---|
+| `allowedCallingCodes` | `["81"]` | 送ってよい国番号(`+` なし)。一覧は丸ごと置き換わる |
+| `resendIntervalSeconds` | 60 | 同じ番号へもう一度送れるまでの秒数 |
+| `limits.perNumber` | 24 時間に 5 回 | 同じ番号へ(送る人が違っても合わせて数える) |
+| `limits.perUser` | 24 時間に 10 回 | 1 人の利用者が |
+| `limits.perIp` | 1 時間に 100 回 | 同じ IP から。IP が分からない時はこの上限だけを飛ばす |
+
+```ts
+// 日本と台湾の番号に送る
+export default { allowedCallingCodes: ["81", "886"] } satisfies PhoneVerificationOverride;
+```
+
+- 1 つの国番号が複数の国を含むことがある(`"1"` = 米国・カナダ・カリブ海の国々)。続く番号まで書けば狭められる
+- 国を外しても、確認済みの人の印はそのまま残る
+
 ## Internals
 
 - フック: `usePhoneVerification`(手順の状態と口の呼び出し)・`usePhoneVerificationModal`(Promise で認証を求める)
   - 画面の側の口 `getPhoneVerificationClientAdapter().bind({ requestCode })` だけを使う。`requestCode` = `/start` を呼ぶ `startPhoneVerification`(どの実装も、コードを送る前に呼ぶ)
-  - 送る・再送 = 前の続きを `clear` して口の `start`、照らす = 続きの `confirm` で得た証しを `/verify` へ。登録と変更の違いは画面の文だけ
-  - 続きは、画面を離れる時・リセット・送り直しの前に片づける。送っている間に画面を離れたら、後から届いた続きもすぐ片づける
+  - 送る・再送 = 口の `start`、照らす = 続きの `confirm` で得た証しを `/verify` へ。登録と変更の違いは画面の文だけ
+  - 続きは、画面を離れる時・リセット・サーバーが送り直しを受けた時に片づける。サーバーが送り直しを断った時は残り、届いているコードをそのまま打てる。送っている間に画面を離れたら、後から届いた続きもすぐ片づける
   - ログインしているかは自分で確かめない(API の 401 の文が出る)
 - 文言: 口の中立な理由 → 文の表は `constants/texts.ts` の 1 つだけで、サーバーの `DomainError` と画面の両方が引く。提供元の誤りの名前はこのドメインに出てこない
   - 画面に出す文は `utils/phoneVerificationMessage.ts` が選ぶ: 自分の API の断り(400 番台・503)= サーバーの文 / 画面の側の口の失敗 = 表の文 / ほか = 操作ごとの代わりの文
-- サーバー: `startPhoneVerification`(番号の重なり → 口の `start`)・`verifyPhone`(口の `confirm` → 書き込み → 片づけ)
+- サーバー: `startPhoneVerification`(送る前の守り → 口の `start`)・`verifyPhone`(口の `confirm` → 書き込み → 片づけ)
+  - 送る前の守りの順: 番号の形 → 宛先の国 → 番号の重なり → 上限(`services/server/sendGuards.ts`)。上限は全部を読んでから、通る時だけ間隔・番号・利用者・IP の順に数える。1 つでも断る時は何も数えない
+  - 同時の要求が先に数えた時は、数える途中で断る(その前に数えた分は残る)。口が送れなかった 1 回も数えたままになる
+  - 数え方は rateLimit の固定の窓(最初の 1 回から始まる)、scope は `phoneVerification.interval`・`.number`・`.user`・`.ip`。番号と IP は `AUTH_JWT_SECRET` の HMAC で残し、元の値を残さない(秘密を替えると数えは始めからになる)
+  - 守りの届く範囲: アプリを通る送信。実装 firebase は SMS を画面から Firebase に頼むので、Firebase の側の「SMS を送れる地域」の設定も必ず行う(手順は上のセットアップ方法)。サーバーがコードを作って送る形の実装なら、全部の送信がこの守りを通る
   - 証しが示すのは「その番号を持っている」ことだけで、書く相手はいつもセッションの利用者
   - 書き込みが成功しても失敗しても、確かめた番号の `discard` を答えの前に待って呼ぶ(一時のアカウントを残すと、次の確認からは前からある物に見えて消せない)。片づけの失敗は答えを変えない
   - 消してよいかの判断 `isAppAccount` は auth が答える(`@/domains/core/auth/services/server/identity`)
@@ -54,7 +80,7 @@
 ## Verification
 
 - `pnpm test "src/app/(user)/(protected)/mypage/account/phone"`(loader の入切)
-- `pnpm test src/domains/core/phoneVerification`(始める・証しを照らすサービスの断りと片づけ、画面に出す文)
+- `pnpm test src/domains/core/phoneVerification`(始める・証しを照らすサービスの断りと片づけ、送る前の守り、待ち時間の文、画面に出す文)
 - `pnpm test src/lib/phoneVerificationBackend`(口の契約と firebase の実装)
 - `FEATURE_GATE_CHECK=all pnpm test src/featureGate scripts/structure/proxies`(規則と依存の検査)
 
