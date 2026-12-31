@@ -12,7 +12,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 | 口 | 置き場（import） | 引数 → 戻り値 | tx | 失敗時 |
 |------|------|------|------|------|
-| `establishSession` | `@/domains/core/auth/services/server/session/establishSession` | `{ cookies, identity: BoundIdentity, ip? }` → `{ sessionUser, requiresReactivation, expiresAt }` | なし（最終ログインの更新 `updateLastAuthenticated` も中でする） | `security_locked` / `pending` / `withdrawn` は 403 で何も書かない(`README.md` Internals「セッションを出す口」) |
+| `establishSession` | `@/domains/core/auth/services/server/session/establishSession` | `{ cookies, identity: BoundIdentity, ip? }` → `{ sessionUser, requiresReactivation, expiresAt }` | なし（最終ログインの更新 `updateLastAuthenticated` も中でする） | `security_locked` / `pending` / `withdrawn` は 403 で何も書かない([Internals.md](Internals.md) の「セッションを出す口」) |
 | `createWithIdentity` | `@/domains/core/auth/services/server/identity` | `{ identity: { issuer, subject } } \| { account: { email, password } }` + `{ displayName, role?, ip?, tx? }` → `{ user, isNewUser, isRejoin }` | 呼び手の tx（savepoint、一番外は `withAfterCommit`）か自分の 1 つ。`identity` は同じ TX で身元の行と login の許可。ログインの記録 signup は一番外のコミットの後 | 無いロールは 400。知らない発行元・Firebase の iss / `"local"` だけからの作成は 500（下の「身元の公開の口」）。`account` の同じメールは 409、ほかの提供元の誤りは 500。同時の作成の unique 違反は引き直して既存を返す |
 | `findByIdentity` | `@/domains/core/auth/services/server/identity` | `{ issuer, subject }`, `{ tx? }` → 利用者 \| null | 渡せば呼び手の tx | 知らない発行元は 500。状態は見ない（退会者を断る呼び手はこれで見る） |
 | `listByIssuer` | `@/domains/core/auth/services/server/identity` | `issuer`, `{ page, limit }` → `{ results, total }`（作成の新しい順、公開の列） | なし | 知らない発行元は 500。全件は取らない |
@@ -56,11 +56,11 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - `account`: メールで登録するパスワード。`prepareSignupAccount({ email, password, existingUserId? })` を取引の外で(意図 → 口 auth で提供元のアカウントを作る。戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える。口が自前なら、戻る利用者は持つ身元によらずハッシュを作るだけ)→ `createWithIdentity({ …, account: prepared })` が行・身元・意図を閉じるのを同じ取引で(自前で戻る利用者は `giveOwnCredential` で資格を書き換え、ロックを消し、確定の後にそのメールのログインの失敗の数も消す) → 失敗したら `discardSignupAccount(prepared)`(作ったアカウントを消す、消す失敗は記録だけ)
 - 入力: `email`(正規化済み)・`name`(フォームの値)・`role?`・`existingUserId?`(戻す退会者・古い仮の行)・`signup: { entry, method }`(節目 `created`)・`ip?`・`tx?`。戻り値 `{ user, isNewUser, isRejoin, identity }`(identity = セッションを出す身元)
 - 行を書くのは user の書き手 `userService.createSignupUser`(auth だけが呼ぶ。新規 = 節目 `created` via signup、戻り = 同じ users.id を `active`・監査 `user.rejoined` は [user API](../user/API.md#本登録フォームの送信の書き手createsignupuser))
-- `trustSystemIdentity(user, { reason: "demo" })` → `BoundIdentity`: 身元の証しの無い道(運ぶ値は強さ不明)。`isBoundIdentity(x)` = 作り手 2 つの物か
+- `trustSystemIdentity(user, { reason: "demo" })` → `BoundIdentity`: 身元の証しの無い道(運ぶ値は 今・手段 `token`・身元なし)。`isBoundIdentity(x)` = 作り手 2 つの物か
 - `BoundIdentity` = `{ user(users の行), carried, trust: "verified" | "system" }`。establishSession はこれしか受けない(形を真似た物は 500)
-- `carried`(`SessionCarried`、照合の資格から作り手が作る: 手段は何を証したかを宣言する)= `{ authTime: 秒 | null, methods: ("pwd" | "link" | "sms" | "oauth" | "token")[], identity: { issuer, subject } | null }`。issuer = 検証したトークンの iss をそのまま(iss の無い手段は項目が宣言した固定の文字列、自前は `"local"`)、身元の証しの無い道は `identity: null`。分からない値は null / 空で書かない(強さ不明)。クレームと読み方は `README.md` Internals「セッションのクレーム」
-- 運ぶ値を読む: `getSessionCarried()`(`services/server/session/getSessionUser.ts`)= 検証したトークンの値、セッション無しは null、古いトークンは強さ不明
-- 状態を変えた後の出し直し: `refreshSessionForUser(cookies, user)`(`services/server/session/refreshSessionForUser.ts`)= 変えた後の DB の行を渡すだけ。セッションの利用者の組み立て(DB の値だけ)と運ぶ値の写し(`getSessionCarried` ?? 強さ不明)は auth が持つ。復帰の route(`POST /api/account-lifecycle/reactivate`)が呼ぶ
+- `carried`(`SessionCarried`、照合の資格から作り手が作る: 手段は何を証したかを宣言する)= `{ authTime: 秒, methods: ("pwd" | "link" | "sms" | "oauth" | "token")[], identity: { issuer, subject } | null }`。issuer = 検証したトークンの iss をそのまま(iss の無い手段は項目が宣言した固定の文字列、自前は `"local"`)、身元の証しの無い道は `identity: null`。提供元が認証時刻を返さなければ照合した今、手段が分からなければ空。クレームと読み方は [Internals.md](Internals.md) の「セッションのクレーム」
+- 運ぶ値を読む: `getSessionCarried()`(`services/server/session/getSessionUser.ts`)= 検証したトークンの値、セッションが無い・確かめられない時は null(必須のクレームの無い古いトークンも検証で落ちる)
+- 状態を変えた後の出し直し: `refreshSessionForUser(cookies, user)`(`services/server/session/refreshSessionForUser.ts`)= 変えた後の DB の行を渡すだけ。セッションの利用者の組み立て(DB の値だけ)と運ぶ値の写し(`getSessionCarried`、検証できるセッションが無ければ 401)は auth が持つ。復帰の route(`POST /api/account-lifecycle/reactivate`)が呼ぶ
 
 ### 利用者のアカウントの読み口(auth.identityReads、02-6)
 
@@ -170,7 +170,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 - `AccountDetails` のパスワードの項目: 持つ = 変更 / 持たずメールあり = 設定 / メールも無い = メールの画面へ(先に『メールを登録』)
 
 - やめた道: 前のメールの確かめの送信・確定の route と hook、Firebase の同期のメールの変更、口 authClient の確かめの code の操作・パスワードの変更(名前の対応は告知 .notices/20261203-193000-account.md の 4)
-- ぶつかりの最後の守りは 02-10 の `users.email` の一意(それまで同時に使い切ると重なりうる)
+- 同時に使い切った時のぶつかりの最後の守りは一意 `users_email_uq`(書き込みが 409)
 
 ### 本人のパスワード・連携サービス・ログインして連携する(auth.account、02-7)
 
@@ -225,10 +225,10 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
 |------|------|------|------|
-| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `void` | パスワードの決まり(`@/lib/passwordHash` の `passwordRuleSchema`: 8〜128 文字・先頭と末尾に空白なし、値は削らずに保存)に合わなければ 400(その文)・利用者が無ければ 404・local / email 以外の認証方式は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
+| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `{ issuer, subject }`(そのパスワードでログインする身元) | パスワードの決まり(`@/lib/passwordHash` の `passwordRuleSchema`: 8〜128 文字・先頭と末尾に空白なし、値は削らずに保存)に合わなければ 400(その文)・利用者が無ければ 404・パスワードを持たない人(外部ログインだけなど。以前の土台の人は通る)は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
 | `POST /api/admin/user/[userId]/password` | route(管理者のみ) | body `{ password }` → `{ ok: true }` | 上と同じ |
 
-- 保存先は身元の表で振り分ける: 自前の身元 = 自前の資格(口 auth の local の操作がハッシュにし、資格の行に書く)+ 資格の行のロックアウトの数のリセットを 1 つの TX で | メールとパスワードのアカウント = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)| ほか 400。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
+- 保存先は身元の表で振り分ける: 自前の資格を持つ人と以前の土台の人 = 自前の資格(`giveOwnCredential`、無ければ身元から作る)+ 資格の行のロックアウトの数のリセットを 1 つの TX で | 選んだ実装のパスワードを持つアカウント = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)| ほか 400。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
 - user の `update` はパスワードを書かない(`newPassword` / `password` は 400)
 
 ### 資格の操作(credentialOps)
@@ -289,7 +289,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 | `UserLogin`(セクションコンテナ) | `redirectTo?`・`loginEntries: LoginEntry[]`(必須、loader の `listLoginEntries`)・`loginError?: LoginMethodErrorCode \| null` | 失敗の知らせ・メールのフォーム(スイッチ `userEmailPassword` が入の時だけ)・入口の一覧・新規登録へのリンク |
 | `LoginEntries`(入口 `@/domains/core/auth/components/LoginEntries`、`Signup` からも) | `entries: LoginEntry[]`・`intent?: "login" \| "signup"`(`/signup`・`/entry` は `signup` = 開始の route に `&intent=signup`、D124)・`divider?: boolean`(「または」の区切り、既定 true。上に何も無い時 = スイッチ `userEmailPassword` が切の画面は false、D141) | 「または」の区切り・アプリ内ブラウザで使えない入口がある時の案内 `InAppBrowserGuide`・入口ごとのボタン(開始の route `connectionStartUrl(提供元)` へのリンク、画面を移す方式だけ)。入口が無ければ何も描かない |
 | `InAppBrowserGuide`(入口 `@/domains/core/auth/components/InAppBrowserGuide`) | `providers: { name, label, inAppBrowserUsable }[]`(画面に並ぶ方法、提供元の項目の宣言) | アプリ内ブラウザの中で使えない方法がある時だけ、その名前を入れた案内(`authConfig.inAppBrowser.texts.guide`、`{providers}`)と『通常ブラウザで開く』(移る手段が無い iPhone ほかは手順の文 `iosSteps` とページの URL)。方法のボタンは呼び手が並べ、押せるまま(D64 (3)) |
-| `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(invalid_state・provider_error・rejected・forbidden・failed・withdrawn)。無ければ何も描かない |
+| `LoginErrorMessage`(入口 `@/domains/core/auth/components/LoginError`) | `code?: LoginMethodErrorCode \| null` | コードごとの決まった文言(コードの一覧は `services/server/connections/flow/errors.ts` の `LOGIN_ERROR_CODES`。`email_unavailable` は問い合わせの道も出す)。無ければ何も描かない |
 
 #### パスワードの再設定(`/forgot-password`・`/password/reset`)
 

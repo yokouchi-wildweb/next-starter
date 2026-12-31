@@ -19,16 +19,16 @@
 | `suspended` | 処分保留 | 管理者による一時的な利用制限（復帰可能） | 管理者のステータス変更 |
 | `banned` | 永久追放 | 規約違反等による恒久的な利用停止 | 管理者のステータス変更 |
 | `security_locked` | セキュリティロック | 不正ログイン試行の検知等によるロック | 自前のパスワードの続けての失敗（移すのは `userService.lockForSecurity`、数える決まりは auth の `authConfig.authLockout`。上流の値では管理者だけ）・管理者の変更 |
-| `withdrawn` | 退会済み | 退会済み（再サインアップで `pending` に戻り再入会できる） | `active` から本人退会（accountLifecycle の `withdraw.ts`）、管理者のソフトデリート |
+| `withdrawn` | 退会済み | 退会済み（登録し直すと同じ users.id で `active` に戻る） | `active` から本人退会（accountLifecycle の `withdraw.ts`）、管理者のソフトデリート |
 
 | 定数 | 値 | 用途 |
 |------|-----|------|
 | `USER_AVAILABLE_STATUSES` | `active` | サービス利用可能 = ログイン済みとして扱うステータス。ページの守り(guard.ts / createLoader)の `allowStatuses` 既定値、API の Factory の認可（`apiAccess` の evaluateApiAccessRule、`allowStatuses` の既定値）が参照 |
-| `USER_REGISTERED_STATUSES` | `active` / `inactive` / `suspended` / `banned` / `security_locked` | 本登録済み = 再登録不可。サインアップ時の既存ユーザー判定（`auth/services/server/registration.ts`）が参照 |
+| `USER_REGISTERED_STATUSES` | `active` / `inactive` / `suspended` / `banned` / `security_locked` | 本登録済み = 再登録不可。auth の重複の確かめ・パスワードの再設定・以前の土台の人の判断が参照 |
 
 「利用不可」グループは `!USER_AVAILABLE_STATUSES.includes(status)` で表現できるため定義しない。
 
-`active` 以外でログインした場合の扱いは範囲の守りの `statusRedirects` が振り分ける（`(user)/(protected)/guard.ts`: `inactive` → `/reactivate`、`suspended` / `banned` / `security_locked` → `/restricted`、`pending` / `withdrawn` → ログアウトしてサインアップへ）。ログイン時点で拒否されるステータスの詳細は auth ドメインの `localLogin.ts` / `firebaseSession.ts` を参照。
+`active` 以外でログインした場合の扱いは範囲の守りの `statusRedirects` が振り分ける（`(user)/(protected)/guard.ts`: `inactive` → `/reactivate`、`suspended` / `banned` / `security_locked` → `/restricted`、`pending` / `withdrawn` → ログアウトしてサインアップへ。退会は全部の端末のセッションを終わらせるので、退会者は普通ここへ来ず、未ログインとして `/login` へ行く）。ログイン時点で拒否されるステータスの詳細は auth ドメインの `localLogin.ts` / `firebaseSession.ts` を参照。
 
 ステータス遷移の記録は ステータス遷移履歴(表 = [API.md「ステータス遷移履歴の表」](./API.md#ステータス遷移履歴の表user_status_histories)、記録の仕組み = [Internals.md「ステータス遷移履歴」](./Internals.md#ステータス遷移履歴user_status_histories))、操作の監査は audit_logs（`user.withdrew` / `user.status.changed` 等）が担う。
 

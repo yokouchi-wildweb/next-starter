@@ -65,7 +65,7 @@ const stop = auth.observeSession(
 
 ### 実装を選ぶ
 
-- 選択表 `backend-selection.json` の `auth`(両方の点に効く)。書くのは `pnpm workflow backend-selection set auth <local | firebase>` だけ(手で書かない)。鍵が無いリポは `fill` が `firebase` を書く(compat fixed)
+- 選択表 `backend-selection.json` の `auth`(両方の点に効く)。書くのは `pnpm workflow backend-selection set auth <local | firebase>` だけ(手で書かない)。鍵が無いリポは `fill` が `firebase` を書く(compat fixed)。Tier1 の版は `local`
 - 生成物 `./extensions/auth.ts`・`./extensions/authClient.ts` が選んだ 1 項目の `adapter` だけを読む(`pnpm generate extensions`)
 
 ### 提供元の項目を読む
@@ -118,10 +118,10 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
   - `deleteAccount(accountId)`(在らなくても成功)
   - `getAccount(accountId)` / `findAccountByEmail(email)` → `AuthAccount | null`
   - `verifyCredential({ kind: "idToken", token } | { kind: "password", email, password })` → `VerifiedCredential`(通らなければ `AuthCredentialRejectedError`)
+  - `revokeSessions(accountId)`: 提供元の側のログインの失効(アプリのセッションの失効は呼び手)
   - `accountIssuer()` → この実装のアカウントの身元の発行元(セッションの `idn.iss` と同じ字面。Firebase = `https://securetoken.google.com/<projectId>`、自前 = `"local"`。未設定・projectId が無ければ投げる)
 - `accountBaseOf(issuer)` → `"local"` | `"firebase"` | null: 身元の発行元がどの実装のアカウントの物か。選んでいない実装の物も分かる(口を移した後に、前の実装のアカウントを見分ける)。字面だけで決め、env・SDK・提供元は読まない。字面は実装の隣(`firebase/issuer.ts`)に置く
   - 外部の提供元(LINE・X・Google)と知らない発行元は null。フォークが足した実装(`plugs/auth/<名前>`)も null: 読み込むのは選択表が選んだ実装だけなので、そこから `local` に移しても、前の土台のアカウントとは見分けられない
-  - `revokeSessions(accountId)`: 提供元の側のログインの失効(アプリのセッションの失効は呼び手)
 - `AuthAccount` = `{ accountId, email, disabled, hasPassword }`(`hasPassword` = メールとパスワードでログインできるか(Firebase = providerData に password、自前 = パスワードの資格がある)。パスワードを持つ人の判断はこれを読む)、`VerifiedCredential` = `{ accountId, email, authTime, issuer, method }`(authTime = 提供元でログインした秒、無ければ null。issuer = 身元の発行者 = 提供元のトークンの iss をそのまま、自前は `LOCAL_AUTH_ISSUER` = "local"、(issuer, accountId) が身元の一意の鍵。method = 手段の短い名前 `AuthMethod`(`AUTH_METHODS` = pwd / link / sms / oauth / token、Firebase は sign_in_provider から写す)、分からなければ null)
 - `LocalCredentialStore` = `findByEmail` / `findById` / `create`(accountId を決めて返す)/ `update` / `delete`、記録 `LocalCredentialRecord` = `{ accountId, email, passwordHash, displayName, disabled }`
 

@@ -23,7 +23,7 @@ export const CAPABILITIES: readonly Capability[] = [
     key: "auth",
     icon: ShieldCheck,
     title: "認証とロール",
-    description: "Firebase Auth + JWT。ページガード・API 認可・ユーザー同期まで配線済み。",
+    description: "メールとパスワード、外部ログインに対応。ページガード・API 認可まで配線済み。",
   },
   {
     key: "domain",

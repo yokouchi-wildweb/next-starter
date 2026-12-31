@@ -28,7 +28,7 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 
 - 検証の失敗: スキーマが書いた文はそのまま返し、Zod の既定の文（"Invalid url" など）は `src/domains/core/user/config.ts の updateValidation` の固定文に置き換える。失敗した項目の path と code だけを server にログ（値は出さない）。
 
-- パスワード: `update` / `updateSelf` は書かない（`newPassword` / `password` が来ると 400）。管理者による設定は auth の `setAccountPassword`（`POST /api/admin/user/[userId]/password`、[auth API.md](../auth/API.md)）が保存先（local = 自前の資格・email = 提供元）へ振り分け、ロックアウトの数のリセットと全セッション失効までする
+- パスワード: `update` / `updateSelf` は書かない（`newPassword` / `password` が来ると 400）。管理者による設定は auth の `setAccountPassword`（`POST /api/admin/user/[userId]/password`、[auth API.md](../auth/API.md)）が保存先（自前の資格か、選んだ実装のアカウント）を身元で決め、ロックアウトの数のリセットと全セッション失効までする
 - ログインの失敗のロック: `userService.lockForSecurity({ userId, fromStatus, failedLoginCount: { before, after } }) → boolean`(auth の `localLogin` だけが呼ぶ)。状態が `fromStatus` のままの時だけ `security_locked` に移し、履歴(trigger `security_lockout`)・節目 statusChanged・監査 `auth.account.locked_permanent` を残す。移した時だけ true(同時に呼ばれても 1 回)。いつ移すかは auth が決める
 
 - IP データの所在に注意: ログイン / サインアップの IP は `signupIp` 列・`metadata.loginHistory` (JSONB)・専用テーブル `user_login_events` の 3 か所に併存する
