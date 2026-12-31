@@ -23,7 +23,7 @@ using:
   - login needs a login grant on the identity (none → no session, no_login_grant) | an added use = that provider auth itself, no re-auth | the last login means is never removed (count = loginIdentityIdsOfUser, no former base) | keys are revoked only via the outbox (auth.revokeProviderKey)
 - identity_work: work when an identity gets or loses a use = that use item's granted / removed (connectionUses, same TX) | provider-side events = a connectionEvents item | no identity milestone point
 - new_sign_in: a new user = the one signup flow: identity proof → registration ticket → the form submit (services/server/signup submitSignup, the only caller of createWithIdentity) → bindVerifiedIdentity → establishSession | no user at a provider return or a login, never copy status / signing / cookie code
-  - withdrawn users return only via signup: assertWithdrawnMayReturn (config withdrawn) | rejoin = same users.id, normal form | their login = 403 account_unavailable (start intent=signup = the signup path)
+  - withdrawn users return only via signup: assertWithdrawnMayReturn (config withdrawn) | rejoin = same users.id | withdrawal ends all sessions, an older ticket = 400 ticket_invalid | their login = 403 account_unavailable
   - a soft-deleted user's email / identity = 403 email_unavailable, never restored
   - form consents beyond terms = a signupConsents item in the record owner's domain (messaging marketingConsent) | terms consent rows = legal recordTermsConsents in the submit TX
 - issuers: callers pass issuer strings (verified iss as is / the item's declared string / "local"), never a short kind name

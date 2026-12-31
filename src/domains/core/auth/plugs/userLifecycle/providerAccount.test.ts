@@ -7,7 +7,7 @@
 // - providerAccount: hardDeleting で auth.deleteAccount(行が消える前に読んだ id)。メール・電話の写しは持たない
 //   Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)の auth.deleteCustomTokenAccount も積む(自前の実装でも)。
 //   鍵が無い(local だけ)= 積まない、送り箱が閉 = 積まずに警告 1 行(物理削除は止めない)
-// - sessionInvalidation: banned / security_locked で境界・監査(同じ tx)・auth.revokeSessions、banned は auth.disableAccount(true)、
+// - sessionInvalidation: banned / security_locked / withdrawn で境界・監査(同じ tx)・auth.revokeSessions、banned は auth.disableAccount(true)、
 //   banned → active は auth.disableAccount(false)、ほかの遷移は何もしない
 // 実行: pnpm test src/domains/core/auth/plugs/userLifecycle/providerAccount.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -117,7 +117,20 @@ test("sessionInvalidation: security_locked は無効にしない、banned → ac
   await sessionInvalidation.statusChanged?.tx?.(status("security_locked", "active"), tx);
   assert.deepEqual(calls, ["clearCredentialLock:u1:tx"], "管理者のロックの解除は資格のロックの状態を消すだけ");
   calls.length = 0;
+  await sessionInvalidation.statusChanged?.tx?.(status("active", "suspended"), tx);
+  assert.deepEqual(calls, []);
+});
+
+test("sessionInvalidation: withdrawn は境界・監査・revokeSessions、無効にはしない。戻る時は何もしない", async () => {
+  account = { issuer: "https://securetoken.google.com/p", subject: "fb-1" };
   await sessionInvalidation.statusChanged?.tx?.(status("active", "withdrawn"), tx);
+  assert.deepEqual(calls, [
+    "boundary:u1:tx",
+    "audit:auth.session.invalidated:status_withdrawn:tx",
+    'enqueue:auth.revokeSessions:{"accountId":"fb-1"}',
+  ]);
+  calls.length = 0;
+  await sessionInvalidation.statusChanged?.tx?.(status("withdrawn", "active"), tx);
   assert.deepEqual(calls, []);
 });
 

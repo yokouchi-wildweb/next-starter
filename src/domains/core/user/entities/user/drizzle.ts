@@ -28,7 +28,7 @@ export const UserTable = pgTable(
     adminMemo: text("admin_memo"),
     // 全セッション失効の境界時刻。getSessionUser で JWT.iat と比較し、
     // iat < sessionsInvalidatedAt なら認可拒否。
-    // パスワード変更 / status=banned,security_locked への遷移で now() がセットされる。
+    // パスワード変更 / status=banned,security_locked,withdrawn への遷移で now() がセットされる。
     sessionsInvalidatedAt: timestamp("sessions_invalidated_at", { withTimezone: true }),
     metadata: jsonb("metadata").$type<UserMetadata>().default({}).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

@@ -16,7 +16,7 @@ export type WithdrawResult = {
  * - リソースクリーンナップ（ウォレット残高クリア、購入リクエストキャンセル等）
  * - 監査ログを記録（同一トランザクション内）
  *
- * セッションの削除は API ルートで行う。
+ * 全部の端末のセッションの失効は節目 statusChanged の auth の項目が同じ TX で行う。この端末の Cookie の削除は API ルートで行う。
  * actor は AsyncLocalStorage 経由で routeFactory から自動注入される。
  */
 export async function withdraw(userId: string): Promise<WithdrawResult> {

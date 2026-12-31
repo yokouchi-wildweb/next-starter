@@ -35,14 +35,15 @@ export type DuplicateCheckResult = {
   withdrawn: boolean;
   /** 生きている行が無く、論理削除の行(管理者の削除)だけがこのメールを持つ(D122: 断る) */
   unavailable: boolean;
-  /** 本登録済みは居ないが、戻せる行(退会者、無ければ古い仮の行 pending)が居る。登録の送信は同じ users.id に戻す */
-  returning: { userId: string; status: "withdrawn" | "pending" } | null;
+  /** 本登録済みは居ないが、戻せる行(退会者、無ければ古い仮の行 pending)が居る。登録の送信は同じ users.id に戻す。
+   * sessionsInvalidatedAt = その人の全セッション失効の境目(../signup/target.ts が登録の券の古さと比べる) */
+  returning: { userId: string; status: "withdrawn" | "pending"; sessionsInvalidatedAt: Date | null } | null;
   /** 当たった利用者(本登録済み、無ければ退会済み)の id。画面には出さない */
   userId: string | null;
 };
 
 /** 読む利用者の最小の形 */
-export type DuplicateUserRow = { id: string; status: string; createdAt?: Date | null; deletedAt?: Date | null };
+export type DuplicateUserRow = { id: string; status: string; createdAt?: Date | null; deletedAt?: Date | null; sessionsInvalidatedAt?: Date | null };
 
 export type FindAccountsDeps = {
   /** 正規化したメールの行の全部(論理削除の行も。deletedAt で見分ける) */
@@ -60,6 +61,8 @@ export type FindAccountsOptions = {
   tx?: DbTransaction;
 };
 
+const returningOf = (row: DuplicateUserRow, status: "withdrawn" | "pending") => ({ userId: row.id, status, sessionsInvalidatedAt: row.sessionsInvalidatedAt ?? null });
+
 const NONE: DuplicateCheckResult = { registered: false, means: "none", providers: [], withdrawn: false, unavailable: false, userId: null, returning: null };
 
 export function createFindAccountsByEmail(deps: FindAccountsDeps) {
@@ -73,9 +76,9 @@ export function createFindAccountsByEmail(deps: FindAccountsDeps) {
       const deleted = rows.length === 0 ? all.find((row) => row.deletedAt) : undefined;
       if (deleted) return { ...NONE, unavailable: true, userId: deleted.id };
       const withdrawn = rows.find((row) => row.status === "withdrawn");
-      if (withdrawn) return { ...NONE, withdrawn: true, userId: withdrawn.id, returning: { userId: withdrawn.id, status: "withdrawn" } };
+      if (withdrawn) return { ...NONE, withdrawn: true, userId: withdrawn.id, returning: returningOf(withdrawn, "withdrawn") };
       const pending = rows.find((row) => row.status === "pending");
-      return pending ? { ...NONE, userId: pending.id, returning: { userId: pending.id, status: "pending" } } : NONE;
+      return pending ? { ...NONE, userId: pending.id, returning: returningOf(pending, "pending") } : NONE;
     }
     if (await deps.hasPassword(hit.id, options.tx)) {
       return { ...NONE, registered: true, means: "password", userId: hit.id };

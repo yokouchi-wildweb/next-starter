@@ -17,7 +17,7 @@ export async function openTicketFromSignupLink(
 ): Promise<{ token: string; ticket: RegistrationTicket }> {
   return db.transaction(async (tx) => {
     const link = await consumeLink(token, "signup", tx);
-    await resolveSignupTarget({ email: link.email, identity: null, providers: options.providers, tx });
+    await resolveSignupTarget({ email: link.email, identity: null, providers: options.providers, ticketOpenedAt: null, tx });
     return openTicket(
       {
         email: link.email,

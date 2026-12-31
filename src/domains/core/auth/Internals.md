@@ -14,7 +14,8 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 強制失効: `invalidateSessionsForUser`(`services/server/sessionInvalidation.ts`)が user の `userService.invalidateSessionBoundary` で `users.sessions_invalidated_at` を更新し(users を書くのは user のサービスだけ)、それより前に発行された JWT(`iat < sessions_invalidated_at`)を `resolveSessionUser` が拒否する
   - 提供元の ID トークンをセッションに替えるとき(`createFirebaseSession`・`register`)も、口の照合の結果の `authTime`(その提供元のセッションの認証時刻)が境目より前なら 401(Firebase の取り消しが失敗していても止まる)。比較は `services/server/session/invalidationBoundary.ts`
   - 境界時刻・監査ログ `auth.session.invalidated`・提供元の側のログインの失効(送り箱 `auth.revokeSessions`。Firebase = リフレッシュトークンの revoke)を 1 つの TX で書く。取引の中で提供元を呼ばず、積んだ行はコミットの後に押す(保証は定期処理 outbox-dispatch)。提供元がアカウントを持たない行(`local`・`custom`)は積まない
-  - 発火元: パスワード変更(`setAccountPassword` → `invalidateSessionsForUser`、`withOutbox` の TX)と `banned` / `security_locked` への遷移(管理の変更・一括変更・ログインロックアウト。auth の userLifecycle の項目 `plugs/userLifecycle/sessionInvalidation.ts` が遷移の TX の中で同じ 3 つを書く)
+  - 発火元: パスワード変更(`setAccountPassword` → `invalidateSessionsForUser`、`withOutbox` の TX)と `banned` / `security_locked` / `withdrawn` への遷移(管理の変更・一括変更・ログインロックアウト・本人の退会・論理削除。auth の userLifecycle の項目 `plugs/userLifecycle/sessionInvalidation.ts` が遷移の TX の中で同じ 3 つを書く)。退会ではアカウントを無効にしない
+  - 退会者が同じ users.id に戻っても境目は残る: 退会の前のセッションは切れたまま、戻った時に出すセッションは通る(認証時刻 = 登録の券を開いた時刻、退会と同じ秒でも通す)。退会より前に開いた登録の券は、フォームを見せる時も送る時も 400 `ticket_invalid`(`services/server/signup/target.ts`)
 - `getTokenOnlySession` は JWT クレームのみ(DB を引かない stale な値)。監査ログの actor 抽出やデモ判定など
 - 印(セッションの Cookie)がある時は、`getSessionUser`・`getTokenOnlySession` が確かめの前に `connection()`(next/server)を待つ = request の時だけ確かめる(JWT の期限は今の時刻、利用者は DB の現在値 = request のデータ)。`partialPrefetching` のセッションごとの殻の事前の描画ではそこで止まり、セッションの部分は穴になる(時刻を読むと Cache Components が事前の描画を落とす)。印の無い描画(未ログイン)は止めない = 公開のページの殻は変わらない。root の `AuthSessionProvider` も `getSessionUser` で読む(守り・loader と 1 回の引きを共有)
 - JWT の署名・検証・Cookie 抽出の汎用部分は [lib/jwt](../../../lib/jwt/README.md)

@@ -50,12 +50,13 @@ test("外部だけの人: 提供元の名前と表示名(local は除く、項�
 });
 
 test("退会済みだけ: 当たりにせず withdrawn。登録の途中(pending)は当たりにせず戻す行", async () => {
-  const withdrawn = setup({ users: [{ id: "u3", status: "withdrawn" }] });
-  assert.deepEqual(await withdrawn.find("a@example.com", { providers }), { registered: false, means: "none", providers: [], withdrawn: true, unavailable: false, userId: "u3", returning: { userId: "u3", status: "withdrawn" } });
+  const left = new Date("2026-12-01T00:00:00Z");
+  const withdrawn = setup({ users: [{ id: "u3", status: "withdrawn", sessionsInvalidatedAt: left }] });
+  assert.deepEqual(await withdrawn.find("a@example.com", { providers }), { registered: false, means: "none", providers: [], withdrawn: true, unavailable: false, userId: "u3", returning: { userId: "u3", status: "withdrawn", sessionsInvalidatedAt: left } });
   const pending = setup({ users: [{ id: "u4", status: "pending" }] });
   const pendingResult = await pending.find("a@example.com", { providers });
   assert.equal(pendingResult.registered, false);
-  assert.deepEqual(pendingResult.returning, { userId: "u4", status: "pending" });
+  assert.deepEqual(pendingResult.returning, { userId: "u4", status: "pending", sessionsInvalidatedAt: null });
 });
 
 test("手段の無い登録済み(デモなど): registered で means none", async () => {
@@ -80,7 +81,7 @@ test("生きている行が在れば論理削除の行より先にそちらで�
   const { find } = setup({ users: [{ id: "u7", status: "active", deletedAt }, { id: "u8", status: "withdrawn" }] });
   const result = await find("a@example.com", { providers });
   assert.equal(result.registered, false);
-  assert.deepEqual(result.returning, { userId: "u8", status: "withdrawn" });
+  assert.deepEqual(result.returning, { userId: "u8", status: "withdrawn", sessionsInvalidatedAt: null });
 });
 
 test("空のメールは引かない", async () => {

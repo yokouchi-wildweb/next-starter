@@ -1,11 +1,13 @@
 // src/domains/core/auth/plugs/userLifecycle/sessionInvalidation.ts
-// 利用者が banned / security_locked になったら、その人の全セッションを失効させる(管理の変更・一括変更・連続失敗の自動ロック)。
+// 利用者が banned / security_locked / withdrawn になったら、その人の全セッションを失効させる(管理の変更・一括変更・連続失敗の自動ロック・
+// 本人の退会・管理者の論理削除)。退会は、同じ users.id に戻った後に前の端末のセッションが生き返らないため。
 // security_locked から戻した時(管理者のロックの解除)は自前のパスワードの資格のロックの状態(失敗の数・一時のロック)も同じ TX で消す。
 // tx の段だけ(取引の中で提供元を呼ばない、D58 (4)):
 // - 境界時刻 sessions_invalidated_at を遷移と同じ TX で書く(遷移が戻れば境界も戻る)
 // - 監査 auth.session.invalidated を同じ TX で記録する
 // - 提供元がアカウントを持つ行は送り箱に積む: auth.revokeSessions(提供元の側のログインの失効)、banned は auth.disableAccount(true)。
-//   banned から active に戻した時は auth.disableAccount(false)。security_locked は無効にしない(再設定で解くため)
+//   banned から active に戻した時は auth.disableAccount(false)。security_locked は無効にしない(再設定で解くため)。
+//   withdrawn も無効にしない(登録の道で戻れるため。戻す時に有効にする物も無い)
 // 積んだ行は入口の合図が本体の後に 1 回押す(送り箱の enqueueOutbox が積む。保証は定期処理 outbox-dispatch)
 
 import { randomUUID } from "node:crypto";
@@ -27,6 +29,7 @@ import type { RevokeSessionsPayload } from "../outboxHandlers/revokeSessions";
 const REASON_BY_STATUS: Record<string, SessionInvalidationReason> = {
   banned: "status_ban",
   security_locked: "status_lock",
+  withdrawn: "status_withdrawn",
 };
 
 /** 遷移ごとに 1 行積む(鍵は遷移ごとに新しい: 同じ人の 2 度目の ban も積む。押すのは入口の合図) */

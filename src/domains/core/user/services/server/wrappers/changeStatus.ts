@@ -25,7 +25,7 @@ export type StatusChangeBefore = Pick<User, "id" | "status">;
  * - users の更新・user_status_histories・監査 user.status.changed は 1 つの transaction で書く(tx を渡せばその中)
  * - 確定の後の処理(ロック解除の監査)は、tx を渡さない時だけここで行う。tx を渡した呼び手は commit の後に
  *   afterStatusChange(before, newStatus, reason) を呼ぶ
- * - banned / security_locked のセッション失効は節目 statusChanged の auth の項目が行う(境界は TX の中、提供元の失効と監査はコミットの後)
+ * - banned / security_locked / withdrawn のセッション失効は節目 statusChanged の auth の項目が行う(境界と監査は TX の中、提供元の失効は TX の中で送り箱に積む)
  */
 export async function changeStatus(input: ChangeStatusInput, tx?: DbTransaction): Promise<User> {
   const { userId, newStatus, reason } = input;

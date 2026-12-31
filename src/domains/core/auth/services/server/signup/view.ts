@@ -6,7 +6,7 @@
 // - rejoin: 退会者の戻り(同じ users.id に戻す。フォームは普通の本登録フォーム、規約も取り直す D123 D124)
 // - needsPassword: メールで登録する時だけ(D89)/ consents: 同意を取る文書と版(legal、表示と記録が同じ値)
 // メールの券(身元の無い券)はスイッチ userEmailPassword が切なら 403 email_password_closed(../emailPassword.ts、新規登録はスイッチだけで決める)
-// 券を開いた後に状態が変わっていれば(別の画面で登録を済ませた等)、相手の判断(./target.ts)の誤りをそのまま返す
+// 券を開いた後に状態が変わっていれば(別の画面で登録を済ませた・退会した等)、相手の判断(./target.ts)の誤りをそのまま返す
 
 import { currentConsentVersions } from "@/domains/core/legal/services/server";
 
@@ -37,7 +37,7 @@ export async function readSignupFormView(
   const ticket = await readTicket(token);
   if (!ticket) throw new TicketInvalidError();
   if (!ticket.identity && !emailSignupOpen()) throw new EmailPasswordClosedError();
-  const target = await resolveSignupTarget({ email: ticket.email, identity: ticket.identity, providers: options.providers });
+  const target = await resolveSignupTarget({ email: ticket.email, identity: ticket.identity, providers: options.providers, ticketOpenedAt: ticket.createdAt });
   const method = methodOfTicket(ticket, options.providers);
   const providerItem = ticket.identity ? options.providers.find((item) => item.issuer === ticket.identity?.issuer) ?? null : null;
   const receivedName = typeof ticket.identity?.received?.name === "string" ? ticket.identity.received.name : "";
