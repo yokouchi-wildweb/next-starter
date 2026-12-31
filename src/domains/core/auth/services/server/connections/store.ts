@@ -65,6 +65,12 @@ export async function findIdentity(key: IdentityKey, tx?: DbTransaction): Promis
   return row ?? null;
 }
 
+/** その subject の身元の行が、どの発行元かによらず在るか(索引は無い。まれな呼び出しだけで使う) */
+export async function hasIdentityWithSubject(subject: string, tx?: DbTransaction): Promise<boolean> {
+  const [row] = await executor(tx).select({ id: AuthIdentityTable.id }).from(AuthIdentityTable).where(eq(AuthIdentityTable.subject, subject)).limit(1);
+  return row !== undefined;
+}
+
 /** 利用者のその発行元の身元(複数なら古い方)。無ければ null */
 export async function findIdentityOfUser(userId: string, issuer: string, tx?: DbTransaction): Promise<IdentityRow | null> {
   const [row] = await executor(tx)

@@ -3,10 +3,10 @@
 import { NextResponse } from "next/server";
 
 import { createApiRoute } from "@/wiring/apiRoute";
-import { verifyPhoneOtp } from "@/domains/core/phoneVerification/services/server";
+import { verifyPhone } from "@/domains/core/phoneVerification/services/server";
 
 /**
- * 電話番号OTP検証を実行し、DBを更新する
+ * 電話番号の証しを照らし、DBを更新する
  * POST /api/phone-verification/verify
  */
 export const POST = createApiRoute(
@@ -18,7 +18,7 @@ export const POST = createApiRoute(
   async (req, { user }) => {
     const json = await req.json();
 
-    const result = await verifyPhoneOtp({
+    const result = await verifyPhone({
       userId: user.userId,
       input: json,
     });

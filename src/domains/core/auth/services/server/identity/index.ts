@@ -4,6 +4,7 @@
 export { bindVerifiedIdentity } from "./bindVerifiedIdentity";
 export { createWithIdentity, type CreateWithIdentityInput, type CreateWithIdentityResult } from "./createWithIdentity";
 export { findByIdentity, type IdentityKey } from "./findByIdentity";
+export { isAppAccount } from "./isAppAccount";
 export { listByIssuer, type ListByIssuerOptions, type ListByIssuerResult } from "./listByIssuer";
 export { trustSystemIdentity, type SystemTrustReason } from "./trustSystemIdentity";
 export { isBoundIdentity, type BoundIdentity, type BoundUser } from "./boundIdentity";

@@ -135,6 +135,9 @@ function firebaseSubject(standIn: ReturnType<typeof createStandInFirebase>) {
 const clientOf = (standIn: ReturnType<typeof createStandInFirebase>) =>
   firebaseSubject(standIn).client.bind({ requestCode: async () => ({ kind: "client" }) });
 
+const failed = (reason: string, cause: unknown) => (error: unknown) =>
+  error instanceof errors.PhoneVerificationFailedError && error.reason === reason && error.cause === cause;
+
 const rejected = (reason: string) => (error: unknown) => error instanceof errors.PhoneVerificationRejectedError && error.reason === reason;
 
 test("fake は契約を満たす(サーバーがコードを照合する形)", async () => {
@@ -273,7 +276,7 @@ test("firebase の画面: コードの誤りは残して打ち直せる。clear 
   assert.deepEqual(standIn.log, CLOSED);
 });
 
-test("firebase の画面: 送れない・期限切れ・ログインの後の失敗でも片づける。片づけの失敗は結果を変えない", async () => {
+test("firebase の画面: 送れない・期限切れ・ログインの後の通信以外の失敗でも片づける。片づけの失敗は結果を変えない", async () => {
   const sent = createStandInFirebase();
   sent.fail.send = firebaseError("auth/too-many-requests");
   await assert.rejects(clientOf(sent).start({ phoneNumber: PHONE, container: "c" }), (error: unknown) => {
@@ -289,11 +292,63 @@ test("firebase の画面: 送れない・期限切れ・ログインの後の失
 
   const offline = createStandInFirebase();
   const second = await clientOf(offline).start({ phoneNumber: PHONE, container: "c" });
-  const network = (offline.fail.token = firebaseError("auth/network-request-failed"));
+  const outage = (offline.fail.token = firebaseError("auth/internal-error"));
   offline.fail.clear = new Error("already cleared");
   offline.fail.signOut = new Error("already gone");
-  await assert.rejects(second.confirm(offline.codes.get(PHONE) ?? ""), (error: unknown) => error === network);
+  await assert.rejects(second.confirm(offline.codes.get(PHONE) ?? ""), failed("unavailable", outage));
   assert.deepEqual(offline.log, CLOSED);
+});
+
+test("firebase の画面: 送る時の Firebase の誤りは中立な理由になる(元の誤りは cause)", async () => {
+  const cases = [
+    ["auth/invalid-phone-number", "invalidNumber"],
+    ["auth/missing-phone-number", "invalidNumber"],
+    ["auth/captcha-check-failed", "humanCheckFailed"],
+    ["auth/invalid-app-credential", "humanCheckFailed"],
+    ["auth/missing-app-credential", "humanCheckFailed"],
+    ["auth/network-request-failed", "network"],
+    ["auth/operation-not-allowed", "unavailable"],
+    ["auth/some-new-name", "unavailable"],
+  ] as const;
+  for (const [code, reason] of cases) {
+    const standIn = createStandInFirebase();
+    const cause = (standIn.fail.send = firebaseError(code));
+    await assert.rejects(clientOf(standIn).start({ phoneNumber: PHONE, container: "c" }), failed(reason, cause), code);
+    assert.deepEqual(standIn.log, CLOSED, code);
+  }
+  // SDK を読めない・設定が無い(名前の無い誤り)
+  const missing = new Error("not configured");
+  const operations = client.createFirebasePhoneVerificationClient(async () => {
+    throw missing;
+  })({ requestCode: async () => ({ kind: "client" }) });
+  await assert.rejects(operations.start({ phoneNumber: PHONE, container: "c" }), failed("unavailable", missing));
+});
+
+test("firebase の画面: 確かめる間の通信の失敗は続きを残し、同じ続きで試し直せる", async () => {
+  // コードを照らす時の失敗
+  const checking = createStandInFirebase();
+  const first = await clientOf(checking).start({ phoneNumber: PHONE, container: "c" });
+  const network = firebaseError("auth/network-request-failed");
+  checking.fail.confirm = network;
+  await assert.rejects(first.confirm(checking.codes.get(PHONE) ?? ""), failed("network", network));
+  assert.deepEqual(checking.log, ["open"]);
+  delete checking.fail.confirm;
+  assert.equal((await first.confirm(checking.codes.get(PHONE) ?? "")).kind, "token");
+  assert.deepEqual(checking.log, CLOSED);
+
+  // ログインの後、トークンを取る時の失敗: コードはもう通らないので、同じコードならログインし直さない
+  const token = createStandInFirebase();
+  const second = await clientOf(token).start({ phoneNumber: PHONE, container: "c" });
+  const code = token.codes.get(PHONE) ?? "";
+  token.fail.token = network;
+  await assert.rejects(second.confirm(code), failed("network", network));
+  assert.deepEqual(token.log, ["open"]);
+  delete token.fail.token;
+  // 違うコードは前のログインでは通さない
+  await assert.rejects(second.confirm("000000"), rejected("invalid"));
+  token.fail.confirm = firebaseError("auth/code-expired");
+  assert.equal((await second.confirm(code)).kind, "token");
+  assert.deepEqual(token.log, CLOSED);
 });
 
 test("firebase の画面: 確かめている間に clear されたら証しを渡さない", async () => {

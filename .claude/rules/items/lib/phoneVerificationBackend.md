@@ -15,13 +15,14 @@ using:
 - not_a_login: a phone proof only confirms the number for the user already logged in | never accept it as a login or password-change credential, never link the number to a provider account
 - caller_owns_policy: send limits, allowed countries, duplicate numbers, the users write and texts are the calling domain's | the limits run inside the server call behind requestCode, before anything is sent
 - both_kinds: a caller passes the start result and the proof through untouched and never branches on the selected implementation | a wrong code may be rejected by the client confirm or by the server confirm: treat both as "type it again"
-- clear_on_unmount: the screen calls challenge.clear() on unmount and before a resend | a wrong code keeps the provider's parts alive for a retry
-- discard_after_write: call confirmed.discard({ isAppAccount }) after your own write succeeded | isAppAccount answers true for an account id that is a users.id or has an identity row, and throws when it cannot tell (the account is then kept)
+- clear_on_unmount: the screen calls challenge.clear() on unmount and before a resend | a wrong code or a network failure keeps the provider's parts alive for a retry
+- discard_after_write: call confirmed.discard({ isAppAccount }) after your own write, succeeded or failed | isAppAccount answers true for an account id that is a users.id or has an identity row, and throws when it cannot tell (the account is then kept)
 editing:
 - no_reach: the lib imports no @/domains, no @/config and no lib authBackend | neither port requires anything of the other
-- default_instance_untouched: the firebase client works on its own in-memory instance per confirmation and disposes it on every path except a wrong code | it takes only the public options from the default app, never its auth
+- default_instance_untouched: the firebase client works on its own in-memory instance per confirmation and disposes it on every path except a wrong code or a network failure while checking | it takes only the public options from the default app, never its auth
 - phone_token_only: the firebase server accepts only a revocation-checked token of the phone method, with the same number, inside PHONE_PROOF_MAX_AGE_SECONDS | an unknown method is refused
 - discard_narrow: delete only an account made by this sign-in, phone alone, without email, denied by isAppAccount | any doubt keeps it | it never throws
+- neutral_failures: every client failure is a rejected, rate limited, failed (invalidNumber, humanCheckFailed, unavailable, network) or unsupported error, or what requestCode threw | an unknown provider error = unavailable, the original in cause
 - quiet_logs: no phone number, code, token, account id or raw error message in a log line, only the error's name
 - client_items_light: a client item never loads a browser SDK at import | isConfigured without the SDK, the SDK by a lazy import inside the operations
 - unsupported_throws: a proof or start kind an implementation does not handle throws PhoneVerificationUnsupportedError

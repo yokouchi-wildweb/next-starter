@@ -46,7 +46,7 @@ export type ConfirmedPhone = {
   /** 確かめた番号(E.164) */
   phoneNumber: string;
   /**
-   * 確認のために提供元に出来た一時のアカウントを片づける。呼び手が自分の書き込みを終えた後に呼ぶ。
+   * 確認のために提供元に出来た一時のアカウントを片づける。呼び手が自分の書き込みを終えた後に、成功でも失敗でも呼ぶ。
    * 投げない(失敗はログだけ)。一時のアカウントを作らない実装では何もしない。何度呼んでもよい
    */
   discard(input: PhoneVerificationDiscardInput): Promise<void>;
@@ -74,12 +74,13 @@ export type PhoneVerificationClientStartInput = {
 
 /**
  * コードを送った後の続き。
- * 呼び手は画面を離れる時(unmount)に必ず clear を呼ぶ: コードの誤りの後は打ち直しのために提供元の部品を残しているので、呼ばないと残り続ける
+ * 呼び手は画面を離れる時(unmount)に必ず clear を呼ぶ: コードの誤り・通信の失敗の後は、もう一度試すために提供元の部品を残しているので、呼ばないと残り続ける
  */
 export type PhoneVerificationChallenge = {
   /**
    * コードから証しを得る。証しはサーバーの confirm に渡す。
-   * PhoneVerificationRejectedError の reason が invalid(コードの誤り)なら同じ続きで打ち直せる。
+   * PhoneVerificationRejectedError の reason が invalid(コードの誤り)なら同じ続きで打ち直せ、
+   * PhoneVerificationFailedError の reason が network(通信の失敗)なら同じ続きで試し直せる。
    * それ以外の失敗・成功・clear の後は続きが終わり、呼べば expired で拒む(送り直す)
    */
   confirm(code: string): Promise<PhoneVerificationProof>;
@@ -87,6 +88,10 @@ export type PhoneVerificationChallenge = {
   clear(): void;
 };
 
+/**
+ * 画面の側の操作の失敗は、どの実装でも PhoneVerificationRejectedError・PhoneVerificationRateLimitedError・
+ * PhoneVerificationFailedError・PhoneVerificationUnsupportedError のどれかか、requestCode が投げた誤りそのまま
+ */
 export type PhoneVerificationClientOperations = {
   /** コードを送る。どの実装も先に requestCode を呼ぶ(呼び手のサーバーの回数の上限・宛先の国の決まりが送る前に効く) */
   start(input: PhoneVerificationClientStartInput): Promise<PhoneVerificationChallenge>;

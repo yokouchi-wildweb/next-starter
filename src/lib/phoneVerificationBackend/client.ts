@@ -4,11 +4,12 @@
 
 export { getPhoneVerificationClientAdapter, setPhoneVerificationClientAdapterOverride } from "./clientOverride";
 export {
+  PhoneVerificationFailedError,
   PhoneVerificationRateLimitedError,
   PhoneVerificationRejectedError,
   PhoneVerificationUnsupportedError,
 } from "./errors";
-export type { PhoneVerificationRejectedReason } from "./errors";
+export type { PhoneVerificationFailedReason, PhoneVerificationRejectedReason } from "./errors";
 export type {
   PhoneVerificationChallenge,
   PhoneVerificationClientAdapter,

@@ -26,6 +26,24 @@ export class PhoneVerificationRateLimitedError extends Error {
   }
 }
 
+/**
+ * 画面の側で送る・確かめる操作ができなかった理由(証しの正誤ではない)。
+ * invalidNumber = 番号の形が正しくない / humanCheckFailed = 人の確認(reCAPTCHA 等)が通らない /
+ * unavailable = 使えない(許されていない・設定が無い・部品を読めない・知らない誤り)/ network = 通信の失敗
+ */
+export type PhoneVerificationFailedReason = "invalidNumber" | "humanCheckFailed" | "unavailable" | "network";
+
+/** 画面の側の操作の失敗。提供元の元の誤りは cause */
+export class PhoneVerificationFailedError extends Error {
+  readonly reason: PhoneVerificationFailedReason;
+
+  constructor(reason: PhoneVerificationFailedReason, options?: { cause?: unknown }) {
+    super(`phone verification failed: ${reason}`, options);
+    this.name = "PhoneVerificationFailedError";
+    this.reason = reason;
+  }
+}
+
 /** 選んだ実装が扱わない証し・始め方(サーバーと画面の実装の食い違いを含む) */
 export class PhoneVerificationUnsupportedError extends Error {
   readonly implementation: string;

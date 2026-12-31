@@ -64,12 +64,13 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 
 ### 利用者のアカウントの読み口(auth.identityReads、02-6)
 
-auth と電話の確認は利用者のアカウントを身元の表から読む(パスワードとロックは資格の表 `auth_password_credentials`、D97)。入口 `@/domains/core/auth/services/server/identity`:
+auth は利用者のアカウントを身元の表から読む(パスワードとロックは資格の表 `auth_password_credentials`、D97)。入口 `@/domains/core/auth/services/server/identity`:
 
 | 口 | 引数 → 戻り値 | 中身 |
 |------|------|------|
 | `identitiesOf` | `(userId, tx?)` → 身元の行の並び | その利用者の身元の全部 |
-| `identityFor` | `(userId, issuer, tx?)` → 身元の行 \| null | その発行元の身元(電話の確認は証明の発行元で引く) |
+| `identityFor` | `(userId, issuer, tx?)` → 身元の行 \| null | その発行元の身元 |
+| `isAppAccount` | `(accountId)` → 真偽 | 提供元のアカウントの id が利用者の物か(`users.id` と同じ = 論理削除の行も、またはどれかの身元の subject)。電話の確認が一時のアカウントを消してよいかに使う。引けない時は投げる |
 | `localCredentialOf` | `(userId, tx?)` → `{ identity, credential }` \| null | 自前の身元(発行元 `"local"`)とパスワードの資格(ハッシュ・失敗の数・一時のロック、無ければ null) |
 | `withoutIdentitySql` | `(users.id の SQL)` → SQL | 身元を 1 つも持たない利用者の条件(`NOT EXISTS`、他のドメインが users の行を絞る。例 demo のゲスト) |
 | `providerAccountOf` | `(userId, tx?)` → `{ issuer, subject }` \| null | 選んだ実装(Firebase など)のアカウント = その発行元の身元。自前の実装・身元の無い利用者(デモ・外部ログインだけ)は null。提供元を呼ばない(節目の tx の段でも読める) |

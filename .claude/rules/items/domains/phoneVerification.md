@@ -3,7 +3,7 @@ paths:
   - "src/domains/core/phoneVerification/**"
 ---
 # domains/phoneVerification
-what: SMS verification of a user's phone number with Firebase Phone Auth (no table: the mark goes to users.phoneNumber / phoneVerifiedAt), parts PhoneVerification / PhoneVerificationModal, hook usePhoneVerificationModal, API /api/phone-verification/{check,verify}
+what: SMS verification of a user's phone number on the port phoneVerification (lib phoneVerificationBackend; no table: the mark goes to users.phoneNumber / phoneVerifiedAt), parts PhoneVerification / PhoneVerificationModal, hook usePhoneVerificationModal, API /api/phone-verification/{start,verify}
 use: phoneVerification
 change: none → /order <direct parent>
 rules:
@@ -11,6 +11,11 @@ using:
 - pv_gate_check: a file outside this folder that imports it by value checks the gate itself (gate dependency check)
 - pv_recaptcha_slot: the reCAPTCHA slot (`id="phone-verification-recaptcha"`, PHONE_VERIFICATION_RECAPTCHA_CONTAINER_ID) is this domain's root mount plugs/rootMounts/recaptchaSlot.tsx: drawn once at the root, outside any modal, closed with this domain | never inside a modal or a page
 editing:
+- pv_port_only: sending and checking go only through lib phoneVerificationBackend (./client in the hook, ./server in the services), never the auth port or lib firebase | no provider error name here
+- pv_session_user_only: a proof shows only who holds the number: verify writes it to the session's user, never links it to a login account
+- pv_discard_always: after a proof passed, discard runs before the answer, the write succeeded or failed | its failure never changes the answer
+- pv_one_text_table: failure texts = constants/texts.ts by the port's neutral reasons, read by the server errors and the hook | only the port's named errors become 4xx / 503, an outage stays a 500 carrying the error's name only
+- pv_clear_challenge: the hook clears the challenge on unmount, reset and before a send, and one that arrives after the unmount
 - pv_write_via_user: writes go through user's updatePhoneVerified (duplicate check + base.update audit), never a direct update here
 - pv_phone_format: phone formats (E164_PHONE_REGEX, formatToE164, formatForDisplay) come from user utils/phoneNumber, never redefined here
 - pv_index_client: index.ts exports client-safe values only (constants, schemas, checks)

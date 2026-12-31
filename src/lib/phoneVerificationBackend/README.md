@@ -31,11 +31,12 @@ try {
   if (error instanceof PhoneVerificationRejectedError && error.reason === "invalid") {
     // コードの誤り: 同じ challenge で打ち直せる
   }
+  // PhoneVerificationFailedError の network も、同じ challenge で試し直せる
 }
 challenge.clear();
 ```
 
-- 画面を離れる時(unmount)は必ず `clear()` を呼ぶ。コードの誤りの後は打ち直しのために提供元の部品を残しているので、呼ばないと残り続ける。`start` を待っている間に離れた時は、返ってきた続きにすぐ `clear()` を呼ぶ
+- 画面を離れる時(unmount)は必ず `clear()` を呼ぶ。コードの誤り・通信の失敗の後は、もう一度試すために提供元の部品を残しているので、呼ばないと残り続ける。`start` を待っている間に離れた時は、返ってきた続きにすぐ `clear()` を呼ぶ
 - 送り直す時は、前の続きを `clear()` してから `start` を呼ぶ
 - コードの誤りは、提供元が照合する形では画面の `confirm`、サーバーが照合する形ではサーバーの `confirm` で分かる。呼び手は両方を同じ「打ち直し」に扱う
 
@@ -51,15 +52,18 @@ const started = await backend.start({ userId, phoneNumber, ip }); // そのま�
 
 // 確かめる
 const confirmed = await backend.confirm({ userId, phoneNumber, proof });
-await savePhoneNumber(userId, confirmed.phoneNumber); // 呼び手の書き込み
-// 書き込みを終えた後に、提供元に出来た一時のアカウントを片づける(投げない)
-await confirmed.discard({ isAppAccount: async (accountId) => isUserIdOrIdentity(accountId) });
+try {
+  await savePhoneNumber(userId, confirmed.phoneNumber); // 呼び手の書き込み
+} finally {
+  // 書けても書けなくても、提供元に出来た一時のアカウントを片づける(投げない)
+  await confirmed.discard({ isAppAccount: async (accountId) => isUserIdOrIdentity(accountId) });
+}
 ```
 
 ### 実装を選ぶ
 
 - 選択表 `backend-selection.json` の `phoneVerification`(両方の点に効く)。書くのは `pnpm workflow backend-selection set phoneVerification <firebase | none>` だけ。鍵が無いリポは `fill` が `firebase` を書く(compat fixed)
-- `none` を選ぶと、どの操作も `BackendNoneSelectedError` を投げる(API では 501)
+- `none` を選ぶと、どの操作も `BackendNoneSelectedError` を投げる(写さなければ API では 501。画面の側は `bind` が投げる)
 
 ### テストで fake を入れる
 
@@ -96,7 +100,7 @@ const report = await phoneVerificationContract.run({ isConfigured: () => ({ conf
   - `confirm({ userId, phoneNumber, proof })` → `ConfirmedPhone` = `{ phoneNumber, discard({ isAppAccount }) }`
 - `PhoneVerificationProof` = `{ kind: "token", token }` | `{ kind: "code", challengeId, code }`
 - `phoneNumber` はどこでも E.164 の形(`+81…`)、`ip` は分からなければ null
-- `discard`: 呼び手が書き込みを終えた後に呼ぶ。`isAppAccount(accountId)` は、そのアカウントがアプリの利用者の物か(`users.id` と同じか、身元の行があるか)を答える。投げず、何度呼んでもよい。一時のアカウントを作らない実装では何もしない
+- `discard`: 呼び手が書き込みを終えた後に、成功でも失敗でも呼ぶ。`isAppAccount(accountId)` は、そのアカウントがアプリの利用者の物か(`users.id` と同じか、身元の行があるか)を答える。投げず、何度呼んでもよい。一時のアカウントを作らない実装では何もしない
 
 ### 画面の側の点 phoneVerificationClient
 
@@ -109,8 +113,9 @@ const report = await phoneVerificationContract.run({ isConfigured: () => ({ conf
 
 - `PhoneVerificationRejectedError`(`reason`): `invalid` = 誤ったコード・壊れた証し・電話以外の手段 / `expired` = 期限切れ・終わった続き(送り直す)/ `mismatch` = 別の番号・別の利用者の証し
 - `PhoneVerificationRateLimitedError`(`retryAt: Date | null`): 回数の上限。null = 提供元が時刻を教えない
+- `PhoneVerificationFailedError`(`reason`): 画面の側の操作の失敗。`invalidNumber` = 番号の形 / `humanCheckFailed` = 人の確認が通らない / `unavailable` = 使えない(許されていない・設定が無い・SDK を読めない・知らない誤り)/ `network` = 通信の失敗
 - `PhoneVerificationUnsupportedError`(`implementation`・`operation`): 選んだ実装が扱わない証し・始め方
-- 提供元の元の誤りは `cause`。未設定(`FirebaseNotConfiguredError`)と通信の障害はそのまま投げる
+- 提供元の元の誤りは `cause`。画面の側の失敗は上の 4 つの型のどれかになる(`requestCode` が投げた誤りだけはそのまま)。サーバーの側は、未設定(`FirebaseNotConfiguredError`)と通信の障害をそのまま投げる
 
 ### 実装
 
@@ -130,7 +135,8 @@ const report = await phoneVerificationContract.run({ isConfigured: () => ({ conf
 ### firebase の画面の側
 
 - 確認ごとに名前の違う Firebase のインスタンスを作り、ログインを記憶の中だけに持つ。既定のインスタンスからは公開の設定だけを借り、そのログインは読まず書かない
-- トークンを取ったら、人の確認の部品・ログイン・インスタンスを順に片づける。片づけるのは、成功・送れない・期限切れ・ログインの後の失敗・`clear`。コードの誤りだけは残す
+- トークンを取ったら、人の確認の部品・ログイン・インスタンスを順に片づける。片づけるのは、成功・送れない・期限切れ・ほかの失敗・`clear`。コードの誤りと、確かめる間の通信の失敗だけは残す
+- コードは 1 度しか通らないので、ログインの後にトークンだけ取れなかった時は、同じコードの試し直しではログインし直さずトークンだけを取り直す
 - 人の確認の部品は `container` の中に確認ごとの空の要素を作って置く(見えない reCAPTCHA は同じ要素に 2 度置けない)
 
 ### firebase のサーバーの側
@@ -140,7 +146,7 @@ const report = await phoneVerificationContract.run({ isConfigured: () => ({ conf
   - ログインの時刻と作成の時刻の差が 10 秒以内(この確認で出来た)
   - 手段が電話だけで、メールが無い
   - `isAppAccount` が false。カスタムトークンのアカウント(uid = `users.id`)に番号を結んだ物も電話だけに見えるので、見分けられるのは呼び手だけ
-- 残る一時のアカウント: 証しが拒まれた・呼び手の書き込みが失敗した・画面が途中で閉じられた・消すのに失敗した時は残る。次に同じ番号を確かめる時は前からあるアカウントに見えるので、消さない
+- 残る一時のアカウント: 証しが拒まれた・画面が途中で閉じられた・消すのに失敗した時は残る。次に同じ番号を確かめる時は前からあるアカウントに見えるので、消さない
   - 身元の行が指さないのでアプリのログインには使えず、同じ番号の確認もそのまま通る。害は無いが、少しずつ溜まる
 - SMS は画面が Firebase に直に頼む。呼び手の回数の上限と宛先の国は `requestCode` で送る前に効くが、それを飛ばして直に頼む物は止められない。そこは Firebase の側の上限と地域の設定が持つ
 
