@@ -65,6 +65,8 @@ test("登録の一式の import はドメインのフォルダを指し、名前
   assert.doesNotMatch(texts, /@\/domains\/shopItem\//, "登録名のフォルダを指す import が無い");
   const service = item.outputs.find((o) => o.path.endsWith("shopItemService.ts")).content;
   assert.match(service, /import \{ shopItemBase \} from "\.\/shopItemBase";/);
+  const presenters = item.outputs.find((o) => o.path.endsWith("shopItemPresenters.ts")).content;
+  assert.equal(presenters.split("\n", 1)[0], "// src/domains/shop/shopItemPresenters.ts", "頭のパスはドメインのフォルダを指す");
 });
 
 test("生成しない登録(generate: false)には何も書かない", () => {

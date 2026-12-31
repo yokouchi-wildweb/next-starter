@@ -8,6 +8,7 @@ import { resolveFieldName } from "../../domain/fieldName.mjs";
 import { presenterFor } from "../../../../../src/lib/domain/node.mjs";
 import { isCollectionFieldType } from "../../spec/fieldTypes.mjs";
 import { file } from "../output.mjs";
+import { replaceHeadPath } from "../tokens.mjs";
 
 const DATETIME_FORMATTER = `formatDateValue(value, "YYYY/MM/DD HH:mm", (val, fmt) => formatDateJa(val, { format: fmt, fallback: null }))`;
 
@@ -46,7 +47,7 @@ export function renderPresentersContent(ctx, workspace) {
   if (config.useUpdatedAt) entries.push(`  updatedAt: ({ value }) => ${DATETIME_FORMATTER},`);
   const body = entries.length ? entries.join("\n") : "  // TODO: add presenters";
 
-  let content = template
+  let content = replaceHeadPath(template, ctx)
     .replace(/__folder__/g, ctx.folder ?? camel)
     .replace(/__domain__/g, toCamelCase(config.singular) || camel)
     .replace(/__Domain__/g, toPascalCase(config.singular) || pascal)
