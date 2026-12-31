@@ -12,7 +12,7 @@
 ### data-slot の一覧
 
 - `tabs` — `Tabs` の根
-- `tabs-scroller` — `TabsScroller`（`TabsList` を包む横送りの箱。入りきらない列を送り、選んだタブを見える所へ寄せる。Radix の列を使わないタブ（`PageTab` の `UnderlineTabs`）も自分の列をこれで包み、列に `min-w-max` を付ける）
+- `tabs-scroller` — `TabsScroller`（`TabsList` を包む横送りの箱。入りきらない列を送り、選んだタブを見える所へ寄せる。入りきらないタブは名前の頭から見せる。Radix の列を使わないタブ（`PageTab` の `UnderlineTabs`）も自分の列をこれで包み、列に `min-w-max` を付ける）
 - `tabs-list` — `TabsList`
 - `tabs-trigger` — `TabsTrigger`
 - `tabs-content` — `TabsContent`

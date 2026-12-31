@@ -1,5 +1,6 @@
 // タブの列の横送りの箱(TabsScroller)の検査(jsdom。jsdom は幅を持たないので、箱とタブの位置は偽物)。
 // - 選んだタブが見える範囲の外なら、列だけを横に送って中へ入れる(開いた時・値が替わった時・リンクのタブの aria-current)
+// - タブと残す幅(24)が箱に入りきらなければ左端に合わせ、何度呼ばれても動かない
 // - 見える所にあれば動かさない。scrollIntoView は呼ばない(モーダルやページまで動かすため)
 // - 完成品のタブは min-w-0 と自前の横送りを持たない(名前より細く縮んで重なる)
 // 実行: pnpm test src/components/Primitives/Tabs/Tabs.render.test.tsx
@@ -21,18 +22,18 @@ g.requestAnimationFrame = dom.window.requestAnimationFrame;
 g.cancelAnimationFrame = dom.window.cancelAnimationFrame;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 
-/** 箱の見える幅 200、タブは 1 つ 100(列の中の順で並ぶ)。送った分だけ左へずれる */
+/** 箱の見える幅 200、タブは 1 つ 100(列の中の順で並ぶ。検査ごとに幅を変えられる)。送った分だけ左へずれる */
 const BOX = 200;
-const TAB = 100;
+let tabWidth = 100;
 const proto = dom.window.HTMLElement.prototype;
 const isBox = (el: Element) => el.getAttribute("data-slot") === "tabs-scroller";
-Object.defineProperty(proto, "offsetWidth", { configurable: true, get(this: HTMLElement) { return isBox(this) ? BOX : TAB; } });
+Object.defineProperty(proto, "offsetWidth", { configurable: true, get(this: HTMLElement) { return isBox(this) ? BOX : tabWidth; } });
 proto.getBoundingClientRect = function (this: HTMLElement) {
   if (isBox(this)) return { left: 0, right: BOX, width: BOX } as DOMRect;
   const box = this.closest("[data-slot=tabs-scroller]");
   const index = box ? [...box.querySelectorAll("[data-tab]")].indexOf(this) : 0;
-  const left = index * TAB - (box?.scrollLeft ?? 0);
-  return { left, right: left + TAB, width: TAB } as DOMRect;
+  const left = index * tabWidth - (box?.scrollLeft ?? 0);
+  return { left, right: left + tabWidth, width: tabWidth } as DOMRect;
 };
 let intoView = 0;
 proto.scrollIntoView = () => void (intoView += 1);
@@ -79,6 +80,24 @@ test("見える所にあれば動かさない", async () => {
   assert.equal(view.box.scrollLeft, 0);
   await view.close();
 });
+
+for (const [name, width] of [["箱より広いタブ", 250], ["入るが余りが残す幅(24)より狭いタブ", 190]] as const) {
+  test(`${name}は左端に合わせ、続けて呼ばれても動かない`, async (t) => {
+    tabWidth = width;
+    t.after(() => void (tabWidth = 100));
+    const view = await mount(radix("c"));
+    const left = width * 2; // c の左端 = 前の 2 つの幅
+    assert.equal(view.box.scrollLeft, left);
+    const active = view.box.querySelector("[data-state=active]")!;
+    for (let call = 0; call < 2; call += 1) {
+      await act(async () => active.setAttribute("data-state", "active")); // 印の変化 = もう一度寄せるきっかけ
+      assert.equal(view.box.scrollLeft, left, `${call + 2} 回目`);
+    }
+    await view.show(radix("b"));
+    assert.equal(view.box.scrollLeft, width, "左へ替わった時も左端");
+    await view.close();
+  });
+}
 
 test("リンクのタブ(aria-current)でも同じ", async () => {
   const view = await mount(links(0));

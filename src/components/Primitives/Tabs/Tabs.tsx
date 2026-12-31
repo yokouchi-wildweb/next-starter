@@ -23,6 +23,8 @@ const REVEAL_MARGIN = 24
 
 /**
  * 選んだタブが列の見える範囲の外なら、列だけを横に送って中へ入れる。
+ * タブと残す幅が見える範囲に入りきらない時は、いつも左端に合わせる: 名前の頭から読め、何度呼んでも同じ所で止まる
+ * (端に寄せて残す幅を足すと反対の端からはみ出し、呼ばれるたびに左右を行き来する)。
  * scrollIntoView は使わない(モーダルやページなど、外側の送りまで動かす)。
  */
 function revealActiveTab(scroller: HTMLElement) {
@@ -32,7 +34,9 @@ function revealActiveTab(scroller: HTMLElement) {
   const rect = tab.getBoundingClientRect()
   // 開く動き(拡大)の途中は見た目の幅が縮んでいるので、送る量を元の大きさに直す
   const scale = box.width / scroller.offsetWidth || 1
-  if (rect.left < box.left) {
+  if (rect.width + REVEAL_MARGIN * scale > box.width) {
+    scroller.scrollLeft += (rect.left - box.left) / scale
+  } else if (rect.left < box.left) {
     scroller.scrollLeft -= (box.left - rect.left) / scale + REVEAL_MARGIN
   } else if (rect.right > box.right) {
     scroller.scrollLeft += (rect.right - box.right) / scale + REVEAL_MARGIN
@@ -42,7 +46,7 @@ function revealActiveTab(scroller: HTMLElement) {
 /**
  * タブの列を入れる横送りの箱。入りきる時の見た目は箱が無い時と同じ。
  * - 列の側に min-w-max を付ける(中身より縮まず、あふれた分を箱が送る)。タブに min-w-0 を付けると名前より細く縮んで重なる
- * - 選んだタブは、開いた時・替わった時・幅が変わった時に見える所へ寄せる
+ * - 選んだタブは、開いた時・替わった時・幅が変わった時に見える所へ寄せる(入りきらないタブは名前の頭から見せる)
  * - 6px の余白(負の margin で相殺)は、列の枠より高いタブとフォーカスの輪が切れないため。余白の上は押しても下の物に届く
  */
 function TabsScroller({ children }: { children: React.ReactNode }) {
