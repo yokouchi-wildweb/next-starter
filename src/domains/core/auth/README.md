@@ -106,7 +106,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 身元の行・用途ごとの許可(提供元が許した範囲・最後の認証の時刻)・鍵(用途の `keyStorage` の枠だけ、暗号にして)・情報の入れ物(用途の頼む項目の和)。新しい許可ごとに用途の項目の `granted` と監査 `auth.connection.granted`
   - 用途 login を新しく足したら、取引の後に知らせ `auth.loginAdded`(メールのある利用者だけ)
 - 解除(`connections/removeUse.ts` の `removeConnection`、ルート `DELETE /api/me/connections/[provider]`): ログイン中のセッションだけで足りる。1 つの取引で、その提供元の身元の許可を全部外す
-  - その身元が最後のログインの方法(login の許可を持つほかの身元が無い。自前のパスワードの身元も持つ)なら外させない(409)
+  - その身元が最後のログインの方法(ログインに使えるほかの身元が無い)なら外させない(409)。数えるのは login の許可を持つ身元で、自前のパスワードの身元も入る。口 auth を自前に移した後は、以前の土台(Firebase)の身元を数えない(もうログインできない)
   - 許可ごとに: 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
   - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
   - 許可も鍵も残らない身元の行を消す(本体 `removeGrantInTx` は退会の節目と共有)
@@ -160,7 +160,7 @@ return response;
 ```
 
 - 引く・絞る(`findByIdentity`・`listByIssuer`・`bindVerifiedIdentity`)は身元の表 `auth_identities` を読む。作り手は同じ取引で身元の行と用途 login の許可を書く(`createWithIdentity` = 本登録の送信・管理画面の作成の `userProviderAccount` の settle、`identity/linkLoginIdentity.ts`)
-- 退会者(`withdrawn`)は 1 か所の判断(設定 `withdrawn`、`signup/withdrawn.ts`)の後、本登録の送信で `createWithIdentity`(`existingUserId`)が同じ users.id を `active` に戻す(監査 `user.rejoined`)
+- 退会者(`withdrawn`)は 1 か所の判断(設定 `withdrawn`、`signup/withdrawn.ts`)の後、本登録の送信で `createWithIdentity`(`existingUserId`)が同じ users.id を `active` に戻す(監査 `user.rejoined`)。メールで戻る人のパスワードはフォームの値になる(自前の口の時の仕組みは [Internals.md](Internals.md) の「自前の資格は 1 人に 1 つ」)
 - 作成の監査は口の `user.registered` / `user.rejoined`
 - 招待コード・流入の記録・プロフィールは ② の後に fork の呼び手が行う
 

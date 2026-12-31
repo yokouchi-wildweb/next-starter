@@ -5,7 +5,7 @@
 // ルート DELETE /api/me/connections/[provider](../account/connections.ts の removeMyConnection が呼ぶ)。呼び手は提供元の読み手を渡す(ドメインは wiring を読まない)。
 // 1 つの取引(送り箱の withOutbox、閉じていれば積むと止める: ../outboxScope.ts)で(取引の中の本体 removeGrantInTx は退会の節目 ./withdraw.ts と共有):
 //   - 自分の身元だけ(無い・他人の物は 404)
-//   - 最後のログインの方法は外させない: この身元が login の許可を持ち、ほかに login の許可を持つ身元が無ければ 409(自前のパスワードの身元も login の許可を持つ)
+//   - 最後のログインの方法は外させない: この身元が login の許可を持ち、ほかにログインに使える身元が無ければ 409(自前のパスワードの身元は数え、以前の土台の身元は数えない: ./store.ts の loginIdentityIdsOfUser)
 //   - 許可ごとに: 許可の行を消し、用途の項目の removed(理由つき。外への副作用は enqueueOutbox だけ)・監査 auth.connection.removed
 //   - 情報の入れ物: 残る許可のどれも頼まない項目を消す(D60)
 //   - 鍵: 残る許可のどれも指さない枠の鍵に使えない印を付け、送り箱 auth.revokeProviderKey で提供元の側で取り消してから消す(D54 (5) D63)

@@ -7,6 +7,7 @@
 //   account → prepareSignupAccount(取引の外: 意図 → 口でアカウント。同じメールは 409)→ 行と身元(選んだ口の発行元)と意図を閉じる同じ TX /
 //   戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える / discardSignupAccount は作ったアカウントを消す
 // - 口 auth が local: 作る時は何も書かず(意図なし・口の createAccount を呼ばない)id とハッシュを返し、行と同じ TX で自前の身元・login の許可・資格。同じメールは 409
+//   戻る人は持つ身元によらずハッシュだけを用意し、行を戻した後の同じ TX で自前の身元・資格を 1 つに・ロックを消す。失敗の数は確定の後
 // 実行: pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -31,7 +32,13 @@ const state = {
   issuer: "" as string,
   /** 口の findAccountByEmail が見つける(同じメールのアカウント) */
   existing: false,
+  /** 戻る人が持つ自前の身元の subject(null = 無い) */
+  ownSubject: null as string | null,
+  /** 戻る人の行の鍵を取れる(false = 居ない・論理削除のまま) */
+  lockable: true,
 };
+/** 確定の後に積んだ処理 */
+const queued: Array<() => unknown> = [];
 
 const LINE = "https://access.line.me#provider=P1";
 mock.module("@/lib/line", { namedExports: { lineIssuer: () => LINE } });
@@ -47,16 +54,31 @@ mock.module("../connections/store", {
     findGrant: async () => ({ id: "g-1" }),
     linkIdentity: async (input: { userId: string; issuer: string; subject: string }, tx: { label?: string }) => {
       calls.push(`link:${input.userId}:${input.issuer}:${input.subject}:${tx?.label ?? "-"}`);
-      return { id: "idn-1", user_id: input.userId };
+      return { id: "idn-1", user_id: input.userId, issuer: input.issuer, subject: input.subject };
     },
     ensureLoginGrant: async (identityId: string) => void calls.push(`grant:login:${identityId}`),
     upsertPasswordCredential: async (identityId: string, hash: string, tx: { label?: string }) =>
       void calls.push(`credential:${identityId}:${hash}:${tx?.label ?? "-"}`),
     userIdsWithIssuerSql: (issuer: string) => ({ issuer }),
     findIdentityOfUser: async (_userId: string, issuer: string) =>
-      issuer === FIREBASE && state.accountSubject ? { id: "idn-acc", issuer, subject: state.accountSubject } : null,
+      issuer === "local" && state.ownSubject
+        ? { id: "idn-own", issuer, subject: state.ownSubject }
+        : issuer === FIREBASE && state.accountSubject
+          ? { id: "idn-acc", issuer, subject: state.accountSubject }
+          : null,
+    findPasswordCredential: async () => ({ hash: "old-hash" }),
+    clearPasswordLockStateOfUser: async (userId: string, tx: { label?: string }) => void calls.push(`clearLock:${userId}:${tx?.label ?? "-"}`),
   },
 });
+mock.module("@/domains/core/user/services/server/finders/lockUserRow", {
+  namedExports: {
+    lockUserRow: async (userId: string, tx: { label?: string }) => {
+      calls.push(`lockUser:${userId}:${tx?.label ?? "-"}`);
+      return state.lockable;
+    },
+  },
+});
+mock.module("../loginLimit", { namedExports: { clearLoginFailures: async (email: string) => void calls.push(`clearFailures:${email}`) } });
 mock.module("@/domains/core/user/services/server/finders/findIdentityUser", {
   namedExports: {
     findIdentityUser: async (userId: string) => (userId === "u-demo" ? { id: userId, isDemo: true } : { id: userId, isDemo: false }),
@@ -115,7 +137,7 @@ mock.module("@/lib/drizzle", {
   namedExports: {
     ...realDrizzle,
     withAfterCommit: async (tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(tx ?? { label: "lifecycle-tx" }),
-    queueAfterCommit: () => {},
+    queueAfterCommit: (task: { run: () => unknown }) => void queued.push(task.run),
   },
 });
 
@@ -168,6 +190,9 @@ beforeEach(() => {
   state.hasPassword = true;
   state.issuer = "";
   state.existing = false;
+  state.ownSubject = null;
+  state.lockable = true;
+  queued.length = 0;
   intentSeq = 0;
   createdAccounts.clear();
   mock.method(console, "error", () => {});
@@ -379,5 +404,54 @@ test("口 auth が local の管理画面の作成(userProviderAccount の項目)
     calls.length = 0;
     state.existing = true;
     await assert.rejects(item.create({ email: "b@example.com", password: "pw-123456" }), isStatus(409));
+  });
+});
+
+test("口 auth が local で戻る人: 自前の身元が在れば使い、以前の土台・外部ログインだけなら 1 つ作る。用意は何も読まず書かず、失敗の数は確定の後", async () => {
+  await underLocal(async () => {
+    const { prepareSignupAccount } = await import("./createWithIdentity");
+    const { verifyPassword } = await import("@/lib/passwordHash/server");
+    // 同じメールのアカウント = 本人の行。戻る人には当てない(前はここで 409)
+    state.existing = true;
+    for (const [label, ownSubject, accountSubject] of [["自前", "own-1", null], ["以前の土台", null, "acc-1"], ["外部ログインだけ", null, null]] as const) {
+      calls.length = 0;
+      queued.length = 0;
+      Object.assign(state, { ownSubject, accountSubject });
+      const prepared = await prepareSignupAccount({ email: "a@example.com", password: "pw-new-123", existingUserId: "u-old" });
+      assert.deepEqual(calls, [], label);
+      assert.ok(prepared.kind === "own", label);
+      assert.equal(await verifyPassword("pw-new-123", prepared.hash), true);
+
+      const result = await m.createWithIdentity({ ...base, account: prepared, existingUserId: "u-old" });
+      assert.equal(result.identity.issuer, "local", label);
+      if (ownSubject) assert.equal(result.identity.subject, ownSubject);
+      const identityId = ownSubject ? "idn-own" : "idn-1";
+      assert.deepEqual(
+        calls,
+        [
+          "createSignupUser:u-old",
+          "lockUser:u-old:lifecycle-tx",
+          ...(ownSubject ? [] : [`link:u-old:local:${result.identity.subject}:lifecycle-tx`, "grant:login:idn-1"]),
+          `credential:${identityId}:${prepared.hash}:lifecycle-tx`,
+          "clearLock:u-old:lifecycle-tx",
+        ],
+        label,
+      );
+      assert.equal(queued.length, 1);
+      await queued[0]();
+      assert.equal(calls.at(-1), "clearFailures:a@example.com");
+    }
+  });
+});
+
+test("口 auth が local で戻る人の行を戻せない時: 資格に触らず、片づけも何もしない", async () => {
+  await underLocal(async () => {
+    const { prepareSignupAccount, discardSignupAccount } = await import("./createWithIdentity");
+    const prepared = await prepareSignupAccount({ email: "a@example.com", password: "pw-new-123", existingUserId: "u-old" });
+    state.insertError = new DomainError("この利用者は戻せません", { status: 409 });
+    await assert.rejects(m.createWithIdentity({ ...base, account: prepared, existingUserId: "u-old" }), isStatus(409));
+    await discardSignupAccount(prepared);
+    assert.deepEqual(calls, ["createSignupUser:u-old"]);
+    assert.equal(queued.length, 0);
   });
 });

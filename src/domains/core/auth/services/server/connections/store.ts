@@ -26,6 +26,7 @@ import {
   AuthProviderKeyTable,
   AuthUseGrantTable,
 } from "../../../entities/drizzle";
+import { isFormerBaseIssuer } from "../identity/formerBase";
 
 type Executor = DbTransaction | typeof db;
 const executor = (tx?: DbTransaction): Executor => tx ?? db;
@@ -415,14 +416,17 @@ export function userIdsWithIssuerSql(issuer: string) {
   return sql`select ${AuthIdentityTable.user_id} from ${AuthIdentityTable} where ${AuthIdentityTable.issuer} = ${issuer}`;
 }
 
-/** 利用者の身元のうち login の許可を持つ物の id(最後のログイン手段の数え) */
+/**
+ * 利用者の身元のうち、今ログインに使える物の id(最後のログインの方法の数え。解除の確かめと一覧の soleLogin が読む)。
+ * login の許可を持つ身元から、以前の土台の物(自前に移した後の Firebase など。許可は残るがログインできない)を除く
+ */
 export async function loginIdentityIdsOfUser(userId: string, tx?: DbTransaction): Promise<string[]> {
   const rows = await executor(tx)
-    .select({ id: AuthIdentityTable.id })
+    .select({ id: AuthIdentityTable.id, issuer: AuthIdentityTable.issuer })
     .from(AuthIdentityTable)
     .innerJoin(AuthUseGrantTable, and(eq(AuthUseGrantTable.identity_id, AuthIdentityTable.id), eq(AuthUseGrantTable.use, LOGIN_USE)))
     .where(eq(AuthIdentityTable.user_id, userId));
-  return rows.map((row) => row.id);
+  return rows.filter((row) => !isFormerBaseIssuer(row.issuer)).map((row) => row.id);
 }
 
 /** 身元のパスワードの資格(無ければ null) */
