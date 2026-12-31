@@ -36,7 +36,7 @@ export const cronTask: CronTaskDefinition = {
 
 - 閉じられる機能のタスクは、機能のフォルダを import すれば門が付く（`pnpm generate extensions` で規則の `cronPaths` に出る）
 - 設定のメンテナンスの期間は飛ばされる（下の Internals「メンテナンス」）。飛ばすと取りこぼすタスクだけ `maintenance: "pass"` を書く（API ルートと同じ語。Tier1 のタスクは書いていない: 掃除・集計・期限切れの処理は次の回で追いつく）
-  - 厳しい段（`strict`、切り替えの凍結）では `"pass"` のタスクも飛ぶ。凍結の間も止められないタスクだけ `maintenance: "always"` を書く（Tier1 には無い）。`"always"` のタスクは DB の凍結の許し（`allowFrozenWrites("always-route")`、`@/lib/drizzle`）の中で走る
+  - 厳しい段（`strict`、書き込みの凍結）では `"pass"` のタスクも飛ぶ。凍結の間も止められないタスクだけ `maintenance: "always"` を書く（Tier1 には無い）。`"always"` のタスクは DB の凍結の許し（`allowFrozenWrites("always-route")`、`@/lib/drizzle`）の中で走る
 - `run` は動的 import（`pnpm generate cron` や `pnpm task --list` が task.ts を読むだけで DB などの依存を読み込まない）
 - ドメイン名からサービスを引く処理に登録表を渡すときは、`run` の中で `src/wiring/domainRegistry.ts` を動的 import して渡す（例: storage-sweep の `lookupService`。wiring を読めるのは task.ts だけ: `pnpm test src/wiring/wiring.test.mjs`）
 

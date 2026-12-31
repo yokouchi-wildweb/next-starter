@@ -63,7 +63,7 @@ async function verifySignature(
 export const POST = createApiRoute(
   {
     operation: "POST /api/webhook/payment",
-    // 決済の完了の通知は止めない: 厳しい段（切り替えの凍結）でも受ける（止めると進行中の支払いの完了を取りこぼす。D24）
+    // 決済の完了の通知は止めない: 厳しい段（書き込みの凍結）でも受ける（止めると進行中の支払いの完了を取りこぼす。D24）
     maintenance: "always",
     operationType: "write",
     access: "public",

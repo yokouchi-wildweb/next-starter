@@ -1,14 +1,14 @@
 // src/lib/drizzle/writeFreeze.ts — 書き込みの凍結の範囲(D61 (1)(3)): メンテの厳しい段で、db の書き込みを SQL を送る前に断る
-// - 段は外から渡る: 入口(routeFactory・cron の口・切り替えの命令の task)が段を 1 回読み、runWithWriteFreeze({ strict }, fn) で包む。
+// - 段は外から渡る: 入口(routeFactory・cron の口・pnpm task)が段を 1 回読み、runWithWriteFreeze({ strict }, fn) で包む。
 //   範囲の外(包まない入口)は凍結しない = 今どおり。lib は domain も config も読まない
-// - 許す書き手は 4 つだけ: 「いつも通す」経路・切り替えの命令・メンテを解く書き込み・人が解く 1 つの命令(allowFrozenWrites)
+// - 許す書き手は 2 つだけ: 「いつも通す」経路・人が解く 1 つの命令(allowFrozenWrites)
 // - 失ってよい書き込み(既読・端末の最終の利用・閲覧の記録・回数制限の記録)は runLossyWrite: 凍結中は呼ばずに飛ばして記録 1 行
 // 断る所(組み立て型の呼び出し・executeWrite・読み取り専用の取引)は ./writeGuard.ts
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-/** 凍結中も書いてよい書き手(D61 (1)): この 4 つのほかに凍結を抜ける道は無い */
-export type FrozenWriteAllowance = "always-route" | "switch-command" | "maintenance-lift" | "manual-unlock";
+/** 凍結中も書いてよい書き手(D61 (1)): この 2 つのほかに凍結を抜ける道は無い */
+export type FrozenWriteAllowance = "always-route" | "manual-unlock";
 
 /** 凍結中に断った書き込みの口 */
 export type FrozenWriteOperation = "insert" | "update" | "delete" | "refreshMaterializedView" | "executeWrite" | "execute";

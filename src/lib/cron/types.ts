@@ -33,7 +33,7 @@ export type CronTaskDefinition<T extends CronTaskResult = CronTaskResult> = {
    * メンテナンス中も走らせる宣言（省略 = メンテナンス中は飛ばす）。
    * 期間中、route と `pnpm task --due` は本体を呼ばずに skipped（reason "maintenance"）を返す。
    * - "pass": 通常の段では走る、厳しい段では飛ばす。飛ばすと取りこぼすタスクが書く（API ルートの maintenance: "pass" と同じ語）
-   * - "always": 厳しい段（切り替えの凍結）でも走る。凍結の間も止められないタスクだけ（上流には無い）
+   * - "always": 厳しい段（書き込みの凍結）でも走る。凍結の間も止められないタスクだけ（上流には無い）
    * task.override.ts では変えられない（上書きは配備・CLI の時にだけ読まれ、route は読まない）。fork が上流のタスクを
    * 期間中も走らせたいときは、上流のタスクを task.override.ts の disabled で外し、同じ公開のサービスを呼ぶ自分のタスクに "pass" を書く
    */

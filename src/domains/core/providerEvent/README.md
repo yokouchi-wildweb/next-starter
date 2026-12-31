@@ -5,7 +5,7 @@
 - 外の提供元(決済・LINE・メールの配信など)から webhook で届く出来事の「受け取りの記録」と、その処理の待ち行列を持つドメイン(D61 (4))
 - 表は `provider_event_receipts` 1 つ(提供元・出来事の id・受けた時刻・中身・処理した時刻・失敗の回数と最後の誤り、一意 (提供元, 出来事の id))
 - webhook の受け口の形: 署名を確かめる → 記録を書く → 処理 → 処理済みの印。処理済みの重複は処理しない
-- 厳しい段(切り替えの凍結)で記録だけした行と処理に失敗した行は、cron `provider-event-replay` が増設点 `providerEventProcessors` の項目で後で流し直す
+- 厳しい段(書き込みの凍結)で記録だけした行と処理に失敗した行は、cron `provider-event-replay` が増設点 `providerEventProcessors` の項目で後で流し直す
 - 常設(`alwaysOpen`): 連絡の webhook は門を持たず常に開くので、どれかの受け口が開いている間は表が要る
 - 決まり: 札 `.claude/rules/items/domains/providerEvent.md`
 

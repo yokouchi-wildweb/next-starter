@@ -7,7 +7,6 @@
 // - 提供元がアカウントを持つ行は送り箱に積む: auth.revokeSessions(提供元の側のログインの失効)、banned は auth.disableAccount(true)。
 //   banned から active に戻した時は auth.disableAccount(false)。security_locked は無効にしない(再設定で解くため)
 // 積んだ行は入口の合図が本体の後に 1 回押す(送り箱の enqueueOutbox が積む。保証は定期処理 outbox-dispatch)
-// ほかの利用者の行も同じアカウントを指す時(旧 separate の頃の重複、T106)は提供元へ積まず監査 auth.provider_account.call_skipped(境界・監査はそのまま)
 
 import { randomUUID } from "node:crypto";
 
@@ -19,7 +18,7 @@ import type { UserLifecycleItem } from "@/domains/core/user/types";
 import type { DbTransaction } from "@/lib/crud/server";
 
 import { clearPasswordLockStateOfUser } from "../../services/server/connections/store";
-import { providerAccountForCall, type ProviderAccountCall } from "../../services/server/identity/sharedAccount";
+import { providerAccountOf } from "../../services/server/identity/identityReads";
 import { enqueueInTx } from "../../services/server/outboxScope";
 import type { DisableAccountPayload } from "../outboxHandlers/disableAccount";
 import type { RevokeSessionsPayload } from "../outboxHandlers/revokeSessions";
@@ -29,11 +28,6 @@ const REASON_BY_STATUS: Record<string, SessionInvalidationReason> = {
   banned: "status_ban",
   security_locked: "status_lock",
 };
-
-/** 選んだ実装のアカウントの id(身元の表から。持たない・ほかの利用者も指す時は null) */
-async function providerAccountId(userId: string, calls: readonly ProviderAccountCall[], tx: DbTransaction): Promise<string | null> {
-  return (await providerAccountForCall(userId, calls, tx))?.subject ?? null;
-}
 
 /** 遷移ごとに 1 行積む(鍵は遷移ごとに新しい: 同じ人の 2 度目の ban も積む。押すのは入口の合図) */
 async function enqueueTransition(
@@ -68,11 +62,8 @@ export const item: UserLifecycleItem = {
         });
       }
 
-      const calls: ProviderAccountCall[] = [
-        ...(reason ? (["auth.revokeSessions"] as const) : []),
-        ...(event.to === "banned" || reEnabled ? (["auth.disableAccount"] as const) : []),
-      ];
-      const accountId = await providerAccountId(event.userId, calls, tx);
+      // 選んだ実装のアカウントの id(身元の表から。持たなければ積まない)
+      const accountId = (await providerAccountOf(event.userId, tx))?.subject;
       if (!accountId) return;
       if (reason) await enqueueTransition(tx, { kind: "auth.revokeSessions", payload: { v: 1, accountId } }, event.userId);
       if (event.to === "banned") {

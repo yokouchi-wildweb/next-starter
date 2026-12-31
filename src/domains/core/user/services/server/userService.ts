@@ -10,7 +10,6 @@ import { findLoginNameValues } from "./finders/findLoginNameValues";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { grantBlockOf } from "./finders/grantBlockOf";
 import { localCredentials } from "./localCredentials";
-import { normalizeStoredEmails } from "./normalizeStoredEmails";
 import { withdrawUser } from "./withdrawUser";
 import { pauseUser, reactivateUser } from "./pauseResume";
 import { invalidateSessionBoundary } from "./sessionBoundary";
@@ -89,8 +88,6 @@ export const userService = {
   findLoginNameValues,
   // 自前の資格の利用者の行のメール・電話(auth の credentialStore だけが書く。TX を受ける)
   localCredentials,
-  // 保存済みのメールを normalizeEmail の形に(auth の切り替えの命令 auth:switch だけが呼ぶ、D121)
-  normalizeStoredEmails,
   findSignupSummariesByIds,
   // 他人の行いで付く物(紹介の報酬・クーポンの発行者への報酬)を受け取り手に付けてよいか(退会・削除・永久追放は付けない、D390。TX を受ける)
   grantBlockOf,
