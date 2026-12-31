@@ -143,9 +143,15 @@ mock.module("@/lib/drizzle", {
 
 const FIREBASE = "https://securetoken.google.com/demo-project";
 let m: typeof import("./index");
+/** 口の状態。選択表の値に依らないよう検査の間は firebase にし、local の検査は underLocal で差し替える */
+let backend: { selected: string | null };
+let selectedByTable: string | null;
 before(async () => {
   m = await import("./index");
-  const { setAuthAdapterOverride, AuthAccountExistsError } = await import("@/lib/authBackend/server");
+  const { setAuthAdapterOverride, AuthAccountExistsError, authBackendStatus } = await import("@/lib/authBackend/server");
+  backend = authBackendStatus as { selected: string | null };
+  selectedByTable = backend.selected;
+  backend.selected = "firebase";
   setAuthAdapterOverride({
     isConfigured: () => ({ configured: true }),
     bind: () =>
@@ -176,6 +182,7 @@ before(async () => {
 after(async () => {
   const { setAuthAdapterOverride } = await import("@/lib/authBackend/server");
   setAuthAdapterOverride(null);
+  backend.selected = selectedByTable;
 });
 
 beforeEach(() => {
@@ -346,17 +353,14 @@ test("userProviderAccount の auth の項目: ログインの名前(メールは
   assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:undefined"]);
 });
 
-/** 口 auth の選んだ実装を local にして fn を回す(選択の名前は生成物の値なので、検査の間だけ差し替える) */
+/** 口 auth の選んだ実装を local にして fn を回す */
 async function underLocal(fn: () => Promise<void>): Promise<void> {
-  const { authBackendStatus } = await import("@/lib/authBackend/server");
-  const status = authBackendStatus as { selected: string };
-  const before = status.selected;
-  status.selected = "local";
+  backend.selected = "local";
   state.issuer = "local";
   try {
     await fn();
   } finally {
-    status.selected = before;
+    backend.selected = "firebase";
   }
 }
 

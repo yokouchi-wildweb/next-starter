@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/identity/formerAccount.test.ts
 //
 // 以前の土台の人の判断の検査(DB・提供元なし。許可の一覧と利用者の行は偽物)。
-// 選択表は firebase のままなので、口の状態 authBackendStatus.selected を test の間だけ書き換える
+// 選択表の値に依らないよう、口の状態 authBackendStatus.selected を test の間だけ書き換える
 // 実行: pnpm test src/domains/core/auth/services/server/identity/formerAccount.test.ts
 import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
