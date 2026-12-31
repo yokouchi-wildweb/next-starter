@@ -39,7 +39,7 @@ export function useAdminLogin() {
 
         await refreshSession();
 
-        // Firebase Storage のセキュリティルールを通すため、Firebase Auth にもサインインする。
+        // 既定の Firebase アプリも、セッションの写し(uid = users.id)としてサインインさせる。
         // 管理者ログインに必須ではないため、失敗してもログインフローは中断しない。
         // 失敗時は useFirebaseAuthSync が自動的に再試行する。
         // Firebase が未設定(サーバーがトークンを出さない・クライアントの env が空)なら auth に触れない

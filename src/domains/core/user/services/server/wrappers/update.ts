@@ -13,7 +13,7 @@ import { db, withAfterCommit } from "@/lib/drizzle";
 import { assertEmailFree } from "../helpers/emailMatch";
 import { assertPhoneAvailability } from "../helpers/assertPhoneAvailability";
 import { resolveUserNameForGuard, withUserNameGuard } from "../helpers/nameAvailability";
-import { assertSelfUpdateAllowed, selfUpdateSchema } from "../helpers/selfUpdate";
+import { selfUpdateSchema } from "../helpers/selfUpdate";
 import { userFacingValidationMessage } from "../helpers/validationMessage";
 import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import type { UserLifecycleAttribute, UserProviderAccountIntent } from "@/domains/core/user/types";
@@ -41,14 +41,13 @@ export async function update(id: string, rawData?: UpdateUserInput): Promise<Use
 
 /** 本人の更新。actor は route の ctx.user */
 export async function updateSelf(actor: { userId: string; role: string }, rawData?: UpdateUserInput): Promise<User> {
-  return applyUpdate(actor.userId, rawData, selfUpdateSchema(actor), () => assertSelfUpdateAllowed(actor));
+  return applyUpdate(actor.userId, rawData, selfUpdateSchema(actor));
 }
 
 async function applyUpdate(
   id: string,
   rawData: UpdateUserInput | undefined,
   schema: UpdateSchema,
-  guard?: (current: User) => Promise<void>,
 ): Promise<User> {
   if (!rawData || typeof rawData !== "object") {
     throw new DomainError("更新データが不正です", { status: 400 });
@@ -71,8 +70,6 @@ async function applyUpdate(
   if (!current) {
     throw new DomainError("ユーザーが見つかりません", { status: 404 });
   }
-
-  await guard?.(current);
 
   const result = await schema.safeParseAsync(restRawData);
 

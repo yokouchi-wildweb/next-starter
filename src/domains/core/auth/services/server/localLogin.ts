@@ -91,7 +91,7 @@ export type LocalLoginResult = {
   };
   requiresReactivation: boolean;
   /**
-   * Firebase Auth にもサインインするためのカスタムトークン(Storage のルール・chatRoom の私用 app・useFirebaseAuthSync の材料)。
+   * Firebase Auth にもサインインするためのカスタムトークン(既定のアプリをセッションの写しにする。使うのは管理者のログイン useAdminLogin だけで、ほかは /api/auth/firebase-token で取り直す)。
    * Firebase のサーバー側が未設定なら null(ローカルログインは Firebase なしで完了する。CLAUDE.md BACKENDS unconfigured)
    */
   firebaseCustomToken: string | null;
@@ -286,7 +286,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
     maxAge: SESSION_DEFAULT_MAX_AGE_SECONDS,
   });
 
-  // Firebase Storage のセキュリティルールで認証を通すためのカスタムトークンを生成する。
+  // 既定の Firebase アプリをセッションの写しとしてサインインさせるカスタムトークンを作る。
   // Firebase のサーバー側が未設定なら作らない(ログインの前提にしない)。設定済みで失敗したときは今まで通り失敗させる(障害を隠さない)
   const firebaseCustomToken = customTokenAccountsExist()
     ? await getServerAuth().createCustomToken(sessionUser.userId, { admin: getRoleCategory(user.role) === "admin" })
