@@ -16,22 +16,22 @@
 
 ```ts
 import { z } from "zod";
-import { defineMessage } from "@/lib/messaging";
+import { defineMessage, secretVar } from "@/lib/messaging";
 
 export const message = defineMessage({
   key: "auth.verification",
+  label: "メールアドレスの確認", // 管理画面に出す名前(必須)
   category: "emailVerification", // 種別(functional)と送信チャンネル(email)はカテゴリーから引く
-  vars: z.object({ verificationUrl: z.string().url() }),
+  vars: z.object({ verificationUrl: secretVar(z.string().url()) }),
   varNames: { verificationUrl: { alias: "確認のURL", description: "メールアドレスを確かめるリンク" } },
   required: true,
   record: "meta",
-  layout: "link", // レイアウト(messaging の 点 messagingLayouts のフォルダの名前)
+  layout: "simple", // レイアウト(messaging の 点 messagingLayouts のフォルダの名前)
   values: {
     subject: "メールアドレスの確認",
     heading: "メールアドレスの確認",
-    received: "{{recipientName}} 様、{{serviceName}} への登録を受け付けました。",
+    body: "{{recipientName}} 様、{{serviceName}} への登録を受け付けました。\n\n心当たりがない場合は無視してください。",
     button: { label: "確認する", url: "{{verificationUrl}}" },
-    footer: "心当たりがない場合は無視してください。",
   },
 });
 ```
@@ -87,7 +87,7 @@ export const messageOverride = {
 - `record`: 本文の残し方 `meta` | `vars`(既定)| `full`
 - `throttle`: 会話の間引き `{ by: [vars の鍵], mode: "untilRead" | "window", seconds }`
 - `silent`: 静かなお知らせ(既定 false)。true = お知らせ(inApp)の行を静かな行(`metadata.silent = true`)で書く: 受け取り箱の一覧には出し、未読の数と未読だけの一覧(未読のモーダル)には入れない。ほかの送信チャンネルには効かない。上書きで変えられない(送る口 = src/domains/core/messaging/services/server/sendMessage/content.ts、読む側 = services/server/inbox/readState.ts)
-- `layout`(必須): レイアウトの鍵(`src/domains/core/messaging/plugs/messagingLayouts/<名前>/`。上流は simple・notice・link・welcome・statement・alert)。受け口に無い鍵は誤り: 字面は `pnpm check extensions`(messageGuards)、実行時は `validateMessageDefinition` の `layouts`(`unknown_layout`)。無効(`disabled`)のレイアウトも誤り(`disabled_layout`)。上書きで変えられない
+- `layout`(必須): レイアウトの鍵(`src/domains/core/messaging/plugs/messagingLayouts/<名前>/`。上流は simple・notice)。受け口に無い鍵は誤り: 字面は `pnpm check extensions`(messageGuards)、実行時は `validateMessageDefinition` の `layouts`(`unknown_layout`)。無効(`disabled`)のレイアウトも誤り(`disabled_layout`)。上書きで変えられない
 - `values`: レイアウトの欄の中身(欄の鍵 → 値。文字列に `{{鍵}}` を書ける)。レイアウトの欄の zod(`layoutValuesSchema`、カテゴリーの送信チャンネルで使う欄だけ必須)を通る(`invalid_values`)。検査の前に空を「無い」にする(`normalizeLayoutValues` / `normalizeFieldValue`: 画像の空文字・ボタン / リンクの全部が空・空の並び。ボタンの片方だけ空・URL の無いリンクは空の側の誤り)
 - `extras`: fork が足す欄の入れ物
 - 管理者が送る時の宣言(D175・D195。どれも省略でき、今の上流の定義は書かない):

@@ -4,7 +4,7 @@
 // 一般の利用者にメール + パスワード(ログイン・メールでの登録・再設定・パスワードの設定 / 変更)を使わせない(管理者は使える): `export default { userEmailPassword: false } satisfies AuthOverride<Extra>;`
 // 退会した人が戻った時に断る: `export default { withdrawn: "refuse", withdrawnRefusal: { message: "退会済みのため利用できません。お問い合わせください。", contactPath: "/support" } } satisfies AuthOverride<Extra>;`
 // 外部の提供元のつながり(提供元 × 用途の入切と求める情報): `export default { connections: { x: { login: { enabled: true } }, line: { notify: { enabled: false } } } } satisfies AuthOverride<Extra>;`
-// 連携サービスの一覧に提供元の側の名前を出さない(提供元と結んだ日だけ): `export default { connectionsDisplay: { showNames: false } } satisfies AuthOverride<Extra>;`
+// 連携サービスの一覧に提供元の側の名前を出さない(提供元だけを出す。日付は出さない): `export default { connectionsDisplay: { showNames: false } } satisfies AuthOverride<Extra>;`
 // アプリ内ブラウザのログインの案内の文言を変える(ページ全体の帯は src/config/layout/root.config.ts): `export default { inAppBrowser: { texts: { reopenLabel: "ブラウザで開く" } } } satisfies AuthOverride<Extra>;`
 // ログインの失敗・ロックの文言を変える: `export default { login: { texts: { locked: "{minutes}分後にお試しください。" } } } satisfies AuthOverride<Extra>;`
 // マイページのアカウント・連携サービスの文言を変える: `export default { account: { texts: { emailSubmitLabel: "送信" } }, connectionsDisplay: { texts: { connectLabel: "連携" } } } satisfies AuthOverride<Extra>;`
