@@ -9,8 +9,10 @@
 import { useMemo } from "react";
 
 import { business } from "@/business";
+import { useLinkHiddenJudge } from "@/components/Navigation/Link";
 import { type FooterLinkItem, userLayoutConfig } from "../config";
 import { type SocialLinkItem, userLayoutUiConfig } from "../config.ui";
+import { dropHiddenItems } from "./dropHiddenItems";
 
 // ============================================
 // 型定義
@@ -34,7 +36,7 @@ export type UseFooterDataReturn = {
   socialLinks: readonly SocialLinkItem[];
   /** フッターリンクが有効か */
   linksEnabled: boolean;
-  /** フッターリンク一覧 */
+  /** フッターリンク一覧(閉じた機能へのリンクは外してある) */
   footerLinks: readonly FooterLinkItem[];
   /** フッターリンクのセパレーター */
   linkSeparator: string;
@@ -100,13 +102,16 @@ export const useFooterData = (): UseFooterDataReturn => {
   // コピーライトテキスト（メモ化）
   const copyrightText = useMemo(() => getCopyrightText(), []);
 
+  const isHidden = useLinkHiddenJudge();
+  const footerLinks = useMemo(() => dropHiddenItems(userLayoutConfig.footer.links, isHidden), [isHidden]);
+
   return {
     enabled: userLayoutConfig.footer.enabled,
     visibility,
     snsEnabled: userLayoutConfig.footer.sns.enabled,
     socialLinks: userLayoutUiConfig.footer.sns.links,
     linksEnabled: userLayoutConfig.footer.linksEnabled,
-    footerLinks: userLayoutConfig.footer.links,
+    footerLinks,
     linkSeparator: userLayoutConfig.footer.linkSeparator,
     copyrightEnabled: userLayoutConfig.footer.copyright.enabled,
     copyrightText,

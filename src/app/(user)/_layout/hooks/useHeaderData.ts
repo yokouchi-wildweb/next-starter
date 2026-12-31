@@ -8,7 +8,7 @@
  * useHeaderData = 3 つを合わせた今までの形(カスタムヘッダー用。UserLayout の header slot の要素は枠の部位の包みの Suspense の内側に入る)
  *
  * 設定: 枠の設定 ../config.ts の header(値)と ../config.ui.ts の header(メニュー項目・ログアウトのアイコン)
- * 差した項目: 点 userMenuItems(menu "header")を設定の項目に重ねる(ログアウトの前)
+ * 差した項目: 点 userMenuItems(menu "header")を設定の項目に重ねる(ログアウトの前)。閉じた機能への項目は外す(./dropHiddenItems.ts)
  */
 
 "use client";
@@ -17,10 +17,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { useFrameSession } from "@/app/_layout/useFrameSession";
+import { useLinkHiddenJudge } from "@/components/Navigation/Link";
 
 import { userLayoutConfig } from "../config";
 import { userLayoutUiConfig } from "../config.ui";
 import type { NavigationMenuItem } from "../Header/types";
+import { dropHiddenItems } from "./dropHiddenItems";
 import { mergeMenuItems } from "./mergeMenuItems";
 import { usePluggedMenuItems } from "./usePluggedMenuItems";
 
@@ -196,11 +198,15 @@ export const useHeaderNavItems = (): HeaderNavItem[] => {
   });
 
   const plugged = usePluggedMenuItems("header");
+  const isHidden = useLinkHiddenJudge();
   const navItems = useMemo<HeaderNavItem[]>(() => {
-    const baseItems: HeaderNavItem[] = mergeMenuItems<HeaderNavItem>(
-      isAuthenticated ? userLayoutUiConfig.header.authenticatedMenuItems : userLayoutUiConfig.header.guestMenuItems,
-      plugged,
-      isAuthenticated,
+    const baseItems: HeaderNavItem[] = dropHiddenItems(
+      mergeMenuItems<HeaderNavItem>(
+        isAuthenticated ? userLayoutUiConfig.header.authenticatedMenuItems : userLayoutUiConfig.header.guestMenuItems,
+        plugged,
+        isAuthenticated,
+      ),
+      isHidden,
     );
 
     // ログアウトボタンを追加（認証済み＆フラグONの場合）
@@ -215,7 +221,7 @@ export const useHeaderNavItems = (): HeaderNavItem[] => {
     }
 
     return baseItems;
-  }, [isAuthenticated, isLogoutLoading, logout, plugged]);
+  }, [isAuthenticated, isHidden, isLogoutLoading, logout, plugged]);
 
   return navItems;
 };

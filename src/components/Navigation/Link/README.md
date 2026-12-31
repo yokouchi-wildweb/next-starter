@@ -25,6 +25,7 @@
 ## Extension
 
 - 見せる口: `LinkVisibilityProvider`(`isHidden(href) => boolean`)。既定 = 何も隠さない。棚は門番を知らず、判定は外から差し込まれる
+  - `useLinkHiddenJudge()`: 今の判定を返す。リンクの一覧を数える・区切る部品が、`Link` の消える項目を先に外すのに使う
 - 移動の口: `../NavigationPort`(`NavigationPortProvider`: Link の `onNavigate` の判定・棚の router・編集済みの元)。口の外 = 何も守らない(Link は素の next/link)
 - 2 つの口は役目が別(見せるか / 移ってよいか)
 

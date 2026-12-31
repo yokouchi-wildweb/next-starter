@@ -13,7 +13,7 @@ import type { ComponentProps } from "react";
 import { useNavigationPort } from "../NavigationPort";
 import { useLinkHiddenJudge } from "./context";
 
-export { LinkVisibilityProvider, type LinkHiddenJudge } from "./context";
+export { LinkVisibilityProvider, useLinkHiddenJudge, type LinkHiddenJudge } from "./context";
 
 export type LinkGate = "auto" | "always" | "hide";
 

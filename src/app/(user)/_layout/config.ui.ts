@@ -4,10 +4,9 @@
 
 import type { ComponentType, ReactNode } from "react";
 
-import { Dices, History, Home, LayoutGrid, LogIn, LogOut, Package, User, UserPlus } from "lucide-react";
+import { Home, LogIn, LogOut, User, UserPlus } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { IconType } from "react-icons";
-import { FaFacebook, FaInstagram, FaTiktok, FaXTwitter } from "react-icons/fa6";
 
 import type { IconComponent } from "@/components/Icons/types";
 import override, { type Extra } from "@/config/layout/user.ui.config";
@@ -158,34 +157,16 @@ export type UserLayoutUiConfig = {
   };
 };
 
+// 既定のメニューは上流にページのある汎用の項目だけにする(業務の項目は fork が上書きか点 userMenuItems で足す)。
+// 行き先のページが無い項目は pnpm check user-menu が止め、閉じた機能の項目は描く時に外れる(./hooks/dropHiddenItems.ts)
 const defaults: UserLayoutUiConfig = {
   header: {
     authenticatedMenuItems: [
       { key: "home", label: "ホーム", href: "/", icon: Home },
-      {
-        key: "service",
-        label: "サービス",
-        icon: LayoutGrid,
-        // href なし: クリックでリンク遷移しない(ドロップダウンのみ)
-        children: [
-          { key: "service-a", label: "サービスA", href: "/services/a" },
-          { key: "service-b", label: "サービスB", href: "/services/b" },
-        ],
-      },
       { key: "mypage", label: "マイページ", href: "/mypage", icon: User },
     ],
     guestMenuItems: [
       { key: "home", label: "ホーム", href: "/", icon: Home },
-      {
-        key: "service",
-        label: "サービス",
-        href: "/services", // href あり: クリックでリンク遷移も可能
-        icon: LayoutGrid,
-        children: [
-          { key: "service-a", label: "サービスA", href: "/services/a" },
-          { key: "service-b", label: "サービスB", href: "/services/b" },
-        ],
-      },
       { key: "login", label: "ログイン", href: "/login", icon: LogIn },
       { key: "signup", label: "会員登録", href: "/signup", icon: UserPlus },
     ],
@@ -193,26 +174,17 @@ const defaults: UserLayoutUiConfig = {
   },
   bottomMenu: {
     authenticatedMenuItems: [
-      { key: "game", label: "ゲームプレイ", href: "/game", icon: Dices },
-      { key: "items", label: "獲得商品", href: "/items", icon: Package },
-      { key: "history", label: "購入履歴", href: "/history", icon: History },
+      { key: "home", label: "ホーム", href: "/", icon: Home },
       { key: "mypage", label: "マイページ", href: "/mypage", icon: User },
     ],
     guestMenuItems: [
-      { key: "game", label: "ゲームプレイ", href: "/game", icon: Dices },
+      { key: "home", label: "ホーム", href: "/", icon: Home },
       { key: "login", label: "ログイン", href: "/login", icon: LogIn },
+      { key: "signup", label: "会員登録", href: "/signup", icon: UserPlus },
     ],
   },
-  footer: {
-    sns: {
-      links: [
-        { key: "x", label: "X", href: "https://x.com/", icon: FaXTwitter },
-        { key: "instagram", label: "Instagram", href: "https://instagram.com/", icon: FaInstagram },
-        { key: "facebook", label: "Facebook", href: "https://facebook.com/", icon: FaFacebook },
-        { key: "tiktok", label: "TikTok", href: "https://tiktok.com/", icon: FaTiktok },
-      ],
-    },
-  },
+  // SNS は自分のアカウントの URL を上書きに書く(空 = SNS の行を描かない)
+  footer: { sns: { links: [] } },
 };
 
 export const userLayoutUiConfigDef = defineConfig<UserLayoutUiConfig>(defaults, { label: "user.ui" });

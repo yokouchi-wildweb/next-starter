@@ -22,8 +22,11 @@ export function UserFooter() {
     copyrightText,
   } = useFooterData();
 
-  // フッターが無効な場合は何も表示しない
-  if (!enabled) {
+  const showSns = snsEnabled && socialLinks.length > 0;
+  const showLinks = linksEnabled && footerLinks.length > 0;
+
+  // フッターが無効か、描く行が 1 つも無いときは、帯ごと表示しない
+  if (!enabled || !(showSns || showLinks || copyrightEnabled)) {
     return null;
   }
 
@@ -37,7 +40,7 @@ export function UserFooter() {
       )}
     >
       {/* SNSリンク */}
-      {snsEnabled && socialLinks.length > 0 && (
+      {showSns && (
         <Flex align="center" justify="center" className="gap-4">
           {socialLinks.map((item) => (
             <Link
@@ -55,7 +58,7 @@ export function UserFooter() {
       )}
 
       {/* フッターリンク */}
-      {linksEnabled && footerLinks.length > 0 && (
+      {showLinks && (
         <Flex wrap="wrap" align="center" justify="center" className="gap-x-2 gap-y-1 text-sm">
           {footerLinks.map((item, index) => (
             <Flex key={item.key} align="center" className="gap-2">
