@@ -35,6 +35,8 @@ const styles = {
   link: "block rounded-md px-3 py-2 transition-colors hover:bg-muted hover:text-primary",
   // 並び(flex・items-center・justify-between)は Flex の props
   trigger: "w-full rounded-md px-3 py-2 transition-colors hover:bg-muted hover:text-primary cursor-pointer",
+  // 押せる広さは行の高さいっぱいの 40px 四方。行の余白(px-3 py-2)の上へ負の余白で広げ、矢印の位置・リンクの幅・行の高さは変えない
+  arrow: "relative -mx-3 -my-2 size-10",
   childLink:
     "block rounded-md py-3 pl-8 pr-3 text-sm transition-colors hover:bg-muted hover:text-primary",
 } as const;
@@ -67,9 +69,19 @@ export const SpMenuItem = ({ item, showIcon = true, onNavigate }: SpMenuItemProp
               <MenuItemLabel label={item.label} icon={item.icon} showIcon={showIcon} badge={item.badge} />
             </InBlock>
           )}
-          <ChevronDown
-            className={`size-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
-          />
+          <Button
+            type="button"
+            variant="none"
+            size="none"
+            aria-label={`${item.label}のメニュー`}
+            aria-expanded={isExpanded}
+            onClick={handleToggle}
+            className={styles.arrow}
+          >
+            <ChevronDown
+              className={`size-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+            />
+          </Button>
         </Flex>
 
         <AnimatePresence>
