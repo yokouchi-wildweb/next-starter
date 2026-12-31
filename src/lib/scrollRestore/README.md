@@ -40,9 +40,9 @@ export default { restoreTimeoutMs: 5000 } satisfies ScrollRestoreOverride; // �
 - 戻す: `popstate` のその場で始める(描き終わりの effect を待たない。React と Next が描くより先に合わせ直しが動く)。毎フレーム印を探し直し(後から出る要素)、覚えた位置へ `scrollTo`。全部届くか、`restoreTimeoutMs` か、利用者の操作(wheel・touchstart・keydown・pointerdown)でやめる。覚えの無い項目では何もしない
 - 目印(戻る・進むで入った項目、`isHistoryTraversal`): 他の受け手より先に付ける。Navigation API があれば `navigate`(`navigationType` "traverse")で行き先の項目を popstate より前に、無い環境は popstate を capture の段で受けて記す。React は popstate の中の更新を同期で描くので、Next の router の受け手より後に記すと、作り直した画面の mount(`useInfiniteScrollQuery` の覚えを読む所)が目印より先に走る
 - 触らない物(D158): `history.scrollRestoration`・`history.state`(読み書きしない)。再読み込み・bfcache の戻り・iOS のスワイプはブラウザに任せる(popstate を使うのは同じ文書の中の戻る・進むだけ)
-- 保存先が使えない時(容量・私的な閲覧)は覚えないだけ
+- 保存先が使えない時(容量・私的な閲覧・ブラウザがサイトのデータの保存を止めていて `sessionStorage` を読むだけで投げる)は覚えないだけ
 - lib/unsavedGuard の番兵も popstate を聞くが、番兵は履歴を積み直すだけで scrollTo しないので互いに触らない
 
 ## Verification
 
-- `pnpm test src/lib/scrollRestore`(偽物の環境で: 要素ごとの覚え・リンクの後のフレーム・中身が後から伸びる window・後から出る印の要素・上限の時間・利用者の操作・覚えの無い項目・片付け・scrollRestoration と history.state に触らない、履歴の目印、目印が他の popstate の受け手より先・navigate の traverse だけで記す)
+- `pnpm test src/lib/scrollRestore`(偽物の環境で: 要素ごとの覚え・リンクの後のフレーム・中身が後から伸びる window・後から出る印の要素・上限の時間・利用者の操作・覚えの無い項目・片付け・scrollRestoration と history.state に触らない、履歴の目印、目印が他の popstate の受け手より先・navigate の traverse だけで記す。部品は jsdom で: 保存先を読むと投げても画面が残る)

@@ -9,6 +9,23 @@ import { scrollRestoreConfig } from "./config";
 import { currentHistoryEntryKey, markTraversal } from "./entryKey";
 import { SCROLL_RESTORE_ATTR, startScrollRestore, type ScrollElement } from "./restore";
 
+type PositionStore = Parameters<typeof startScrollRestore>[0]["storage"];
+
+/** 何も覚えない保存先 */
+const NO_STORE: PositionStore = { getItem: () => null, setItem: () => {} };
+
+/**
+ * 位置の保存先。ブラウザがサイトのデータの保存を止めていると、sessionStorage は読むだけで投げる(SecurityError)。
+ * effect から投げると画面ごと外れるので、その時は覚えないだけにする(戻る・進むの目印は付く)
+ */
+function positionStore(): PositionStore {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return NO_STORE;
+  }
+}
+
 type Navigation = NonNullable<Parameters<typeof startScrollRestore>[0]["navigation"]>;
 
 /** Navigation API(合図を受けられる物だけ。無い環境は popstate の capture の段だけで記す) */
@@ -27,7 +44,7 @@ export function ScrollRestoreRoot(): null {
         win: window as unknown as Parameters<typeof startScrollRestore>[0]["win"],
         marked: () => [...document.querySelectorAll(`[${SCROLL_RESTORE_ATTR}]`)] as unknown as ScrollElement[],
         isDocumentTarget: (target) => target === document || target === window || target === document.documentElement,
-        storage: window.sessionStorage,
+        storage: positionStore(),
         entryKey: () => currentHistoryEntryKey() ?? window.location.href,
         markTraversal,
         navigation: navigationApi(),
