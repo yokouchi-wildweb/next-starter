@@ -4,7 +4,7 @@
 
 - AES-256-GCM による対称暗号化を提供する汎用ライブラリ。外部サービスのトークンや機密データの暗号化保存に使用する
 - 暗号化とは別に、「生の値はクライアントに 1 回だけ渡し、DB にはハッシュだけ保存して照合する」用途のヘルパー(`secretToken.ts`)も持つ(端末トークン・ワンタイムコード・招待トークン等)。こちらは復号できない
-- `src/utils/hash.ts` との違い: hash.ts は不可逆(scrypt)。本ライブラリの暗号化は可逆(encrypt → decrypt で元のデータを復元可能)
+- `src/lib/passwordHash` との違い: passwordHash はパスワード専用の不可逆なハッシュ。本ライブラリの暗号化は可逆(encrypt → decrypt で元のデータを復元可能)
 - 使う時・直す時の決まりは札 .claude/rules/items/lib/crypto.md にある。この README は使い方と仕組み
 
 ## Usage
@@ -88,4 +88,4 @@ v1:iv:authTag:ciphertext
 
 - `src/domains/core/auth/` — 提供元の鍵(auth_provider_keys)の暗号化保存
 - `src/domains/core/pairedDevice/` — 端末トークン・ペアリングコード(secretToken.ts)
-- `src/utils/hash.ts` — パスワードの不可逆ハッシュ(scrypt)
+- `src/lib/passwordHash/` — パスワードの不可逆ハッシュと照合

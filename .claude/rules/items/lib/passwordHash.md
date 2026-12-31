@@ -3,16 +3,19 @@ paths:
   - "src/lib/passwordHash/**"
 ---
 # lib/passwordHash
-what: scrypt password hashing and constant-time verification (hashPassword, verifyPassword) | entry @/lib/passwordHash/server
+what: Argon2id password hashing and constant-time verification (hashPassword, verifyPassword, passwordHashMethodOf, needsRehash) | entry @/lib/passwordHash/server
 - the one password rule (passwordRuleSchema: 8-128 chars, no leading / trailing whitespace) | entry @/lib/passwordHash (client-safe)
 use: always
 change: none → /order <direct parent>
 rules:
 using:
 - passwords_only: a password → this lib | a reversible secret → lib/crypto | a matched token → lib/crypto secret token
-- never_throws_on_verify: verifyPassword answers false for null, empty or malformed stored values
+- never_throws_on_verify: verifyPassword answers false for null, empty, malformed, unknown or over-the-bound stored values | a failure of the computation itself throws (false would count as a wrong password)
 - one_rule: every place that accepts a new password (signup, reset, admin set, admin create forms, user creators' password) checks it with passwordRuleSchema and stores it as given | never trim or restate the rule elsewhere
+- rewrite_at_login: a stored hash is rewritten (needsRehash) only by auth localLogin, after the whole login is allowed, by compare-and-set | any other verifier only reads
+- opaque_hash: callers never parse or compare a stored hash; its method = passwordHashMethodOf
 editing:
-- stored_format_contract: `<salt hex 32>:<scrypt key hex 128>` is compatible with stored rows; changing key length, salt length or the separator breaks existing passwords (a new format needs a version and a migration)
+- stored_format_contract: new = the PHC string `$argon2id$v=19$m=..,t=..,p=..$<salt>$<digest>` (base64, no padding), verified by the values it holds | old = `<salt hex 32>:<scrypt key hex 128>`, verified only, never made
+  - both stay verifiable while stored rows may hold them | a new strength = the CURRENT constants only (within LIMITS), a new form = one more branch of parseHash
 - constant_time: comparison stays timingSafeEqual
 read: usage → Usage | format → API

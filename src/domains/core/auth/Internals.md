@@ -56,7 +56,8 @@ auth の README の Internals を分けた文書。セッション・クレー�
 列・鍵は各登録の `entities/<登録名>/drizzle.ts` の頭の説明。どれも uuid の主キー(提供元の情報だけ (identity_id, item) の複合)と timestamptz:
 
 - `auth_identities`(authIdentity): 利用者 × 身元 (issuer, subject)。一意 (issuer, subject)、利用者に 0..n。メール・表示名は持たない
-- `auth_password_credentials`(authPasswordCredential): 身元 "local" 1 つに 1 行のハッシュ(`hash_method` scrypt | firebase-scrypt)と一時のロックの 3 列(02-6 から自前のログインが読み書きする)
+- `auth_password_credentials`(authPasswordCredential): 身元 "local" 1 つに 1 行のハッシュと一時のロックの 3 列(自前のログインが読み書きする)。`hash_method` = 方式の名前 argon2id(今作る形)| scrypt(古い形)| firebase-scrypt、書く時に lib passwordHash の `passwordHashMethodOf` がハッシュの形から決める(知らない形は書く前に投げる)
+  - 書き換え: 自前のログイン(`localLogin.ts`)だけが、ログインが全部通った後に、古い形・弱い強さ(`needsRehash`)のハッシュを今の形に替える。照合したハッシュのままの時だけ書き(`replacePasswordHash`)、失敗は記録してログインは通す
 - `auth_use_grants`(authUseGrant): 身元 × 用途(login・notify・API …)の許可。一意 (identity_id, use)
 - `auth_provider_keys`(authProviderKey): 身元 × 鍵の枠のトークン。値は `@/lib/crypto` の暗号だけを通す。一意 (identity_id, slot)
 - `auth_provider_infos`(authProviderInfo): 身元 × 項目の名前の値(jsonb)。メール・画像は入れない

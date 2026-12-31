@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { SessionUser } from "@/domains/core/auth/entities/session";
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
-import { verifyPassword } from "@/lib/passwordHash/server";
+import { hashPassword, needsRehash, verifyPassword } from "@/lib/passwordHash/server";
 import { userService, formatShortLockMessage, PERMANENT_LOCK_MESSAGE } from "@/domains/core/user/services/server/userService";
 import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messages/accountLocked";
 import { messagingService } from "@/domains/core/messaging/services/server";
@@ -25,7 +25,7 @@ import { authConfig } from "@/domains/auth/config";
 import { customTokenAccountsExist } from "./createFirebaseToken";
 import { ownPasswordOpenFor } from "./emailPassword";
 import { bindVerifiedIdentity } from "./identity";
-import { writePasswordLockState, type PasswordCredentialRow } from "./connections/store";
+import { replacePasswordHash, writePasswordLockState, type PasswordCredentialRow } from "./connections/store";
 import { localCredentialOf } from "./identity/identityReads";
 import { issueBoundSessionToken } from "./session/establishSession";
 import { AccountUnavailableError } from "./signup/withdrawn";
@@ -120,6 +120,18 @@ async function assertNotLocked(user: User, credential: PasswordCredentialRow, em
   if (state.kind === "short_locked") {
     await recordLoginFailure({ user, email, reason: "short_locked" });
     throw lockedFailure(state.lockedUntil);
+  }
+}
+
+// 古い形・弱い強さのハッシュを、照合に通ったパスワードで今の形に書き換える(次のログインからは何もしない)。
+// 照合の後に変わったハッシュには触らない(replacePasswordHash)。失敗してもログインは成功のまま: 次のログインでまた試す。
+// 記録はエラーの名前だけ(DB のエラーの文にはハッシュが入り得る)
+async function upgradePasswordHash(identityId: string, password: string, verifiedHash: string): Promise<void> {
+  if (!needsRehash(verifiedHash)) return;
+  try {
+    await replacePasswordHash(identityId, { verifiedHash, newHash: await hashPassword(password) });
+  } catch (error) {
+    console.warn("[localLogin] failed to upgrade the password hash:", error instanceof Error ? error.name : "unknown");
   }
 }
 
@@ -274,6 +286,9 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   const firebaseCustomToken = customTokenAccountsExist()
     ? await getServerAuth().createCustomToken(sessionUser.userId, { admin: getRoleCategory(user.role) === "admin" })
     : null;
+
+  // ログインを断る所を全部通った後にだけ書き換える。応答の後は処理が止まり得るので待つ
+  await upgradePasswordHash(localIdentity.id, password, credential.hash);
 
   // 呼び出し元へセッション情報とユーザー情報をまとめて返す。
   return {

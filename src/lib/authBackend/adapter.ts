@@ -92,7 +92,7 @@ export type AuthOperations = {
 export type LocalCredentialRecord = {
   accountId: string;
   email: string;
-  /** @/lib/passwordHash の形(salt:key)。未設定 = null */
+  /** @/lib/passwordHash の hashPassword が返す文字列。未設定 = null */
   passwordHash: string | null;
   displayName: string | null;
   phoneNumber: string | null;

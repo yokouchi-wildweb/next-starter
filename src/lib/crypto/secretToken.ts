@@ -16,7 +16,7 @@ export function generateSecretToken(bytes = 32): string {
 
 /**
  * トークン・コードを DB 保存用にハッシュ化する (SHA-256 hex)。
- * 十分なエントロピーを持つランダム値の照合用。パスワードには使わない (src/utils/hash.ts の scrypt を使う)。
+ * 十分なエントロピーを持つランダム値の照合用。パスワードには使わない (@/lib/passwordHash を使う)。
  */
 export function hashSecretToken(value: string): string {
   return createHash("sha256").update(value).digest("hex");

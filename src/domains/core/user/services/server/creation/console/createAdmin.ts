@@ -9,7 +9,7 @@ import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
 import { passwordRuleSchema } from "@/lib/passwordHash";
-import { createHash } from "@/utils/hash";
+import { hashPassword } from "@/lib/passwordHash/server";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
@@ -82,7 +82,7 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
   });
   // 自前の身元の subject(行の id とは別の値)とパスワードの資格のハッシュ
   const subject = randomUUID();
-  const passwordHash = await createHash(data.password);
+  const passwordHash = await hashPassword(data.password);
 
   // 行・状態の履歴(節目 statusChanged)・節目 created・監査を 1 つの節目の TX で
   const user = await withAfterCommit(undefined, async (tx) => {

@@ -15,7 +15,7 @@ import { DomainError } from "@/lib/errors";
 import { passwordRuleSchema } from "@/lib/passwordHash";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
-import { createHash } from "@/utils/hash";
+import { hashPassword } from "@/lib/passwordHash/server";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
 import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
@@ -91,7 +91,7 @@ async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
   });
   // 自前の身元の subject(行の id とは別の値)とパスワードの資格のハッシュ
   const subject = randomUUID();
-  const passwordHash = await createHash(data.password);
+  const passwordHash = await hashPassword(data.password);
 
   // 自前の身元・用途 login の許可・パスワードの資格を行と同じ取引で(受け口 userProviderAccount、上流は auth)
   return insertDemoUser(values, (user, tx) => providerAccountItem().linkLocalAccount({ userId: user.id, subject, passwordHash }, tx));

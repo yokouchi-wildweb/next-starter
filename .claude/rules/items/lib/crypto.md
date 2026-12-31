@@ -8,7 +8,7 @@ use: always
 change: none → /order <direct parent> | the key = env ENCRYPTION_KEY (64 hex chars = 32 bytes)
 rules:
 using:
-- pick_by_need: a secret read back later (external service tokens) → encrypt / decrypt | a value only matched → secret token + hash | a password → src/utils/hash.ts (scrypt), never this lib
+- pick_by_need: a secret read back later (external service tokens) → encrypt / decrypt | a value only matched → secret token + hash | a password → lib/passwordHash, never this lib
 - store_hash_only: a secret token's raw value goes to the client once; the DB stores only hashSecretToken
 - short_code_guarded: a short code (8 chars = 40 bits) always comes with an expiry and a rate limit
 - key_generated_once: generate ENCRYPTION_KEY once with generateEncryptionKey and set it in the env

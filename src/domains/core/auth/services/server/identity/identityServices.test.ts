@@ -335,7 +335,7 @@ async function underLocal(fn: () => Promise<void>): Promise<void> {
   }
 }
 
-const HASH = /^[0-9a-f]{32}:[0-9a-f]{128}$/;
+const HASH = /^\$argon2id\$/;
 
 test("口 auth が local の本登録(account の枝): 意図も口の createAccount も無く、行と同じ TX で自前の身元・login の許可・パスワードの資格", async () => {
   await underLocal(async () => {

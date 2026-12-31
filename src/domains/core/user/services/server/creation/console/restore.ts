@@ -7,7 +7,7 @@ import { DomainError } from "@/lib/errors";
 import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/nameAvailability";
 import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
-import { createHash } from "@/utils/hash";
+import { hashPassword } from "@/lib/passwordHash/server";
 import { userBase } from "../../userBase";
 import { providerAccountItem } from "./providerAccount";
 
@@ -51,7 +51,7 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
   const passwordIntent = account === "provider" ? await item.setPassword({ userId: existingUser.id, password }) : null;
   // 自前の行: 身元の subject(呼び手が自前の身元を持つ行を選んだ)とパスワードの資格のハッシュ
   const localAccount = account === "local" ? await item.localAccountOf(existingUser.id) : null;
-  const ownPasswordHash = account === "local" ? await createHash(password) : null;
+  const ownPasswordHash = account === "local" ? await hashPassword(password) : null;
 
   const updatePayload: Partial<User> = {
     status: "active",
