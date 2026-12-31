@@ -15,6 +15,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useWatch } from "react-hook-form";
 
 import { useDomainMutation } from "@/lib/crud";
+import { createHttpError } from "@/lib/errors";
 import { varMap, type MessageVarDeclaration, type MessageLayoutFields } from "@/lib/messaging";
 import { replaceVariables } from "@/lib/templateVariables";
 
@@ -216,8 +217,8 @@ export function useSendTemplateText({ layouts, initial, channels, templatesOpen,
    * 戻り値 unchanged = 版と同じで新しい版を作らなかった。誤りは投げる(呼び手が知らせる)
    */
   const updateTemplate = useCallback(async () => {
-    if (!state || state.source.type !== "template") throw new Error("テンプレートを読み込んでいません");
-    if (!(await form.trigger())) throw new Error("内容の入力に誤りがあります");
+    if (!state || state.source.type !== "template") throw createHttpError({ message: "テンプレートを読み込んでいません" });
+    if (!(await form.trigger())) throw createHttpError({ message: "内容の入力に誤りがあります" });
     const nextValues = layoutFieldsDefaults(fields, form.getValues());
     const result = await updateMutation.trigger({ id: state.source.id, values: nextValues });
     if (result.version !== null) {

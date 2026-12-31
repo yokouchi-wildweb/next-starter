@@ -28,6 +28,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { useGate } from "@/featureGate/client";
 import { useDomainMutation } from "@/lib/crud";
+import { createHttpError } from "@/lib/errors";
 import type { MessageVarEntry } from "@/lib/messaging";
 
 import { MESSAGE_CHANNEL_LABELS } from "../constants/channelLabels";
@@ -554,7 +555,7 @@ export function useMessageSendModal({ mode, onSent, open: openProp, onOpenChange
   // ---- 入力を組む(送る・プレビュー・テスト送信・一括送信がこの 1 つを使う) ----
   const buildContent = useCallback((): AdminSendPreviewInput => {
     const source = text.source;
-    if (!source) throw new Error("管理画面で選べるレイアウトが無いため、テンプレートを読み込んでください");
+    if (!source) throw createHttpError({ message: "管理画面で選べるレイアウトが無いため、テンプレートを読み込んでください" });
     const values = text.values;
     if (source.type === "template") {
       return {
@@ -643,7 +644,7 @@ export function useMessageSendModal({ mode, onSent, open: openProp, onOpenChange
 
   /** 直している文の検査(誤りは欄に出し、投げる) */
   const assertText = useCallback(async () => {
-    if (!(await text.validate())) throw new Error("内容の入力に誤りがあります");
+    if (!(await text.validate())) throw createHttpError({ message: "内容の入力に誤りがあります" });
   }, [text]);
 
   /** プレビュー(投げた誤りは呼び手が出す) */
@@ -666,7 +667,7 @@ export function useMessageSendModal({ mode, onSent, open: openProp, onOpenChange
     if (!isBulk) {
       const late = scheduleErrorOf(scheduleMode, scheduledAt, maxDays, Date.now());
       setScheduleError(late);
-      if (late) throw new Error(late);
+      if (late) throw createHttpError({ message: late });
       // カテゴリーと送る経路も渡す(宣伝のメールの経路は同意した人の数も返る、D229)
       const { category: sentCategory, channels: sentChannels } = buildContent();
       await requestEstimate({
@@ -688,7 +689,7 @@ export function useMessageSendModal({ mode, onSent, open: openProp, onOpenChange
       if (late) {
         setScheduleError(late);
         backToEdit();
-        throw new Error(late);
+        throw createHttpError({ message: late });
       }
       assertWithinLimit();
       sent = { kind: "send", result: await sendMutation.trigger(buildSendInput()) };

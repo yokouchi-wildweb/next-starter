@@ -16,8 +16,7 @@ import { type Auth, getAuth, inMemoryPersistence, initializeAuth, signInWithCust
 import { type Firestore, getFirestore } from "firebase/firestore";
 
 import { fetchFirebaseCustomToken } from "@/domains/core/auth/services/client/firebaseToken";
-import { app as defaultApp, isFirebaseClientConfigured } from "@/lib/firebase/client";
-import { FirebaseNotConfiguredError } from "@/lib/firebase";
+import { app as defaultApp, firebaseClientNotConfigured, isFirebaseClientConfigured } from "@/lib/firebase/client";
 
 const CHAT_APP_NAME = "chatRoom";
 
@@ -26,7 +25,7 @@ let chatFirestore: Firestore | null = null;
 let signingIn: Promise<void> | null = null;
 
 function getChatApp(): FirebaseApp {
-  if (!isFirebaseClientConfigured()) throw new FirebaseNotConfiguredError("client");
+  if (!isFirebaseClientConfigured()) throw firebaseClientNotConfigured();
   const existing = getApps().find((a) => a.name === CHAT_APP_NAME);
   return existing ?? initializeApp(defaultApp.options, CHAT_APP_NAME);
 }

@@ -4,6 +4,8 @@
 // ルートの応答の形は domains/core/storageObject の storageObjectService（IssueResult / CommitResult）と揃える
 // （lib は features に依存しないので、ここに wire の形として持つ）。
 
+import { HttpError } from "@/lib/errors";
+
 export type UploadProgress = {
   loaded: number;
   total: number;
@@ -48,14 +50,14 @@ export type UploadedFile = {
 export type StorageUploadErrorCode = "storage/canceled" | "storage/failed" | "storage/unsupported-image";
 
 /**
- * アップロードの失敗。中止は code "storage/canceled"（旧クライアントの Firebase エラーコードと同じ文字列）。
+ * アップロードの失敗。message は見せる文なので HttpError を継ぐ(素の Error の文は err が画面に出さない)。中止は code "storage/canceled"（旧クライアントの Firebase エラーコードと同じ文字列）。
  * "storage/unsupported-image" = strip の用途に、端末で開けない形式の画像（HEIC を開けないブラウザなど）を選んだ。発行の前に止める
  */
-export class StorageUploadError extends Error {
+export class StorageUploadError extends HttpError {
   readonly code: StorageUploadErrorCode;
 
   constructor(code: StorageUploadErrorCode, message: string, options?: { cause?: unknown }) {
-    super(message, options);
+    super({ message, cause: options?.cause });
     this.name = "StorageUploadError";
     this.code = code;
   }

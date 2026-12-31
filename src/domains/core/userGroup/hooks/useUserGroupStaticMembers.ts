@@ -8,6 +8,8 @@
 
 import { useCallback } from "react";
 
+import { createHttpError } from "@/lib/errors";
+
 import {
   listStaticMembers,
   updateStaticMembers,
@@ -54,7 +56,7 @@ export function useUserGroupStaticMembers({ groupId, enabled = true, onChanged, 
         return;
       }
     }
-    throw new Error("全員を削除しきれませんでした。もう一度お試しください");
+    throw createHttpError({ message: "全員を削除しきれませんでした。もう一度お試しください" });
   }, [groupId, onChanged]);
   return useUserGroupPeople({
     fetchPage: groupId ? (cursor, limit, q) => listStaticMembers(groupId, { cursor, limit, q }) : null,

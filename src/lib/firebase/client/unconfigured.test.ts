@@ -6,6 +6,8 @@
 import { before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
+import { withAppEnv } from "@/lib/appEnv";
+
 import { FirebaseNotConfiguredError } from "../errors";
 
 // 設定を未設定(公開の値が空)に差し替える(.env の値に左右されない)
@@ -55,4 +57,25 @@ test("未設定の auth は触れた時点で FirebaseNotConfiguredError(client)
 test("then とシンボルのキーは素通しする（await やログ出力で落ちない）", () => {
   assert.equal((client.fstore as unknown as { then: unknown }).then, undefined);
   assert.equal((client.fstore as unknown as Record<symbol, unknown>)[Symbol.toStringTag], undefined);
+});
+
+test("足りない env の案内は開発中のブラウザのコンソールに 1 回だけ出る(本番・サーバーでは出ない)", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const touch = () => assertNotConfigured(() => client.auth.currentUser);
+  withAppEnv("development", touch);
+  assert.equal(warn.mock.callCount(), 0, "window が無い");
+  const g = globalThis as Record<string, unknown>;
+  g.window = {};
+  try {
+    withAppEnv("production", touch);
+    assert.equal(warn.mock.callCount(), 0, "本番");
+    withAppEnv("development", () => {
+      touch();
+      touch();
+    });
+  } finally {
+    delete g.window;
+  }
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /NEXT_PUBLIC_FIREBASE_/);
 });

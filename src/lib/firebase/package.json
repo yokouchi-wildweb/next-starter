@@ -4,5 +4,5 @@
     "./client": "./client.ts",
     "./server": "./server.ts"
   },
-  "libs": ["analyticsConsent", "defineConfig", "errors", "setup"]
+  "libs": ["analyticsConsent", "appEnv", "defineConfig", "errors", "setup"]
 }

@@ -8,28 +8,37 @@ export type HttpErrorParams = {
   status?: number;
   responseData?: unknown;
   cause?: unknown;
+  /** message が「文を得られなかった時の代わりの文」か。normalizeHttpError だけが付ける（既定 false = 見せる文） */
+  isFallbackMessage?: boolean;
 };
 
 export class HttpError extends Error {
   status?: number;
   responseData?: unknown;
   cause?: unknown;
+  /**
+   * true = サーバーの文が無く、message は normalizeHttpError に渡した代わりの文（元の失敗は cause）。
+   * err は、この印のある時に画面の代わりの文を優先する
+   */
+  readonly isFallbackMessage: boolean;
 
-  constructor({ message, status, responseData, cause }: HttpErrorParams) {
+  constructor({ message, status, responseData, cause, isFallbackMessage = false }: HttpErrorParams) {
     super(message);
     this.name = "HttpError";
     this.status = status;
     this.responseData = responseData;
     this.cause = cause;
+    this.isFallbackMessage = isFallbackMessage;
   }
 }
 
+/** 見せる文を持つ失敗を作る（この文は err でそのまま画面に出る） */
 export function createHttpError({
   message,
   status,
   responseData,
   cause,
-}: HttpErrorParams): HttpError {
+}: Omit<HttpErrorParams, "isFallbackMessage">): HttpError {
   const normalizedMessage = message.trim().length > 0 ? message : DEFAULT_FALLBACK_MESSAGE;
 
   return new HttpError({
@@ -44,11 +53,8 @@ export function isHttpError(error: unknown): error is HttpError {
   return error instanceof HttpError;
 }
 
+/** サーバーの文 = JSON の本文の message だけ。文字列の本文（ホスティングのエラーページ・"Not Found" など）は数えない */
 function extractAxiosMessage(data: unknown): string | undefined {
-  if (typeof data === "string") {
-    return data;
-  }
-
   if (typeof data === "object" && data !== null) {
     if ("message" in data) {
       const value = (data as { message?: unknown }).message;
@@ -120,9 +126,11 @@ export type NormalizeHttpErrorOptions = {
  * エラーを HttpError に正規化する。
  *
  * - HttpError: そのまま返却
- * - AxiosError: ステータス・レスポンスデータを抽出して HttpError に変換
- * - Error: メッセージを抽出して HttpError に変換
- * - その他: フォールバックメッセージで HttpError を生成
+ * - AxiosError: ステータス・レスポンスデータを抽出して HttpError に変換。message はサーバーの JSON の message、無ければフォールバック
+ * - その他（素の Error・SDK のエラーも）: フォールバックメッセージで HttpError を生成
+ *
+ * axios・SDK の生の message（"Network Error" など）は画面に出さない。元のエラーは cause に残り、フォールバックを使った時は
+ * isFallbackMessage が true になる。クライアント側で見せたい文は createHttpError で作る
  *
  * @param error - 正規化するエラー
  * @param fallbackMessage - メッセージが取得できない場合のフォールバック
@@ -149,7 +157,7 @@ export function normalizeHttpError(
 
     const responseData = error.response?.data;
     const messageFromResponse = extractAxiosMessage(responseData);
-    const message = messageFromResponse ?? error.message ?? fallbackMessage;
+    const message = messageFromResponse ?? fallbackMessage;
 
     if (status === 401 || status === 403) {
       warnAuthDenialInDev(status, error.config?.url, responseData);
@@ -160,29 +168,25 @@ export function normalizeHttpError(
       status,
       responseData,
       cause: error,
-    });
-  }
-
-  if (error instanceof Error) {
-    return new HttpError({
-      message: error.message || fallbackMessage,
-      cause: error,
+      isFallbackMessage: messageFromResponse === undefined,
     });
   }
 
   return new HttpError({
     message: fallbackMessage,
     cause: error,
+    isFallbackMessage: true,
   });
 }
 
 /**
  * UI 向けに `HttpError` から表示文言を取得します。
- * 想定外に生の Error が届いた場合でもフォールバック文言を返します。
+ * サーバーの文か createHttpError の文があればそれを、無ければ（素の Error・通信の失敗・正規化でフォールバックになった物）
+ * ここに渡した fallbackMessage を返します。
  */
 export function resolveErrorMessage(error: unknown, fallbackMessage: string): string {
   const normalized = normalizeHttpError(error, fallbackMessage);
-  return normalized.message || fallbackMessage;
+  return normalized.isFallbackMessage ? fallbackMessage : normalized.message || fallbackMessage;
 }
 
 /**

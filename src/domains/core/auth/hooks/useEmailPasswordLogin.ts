@@ -21,7 +21,7 @@ import { getAuthClientOperations, providerErrorCode, toAuthHttpError } from "@/d
 import { fetchAccountStatus } from "@/domains/core/auth/services/client/passwordReset";
 import { signupErrorOf } from "@/domains/core/auth/services/client/signup";
 import { AuthCredentialRejectedError, type AuthClientSession } from "@/lib/authBackend/client";
-import { err, type HttpError } from "@/lib/errors";
+import { createHttpError, err, type HttpError } from "@/lib/errors";
 import { log } from "@/utils/log";
 
 type SignInParams = {
@@ -102,7 +102,7 @@ export function useEmailPasswordLogin() {
   const lockRef = useRef(false);
   const signIn = useCallback(
     async ({ email, password }: SignInParams): Promise<SignInResult> => {
-      if (lockRef.current) throw new Error("処理中です");
+      if (lockRef.current) throw createHttpError({ message: "処理中です" });
       lockRef.current = true;
       setIsLoading(true);
       setFailure(null);

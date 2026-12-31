@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { err } from "@/lib/errors";
+import { createHttpError, err } from "@/lib/errors";
 
 import {
   createStaticUserGroup,
@@ -64,7 +64,7 @@ export function useUserGroupFreeze({ onStarted, onDone }: UseUserGroupFreezeOpti
       while (result.members.status === "incomplete") {
         rounds += 1;
         setProgress({ status: "running", rounds, staged: result.members.staged, groupName: group.name });
-        if (rounds > FREEZE_MAX_ROUNDS) throw new Error("メンバーの登録が完了しませんでした。もう一度お試しください");
+        if (rounds > FREEZE_MAX_ROUNDS) throw createHttpError({ message: "メンバーの登録が完了しませんでした。もう一度お試しください" });
         const next = await updateStaticMembers(group.id, { mode: "replace", from: input.from });
         if (!alive()) return null;
         result = next as AdminStaticGroupResult;

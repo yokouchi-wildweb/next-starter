@@ -13,6 +13,7 @@ import {
   type IssueMyCouponResult,
   type MyIssuerStatus,
 } from "@/domains/core/couponIssuerGrant/services/client/couponIssuerGrantClient";
+import { createHttpError } from "@/lib/errors";
 
 export const MY_COUPON_ISSUER_SWR_KEY = "/api/me/coupon-issuer";
 export const MY_ISSUED_COUPONS_SWR_KEY = "/api/me/coupon-issuer/coupons";
@@ -33,7 +34,7 @@ export function useApplyCouponIssuerGrant() {
 
   const apply = useCallback(
     async (application?: Record<string, unknown>) => {
-      if (isApplying) throw new Error("申請処理が進行中です");
+      if (isApplying) throw createHttpError({ message: "申請処理が進行中です" });
       setIsApplying(true);
       try {
         const grant = await applyMyIssuerGrant(application);
@@ -55,7 +56,7 @@ export function useIssueMyCoupon() {
   const [isIssuing, setIsIssuing] = useState(false);
 
   const issue = useCallback(async (): Promise<IssueMyCouponResult> => {
-    if (isIssuing) throw new Error("発行処理が進行中です");
+    if (isIssuing) throw createHttpError({ message: "発行処理が進行中です" });
     setIsIssuing(true);
     try {
       const result = await issueMyCoupon();

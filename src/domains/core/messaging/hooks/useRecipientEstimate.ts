@@ -11,6 +11,7 @@
 import { useCallback, useState } from "react";
 
 import { useDomainMutation } from "@/lib/crud";
+import { createHttpError } from "@/lib/errors";
 
 import type { RecipientEstimate } from "../services/client/sendClient";
 
@@ -41,7 +42,7 @@ export function useRecipientEstimate<TInput>({ estimate: estimateOf, key }: UseR
   );
   const reset = useCallback(() => setEstimate(null), []);
   const assertWithinLimit = useCallback(() => {
-    if (estimate?.overLimit) throw new Error(overLimitText(estimate));
+    if (estimate?.overLimit) throw createHttpError({ message: overLimitText(estimate) });
   }, [estimate]);
 
   return {

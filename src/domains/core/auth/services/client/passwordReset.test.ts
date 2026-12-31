@@ -1,6 +1,6 @@
 // パスワードの再設定の client サービスの検査(axios の adapter を偽物に)。
 // - /api/auth/password/forgot に { email }(行き先があれば destination も)を POST する
-// - 失敗はサーバーの message を持つ HttpError、message が無ければ axios のエラーの文(normalizeHttpError のとおり)
+// - 失敗はサーバーの message を持つ HttpError、message が無ければこのサービスの日本語の文(axios の生の文は出さない)
 // 実行: pnpm test src/domains/core/auth/services/client/passwordReset.test.ts
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
@@ -36,7 +36,7 @@ test("送信: /api/auth/password/forgot に email を POST する", async () => 
   ]);
 });
 
-test("失敗: サーバーの message を持つ HttpError、無ければ axios のエラーの文", async () => {
+test("失敗: サーバーの message を持つ HttpError、無ければサービスの文", async () => {
   failWith = { status: 429, data: { message: "しばらく待ってください" } };
   await assert.rejects(sendPasswordResetLink({ email: "a@example.com" }), (e: unknown) => {
     assert.ok(e instanceof HttpError);
@@ -47,7 +47,8 @@ test("失敗: サーバーの message を持つ HttpError、無ければ axios �
   failWith = { status: 500, data: {} };
   await assert.rejects(sendPasswordResetLink({ email: "a@example.com" }), (e: unknown) => {
     assert.ok(e instanceof HttpError);
-    assert.equal(e.message, "Request failed");
+    assert.equal(e.message, "パスワード再設定メールの送信に失敗しました");
+    assert.equal(e.isFallbackMessage, true);
     assert.equal(e.status, 500);
     return true;
   });

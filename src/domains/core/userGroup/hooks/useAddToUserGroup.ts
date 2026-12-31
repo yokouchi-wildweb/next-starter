@@ -8,7 +8,7 @@
 
 import { useCallback, useState } from "react";
 
-import { err } from "@/lib/errors";
+import { createHttpError, err } from "@/lib/errors";
 
 import { updateStaticMembers, type AdminUserGroupDetail } from "../services/client/userGroupAdminClient";
 
@@ -25,7 +25,7 @@ export function useAddToUserGroup() {
     setReason(null);
     try {
       const response = await updateStaticMembers(groupId, { mode: "add", userIds: [...userIds] });
-      if (!("group" in response) || response.members.status !== "added") throw new Error("固定グループに追加できませんでした");
+      if (!("group" in response) || response.members.status !== "added") throw createHttpError({ message: "固定グループに追加できませんでした" });
       const done = { group: response.group, added: response.members.added, skipped: response.members.skipped, memberCount: response.members.memberCount };
       setResult(done);
       return done;

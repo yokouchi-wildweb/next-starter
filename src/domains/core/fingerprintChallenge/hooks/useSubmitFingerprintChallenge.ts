@@ -4,6 +4,7 @@
 
 import { useCallback, useState } from "react";
 
+import { createHttpError } from "@/lib/errors";
 import { collectFingerprintPayload } from "@/lib/fingerprint";
 import type { BehaviorPayload } from "@/lib/fingerprint";
 import {
@@ -39,7 +40,7 @@ export function useSubmitFingerprintChallenge(): SubmitFingerprintChallenge {
       behavior?: BehaviorPayload,
     ) => {
       if (isSubmitting) {
-        throw new Error("送信処理が進行中です");
+        throw createHttpError({ message: "送信処理が進行中です" });
       }
       const resolved: SubmitMyChallengeTarget =
         typeof target === "string" ? { token: target } : target;

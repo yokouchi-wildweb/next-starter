@@ -43,6 +43,7 @@ try {
 }
 ```
 
+- 画面に出る文は 2 つだけ: サーバーの JSON の `message` と、`createHttpError` などで作った `HttpError` の文。それ以外の失敗(つながらない・時間切れ・HTML や文字だけの応答・SDK のエラー・素の `Error`)は、ここに渡した画面の文になる
 - `status` で分岐したいときは `normalizeHttpError(error).status === 409` のように確認する
 - 外部の口の誤りは `isBackendNotConfiguredResponse(error)`(500、設定の誤り)・`isBackendNotSelectedResponse(error)`(501、その機能を使わない構成)で見分ける
 - メンテナンス中に止められた書き込み(503)は `isMaintenanceError(error)` で見分ける。文言は `err(error, fallback)` でサーバーの「メンテナンス中」が出るので、入力は残したまま知らせるだけでよい(画面の移動は `@/lib/appStatus` の `useAppStatus` が受け持つ)
@@ -74,14 +75,17 @@ try {
 
 ### `HttpError`（`httpError.ts`、クライアント側）
 
-クライアント層で扱う唯一のエラー型。`message` / `status?` / `responseData?` / `cause?` を持つ。
+クライアント層で扱う唯一のエラー型。`message` / `status?` / `responseData?` / `cause?` / `isFallbackMessage` を持つ。
+
+- `isFallbackMessage` = サーバーの文が無く、`message` が `normalizeHttpError` に渡した代わりの文であること。付けるのは `normalizeHttpError` だけで、`createHttpError`・自前の `new HttpError`・継いだクラスは `false`
+- lib が見せる文つきの誤りの型を持つときは `HttpError` を継ぐ(例 `@/lib/storage` の `StorageUploadError`)。`Error` を継ぐと `err` は文を出さない
 
 | 関数 | 用途 |
 |---|---|
-| `normalizeHttpError(error, fallback?, options?)` | 任意の例外を `HttpError` に正規化する。クライアントサービスの `catch` で通す(.claude/rules/core/client.md client_layer)。`HttpError` はそのまま、axios エラーはレスポンスボディの `message` を優先して採用し `status` / `responseData` を保持、その他の `Error` は `message` を引き継ぐ |
+| `normalizeHttpError(error, fallback?, options?)` | 任意の例外を `HttpError` に正規化する。クライアントサービスの `catch` で通す(.claude/rules/core/client.md client_layer)。`HttpError` はそのまま、axios エラーは JSON の本文の `message` を採用し `status` / `responseData` を保持。本文に無いとき・その他の `Error` は `fallback` を文にして `isFallbackMessage` を付け、元の失敗を `cause` に残す(生の文は使わない) |
 | `options.rethrowStatuses` | 指定したステータスだけ正規化せず元の例外を再 throw する（例: 428 を呼び出し元で個別処理する） |
-| `createHttpError({ message, status?, responseData?, cause? })` | HTTP 通信を介さない失敗（外部 SDK、ブラウザ API、クライアント側の検証）を `HttpError` として新たに作る。空文字の `message` は既定文言に置き換わる |
-| `err(error, fallback)` | UI で表示文言を得る。`resolveErrorMessage` の短縮形。内部で `normalizeHttpError` を通すので、想定外の値が来ても必ず文字列を返す |
+| `createHttpError({ message, status?, responseData?, cause? })` | HTTP 通信を介さない失敗（外部 SDK、ブラウザ API、クライアント側の検証）を `HttpError` として新たに作る。この文は `err` でそのまま画面に出る(素の `throw new Error("…")` の文は出ない)。空文字の `message` は既定文言に置き換わる |
+| `err(error, fallback)` | UI で表示文言を得る。`resolveErrorMessage` の短縮形。サーバーの文・`createHttpError` の文があればそれ、無ければ `fallback`(クライアントサービスが付けた代わりの文より、画面の `fallback` が勝つ)。想定外の値が来ても必ず文字列を返す |
 | `isHttpError(error)` | 型ガード。通常は `normalizeHttpError` / `err` が代わりに担う |
 | `getErrorCode(error)` | `responseData` の `code`（文字列）を返す。`HttpError` でない、または無ければ `null`。`status` だけでは区別できないエラーの分岐に使う |
 | `isMaintenanceError(error)` | メンテナンス中に止められたエラーか(`code` が `MAINTENANCE_CODE`)。503 は `route_user_unavailable` も使うので `status` では分けない |

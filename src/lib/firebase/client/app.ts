@@ -11,8 +11,8 @@ import {
 } from "firebase/firestore";
 
 import { firebaseConfig } from "../config";
-import { FirebaseNotConfiguredError } from "../errors";
 import { isFirebaseClientConfigured } from "./configured";
+import { firebaseClientNotConfigured } from "./notConfigured";
 import { firebaseClientOptions } from "./options";
 
 // 「設定済み」の判定は純粋な ./configured(入口 "." も同じ物を出す)
@@ -35,7 +35,7 @@ function createUnconfiguredClient<T extends object>(): T {
     get(_target, prop) {
       // `await auth` / ログ出力などで暗黙に参照されるキーだけは素通しする
       if (prop === "then" || typeof prop === "symbol") return undefined;
-      throw new FirebaseNotConfiguredError("client");
+      throw firebaseClientNotConfigured();
     },
   });
 }

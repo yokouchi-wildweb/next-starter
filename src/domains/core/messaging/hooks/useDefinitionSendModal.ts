@@ -20,6 +20,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useWatch } from "react-hook-form";
 
 import { useGate } from "@/featureGate/client";
+import { createHttpError } from "@/lib/errors";
 import type { MessageDefinitionAdminTarget } from "@/lib/messaging";
 
 import { messageChannelLabel } from "../constants/channelLabels";
@@ -198,7 +199,7 @@ export function useDefinitionSendModal({ entry, onSent }: UseDefinitionSendModal
 
   // ---- 入力を組む ----
   const buildEntry = useCallback((): AdminDefinitionEntry => {
-    if (!definition) throw new Error("送る連絡を選んでください");
+    if (!definition) throw createHttpError({ message: "送る連絡を選んでください" });
     if (entry.type === "records") return { recordTarget: entry.recordTarget, recordIds: entry.recordIds, message: definition.key };
     const broadcast =
       target.type === "role"
@@ -230,8 +231,8 @@ export function useDefinitionSendModal({ entry, onSent }: UseDefinitionSendModal
 
   /** 直している文の検査(誤りは欄に出し、投げる) */
   const assertContent = useCallback(async () => {
-    if (editLayout && !(await textForm.form.trigger())) throw new Error("内容の入力に誤りがあります");
-    if (contentError) throw new Error(contentError);
+    if (editLayout && !(await textForm.form.trigger())) throw createHttpError({ message: "内容の入力に誤りがあります" });
+    if (contentError) throw createHttpError({ message: contentError });
   }, [editLayout, textForm.form, contentError]);
 
   const { run: runPreviewHook } = preview;
@@ -263,7 +264,7 @@ export function useDefinitionSendModal({ entry, onSent }: UseDefinitionSendModal
     await assertContent();
     const late = lateOf();
     setScheduleError(late);
-    if (late) throw new Error(late);
+    if (late) throw createHttpError({ message: late });
     if (!isRecords) {
       const built = buildEntry();
       // 送る経路も渡す(宣伝の定義は宣伝のメールの経路の同意した人の数も返る、D229)
@@ -280,7 +281,7 @@ export function useDefinitionSendModal({ entry, onSent }: UseDefinitionSendModal
     if (late) {
       setScheduleError(late);
       backToEdit();
-      throw new Error(late);
+      throw createHttpError({ message: late });
     }
     assertWithinLimit();
     const result = await sendMutation(buildSendInput());
