@@ -25,7 +25,6 @@
 - 1 メール 1 アカウント(D73): 同じメールアドレスの `users` 行は 1 つだけ(正規化した形の部分一意 `users_email_uq`、退会・論理削除の行も)。別の登録経路は同じ利用者に身元を足す
 - 利用者の識別キーは身元 `(issuer, subject)`(身元の表 `auth_identities`、Internals「身元と用途の表」。ログインの道は 02-5 からここを引く)。メールアドレスは識別キーではない
 - 身元の種類(発行元): 選んだ口の実装のアカウント(Firebase = `https://securetoken.google.com/<projectId>`、subject = Firebase UID)・自前 `"local"`(管理画面で作るアカウント。Firebase に依存せず、身元 "local" のパスワードの資格 `auth_password_credentials` で認証。ロックの数も資格の行、D97)
-- 古い列 `(provider_type, provider_uid)`(`users_provider_type_uid_idx`)・`local_password`・ロックの列と表 `user_line_profiles` / `user_x_profiles` は宣言だけで、読み手も書き手も無い
   - 外部の提供元(LINE・Google・X): 提供元の項目(lib authBackend の connectionProviders)の入口 `/api/auth/connections/<提供元>/start` から画面を移して入る(身元は `auth_identities`、Usage「外部の提供元のつながり」)。出すかと順は `authConfig.loginEntries`(Usage「ログインの入口」)
 - 管理者と一般ユーザーは単一の `users` テーブル。区別は `role`(ロールカテゴリ admin / user)で、身元の種類とは独立
 - スキーマの分担: user ドメインがユーザー属性のスキーマを持ち、auth はそれを拡張して認証文脈の検証(パスワード確認・認証情報の整合性など)を加える(`entities/schema.ts`)

@@ -94,7 +94,7 @@ import { connectionStartUrl } from "@/domains/core/auth/services/client/connecti
 利用者へのメッセージは messaging の送り口(`sendMessage`、LINE のチャネル)を通すのが決まり(CLAUDE.md PROHIBITED)。下は自前で直に送る時の宛先の引き方。
 
 ```ts
-import { listNotifyRecipients } from "@/domains/core/auth/services/server/connections";
+import { listNotifyRecipients } from "@/domains/core/auth/services/server/connectionReads";
 import { lineConnectionProvider, pushMessage, textMessage } from "@/lib/line";
 
 // 通知の許可(用途 notify)が生きている身元。subject = LINE の userId
@@ -128,7 +128,7 @@ try {
 ```
 
 ```ts
-import { listNotifyRecipients } from "@/domains/core/auth/services/server/connections";
+import { listNotifyRecipients } from "@/domains/core/auth/services/server/connectionReads";
 import { lineConnectionProvider, multicast, textMessage } from "@/lib/line";
 
 // 複数ユーザーへ一斉送信（500件超は自動バッチ分割）。userIds は呼び手が絞った利用者の束
