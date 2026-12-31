@@ -3,7 +3,6 @@
 // Google の提供元の項目(増設点 connectionProviders、D106・D102)を作る。差す物は ../plugs/connectionProviders/google.ts。
 // 証し oidc: 認可コードを PKCE の code_verifier と秘密でトークンに交換し、ID トークンを Google の公開鍵(JWKS)で検証する(@/lib/oidcVerify)。
 // - 発行元 GOOGLE_ISSUER("https://accounts.google.com")。Google の ID トークンの iss は "accounts.google.com" のこともあるので両方を通し、身元は GOOGLE_ISSUER にそろえる
-//   (02-4 の埋め戻しが Firebase の providerData の rawId で作る Google の身元と同じ字面)
 // - 用途 login(openid email profile)だけ。鍵は持たない。Google は埋め込みのブラウザを断るので inAppBrowserUsable は false(D64 (2))
 // - 身元: sub・email・email_verified・name・認証時刻(auth_time、無ければ iat)。画像(picture)は取らない
 // - 誤り: 交換の 4xx・ID トークンが通らない = AuthCredentialRejectedError(元は cause)、届かない・5xx = そのまま投げる
