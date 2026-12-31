@@ -1,4 +1,5 @@
 {
   "auth": "firebase",
-  "mail": "resend"
+  "mail": "resend",
+  "phoneVerification": "firebase"
 }
