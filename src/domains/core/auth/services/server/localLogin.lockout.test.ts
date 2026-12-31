@@ -14,12 +14,15 @@ import type { PasswordLockState } from "./connections/store";
 
 const user = { id: "u-1", role: "user", status: "active", email: "a@example.test" };
 const row = { hash: "hash", failed_login_count: 0, locked_until: null as Date | null, last_failed_login_at: null as Date | null };
-const seen = { verified: 0, writes: 0, locks: [] as unknown[], mails: 0, returned: 0, lookups: 0, counted: 0, cleared: [] as string[], jobs: [] as Array<{ kind: string; payload: { userId: string } }> };
+const seen = { verified: 0, writes: 0, locks: [] as unknown[], mails: 0, returned: 0, lookups: 0, counted: 0, cleared: [] as string[], audits: [] as string[], jobs: [] as Array<{ kind: string; payload: { userId: string } }> };
 let verify: () => boolean = () => true;
 let moves = true;
 let found = true;
 let limited = false;
 let enqueueFails = false;
+/** 以前の土台の人(formerAccount の偽物の答え) */
+let former: { id: string; role: string } | null = null;
+let noCredential = false;
 
 const write = (next: PasswordLockState) => {
   seen.writes += 1;
@@ -42,8 +45,9 @@ mock.module("@/domains/core/user/services/server/userService", {
   },
 });
 mock.module("./identity/identityReads", {
-  namedExports: { localCredentialOf: async () => ({ identity: { id: "idn-1", subject: "loc-1" }, credential: { ...row } }) },
+  namedExports: { localCredentialOf: async () => ({ identity: { id: "idn-1", subject: "loc-1" }, credential: noCredential ? null : { ...row } }) },
 });
+mock.module("./identity/formerAccount", { namedExports: { findFormerUserByEmail: async () => former } });
 mock.module("./identity", { namedExports: { bindVerifiedIdentity: async () => ({ user }) } });
 mock.module("./connections/store", {
   namedExports: {
@@ -99,7 +103,7 @@ mock.module("./outboxScope", {
     },
   },
 });
-mock.module("./loginAudit", { namedExports: { recordLoginFailure: async () => {} } });
+mock.module("./loginAudit", { namedExports: { recordLoginFailure: async (input: { user: { id: string } | null; reason: string }) => void seen.audits.push(`${input.user?.id ?? "-"}:${input.reason}`) } });
 mock.module("./session/establishSession", {
   namedExports: {
     issueBoundSessionToken: async () => ({ sessionUser: { userId: user.id }, token: "jwt", expiresAt: new Date("2030-01-01T00:00:00Z"), maxAge: 1000 }),
@@ -113,7 +117,9 @@ before(async () => {
 beforeEach(() => {
   Object.assign(user, { role: "user", status: "active" });
   Object.assign(row, { failed_login_count: 0, locked_until: null, last_failed_login_at: null });
-  Object.assign(seen, { verified: 0, writes: 0, locks: [], mails: 0, returned: 0, lookups: 0, counted: 0, cleared: [], jobs: [] });
+  Object.assign(seen, { verified: 0, writes: 0, locks: [], mails: 0, returned: 0, lookups: 0, counted: 0, cleared: [], audits: [], jobs: [] });
+  former = null;
+  noCredential = false;
   found = true;
   limited = false;
   enqueueFails = false;
@@ -271,4 +277,24 @@ test("知らせを頼めなくても、ログインの答えは同じ 403", asyn
   Object.assign(row, { failed_login_count: 4, last_failed_login_at: new Date() });
   const { status, code, details } = await refusal();
   assert.deepEqual([status, code, details?.minutesLeft, warn.mock.callCount()], [403, "account_locked", 1, 1]);
+});
+
+test("以前の土台の人: wrong_password で断り、1 回数え、監査にその人と own_password_unset。照らさず、ロックにも触れない", async () => {
+  former = { id: "u-former", role: "user" };
+  found = false;
+  const first = await refusal();
+  assert.deepEqual([first.status, first.code], [401, "wrong_password"]);
+  // 自前の身元だけが在って資格の無い人も同じ
+  found = true;
+  noCredential = true;
+  assert.equal((await refusal()).code, "wrong_password");
+  assert.deepEqual([seen.counted, seen.verified, seen.writes, seen.jobs.length], [2, 0, 0, 0]);
+  assert.deepEqual(seen.audits, ["u-former:own_password_unset", "u-former:own_password_unset"]);
+});
+
+test("以前の土台の人でも、メール + パスワードを使えないロールなら、アカウントなしと同じ答えと監査", async () => {
+  former = { id: "u-former", role: "closed" };
+  found = false;
+  assert.equal((await refusal()).code, "account_not_found");
+  assert.deepEqual([seen.counted, seen.audits], [1, ["-:user_not_found"]]);
 });

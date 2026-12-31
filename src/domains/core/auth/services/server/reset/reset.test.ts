@@ -16,6 +16,10 @@ const users = [
   { id: "u-fb", email: "fb@example.com", status: "active" },
   { id: "u-line", email: "line@example.com", status: "active" },
   { id: "u-gone", email: "gone@example.com", status: "withdrawn" },
+  { id: "u-former", email: "former@example.com", status: "active" },
+  // 同じメールに以前の土台の人(古い)と自前の資格の人
+  { id: "u-former", email: "both@example.com", status: "active" },
+  { id: "u-local", email: "both@example.com", status: "active" },
 ];
 
 function setup() {
@@ -29,6 +33,7 @@ function setup() {
       providerReads.push(userId);
       return userId === "u-fb" ? { issuer: "firebase", subject: "acc-fb" } : null;
     },
+    formerAccountOf: async (userId) => (userId === "u-former" ? { issuer: "https://securetoken.google.com/p", subject: "old-fb" } : null),
   });
   const calls: string[] = [];
   const issued: unknown[] = [];
@@ -51,6 +56,9 @@ function setup() {
     },
     setPassword: async (userId, password) => {
       calls.push(`set:${userId}:${password}`);
+      // 以前の土台の人には自前の身元ができる。ほかの人は今の持ち方の身元のまま
+      if (userId === "u-former") return { issuer: "local", subject: "new-own" };
+      return userId === "u-fb" ? { issuer: "firebase", subject: "acc-fb" } : { issuer: "local", subject: "acc-local" };
     },
     bindVerifiedIdentity: async (verified) => {
       calls.push(`bind:${verified.issuer}:${verified.accountId}:${verified.method}`);
@@ -93,6 +101,26 @@ test("パスワードを持つ人: 自前の資格・選んだ実装のメール
   assert.equal(await holders.passwordHolderOf("line@example.com"), null);
   assert.equal(await holders.passwordHolderOf("gone@example.com"), null);
   assert.equal(await holders.passwordHolderOf("none@example.com"), null);
+});
+
+test("以前の土台の人: 持ち方 former。同じメールに自前の資格の人が居れば、古さによらずそちら", async () => {
+  const { holders } = setup();
+  assert.deepEqual(await holders.passwordHolderOf("former@example.com"), {
+    userId: "u-former",
+    kind: "former",
+    identity: { issuer: "https://securetoken.google.com/p", subject: "old-fb" },
+  });
+  assert.equal((await holders.passwordHolderOf("both@example.com"))?.userId, "u-local");
+});
+
+test("以前の土台の人: 忘れたでリンクが届き、再設定の後のセッションは新しい自前の身元", async () => {
+  const { reset, issued, calls, setLink } = setup();
+  await reset.requestPasswordReset({ email: "former@example.com" });
+  assert.equal((issued[0] as { userId: string }).userId, "u-former");
+  assert.equal(await reset.accountStatusOf("former@example.com"), "wrong_password");
+  setLink("u-former", null);
+  await reset.completePasswordReset({ body: { token: "ok", password: "newpassword" }, cookies });
+  assert.deepEqual(calls, ["consume", "set:u-former:newpassword", "bind:local:new-own:pwd", "session", "mail:u-former"]);
 });
 
 test("忘れた: 持つ人にはリンク(利用者と行き先を運ぶ)、持たない人は 404 account_not_found", async () => {

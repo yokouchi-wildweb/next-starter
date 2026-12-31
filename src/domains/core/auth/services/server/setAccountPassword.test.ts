@@ -9,12 +9,10 @@
 import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
-import type { LocalCredentialRecord, LocalCredentialStore } from "@/lib/authBackend/server";
-
 const calls: string[] = [];
 let currentUser: Record<string, unknown> | null = null;
 /** 身元の表の読みの偽物: 自前の身元の subject・メールとパスワードのアカウントの subject */
-const accounts = { local: null as string | null, email: null as string | null };
+const accounts = { local: null as string | null, email: null as string | null, former: false };
 const TX = { tag: "tx" };
 
 mock.module("@/lib/drizzle", { namedExports: { db: { transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(TX) } } });
@@ -25,27 +23,19 @@ mock.module("@/domains/core/user/services/server/userService", {
     },
   },
 });
-mock.module("./credentialStore", {
+mock.module("./credentialStore", { namedExports: { createCredentialStore: () => ({}) } });
+// 自前の資格の書き込みは偽物(本物は identity/ownCredential.db.test.ts)
+mock.module("./identity/ownCredential", {
   namedExports: {
-    createCredentialStore: (tx?: unknown): LocalCredentialStore => {
-      const record: LocalCredentialRecord = {
-        accountId: "local-uid",
-        email: "a@example.test",
-        passwordHash: null,
-        displayName: null,
-        disabled: false,
-      };
-      return {
-        findByEmail: async () => record,
-        findById: async (id) => (id === "local-uid" ? record : null),
-        create: async () => ({ accountId: "x" }),
-        update: async (id, patch) => {
-          calls.push(`store.update:${id}:${typeof patch.passwordHash === "string" && patch.passwordHash !== "pw-12345" ? "hashed" : "raw"}:${tx === TX ? "tx" : "-"}`);
-        },
-        delete: async () => {},
-      };
+    giveOwnCredential: async (input: { userId: string; hash: string; overwrite: boolean }, tx: unknown) => {
+      const form = input.hash.startsWith("$argon2id$") ? "hashed" : "raw";
+      calls.push(`own:${input.userId}:${form}:${input.overwrite ? "overwrite" : "keep"}:${tx === TX ? "tx" : "-"}`);
+      return { identity: { issuer: "local", subject: accounts.local ?? "new-own" }, written: true };
     },
   },
+});
+mock.module("./identity/formerAccount", {
+  namedExports: { formerAccountOf: async () => (accounts.former ? { issuer: "https://securetoken.google.com/p", subject: "old-fb" } : null) },
 });
 // 資格の操作の意図の表は偽物(積む・閉じるを calls に残す)
 mock.module("./credentials/intentStore", {
@@ -109,6 +99,7 @@ after(async () => {
 beforeEach(() => {
   calls.length = 0;
   providerFails = false;
+  accounts.former = false;
 });
 
 const user = (local: string | null, email: string | null) => {
@@ -119,13 +110,20 @@ const user = (local: string | null, email: string | null) => {
 
 test("自前の身元: ハッシュを書き、ロックアウトの数(users と資格)を同じ TX で戻し、そのメールのログインの失敗の数を消し、失効する", async () => {
   currentUser = user("local-uid", null);
-  await setAccountPassword("u1", "pw-12345");
-  assert.deepEqual(calls, ["store.update:local-uid:hashed:tx", "clearCredentialLock:u1:tx", "clearLoginFailures:a@example.test", "invalidate:u1:password_change"]);
+  assert.deepEqual(await setAccountPassword("u1", "pw-12345"), { issuer: "local", subject: "local-uid" });
+  assert.deepEqual(calls, ["own:u1:hashed:overwrite:tx", "clearCredentialLock:u1:tx", "clearLoginFailures:a@example.test", "invalidate:u1:password_change"]);
+});
+
+test("以前の土台の人: 自前の身元の人と同じ道で資格を作り、返すのは新しい自前の身元。提供元は呼ばない", async () => {
+  currentUser = user(null, null);
+  accounts.former = true;
+  assert.deepEqual(await setAccountPassword("u1", "pw-12345"), { issuer: "local", subject: "new-own" });
+  assert.deepEqual(calls, ["own:u1:hashed:overwrite:tx", "clearCredentialLock:u1:tx", "clearLoginFailures:a@example.test", "invalidate:u1:password_change"]);
 });
 
 test("メールとパスワードのアカウント: 意図 → 口 auth の updateAccount(値は削らない、間の空白もそのまま)→ 意図を閉じる、失敗は意図を failed で閉じ 500 で失効しない", async () => {
   currentUser = user(null, "fb-uid");
-  await setAccountPassword("u1", "pw 12345");
+  assert.deepEqual(await setAccountPassword("u1", "pw 12345"), { issuer: "https://securetoken.google.com/p", subject: "fb-uid" });
   assert.deepEqual(calls, ["intent.open:set_password:u1", "provider.update:fb-uid:pw 12345", "intent.done:i1", "clearLoginFailures:a@example.test", "invalidate:u1:password_change"]);
 
   calls.length = 0;

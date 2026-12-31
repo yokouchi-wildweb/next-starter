@@ -25,6 +25,7 @@ import { customTokenAccountsExist } from "./createFirebaseToken";
 import { ownPasswordOpenFor } from "./emailPassword";
 import { bindVerifiedIdentity } from "./identity";
 import { replacePasswordHash } from "./connections/store";
+import { findFormerUserByEmail } from "./identity/formerAccount";
 import { localCredentialOf } from "./identity/identityReads";
 import { assertLoginNotLimited, clearLoginFailures, countLoginFailure, type LoginAttemptSource } from "./loginLimit";
 import { clearAfterSuccess, giveBackAttempt, recordShortLock, takeLoginAttempt, type TakenAttempt } from "./lockout/attempt";
@@ -166,6 +167,19 @@ async function rejectWrongPassword(user: User, source: LoginAttemptSource, attem
   throw loginFailure("wrong_password");
 }
 
+// 自前のパスワードが無い: ふつうはアカウントが無いのと同じ 401。以前の土台の人(口を自前に移した後、まだ決めていない人)は
+// パスワード違いと答え、画面が再設定へ案内する。資格の行が無いのでロックには触れない。
+// メール + パスワードを使えない人(スイッチが切)は、再設定も断るので、アカウントが無いのと同じ答えのまま
+async function rejectWithoutOwnPassword(source: LoginAttemptSource, user: User | null): Promise<never> {
+  const former = await findFormerUserByEmail(source.email);
+  if (former && ownPasswordOpenFor(former.role)) {
+    await recordCountedFailure(source, { user: former, reason: "own_password_unset" });
+    throw loginFailure("wrong_password");
+  }
+  await recordCountedFailure(source, { user, reason: "user_not_found" });
+  throw loginFailure("account_not_found");
+}
+
 // 古い形・弱い強さのハッシュを、照合に通ったパスワードで今の形に書き換える(次のログインからは何もしない)。
 // 照合の後に変わったハッシュには触らない(replacePasswordHash)。失敗してもログインは成功のまま: 次のログインでまた試す。
 // 記録はエラーの名前だけ(DB のエラーの文にはハッシュが入り得る)
@@ -203,18 +217,12 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
 
   // 該当ユーザーが存在しなければ認証失敗とする。
   // 不明 email への試行パターン検知のため targetId=unknown:<hash> で監査ログ記録。
-  if (!user) {
-    await recordCountedFailure(source, { user: null, reason: "user_not_found" });
-    throw loginFailure("account_not_found");
-  }
+  if (!user) return rejectWithoutOwnPassword(source, null);
 
   // 自前の身元(auth_identities の発行元 "local")とパスワードの資格(auth_password_credentials)。users の古い列は読まない(02-6、D29)。
   // 身元か資格が無い(外部ログインだけの人)= 自前のアカウントが無いのと同じ 401 account_not_found(D78 D82)
   const local = await localCredentialOf(user.id);
-  if (!local?.credential) {
-    await recordCountedFailure(source, { user, reason: "user_not_found" });
-    throw loginFailure("account_not_found");
-  }
+  if (!local?.credential) return rejectWithoutOwnPassword(source, user);
 
   // 権限・永久のロック・ステータスのチェックを先に行い、以降の処理を早期に中断する。
   await assertOwnPasswordRole(user, source);

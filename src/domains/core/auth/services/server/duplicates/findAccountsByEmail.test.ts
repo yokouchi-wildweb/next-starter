@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { createPasswordHolders } from "../reset/holder";
 import { createFindAccountsByEmail, type DuplicateUserRow } from "./findAccountsByEmail";
 
 const LINE = "https://access.line.me";
@@ -86,4 +87,23 @@ test("空のメールは引かない", async () => {
   const { find, asked } = setup({ users: [{ id: "u1", status: "active" }] });
   assert.equal((await find("  ", { providers })).registered, false);
   assert.deepEqual(asked, []);
+});
+
+test("以前の土台の人: 本物のパスワードを持つ人の判断を通して password(ログイン・再設定へ)。提供元の並びにしない", async () => {
+  const FIREBASE = "https://securetoken.google.com/p";
+  const { holderOfUser } = createPasswordHolders({
+    listUsers: async () => [],
+    isRegistered: () => true,
+    localCredentialOf: async () => null,
+    passwordAccountOf: async () => null,
+    formerAccountOf: async (id) => (id === "u-former" ? { issuer: FIREBASE, subject: "f1" } : null),
+  });
+  const find = createFindAccountsByEmail({
+    listUsers: async () => [{ id: "u-former", status: "active" }],
+    isRegistered: () => true,
+    hasPassword: async (id, tx) => Boolean(await holderOfUser(id, tx)),
+    issuersOf: async () => [FIREBASE, GOOGLE],
+  });
+  const result = await find("a@example.com", { providers });
+  assert.deepEqual([result.registered, result.means, result.providers], [true, "password", []]);
 });
