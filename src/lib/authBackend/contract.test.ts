@@ -116,5 +116,5 @@ test("local は store の外を読まない: 渡した store だけに書く", a
   const { accountId } = await auth.createAccount({ email: "s@example.com", password: "pw-123456" });
   const record = store.records.get(accountId);
   assert.ok(record);
-  assert.match(record.passwordHash ?? "", /^[0-9a-f]{32}:[0-9a-f]{128}$/);
+  assert.match(record.passwordHash ?? "", /^\$argon2id\$/);
 });

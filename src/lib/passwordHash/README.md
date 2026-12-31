@@ -2,10 +2,10 @@
 
 ## Overview
 
-- パスワードを scrypt でハッシュ化し、平文と照合する汎用ライブラリ。ドメインに依存しない(auth の local ログイン・現在のパスワード確認・開発用管理者の作成が読む)
+- パスワードを Argon2id でハッシュ化し、平文と照合する汎用ライブラリ。ドメインに依存しない(auth の自前のログイン・現在のパスワードの確認・登録、user の管理者とデモ利用者の作成が読む)
+- Node 24.7 以上が要る(組み込みの `crypto.argon2` を使う。パッケージは足さない)
 - パスワードの決まり(長さ・先頭と末尾の空白)の 1 か所も持つ(入口 `.`)。auth の登録・再設定・管理者の設定、user の作成、管理画面のフォームが同じ形を読む
 - 復号できない一方向のハッシュ。可逆の暗号化は `src/lib/crypto`
-- `src/utils/hash.ts` との違い: こちらはパスワード専用の照合(`verifyPassword`)まで持ち、定数時間の比較で照合する
 - 入口は 2 つ: `.`(決まりの zod の形。client からも読める)/ `./server`(ハッシュと照合。node の `crypto` を使うので client からは読めない)
 
 ## Usage
@@ -14,13 +14,22 @@
 import { hashPassword, verifyPassword } from "@/lib/passwordHash/server";
 
 const stored = await hashPassword("plain-password");
-// → "<salt hex>:<derived key hex>"
+// → "$argon2id$v=19$m=19456,t=2,p=1$<salt>$<digest>"
 
 const ok = await verifyPassword("plain-password", stored); // true
 await verifyPassword("plain-password", null); // false(未設定は常に不一致)
 ```
 
-- `hashPassword(password, { salt })`: salt を渡すと決まった値になる(テスト用)。省くと乱数の salt を作る
+照合に通った後の作り直し(平文を持つのはその時だけ。上流では auth の `localLogin.ts` だけがする):
+
+```ts
+import { needsRehash } from "@/lib/passwordHash/server";
+
+if (needsRehash(stored)) {
+  // replaceWhereHashIs = 呼び手の書き込み。保存の値が stored のままの時だけ替える(間にパスワードが変わっていたら触らない)
+  await replaceWhereHashIs(stored, await hashPassword("plain-password"));
+}
+```
 
 ```ts
 import { passwordRuleSchema } from "@/lib/passwordHash";
@@ -33,7 +42,19 @@ passwordRuleSchema.safeParse(" password123"); // 失敗: 先頭と末尾に空�
 
 ## API
 
-- 保存の形: `<salt>:<key>`。salt = 16 バイトの乱数の hex(32 文字)、key = scrypt(password, salt, 64) の hex(128 文字)
-- この形は DB に保存済みの値と互換を保つ契約。鍵の長さ・salt の長さ・区切りを変えると既存のパスワードで照合できなくなる
-- `verifyPassword` は形が崩れた値・空の値・長さの合わない鍵を false で返し、例外を投げない。比較は `timingSafeEqual`
+- 保存の形: PHC の文字列 `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<digest>`(m = 記憶 KiB、t = 回数、p = 並列。salt 16 バイト・digest 32 バイト、詰め物なしの base64)
+- 古い形: `<salt>:<key>`(salt = hex 32 文字、key = scrypt(password, salt, 64) の hex 128 文字)。照合だけできて、新しくは作らない
+- どちらも DB に保存済みの値と互換を保つ契約。照合は値に書かれた強さで行うので、強さを変えても前の値は照合できる
+- 強さを上げる: `hash.ts` の `CURRENT` を変える(`LIMITS` の範囲の中で)。低い値のハッシュは `needsRehash` が true になり、次のログインで替わる
+
+| 名前(`./server`) | 返す物 |
+|---|---|
+| `hashPassword(password)` | 今の強さのハッシュ |
+| `verifyPassword(password, hash)` | 合えば true。未設定・崩れた値・知らない形・上限を超える値は false。比較は `timingSafeEqual` |
+| `passwordHashMethodOf(hash)` | `"argon2id"` \| `"scrypt"`、知らない形は null |
+| `needsRehash(hash)` | 古い形、または今の値のどれかより弱ければ true。知らない形は false |
+
+- 照合で受ける上限(`LIMITS`): 記憶 65536 KiB・回数 4・並列 4・salt 8〜64 バイト・digest 16〜64 バイト。外の値は計算しない
+- 計算そのものの失敗(`crypto.argon2` の無い Node・記憶の不足)は `verifyPassword` も投げる。false にすると、正しいパスワードの人が誤りと数えられてロックされる
+- Argon2id の形を知らない版のコードは、書き換えた後のハッシュを照合できない(前の版へ戻すと、その人はパスワードの再設定が要る)
 - 入口 `.`: `passwordRuleSchema`(8 文字以上・128 文字以内・先頭と末尾に空白(全角・改行を含む `String.prototype.trim` の空白)を置かない)、`PASSWORD_MIN_LENGTH` / `PASSWORD_MAX_LENGTH`、`hasNoSurroundingSpace`、文の定数 `PASSWORD_REQUIRED_MESSAGE` / `PASSWORD_SURROUNDING_SPACE_MESSAGE`

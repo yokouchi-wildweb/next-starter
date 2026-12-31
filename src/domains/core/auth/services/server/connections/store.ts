@@ -17,6 +17,7 @@ import type { DbTransaction } from "@/lib/crud/server";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { db } from "@/lib/drizzle";
 import { DomainError } from "@/lib/errors";
+import { passwordHashMethodOf, type PasswordHashMethod } from "@/lib/passwordHash/server";
 
 import {
   AuthIdentityTable,
@@ -428,13 +429,38 @@ export async function findPasswordCredential(identityId: string, tx?: DbTransact
   return row ?? null;
 }
 
-/** パスワードのハッシュを書く(在れば上書き、方式は今の scrypt)。ロックの列は変えない */
+/** ハッシュの方式。知らない形は書く前に止める(値はエラーに出さない) */
+function hashMethodOf(hash: string): PasswordHashMethod {
+  const method = passwordHashMethodOf(hash);
+  if (!method) throw new Error("auth_password_credentials: 知らない形のパスワードのハッシュは書けません");
+  return method;
+}
+
+/** パスワードのハッシュを書く(在れば上書き、方式はハッシュの形から)。ロックの列は変えない */
 export async function upsertPasswordCredential(identityId: string, hash: string, tx?: DbTransaction): Promise<void> {
+  const hash_method = hashMethodOf(hash);
   const now = new Date();
   await executor(tx)
     .insert(AuthPasswordCredentialTable)
-    .values({ identity_id: identityId, hash, hash_method: "scrypt", updated_at: now })
-    .onConflictDoUpdate({ target: AuthPasswordCredentialTable.identity_id, set: { hash, hash_method: "scrypt", updated_at: now } });
+    .values({ identity_id: identityId, hash, hash_method, updated_at: now })
+    .onConflictDoUpdate({ target: AuthPasswordCredentialTable.identity_id, set: { hash, hash_method, updated_at: now } });
+}
+
+/**
+ * 照合したハッシュを同じパスワードの新しいハッシュに替える。保存の値が照合した値のままの時だけ書く
+ * (間にパスワードが変わっていれば何もせず false)。ロックの列は変えない
+ */
+export async function replacePasswordHash(
+  identityId: string,
+  { verifiedHash, newHash }: { verifiedHash: string; newHash: string },
+  tx?: DbTransaction,
+): Promise<boolean> {
+  const replaced = await executor(tx)
+    .update(AuthPasswordCredentialTable)
+    .set({ hash: newHash, hash_method: hashMethodOf(newHash), updated_at: new Date() })
+    .where(and(eq(AuthPasswordCredentialTable.identity_id, identityId), eq(AuthPasswordCredentialTable.hash, verifiedHash)))
+    .returning({ id: AuthPasswordCredentialTable.id });
+  return replaced.length > 0;
 }
 
 /** ロックの状態(失敗の数・一時のロックの期限・最後の失敗の時刻) */

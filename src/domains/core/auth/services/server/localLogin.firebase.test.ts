@@ -62,6 +62,7 @@ mock.module("./connections/store", {
     // 自前の資格(ハッシュ・ロックの状態)は資格の行から
     findPasswordCredential: async () => ({ hash: "hash", failed_login_count: 0, locked_until: null, last_failed_login_at: null }),
     writePasswordLockState: async () => {},
+    replacePasswordHash: async () => true,
     linkIdentity: async () => ({ id: "idn-1" }),
     ensureLoginGrant: async () => {},
   },
@@ -69,7 +70,7 @@ mock.module("./connections/store", {
 mock.module("./identity/linkLoginIdentity", {
   namedExports: { linkLoginIdentity: async () => ({}), linkLoginIdentityNow: async () => ({}), linkAccountIdentity: async () => null },
 });
-mock.module("@/lib/passwordHash/server", { namedExports: { verifyPassword: async () => true } });
+mock.module("@/lib/passwordHash/server", { namedExports: { verifyPassword: async () => true, needsRehash: () => false, hashPassword: async () => "new-hash" } });
 mock.module("@/domains/core/auditLog/services/server", { namedExports: { auditLogger: { record: async () => {} } } });
 mock.module("@/domains/core/messaging/services/server", { namedExports: { messagingService: { sendMessage: async () => ({ deliveries: [] }) } } });
 mock.module("./loginAudit", { namedExports: { recordLoginFailure: async () => {} } });
