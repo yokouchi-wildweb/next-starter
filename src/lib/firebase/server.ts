@@ -7,6 +7,6 @@ export {
   getServerStorage,
   isFirebaseServerConfigured,
 } from "./server/app";
-export { deleteAuthUser, disableAuthUser, enableAuthUser, getAuthUser, revokeAuthTokens } from "./server/authAdmin";
+export { deleteAuthUser, disableAuthUser, enableAuthUser, firebaseProjectId, getAuthUser, revokeAuthTokens } from "./server/authAdmin";
 export { FirebaseHashConfigUnavailableError, readPasswordHashKeys } from "./server/passwordHashConfig";
 export type { FirebaseProjectPasswordHashKeys } from "./server/passwordHashConfig";

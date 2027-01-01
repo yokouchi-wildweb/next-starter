@@ -114,6 +114,20 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - スイッチ `userEmailPassword` が切の一般の利用者は、ログインも再設定も `account_not_found`
 - 前の土台のハッシュを後から取り込む道具は、もう在る自前の資格を上書きしない(本人がここで決めたパスワードを古い物に戻さない)
 
+### 物理削除で消す提供元のアカウント
+
+1 つのアカウントを消す仕事は 1 つだけ。積むのは `plugs/userLifecycle/providerAccount.ts`(節目 hardDeleting、行の削除と同じ取引)。
+
+| 仕事 | 相手 | 積む時 |
+|---|---|---|
+| `auth.deleteAccount` | 選んだ実装のアカウント(`providerAccountOf`) | 口 auth が local でない |
+| `auth.deleteFormerAccount` | 以前の Firebase のアカウント(身元の行の uid、users.id と同じ物を除く) | 口 auth が local で、前の Firebase の設定が残っている |
+| `auth.deleteCustomTokenAccount` | セッションの写し(uid = users.id) | Firebase の鍵がある(口に依らない) |
+
+- 電話番号の確認で出来た一時のアカウントはここに無い(確認の口が自分で消す)
+- `auth.deleteFormerAccount` だけが走る時に持ち主を見る: 身元の行が消えた後に、同じ外部アカウントを別の人が持っていることがある。写しの uid は本人の id なので要らない
+- 読むのは `listIdentitiesOfUser`。`formerAccountOf` は退会・論理削除の人を断るので、ここでは使えない
+
 ### 自前のログインの回数の制限
 
 `services/server/loginLimit.ts`。ロックが 1 つのアカウントへの当て推量を止め、こちらは無いメールと多くのアカウントへの試しを止める

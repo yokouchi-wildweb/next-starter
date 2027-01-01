@@ -1,6 +1,8 @@
 // src/domains/core/auth/plugs/outboxHandlers の検査(提供元なし。口 auth は偽物): 積んだ中身で口を呼ぶ・何度届いても同じ・
 // 在らないアカウントの無効化は成功・schema が版と欄を確かめる
 // deleteCustomTokenAccount: カスタムトークンのアカウント(uid = users.id)を Firebase から消す。在らなくても成功(Admin SDK の Auth は偽物)
+//   Firebase Auth の無いプロジェクトの誤り(auth/configuration-not-found)も警告つきの成功。この kind だけ
+// deleteFormerAccount: 以前の Firebase のアカウント。まだ誰かの物なら消さない、在らなくても成功、ほかの誤りは投げる(isAppAccount は偽物)
 // 実行: pnpm test src/domains/core/auth/plugs/outboxHandlers/handlers.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -8,6 +10,19 @@ import assert from "node:assert/strict";
 
 const calls: string[] = [];
 let missing = false;
+/** Admin SDK の deleteUser が投げる誤りのコード */
+let failure: string | null = null;
+/** まだ誰かのアカウントの id。null = 引けない(DB の障害) */
+let appAccounts: Set<string> | null = new Set();
+
+mock.module("@/domains/core/auth/services/server/identity/isAppAccount", {
+  namedExports: {
+    isAppAccount: async (id: string) => {
+      if (!appAccounts) throw new Error("db down");
+      return appAccounts.has(id);
+    },
+  },
+});
 
 // lib/firebase の deleteAuthUser の中身(在らない = 成功)ごと動かし、Admin SDK の Auth だけ偽物にする
 mock.module("@/lib/firebase/server/app", {
@@ -15,6 +30,7 @@ mock.module("@/lib/firebase/server/app", {
     getServerAuth: () => ({
       deleteUser: async (uid: string) => {
         if (missing) throw Object.assign(new Error("no user"), { code: "auth/user-not-found" });
+        if (failure) throw Object.assign(new Error("refused"), { code: failure });
         calls.push(`firebaseDelete:${uid}`);
       },
     }),
@@ -26,6 +42,7 @@ let handlers: {
   revokeSessions: typeof import("./revokeSessions").handler;
   disableAccount: typeof import("./disableAccount").handler;
   deleteCustomTokenAccount: typeof import("./deleteCustomTokenAccount").handler;
+  deleteFormerAccount: typeof import("./deleteFormerAccount").handler;
 };
 before(async () => {
   const server = await import("@/lib/authBackend/server");
@@ -46,6 +63,7 @@ before(async () => {
     revokeSessions: (await import("./revokeSessions")).handler,
     disableAccount: (await import("./disableAccount")).handler,
     deleteCustomTokenAccount: (await import("./deleteCustomTokenAccount")).handler,
+    deleteFormerAccount: (await import("./deleteFormerAccount")).handler,
   };
 });
 
@@ -57,6 +75,8 @@ after(async () => {
 beforeEach(() => {
   calls.length = 0;
   missing = false;
+  failure = null;
+  appAccounts = new Set();
 });
 
 const ctx = { id: "job-1", attempt: 1, deps: {}, requireDep: <T>(name: string): T => { throw new Error(`道具 ${name} は使わない`); } };
@@ -93,4 +113,51 @@ test("deleteCustomTokenAccount: uid のアカウントを Firebase から消す�
   assert.deepEqual(calls, ["firebaseDelete:u1"]);
   assert.equal(handlers.deleteCustomTokenAccount.schema.safeParse({ v: 1, uid: "u1" }).success, true);
   assert.equal(handlers.deleteCustomTokenAccount.schema.safeParse({ v: 1, uid: "" }).success, false);
+});
+
+/** 警告を集めながら回す */
+async function warningsOf(run: () => Promise<void>): Promise<string[]> {
+  const lines: string[] = [];
+  const warn = mock.method(console, "warn", (line: string) => void lines.push(line));
+  try {
+    await run();
+  } finally {
+    warn.mock.restore();
+  }
+  return lines;
+}
+
+test("Firebase Auth の無いプロジェクトの誤り: 写しの仕事だけが警告つきの成功、以前のアカウントの仕事は投げる", async () => {
+  failure = "auth/configuration-not-found";
+  const lines = await warningsOf(() => handlers.deleteCustomTokenAccount.handle({ v: 1, uid: "u1" }, ctx));
+  assert.equal(lines.length, 1);
+  assert.ok(!lines[0].includes("u1"), "誰の事かを書かない");
+  await assert.rejects(handlers.deleteFormerAccount.handle({ v: 1, uid: "fb-1" }, ctx), { code: failure });
+  failure = "auth/insufficient-permission";
+  await assert.rejects(handlers.deleteCustomTokenAccount.handle({ v: 1, uid: "u1" }, ctx), { code: failure });
+  assert.deepEqual(calls, []);
+});
+
+test("deleteFormerAccount: 誰の物でもなければ消す、在らなくても成功、ほかの誤りは投げる", async () => {
+  assert.equal(handlers.deleteFormerAccount.kind, "auth.deleteFormerAccount");
+  await handlers.deleteFormerAccount.handle({ v: 1, uid: "fb-1" }, ctx);
+  assert.deepEqual(calls, ["firebaseDelete:fb-1"]);
+  missing = true;
+  const lines = await warningsOf(() => handlers.deleteFormerAccount.handle({ v: 1, uid: "fb-1" }, ctx));
+  assert.ok(lines.every((line) => !line.includes("fb-1")));
+  missing = false;
+  failure = "auth/internal-error";
+  await assert.rejects(handlers.deleteFormerAccount.handle({ v: 1, uid: "fb-1" }, ctx), { code: failure });
+  assert.equal(handlers.deleteFormerAccount.schema.safeParse({ v: 1, uid: "" }).success, false);
+  assert.equal(handlers.deleteFormerAccount.schema.safeParse({ v: 2, uid: "fb-1" }).success, false);
+});
+
+test("deleteFormerAccount: まだ誰かのアカウントなら消さずに 1 行残す、持ち主を引けない時は投げて消さない", async () => {
+  appAccounts = new Set(["fb-1"]);
+  const lines = await warningsOf(() => handlers.deleteFormerAccount.handle({ v: 1, uid: "fb-1" }, ctx));
+  assert.equal(lines.length, 1);
+  assert.ok(!lines[0].includes("fb-1"), "誰の事かを書かない");
+  appAccounts = null;
+  await assert.rejects(handlers.deleteFormerAccount.handle({ v: 1, uid: "fb-1" }, ctx), /db down/);
+  assert.deepEqual(calls, []);
 });

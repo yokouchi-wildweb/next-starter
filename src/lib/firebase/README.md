@@ -168,10 +168,11 @@ useEffect(() => {
 
 `@/lib/firebase/server`（`server/authAdmin.ts`。Firebase Auth ユーザー操作。`uid` は Firebase のアカウントの id = その身元の subject）
 
+- `firebaseProjectId()` — 設定の projectId（空なら null）。Admin SDK を起こさないので、鍵の誤りで投げない
 - `getAuthUser(uid)` — 存在しなければ null
 - `deleteAuthUser(uid)` / `disableAuthUser(uid)` / `enableAuthUser(uid)` / `revokeAuthTokens(uid)` — 対象ユーザーが既に存在しない場合は警告ログのみで正常終了
   - 正常終了にする誤りは `auth/user-not-found` だけ。権限の不足・API の停止・通信の失敗などは投げたまま
-  - Firebase Auth を一度も用意していないプロジェクトの誤りも投げたまま。`auth/configuration-not-found` と見られるが、SDK の説明は「指定した ID の設定が無い」だけで、そうと言い切れる公式の記述が見つかっていない
+  - Firebase Auth を一度も用意していないプロジェクトの誤り `auth/configuration-not-found` も投げたまま。公式の説明は無く（SDK の説明は「指定した ID の設定が無い」だけ）、実物の応答で見た。「消す物が無い」と受け取るかは呼び手が決める（受け取るのは auth の送り箱の処理 `auth.deleteCustomTokenAccount` だけ）
 
 `@/lib/firebase/server`(`server/passwordHashConfig.ts`。プロジェクトがパスワードのハッシュに使う鍵の元の値)
 
