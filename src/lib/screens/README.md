@@ -261,10 +261,10 @@ export const loadWalletBalanceScreen = createLoader({
   access: "authenticated",
   // cache のキー: props から取り出したプリミティブ(Next は page と generateMetadata に別の props を渡すため)
   key: async (props: ScreenProps<WalletBalanceScreenParams>): Promise<[string]> => [(await props.params).slug],
-  load: async ({ user }, slug): Promise<WalletBalanceScreenData> => {
+  load: async ({ getUser }, slug): Promise<WalletBalanceScreenData> => {
     const config = getCurrencyConfigBySlug(slug);
     if (!config) notFound();
-    const record = await requireUserRecord(user, "/login");
+    const record = await requireUserRecord(await getUser(), "/login");
     return { slug, label: config.label, phoneNumber: record.phoneNumber };
   },
 });

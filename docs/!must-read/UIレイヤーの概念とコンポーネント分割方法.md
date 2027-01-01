@@ -105,10 +105,10 @@ import { createLoader } from "@/app/(user)/(protected)/guard";
 export const loadWalletBalanceScreen = createLoader({
   access: "authenticated",
   key: async (props: ScreenProps<{ slug: string }>): Promise<[string]> => [(await props.params).slug],
-  load: async ({ user }, slug) => {
+  load: async ({ getUser }, slug) => {
     const config = getCurrencyConfigBySlug(slug);
     if (!config) notFound();
-    const record = await requireUserRecord(user, "/login");
+    const record = await requireUserRecord(await getUser(), "/login");
     // /api/me/wallet と同じ ServerService 呼び出し(業務ロジックは二重化しない)
     const balances = await walletService.search({ where: { field: "user_id", op: "eq", value: record.id } });
     return { slug, label: config.label, phoneNumber: record.phoneNumber, wallets: balances.results ?? [] };
