@@ -162,10 +162,17 @@ test("取らない時(enabled: false / key null)は false、条件が変わる�
 
 test("useDomainList の suspense: 仮の [] は数えず、本物の結果(0 件でも)で true になる", async () => {
   const reply = deferred<string[]>();
-  const view = await mount(() => useDomainList<string>("x", () => reply.promise, { suspense: true }), undefined);
+  // 仮の値がある時、SWR は取得を描画の後のタイマーで始める。始まる前に結果を渡すと act がそれを待たない
+  const started = deferred<void>();
+  const fetcher = () => {
+    started.resolve();
+    return reply.promise;
+  };
+  const view = await mount(() => useDomainList<string>("x", fetcher, { suspense: true }), undefined);
   assert.deepEqual([view.now().isLoaded, view.now().data], [false, []]);
   // 仮の配列は外へ出ない(呼び手が書き換えても次の画面に残らない)
   view.now().data.push("dirty");
+  await act(async () => started.promise);
   await act(async () => reply.resolve([]));
   assert.deepEqual([view.now().isLoaded, view.now().data], [true, []]);
   await view.unmount();
