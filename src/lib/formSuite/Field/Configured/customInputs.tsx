@@ -14,17 +14,34 @@ const CustomFormInputsContext = createContext<Readonly<Record<string, ResolvedFo
 /** 生成された一覧の項目(plugs の点 formInputs。門番の欄 domain・requires は読まない) */
 export type FormInputPlug = { readonly plug: FormInputItem };
 
-/** 項目ごとの部品(React.lazy は項目 1 つに 1 回だけ。一覧が描くたびに作り直されても部品は同じ) */
+/**
+ * 項目ごとの部品(React.lazy は項目 1 つに 1 回だけ。一覧が描くたびに作り直されても部品は同じ)。
+ * React.lazy は読み込みの失敗を覚え続けるので、失敗したら部品を作り直し、エラー画面の「再試行」で読み直せるようにする
+ */
 const resolvedByItem = new WeakMap<FormInputItem, ResolvedFormInput>();
 const resolveFormInput = (item: FormInputItem): ResolvedFormInput => {
   const known = resolvedByItem.get(item);
   if (known) return known;
-  const resolved = { ...item, Part: lazy(item.load) };
+  const load: FormInputItem["load"] = async () => {
+    try {
+      return await item.load();
+    } catch (error) {
+      part = lazy(load);
+      throw error;
+    }
+  };
+  let part = lazy(load);
+  const resolved: ResolvedFormInput = {
+    ...item,
+    get Part() {
+      return part;
+    },
+  };
   resolvedByItem.set(item, resolved);
   return resolved;
 };
 
-/** 項目ごとに React.lazy を 1 回だけ作る（本体は使う画面で初めて読み込む） */
+/** 項目ごとの部品を引く（本体は使う画面で初めて読み込む） */
 export function resolveFormInputs(inputs: Readonly<Record<string, FormInputItem>>): Record<string, ResolvedFormInput> {
   return Object.fromEntries(Object.entries(inputs).map(([name, item]) => [name, resolveFormInput(item)]));
 }
