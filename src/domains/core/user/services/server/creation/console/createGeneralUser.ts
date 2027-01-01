@@ -16,6 +16,7 @@ import {
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userBase } from "../../userBase";
+import { assertPasswordRule } from "./assertPasswordRule";
 import { providerAccountItem } from "./providerAccount";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
@@ -36,9 +37,7 @@ function validateInput(input: CreateGeneralUserInput): void {
     throw new DomainError("メールアドレスを入力してください");
   }
 
-  if (!input.password) {
-    throw new DomainError("パスワードを入力してください");
-  }
+  assertPasswordRule(input.password);
 }
 
 /**

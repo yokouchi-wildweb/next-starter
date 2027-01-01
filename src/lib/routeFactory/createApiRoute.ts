@@ -9,7 +9,7 @@ import type { RecaptchaAction } from "@/lib/recaptcha";
 import { RECAPTCHA_DEBUG, RECAPTCHA_V2_INTERNALS, RECAPTCHA_V3_INTERNALS, verifyRecaptcha, verifyRecaptchaV2 } from "@/lib/recaptcha/server";
 import { BackendNoneSelectedError } from "@/lib/backends";
 import { BACKEND_NOT_CONFIGURED_CODE, BACKEND_NOT_SELECTED_CODE, isBackendNotConfiguredError, isDomainError, toDomainErrorBody } from "@/lib/errors";
-import { readClientIp } from "@/lib/request";
+import { readClientIp, subnetOf } from "@/lib/request";
 import { runWithUserDirtyTracking } from "@/lib/userDirty/server";
 import { runWithCacheTags } from "@/lib/cacheTags/server";
 import { runWithEntryKicks, WriteFrozenError } from "@/lib/drizzle";
@@ -121,8 +121,8 @@ export type ApiRouteBaseConfig<TCategory extends string = string> = {
    */
   rateLimit?: TCategory;
   /**
-   * サブネット単位（/24）のレート制限カテゴリ
-   * 指定するとIPの上位3オクテットでレート制限が適用される
+   * サブネット単位（IPv4 /24・IPv6 /64）のレート制限カテゴリ
+   * 指定すると lib request の subnetOf の値を鍵にレート制限が適用される
    * iCloud Private Relay 等でIPが分散する攻撃に有効
    */
   rateLimitSubnet?: TCategory;
@@ -149,7 +149,7 @@ export type ApiRouteBaseConfig<TCategory extends string = string> = {
   onRejected?: (rejection: RouteRejection<TCategory>, req: NextRequest) => Promise<void> | void;
 };
 
-/** Factory 自身が断った理由(onRejected に渡す)。identifier = 数えた鍵(IP か /24 のサブネット) */
+/** Factory 自身が断った理由(onRejected に渡す)。identifier = 数えた鍵(IP か、subnetOf のサブネット "a.b.c.0/24"・"a:b:c:d::/64") */
 export type RouteRejection<TCategory extends string = string> =
   | { kind: "rateLimit"; scope: "ip" | "subnet"; category: TCategory; identifier: string }
   | { kind: "recaptcha"; version: "v2" | "v3"; outcome: "failed" | "challenge"; error?: string; score?: number };
@@ -334,11 +334,11 @@ export function makeRouteCore<TCategory extends string = string>(
             }
           }
 
-          // サブネット単位（/24）レート制限チェック
+          // サブネット単位（IPv4 /24・IPv6 /64）レート制限チェック
           if (config.rateLimitSubnet) {
             // IP の読み方は監査・端末の記録と同じ readClientIp に揃える（ヘッダーごとに別の値を鍵にしない）
             const ip = readClientIp(req.headers) ?? "unknown";
-            const subnet = ip.split(".").slice(0, 3).join(".");
+            const subnet = subnetOf(ip);
             const limit = await rateLimit.checkRateLimit(config.rateLimitSubnet, subnet);
             if (!limit.allowed) {
               const retryAfterSeconds = Math.max(1, Math.ceil((limit.resetAt.getTime() - Date.now()) / 1000));

@@ -4,6 +4,7 @@
 // - 外部・自前の身元つきの券: 身元の表で引く。管理者が削除した(論理削除の)利用者 → 403 email_unavailable(D122)/ 本登録済み → 409 already_registered /
 //   退会者 → 1 か所の判断(./withdrawn.ts)の後に戻す / 古い仮の行 pending → 戻す(Q9)/ 居ない → メールで同じ確かめ
 //   (新しい身元のメールが退会者のものなら、その人に戻して身元を結ぶ D63 (1))
+//   身元で見つけた人を戻す前に、同じ受信箱(ぴったり同じ・Gmail の点違い、D178)の本登録済みの人がほかに居れば 409(その人の手段で案内、D185)
 // - メールの券: 正規化したメールの利用者(../duplicates)。論理削除の行だけ → 403 email_unavailable / 本登録済み → 409(当たった人の手段で案内)/
 //   退会者・仮の行 → 戻す / 居ない → 新規
 // - 戻す人の券が、その人の全セッション失効の境目(退会など)より前に開いた物なら 400 ticket_invalid(期限切れと同じ。フォームを見せる時・送る時)。
@@ -54,9 +55,14 @@ export function createResolveSignupTarget(deps: SignupTargetDeps) {
       if (found) {
         if (found.user.deletedAt) throw new EmailUnavailableError();
         const { id: userId, status, sessionsInvalidatedAt } = found.user;
+        if (status !== "withdrawn" && status !== "pending") throw new AlreadyRegisteredError({ means: "none", providers: [] });
         if (status === "withdrawn") assertWithdrawnMayReturn();
-        if (status === "withdrawn" || status === "pending") return returnTo({ userId, status, sessionsInvalidatedAt }, input.ticketOpenedAt);
-        throw new AlreadyRegisteredError({ means: "none", providers: [] });
+        // 戻す人の行は本登録済みに数えないので、当たるのはほかの人だけ
+        if (input.email) {
+          const holder = await deps.findAccountsByEmail(input.email, { providers: input.providers, tx: input.tx });
+          if (holder.registered) throw new AlreadyRegisteredError({ means: holder.means, providers: holder.providers });
+        }
+        return returnTo({ userId, status, sessionsInvalidatedAt }, input.ticketOpenedAt);
       }
     }
     if (!input.email) return { kind: "new" };

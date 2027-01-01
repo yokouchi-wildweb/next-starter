@@ -25,7 +25,7 @@ export const POST = createApiRoute(
 ```
 
 - 識別子は `readClientIp` で読んだ IP(読めなければ `"unknown"`)
-- `rateLimitSubnet: "<カテゴリ>"` = IP の上位 3 オクテット(/24)を識別子にする。IP が散らばる送り手(iCloud Private Relay 等)に効く。`rateLimit` と並べて書ける
+- `rateLimitSubnet: "<カテゴリ>"` = IP のサブネット(lib request の `subnetOf`: IPv4 は /24 で `"a.b.c.0/24"`、IPv6 は /64 で `"a:b:c:d::/64"`、読めなければ `"unknown"`)を識別子にする。IP が散らばる送り手(iCloud Private Relay 等)に効く。`rateLimit` と並べて書ける
 
 ### 値を変える・カテゴリを足す
 

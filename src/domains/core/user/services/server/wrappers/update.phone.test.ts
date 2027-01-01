@@ -3,6 +3,7 @@
 // 管理者の更新が電話番号を利用者の行だけに書くことの検査(DB・提供元なし。行の土台・節目・重複の確かめ・受け口の項目は偽物)。
 // - 番号の変更・消去は受け口 userProviderAccount の操作を 1 つも呼ばない。行を書き、節目 attributesChanged に phoneNumber を出す
 // - 使われている番号は、同じ保存でメールも変えていても、提供元に書く前に 409(行も書かない)
+// - ロールは書かない(今と違う値は 400、変えるのは changeRole だけ)
 // - メールの変更は今まで通り setLoginEmail → 節目の TX で settle
 // 実行: pnpm test src/domains/core/user/services/server/wrappers/update.phone.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
@@ -117,4 +118,14 @@ test("+810… は +81… にして書く。前に +810… で保存した同じ�
     current.phoneNumber = saved;
   }
   assert.deepEqual(calls, []);
+});
+
+test("ロール: 今と違う値は 400 で何も書かない、同じ値は通してロールを書かない", async () => {
+  for (const role of ["admin", "", null]) {
+    await assert.rejects(update("u1", { name: "b", role } as never), (e: { status?: number }) => e.status === 400);
+  }
+  assert.deepEqual(calls, []);
+  await update("u1", { name: "b", role: "user" } as never);
+  assert.deepEqual(calls, ["row", "attributesChanged:name"]);
+  assert.deepEqual(written, [{ name: "b" }]);
 });

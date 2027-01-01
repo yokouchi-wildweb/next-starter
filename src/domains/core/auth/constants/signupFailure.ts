@@ -23,7 +23,7 @@
  * - password_missing / password_set_failed: パスワードが無い / 提供元のアカウント・パスワードの用意に失敗
  * - user_not_found: パスワード再設定でパスワードを持つ利用者が無い(404 account_not_found、D79)
  * - link_generation_failed / mail_send_failed: 02-6 までの Firebase の再設定のリンクの生成 / メールの送信の失敗(前の記録の値として残す)
- * - rate_limited_ip / rate_limited_subnet: ルートの回数制限(IP / /24)で断った(429。区切りごとに最初の 1 回だけ記録)
+ * - rate_limited_ip / rate_limited_subnet: ルートの回数制限(IP / サブネット)で断った(429。区切りごとに最初の 1 回だけ記録)
  * - recaptcha_failed / recaptcha_challenge: reCAPTCHA で断った(403)/ v2 の追加の認証を求めた(428)。版・誤り・点数は metadata
  *
  * 足す時は、集計の SQL・管理画面の表示も同じ commit で揃える。

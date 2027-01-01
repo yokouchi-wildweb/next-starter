@@ -18,7 +18,7 @@
 //   text      文字列系: Zod で .trim()、必須なら .min(1)、任意なら emptyToNull を通す
 //   emailFormat メールアドレスの形: Zod で .email()、任意なら "" も通す
 //   requiredByRefine Zod の式が値の無いこと（undefined）も通すので、必須は .refine で確かめる
-//   hashOnWrite 保存前にハッシュする（Zod の transform で createHashPreservingNullish）
+//   hashOnWrite 保存前にハッシュする（Zod の transform で lib passwordHash の hashPasswordPreservingNullish）
 //   enumValues 値は項目の options のどれか（Zod は z.enum、TS は値の union、列は生成器が別扱い）
 //   numeric   数値系: 選択肢の値を数値で読む、デフォルト値を数値で読む
 //   media     メディア列（storage binding の対象。1 列 = 1 ファイル。複数は mediaCollection）

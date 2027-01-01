@@ -53,7 +53,7 @@
 どの入口(メールの確かめのリンク・外部の提供元・事前登録 `/entry`・招待)も同じ流れ: 本人確認 → 登録の券(httpOnly の Cookie、1 時間)→ 本登録フォーム → 送った時に初めて利用者を作る(仮の行 pending は作らない)。API・形・誤りのコードは [API.md](./API.md)「確かめのリンク・登録の券・メールの正規化・重複の確かめ」「登録の流れ」。
 
 - 重複は 3 つの時点で確かめる: リンクを送る時・外部の提供元から戻った時・送信の時(最後は DB の unique、02-10)。当たれば当たった人の手段で案内(D86)
-- 退会者が戻るのは登録の道だけ(D124): 本人確認の後の 1 か所の判断(設定 `withdrawn`: `rejoin` = 同じ users.id に戻す / `refuse` = 断る)。フォームは普通の本登録フォーム(名前の初期値も普通の登録と同じ、規約も取り直す)。退会者のログイン(メール + パスワード・外部の提供元の入口 login)は 403 `account_unavailable`「このアカウントは利用できません」(券もセッションも出さない)。退会は全部の端末のセッションを失効させ、同じ users.id に戻っても前のセッションは使えない。退会より前に開いた登録の券は 400 `ticket_invalid` で最初からやり直す
+- 退会者が戻るのは登録の道だけ(D124): 本人確認の後の 1 か所の判断(設定 `withdrawn`: `rejoin` = 同じ users.id に戻す / `refuse` = 断る)。同じ受信箱(ぴったり同じ・Gmail の点違い)の本登録済みの人がほかに居れば、メールでも外部の身元でも戻さず `already_registered`。フォームは普通の本登録フォーム(名前の初期値も普通の登録と同じ、規約も取り直す)。退会者のログイン(メール + パスワード・外部の提供元の入口 login)は 403 `account_unavailable`「このアカウントは利用できません」(券もセッションも出さない)。退会は全部の端末のセッションを失効させ、同じ users.id に戻っても前のセッションは使えない。退会より前に開いた登録の券は 400 `ticket_invalid` で最初からやり直す
 - 管理者が削除した(論理削除の)利用者のメール・身元の登録は断る(D122): 403 `email_unavailable`「このメールアドレスはご利用いただけません」+ 問い合わせの道(`withdrawnRefusal.contactPath`)。リンクを送る時・続ける時・外部の提供元の戻り・送信のどこでも。戻さず作り直さない
 - サインアップの入切は門番の規則 `src/featureGate/rules/signup.ts`(閉で画面・API とも `/signup-closed` へ)、mode は `user/config.ts` の `signupMode`(`earlyRegistration` では `/signup` → `/entry`、送る口は同じで入口 `entry`)
 - 管理画面からのユーザー作成は登録の流れを通らない(user ドメインの `services/server/creation/console/`)
@@ -108,7 +108,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
 - 戻りの順: state の照合 → 提供元の誤り・コード無し → 頼んだ用途の組が今も使えるか(閉じた用途は落とし、全部無ければ `not_available`)→ 足す時は今のセッションが始めた利用者のままか → 項目の `verify`(頼んだ用途つき)→ 身元の発行元が項目の `issuer` と同じか(違えば断る。自前の `"local"` を名乗る項目は 500)
 - ログイン(`connections/login.ts`): 身元の表 `auth_identities` で (issuer, subject) を引く(Internals「身元と用途の表」)
   - 開始のクエリ `intent`(`login` 既定 | `signup` = 登録の画面の入口、流れの cookie が運ぶ): 退会者の身元に戻った時だけ分かれる。`login` = `account_unavailable`、`signup` = 登録の道。管理者が削除した利用者の身元・メール = `email_unavailable`
-  - 居ない・古い仮の行・入口 signup の退会者: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`。身元は入口 login の券に残し、ログインの後に `POST /api/me/connections/claim-ticket` が結ぶ: 券の頼んだ用途を全部付ける)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・頼んだ用途・許した範囲・鍵(`@/lib/crypto` で暗号にしたまま、券の寿命の間だけ)・行き先 = 開始の `redirect_after`
+  - 居ない・古い仮の行・入口 signup の退会者: 利用者を作らず登録の券を開いて本登録フォームへ(`handToSignup`)。退会者は 1 か所の判断(`refuse` = `withdrawn`)、メールが無い = `email_required`(D75)、メールが本登録済みの人の物 = `already_registered`(クエリ `means`・`provider`。身元は入口 login の券に残し、ログインの後に `POST /api/me/connections/claim-ticket` が結ぶ: 券の頼んだ用途を全部付ける。退会者・古い仮の行の身元だった時は、身元がその行の物のままなので結べず 409 `held_by_other`、ログインはできる)。券は確かめたメール・身元と届いた情報(提供元の表示名 = 名前の初期値)・頼んだ用途・許した範囲・鍵(`@/lib/crypto` で暗号にしたまま、券の寿命の間だけ)・行き先 = 開始の `redirect_after`
   - 本登録の送信(`signup/externalGrants.ts`、D149): 券の頼んだ用途のうち今も開いた物を全部付ける(許可・鍵・情報の入れ物・新しい許可の `granted`。1 人の上限に達した用途は付けずに記録)
   - `bindVerifiedIdentity`(手段 `oauth`): 身元に用途 login の許可が無ければセッションを出さず `no_login_grant`(D54 (5) D100)
   - 居る利用者: 頼んだ用途の足りない分を足す(下の「つなぐ」と同じ 1 つの取引。1 人の上限などで足せなければ記録してログインは進める)→ `establishSession`

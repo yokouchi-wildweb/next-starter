@@ -20,7 +20,8 @@ export type CreateDemoUserInput = {
   profileData?: Record<string, unknown>;
 };
 
-export type UpdateUserInput = Partial<UserOptionalFields> & {
+/** role は無い: ロールを変えるのは changeRole だけ(今と違う role が来ると 400) */
+export type UpdateUserInput = Partial<Omit<UserOptionalFields, "role">> & {
   profileData?: Record<string, unknown>;
   user_tag_ids?: string[];
 };

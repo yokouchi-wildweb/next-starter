@@ -22,8 +22,8 @@ import { userConfig } from "@/domains/user/config";
 import { normalizePhoneNumber } from "@/domains/core/user/utils/phoneNumber";
 import { normalizeEmail } from "@/utils/normalizeEmail";
 
-/** 節目 attributesChanged が知らせる属性 */
-const LIFECYCLE_ATTRIBUTES = ["name", "email", "phoneNumber", "role"] as const satisfies readonly UserLifecycleAttribute[];
+/** この更新が節目 attributesChanged で知らせる属性(ロールは changeRole が知らせる) */
+const LIFECYCLE_ATTRIBUTES = ["name", "email", "phoneNumber"] as const satisfies readonly UserLifecycleAttribute[];
 
 /** 値が来ているか(未指定・null・空文字は来ていない扱い) */
 function hasValue(value: unknown): boolean {
@@ -72,6 +72,11 @@ async function applyUpdate(
     throw new DomainError("ユーザーが見つかりません", { status: 404 });
   }
 
+  // ロールは changeRole(監査つき)だけが書く。今と同じ値は通し、違う値は黙って捨てずに断る。本人のスキーマは今までどおり落とす
+  if (schema === UserUpdateByAdminSchema && untrusted.role !== undefined && untrusted.role !== current.role) {
+    throw new DomainError("ロールはこの更新では変更できません(ロール変更の操作を使ってください)", { status: 400 });
+  }
+
   const result = await schema.safeParseAsync(restRawData);
 
   if (!result.success) {
@@ -111,7 +116,7 @@ async function applyUpdate(
 
   // ユーザー情報の更新 (表示名が変わる場合・デモから通常に戻す場合は一意性ガードを通す)
   const nameForGuard = resolveUserNameForGuard(current, updatePayload);
-  // 名前・メール・電話・ロールのうち値が変わった鍵(節目 attributesChanged)
+  // 名前・メール・電話のうち値が変わった鍵(節目 attributesChanged)
   const changedAttributes = LIFECYCLE_ATTRIBUTES.filter(
     (key) => updatePayload[key] !== undefined && updatePayload[key] !== current[key],
   );
@@ -134,9 +139,9 @@ async function applyUpdate(
         });
 
   // プロフィールデータの更新
-  const effectiveRole = (updatePayload.role ?? current.role) as UserRoleType;
-  if (profileData && hasRoleProfile(effectiveRole)) {
-    await userProfileService.upsertProfile(id, effectiveRole, profileData);
+  const role = current.role as UserRoleType;
+  if (profileData && hasRoleProfile(role)) {
+    await userProfileService.upsertProfile(id, role, profileData);
   }
 
   // ユーザータグの同期

@@ -84,8 +84,21 @@ test("回数制限(IP・サブネット)で断ると 429 のまま、onRejected 
   assert.equal((await subnet.json()).silent, true);
   assert.deepEqual(seen, [
     { rejection: { kind: "rateLimit", scope: "ip", category: "ipCat", identifier: "10.1.2.3" }, requestId: "req-1" },
-    { rejection: { kind: "rateLimit", scope: "subnet", category: "subnetCat", identifier: "10.1.2" }, requestId: "req-1" },
+    { rejection: { kind: "rateLimit", scope: "subnet", category: "subnetCat", identifier: "10.1.2.0/24" }, requestId: "req-1" },
   ]);
+});
+
+test("サブネットの鍵: IPv6 は /64 でまとまり(同じ契約の別のアドレスは同じ鍵)、IP が読めなければ unknown", async () => {
+  const seen: Seen[] = [];
+  denied.add("subnetCat");
+  for (const ip of ["2001:db8:1:2::1", "2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:3::1", ""]) {
+    assert.equal((await call(route(seen), { "x-forwarded-for": ip })).status, 429);
+  }
+  const keys = seen.map((s) => s.rejection.identifier);
+  assert.equal(keys[0], "2001:db8:1:2::/64");
+  assert.equal(keys[1], keys[0]);
+  assert.equal(keys[2], "2001:db8:1:3::/64");
+  assert.equal(keys[3], "unknown");
 });
 
 test("reCAPTCHA: v3 の失敗 403・中間の点数の 428・v2 の失敗 403 で呼ばれる(版・誤り・点数)", async () => {

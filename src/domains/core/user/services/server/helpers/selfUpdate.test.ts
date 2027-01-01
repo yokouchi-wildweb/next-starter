@@ -29,7 +29,7 @@ mock.module("../userBase", {
   namedExports: {
     baseOptions: { belongsToManyRelations: [] },
     userBase: {
-      get: async (id: string) => ({ id, role: "user", status: "active", isDemo: false, name: "前の名前", email: "u@example.com", avatarUrl: null }),
+      get: async (id: string) => ({ id, role: id === "a" ? "admin" : "user", status: "active", isDemo: false, name: "前の名前", email: "u@example.com", avatarUrl: null }),
       update: async (id: string, values: Record<string, unknown>) => {
         written.push(values);
         return { id, role: "user", ...values };
@@ -70,8 +70,16 @@ test("自前の身元を持つ一般の利用者は自分の名前を保存で�
 test("本人のスキーマは管理者専用の項目を落とす", async () => {
   const parsed = await selfUpdateSchema(member).parseAsync({ role: "admin", name: "n" });
   assert.equal("role" in parsed, false);
-  const byAdmin = await selfUpdateSchema(admin).parseAsync({ role: "admin" });
-  assert.equal((byAdmin as { role?: string }).role, "admin");
+  const byAdmin = await selfUpdateSchema(admin).parseAsync({ role: "admin", adminMemo: "m" });
+  assert.deepEqual(byAdmin, { adminMemo: "m" }, "ロールは管理者のスキーマにも無い");
+});
+
+test("管理者本人の更新: 今と違うロールは 400 で何も書かない、同じロールは通してロールを書かない", async () => {
+  written.length = 0;
+  await assert.rejects(updateSelf(admin, { name: "新しい名前", role: "user" } as never), (e: { status?: number }) => e.status === 400);
+  assert.deepEqual(written, []);
+  await updateSelf(admin, { name: "新しい名前", role: "admin" } as never);
+  assert.deepEqual(written, [{ name: "新しい名前" }]);
 });
 
 test("update はセッションを読まない", () => {

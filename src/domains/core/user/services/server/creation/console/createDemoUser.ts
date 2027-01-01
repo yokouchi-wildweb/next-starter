@@ -12,7 +12,6 @@ import {
   type UserRoleType,
 } from "@/domains/core/user/constants";
 import { DomainError } from "@/lib/errors";
-import { passwordRuleSchema } from "@/lib/passwordHash";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
 import { hashPassword } from "@/lib/passwordHash/server";
@@ -23,6 +22,7 @@ import { recordStatusTransition } from "@/domains/core/user/services/server/stat
 import { userProfileService } from "@/domains/core/userProfile/services/server/userProfileService";
 import type { CreateDemoUserInput } from "../../../types";
 import { userBase } from "../../userBase";
+import { assertPasswordRule } from "./assertPasswordRule";
 import { providerAccountItem } from "./providerAccount";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns, type DbTransaction } from "@/lib/crud/server";
@@ -52,12 +52,6 @@ export async function createDemoUser(data: CreateDemoUserInput): Promise<User> {
   }
 
   return user;
-}
-
-/** パスワードの決まり(lib passwordHash の passwordRuleSchema、登録・管理者の設定と同じ)。合わなければ 400 */
-function assertPasswordRule(password: string | null | undefined): void {
-  const checked = passwordRuleSchema.safeParse(password);
-  if (!checked.success) throw new DomainError(checked.error.errors[0]?.message ?? "パスワードを入力してください", { status: 400 });
 }
 
 async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {

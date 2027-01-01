@@ -129,7 +129,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 
 | 口 | 引数 → 戻り値 | 中身 |
 |------|------|------|
-| `resolveSignupTarget` | `({ email, identity, providers, ticketOpenedAt, tx? })` → `{ kind: "new" }` \| `{ kind: "return", userId, status }` | 相手を決める(券を開く時・フォームを見せる時・送信の時に同じ判断)。管理者が削除した(論理削除の)利用者のメール・身元 = 403 `email_unavailable`(`EmailUnavailableError`、D122)。本登録済み = 409 `already_registered`(`details: { means, providers }`)、退会者 = 1 か所の判断。`ticketOpenedAt` = 読んだ券を開いた時刻(これから開く時は null): 戻す人の失効の境目(退会など)より前なら 400 `ticket_invalid` |
+| `resolveSignupTarget` | `({ email, identity, providers, ticketOpenedAt, tx? })` → `{ kind: "new" }` \| `{ kind: "return", userId, status }` | 相手を決める(券を開く時・フォームを見せる時・送信の時に同じ判断)。管理者が削除した(論理削除の)利用者のメール・身元 = 403 `email_unavailable`(`EmailUnavailableError`、D122)。本登録済み = 409 `already_registered`(`details: { means, providers }`。身元で見つけた退会者・古い仮の行も、同じ受信箱の本登録済みの人がほかに居れば同じ 409)、退会者 = 1 か所の判断。`ticketOpenedAt` = 読んだ券を開いた時刻(これから開く時は null): 戻す人の失効の境目(退会など)より前なら 400 `ticket_invalid` |
 | `assertWithdrawnMayReturn` | `()` | 設定 `withdrawn` が `refuse` なら 403 `withdrawn_refused`(`details: { contactPath }`、文言 `withdrawnRefusal.message`) |
 | `readSignupFormView` | `(token, { providers })` → フォームの値 | 下の `GET /api/auth/signup/ticket` |
 | `submitSignup` | `({ token, form, providers, responseCookies, ip?, acquisition?, pendingInviteCode? })` → `{ user, destination, requiresReactivation, inviteCode, isRejoin }` | 下の `POST /api/auth/signup/submit` |

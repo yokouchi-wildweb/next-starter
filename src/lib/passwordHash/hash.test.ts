@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { hashPassword, needsRehash, passwordHashMethodOf, verifyPassword } from "./server";
+import { hashPassword, hashPasswordPreservingNullish, needsRehash, passwordHashMethodOf, verifyPassword } from "./server";
 
 const PASSWORD = "pw-fixture-123";
 const OLD =
@@ -21,6 +21,15 @@ test("新しいハッシュは Argon2id の PHC の形で、毎回違う salt、
   assert.equal(await verifyPassword(`${PASSWORD} `, first), false);
   assert.equal(passwordHashMethodOf(first), "argon2id");
   assert.equal(needsRehash(first), false);
+});
+
+test("任意の項目用: undefined はそのまま、null と空文字は null、ほかは今の形のハッシュ", async () => {
+  assert.equal(await hashPasswordPreservingNullish(undefined), undefined);
+  assert.equal(await hashPasswordPreservingNullish(null), null);
+  assert.equal(await hashPasswordPreservingNullish(""), null);
+  const hash = await hashPasswordPreservingNullish(PASSWORD);
+  assert.equal(passwordHashMethodOf(hash), "argon2id");
+  assert.equal(await verifyPassword(PASSWORD, hash), true);
 });
 
 test("固定の値: 古い形も今の形も照合に通り、違うパスワードは通らない", async () => {

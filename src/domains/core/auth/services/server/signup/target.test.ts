@@ -1,5 +1,6 @@
 // src/domains/core/auth/services/server/signup/target.test.ts
 // 登録の相手の判断(偽物の読み口、DB 不要): 身元つき・メールの券、本登録済み 409・退会者(戻す / 断る、前の名前は使わない D124)・古い仮の行・新規・
+// 身元で見つかった退会者・仮の行でも、同じ受信箱の本登録済みの人がほかに居れば 409(D185)・
 // 退会より前に開いた券 = 400 ticket_invalid(同じ秒は通す)・
 // 管理者が削除した利用者のメール・身元 = 403 email_unavailable(D122。続ける・フォームを見せる・送信・外部の提供元の戻りが同じ判断を通る)
 // 実行: pnpm test src/domains/core/auth/services/server/signup/target.test.ts
@@ -81,6 +82,24 @@ test("身元つきの券: 身元の利用者が退会者なら戻す・本登録
   state.identityUser = null;
   state.hit = { ...none, withdrawn: true, userId: "u5", returning: { userId: "u5", status: "withdrawn", sessionsInvalidatedAt: null } };
   assert.equal((await resolve({ email: "a@example.com", identity, providers, ticketOpenedAt: null })).kind, "return", "新しい身元のメールが退会者のもの = その人に戻す");
+});
+
+test("身元で見つかった退会者・仮の行: 同じ受信箱の本登録済みの人が居れば 409(その人の手段)、居なければ同じ id に戻す", async () => {
+  const byIdentity = (email: string | null) => resolve({ email, identity, providers, ticketOpenedAt: null });
+  for (const status of ["withdrawn", "pending"] as const) {
+    state.identityUser = { id: "u7", status, name: "はなこ" };
+    state.hit = { ...none, registered: true, means: "password", userId: "u8" };
+    await assert.rejects(byIdentity("a.bc@gmail.com"), (error: unknown) =>
+      codeOf("already_registered")(error) && JSON.stringify((error as DomainError).details) === JSON.stringify({ means: "password", providers: [] }),
+    );
+    assert.deepEqual(await byIdentity(null), { kind: "return", userId: "u7", status }, "メールの無い券は確かめる物が無い");
+    state.hit = { ...none, withdrawn: true, userId: "u7", returning: { userId: "u7", status, sessionsInvalidatedAt: null } };
+    assert.deepEqual(await byIdentity("a.bc@gmail.com"), { kind: "return", userId: "u7", status });
+  }
+  config.withdrawn = "refuse";
+  state.identityUser = { id: "u7", status: "withdrawn", name: "はなこ" };
+  state.hit = { ...none, registered: true, means: "password", userId: "u8" };
+  await assert.rejects(byIdentity("a.bc@gmail.com"), codeOf("withdrawn_refused"), "退会者を断る設定の断りが先(外部の提供元の戻りと同じ順)");
 });
 
 test("戻す人の失効の境目より前に開いた券は 400 ticket_invalid(メール・身元のどちらで当たっても)、同じ秒・後・境目なしは戻す", async () => {

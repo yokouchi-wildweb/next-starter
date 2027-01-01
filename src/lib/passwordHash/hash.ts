@@ -115,6 +115,14 @@ export const hashPassword = async (password: string): Promise<string> => {
   return `$argon2id$v=19$m=${CURRENT.memory},t=${CURRENT.passes},p=${CURRENT.lanes}$${toBase64(salt)}$${toBase64(digest)}`;
 };
 
+/**
+ * 任意の項目のハッシュ化(生成した schema の fieldType password が使う)。undefined = undefined(書かない)、null と空文字 = null(消す)
+ */
+export const hashPasswordPreservingNullish = async (value: string | null | undefined): Promise<string | null | undefined> => {
+  if (value === undefined) return undefined;
+  return value ? hashPassword(value) : null;
+};
+
 /** 保存の値の方式と強さで、パスワードから digest を作る */
 function derive(
   password: string,

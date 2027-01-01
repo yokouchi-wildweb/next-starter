@@ -8,7 +8,6 @@ import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
-import { passwordRuleSchema } from "@/lib/passwordHash";
 import { hashPassword } from "@/lib/passwordHash/server";
 import { assertEmailAvailability } from "@/domains/core/user/services/server/helpers/assertEmailAvailability";
 import { withEmailUnique } from "@/domains/core/user/services/server/helpers/emailMatch";
@@ -17,6 +16,7 @@ import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders
 import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userBase } from "../../userBase";
+import { assertPasswordRule } from "./assertPasswordRule";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
 import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
@@ -35,13 +35,7 @@ function validateInput(input: CreateAdminInput): void {
     throw new DomainError("メールアドレスを入力してください");
   }
 
-  if (!input.password) {
-    throw new DomainError("パスワードを入力してください");
-  }
-  const rule = passwordRuleSchema.safeParse(input.password);
-  if (!rule.success) {
-    throw new DomainError(rule.error.errors[0]?.message ?? "パスワードの形式が正しくありません");
-  }
+  assertPasswordRule(input.password);
 }
 
 /**

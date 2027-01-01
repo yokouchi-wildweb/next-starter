@@ -77,8 +77,8 @@ function fieldLine(uses, { name, label, type, required, fieldType, defaultValue 
     }
   }
   if (isHashOnWriteFieldType(fieldType)) {
-    uses.createHashPreservingNullish = true;
-    segments.push(`\n    .transform(async (value) => await createHashPreservingNullish(value))`);
+    uses.hashPasswordPreservingNullish = true;
+    segments.push(`\n    .transform(async (value) => await hashPasswordPreservingNullish(value))`);
   }
   if (defaultValue !== undefined) segments.push(`.default(${formatSchemaDefault(defaultValue)})`);
   segments.push(",");
@@ -88,7 +88,7 @@ function fieldLine(uses, { name, label, type, required, fieldType, defaultValue 
 function buildImports(uses) {
   const importStatements = [];
   if (uses.emptyToNull) importStatements.push(`import { emptyToNull } from "@/utils/string";`);
-  if (uses.createHashPreservingNullish) importStatements.push('import { createHashPreservingNullish } from "@/utils/hash";');
+  if (uses.hashPasswordPreservingNullish) importStatements.push('import { hashPasswordPreservingNullish } from "@/lib/passwordHash/server";');
   if (uses.nullableDatetime || uses.requiredDatetime) {
     const datetimeImports = [];
     if (uses.nullableDatetime) datetimeImports.push("nullableDatetime");

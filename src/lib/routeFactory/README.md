@@ -198,7 +198,7 @@ export const POST = createApiRoute(
 | `access` | `RouteAccess` | **必須**。上の語彙表 |
 | `allowStatuses` | `readonly UserStatus[]` | 通す status（省略時は利用可能な status だけ） |
 | `skipForDemo` | `boolean` | 下の表 |
-| `rateLimit` / `rateLimitSubnet` | `TCategory`(wiring が `RateLimitCategory` を渡す) | IP / サブネット（/24）単位のレート制限(カテゴリの持ち主 `src/domains/core/rateLimit/config.ts`。lib はカテゴリの名前を知らず、`createRouteFactories` の型引数 `TCategory` で受ける) |
+| `rateLimit` / `rateLimitSubnet` | `TCategory`(wiring が `RateLimitCategory` を渡す) | IP / サブネット（IPv4 /24・IPv6 /64、lib request の `subnetOf`）単位のレート制限(カテゴリの持ち主 `src/domains/core/rateLimit/config.ts`。lib はカテゴリの名前を知らず、`createRouteFactories` の型引数 `TCategory` で受ける) |
 | `recaptcha` | `RecaptchaConfig` | reCAPTCHA v3（中間スコアは v2 チャレンジ） |
 | `onRejected` | `(rejection: RouteRejection, req) => Promise<void>` | Factory 自身が断った時(回数制限の 429 = `{ kind: "rateLimit", scope: "ip" \| "subnet", category, identifier }`・reCAPTCHA の 403 / 428 = `{ kind: "recaptcha", version, outcome: "failed" \| "challenge", error?, score? }`)に、答えが決まった後・返す前に監査の文脈の中で待って呼ぶ口(省略可)。口の誤りは記録して飲み込み、答えは変えない。例: 登録の API の失敗の記録(auth の `signupRejectionRecorder`) |
 | `maintenance` | `"pass"` \| `"always"` \| `{ write: "pass" \| "stop", display: "page" \| "json" }` | メンテナンスの宣言（省略 = `POST` 等は止める・`GET` 等は読む経路。`"pass"` = `POST` 等を通常の段だけ通す、`"always"` = 厳しい段でも、`{ write, display }` = `GET` で書く経路。Usage の「メンテナンス中の書き込みの停止」）。`createMeRoute` / `createDeviceRoute` も同じ |

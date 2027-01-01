@@ -250,7 +250,7 @@ test("レート制限: 注入した判定を IP とサブネットで呼び、�
   rateLimitCalls.length = 0;
   rateLimitAllowed = true;
   assert.equal((await call()).status, 200);
-  assert.deepEqual(rateLimitCalls, [["signup", "1.2.3.4"], ["signup", "1.2.3"]]);
+  assert.deepEqual(rateLimitCalls, [["signup", "1.2.3.4"], ["signup", "1.2.3.0/24"]]);
 
   rateLimitAllowed = false;
   const limited = await call();

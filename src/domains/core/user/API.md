@@ -22,6 +22,7 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 
 - 更新の入口: `userService.update(id, data)` = 認可済みの呼び手用（汎用 API は管理者限定、サーバー内の処理。管理者のスキーマで検証し、セッションは読まない）。`userService.updateSelf(actor, data)` = 本人用（`actor` は route の `ctx.user`。本人のスキーマ = 管理者専用の項目は落とす。管理者が自分を直す時は管理者のスキーマ。パスワードの持ち方では分けない）。
   - どちらも status とパスワードは書かない: data に `status` があると 400（状態は `changeStatus` / `withdrawUser` / `pauseUser` / `reactivateUser`。README「他のドメインから users を書く」）。
+  - ロールも書かない: 管理者のスキーマの更新（`update`・管理者本人の `updateSelf`）は、今と違う `role` があると 400、同じ値なら通す（ロールを変えるのは `changeRole`）。一般の利用者の `updateSelf` は今までどおり落とす。
 
 - 状態とセッションの境界の入口（他のドメイン用。シグネチャ）:
   - `pauseUser({ userId, fromStatus, tx? }) → User` / `reactivateUser({ userId, fromStatus, tx? }) → User`: 状態と遷移の履歴を節目の TX で書く（tx 省略 = ここで開く）
@@ -85,7 +86,7 @@ pending, active, inactive, suspended, banned, security_locked, withdrawn
 |---------|------|
 | `UserCoreSchema` | 全フィールドの基本スキーマ |
 | `UserOptionalSchema` | 更新用（フィールドをオプショナル化） |
-| `UserUpdateByAdminSchema` | 管理者による更新用（status は含まない） |
+| `UserUpdateByAdminSchema` | 管理者による更新用（status・role は含まない） |
 | `UserSelfUpdateSchema` | ユーザー自身による更新用 |
 
 ### 表示名のスキーマ

@@ -65,6 +65,7 @@ passwordRuleSchema.safeParse(" password123"); // 失敗: 先頭と末尾に空�
 | 名前(`./server`) | 返す物 |
 |---|---|
 | `hashPassword(password)` | 今の強さのハッシュ |
+| `hashPasswordPreservingNullish(value)` | 任意の項目用: undefined は undefined(書かない)、null と空文字は null(消す)、ほかは `hashPassword`。生成した schema の fieldType `password` が使う |
 | `verifyPassword(password, hash, firebaseKeys?)` | 合えば true。未設定・崩れた値・知らない形・上限を超える値は false。比較は `timingSafeEqual`。`firebaseKeys` は Firebase の形だけが使う |
 | `passwordHashMethodOf(hash)` | `"argon2id"` \| `"scrypt"` \| `"firebase-scrypt"`、知らない形は null |
 | `needsRehash(hash)` | 古い形・Firebase の形、または今の値のどれかより弱ければ true。知らない形は false |
