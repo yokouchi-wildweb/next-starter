@@ -1,12 +1,7 @@
 // src/lib/url/getAppBaseUrl.ts
 
-import { urlConfig } from "./config";
-
-/**
- * 本番のベース URL(設定の baseUrl)のプレースホルダー値。
- * fork 直後の未設定状態を検出するために使用する。
- */
-const PLACEHOLDER_URL = "https://example.com";
+import { PLACEHOLDER_BASE_URL, urlConfig } from "./config";
+import { isPlaceholderBaseUrl } from "./placeholderBaseUrl";
 
 /**
  * アプリの実行環境におけるベースURLを返す。
@@ -53,9 +48,9 @@ export function getAppBaseUrl(): string {
  * プレースホルダーや不正なURL形式は明示的なエラーメッセージで throw する。
  */
 function validateAndNormalize(raw: string): string {
-  if (raw === PLACEHOLDER_URL) {
+  if (isPlaceholderBaseUrl(raw)) {
     throw new Error(
-      "アプリのベースURLがプレースホルダー (https://example.com) のままです。" +
+      `アプリのベースURLがプレースホルダー (${PLACEHOLDER_BASE_URL}) のままです。` +
         "事業の素性の url(src/business/business.ts)を実環境のURLに更新するか、APP_BASE_URL 環境変数で上書きしてください。",
     );
   }

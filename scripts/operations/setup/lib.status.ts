@@ -48,7 +48,16 @@ export type StatusFacts = {
  * env ファイル 1 つ: 名前 → 値が入っているか・手元の URL を指すか(無いファイル = どれも入っていない)。
  * remote = その段のホスティング(Vercel)にその名前があるか(本番の段だけ、名前を読めた時だけ渡す。値は読まない)
  */
-export type EnvPresence = { file: string; isSet: (name: string) => boolean; isLocalUrl?: (name: string) => boolean; remote?: (name: string) => boolean };
+export type EnvPresence = {
+  file: string;
+  isSet: (name: string) => boolean;
+  isLocalUrl?: (name: string) => boolean;
+  remote?: (name: string) => boolean;
+  /** 値が見本(example.com)のままか */
+  isSample?: (name: string) => boolean;
+  /** 値が無い時に落ちる先(印 optionalIn の fallback)が見本のままか */
+  fallbackIsSample?: (name: string) => boolean;
+};
 
 /** セットアップ定義の要り方: always / backend・feature・connection が合った / 合わなかった / need.backend の口が選択表に無い / need が空(任意、guild D3) */
 export type NeedKind = "always" | "matched" | "unmatched" | "unselected" | "optional";
@@ -56,11 +65,11 @@ export type NeedKind = "always" | "matched" | "unmatched" | "unselected" | "opti
 export type ServiceState = "done" | "missing" | "unused" | "unselected";
 
 /**
- * missing = 足りない名前(手元の URL の名前も含む)、localUrl = そのうち手元の URL を指す名前、fallback = 無くてよい段で無かった名前の注意、
+ * missing = 足りない名前(手元の URL・見本の値の名前も含む)、localUrl = そのうち手元の URL を指す名前、sample = そのうち値か落ち先が見本のままの名前、fallback = 無くてよい段で無かった名前の注意、
  * vercel = 手元に無い(か手元の URL を指す)が Vercel にあるので満たした名前、
  * localOnly = Vercel の名前を読めた段で、手元に値があり Vercel に無い名前(VERCEL_ で始まる名前は数えない。次の本番デプロイの揃えが Vercel に足す)
  */
-export type FileResult = { state: ServiceState; missing: string[]; localUrl?: string[]; fallback?: string[]; vercel?: string[]; localOnly?: string[] };
+export type FileResult = { state: ServiceState; missing: string[]; localUrl?: string[]; sample?: string[]; fallback?: string[]; vercel?: string[]; localOnly?: string[] };
 
 export type ServiceStatus = {
   name: string;
@@ -115,8 +124,9 @@ export function needOf(service: StatusService, facts: StatusFacts): NeedKind {
  * - 出ないセットアップ定義(unmatched): 使わない
  * - 任意のセットアップ定義(optional): どれも入っていない = 使わない、全部 = 済、一部 = 足りない
  * - 口が選択表に無い(unselected): 選択表に無い(選んでいないとは数えない。fill で埋めてから判定)
- * - 印 optionalIn の段: 値が無くても足りないとせず fallback の注意を持つ。印 publicUrlIn の段: 手元の URL を指す値は足りない(localUrl にも)
- * - remote(Vercel)にある名前: 手元に無くても、手元の URL を指していても満たす(vercel に記録。デプロイの揃えは Vercel にある名前を上書きしないので本番に効くのは Vercel の値)
+ * - 値が見本のまま(isSample): 足りない(sample にも)。使う側が見本を断る値なので、入っていても済にしない
+ * - 印 optionalIn の段: 値が無くても足りないとせず fallback の注意を持つ。落ち先が見本のまま(fallbackIsSample)なら足りない(sample にも)。印 publicUrlIn の段: 手元の URL を指す値は足りない(localUrl にも)
+ * - remote(Vercel)にある名前: 手元に無くても、手元の URL を指していても・見本のままでも満たす(vercel に記録。デプロイの揃えは Vercel にある名前を上書きしないので本番に効くのは Vercel の値)
  * - remote を読めた段で手元に値があり Vercel に無い名前: 満たすが localOnly に記録(手元の URL で足りない名前・VERCEL_ で始まる名前は除く。デプロイの揃えが足さない名前)
  */
 export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresence): FileResult {
@@ -125,6 +135,7 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
   const stage = stageOf(env.file);
   const missing: string[] = [];
   const localUrl: string[] = [];
+  const sample: string[] = [];
   const fallback: string[] = [];
   const vercel: string[] = [];
   const localOnly: string[] = [];
@@ -132,7 +143,8 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
   for (const name of service.env) {
     const mark = service.envMarks?.[name];
     const pointsLocal = env.isSet(name) && mark?.publicUrlIn.includes(stage) === true && env.isLocalUrl?.(name) === true;
-    if ((!env.isSet(name) || pointsLocal) && env.remote?.(name) === true) {
+    const isSample = env.isSet(name) && env.isSample?.(name) === true;
+    if ((!env.isSet(name) || pointsLocal || isSample) && env.remote?.(name) === true) {
       anySet = true;
       vercel.push(name);
     } else if (env.isSet(name)) {
@@ -140,9 +152,15 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
       if (pointsLocal) {
         missing.push(name);
         localUrl.push(name);
+      } else if (isSample) {
+        missing.push(name);
+        sample.push(name);
       } else if (env.remote !== undefined && !env.remote(name) && !name.startsWith("VERCEL_")) {
         localOnly.push(name);
       }
+    } else if (mark?.optionalIn.includes(stage) && env.fallbackIsSample?.(name) === true) {
+      missing.push(name);
+      sample.push(name);
     } else if (mark?.optionalIn.includes(stage)) {
       fallback.push(mark.fallback === "" ? `${name} は無くてよい` : `${name}: ${mark.fallback}`);
     } else {
@@ -150,7 +168,7 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
     }
   }
   if (need === "optional" && !anySet) return { state: "unused", missing: [] };
-  const extra = { ...(localUrl.length > 0 ? { localUrl } : {}), ...(fallback.length > 0 ? { fallback } : {}), ...(vercel.length > 0 ? { vercel } : {}), ...(localOnly.length > 0 ? { localOnly } : {}) };
+  const extra = { ...(localUrl.length > 0 ? { localUrl } : {}), ...(sample.length > 0 ? { sample } : {}), ...(fallback.length > 0 ? { fallback } : {}), ...(vercel.length > 0 ? { vercel } : {}), ...(localOnly.length > 0 ? { localOnly } : {}) };
   return { state: missing.length === 0 ? "done" : "missing", missing, ...extra };
 }
 
@@ -313,7 +331,7 @@ export function detailLines(statuses: readonly ServiceStatus[], categories: read
     const hints = [s.after.length > 0 ? `after: ${s.after.join(", ")}` : "", s.humanOnly.length > 0 ? `人: ${s.humanOnly.join(", ")}` : ""].filter(Boolean);
     lines.push(`- ${labelOf(s.category)} ${s.label}(${s.name}: ${s.title})${hints.length > 0 ? `  (${hints.join(" / ")})` : ""}  ${s.guide}`);
     for (const [file, r] of Object.entries(s.files)) {
-      const names = r.missing.map((name) => (r.localUrl?.includes(name) ? `${name}(手元の URL)` : name));
+      const names = r.missing.map((name) => (r.localUrl?.includes(name) ? `${name}(手元の URL)` : r.sample?.includes(name) ? `${name}(見本の値のまま)` : name));
       if (r.state === "missing") lines.push(`  ${file}: 未設定 ${names.join(", ")}`);
       else if (r.state === "unselected") lines.push(`  ${file}: 未設定(選択表に口が無い)`);
       for (const note of r.fallback ?? []) lines.push(`  ${file}: 注意: ${note}`);

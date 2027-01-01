@@ -15,8 +15,11 @@ export type UrlConfig = {
   baseUrl: string;
 };
 
+/** 見本のベース URL(既定の値。fork 直後の business.url の例も同じ値)。見分けは isPlaceholderBaseUrl だけが読む */
+export const PLACEHOLDER_BASE_URL = "https://example.com";
+
 const defaults: UrlConfig = {
-  baseUrl: "https://example.com",
+  baseUrl: PLACEHOLDER_BASE_URL,
 };
 
 export const urlConfigDef = defineConfig(defaults, { label: "url" });

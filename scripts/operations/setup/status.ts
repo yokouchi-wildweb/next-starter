@@ -18,6 +18,7 @@ import { authConfig } from "@/domains/auth/config";
 import { openConnectionUses } from "@/domains/auth/services/server/connections/openUses";
 import { gate, rules } from "@/featureGate/node";
 import { SETUP_CATEGORIES } from "@/lib/setup/node.mjs";
+import { isFallbackBaseUrlPlaceholder, isPlaceholderBaseUrl } from "@/lib/url";
 
 import { exportedInitializer, isSelectPoint, literalOf } from "../../../src/lib/districtMap/index.mjs";
 import { itemsOf, planExtensions } from "../../structure/extensions/extensions.mjs";
@@ -92,7 +93,7 @@ const openUses = openConnectionUses({
 });
 const connections: Record<string, string[]> = Object.fromEntries(Object.entries(openUses).map(([provider, uses]) => [provider, uses.map((use) => useLabels.get(use) ?? use)]));
 
-// env ファイル: 名前に値が入っているか・手元の URL を指すかだけを持つ(値はこの外へ出さない)
+// env ファイル: 名前に値が入っているか・手元の URL を指すか・見本のままかだけを持つ(値はこの外へ出さない)
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
 const isLocalUrlValue = (value: string): boolean => {
   try {
@@ -102,6 +103,8 @@ const isLocalUrlValue = (value: string): boolean => {
     return false;
   }
 };
+// 見本のままなら使う側(@/lib/url の getAppBaseUrl)が投げる名前。見分けは lib/url の物を読む
+const SAMPLE_CHECKED = "APP_BASE_URL";
 // ホスティング: Vercel のリンクのファイル(.vercel/project.json か .vercel/repo.json)があれば連携済み。連携済みで --offline でなければ本番の名前を読む(値は読まない)
 const linked = vercelLinkFiles(repoRoot).length > 0;
 const remote = linked && !offline ? readVercelProductionNames({ root: repoRoot }) : null;
@@ -117,7 +120,14 @@ const envFiles: EnvPresence[] = DEFAULT_ENV_FILES.map((file) => {
   const values = existsSync(abs) ? parseEnvFile(readFileSync(abs, "utf8")) : new Map<string, string>();
   const filled = new Set([...values].filter(([, value]) => value.trim() !== "").map(([name]) => name));
   const local = new Set([...values].filter(([, value]) => isLocalUrlValue(value)).map(([name]) => name));
-  const presence: EnvPresence = { file, isSet: (name: string) => filled.has(name), isLocalUrl: (name: string) => local.has(name) };
+  const sampleValue = isPlaceholderBaseUrl(values.get(SAMPLE_CHECKED) ?? "");
+  const presence: EnvPresence = {
+    file,
+    isSet: (name: string) => filled.has(name),
+    isLocalUrl: (name: string) => local.has(name),
+    isSample: (name: string) => name === SAMPLE_CHECKED && sampleValue,
+    fallbackIsSample: (name: string) => name === SAMPLE_CHECKED && isFallbackBaseUrlPlaceholder(),
+  };
   return remoteNames && stageOf(file) === "production" ? { ...presence, remote: (name: string) => remoteNames.has(name) } : presence;
 });
 

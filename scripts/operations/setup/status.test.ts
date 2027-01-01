@@ -1,6 +1,6 @@
 // scripts/operations/setup/status.test.ts — pnpm test scripts/operations/setup
 // pnpm ops setup status の判定(./lib.status.ts): 出るセットアップ定義(always・選んだ実装・開いた機能)・出ないセットアップ定義・任意のセットアップ定義(need が空)・一部だけの欠け・after の順・値を出さない形。
-// 選択表に鍵の無い口(選択表に無い + fill の行)・env の項目の印(optionalIn の注意・publicUrlIn の手元の URL)・本番の足りないで Vercel の 1 行。
+// 選択表に鍵の無い口(選択表に無い + fill の行)・env の項目の印(optionalIn の注意・publicUrlIn の手元の URL)・見本の値のままの URL・本番の足りないで Vercel の 1 行。
 // 箱の表: 区分の順・rows one / each・自動生成(N 件)・利用機能(全機能 / 機能の名前と(無効)/ 任意)・状態の言葉・ホスティングの行・未設定の内訳。
 // Vercel の本番の名前(remote): 手元に無い・手元の URL の名前を満たして 設定済み（Vercel）、手元にだけある名前は 手元のみ（デプロイ時に反映）、読めない時の 1 行、読んだ時は確かめ方の行を出さない。
 import assert from "node:assert/strict";
@@ -103,6 +103,28 @@ test("選択表に鍵の無い口: その口の need.backend の定義は「選�
   assert.match(lines[0], /^選択表に口 auth が無い → pnpm workflow backend-selection fill/);
   assert.match(renderStatus(serviceStatuses([firebase], partial, [env(".env.development", {})]), CATEGORIES, linked, [".env.development"]).join("\n"), /^ {2}\.env\.development: 未設定\(選択表に口が無い\)$/m);
   assert.deepEqual(selectionLines(facts), []);
+});
+
+test("見本の値: 落ち先か値が見本のままなら足りない(見本の値のまま)。本当の落ち先は今のまま済 + 注意、Vercel にあれば満たす", () => {
+  const url = service("appBaseUrl", {
+    need: { backend: [], feature: [], always: true },
+    env: ["APP_BASE_URL"],
+    envMarks: { APP_BASE_URL: { optionalIn: ["production"], publicUrlIn: ["production"], fallback: "設定の baseUrl に落ちる" } },
+  });
+  const at = (file: string, values: Record<string, string>, over: Partial<EnvPresence>): EnvPresence => ({ ...env(file, values), ...over });
+  const yes = () => true;
+  const no = () => false;
+  const sample = { state: "missing", missing: ["APP_BASE_URL"], sample: ["APP_BASE_URL"] };
+  assert.deepEqual(judgeFile(url, "always", at(".env.production", {}, { fallbackIsSample: yes })), sample);
+  assert.deepEqual(judgeFile(url, "always", at(".env.production", {}, { fallbackIsSample: no })), { state: "done", missing: [], fallback: ["APP_BASE_URL: 設定の baseUrl に落ちる"] });
+  assert.deepEqual(judgeFile(url, "always", at(".env.production", { APP_BASE_URL: "v" }, { fallbackIsSample: yes, isSample: no })), { state: "done", missing: [] }, "値があれば落ち先は見ない");
+  assert.deepEqual(judgeFile(url, "always", at(".env.production", { APP_BASE_URL: "v" }, { isSample: yes })), sample);
+  assert.deepEqual(judgeFile(url, "always", at(".env.development", { APP_BASE_URL: "v" }, { isSample: yes })), sample);
+  for (const values of [{}, { APP_BASE_URL: "v" }] as Record<string, string>[]) {
+    assert.deepEqual(judgeFile(url, "always", at(".env.production", values, { fallbackIsSample: yes, isSample: yes, remote: yes })), { state: "done", missing: [], vercel: ["APP_BASE_URL"] });
+  }
+  const text = renderStatus(serviceStatuses([url], facts, [at(".env.production", {}, { fallbackIsSample: yes })]), CATEGORIES, linked, [".env.production"]).join("\n");
+  assert.match(text, /^ {2}\.env\.production: 未設定 APP_BASE_URL\(見本の値のまま\)$/m);
 });
 
 test("印 optionalIn: その段では無くても 済 で注意を持つ、他の段では足りない。印 publicUrlIn: その段で手元の URL は足りない(値は渡さない)", () => {

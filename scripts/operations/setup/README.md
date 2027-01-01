@@ -48,8 +48,9 @@ pnpm ops setup firebase-password-keys [--env <段階>]   # Firebase から読ん
   - 出ないセットアップ定義: 使わない
   - need が空のセットアップ定義(任意): どれも無い = 使わない、全部 = 済、一部 = 足りない
   - env の項目の印(lib setup の `SetupEnvEntry`): `optionalIn` の段のファイルでは無くても足りないとせず、`fallback` の注意を 1 行出す / `publicUrlIn` の段のファイルで手元の URL(localhost・127.0.0.1・0.0.0.0・[::1]・*.localhost)を指す値は足りない(`(手元の URL)`)
+  - 見本の値(`APP_BASE_URL` だけ): 値が見本の `https://example.com` のまま、または `optionalIn` の段で値が無く落ち先(設定の baseUrl)が見本のままなら足りない(`(見本の値のまま)`)。見分けは `@/lib/url` の `isPlaceholderBaseUrl`・`isFallbackBaseUrlPlaceholder`(`getAppBaseUrl` が投げるのと同じ判定)
   - 段 = ファイル名の `.env.` の後(`.env.development` = development、`.env.production` = production)
-  - Vercel の本番の名前(本番の段だけ、読めた時だけ): 手元に無い名前・手元の URL を指す名前でも Vercel にあれば満たす(`vercel` に記録)。デプロイの揃えは Vercel にある名前を上書きしないので、本番に効くのは Vercel の値
+  - Vercel の本番の名前(本番の段だけ、読めた時だけ): 手元に無い名前・手元の URL を指す名前・見本の値のままの名前でも Vercel にあれば満たす(`vercel` に記録)。デプロイの揃えは Vercel にある名前を上書きしないので、本番に効くのは Vercel の値
   - 名前を読めた本番の段で手元に値があり Vercel に無い名前: 満たすが `localOnly` に記録(手元の URL で足りない名前・`VERCEL_` で始まる名前は除く)。次の本番デプロイ(`pnpm live`)の揃えが Vercel に足す
 - Vercel の名前を読めない時(CLI なし・未ログイン・ネット無し、時間切れ 30 秒): 表の前に `Vercel の本番の名前を読めない(<理由>)。手元の .env.production だけで判定` の 1 行
 - Vercel の名前を読んでいない時(リンクなし・`--offline`・読めない)に本番のファイルに足りない物が 1 つでもあれば末尾に 1 行: 本番の値を Vercel にだけ置くなら `pnpm ops vercel env-ls production` で確かめる
