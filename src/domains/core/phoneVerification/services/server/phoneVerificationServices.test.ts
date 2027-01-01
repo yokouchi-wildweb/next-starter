@@ -86,7 +86,7 @@ after(() => {
 const stores: PhoneCodeStore[] = [];
 
 /** 口の偽物。渡した操作だけを差し替える */
-function useBackend(overrides: Partial<PhoneVerificationOperations> = {}) {
+function setBackend(overrides: Partial<PhoneVerificationOperations> = {}) {
   const operations: PhoneVerificationOperations = {
     start: async () => ({ kind: "client" }),
     confirm: async ({ phoneNumber }) => ({
@@ -123,7 +123,7 @@ const refusedWith = (status: number, message: string) => (error: unknown) => {
 test("start: 空いている番号なら口の start の結果をそのまま返す(利用者・番号・IP を渡す)", async () => {
   const sent = { kind: "sent", challengeId: "c1", expiresAt: "2030-01-01T00:05:00.000Z", resendAt: "2030-01-01T00:01:00.000Z" } as const;
   const asked: unknown[] = [];
-  useBackend({
+  setBackend({
     start: async (input) => {
       asked.push(input);
       return sent;
@@ -136,7 +136,7 @@ test("start: 空いている番号なら口の start の結果をそのまま返
 });
 
 test("start: 使われている番号は 409、形の誤りは 400。どちらも口を呼ばない", async () => {
-  useBackend({ start: async () => assert.fail("the port was called") });
+  setBackend({ start: async () => assert.fail("the port was called") });
   await assert.rejects(start(USED), refusedWith(409, "この電話番号は既に使用されています"));
   await assert.rejects(start("09012345678"), refusedWith(400, texts.invalidNumber));
 });
@@ -144,10 +144,10 @@ test("start: 使われている番号は 409、形の誤りは 400。どちら�
 const SCOPES = ["interval", "number", "user", "ip"].map((name) => `phoneVerification.${name}`);
 const scopesOf = (inputs: LimitInput[]) => inputs.map(({ key }) => key.scope);
 const untilReset = (seconds: number) => new Date(Date.now() + seconds * 1000);
-const noPort = () => useBackend({ start: async () => assert.fail("the port was called") });
+const noPort = () => setBackend({ start: async () => assert.fail("the port was called") });
 
 test("start: 通る時は全部の上限を読んでから、間隔・番号・利用者・IP の順に 1 回ずつ数える", async () => {
-  useBackend();
+  setBackend();
   await start();
   assert.deepEqual(scopesOf(peeked), SCOPES);
   assert.deepEqual(scopesOf(counted), SCOPES);
@@ -190,7 +190,7 @@ test("start: 上限に届いた後は、番号が使われているかを確か�
 
 test("start と verify: +810… は +81… にして、重複の確かめ・口・書き込みに渡す", async () => {
   const asked: string[] = [];
-  useBackend({
+  setBackend({
     start: async ({ phoneNumber }) => {
       asked.push(phoneNumber);
       return { kind: "client" };
@@ -233,14 +233,14 @@ test("start: 読んだ後に同時の要求が先に数えた時も同じ文で�
 });
 
 test("start: IP が分からない時は IP の上限だけを飛ばす", async () => {
-  useBackend();
+  setBackend();
   await start(PHONE, null);
   assert.deepEqual(scopesOf(peeked), SCOPES.slice(0, 3));
   assert.deepEqual(scopesOf(counted), SCOPES.slice(0, 3));
 });
 
 test("start: 数える鍵に番号・IP もその鍵の無い hash も入らず、+810… と +81… は同じ鍵になる", async () => {
-  useBackend();
+  setBackend();
   await start();
   const identifiers = counted.map(({ key }) => key.identifier);
   const [interval, number, user, ip] = identifiers;
@@ -263,7 +263,7 @@ test("verify: token と code の証しを口に渡し、セッションの利用
   const asked: PhoneVerificationConfirmInput[] = [];
   for (const proof of [TOKEN, { kind: "code", challengeId: "c1", code: "123456" }] as const) {
     calls.length = 0;
-    useBackend({
+    setBackend({
       confirm: async (input) => {
         asked.push(input);
         return { phoneNumber: input.phoneNumber, discard: async () => void calls.push("discard") };
@@ -276,7 +276,7 @@ test("verify: token と code の証しを口に渡し、セッションの利用
 });
 
 test("verify: 形の誤った証しは 400 で、口を呼ばない", async () => {
-  useBackend({ confirm: async () => assert.fail("the port was called") });
+  setBackend({ confirm: async () => assert.fail("the port was called") });
   for (const proof of [undefined, { kind: "token" }, { kind: "token", token: " " }, { kind: "code", code: "1" }, { kind: "other", token: "t" }]) {
     await assert.rejects(services.verifyPhone({ userId: "u1", input: { phoneNumber: PHONE, proof } }), refusedWith(400, "入力内容が不正です"));
   }
@@ -284,15 +284,15 @@ test("verify: 形の誤った証しは 400 で、口を呼ばない", async () =
 
 test("口の名前つきの誤りは理由の文で断り、何も書かない", async () => {
   for (const reason of ["invalid", "expired", "mismatch", "exhausted"] as const) {
-    useBackend({ confirm: throwing(new backend.PhoneVerificationRejectedError(reason)) });
+    setBackend({ confirm: throwing(new backend.PhoneVerificationRejectedError(reason)) });
     await assert.rejects(verify(), refusedWith(400, texts[reason]));
   }
   const limited = throwing(new backend.PhoneVerificationRateLimitedError(null));
   const unsupported = throwing(new backend.PhoneVerificationUnsupportedError("fake", "confirm(token)"));
-  useBackend({ start: limited, confirm: limited });
+  setBackend({ start: limited, confirm: limited });
   await assert.rejects(start(), refusedWith(429, texts.rateLimited));
   await assert.rejects(verify(), refusedWith(429, texts.rateLimited));
-  useBackend({ start: unsupported, confirm: unsupported });
+  setBackend({ start: unsupported, confirm: unsupported });
   await assert.rejects(start(), refusedWith(503, texts.unavailable));
   await assert.rejects(verify(), refusedWith(503, texts.unavailable));
   assert.deepEqual(warned.mock.calls[0]?.arguments[1], { implementation: "fake", operation: "confirm(token)" });
@@ -300,7 +300,7 @@ test("口の名前つきの誤りは理由の文で断り、何も書かない",
 });
 
 test("口にコードの置き場を渡す。番号・コードを残す hash は秘密を使い、送る上限の鍵とも重ならない", async () => {
-  useBackend();
+  setBackend();
   await start();
   await verify();
   assert.equal(stores.length, 2);
@@ -313,9 +313,9 @@ test("口にコードの置き場を渡す。番号・コードを残す hash �
 });
 
 test("start: 口が送れない時は 503、番号を受け付けない時は 400", async () => {
-  useBackend({ start: throwing(new backend.PhoneVerificationFailedError("unavailable")) });
+  setBackend({ start: throwing(new backend.PhoneVerificationFailedError("unavailable")) });
   await assert.rejects(start(), refusedWith(503, texts.unavailable));
-  useBackend({ start: throwing(new backend.PhoneVerificationFailedError("invalidNumber")) });
+  setBackend({ start: throwing(new backend.PhoneVerificationFailedError("invalidNumber")) });
   await assert.rejects(start(), refusedWith(400, texts.invalidNumber));
 });
 
@@ -327,7 +327,7 @@ test("none を選んでいれば、どちらも 503 で断る", async () => {
 
 test("提供元の障害は断りにせず、操作と誤りの名前だけを持つ誤りで投げる", async () => {
   const outage = throwing(Object.assign(new Error(`failed for ${PHONE} secret-token`), { code: "provider/down" }));
-  useBackend({ start: outage, confirm: outage });
+  setBackend({ start: outage, confirm: outage });
   for (const [run, operation] of [[start, "start"], [verify, "confirm"]] as const) {
     await assert.rejects(run(), (error: unknown) => {
       assert.ok(error instanceof Error && !(error instanceof DomainError));
@@ -339,7 +339,7 @@ test("提供元の障害は断りにせず、操作と誤りの名前だけを�
 });
 
 test("verify: 書き込みが失敗しても片づけ、書き込みの誤りをそのまま投げる", async () => {
-  useBackend();
+  setBackend();
   for (const writeError of [new DomainError("この電話番号は既に使用されています", { status: 409 }), new Error("db down")]) {
     calls.length = 0;
     state.writeError = writeError;
@@ -349,7 +349,7 @@ test("verify: 書き込みが失敗しても片づけ、書き込みの誤りを
 });
 
 test("verify: 片づけの失敗は答えを変えず、番号・トークンを記録しない", async () => {
-  useBackend({
+  setBackend({
     confirm: async ({ phoneNumber }) => ({ phoneNumber, discard: throwing(new Error(`failed for ${PHONE} secret-token`)) }),
   });
   assert.deepEqual(await verify(), { phoneNumber: PHONE, phoneVerifiedAt: VERIFIED_AT });

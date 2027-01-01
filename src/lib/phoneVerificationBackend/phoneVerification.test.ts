@@ -7,6 +7,7 @@
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
 
+import type { PhoneVerificationContractSubject } from "./contract";
 import type { FirebasePhoneInstance, FirebasePhoneSdk } from "./firebaseClient/operations";
 
 const PHONE = "+819012345678";
@@ -119,7 +120,7 @@ before(async () => {
 
 const configured = () => ({ configured: true }) as const;
 
-function firebaseSubject(standIn: ReturnType<typeof createStandInFirebase>) {
+function firebaseSubject(standIn: ReturnType<typeof createStandInFirebase>): PhoneVerificationContractSubject {
   return {
     isConfigured: configured,
     server: { isConfigured: configured, bind: () => server.createFirebasePhoneVerificationOperations(standIn.getAuth, { now: () => NOW }) },
