@@ -2,7 +2,7 @@
 // 本登録フォームの部品(登録の券の値で描く、D63 D76 D89 D109 D110)。入力・送信の処理は呼び手が渡す hook の戻り値(useSignupRegistrationForm)。
 // - 退会者の戻り: 頭に再開の案内
 // - メールは表示だけ(書き換えさせない)/ 名前 / パスワード(メールで登録する時だけ、double なら確認も)
-// - 規約の同意(同意を取る文書の版を添える)/ 同意の差し込み(開いた項目ごとに 1 つのチェック、既定は外れ、規約とは別)
+// - 規約の同意 / 同意の差し込み(開いた項目ごとに 1 つのチェック、既定は外れ、規約とは別)
 // 文言は設定 authConfig.signup.texts
 
 "use client";
@@ -53,8 +53,6 @@ export function SignupRegistrationForm({ registration }: SignupRegistrationFormP
   } = registration;
   const { texts } = authConfig.signup;
   if (!view) return null;
-
-  const versions = view.consents.map((consent) => `${consent.title} ${consent.version}`).join("・");
 
   return (
     <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-4" noValidate>
@@ -117,11 +115,6 @@ export function SignupRegistrationForm({ registration }: SignupRegistrationFormP
         name="agreeToTerms"
         renderInput={(field) => <ControlledSingleCardCheckbox field={field} label={texts.termsAgreement} />}
       />
-      {versions && (
-        <Para size="xs" tone="muted" className="my-0">
-          {versions}
-        </Para>
-      )}
 
       <SignupConsentFields control={form.control} slots={consentSlots} />
 
