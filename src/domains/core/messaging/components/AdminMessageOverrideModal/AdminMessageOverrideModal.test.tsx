@@ -255,8 +255,11 @@ test("一覧: 行でモーダルの開き先を変える", async () => {
         codeChangedCount: 0,
       },
     ],
-    error: null,
+    isLoaded: true,
+    // 読めた後の読み直しの失敗では一覧を消さない
+    error: new Error("x"),
     isLoading: false,
+    revalidate: () => {},
     modal: { open: false, setOpen: () => {}, messageKey: null, openMessage: (key: string) => events.push(`open:${key}`) },
   };
   const view = mountRoot();

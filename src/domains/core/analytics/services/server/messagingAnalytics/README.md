@@ -11,7 +11,7 @@
   - `hooks/useMessagingAnalyticsSummary.ts` / `useMessagingAnalyticsSeries.ts`: SWR（`(params, { enabled?, config? })`、鍵 = 期間と絞りの値）
   - `hooks/useMessagingAnalyticsBreakdown.ts`: SWR（`(axis, params, options)`、axis が null なら取らない）
   - `hooks/useMessagingAnalyticsDispatches.ts`: 送信ごとは増え続ける一覧なので `useInfiniteScrollQuery` のカーソルのモード（`{ params, limit?（既定 20）, enabled? }`、期間・絞りが変われば先頭から。`InfiniteScrollList` に渡す）。結果の横に直近の応答の `dispatchesEnabled` / `trackingEnabled`（まだ無ければ null）
-  - `hooks/useMessagingAnalyticsDispatchReads.ts`: 渡した送信だけの指標（`(ids, { enabled?, config? })`、SWR。鍵 = 重なりを落として並べた id、空なら取らない。id は何件でもよく、並べた順に 100 件（`DISPATCH_READS_CHUNK` = 口の上限）ずつ並べて取り 1 つにまとめる。組が変われば全部を取り直す）→ `{ rows: Map<送信の id, MessagingDispatchRow>, dispatchesEnabled, trackingEnabled, isLoaded, isLoading, error, mutate }`。messaging の送信の一覧の既読数の列が読む公開の hook（集計に入らない送信は `rows` に無い = 画面は「-」）
+  - `hooks/useMessagingAnalyticsDispatchReads.ts`: 渡した送信だけの指標（`(ids, { enabled?, config? })`、SWR。鍵 = 重なりを落として並べた id、空なら取らない。id は何件でもよく、並べた順に 100 件（`DISPATCH_READS_CHUNK` = 口の上限）ずつ並べて取り 1 つにまとめる。組が変われば全部を取り直し、その間と失敗の時は前の組の行を残す）→ `{ rows: Map<送信の id, MessagingDispatchRow>, hasAnswer(id), dispatchesEnabled, trackingEnabled, isLoaded, isLoading, isValidating, error, mutate }`（`isLoaded` = 今の組の全部を受け取った、`hasAnswer(id)` = その送信の結果を受け取った）。messaging の送信の一覧の既読数の列が読む公開の hook（集計に入らない送信は `rows` に無い = 画面は「-」）
 
 ## API
 

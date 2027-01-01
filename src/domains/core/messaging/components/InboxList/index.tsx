@@ -32,7 +32,7 @@ export type InboxListProps = {
 const OBSERVER_OPTIONS: IntersectionObserverInit = { rootMargin: "0px 0px 160px 0px", threshold: 0.1 };
 
 export function InboxList({ unreadOnly = false, limit, emptyText = "お知らせはありません", rowAction }: InboxListProps) {
-  const { query, unreadCount, opened, detail, isDetailLoading, open, close, markAll, isMarkingAll } = useInboxList({
+  const { query, canMarkAll, opened, detail, isDetailLoading, open, close, markAll, isMarkingAll } = useInboxList({
     unreadOnly,
     limit,
     rowAction,
@@ -48,7 +48,7 @@ export function InboxList({ unreadOnly = false, limit, emptyText = "お知らせ
           variant="outline"
           size="sm"
           onClick={() => void markAll()}
-          disabled={unreadCount === 0}
+          disabled={!canMarkAll}
           loading={isMarkingAll}
         >
           すべて既読にする

@@ -9,10 +9,9 @@ import { SoftBadge } from "@/components/Badge/SoftBadge";
 import { Button } from "@/components/Button/Button";
 import { Flex } from "@/components/Layout/Flex";
 import { Stack } from "@/components/Layout/Stack";
-import { InlineLoader } from "@/components/Overlays/Loading";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
-import { err } from "@/lib/errors";
 
 import { dispatchKindLabel } from "@/domains/core/messaging/components/common/DispatchRow";
 import { formatAdminDateTime } from "@/domains/core/messaging/components/common/DispatchRow";
@@ -21,16 +20,17 @@ import { AdminMessageOverrideModal } from "@/domains/core/messaging/components/A
 import { useAdminMessageOverrideList } from "@/domains/core/messaging/hooks/useAdminMessageOverrideList";
 
 export function AdminMessageOverrideList() {
-  const { items, error, isLoading, modal } = useAdminMessageOverrideList();
+  const { items, isLoaded, error, isLoading, revalidate, modal } = useAdminMessageOverrideList();
 
-  if (isLoading && items.length === 0) {
-    return <InlineLoader />;
-  }
-  if (error) {
+  // 読めた後の読み直しの失敗では、出ている一覧を消さない
+  if (!isLoaded) {
     return (
-      <Para tone="destructive" align="center">
-        {err(error, "文言の一覧を取得できませんでした")}
-      </Para>
+      <LoadPendingNotice
+        isLoading={isLoading}
+        error={error}
+        fallbackMessage="文言の一覧を取得できませんでした"
+        onReload={() => void revalidate()}
+      />
     );
   }
   if (items.length === 0) {

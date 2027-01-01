@@ -47,7 +47,7 @@ const baseModal = (): Props => ({
   mode: "create",
   options: OPTIONS,
   template: null,
-  versions: [],
+  versionsQuery: { versions: [], isLoaded: true, isLoading: false, error: undefined, revalidate: () => {} },
   tab: "text",
   setTab: () => {},
   onCreated: () => {},
@@ -381,6 +381,23 @@ test("直す: バージョン履歴はボタンから重ねた Modal で見る",
   const versions = parts.get("versions")!;
   assert.equal(versions.currentVersion, 2);
   assert.equal(versions.layouts, OPTIONS.layouts);
+  await view.unmount();
+});
+
+test("バージョン履歴を読めなかった時は「まだありません」と見せず、理由と再読み込み", async () => {
+  let reloads = 0;
+  modalState = {
+    ...editModal(),
+    versionsQuery: { versions: [], isLoaded: false, isLoading: false, error: new Error("x"), revalidate: () => void (reloads += 1) },
+  };
+  formState = withFields({ mode: "edit", dirty: false });
+  parts.delete("versions");
+  const view = await render(createElement(AdminMessageTemplateModal, { ...open, templateId: "t1" }));
+  await click(view.container, "バージョン履歴");
+  assert.equal(parts.has("versions"), false);
+  assert.match(view.container.textContent ?? "", /バージョン履歴を取得できませんでした/);
+  await click(view.container, "再読み込み");
+  assert.equal(reloads, 1);
   await view.unmount();
 });
 

@@ -195,10 +195,12 @@ mock.module("@/featureGate/client", {
 });
 // 集計の口(既読数の列、ui.readCount): 呼ばれた値を残す。d1 だけ集計の行がある(d2 は予約などで行が無い =「-」)
 const analyticsCalls: Record<string, unknown>[] = [];
+let analyticsFails = false;
 mock.module("@/domains/core/analytics/services/client/messagingAnalyticsClient", {
   namedExports: {
     fetchMessagingDispatches: async (params: Record<string, unknown>) => {
       analyticsCalls.push(params);
+      if (analyticsFails) throw new Error("x");
       const ids = (params.dispatchIds as string[] | undefined) ?? [];
       return {
         items: ids.filter((id) => id === "d1").map((dispatchId) => ({ dispatchId, metrics: { read: 1234 } })),
@@ -435,6 +437,7 @@ const render = async (element: ReturnType<typeof createElement>) => {
   return {
     container,
     text: () => container.textContent ?? "",
+    rerender: (next: ReturnType<typeof createElement>) => act(async () => root.render(next)),
     click: (el: Element | null | undefined) =>
       act(async () => {
         assert.ok(el, "押す物がある");
@@ -491,6 +494,30 @@ test("既読数の列: 門 messagingAnalytics が閉なら集計の口を呼ば�
   const counts = [...open.container.querySelectorAll('[data-slot="dispatch-read-count"]')].map((el) => el.textContent);
   assert.deepEqual(counts, ["既読 1,234", "既読 -"]);
   await open.unmount();
+});
+
+test("既読数を読めなかった時: 前に読めた数は残し、新しい行は「取得できません」。一覧の上の再読み込みで直る", async () => {
+  analyticsOpen = true;
+  const wait = () => act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  const texts = () => [...view.container.querySelectorAll('[data-slot="dispatch-read-count"]')].map((el) => el.textContent);
+  listItems = [DISPATCH, { ...DISPATCH, id: "d3" }];
+  const view = await render(createElement(AdminDispatchList));
+  await wait();
+  assert.deepEqual(texts(), ["既読 1,234", "既読 -"]);
+
+  analyticsFails = true;
+  listItems = [...listItems, { ...DISPATCH, id: "d4" }];
+  await view.rerender(createElement(AdminDispatchList, { limit: 51 }));
+  await wait();
+  assert.deepEqual(texts(), ["既読 1,234", "既読 -", "既読 取得できません"]);
+  assert.match(view.container.textContent ?? "", /既読数を取得できませんでした/);
+
+  analyticsFails = false;
+  const reload = [...view.container.querySelectorAll("button")].find((button) => button.textContent === "再読み込み")!;
+  await act(async () => reload.click());
+  await wait();
+  assert.deepEqual(texts(), ["既読 1,234", "既読 -", "既読 -"]);
+  await view.unmount();
 });
 
 test("一覧の絞り: 手動送信 / 自動送信の切り替え、送り元・送った人は表示名・名前の選択肢、件名の欄。自動送信は送った人の欄を出さない(D210)", async () => {

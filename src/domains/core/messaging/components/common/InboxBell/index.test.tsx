@@ -52,6 +52,14 @@ test("未読 1 はそのまま、100 以上は 99+。読み上げは未読の数
   assert.equal(many.label, "お知らせ(未読 120 件)");
 });
 
+test("数を読めなかった時は「-」の印と読み上げ(未読なしと見せない)", async () => {
+  assert.deepEqual(await render({ count: 0, countFailed: true, href: "/messages" }), {
+    href: "/messages",
+    label: "お知らせ(未読の数を取得できませんでした)",
+    badge: "-",
+  });
+});
+
 test("label を渡せば読み上げはその文", async () => {
   assert.equal((await render({ count: 3, href: "/x", label: "通知" })).label, "通知");
 });

@@ -39,7 +39,7 @@ export function useMessageTemplateModal({ open, templateId = null, onChanged }: 
 
   const { options, error: optionsError } = useMessageTemplateOptions(open);
   const { template, error: templateError } = useMessageTemplate(open ? currentId : null);
-  const { versions } = useMessageTemplateVersions(open ? currentId : null);
+  const versionsQuery = useMessageTemplateVersions(open ? currentId : null);
 
   const setTab = useCallback((next: string) => setTabState({ session, tab: next as MessageTemplateModalTab }), [session]);
   const onCreated = useCallback((id: string) => setCreated({ session, id }), [session]);
@@ -62,7 +62,8 @@ export function useMessageTemplateModal({ open, templateId = null, onChanged }: 
     mode: currentId ? ("edit" as const) : ("create" as const),
     options,
     template: currentId ? template : null,
-    versions,
+    /** 公開した版の一覧(useMessageTemplateVersions の戻り値。isLoaded が false の間の空は未取得) */
+    versionsQuery,
     tab,
     setTab,
     onCreated,

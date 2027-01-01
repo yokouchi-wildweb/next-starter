@@ -25,7 +25,7 @@ import { Label } from "@/components/Input/Label";
 import { Flex } from "@/components/Layout/Flex";
 import { Stack } from "@/components/Layout/Stack";
 import Dialog from "@/components/Overlays/Dialog";
-import { InlineLoader } from "@/components/Overlays/Loading";
+import { InlineLoader, LoadPendingNotice } from "@/components/Overlays/Loading";
 import Modal from "@/components/Overlays/Modal";
 import { ConfirmPopover } from "@/components/Overlays/Popover";
 import { Para } from "@/components/TextBlocks/Para";
@@ -89,7 +89,7 @@ function TemplateModalBody({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { template, versions } = modal;
+  const { template, versionsQuery } = modal;
   const form = useMessageTemplateForm({ template, options, onCreated: modal.onCreated, onChanged: modal.onChanged });
   const { fields, varsEditor } = form;
   const preview = useLayoutPreview({
@@ -263,7 +263,16 @@ function TemplateModalBody({
       </Modal>
       {template ? (
         <Modal open={versionsOpen} onOpenChange={setVersionsOpen} title={`バージョン履歴: ${template.name}`} maxWidth="760px">
-          <TemplateVersionList versions={versions} currentVersion={template.currentVersion} layouts={options.layouts} />
+          {versionsQuery.isLoaded ? (
+            <TemplateVersionList versions={versionsQuery.versions} currentVersion={template.currentVersion} layouts={options.layouts} />
+          ) : (
+            <LoadPendingNotice
+              isLoading={versionsQuery.isLoading}
+              error={versionsQuery.error}
+              fallbackMessage="バージョン履歴を取得できませんでした"
+              onReload={() => void versionsQuery.revalidate()}
+            />
+          )}
         </Modal>
       ) : null}
       <Dialog

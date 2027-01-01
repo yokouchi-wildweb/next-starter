@@ -18,6 +18,7 @@ g.IS_REACT_ACT_ENVIRONMENT = true;
 
 let user: unknown = { userId: "u1" };
 let inboxOpen = true;
+let unreadFails = false;
 const gateReads: string[] = [];
 const fetchEnabled: boolean[] = [];
 mock.module("@/featureGate/client", {
@@ -28,7 +29,8 @@ mock.module("@/domains/core/messaging/hooks/useInboxUnreadCount", {
   namedExports: {
     useInboxUnreadCount: (options: { enabled?: boolean }) => {
       fetchEnabled.push(Boolean(options.enabled));
-      return { count: options.enabled ? 7 : 0, error: null, isLoading: false, revalidate: () => {} };
+      if (options.enabled && unreadFails) return { count: 0, isLoaded: false, error: new Error("x"), isLoading: false, revalidate: () => {} };
+      return { count: options.enabled ? 7 : 0, isLoaded: Boolean(options.enabled), error: null, isLoading: false, revalidate: () => {} };
     },
   },
 });
@@ -63,7 +65,7 @@ const read = async (options?: Parameters<typeof import("./useInboxBell").useInbo
 };
 
 test("既定(showBell 入)・門 開・ログイン中は見え、未読の数を取って返す。行き先は /messages", async () => {
-  assert.deepEqual(await read(), { visible: true, count: 7, href: "/messages" });
+  assert.deepEqual(await read(), { visible: true, count: 7, countFailed: false, href: "/messages" });
   assert.ok(gateReads.includes("messagingInbox"));
   assert.ok(fetchEnabled.length > 0 && fetchEnabled.every((e) => e));
 });
@@ -72,7 +74,7 @@ test("門 messagingInbox 閉・未ログイン・showBell 切は見えず、取�
   for (const setup of [() => void (inboxOpen = false), () => void (user = null)]) {
     setup();
     fetchEnabled.length = 0;
-    assert.deepEqual(await read({ enabled: true }), { visible: false, count: 0, href: "/messages" });
+    assert.deepEqual(await read({ enabled: true }), { visible: false, count: 0, countFailed: false, href: "/messages" });
     assert.ok(fetchEnabled.length > 0 && fetchEnabled.every((e) => !e), "取らない");
     inboxOpen = true;
     user = { userId: "u1" };
@@ -80,4 +82,11 @@ test("門 messagingInbox 閉・未ログイン・showBell 切は見えず、取�
   fetchEnabled.length = 0;
   assert.equal((await read({ enabled: false })).visible, false);
   assert.ok(fetchEnabled.every((e) => !e), "取らない");
+});
+
+test("未読の数を読めなかった時は countFailed(見えない時は false)", async () => {
+  unreadFails = true;
+  assert.deepEqual(await read(), { visible: true, count: 0, countFailed: true, href: "/messages" });
+  assert.equal((await read({ enabled: false })).countFailed, false);
+  unreadFails = false;
 });

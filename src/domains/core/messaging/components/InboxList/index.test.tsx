@@ -46,6 +46,8 @@ const detailRequests: (string | null)[] = [];
 const updates: { matched: string[] }[] = [];
 const reads: string[] = [];
 let readAlls = 0;
+/** 未読の数を読めない(一覧は読めている) */
+let unreadFails = false;
 
 mock.module("@/domains/core/messaging/hooks/useInboxItems", {
   namedExports: {
@@ -74,7 +76,7 @@ mock.module("@/domains/core/messaging/hooks/useInboxItemDetail", {
   },
 });
 mock.module("@/domains/core/messaging/hooks/useInboxUnreadCount", {
-  namedExports: { useInboxUnreadCount: () => ({ count: items.filter((row) => !row.read).length }) },
+  namedExports: { useInboxUnreadCount: () => (unreadFails ? { count: 0, isLoaded: false, error: new Error("x") } : { count: items.filter((row) => !row.read).length, isLoaded: true }) },
 });
 mock.module("@/domains/core/messaging/hooks/useMarkInboxItemRead", {
   namedExports: {
@@ -199,4 +201,13 @@ test("rowAction link: 行き先のある未読の行は既読にして移り、�
   assert.deepEqual(pushes, ["/items/1", "https://example.com/x"], "行き先の無い行は移らない");
   assert.match(view.container.querySelector("[data-testid=modal]")?.textContent ?? "", /本文 c/, "詳細を開く");
   await view.unmount();
+});
+
+test("未読の数を読めなかった時も「すべて既読にする」は押せる(0 と見て止めない)", async () => {
+  items = [item("a", false)];
+  unreadFails = true;
+  const view = await mount();
+  assert.equal((button(view.container, "すべて既読にする") as HTMLButtonElement).disabled, false);
+  await view.unmount();
+  unreadFails = false;
 });

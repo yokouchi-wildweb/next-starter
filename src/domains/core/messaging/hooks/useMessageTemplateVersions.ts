@@ -11,8 +11,8 @@ import { listMessageTemplateVersions, type AdminTemplateVersion } from "../servi
 import { messageTemplateVersionsKey } from "./messagingKeys";
 
 export function useMessageTemplateVersions(id: string | null | undefined) {
-  const { data, error, isLoading } = useSWR<AdminTemplateVersion[]>(id ? messageTemplateVersionsKey(id) : null, () =>
+  const { data, error, isLoading, mutate } = useSWR<AdminTemplateVersion[]>(id ? messageTemplateVersionsKey(id) : null, () =>
     listMessageTemplateVersions(id!),
   );
-  return { versions: data ?? [], isLoaded: data !== undefined, error, isLoading };
+  return { versions: data ?? [], isLoaded: data !== undefined, error, isLoading, revalidate: () => mutate() };
 }

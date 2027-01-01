@@ -3,7 +3,7 @@
 // 期間の区切り(指定の時だけ日付 2 つ)・「絞り込み」(種別 → カテゴリー・送信方法・状態・送り元・送った人(手動送信の時だけ)を入れた Popover。
 // ボタンに選んでいる数)・右端に「新規送信」。その下にかけている詳しい絞り込みの札(DispatchFilterChips、× で外す・すべて解除)、
 // 無限スクロール(カーソル)。選んだらすぐ一覧に効く(件名は打ち終えてから)。狭い画面は折り返す。
-// 行の既読数は集計の API の値(useAdminDispatchReadCounts。門 messagingAnalytics が閉なら取らず印も出さない)。
+// 行の既読数は集計の API の値(useAdminDispatchReadCounts。門 messagingAnalytics が閉なら取らず印も出さない。読めなければ行に「取得できません」、一覧の上に理由と再読み込み)。
 // 送り元・送った人の選択肢は useAdminDispatchFilterOptions(表示名・名前で並べ、鍵・id は見せない、D46)。
 // カテゴリーは種別を選んだ後にその種別の物を表示名で(useAdminDispatchCategories)。定義の鍵は打たせず見せない(D46)。
 // 行を押すと同じ一覧の上に送信の詳細のモーダル(URL の ?dispatch=<id>、「戻る」で閉じる。AdminDispatchDetailModal、D130)。予約を編集で保存できたら行を返った送信で置き換える。上に「新しく送る」(送るモーダル、門 messagingBroadcast が閉なら出さない)。
@@ -27,6 +27,7 @@ import { Block } from "@/components/Layout/Block";
 import { Flex } from "@/components/Layout/Flex";
 import { Grid } from "@/components/Layout/Grid";
 import { Stack } from "@/components/Layout/Stack";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { Popover } from "@/components/Overlays/Popover";
 import { Para } from "@/components/TextBlocks/Para";
 import { Span } from "@/components/TextBlocks/Span";
@@ -307,6 +308,15 @@ export function AdminDispatchList({ initialFilters = {}, limit, showSendButton =
         <DispatchFilterChips chips={chips} onClearAll={clearAll} />
       </Stack>
 
+      {readCounts.error && !readCounts.isLoaded ? (
+        <LoadPendingNotice
+          size="sm"
+          isLoading={readCounts.isValidating}
+          error={readCounts.error}
+          fallbackMessage="既読数を取得できませんでした"
+          onReload={readCounts.reload}
+        />
+      ) : null}
       <InfiniteScrollList
         items={query.items}
         isInitialLoading={query.isInitialLoading}
@@ -337,6 +347,7 @@ export function AdminDispatchList({ initialFilters = {}, limit, showSendButton =
                   href={detailParam.hrefOf(dispatch.id)}
                   categoryLabel={categories.labelOf(dispatch.category)}
                   readCount={readCounts.readCountOf(dispatch.id)}
+                  readCountState={readCounts.readCountStateOf(dispatch.id)}
                 />
               </Block>
             )}

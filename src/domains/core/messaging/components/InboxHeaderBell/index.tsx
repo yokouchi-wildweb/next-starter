@@ -9,7 +9,7 @@ import { InboxBell } from "@/domains/core/messaging/components/common/InboxBell"
 import { useInboxBell } from "@/domains/core/messaging/hooks/useInboxBell";
 
 export function InboxHeaderBell() {
-  const { visible, count, href } = useInboxBell();
+  const { visible, count, countFailed, href } = useInboxBell();
   if (!visible) return null;
-  return <InboxBell count={count} href={href} />;
+  return <InboxBell count={count} countFailed={countFailed} href={href} />;
 }

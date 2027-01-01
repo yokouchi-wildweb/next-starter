@@ -8,6 +8,7 @@
 //   rowAction "link" で行に行き先(item.link)があれば、詳細は開かずに既読にして棚の router で移る(編集済みの守りを通る。外の URL は router がページごと移る)。
 //   行き先の無い行は詳細を開く。表示の形は詳細のモーダル 1 つのまま(D134・D227)
 // - detail: 開いた行の詳しい表示(useInboxItemDetail。一覧は要約だけなので、レイアウト・欄の中身・欄の宣言はここで取る。取れるまでは opened の要約)
+// - canMarkAll: 「すべて既読」を押せるか(未読が 0 と分かった時と、数を読んでいる間だけ押せない)
 // - markAll: 全部既読にして一覧の未読の印を変え、結果を知らせる(二度押しは止める)
 
 import { useCallback, useState } from "react";
@@ -37,7 +38,7 @@ export function useInboxList({ rowAction = "modal", ...options }: UseInboxListOp
   const { showToast } = useToast();
   const router = useShelfRouter();
   const query = useInboxItems(options);
-  const { count: unreadCount } = useInboxUnreadCount({ enabled: options.enabled });
+  const { count: unreadCount, isLoaded: unreadLoaded, error: unreadError } = useInboxUnreadCount({ enabled: options.enabled });
   const { markRead } = useMarkInboxItemRead();
   const { markAllRead } = useMarkAllInboxRead();
   const [opened, setOpened] = useState<InboxItemDto | null>(null);
@@ -80,5 +81,8 @@ export function useInboxList({ rowAction = "modal", ...options }: UseInboxListOp
     }
   });
 
-  return { query, unreadCount, opened, detail, isDetailLoading, detailError, open, close, markAll, isMarkingAll };
+  // 未読の数を読めなかった時は押せる(0 と見て止めない。全部既読は何度押しても同じ結果)
+  const canMarkAll = unreadLoaded ? unreadCount > 0 : Boolean(unreadError);
+
+  return { query, unreadCount, canMarkAll, opened, detail, isDetailLoading, detailError, open, close, markAll, isMarkingAll };
 }

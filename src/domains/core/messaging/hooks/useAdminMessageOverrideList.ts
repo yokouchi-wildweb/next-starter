@@ -11,7 +11,7 @@ import { useCallback, useState } from "react";
 import { useMessageOverrides } from "./useMessageOverrides";
 
 export function useAdminMessageOverrideList() {
-  const { items, error, isLoading } = useMessageOverrides();
+  const { items, isLoaded, error, isLoading, revalidate } = useMessageOverrides();
   const [modalOpen, setModalOpen] = useState(false);
   const [messageKey, setMessageKey] = useState<string | null>(null);
 
@@ -22,8 +22,11 @@ export function useAdminMessageOverrideList() {
 
   return {
     items,
+    /** 一度でも一覧を受け取ったか(空と未取得の見分け) */
+    isLoaded,
     error,
     isLoading,
+    revalidate,
     modal: { open: modalOpen, setOpen: setModalOpen, messageKey, openMessage },
   };
 }

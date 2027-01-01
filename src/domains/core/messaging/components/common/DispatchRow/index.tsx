@@ -1,5 +1,5 @@
 // src/domains/core/messaging/components/common/DispatchRow/index.tsx
-// 部品(props だけ): 管理の送信の一覧の 1 行。1 段目 = 状態・件名(右に作った日時)、2 段目 = 印つきの 種別 › カテゴリー・送信方法の札・宛先(グループ宛てはグループ名)と数(展開の前の全員・ロール・グループは「送る時に決まる」)・既読数(readCount を渡した時だけ。値は集計の API、null =「-」)。詳細へのリンク。
+// 部品(props だけ): 管理の送信の一覧の 1 行。1 段目 = 状態・件名(右に作った日時)、2 段目 = 印つきの 種別 › カテゴリー・送信方法の札・宛先(グループ宛てはグループ名)と数(展開の前の全員・ロール・グループは「送る時に決まる」)・既読数(readCount を渡した時だけ。値は集計の API、null =「-」、readCountState = 読込中 / 取得できません)。詳細へのリンク。
 // 定義の鍵・送り元の鍵は見せない(D46: 運営する人は鍵を読まない)。カテゴリーの表示名は置き場が渡す(useAdminDispatchCategories の labelOf)
 
 "use client";
@@ -16,6 +16,7 @@ import { Span } from "@/components/TextBlocks/Span";
 
 import { messageChannelLabel } from "@/domains/core/messaging/constants/channelLabels";
 import { messageKindAdminLabel } from "@/domains/core/messaging/presenters";
+import type { DispatchReadCountState } from "@/domains/core/messaging/hooks/useAdminDispatchReadCounts";
 import type { AdminDispatchSummary } from "@/domains/core/messaging/services/client/adminMessagingClient";
 
 import { DispatchStatusBadge } from "../DispatchStatusBadge";
@@ -57,6 +58,9 @@ export function dispatchKindLabel(kind: string | null | undefined): string | nul
   return kind ? messageKindAdminLabel(kind) : null;
 }
 
+/** 既読数の代わりに出す文 */
+const READ_COUNT_STATE_TEXT: Record<DispatchReadCountState, string> = { loading: "読込中", failed: "取得できません" };
+
 export type DispatchRowProps = {
   dispatch: AdminDispatchSummary;
   /** 詳細の住所(既定 /admin/messaging?dispatch=<id> = 送信一覧の上の詳細のモーダル、D130) */
@@ -65,9 +69,11 @@ export type DispatchRowProps = {
   categoryLabel?: string | null;
   /** 既読数(集計の API の値)。undefined = 既読の印を出さない(門 messagingAnalytics が閉)、null = まだ集計の行が無い「-」 */
   readCount?: number | null;
+  /** 既読数をまだ言えない訳(「-」= 数が無い送信 と見分ける)。省略 = readCount のとおり */
+  readCountState?: DispatchReadCountState;
 };
 
-export function DispatchRow({ dispatch, href, categoryLabel = null, readCount }: DispatchRowProps) {
+export function DispatchRow({ dispatch, href, categoryLabel = null, readCount, readCountState }: DispatchRowProps) {
   const kindLabel = dispatchKindLabel(dispatch.kind);
   const group = dispatchTargetGroupLabel(dispatch);
   // 1 段目 = 状態・件名 … 右に作った日時 / 2 段目 = 種別 › カテゴリー ・ 送信方法(札)・ 宛先と数(どれも印つき)
@@ -114,9 +120,15 @@ export function DispatchRow({ dispatch, href, categoryLabel = null, readCount }:
             <RowMetaItem icon={Eye} label="既読">
               <Span size="sm" data-slot="dispatch-read-count">
                 {"既読 "}
-                <Span size="inherit" weight="semiBold" className="tabular-nums">
-                  {readCount === null ? "-" : readCount.toLocaleString("ja-JP")}
-                </Span>
+                {readCountState ? (
+                  <Span size="inherit" tone="muted">
+                    {READ_COUNT_STATE_TEXT[readCountState]}
+                  </Span>
+                ) : (
+                  <Span size="inherit" weight="semiBold" className="tabular-nums">
+                    {readCount === null ? "-" : readCount.toLocaleString("ja-JP")}
+                  </Span>
+                )}
               </Span>
             </RowMetaItem>
           ) : null}
