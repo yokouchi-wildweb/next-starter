@@ -6,7 +6,7 @@ Firebase SDK のクライアント・サーバーの初期化と、各種のユ�
 
 - `@/lib/firebase`(入口 `.`、client でも server でも読める): client の設定済みの判定 `isFirebaseClientConfigured`(純粋、SDK を読まず初期化しない。サーバーの起動時の知らせの読み手 `@/lib/authBackend` も読む)・誤り `FirebaseNotConfiguredError`・`hasFirebaseErrorCode`、鍵の正規化 `normalizeJsonString`(firebase-admin を読まない純粋な関数。`scripts/operations/storage/iam/iamGrant.ts` も読む)、設定の型 `FirebaseOverride` など
 - `@/lib/firebase/client`(入口 `./client`、読み込むとブラウザの SDK の app を初期化する): `app`・`auth`・`fstore`・`isFirebaseClientConfigured`(`.` と同じ物)・Analytics(根の layout が手で描く常駐の部品 `FirebaseAnalytics` も)
-- `@/lib/firebase/server`(入口 `./server`、Admin SDK): `isFirebaseServerConfigured`・`getServerApp` / `Auth` / `Firestore` / `Storage`・Firebase Auth のユーザー操作
+- `@/lib/firebase/server`(入口 `./server`、Admin SDK): `isFirebaseServerConfigured`・`getServerApp` / `Auth` / `Firestore` / `Storage`・Firebase Auth のユーザー操作・プロジェクトのハッシュの鍵の読み出し `readPasswordHashKeys`
 - 設定: `config.ts`(既定 + 上書き `src/config/lib/firebase.config.ts`)。lib の中は env を読まない(Usage「設定」)
 - ファイル: [src/lib/storage](../storage/README.md)(Firebase Storage のクライアント SDK の経路は無い。リポ直下の `storage.rules` は全拒否)
 - 使う時・直す時の決まりは札 .claude/rules/items/lib/firebase.md にある。この README は使い方と仕組み
@@ -36,7 +36,7 @@ export default {
 - サーバーだけの値(`FirebaseServerConfig`: `serviceAccountKey`): 呼んだ時に読む関数。`./server` の中でだけ、Admin を使う時に毎回呼ぶ(読み込み時には読まない)。関数の本体は client にも載るが、値は載らない(埋め込まれるのは `NEXT_PUBLIC_*` だけ)
 - パスワードのハッシュの鍵(`passwordHashKeys`、サーバーだけの値): Firebase から持ち込んだパスワードを自前のログインで照らす時だけ要る 4 つ。1 つずつ、呼んだ時に読む関数。入口 `.` の `firebasePasswordHashKeys()` が 4 つの今の値を返す(空の物も字面のまま)
   - 読み手は `@/lib/authBackend` の自前の照合だけ。Admin SDK を読まずに済むように `./server` ではなく `.` に置く。client で呼んでも env が無いので値は出ない
-  - 取る所: Firebase コンソールの Authentication > Users > パスワード ハッシュのパラメータ。持ち込みをしないリポは空のまま(ほかの動きは変わらない)
+  - 埋め方: `pnpm ops setup firebase-password-keys`(Firebase から読んで env のファイルに書く。[scripts/operations/setup](../../../scripts/operations/setup/README.md))。手で取る所は Firebase コンソールの Authentication > Users > パスワード ハッシュのパラメータ。持ち込みをしないリポは空のまま(ほかの動きは変わらない)
 - 別の env の名前で読みたい fork は自分の上書きの右辺を変える
 
 ### Firebase Analytics を使う
@@ -172,6 +172,15 @@ useEffect(() => {
 - `deleteAuthUser(uid)` / `disableAuthUser(uid)` / `enableAuthUser(uid)` / `revokeAuthTokens(uid)` — 対象ユーザーが既に存在しない場合は警告ログのみで正常終了
   - 正常終了にする誤りは `auth/user-not-found` だけ。権限の不足・API の停止・通信の失敗などは投げたまま
   - Firebase Auth を一度も用意していないプロジェクトの誤りも投げたまま。`auth/configuration-not-found` と見られるが、SDK の説明は「指定した ID の設定が無い」だけで、そうと言い切れる公式の記述が見つかっていない
+
+`@/lib/firebase/server`(`server/passwordHashConfig.ts`。プロジェクトがパスワードのハッシュに使う鍵の元の値)
+
+- `readPasswordHashKeys(): Promise<{ signerKey, saltSeparator, rounds, memCost }>` — Firebase のプロジェクトの設定を 1 回読む(読むだけ。`GET https://identitytoolkit.googleapis.com/admin/v2/projects/<プロジェクト>/config` の `signIn.hashConfig`、時間切れ 10 秒)。プロジェクトは設定の `projectId`、`signerKey` と `saltSeparator` は API の base64 のまま。値は秘密なので、出さない・ログに書かない
+- `FirebaseHashConfigUnavailableError` — 権限が無い(403)か、応答にハッシュの設定が無い。文は要る権限の名前と付け方で、値は持たない。ほかの失敗(API が止まっている・時間切れなど)は誤りのコードだけを持つ `Error`
+- 要る権限: `firebaseauth.configs.get` と `firebaseauth.configs.getHashConfig`。付ける人 = ロールを作れて IAM を変えられる人か、プロジェクトのオーナー
+  - 画面: Google Cloud コンソール > IAM と管理 > ロール で 2 つの権限を持つロールを作り、IAM でサービスアカウントに付ける
+  - 命令: `gcloud iam roles create <ロールID> --project=<プロジェクト> --permissions=firebaseauth.configs.get,firebaseauth.configs.getHashConfig` の後に `gcloud projects add-iam-policy-binding <プロジェクト> --member=serviceAccount:<メール> --role=projects/<プロジェクト>/roles/<ロールID>`
+  - 外す: 同じ引数で `gcloud projects remove-iam-policy-binding`
 
 ### 誤り(`@/lib/firebase`。`errors.ts`)
 

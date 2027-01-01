@@ -30,6 +30,7 @@ pnpm live | live:app | live:room | live:all      # デプロイ(本番は確認�
 
 ```bash
 pnpm ops setup env                                  # .env.development と .env.production を作る(最初の一歩)
+pnpm ops setup firebase-password-keys [--env <段階>]   # Firebase のパスワードのハッシュの鍵 4 つを読んで env のファイルに書く(値は出さない)
 pnpm db:push && pnpm ops db seed --all              # DB を作ってシードを入れる
 pnpm ops db inspect tables | describe <表> | count [表] | query "SQL" | seqscans [--min-rows=<n>] | triggers   # seqscans = seq scan で多く読まれる表、triggers = アプリの表のトリガー(上流の表にあれば終了コード 1)。どちらも読むだけ
 pnpm ops db clear [--all]                           # データを消す(閉じた機能の表は選べない)
