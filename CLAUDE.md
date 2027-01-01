@@ -42,7 +42,7 @@ use: a step a rule assigns to a tool (a push → /sluice, a generated file → i
 
 ## REPO_LINK (one loop links the repos: ship → take in → order → answer → resolves; detail → core/notices.md)
 loop: /sluice (a notice when downstream must follow) → downstream takes it with /flux, segment by segment → what is missing → /order \<to\> → the receiver answers with /inbox (/wen checks yours) → the notice shipping it says resolves: and the permit and provisional rule end
-ship (MANDATORY): every commit + push = /sluice (checks, notice, commit, push) | which kind and when → .claude/skills/sluice/SKILL.md | a fix to a shipped change → delivery
+ship (MANDATORY): every commit + push = /sluice (checks, notice, commit, push) | more work follows in this session → --quick, the last ship or one a deploy or a downstream repo waits for → plain | → .claude/skills/sluice/SKILL.md | a fix to a shipped change → delivery
 hotfix: a fix the human calls urgent (their words only, never your judgment) = /sluice hotfix | → core/notices.md hotfix
 notice: an upstream change that needs downstream follow-up ships .notices/\<id\>.md in the same commit (MANDATORY, deleting / moving a file forks may extend too) | a key of CLAUDE.md, a core file or a card renamed, moved or removed → old → new in it | → core/notices.md notice
 - checkpoint (MANDATORY on every notice), resolves (MANDATORY when shipping an order a downstream repo filed), delivery, safe_point (the only periodic full check, never add another; a mark, never a gate), git_shape, relay → core/notices.md (same keys)

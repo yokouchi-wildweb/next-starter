@@ -74,7 +74,7 @@ read by: /sluice (SKILL.md STEPS points here for steps 0, 1 and 3-6) | a caller 
      - no `fixes:` → skip it (which version to apply to cannot be decided; report `未確認: 修正元なし`)
 
 ## QUICK SHIP (`--quick`)
-- for every ship but the last of a session | makes no safe point | a run of quick ships is closed by a plain ship (its area checks take in the unchecked quick files, step 2) or a `--safe` ship (full checks on the tip)
+- for a ship with more work to follow in the session that neither a deploy nor a downstream repo waits for (those: plain) | makes no safe point | a run of quick ships is closed by a plain ship (its area checks take in the unchecked quick files, step 2) or a `--safe` ship (full checks on the tip)
 - runs no check except `pnpm check notices` (only when a notice is added or changed), runs the ship generators (below): skips step 2 entirely otherwise (`pnpm check --phase=ship` included), step 6's pickCheck, step 7's full checks and tag
 - keeps: steps 0, 1, 3-5 (notice judgment and writing), commit (with the `Ship: quick` trailer), push
 - generated outputs (a generator is work, not a check, D357): before step 3, `pnpm generate --phase=ship` — the generators whose watch the range hits rewrite their outputs (a few seconds; nothing changes when they are fresh) | the push itself runs SKILL.md FRESH OUTPUTS again over the whole range

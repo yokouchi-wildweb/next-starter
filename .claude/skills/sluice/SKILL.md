@@ -18,8 +18,8 @@ args: $ARGUMENTS | `order:<id>` = shipping that came from an order | `no-push` =
 - `notice:defer` = someone writes the notice later (a caller that collects the material of several commits into one notice): steps 3-4 judge as usual, step 5 writes no notice, the report gives the material instead
 - `notices:<path>,…` = notice drafts (one draft = one notice; a caller closing a segment it has drafted; the checkpoints are the draft's, never coarsened): step 5 writes one notice per draft from its `- ` items, `checkpoint:` = the draft's `segment:` header | with `no-push` | step 1 range empty → the commit holds the notices alone (step 2: `pnpm check notices` only)
 - which kind (pick it yourself when the caller gave none):
-  - more work follows in this session → `--quick`
-  - the last ship of the session → plain (no flag; the human's words, else your own reading of whether work goes on) | its area checks also cover the quick ships not yet checked (step 2) | its report says where the last safe point is (step 8)
+  - more work follows in this session, and neither a deploy nor a downstream repo waits for this ship → `--quick`
+  - the last ship of the session, or one a deploy or a downstream repo waits for (also in the middle of a session) → plain (no flag; the human's words, else your own reading of whether work goes on) | its area checks also cover the quick ships not yet checked (step 2) | its report says where the last safe point is (step 8)
 - `--safe` = a safe ship: the full checks on the tip, and a safe point tag when they pass (the mark of where the full checks passed; a deploy only reports it) | only when the human asks for it in their own words, never on your judgment or a tool's proposal
 - `--quick` = a quick ship: skips even the light checks, makes no safe point, marks the commit `Ship: quick` (QUICK SHIP, commit.md)
 
