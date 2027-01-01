@@ -4,7 +4,8 @@
 //
 // 管理画面用フック。一覧は page / sort / status をキーに SWR キャッシュする。
 // isLoaded = 一度でも結果を受け取ったか(空と未取得の見分け)。keepPreviousData の間は前の結果を出すので true のまま。
-// 利用履歴・報酬履歴は grantId が無ければ false(前の結果が data に残っていても)
+// 利用履歴・報酬履歴で前の結果を残すのは、同じ発行者のページを移る間だけ: 結果に読んだ時の grantId を付け、今の grantId と違えば
+// 未取得として扱う(発行者を切り替えた時に、別の人の履歴と合計を出さない)
 
 import useSWR from "swr";
 
@@ -46,6 +47,13 @@ export function useCouponIssuerStats(grantId: string | null | undefined) {
   return { stats: data ?? null, error, isLoading, mutate: () => mutate() };
 }
 
+/** 読んだ時の grantId を結果に付ける */
+const withGrantId = async <T extends object>(grantId: string, result: Promise<T>) => ({ ...(await result), grantId });
+
+/** keepPreviousData で残った結果のうち、今の発行者の物だけを返す */
+const ofGrant = <T extends { grantId: string }>(data: T | undefined, grantId: string | null | undefined) =>
+  data !== undefined && data.grantId === grantId ? data : undefined;
+
 /** 発行者の利用履歴（ページング） */
 export function useCouponIssuerUsageHistory(
   grantId: string | null | undefined,
@@ -53,10 +61,11 @@ export function useCouponIssuerUsageHistory(
 ) {
   const { data, error, isLoading, mutate } = useSWR(
     grantId ? [KEY, grantId, "usage-history", params.page ?? 1, params.limit ?? 20] : null,
-    () => fetchIssuerUsageHistory(grantId as string, params),
+    () => withGrantId(grantId as string, fetchIssuerUsageHistory(grantId as string, params)),
     { keepPreviousData: true },
   );
-  return { items: data?.items ?? [], total: data?.total ?? 0, isLoaded: Boolean(grantId) && data !== undefined, error, isLoading, mutate: () => mutate() };
+  const own = ofGrant(data, grantId);
+  return { items: own?.items ?? [], total: own?.total ?? 0, isLoaded: own !== undefined, error, isLoading, mutate: () => mutate() };
 }
 
 /** 発行者の報酬履歴（ページング） */
@@ -66,8 +75,9 @@ export function useCouponIssuerRewardHistory(
 ) {
   const { data, error, isLoading, mutate } = useSWR(
     grantId ? [KEY, grantId, "reward-history", params.page ?? 1, params.limit ?? 20] : null,
-    () => fetchIssuerRewardHistory(grantId as string, params),
+    () => withGrantId(grantId as string, fetchIssuerRewardHistory(grantId as string, params)),
     { keepPreviousData: true },
   );
-  return { items: data?.items ?? [], total: data?.total ?? 0, isLoaded: Boolean(grantId) && data !== undefined, error, isLoading, mutate: () => mutate() };
+  const own = ofGrant(data, grantId);
+  return { items: own?.items ?? [], total: own?.total ?? 0, isLoaded: own !== undefined, error, isLoading, mutate: () => mutate() };
 }
