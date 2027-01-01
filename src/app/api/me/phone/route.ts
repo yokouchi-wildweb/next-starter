@@ -7,6 +7,7 @@ import { updateOwnPhoneNumber } from "@/domains/core/user/services/server/phoneN
 import { isPhoneNumberInputOpen } from "@/domains/core/user/utils/accountItems";
 import { createMeRoute } from "@/wiring/apiRoute";
 import { DomainError } from "@/lib/errors";
+import { getClientIp } from "@/lib/request";
 
 /**
  * 本人の電話番号を SMS 認証なしで登録・変更・消す(body { phoneNumber: E.164 | null }、消すのは null)
@@ -24,7 +25,7 @@ export const PATCH = createMeRoute(
       throw new DomainError("Not Found", { status: 404 });
     }
     const json = await req.json();
-    const result = await updateOwnPhoneNumber({ userId: user.userId, input: json });
+    const result = await updateOwnPhoneNumber({ userId: user.userId, input: json, ip: await getClientIp() });
     return NextResponse.json({
       phoneNumber: result.phoneNumber,
       phoneVerifiedAt: result.phoneVerifiedAt ? result.phoneVerifiedAt.toISOString() : null,

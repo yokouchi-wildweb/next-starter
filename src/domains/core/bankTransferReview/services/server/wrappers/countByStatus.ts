@@ -5,7 +5,7 @@
 // ILIKE 横断検索（承認番号 / ユーザー名 / メール / 電話番号）を適用するため、
 // PurchaseRequest / User を JOIN してから集計する。
 
-import { and, count, eq, sql, type SQL } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 
 import { db } from "@/lib/drizzle";
 import { BankTransferReviewTable } from "@/domains/bankTransferReview/entities/drizzle";
@@ -13,6 +13,8 @@ import { BANK_TRANSFER_REVIEW_STATUSES } from "@/domains/bankTransferReview/enti
 import type { BankTransferReviewStatus } from "@/domains/bankTransferReview/entities/model";
 import { PurchaseRequestTable } from "@/domains/core/purchaseRequest/entities/drizzle";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
+
+import { bankTransferReviewSearchCondition } from "./searchCondition";
 
 export type CountByStatusParams = {
   /** 一覧 API と同じ ILIKE 横断検索を適用するキーワード（任意） */
@@ -26,23 +28,7 @@ export type CountByStatusResult = {
 export async function countByStatus(
   params: CountByStatusParams = {},
 ): Promise<CountByStatusResult> {
-  const conditions: SQL[] = [];
-  const trimmedQuery = params.searchQuery?.trim();
-  if (trimmedQuery) {
-    // ILIKE のワイルドカード（% _）はバックスラッシュでエスケープしてユーザー入力を
-    // パターンとして悪用されないようにする（一覧 API と同一ロジック）。
-    const escaped = trimmedQuery.replace(/[\\%_]/g, (c) => `\\${c}`);
-    const pattern = `%${escaped}%`;
-    conditions.push(
-      sql`(
-        ${PurchaseRequestTable.provider_order_id} ILIKE ${pattern} OR
-        ${UserTable.name} ILIKE ${pattern} OR
-        ${UserTable.email} ILIKE ${pattern} OR
-        ${UserTable.phoneNumber} ILIKE ${pattern}
-      )`,
-    );
-  }
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = bankTransferReviewSearchCondition(params.searchQuery);
 
   // status 別の件数を 1 クエリで取得。
   const rows = await db

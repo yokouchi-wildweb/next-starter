@@ -96,6 +96,16 @@ export type UserConfig = {
      */
     editableItems: readonly AccountEditableItem[];
     /**
+     * SMS なしで番号を変える口(PATCH /api/me/phone)が「使われている」と答えてよい回数。番号が使用中かを何度も調べさせない。
+     * 空いている番号を書く時は数えない。SMS の手順の上限は phoneVerification の設定 limits(既定の値は同じ)
+     */
+    phoneInUseLimits: {
+      /** 1 人の利用者に */
+      perUser: { max: number; windowSeconds: number };
+      /** 同じ IP に。IP が分からない時は数えない */
+      perIp: { max: number; windowSeconds: number };
+    };
+    /**
      * アカウント基本情報の画面(部品 AccountDetails)の文言(fork の値)。メールとパスワードの項目の文は auth の account.texts(画面が渡す)
      */
     texts: {
@@ -145,6 +155,10 @@ const defaults: UserConfig = {
   },
   account: {
     editableItems: ["email", "password", "profile"],
+    phoneInUseLimits: {
+      perUser: { max: 10, windowSeconds: 86_400 },
+      perIp: { max: 100, windowSeconds: 3_600 },
+    },
     texts: {
       title: "アカウント基本情報",
       profileLabel: "プロフィール",

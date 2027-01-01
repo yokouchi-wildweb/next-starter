@@ -68,6 +68,17 @@ export const UserTable = pgTable("users", {
 - 今は別の状態の並びを持つ所（まだこの述語を読まない）: API・ページの守り（routeFactory の `availableStatuses` と route ごとの `allowStatuses`）・共有端末（`pairedDevice` の principalUserRule）・client の `useStatusChecker`（`isAvailable`）
 - 索引: `users_status_idx`・`users_deleted_at_idx`・`users_last_authenticated_at_idx`（最後のログインの条件）と `user_to_user_tag_tag_idx`（タグから利用者を引く。主キーは user_id が先）。素の列だけ（push の round-trip）
 
+### 電話番号
+
+`users.phone_number`(一意、退会・論理削除の行も数える)と、確認済みの印 `phone_verified_at`。
+
+- 形: 保存するのは E.164 の 1 つの形だけ。国内の 0 を残した日本の番号(`+81090…`)は `+8190…` にそろえ、ほかの国は渡されたまま(`utils/phoneNumber.ts` の `normalizePhoneNumber`)。番号を受ける口は `entities/phoneNumber.ts` の `PhoneNumberSchema` を使い、受けた時にそろう
+- 前に `+810…` で保存した行: 使用中の確かめ `assertPhoneAvailability`(`phoneNumberForms`)と管理画面の検索(`phoneSearchForms`)は両方の形に当てる。同じ番号を別の形で送り直しても変更ではない(確認済みの印は動かない)
+- 空く時: 退会済み(`withdrawn`)への遷移で、`recordStatusTransition` が同じ TX で番号と印を消す(本人の退会・管理者の論理削除・管理者の状態の変更)。監査の行に番号は足さない。同じ番号はほかの人も、戻ってきた本人も、確かめ直して使える
+- 残る時: 休会・処分保留・ロック・凍結。凍結からの退会済みへの遷移(管理者の削除など)でも残す: 番号が空くと、凍結された人が同じ番号で登録し直せる。管理者がその行を戻せば番号と印も戻る。物理削除では行ごと消える
+- 凍結された人は自分で退会できない(API は有効な人だけ、`withdraw` も 400)。退会の要求が状態を読んだ後に凍結が入った時は、`withdrawUser` が 409 で止める(`fromStatus` のままの行だけを書く)
+- SMS なしで番号を変える口の上限: 「使われている」(409)の答えだけを利用者と IP で数え、届いたら確かめずに 429(`services/server/phoneNumber/inUseLimit.ts`、値は [Extension.md](./Extension.md))
+
 ### 表示名の一意性(オプトイン、既定は重複許容)
 
 `userConfig.name.unique.enabled: true` で表示名の重複を禁止できる。DB の unique 制約ではなく

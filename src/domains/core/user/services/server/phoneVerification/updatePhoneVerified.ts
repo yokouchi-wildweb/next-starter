@@ -1,6 +1,7 @@
 // src/domains/core/user/services/server/phoneVerification/updatePhoneVerified.ts
 
 import type { User } from "@/domains/core/user/entities";
+import { normalizePhoneNumber } from "@/domains/core/user/utils/phoneNumber";
 import { DomainError } from "@/lib/errors";
 
 import { userBase } from "../userBase";
@@ -26,8 +27,9 @@ export type UpdatePhoneVerifiedResult = {
  */
 export async function updatePhoneVerified({
   userId,
-  phoneNumber,
+  phoneNumber: confirmedNumber,
 }: UpdatePhoneVerifiedParams): Promise<UpdatePhoneVerifiedResult> {
+  const phoneNumber = normalizePhoneNumber(confirmedNumber);
   await assertPhoneAvailability({
     phoneNumber,
     excludeUserId: userId,

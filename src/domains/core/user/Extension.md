@@ -13,8 +13,9 @@ user の README の Extension を分けた文書。設定の項目・受け口�
 - 一覧のほかの条件: `password` は資格の要約で 変更 / 設定 / 先にメールを登録 に分かれる(画面は auth の部品 `EditEmail`・`EditPassword`)
 - 文言: タイトル・プロフィール・電話の項目 = `userConfig.account.texts`(`title`・`profileLabel`・`nameUnset`・`phoneLabel`・`phoneUnverifiedSuffix`・`phoneUnverified`・`phoneUnset`)。メールとパスワードの項目の文は auth の `account.texts` を画面が `AccountDetails` の props `credentialTexts` で渡す。props `passwordOpen?`(既定 true)が false ならパスワードの項目を出さない(画面が auth の `emailPasswordOpenFor` から渡す、D141)
 - `phone`: 電話番号の画面は SMS 認証の機能 `phoneVerification` が開なら SMS の手順（`src/domains/core/phoneVerification/README.md`）、閉なら SMS なしの入力（`EditPhone` が出し分け）。SMS なしの番号は DB だけに書き `phoneVerifiedAt` は null（未認証）。どちらの道でも番号は利用者の行だけが持ち、ログインのアカウントには結ばない
-  - 口: `PATCH /api/me/phone`（body `{ phoneNumber: E.164 | null }`、null で消す）→ `updateOwnPhoneNumber`（`services/server/phoneNumber`、重複は 409、同じ番号は書かない、`base.update` で監査を通す）。受け付けるのは `isPhoneNumberInputOpen`（一覧に phone があり、かつ phoneVerification が閉）のときだけ、それ以外は 404
+  - 口: `PATCH /api/me/phone`（body `{ phoneNumber: E.164 | null }`、null で消す）→ `updateOwnPhoneNumber`（`services/server/phoneNumber`、重複は 409、その答えが上限に届いたら 429、同じ番号は書かない、`base.update` で監査を通す）。受け付けるのは `isPhoneNumberInputOpen`（一覧に phone があり、かつ phoneVerification が閉）のときだけ、それ以外は 404
   - client: `updateMyPhoneNumber`（`services/client/phoneNumberClient.ts`）・`useUpdateMyPhoneNumber`（入力の値・保存・消去）・表示の部品 `components/common/PhoneNumberForm`
+  - 「使われている」(409)と答えてよい回数: `userConfig.account.phoneInUseLimits`(既定 `perUser` = 24 時間に 10 回、`perIp` = 1 時間に 100 回。SMS の手順の上限 `phoneVerificationConfig.limits` と同じ値で、別に数える)
   - 管理者が番号を変えると `phoneVerifiedAt` が今の時刻になる（`wrappers/update.ts`。既存の挙動）
 - プロフィール編集の部品 `EditProfile`（`components/EditProfile`）の値の指定: `showHeader`（既定 true）、`afterSaveHref`（保存の後の行き先。既定 `"/mypage/account"`、`null` = 移らずその場に留まり「プロフィールを保存しました」のトースト。他の設定と同じページに置くとき）、`backHref`（見出しの戻る先。既定 `afterSaveHref`、`null` のときは `"/mypage/account"`）
 - アカウントの画面は門番の機能 `pageMypage` のパス（項目ごとの機能は無い）。マイページごと閉じるなら `pnpm ops features set pageMypage off`。表と API は一覧に関わらず開いたまま

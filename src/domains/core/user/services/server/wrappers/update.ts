@@ -19,6 +19,7 @@ import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/
 import type { UserLifecycleAttribute, UserProviderAccountIntent } from "@/domains/core/user/types";
 import { providerAccountItem } from "../creation/console/providerAccount";
 import { userConfig } from "@/domains/user/config";
+import { normalizePhoneNumber } from "@/domains/core/user/utils/phoneNumber";
 import { normalizeEmail } from "@/utils/normalizeEmail";
 
 /** 節目 attributesChanged が知らせる属性 */
@@ -97,8 +98,12 @@ async function applyUpdate(
     if (updatePayload.email !== current.email) await assertEmailFree(updatePayload.email, { exceptUserId: id });
   }
 
-  // 電話番号は利用者の行だけに書く(提供元へは書かない)。使われている番号は、提供元にメールを書く前に 409。変更時に phoneVerifiedAt も更新
-  if (phoneNumber !== undefined && phoneNumber !== current.phoneNumber) {
+  // 電話番号は利用者の行だけに書く(提供元へは書かない)。使われている番号は、提供元にメールを書く前に 409。変更時に phoneVerifiedAt も更新。
+  // 前に +810… の形で保存した同じ番号は変更ではない(確認済みの印を動かさない)
+  const sameNumber = Boolean(phoneNumber && current.phoneNumber && phoneNumber === normalizePhoneNumber(current.phoneNumber));
+  if (sameNumber) {
+    delete updatePayload.phoneNumber;
+  } else if (phoneNumber !== undefined && phoneNumber !== current.phoneNumber) {
     if (phoneNumber) await assertPhoneAvailability({ phoneNumber, excludeUserId: id });
     updatePayload.phoneNumber = phoneNumber;
     updatePayload.phoneVerifiedAt = phoneNumber ? new Date() : null;
