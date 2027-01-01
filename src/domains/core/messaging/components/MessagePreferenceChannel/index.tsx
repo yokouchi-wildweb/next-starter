@@ -15,6 +15,7 @@
 import { useCallback } from "react";
 
 import { Stack } from "@/components/Layout/Stack";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { Para } from "@/components/TextBlocks/Para";
 import { err } from "@/lib/errors";
 import { useToast } from "@/lib/toast";
@@ -25,7 +26,6 @@ import {
   PreferenceChannelSection,
   preferenceChannelShowsSwitches,
 } from "@/domains/core/messaging/components/common/PreferenceChannelSection";
-import { PreferenceFetchState } from "@/domains/core/messaging/components/common/PreferenceFetchState";
 import { PreferenceGroupHeading } from "@/domains/core/messaging/components/common/PreferenceGroupHeading";
 import { PreferenceKindFrame } from "@/domains/core/messaging/components/common/PreferenceKindFrame";
 import { messagingConfig } from "@/domains/core/messaging/config";
@@ -53,7 +53,17 @@ export function MessagePreferenceChannel({ channelKey, showCategoryWide = false,
     [showToast, texts.changeFailed],
   );
 
-  if (!preferences) return <PreferenceFetchState error={error} isLoading={isLoading} onRetry={() => void retry()} />;
+  if (!preferences) {
+    return (
+      <LoadPendingNotice
+        isLoading={isLoading}
+        error={error}
+        fallbackMessage={texts.fetchFailed}
+        reloadLabel={texts.retryLabel}
+        onReload={() => void retry()}
+      />
+    );
+  }
 
   const channel = preferences.channels.find((c) => c.key === channelKey && c.kinds.length > 0);
   if (!channel) {

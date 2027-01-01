@@ -511,7 +511,7 @@ type TextAlign = "left" | "center" | "right";
 - `DetailModal/README.md`: 詳細表示モーダルと DetailTable
 - `Sheet/README.md`: 辺から出る板
 - `ImageViewer/README.md`: 画像のズーム表示
-- `Loading/README.md`: Spinner・InlineLoader・ScreenLoader
+- `Loading/README.md`: Spinner・InlineLoader・LoadPendingNotice・ScreenLoader
 - `Tooltip/README.md`: Tooltip・TooltipProvider・HelpTip
 - `HoverCard/README.md`: ホバープレビュー
 - 層の名: `src/lib/zLayer/README.md`

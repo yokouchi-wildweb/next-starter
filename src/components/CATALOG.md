@@ -87,7 +87,7 @@
 - src/components/Overlays/Dialog — 確認・選択のダイアログ
 - src/components/Overlays/HoverCard — ホバーで出るカード
 - src/components/Overlays/ImageViewer — 画像を拡大して見るビューア
-- src/components/Overlays/Loading — 読み込み中の表示(Spinner・InlineLoader・ScreenLoader)
+- src/components/Overlays/Loading — 読み込み中の表示(Spinner・InlineLoader・LoadPendingNotice・ScreenLoader)
 - src/components/Overlays/Modal — モーダル(閉じ確認ガードつき)
 - src/components/Overlays/Popover — ポップオーバーの完成品(ConfirmPopover など)
 - src/components/Overlays/Sheet — 辺から出る板(下のシート・横の引き出し)

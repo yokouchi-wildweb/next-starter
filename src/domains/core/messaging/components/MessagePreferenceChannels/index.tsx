@@ -10,6 +10,7 @@
 import { useCallback } from "react";
 
 import { Stack } from "@/components/Layout/Stack";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { Para } from "@/components/TextBlocks/Para";
 import { err } from "@/lib/errors";
 import { useToast } from "@/lib/toast";
@@ -18,7 +19,6 @@ import {
   PreferenceChannelLinkRow,
   preferenceChannelStateText,
 } from "@/domains/core/messaging/components/common/PreferenceChannelLinkRow";
-import { PreferenceFetchState } from "@/domains/core/messaging/components/common/PreferenceFetchState";
 import { PreferenceStopAll } from "@/domains/core/messaging/components/common/PreferenceStopAll";
 import { messagingConfig } from "@/domains/core/messaging/config";
 import { messagePreferenceChannelPath } from "@/domains/core/messaging/constants/preferences";
@@ -41,7 +41,17 @@ export function MessagePreferenceChannels({ emptyText }: MessagePreferenceChanne
     [showToast, texts.changeFailed],
   );
 
-  if (!preferences) return <PreferenceFetchState error={error} isLoading={isLoading} onRetry={() => void retry()} />;
+  if (!preferences) {
+    return (
+      <LoadPendingNotice
+        isLoading={isLoading}
+        error={error}
+        fallbackMessage={texts.fetchFailed}
+        reloadLabel={texts.retryLabel}
+        onReload={() => void retry()}
+      />
+    );
+  }
 
   const shownChannels = preferences.channels.filter((channel) => channel.kinds.length > 0);
   return (

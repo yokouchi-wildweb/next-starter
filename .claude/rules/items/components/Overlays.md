@@ -16,7 +16,8 @@ using:
 - picker_choice: N from a large master → AsyncPickerModal, never Modal + AsyncMultiSelectInput | ChecklistPopover = static options
 - primitives_last: Primitives/Dialog only for an overlay Dialog / Modal cannot build | Primitives/Command never for form selects | the general rule = core/components.md primitives_last
 - confirm_in_code: useConfirm only where code awaits yes / no, confirmDialog once per screen | notice only → toast
-- loading_choice: which loader = core/components.md loading (InlineLoader / ScreenLoader / Button loading) | no hand-built Spinner block, no app-wide route-transition overlay
+- loading_choice: which loader = core/components.md loading (InlineLoader / ScreenLoader / LoadPendingNotice / Button loading) | no hand-built Spinner block, no app-wide route-transition overlay
+- load_pending: LoadPendingNotice stands in only while nothing was read yet (isLoaded false) | a later reload that fails keeps the content shown
 - checklist_create: after onCreateOption the parent updates `options`
 - hint_choice: short hover hint → Tooltip / HelpTip | click or long text → InfoPopover
 - portal_choice: an own piece that must escape its ancestors' stacking → BodyPortal, or the container prop of the overlay part that already has one (core/components.md stacking and portal) | never wrap a finished overlay in BodyPortal
