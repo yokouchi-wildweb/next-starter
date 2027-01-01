@@ -91,6 +91,19 @@ test("imports: a name imported from a file the tree has but that does not export
   assert.deepEqual(importGaps({ files, changed: ["a/compactPlan.mjs"], read: (f) => texts[f] ?? null }), []);
 });
 
+test("exportedNames: destructured exports (const / let / var, renames, holes, defaults, nesting, rest), no name from a default value", () => {
+  const names = (text) => [...exportedNames(text)].sort();
+  assert.deepEqual(names("export const { a, x: b } = make();"), ["a", "b"]);
+  assert.deepEqual(names("export let [c, , d] = list;"), ["c", "d"]);
+  assert.deepEqual(names("export var { e = other, 'k-1': f = { g: 1 }, [key]: h } = o;"), ["e", "f", "h"]);
+  assert.deepEqual(names("export const { deep: { i, j: [k = (p, q) => p] }, ...rest } = o;"), ["i", "k", "rest"]);
+  assert.deepEqual(names("export const {\n  l, // m, }\n  n = '}, o', /* p, */\n} = service({ q: 1 });\nconst { r } = o;\nexport const s = 1;"), ["l", "n", "s"]);
+  // the form that made a working pick look broken (20270101-042014): a service's methods exported one by one
+  const files = ["a/index.ts", "a/use.ts"];
+  const texts = { "a/index.ts": "export const { holderOfUser, consume: consumeLink } = createLinks();\n", "a/use.ts": 'import { holderOfUser, consumeLink } from "./index";\n' };
+  assert.deepEqual(importGaps({ files, changed: ["a/use.ts"], read: (f) => texts[f] ?? null }), []);
+});
+
 test("libs: a lib the tree lacks, read by a code file (@/lib/<name>) or declared in a lib's package.json libs (メサ F50: useSeamlessReel.ts → @/lib/pageLeave)", () => {
   const files = ["src/lib/seamlessVideo/package.json", "src/lib/seamlessVideo/hooks/useSeamlessReel.ts", "src/lib/cn/index.ts", "src/components/Dialog.tsx"];
   const texts = {

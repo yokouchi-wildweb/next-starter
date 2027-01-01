@@ -107,12 +107,73 @@ export function namedImports(text) {
   return out;
 }
 
-/** 本文が export する名前(`export const|let|var|function|function*|async function|class|enum <名>`・`export { a, b as c }` の a・c・
+/** at の括弧から、対になる閉じ括弧までの本文。文字列と注釈の中身は空白にする(中の括弧・コンマを数えない)。閉じなければ null */
+function bracketBody(text, at) {
+  let depth = 0;
+  let out = "";
+  for (let i = at; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      const from = i;
+      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === "\\") i++;
+      out += " ".repeat(i - from + 1);
+      continue;
+    }
+    if (c === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      const end = text[i + 1] === "/" ? text.indexOf("\n", i) : text.indexOf("*/", i + 2) + 1;
+      if (end <= i) return null;
+      out += " ".repeat(end - i + 1);
+      i = end;
+      continue;
+    }
+    out += c;
+    if ("{[(".includes(c)) depth++;
+    else if ("}])".includes(c) && --depth === 0) return out;
+  }
+  return null;
+}
+
+/** 括弧の外にある最初の ch の位置(無ければ -1)。`=` は `=>` `==` を除く */
+function topIndex(text, ch, from = 0) {
+  let depth = 0;
+  for (let i = from; i < text.length; i++) {
+    const c = text[i];
+    if ("{[(".includes(c)) depth++;
+    else if ("}])".includes(c)) depth--;
+    else if (depth === 0 && c === ch && !(ch === "=" && /[=>]/.test(text[i + 1] ?? ""))) return i;
+  }
+  return -1;
+}
+
+/** 分割代入の型が束縛する名前(`{ a, x: b }` の a・b、`[c, , d]` の c・d、既定値・入れ子・残り `...rest`)。既定値の中の名は入れない */
+function patternNames(pattern) {
+  const eq = topIndex(pattern, "=");
+  const target = (eq < 0 ? pattern : pattern.slice(0, eq)).trim().replace(/^\.\.\./, "").trim();
+  if (!/^[{[]/.test(target)) return [/^[\w$]+/.exec(target)?.[0]].filter(Boolean);
+  const isObject = target[0] === "{";
+  const names = [];
+  let rest = target.slice(1, -1);
+  while (rest.trim()) {
+    const comma = topIndex(rest, ",");
+    const part = comma < 0 ? rest : rest.slice(0, comma);
+    rest = comma < 0 ? "" : rest.slice(comma + 1);
+    const colon = isObject ? topIndex(part, ":") : -1;
+    const value = topIndex(part, "=");
+    names.push(...patternNames(colon >= 0 && (value < 0 || colon < value) ? part.slice(colon + 1) : part));
+  }
+  return names;
+}
+
+/** 本文が export する名前(`export const|let|var|function|function*|async function|class|enum <名>`・`export const|let|var { a, x: b } =`・`[c] =` の a・b・c・`export { a, b as c }` の a・c・
  *  `export default` = default)。`export * from` があれば名を決められないので null(照らさない) */
 export function exportedNames(text) {
   if (/\bexport\s+\*\s+from\b/.test(text)) return null;
   const out = new Set();
   for (const m of text.matchAll(/\bexport\s+(?:declare\s+)?(?:async\s+)?(?:const|let|var|function\*?|class|enum|abstract\s+class)\s+([\w$]+)/g)) out.add(m[1]);
+  for (const m of text.matchAll(/\bexport\s+(?:const|let|var)\s*(?=[{[])/g)) {
+    const pattern = bracketBody(text, m.index + m[0].length);
+    if (pattern) for (const name of patternNames(pattern)) out.add(name);
+  }
   for (const m of text.matchAll(/\bexport\s+(?:type\s+)?\{([^}]*)\}/g)) {
     for (const x of m[1].split(",").map((y) => y.trim()).filter(Boolean)) out.add(x.replace(/^type\s+/, "").split(/\s+as\s+/).pop().trim());
   }
