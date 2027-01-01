@@ -131,6 +131,7 @@ export const rule: ExpiryRule = {
 - 選び方: 行の鍵を持たずに `SELECT <key> … WHERE <規則> AND <key> > <この回の続き> ORDER BY <key> LIMIT n`(外への呼び出しの間に行を押さえない)。束ごとに `remove(keys, { now, deadline, condition })`
 - 持ち主の務め: 1 行ずつ冪等、`condition` を自分の TX で確かめ直してから消す(選んでから条件が変わる競合を防ぐ)、1 行の失敗は `failed` に返す(束ごと投げると、その束の鍵が全部失敗として記録される)
 - 失敗: 実行の結果 `items[].failed`(数と先頭 20 件)に載り、cron の成功の JSON ログに出る。鍵の順で先へ進み、後ろの行・項目を詰まらせない。失敗の行は条件に合うまま残り、次の回にもう一度選ばれる
+- 項目ごとの失敗: 投げた項目(SQL の誤りなど)は飛ばして次の項目へ進み、最後に実行全体が失敗で終わる(Internals「期限の削除の 1 本」)
 - 別のドメインの表を消す項目は、その持ち主の公開の削除の手順を呼ぶ `remove` を渡す(札 expiry_rules。検査はしない)
 
 ### スケジュールのセットアップ
@@ -207,7 +208,7 @@ env ファイルを置かずホストの環境変数で動かすときは、`APP
 - `extensionPoints.ts` — 上書きの対象の点 `cronTasks` の宣言（`task.override.ts` が書いてよい鍵 = `schedule`・`disabled`。読み手は `discover.ts`、値の検査 = cron 式・真偽はそちら）
 - `discover.ts` — task を探す処理（`src/app/api/cron/<name>/` の走査・`task.override.ts` の反映・`listCronTaskDirs` / `loadCronTasks` / `scheduledCronTasks`）。入口 `./node`（`node.ts` が出す。`@/lib/cron/node`。node:fs を使う。画面からは読まない）。門番は読まず、閉じているかは呼ぶ側が `closedBy` で渡す。生成器・検査（`scripts/structure/cron`）と `pnpm task` が共有する
 - `runBudgetedBatches.ts` — 時間予算付き・再開可能バッチランナー（下記）
-- `expiry.ts` — 期限の削除: 項目の型 `ExpiryRule`・消し方の型 `ExpiryRemove`(`(keys, ExpiryRemoveContext) => ExpiryRemoveResult`、入口 `./points` も)、1 回の実行 `runExpiryRules({ items, store, checkpoint, deadline })` → `{ skipped?: "no-items" | "locked", items: [{ name, deleted, exhausted, failed? }], truncated }`、SQL の組み立て `expiryDeleteQuery`・`expirySelectKeysQuery`(remove の項目の鍵の SELECT)・`expiryCondition`、束の数 `expiryBatchSize`、項目の字面の確かめ `expiryRuleProblems`
+- `expiry.ts` — 期限の削除: 項目の型 `ExpiryRule`・消し方の型 `ExpiryRemove`(`(keys, ExpiryRemoveContext) => ExpiryRemoveResult`、入口 `./points` も)、1 回の実行 `runExpiryRules({ items, store, checkpoint, deadline })` → `{ skipped?: "no-items" | "locked", items: [{ name, deleted, exhausted, failed?, error? }], truncated }`(投げた項目があれば、ほかを回し終えた後に `ExpiryRunFailedError` を投げる。`result`・`notReached` を持つ)、SQL の組み立て `expiryDeleteQuery`・`expirySelectKeysQuery`(remove の項目の鍵の SELECT)・`expiryCondition`、束の数 `expiryBatchSize`、項目の字面の確かめ `expiryRuleProblems`
 - `expiryStore.ts` — 期限の削除の本物の表 `drizzleExpiryStore`(1 本の鍵・1 束の DELETE・remove の項目の 1 束の鍵の SELECT `selectKeys`)。DELETE は `executeWrite`(`@/lib/drizzle`)で、項目の表の名前から宣言の表の `tables` で引いた登録を名乗る(外部キーの連鎖の子の印は自動)。入口 `./server`(`server.ts`、`@/lib/cron/server`)
 - `index.ts` — 公開エントリ
 
@@ -309,6 +310,11 @@ Vercel Cron ── 時刻どおりに各 /api/cron/<name> を直接呼ぶ
 - 順: 項目ごとの印 `expiry-prune:<差した側>/<名前>`(最後に消し切った時、単調)の古い順。予算で切れた項目は印が古いまま = 次の回の先頭(前回の続き)
 - 1 束(直の DELETE): `WITH d AS (DELETE FROM <表> WHERE <key> IN (SELECT <key> … WHERE <規則> [AND (<where>)] ORDER BY <列> LIMIT n FOR UPDATE SKIP LOCKED) RETURNING 1) SELECT count(*)`。`runBudgetedBatches` + 締切(240 秒)の内で消し切るまで
 - 1 束(remove の項目): `SELECT <key>::text … WHERE (<規則> [AND (<where>)]) [AND <key> > <続き>] ORDER BY <key> LIMIT n`(FOR UPDATE なし)→ `remove`。続き = その束の最後の鍵(この回の中だけ)。失敗の鍵・投げた束の鍵は結果に記録して先へ。選び切れば印を進め(失敗があっても)、締切で切れれば進めない
+- 投げた項目: 印を進めずに次の項目へ進む(印を進める書き込みの失敗も同じ)。最後の項目か締切の後に `ExpiryRunFailedError` を投げ、route は 500、`pnpm task` は exit 1 になる。remove の項目の消せなかった鍵だけなら成功のまま
+  - 文の 1 行に、失敗した項目(誤り・投げる前に消した数)、ほかの項目の消した数(消せなかった鍵は数だけ)、回れなかった項目を載せる。失敗の記録に残るのは誤りの name・message・stack だけのため
+  - 誤りの文に行の値を出さない: DB の誤りは SQLSTATE と制約・表・列の名前だけ、ほかは文の 1 行目を 200 字まで。元の誤りは `cause` に付けない
+  - 実行全体の失敗(鍵・印の読み取り・使えない字面)はその場で投げる。途中で書き込みの凍結に入ったら(`WriteFrozenError`)後ろを回さず、投げた項目が無ければそのまま投げる(route は skipped: maintenance)
+  - 限界: 毎回予算を使い切ってから投げる項目は印が古いまま先頭に来て、後ろの項目を待たせ続ける(回れなかった項目として毎回の失敗に名前が出る)。1 つの文が `maxDuration`(300 秒)を超えると関数ごと止められ、記録は何も残らない
 - 項目 0(enabled: false だけも)はすぐ `skipped: "no-items"`。表・列の名前は小文字・数字・_ だけを通し(`sql.identifier` で括る)、使えない項目があれば消す前に止める
 
 ### 運用上の注意
@@ -319,7 +325,7 @@ Vercel Cron ── 時刻どおりに各 /api/cron/<name> を直接呼ぶ
 ## Verification
 
 - `pnpm test src/lib/cron/entryKick.test.mts`(タスクの中で積んだ合図をタスクの後に出す)
-- `pnpm test src/lib/cron/expiry.test.mts`(期限の削除: 規則ごとの SQL・where・束の数・印の順と続き・締切・鍵・項目 0・字面の止め。remove の項目: 鍵の SELECT の字面・束ごとの呼び出しと条件・失敗の記録と先送り・次の回の選び直し・既定の束 50・remove の字面の止め)。上書きの止め(overrideRefuse)は `pnpm test scripts/structure/extensions/extensions.test.mjs`
+- `pnpm test src/lib/cron/expiry.test.mts`(期限の削除: 規則ごとの SQL・where・束の数・印の順と続き・締切・鍵・項目 0・字面の止め。remove の項目: 鍵の SELECT の字面・束ごとの呼び出しと条件・失敗の記録と先送り・次の回の選び直し・既定の束 50・remove の字面の止め。投げた項目: 次へ進む・印・名指しの失敗・締切・誤りの文に値を出さない・凍結)。上書きの止め(overrideRefuse)は `pnpm test scripts/structure/extensions/extensions.test.mjs`
 
 ### `pnpm test scripts/structure/cron/cronWiring.test.mjs` が検査すること
 
