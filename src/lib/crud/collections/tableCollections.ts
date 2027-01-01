@@ -7,7 +7,9 @@
 //   collections.ts は従属の表を import し、従属の表は主の表を参照するので、宣言は遅延 import で渡す（循環を避ける）
 // - 主のサービス（applyCollections）も生成時に登録する（entities/drizzle.ts を手書きする主も、サービスが読まれていれば引ける）
 //
-// このモジュールは entities/drizzle.ts から import されるため、依存は型だけにする（@/lib/drizzle への循環 import を避ける）。
+// このモジュールは entities/drizzle.ts から import されるため、依存は型と @/utils/sharedLoad(何も import しない)だけにする（@/lib/drizzle への循環 import を避ける）。
+
+import { createSharedLoad } from "@/utils/sharedLoad";
 
 import type { CrudCollectionConfig } from "./types";
 
@@ -15,8 +17,8 @@ type CollectionsLoader = () => Promise<readonly CrudCollectionConfig[]>;
 
 type Entry = {
   configs?: readonly CrudCollectionConfig[];
+  /** 遅延の登録。同時の呼び出しと成功は使い回し、失敗は覚えない */
   loader?: CollectionsLoader;
-  loading?: Promise<readonly CrudCollectionConfig[]>;
 };
 
 /** 表のオブジェクト → 集まりの宣言 */
@@ -35,7 +37,7 @@ const entryOf = (table: object): Entry => {
  * @example defineTableCollections(<Domain>Table, () => import("@/domains/<domain>/services/server/<registration>Collections").then((m) => m.collections));
  */
 export function defineTableCollections(table: object, loader: CollectionsLoader): void {
-  entryOf(table).loader = loader;
+  entryOf(table).loader = createSharedLoad(loader);
 }
 
 /** 表の集まりの宣言をすぐに登録する（applyCollections がサービス生成時に呼ぶ） */
@@ -49,15 +51,11 @@ export function hasTableCollections(table: object): boolean {
   return Boolean(entry && (entry.configs?.length || entry.loader));
 }
 
-/** 表の集まりの宣言（遅延の登録は最初の 1 回だけ読み込み、以後は同じ値）。登録が無ければ null */
+/** 表の集まりの宣言（遅延の登録は読めるまで読み、読めた後は同じ値）。登録が無ければ null */
 export async function getTableCollections(table: object): Promise<readonly CrudCollectionConfig[] | null> {
   const entry = registry.get(table);
   if (!entry) return null;
   if (entry.configs) return entry.configs;
   if (!entry.loader) return null;
-  entry.loading ??= entry.loader().then((configs) => {
-    entry.configs = configs;
-    return configs;
-  });
-  return entry.loading;
+  return entry.loader();
 }
