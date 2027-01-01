@@ -17,6 +17,9 @@
 
 "use client";
 
+import { createSharedLoad } from "@/utils/sharedLoad";
+
+import { loadSdkScript } from "./loadSdkScript";
 import type { SdkLauncher, SdkLaunchOutcome } from "./types";
 
 /**
@@ -50,48 +53,30 @@ declare global {
   }
 }
 
-/**
- * client-id ごとの読み込み済み Promise（同一 client-id で複数回 load しても 1 回だけ）。
- */
-const scriptLoadPromises = new Map<string, Promise<void>>();
+/** client-id + 通貨ごとの読み込み（同時の呼び出しと成功は使い回し、失敗は覚えない） */
+const scriptLoads = new Map<string, () => Promise<void>>();
 
-/**
- * PayPal JS SDK を読み込む（client-id / currency 指定）。
- * 既に同一 client-id で読み込み済みなら再利用する。
- */
+/** PayPal JS SDK を読み込む（client-id / currency 指定） */
 function loadPayPalScript(clientId: string, currency: string): Promise<void> {
   const key = `${clientId}:${currency}`;
-  const cached = scriptLoadPromises.get(key);
-  if (cached) return cached;
-
-  const promise = new Promise<void>((resolve, reject) => {
-    if (typeof window === "undefined") {
-      reject(new Error("[paypal sdk] window が undefined です（SSR 環境では load できません）"));
-      return;
-    }
-    if (window.paypal) {
-      resolve();
-      return;
-    }
-
+  let load = scriptLoads.get(key);
+  if (!load) {
     const params = new URLSearchParams({
       "client-id": clientId,
       currency,
       intent: "capture",
       components: "buttons",
     });
-
-    const script = document.createElement("script");
-    script.src = `${PAYPAL_SDK_BASE_URL}?${params.toString()}`;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () =>
-      reject(new Error("[paypal sdk] PayPal JS SDK の読み込みに失敗しました"));
-    document.head.appendChild(script);
-  });
-
-  scriptLoadPromises.set(key, promise);
-  return promise;
+    load = createSharedLoad(() =>
+      loadSdkScript({
+        src: `${PAYPAL_SDK_BASE_URL}?${params.toString()}`,
+        isReady: () => !!window.paypal,
+        failure: "[paypal sdk] PayPal JS SDK の読み込みに失敗しました",
+      }),
+    );
+    scriptLoads.set(key, load);
+  }
+  return load();
 }
 
 /**

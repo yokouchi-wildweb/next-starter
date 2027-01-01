@@ -25,7 +25,8 @@ export type SdkLaunchOutcome =
 export type SdkLauncher = {
   /**
    * SDK スクリプトをページに動的に読み込む。
-   * 複数回呼ばれても 1 回だけ実行されるよう冪等に実装すること。
+   * 同時の呼び出しと成功は 1 回の読み込みを使い回し、失敗は覚えない(次の押下で読み直す)。
+   * createSharedLoad(@/utils/sharedLoad)+ loadSdkScript(./loadSdkScript.ts)で作る。
    */
   load(): Promise<void>;
 

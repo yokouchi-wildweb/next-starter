@@ -1,6 +1,7 @@
 // useCoinPurchase の失敗の文の検査(jsdom の上でフックを動かす。購入開始 API と決済の SDK は偽物で、実際の決済は呼ばない):
 // - どの起動方式のどの失敗も「購入処理の開始に失敗しました」。生の文は画面に出さず、executePaymentLaunch の error.cause に残る
 // - 購入開始 API のサーバーの文はそのまま出す
+// - 読み込み・起動に失敗しても、押し直せば読み直して買える
 // - 利用者が閉じた時は文を出さず、もう一度押せる。拒否は拒否の文
 // 実行: pnpm test src/domains/core/purchaseRequest/hooks/useCoinPurchase.render.test.tsx
 // (package.json に type: module が無いので tsx は CJS として読む = top-level await 不可 → before() で import)
@@ -95,6 +96,17 @@ const failScript = () => {
   script.dispatchEvent(new dom.window.Event("error"));
 };
 
+/** 足されたスクリプトが読めた(install = SDK が window に入口を置く) */
+const loadScript = (install: () => void) => () => {
+  const scripts = document.head.querySelectorAll("script");
+  assert.equal(scripts.length, 1, "失敗した要素が残っている");
+  install();
+  scripts[0]!.dispatchEvent(new dom.window.Event("load"));
+};
+
+/** PayPal の覆い */
+const cover = () => document.body.querySelector('[role="dialog"]');
+
 /** 偽の PayPal SDK。渡された操作を返す */
 function fakePayPal(render: () => Promise<void> = async () => {}) {
   const captured: { actions?: { onError: (e: unknown) => void } } = {};
@@ -183,4 +195,82 @@ test("拒否は拒否の文(生の理由は出さない)", async () => {
   const { latest } = await press(() => captured.actions!.onError(new Error("INSTRUMENT_DECLINED")));
   assert.equal(latest.current.error, "PayPal でエラーが発生しました");
   assert.equal(latest.current.isLoading, false);
+});
+
+/** 承認まで進む偽の SDK。確定 API も偽物(本物の決済は呼ばない) */
+type Approve = { onApprove: (data: { orderID: string }) => void };
+const approvingPayPal = () => {
+  sdkWindow.paypal = {
+    Buttons: (actions: Approve) => ({ render: async () => actions.onApprove({ orderID: "o1" }) }),
+  };
+};
+const approvingPaidy = () => {
+  sdkWindow.Paidy = {
+    configure: ({ closed }: { closed: (result: unknown) => void }) => ({
+      launch: () => closed({ id: "pay_1", status: "authorized" }),
+    }),
+  };
+};
+const paidy = { type: "client_sdk", sdkName: "paidy", config: paidyConfig };
+
+const retries: { name: string; instruction: unknown; fail: () => void; recover: () => void; confirm: string }[] = [
+  {
+    name: "paypal: スクリプトを読めない",
+    instruction: paypal(paypalConfig("retry-load")),
+    fail: failScript,
+    recover: loadScript(approvingPayPal),
+    confirm: "/api/wallet/purchase/r1/paypal/confirm",
+  },
+  {
+    name: "paypal: 読めたのに入口が無い",
+    instruction: paypal(paypalConfig("retry-no-global")),
+    fail: loadScript(() => {}),
+    recover: loadScript(approvingPayPal),
+    confirm: "/api/wallet/purchase/r1/paypal/confirm",
+  },
+  {
+    name: "paidy: スクリプトを読めない",
+    instruction: paidy,
+    fail: failScript,
+    recover: loadScript(approvingPaidy),
+    confirm: "/api/wallet/purchase/r1/paidy/confirm",
+  },
+];
+
+for (const { name, instruction, fail, recover, confirm } of retries) {
+  test(`${name} → 押し直すと読み直して成功`, async () => {
+    const fetched = mock.method(globalThis, "fetch", async () => new Response("{}"));
+    try {
+      initiate = () => instruction;
+      const { latest, again } = await press(fail);
+      assert.equal(latest.current.error, START_FAILED);
+      assert.equal(document.head.querySelector("script"), null);
+      await again(recover);
+      assert.equal(latest.current.error, null);
+      assert.equal(cover(), null);
+      assert.deepEqual(fetched.mock.calls.map((call) => call.arguments[0] as unknown), [confirm]);
+    } finally {
+      fetched.mock.restore();
+    }
+  });
+}
+
+test("paidy: 起動が投げる → 文が出て、押し直すと成功", async () => {
+  const fetched = mock.method(globalThis, "fetch", async () => new Response("{}"));
+  try {
+    sdkWindow.Paidy = {
+      configure: () => {
+        throw new Error("paidy broke");
+      },
+    };
+    initiate = () => paidy;
+    const { latest, again } = await press();
+    assert.equal(latest.current.error, START_FAILED);
+    approvingPaidy();
+    await again();
+    assert.equal(latest.current.error, null);
+    assert.equal(fetched.mock.callCount(), 1);
+  } finally {
+    fetched.mock.restore();
+  }
 });

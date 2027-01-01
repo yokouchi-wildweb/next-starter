@@ -58,7 +58,7 @@ redirect 型の 1〜6 に加えて以下を行う。
 
 **B. SDK ローダー**: `services/client/sdkLaunchers/<name>.ts` に `SdkLauncher` を実装し、`sdkLaunchers/index.ts` のレジストリに `<sdkName>: <name>SdkLauncher` を追加。
 
-- `load()`: SDK スクリプトの動的読み込み（複数回呼ばれても 1 回だけ）
+- `load()`: SDK スクリプトの動的読み込み。`createSharedLoad`（`@/utils/sharedLoad`）で `loadSdkScript`（同じフォルダ）を包む = 同時に呼ばれても 1 回だけ、失敗は覚えず次の押下で読み直す
 - `launch(config)` → `SdkLaunchOutcome`: `authorized`（`providerPaymentId`）| `rejected`（`reason`）| `closed`（ユーザーが閉じた）
 
 **C. 確定 API ルート**: `src/app/api/wallet/purchase/[id]/<sdkName>/confirm/route.ts`。`clientSdkHandler` が `` `/api/wallet/purchase/${id}/${sdkName}/confirm` `` を組み立てるため、**ディレクトリ名は `sdkName` と一致させる**。`createApiRoute`（`@/wiring/apiRoute`）+ `access: "authenticated"` + `ctx.user.userId` + Zod でボディ検証をして確定サービスに委譲する（paidy / paypal の route が手本）。

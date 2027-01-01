@@ -12,6 +12,9 @@
 "use client";
 
 import { business } from "@/business";
+import { createSharedLoad } from "@/utils/sharedLoad";
+
+import { loadSdkScript } from "./loadSdkScript";
 import type { SdkLauncher, SdkLaunchOutcome } from "./types";
 
 /**
@@ -119,36 +122,15 @@ declare global {
   }
 }
 
-/**
- * 読み込み済みフラグ（複数回 load() を呼んでも 1 回だけ script 追加）
- */
-let scriptLoaded: Promise<void> | null = null;
-
-function loadPaidyScript(): Promise<void> {
-  if (scriptLoaded) return scriptLoaded;
-
-  scriptLoaded = new Promise<void>((resolve, reject) => {
-    if (typeof window === "undefined") {
-      reject(new Error("[paidy sdk] window が undefined です（SSR 環境では load できません）"));
-      return;
-    }
-    if (window.Paidy) {
-      resolve();
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = PAIDY_SCRIPT_URL;
-    script.charset = "utf-8";
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () =>
-      reject(new Error("[paidy sdk] paidy.js の読み込みに失敗しました"));
-    document.head.appendChild(script);
-  });
-
-  return scriptLoaded;
-}
+/** paidy.js の読み込み（同時の呼び出しと成功は使い回し、失敗は覚えない） */
+const loadPaidyScript = createSharedLoad(() =>
+  loadSdkScript({
+    src: PAIDY_SCRIPT_URL,
+    charset: "utf-8",
+    isReady: () => !!window.Paidy,
+    failure: "[paidy sdk] paidy.js の読み込みに失敗しました",
+  }),
+);
 
 /**
  * Paidy config からの値取り出し（型ガード）。
