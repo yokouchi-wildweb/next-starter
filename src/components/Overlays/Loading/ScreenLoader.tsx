@@ -2,7 +2,7 @@
 import { type ReactNode } from "react";
 
 import { FullscreenLayer } from "./FullscreenLayer";
-import { Spinner, type SpinnerVariant } from "./Spinner";
+import { Spinner, type SpinnerVariant } from "@/components/Overlays/Spinner";
 import { cn } from "@/lib/cn";
 import { zLayerClass } from "@/lib/zLayer";
 

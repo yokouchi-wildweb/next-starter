@@ -1,4 +1,7 @@
-// src/components/Overlays/Loading/Spinner.tsx
+// src/components/Overlays/Spinner.tsx
+//
+// 回る印。Loading と別の単位なのは、Button がこれを読み、Loading の LoadPendingNotice が Button を読むため(1 つの単位だと輪になる)。
+// 画面からは今までどおり @/components/Overlays/Loading で読む
 
 import {
   Loader2Icon,

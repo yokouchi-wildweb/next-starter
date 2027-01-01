@@ -4,7 +4,7 @@
 // 高さは styles が決める(src/styles/core/frame.css の [data-page-wait]): 枠のある画面 = 最小の高さ --page-wait-min-height(300px 相当)、
 // 枠の無い画面(枠の root が無い・fill・部位を全部隠す)= --page-wait-frameless-height(画面の高さ、D107)。文字を持たない(殻に入る)。
 // 表示を遅らせる仕組みは持たない(D109)
-import { Spinner, type SpinnerVariant } from "./Spinner";
+import { Spinner, type SpinnerVariant } from "@/components/Overlays/Spinner";
 import { cn } from "@/lib/cn";
 
 export type PageWaitProps = {

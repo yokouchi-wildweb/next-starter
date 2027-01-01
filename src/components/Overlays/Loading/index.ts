@@ -3,4 +3,4 @@ export { InlineLoader, type InlineLoaderProps, type InlineLoaderSize } from "./I
 export { LoadPendingNotice, type LoadPendingNoticeProps } from "./LoadPendingNotice";
 export { PageWait, type PageWaitProps } from "./PageWait";
 export { ScreenLoader } from "./ScreenLoader";
-export { Spinner, type SpinnerVariant } from "./Spinner";
+export { Spinner, type SpinnerVariant } from "@/components/Overlays/Spinner";

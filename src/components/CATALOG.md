@@ -91,6 +91,7 @@
 - src/components/Overlays/Modal — モーダル(閉じ確認ガードつき)
 - src/components/Overlays/Popover — ポップオーバーの完成品(ConfirmPopover など)
 - src/components/Overlays/Sheet — 辺から出る板(下のシート・横の引き出し)
+- src/components/Overlays/Spinner — 回る印(画面からは Overlays/Loading で読む)
 - src/components/Overlays/TabbedModal — タブ付きのモーダル
 - src/components/Overlays/Tooltip — ツールチップ(HelpTip など)
 - src/components/Primitives/Badge — バッジの土台 BadgeCore
