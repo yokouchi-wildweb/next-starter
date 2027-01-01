@@ -15,6 +15,7 @@ using:
 - inner_padding: a part's own inner padding changes with its size variant, never with the spacing scale
 - section_as: Section `as` follows the HTML meaning (article, aside, nav, header, footer, else section), never a raw tag
 - fullscreen_layer: FullScreen `layer` takes page layers only | something that must show above a modal → a floating part (Overlays), never FullScreen
+- fullscreen_background: FullScreen `layer="background"` is for show only and takes no press | a pressable child gets `pointer-events-auto` | it lies over elements without a layer (the footer): keep it see-through, an opaque picture → the user frame's `layout.background`
 - kiosk_scope: KioskFrame = the viewport-fixed root of standalone routes with no layout | a non-scrolling page inside the user or admin layout = `page: { fill: true }` in the frame.ts beside the page (frame.override.ts in a lower repo), never KioskFrame
 - kiosk_child_height: a child of KioskFrame gets the remaining height by `flex-1 min-h-0` only | never `calc(100dvh - N)` or magic numbers | rows split by `flex-1 min-h-0` / `shrink-0`, never fixed `h-[Npx]` rows summing past the viewport
 - kiosk_scroll: the frame never scrolls | a scrolling area = a child pane with `overflow-y-auto`

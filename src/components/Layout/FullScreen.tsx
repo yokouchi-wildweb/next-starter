@@ -29,6 +29,8 @@ type Props = {
  *   ViewportHeightWatcher(@/lib/viewport)だけで、FullScreen 自身は計測しない
  * - `width`: 常に `100vw` を指定。幅についてはアドレスバーの影響を受けにくいため
  * - `disableScroll()`: フルスクリーン表示中にスクロールを無効化
+ * - `layer="background"`: 見せるだけの背景なので押す操作を受けない(pointer-events-none)。画面全体を覆うので、
+ *   受けると層を付けていない要素(フッターのリンクなど)が押せなくなる。押せる子を置くときは、その子に pointer-events-auto
  */
 export function FullScreen({
   className,
@@ -57,6 +59,7 @@ export function FullScreen({
       className={cn(
         "fixed inset-0",
         zLayerClass(layer),
+        layer === "background" && "pointer-events-none",
         className,
       )}
       style={{

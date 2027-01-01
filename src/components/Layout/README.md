@@ -224,6 +224,8 @@ Layout 部品の余白 prop は 1 つの段の名前で受ける。同じ名前�
 
 名前付きの export `FullScreen`(既定の export は無い)。モバイルブラウザのアドレスバーを考慮した真のフルスクリーン表示。`layer` prop でページの層(`@/lib/zLayer` の `PageLayerName`: background … forefront、既定 above-header)を指定。浮く物・toast・cover の層は選べない。
 
+`layer="background"` は見せるだけの背景で、押す操作を受けない(`pointer-events-none`)。中に押せる物を置くときは、その子に `pointer-events-auto` を付ける。層を付けていない要素(フッターなど)の上に重なるので、中身は透ける物にする。不透明な背景画像は、利用者の枠の設定 `layout.background`(いちばん後ろに敷く)で出す。
+
 ### ScaledStage
 
 `logicalWidth` × `logicalHeight` の論理 px で組んだ子を、コンテナに収まる倍率で transform:scale する（`useFitScale` を内蔵、"use client"）。`fit`: `contain`（既定、レターボックス）/ `width` / `height`、`minScale` / `maxScale`、`align`、`overflow`。サイネージ・キオスク・固定比率の盤面など「カンプ忠実」が優先される画面向け。流体レイアウトとの使い分けと詳細は Usage「KioskFrame と 1 画面に収める画面」と API「ScaledStage の props」。
