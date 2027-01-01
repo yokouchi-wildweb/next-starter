@@ -2,7 +2,7 @@
 //
 // 新規登録の最初の画面(/signup)と事前登録(/entry)のメールの form の公開 hook(auth.signupFlow、D41 D86 D91 (e))。
 // useForm・reCAPTCHA v3 / v2 の再送・確かめのリンクの送信(POST /api/auth/links/signup)までを持つ。
-// 結果は同じ画面に出す: sent = 送った(宛先を見せる)/ registered = 本登録済み(手段: password = ログイン・再設定へ / providers = その提供元で)/
+// 結果は同じ画面に出す: sent = 送った(宛先を見せる)/ registered = 本登録済み(手段: password = パスワードでログイン / providers = その提供元で)/
 // refused = 管理者が削除したメール(403 email_unavailable、D122: 送らず、文言と問い合わせの道)。
 // 行き先(destination)はリンクの値が運び、案内から最初へ戻っても保つ(reset() は結果を消すだけ)。
 // 既定の部品 SignupEmailForm はこれを呼んで描くだけ。契約 → src/domains/core/auth/API.md「公開 hook」

@@ -5,7 +5,7 @@ import { DomainError } from "@/lib/errors";
 
 import type { DuplicateProvider } from "../duplicates";
 
-/** 同じメールの本登録済みの利用者に当たった(D86 D91 (c)): 当たった人の手段で案内(password = ログイン・再設定へ / providers = その提供元で) */
+/** 同じメールの本登録済みの利用者に当たった(D86 D91 (c)): 当たった人の手段で案内(password = パスワードでログイン / providers = その提供元で) */
 export class AlreadyRegisteredError extends DomainError {
   constructor(guidance: { means: "password" | "providers" | "none"; providers: DuplicateProvider[] }) {
     super("このメールアドレスは登録済みです", { status: 409, code: "already_registered", details: guidance });

@@ -71,7 +71,7 @@ export type AuthConfig = {
     entryWelcomeDestination: string;
     /**
      * 新規登録の画面の文言(D42 D63、fork の値)。{email} = 送った宛先 / {providers} = 外部の提供元の名前(「、」区切り)
-     * - start*: 最初の画面 / sent*: リンクを送った後(同じ画面) / registered*: 本登録済みの人への案内(同じ画面、D86)
+     * - start*: 最初の画面 / sent*: リンクを送った後(同じ画面) / registered*: 本登録済みの人への案内の文(同じ画面、D86 D179)
      * - emailUnavailable: 管理者が削除した(論理削除の)利用者のメールで登録しようとした時の断り(D122、問い合わせの道 = withdrawnRefusal.contactPath)
      * - continue*: リンクの着地(『続ける』、D65) / linkInvalid: 使えないリンク / register*: 本登録フォーム
      * - welcome*: ようこそ(D41 D42) / entry*: 事前登録(/entry、D91 (e)) / entryWelcome*: /entry から来た人のようこそ(D91 (e))
@@ -87,8 +87,6 @@ export type AuthConfig = {
       registeredProviders: string;
       registeredNone: string;
       emailUnavailable: string;
-      registeredLoginLabel: string;
-      registeredForgotLabel: string;
       continueTitle: string;
       continueBody: string;
       continueLabel: string;
@@ -337,8 +335,6 @@ const defaults: AuthConfig = {
       registeredProviders: "このメールアドレスは登録済みです。{providers}でログインしてください。",
       registeredNone: "このメールアドレスは使われています。お心当たりが無い場合はお問い合わせください。",
       emailUnavailable: "このメールアドレスはご利用いただけません",
-      registeredLoginLabel: "ログインへ",
-      registeredForgotLabel: "パスワードを忘れた方",
       continueTitle: "登録を続けます",
       continueBody: "下のボタンを押すと、登録の手続きに進みます。",
       continueLabel: "続ける",

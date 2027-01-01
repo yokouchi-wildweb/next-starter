@@ -13,7 +13,7 @@ import axios from "axios";
 import type { RegistrationInviteCodeResult } from "@/domains/core/auth/entities/registration";
 import { isHttpError, normalizeHttpError } from "@/lib/errors";
 
-/** 本登録済みの人の手段(D86): password = ログイン・再設定へ / providers = その提供元で / none = 手段が無い */
+/** 本登録済みの人の手段(D86): password = パスワードでログイン / providers = その提供元で / none = 手段が無い */
 export type SignupGuidance = {
   means: "password" | "providers" | "none";
   providers: Array<{ name: string; label: string }>;

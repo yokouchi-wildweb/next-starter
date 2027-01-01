@@ -94,7 +94,7 @@ test("空のメールは引かない", async () => {
   assert.deepEqual(asked, []);
 });
 
-test("以前の土台の人: 本物のパスワードを持つ人の判断を通して password(ログイン・再設定へ)。提供元の並びにしない", async () => {
+test("以前の土台の人: 本物のパスワードを持つ人の判断を通して password(パスワードでログイン)。提供元の並びにしない", async () => {
   const FIREBASE = "https://securetoken.google.com/p";
   const { holderOfUser } = createPasswordHolders({
     listUsers: async () => [],

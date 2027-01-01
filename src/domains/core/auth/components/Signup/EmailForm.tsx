@@ -1,6 +1,6 @@
 // src/domains/core/auth/components/Signup/EmailForm.tsx
 // 新規登録・事前登録のメールの form の部品(auth.signupFlow、D86 D91 (e))。処理は公開 hook useSignupStart、ここは描くだけ。
-// 送った結果は同じ画面に: sent = 宛先を入れた案内と『メールアドレスの入力に戻る』/ registered = SignupGuidance(行き先は保つ)/
+// 送った結果は同じ画面に: sent = 宛先を入れた案内と『メールアドレスの入力に戻る』/ registered = SignupGuidance(手段ごとの文だけ)/
 // refused = 管理者が削除したメールを断る(WithdrawnRefusal、文言と問い合わせの道はサーバーの応答、D122)
 
 "use client";
