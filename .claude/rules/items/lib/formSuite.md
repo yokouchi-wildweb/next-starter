@@ -11,6 +11,8 @@ rules:
 using:
 - fs_entry: read only @/lib/formSuite (no inner path) | plain inputs, Label, options types (FormControlA11yProps) come from the shelf @/components/Input/\<Unit\>, never from here
 - submit_lock: AppForm drops a second submit → no own lock
+- native_submit: a raw <form> that is not a search carries method="dialog" (AppForm has it by default) | a submit before the page script is ready is a native one: GET puts the typed values in the URL, POST shows a blank page
+- native_dialog: never put an AppForm or such a <form> inside a native <dialog> (an early submit closes it) → src/components/Overlays/, or pass your own method
 - submit_failure: failed submit = onSubmit throws | the thrower toasts, not AppForm
 - media_commit: media field outside AppForm → commit() yourself
 - media_purpose: media field in a hand-written form → register a purpose, pass `purpose`

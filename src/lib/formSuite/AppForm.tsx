@@ -412,6 +412,9 @@ const AppFormComponent = <TFieldValues extends FieldValues>(
           <AppFormMediaContext.Provider value={mediaContextValue}>
             <form
               ref={ref}
+              // ページの script が動く前の送信はブラウザの素の送信。method が無いと GET になり、打った値が URL に出る。
+              // dialog は素の <dialog> の外では何もしない(画面も URL もそのまま)。post にしない: 本番のビルドは素の POST に外枠の無い HTML を返し、画面が真っ白になる
+              method="dialog"
               className={cn(className, isSaving && "cursor-progress")}
               data-submitting={isBusy ? "true" : "false"}
               data-saving={isSaving ? "true" : "false"}

@@ -228,6 +228,9 @@ import { AppForm, FieldRenderer } from "@/lib/formSuite";
 
 - `fieldSpace`: 欄の縦の間隔。`SpacingValue`(余白の段の名前 `none`〜`4xl` か画面幅ごとのオブジェクト、`src/lib/spacing/README.md`)、既定 `"lg"`(24px)
 - `disableAutoCommitMedia`: メディアの自動コミットを止める
+- `method`: 既定 `"dialog"`(渡せばそちらが勝つ)。ページの script が動く前の送信はブラウザの素の送信になる。GET だと打った値が URL に出て、POST だと本番のビルドで画面が真っ白になる。`dialog` は何も起こさない(準備ができてから押し直す)
+  - 素の `<dialog>` の中に置くと、準備の前の送信でその `<dialog>` が閉じる。重なりは `src/components/Overlays/` を使う
+  - `dialog` を知らない古いブラウザ(Safari 15.3 以前など)では GET になる
 
 ### layout / inputLayout
 
