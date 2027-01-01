@@ -13,6 +13,10 @@
       "Write(**/.env.production*)"
     ]
   },
+  "statusLine": {
+    "type": "command",
+    "command": "node \"$CLAUDE_PROJECT_DIR/scripts/workflow/agent-terminal/statusLine.mjs\""
+  },
   "hooks": {
     "PreToolUse": [
       {

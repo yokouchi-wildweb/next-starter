@@ -72,6 +72,13 @@
 - 結果はそのペインの `typein.log`(`intervene`)に 1 行。許可の言葉と使ったことは `.agent/devcheck-allow.json` の流れ(/allow)に残る
 - 終了コード: 0 = 打った / 1 = 使い方の誤り / 2 = 方針が読めない / 3 = 打たなかった / 4 = 方針 off・許可が無い
 
+### ステータス行(`statusLine.mjs`)
+
+- `.claude/settings.json` の `statusLine` が、入力欄の下に `<フォルダ名> · ctx <使用率>%` をいつも出す(手で打つ物ではない)
+- 使用率 = Claude Code が渡す `context_window.used_percentage`。最初の返答の前・圧縮の直後はまだ無いので `-%`
+- 端末(`AGENT_TERMINAL`)に関係なく出す。記録は残さない
+- 自分の行に替える: プロジェクトの設定は個人の `~/.claude/settings.json` より優先されるので、`.claude/settings.local.json` に `statusLine` を書く(`/local-settings` で整え直すと消えるので書き直す)。会話を束ねる道具は `claude --settings` で渡す(どちらもプロジェクトの設定より優先)
+
 ## API
 
 ### 値の約束(会話を束ねて動かす道具が渡す)

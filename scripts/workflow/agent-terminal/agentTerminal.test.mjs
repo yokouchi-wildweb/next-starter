@@ -8,6 +8,7 @@
 // - 入力欄の読み取り(空・下書き・薄い案内・確認の画面)
 // - 圧縮の文脈(AGENT_COMPACT_CONTEXT)の読み方と compactPlan の出力、引き継ぎの一時ファイル(compactSelf が頭を書く・
 //   頼み先に AGENT_COMPACT_HANDOFF で渡す・圧縮の後に一度だけ読み戻す・古い物と空の物は読まない・掃除・端末なしでも読み戻す)
+// - ステータス行: フォルダ名と使用率。使用率が無い・読めない入力は「-」で、止めない
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -39,6 +40,7 @@ import {
   takeHandoff,
   writeMark,
 } from "./lib.mjs";
+import { statusLineText } from "./statusLine.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const temps = [];
@@ -501,4 +503,17 @@ test("hook: 圧縮の後の SessionStart は端末に関係なく引き継ぎを
     assert.equal(r.stdout, `${prefix}# compact handoff (written by this session right before the compact: re-read the files it names, then wait for the user)\nstate: e\n`);
     assert.equal(existsSync(file), false);
   }
+});
+
+test("statusLine: フォルダ名と使用率を 1 行で出す。使用率が無い・読めない入力は「-」で exit 0", () => {
+  const json = (used) => JSON.stringify({ workspace: { project_dir: "/w/my-app" }, context_window: { used_percentage: used } });
+  assert.equal(statusLineText(json(42)), "my-app · ctx 42%");
+  assert.equal(statusLineText(json(0)), "my-app · ctx 0%");
+  assert.equal(statusLineText(json(null)), "my-app · ctx -%");
+  assert.equal(statusLineText("", "/w/other"), "other · ctx -%");
+  const run = (input) => spawnSync(process.execPath, [path.join(here, "statusLine.mjs")], { input, cwd: here, encoding: "utf8" });
+  const ok = run(json(7));
+  assert.deepEqual([ok.status, ok.stdout, ok.stderr], [0, "my-app · ctx 7%", ""]);
+  const broken = run("{");
+  assert.deepEqual([broken.status, broken.stdout, broken.stderr], [0, "agent-terminal · ctx -%", ""]);
 });
