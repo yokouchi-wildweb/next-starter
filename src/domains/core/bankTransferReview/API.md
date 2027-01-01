@@ -174,7 +174,7 @@ status ごとの件数（タブ用）。
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |
 | `useAdminBankTransferReviewStatusCounts({ searchQuery? })` | `searchQuery?: string`(省略 = URL の `?searchQuery=`) | SWR の戻り値(`data?.counts` = status ごとの件数) |
-| `useAdminBankTransferReviewList({ status, searchQuery?, limit? })` | `status: BankTransferReviewStatus` / `searchQuery?: string`(省略 = URL の `?searchQuery=`) / `limit?: number`(既定 20、最大 100) | `{ data, items, total, totalPages, page, setPage, selectedKeys, setSelectedKeys, searchQuery, isLoaded, isLoading, error, refresh }` |
+| `useAdminBankTransferReviewList({ status, searchQuery?, limit? })` | `status: BankTransferReviewStatus` / `searchQuery?: string`(省略 = URL の `?searchQuery=`) / `limit?: number`(既定 20、最大 100) | `{ data, items, total, totalPages, page, setPage, selectedKeys, setSelectedKeys, searchQuery, isLoaded, isLoading, isValidating, error, refresh }` |
 | `useAdminBankTransferReview(reviewId)` | `reviewId: string \| null`(null の間は取得しない) | `{ data, review, isLoading, error, refresh, walletEnabled }` |
 | `useAdminBankTransferReviewMemo()` | なし | `{ save(reviewId, memo, messages?), savingId, isSaving }` |
 | `useAdminBankTransferReviewDecision({ reviewId, onDone? })` | `reviewId: string` / `onDone?: () => void`(判定の成功の後) | `{ openDialog, open(dialog), close, confirm, reject, investigate, rejectReason, setRejectReason, rejectError, investigateNote, setInvestigateNote, investigateError, confirming, rejecting, investigating, busy }` |

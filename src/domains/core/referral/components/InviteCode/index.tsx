@@ -11,6 +11,7 @@ import { Stack } from "@/components/Layout/Stack";
 import { Block } from "@/components/Layout/Block";
 import { Flex } from "@/components/Layout/Flex";
 import { Button } from "@/components/Button/Button";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { Para } from "@/components/TextBlocks/Para";
 import { BaseSkeleton } from "@/components/Skeleton/BaseSkeleton";
 import { AccountPageHeader } from "@/domains/core/user/components/common/AccountPageHeader";
@@ -21,9 +22,10 @@ import { InviteBenefitsSection } from "./InviteBenefitsSection";
 export { InviteBenefitsSection } from "./InviteBenefitsSection";
 
 export function InviteCode({ benefits }: { /** 招待特典の説明(省略 = 既定の InviteBenefitsSection) */ benefits?: ReactNode }) {
-  const { inviteCode, isLoading: isLoadingCode } = useMyInviteCode();
+  // undefined = まだ読めていない(取得中・失敗)、null = 未発行。読めていない間は発行のボタンも人数も出さない
+  const { inviteCode, isLoading: isLoadingCode, error: codeError, mutate: reloadCode } = useMyInviteCode();
   const { issue, isLoading: isIssuing } = useIssueMyInviteCode();
-  const { count, isLoading: isLoadingReferrals } = useMyReferrals();
+  const { count, isLoading: isLoadingReferrals, error: referralsError, mutate: reloadReferrals } = useMyReferrals();
   const [copied, setCopied] = useState(false);
   // 「コピーしました」を戻すタイマーは 1 本(続けて押すと数え直す)、外れた時に止める(D153)
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,7 +62,14 @@ export function InviteCode({ benefits }: { /** 招待特典の説明(省略 = �
         <Block appearance="outlined" className="divide-y divide-border">
           {/* 招待コード表示エリア */}
           <Block className="p-4 sm:p-6">
-            {isLoadingCode ? (
+            {inviteCode === undefined && codeError ? (
+              <LoadPendingNotice
+                isLoading={isLoadingCode}
+                error={codeError}
+                fallbackMessage="招待コードを取得できませんでした。"
+                onReload={reloadCode}
+              />
+            ) : inviteCode === undefined ? (
               <Flex direction="column" align="center" gap="md">
                 <BaseSkeleton className="h-5 w-40" />
                 <BaseSkeleton className="h-10 w-60" />
@@ -115,11 +124,19 @@ export function InviteCode({ benefits }: { /** 招待特典の説明(省略 = �
               </Flex>
               <Block>
                 <Para size="sm" tone="muted" className="!mb-0">招待実績</Para>
-                {isLoadingReferrals ? (
+                {count === undefined && referralsError ? (
+                  <LoadPendingNotice
+                    size="sm"
+                    isLoading={isLoadingReferrals}
+                    error={referralsError}
+                    fallbackMessage="招待した人数を取得できませんでした。"
+                    onReload={reloadReferrals}
+                  />
+                ) : count === undefined ? (
                   <BaseSkeleton className="h-5 w-24" />
                 ) : (
                   <Para size="sm" weight="medium" tone="default" align="inherit" className="my-0">
-                    {count ?? 0}人を招待しました
+                    {count}人を招待しました
                   </Para>
                 )}
               </Block>

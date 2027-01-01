@@ -22,14 +22,16 @@ type UseMyInviteCodeReturn = {
  *
  * - 発行済み → inviteCode にデータ
  * - 未発行 → inviteCode が null
- * - ロード中 → inviteCode が undefined
+ * - まだ読めていない（ロード中・失敗） → inviteCode が undefined。「未発行」と見せない
  *
  * @example
- * const { inviteCode, isLoading, mutate } = useMyInviteCode();
+ * const { inviteCode, isLoading, error, mutate } = useMyInviteCode();
  *
- * if (isLoading) return <Skeleton />;
+ * if (inviteCode === undefined) {
+ *   return <LoadPendingNotice isLoading={isLoading} error={error} fallbackMessage="招待コードを取得できませんでした" onReload={mutate} />;
+ * }
  *
- * if (!inviteCode) {
+ * if (inviteCode === null) {
  *   return <Button onClick={handleIssue}>クーポンを発行</Button>;
  * }
  *

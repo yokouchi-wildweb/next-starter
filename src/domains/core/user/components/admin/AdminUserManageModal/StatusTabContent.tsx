@@ -12,6 +12,7 @@ import { Stack } from "@/components/Layout/Stack";
 import { Flex } from "@/components/Layout/Flex";
 import { Para } from "@/components/TextBlocks/Para";
 import { Button } from "@/components/Button/Button";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { SelectInput } from "@/components/Input/Select";
 import { Input } from "@/components/Input/Input";
 import { err } from "@/lib/errors";
@@ -39,7 +40,14 @@ export function StatusTabContent({ user, onClose }: Props) {
   const { showToast } = useToast();
   const { trigger: triggerStatusChange, isMutating } = useChangeUserStatus();
   // ロックの数は自前のパスワードの資格の行が持つ(auth の管理者の資格の要約、D97)
-  const { data: credentialSummary } = useAdminCredentialSummary(user.id);
+  const {
+    data: credentialSummary,
+    error: credentialError,
+    isLoading: isCredentialLoading,
+    mutate: reloadCredential,
+  } = useAdminCredentialSummary(user.id);
+  // 読めていない間は失敗の回数も「ロックなし」も言わない。ステータスの変更は止めない(状態は分かっていて、ロックを外す手でもある)
+  const isLockLoaded = credentialSummary !== undefined;
 
   const handleReset = () => {
     setSelectedStatus("");
@@ -113,21 +121,36 @@ export function StatusTabContent({ user, onClose }: Props) {
     (opt) => opt.value !== user.status && opt.value !== "security_locked",
   );
 
-  const lockoutSummary = buildLockoutSummary(user, credentialSummary?.lock ?? null);
+  const lockoutSummary = isLockLoaded
+    ? buildLockoutSummary(user, credentialSummary.lock)
+    : user.status === "security_locked"
+      ? "永続ロック中"
+      : null;
 
   return (
     <>
       <Stack gap="md" padding={{ base: "sm", sm: "md" }}>
         <UserInfoHeader user={user} />
 
-        {lockoutSummary ? (
+        {lockoutSummary || !isLockLoaded ? (
           <Block className="mt-3 rounded-md border border-border bg-muted/40 p-3">
             <Para size="xs" tone="muted" className="mb-1">
               ロック状況
             </Para>
-            <Para size="sm" className="font-medium">
-              {lockoutSummary}
-            </Para>
+            {lockoutSummary ? (
+              <Para size="sm" className="font-medium">
+                {lockoutSummary}
+              </Para>
+            ) : null}
+            {!isLockLoaded ? (
+              <LoadPendingNotice
+                size="sm"
+                isLoading={isCredentialLoading}
+                error={credentialError}
+                fallbackMessage="ログイン失敗の回数と一時ロックの状態を取得できませんでした"
+                onReload={() => void reloadCredential()}
+              />
+            ) : null}
           </Block>
         ) : null}
 

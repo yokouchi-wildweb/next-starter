@@ -42,7 +42,7 @@ const OBSERVER_OPTIONS: IntersectionObserverInit = { rootMargin: "0px 0px 160px 
 export function WalletHistoryTabContent({ userId }: WalletHistoryTabContentProps) {
   const [detailHistory, setDetailHistory] = useState<WalletHistoryBatchSummarySerialized | null>(null);
 
-  const { items: histories, total, isInitialLoading, isFetchingMore, error, hasMore, sentinelRef, retry } =
+  const { items: histories, total, isLoaded, isInitialLoading, isFetchingMore, error, hasMore, sentinelRef, retry } =
     useAdminWalletHistoryBatches({
       userId,
       limit: HISTORY_PAGE_SIZE,
@@ -144,7 +144,8 @@ export function WalletHistoryTabContent({ userId }: WalletHistoryTabContentProps
     <>
     <Stack gap="lg" padding={{ base: "sm", sm: "md" }}>
       <Para size="xs" tone="muted">
-        {total ? `合計 ${total} 件` : "履歴 0 件"}
+        {/* 件数は読めてから。読めていない間の様子は下の一覧が出す */}
+        {!isLoaded ? "合計 - 件" : total ? `合計 ${total} 件` : "履歴 0 件"}
       </Para>
       <InfiniteScrollList
         items={histories}

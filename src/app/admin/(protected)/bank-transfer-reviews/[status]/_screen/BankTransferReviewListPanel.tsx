@@ -15,12 +15,13 @@ import { Stack } from "@/components/Layout/Stack";
 import { Flex } from "@/components/Layout/Flex";
 import { Para } from "@/components/TextBlocks/Para";
 import { Button } from "@/components/Button/Button";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import Pagination from "@/components/Navigation/Pagination";
 import SearchBox from "@/components/Admin/SearchBox";
 import type { BankTransferReviewStatus } from "@/domains/core/bankTransferReview";
 import { useAdminBankTransferReviewList } from "@/domains/core/bankTransferReview/hooks/useAdminBankTransferReviewList";
 import { useAdminBankTransferReviewMemo } from "@/domains/core/bankTransferReview/hooks/useAdminBankTransferReviewMemo";
-import { err } from "@/lib/errors";
+import { cn } from "@/lib/cn";
 
 import { BankTransferReviewTable } from "./BankTransferReviewTable";
 import { BankTransferReviewDetailModal } from "./BankTransferReviewDetailModal";
@@ -50,7 +51,9 @@ export function BankTransferReviewListPanel({ status }: Props) {
     setPage,
     selectedKeys,
     setSelectedKeys,
+    isLoaded,
     isLoading,
+    isValidating,
     error,
     refresh,
   } = useAdminBankTransferReviewList({ status, limit: PAGE_LIMIT });
@@ -92,7 +95,7 @@ export function BankTransferReviewListPanel({ status }: Props) {
         {/* タブをヘッダーへ移設して空いた最上段に、件数・検索・CSV・ページャを 1 段で収める */}
         <Flex justify="between" align="center" wrap="wrap" gap="md">
           <Para size="xs" tone="muted">
-            {total > 0 ? `${start} - ${end} (全 ${total} 件)` : "該当なし"}
+            {!isLoaded ? "全 - 件" : total > 0 ? `${start} - ${end} (全 ${total} 件)` : "該当なし"}
           </Para>
           <Flex gap="md" align="center" wrap="wrap">
             <SearchBox
@@ -114,19 +117,29 @@ export function BankTransferReviewListPanel({ status }: Props) {
           </Flex>
         </Flex>
 
-        {error ? (
+        {/* 一度読めた後の読み直しの失敗: 一覧は残し、古いかもしれないことを上に出す(承認の直後に前の状態のまま見えるため) */}
+        {isLoaded && error ? (
+          <LoadPendingNotice
+            size="sm"
+            isLoading={isValidating}
+            error={error}
+            fallbackMessage="レビュー一覧を更新できませんでした"
+            onReload={handleRefresh}
+          />
+        ) : null}
+
+        {!isLoaded ? (
           <Flex
             align="center"
             justify="center"
-            className="min-h-[160px] rounded-lg border border-destructive/40 bg-destructive/5"
+            className={cn("min-h-[160px]", error && "rounded-lg border border-destructive/40 bg-destructive/5")}
           >
-            <Para tone="destructive">
-              {err(error, "レビュー一覧の取得に失敗しました")}
-            </Para>
-          </Flex>
-        ) : isLoading && !hasItems ? (
-          <Flex align="center" justify="center" className="min-h-[160px]">
-            <Para tone="muted">読込中...</Para>
+            <LoadPendingNotice
+              isLoading={isLoading}
+              error={error}
+              fallbackMessage="レビュー一覧の取得に失敗しました"
+              onReload={handleRefresh}
+            />
           </Flex>
         ) : hasItems ? (
           <BankTransferReviewTable

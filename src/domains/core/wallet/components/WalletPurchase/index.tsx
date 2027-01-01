@@ -9,7 +9,7 @@ import { Block } from "@/components/Layout/Block";
 import { Stack } from "@/components/Layout/Stack";
 import { Flex } from "@/components/Layout/Flex";
 import { Para } from "@/components/TextBlocks/Para";
-import { InlineLoader } from "@/components/Overlays/Loading";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { LinkButton } from "@/components/Button/LinkButton";
 import { useAuthSession } from "@/domains/core/auth/hooks/useAuthSession";
 import { useMyWalletBalances } from "@/domains/core/wallet/hooks/useMyWalletBalances";
@@ -40,7 +40,7 @@ export function WalletPurchase({ slug }: WalletPurchaseProps) {
 
   const config = getCurrencyConfigBySlug(slug);
   const { user } = useAuthSession();
-  const { data, isLoading, error } = useMyWalletBalances(user?.userId);
+  const { data, isLoading, error, mutate } = useMyWalletBalances(user?.userId);
   // 振込の案内は決済の機能(bankTransferReview は payment の規則のフォルダ)が開いているときだけ
   const showTransferBanner = useGate().enabled("payment");
 
@@ -92,21 +92,16 @@ export function WalletPurchase({ slug }: WalletPurchaseProps) {
     );
   }
 
-  // ローディング中
-  if (isLoading) {
+  // 残高がまだ一度も読めていない(ログインの確認を待つ間も含む)。一度読めた後の読み直しの失敗では出ている残高を残す
+  if (!data) {
     return (
-      <InlineLoader size="lg" />
-    );
-  }
-
-  // エラー
-  if (error) {
-    return (
-      <Block padding={{ base: "md", sm: "lg" }}>
-        <Para tone="destructive" align="center">
-          残高情報の取得に失敗しました。
-        </Para>
-      </Block>
+      <LoadPendingNotice
+        size="lg"
+        isLoading={isLoading || !error}
+        error={error}
+        fallbackMessage="残高情報の取得に失敗しました。"
+        onReload={() => void mutate()}
+      />
     );
   }
 
@@ -127,7 +122,7 @@ export function WalletPurchase({ slug }: WalletPurchaseProps) {
   }
 
   // 該当ウォレットの残高を取得
-  const wallet = data?.wallets.find((w) => w.type === config.walletType);
+  const wallet = data.wallets.find((w) => w.type === config.walletType);
   const currentBalance = wallet?.balance ?? 0;
 
   return (

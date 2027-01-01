@@ -46,7 +46,7 @@ export function useAdminBankTransferReviewList({ status, searchQuery: searchQuer
     setSelectedKeys([]);
   }
 
-  const { data, isLoading, error, mutate } = useSWR(
+  const { data, isLoading, isValidating, error, mutate } = useSWR(
     adminBankTransferReviewListKey({ status, searchQuery, page, limit }),
     () => adminListBankTransferReviews({ status, searchQuery: searchQuery || undefined, page, limit }),
   );
@@ -69,6 +69,8 @@ export function useAdminBankTransferReviewList({ status, searchQuery: searchQuer
     /** 今の範囲(status・検索語・ページ)の結果を一度でも受け取ったか(0 件と未取得の見分け) */
     isLoaded: data !== undefined,
     isLoading,
+    /** 取りに行っている最中か(読めた後の取り直しも含む) */
+    isValidating,
     error,
     refresh,
   };

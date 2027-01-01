@@ -4,11 +4,14 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { Stack } from "@/components/Layout/Stack";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
+import { Para } from "@/components/TextBlocks/Para";
 import { useCoinPurchase } from "@/domains/core/purchaseRequest/hooks/useCoinPurchase";
 import type { WalletType } from "@/domains/wallet/config";
 import type { PurchaseDiscountEffect } from "@/domains/core/purchaseRequest/types/couponEffect";
 import { setActiveCoupon, clearActiveCoupon } from "@/domains/core/wallet/utils/couponParam";
 import { useActiveBankTransfer } from "@/domains/core/bankTransferReview/hooks/useActiveBankTransfer";
+import { getVisiblePaymentMethods } from "@/domains/purchaseRequest/utils/paymentMethods";
 import { useGate } from "@/featureGate/client";
 import { usePurchaseBonuses } from "@/domains/core/wallet/hooks/usePurchaseBonuses";
 
@@ -56,10 +59,31 @@ function CurrencyPurchaseBody({
   // 進行中の自社銀行振込を取得し、ある場合は bank_transfer_inhouse を選択不可化する
   // （サーバー側の validateInitiation が並行ブロックする仕様の UI 反映）
   // クリックで進行中セッションの redirectUrl へ復帰させる
-  const { data: activeBankTransfer } = useActiveBankTransfer();
+  // 読んでいる間は「進行中は無い」と言えないので選べない。読めなかった時は注意書きを出して選べるままにする:
+  // 振込だけの構成でも購入が止まらず、進行中があればサーバーが新しい申し込みを断って既存の振込へ案内する
+  const {
+    data: activeBankTransfer,
+    error: activeBankTransferError,
+    isLoading: isActiveBankTransferLoading,
+    mutate: reloadActiveBankTransfer,
+  } = useActiveBankTransfer();
   const activeRedirectUrl = activeBankTransfer?.active?.redirectUrl ?? null;
+  const isCheckingBankTransfer = activeBankTransfer === undefined && !activeBankTransferError;
+  const isBankTransferUnknown =
+    activeBankTransfer === undefined &&
+    Boolean(activeBankTransferError) &&
+    getVisiblePaymentMethods().some((m) => m.id === INHOUSE_BANK_TRANSFER_METHOD_ID && m.status === "available");
 
   const blockedMethods = useMemo<BlockedPaymentMethod[]>(() => {
+    if (isCheckingBankTransfer) {
+      return [
+        {
+          id: INHOUSE_BANK_TRANSFER_METHOD_ID,
+          badge: "確認中",
+          message: "お振込み中のご購入があるか確認しています",
+        },
+      ];
+    }
     if (!activeRedirectUrl) return [];
     return [
       {
@@ -69,7 +93,7 @@ function CurrencyPurchaseBody({
         redirectUrl: activeRedirectUrl,
       },
     ];
-  }, [activeRedirectUrl]);
+  }, [activeRedirectUrl, isCheckingBankTransfer]);
 
   // 選択中のメソッドが後からブロック対象になった場合は未選択に戻す（押下できないボタンが選択状態のまま残るのを防ぐ）
   // render 中に調整する(effect で戻すと、ブロック済みのメソッドが選択された状態で 1 度描画される)
@@ -141,6 +165,20 @@ function CurrencyPurchaseBody({
         blockedMethods={blockedMethods}
         methodBonuses={methodBonuses}
       />
+      {isBankTransferUnknown && (
+        <Stack gap="2xs">
+          <LoadPendingNotice
+            size="sm"
+            isLoading={isActiveBankTransferLoading}
+            error={activeBankTransferError}
+            fallbackMessage="お振込み中のご購入があるか確認できませんでした。"
+            onReload={() => void reloadActiveBankTransfer()}
+          />
+          <Para size="xs" tone="muted" className="my-0">
+            銀行振込も選べますが、お振込み中のご購入があるときは新しくお申し込みいただけません。
+          </Para>
+        </Stack>
+      )}
       <PurchaseButton
         onPurchase={purchase}
         isLoading={isLoading}

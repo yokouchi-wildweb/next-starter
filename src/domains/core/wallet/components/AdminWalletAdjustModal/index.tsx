@@ -12,6 +12,7 @@ import TabbedModal from "@/components/Overlays/TabbedModal";
 import { Stack } from "@/components/Layout/Stack";
 import { Block } from "@/components/Layout/Block";
 import { Flex } from "@/components/Layout/Flex";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { Para } from "@/components/TextBlocks/Para";
 import { AppForm } from "@/lib/formSuite";
 import { ControlledField } from "@/lib/formSuite";
@@ -74,7 +75,12 @@ export default function AdminWalletAdjustModal({ open, user, onClose, onSuccess 
 
   const { showToast } = useToast();
   const { trigger, isMutating } = useAdjustWallet({ revalidateKeys: ["wallets"] });
-  const { data: walletBalances } = useWalletBalances(user?.id);
+  const {
+    data: walletBalances,
+    error: balancesError,
+    isLoading: isBalancesLoading,
+    mutate: reloadBalances,
+  } = useWalletBalances(user?.id);
   const walletType = useWatch({
     control,
     name: "walletType",
@@ -168,9 +174,20 @@ export default function AdminWalletAdjustModal({ open, user, onClose, onSuccess 
               <Para size="xs" tone="muted">
                 現在の残高
               </Para>
-              <Para size="sm">
-                {balanceDisplay}
-              </Para>
+              {walletBalances ? (
+                <Para size="sm">
+                  {balanceDisplay}
+                </Para>
+              ) : (
+                <LoadPendingNotice
+                  size="sm"
+                  className="justify-end"
+                  isLoading={isBalancesLoading}
+                  error={balancesError}
+                  fallbackMessage="残高を取得できませんでした"
+                  onReload={() => void reloadBalances()}
+                />
+              )}
             </Block>
           </Flex>
         </Flex>
