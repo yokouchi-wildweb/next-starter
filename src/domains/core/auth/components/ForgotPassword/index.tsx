@@ -1,7 +1,7 @@
 // src/domains/core/auth/components/ForgotPassword/index.tsx
 // 『パスワードを忘れた』の画面のセクションコンテナ(auth.reset、D79)。処理は公開 hook useForgotPassword、ここは描くだけ。
 // 結果は同じ画面に: sent = 宛先を入れた案内 / notFound = 『このメールアドレスのアカウントはありません』と新規登録への道(その場で、D79)。
-// 文言は authConfig.passwordReset.texts(アカウントが無い文は authConfig.login.texts.failures)
+// 画面の題(forgotTitle)は Screen が描く。文言は authConfig.passwordReset.texts(アカウントが無い文は authConfig.login.texts.failures)
 
 "use client";
 
@@ -66,14 +66,9 @@ export function ForgotPassword({ destination }: ForgotPasswordProps) {
   return (
     <Section id="forgot-password" className="w-full">
       <Stack gap="lg">
-        <Stack gap="xs">
-          <SecTitle size="xl" weight="semiBold" align="inherit">
-            {texts.forgotTitle}
-          </SecTitle>
-          <Para size="sm" tone="muted">
-            {texts.forgotBody}
-          </Para>
-        </Stack>
+        <Para size="sm" tone="muted">
+          {texts.forgotBody}
+        </Para>
 
         <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-6" noValidate>
           <ControlledField

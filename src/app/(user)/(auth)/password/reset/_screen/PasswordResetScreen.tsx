@@ -9,6 +9,7 @@ import { UserPageTitle } from "@/app/(user)/_layout/PageTitle";
 import { UserPage } from "@/app/(user)/_layout/UserPage";
 import { Flex } from "@/components/Layout/Flex";
 import { ResetPassword } from "@/domains/core/auth/components/ResetPassword";
+import { authConfig } from "@/domains/core/auth/config";
 import { createScreen } from "@/wiring/screen";
 
 import { loadPasswordResetScreen } from "./loader";
@@ -18,7 +19,7 @@ export const { Screen: PasswordResetScreen, generateMetadata } = createScreen({
   render: ({ token }) => (
     <UserPage containerType="narrowStack">
       <Flex direction="column" justify="center" align="center" gap="lg">
-        <UserPageTitle>パスワードを再設定</UserPageTitle>
+        <UserPageTitle>{authConfig.passwordReset.texts.resetTitle}</UserPageTitle>
         <ResetPassword token={token} />
       </Flex>
     </UserPage>

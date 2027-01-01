@@ -8,6 +8,7 @@ import { UserPageTitle } from "@/app/(user)/_layout/PageTitle";
 import { UserPage } from "@/app/(user)/_layout/UserPage";
 import { Flex } from "@/components/Layout/Flex";
 import { ForgotPassword } from "@/domains/core/auth/components/ForgotPassword";
+import { authConfig } from "@/domains/core/auth/config";
 import { createScreen } from "@/wiring/screen";
 
 import { loadForgotPasswordScreen } from "./loader";
@@ -17,7 +18,7 @@ export const { Screen: ForgotPasswordScreen, generateMetadata } = createScreen({
   render: ({ destination }) => (
     <UserPage containerType="narrowStack">
       <Flex direction="column" justify="center" align="center" gap="lg">
-        <UserPageTitle>パスワードを再設定</UserPageTitle>
+        <UserPageTitle>{authConfig.passwordReset.texts.forgotTitle}</UserPageTitle>
         <ForgotPassword destination={destination} />
       </Flex>
     </UserPage>

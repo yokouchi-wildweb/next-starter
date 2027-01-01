@@ -295,6 +295,7 @@ export type AuthConfig = {
    * - forgot*: 再設定のリンクを送る画面 / sent*: 送った後 / emailLimited: 宛先ごとの回数の上限 /
    *   notFoundSignupLabel: アカウントが無い時の新規登録への道
    * - reset*: リンクの着地(新しいパスワード、送ると今の端末でログインして行き先へ)/ linkInvalid: 使えないリンク / retryLabel: 送り直しへ
+   * - forgotTitle / resetTitle: ページの題(Screen が描く、部品 ForgotPassword / ResetPassword は描かない)
    */
   passwordReset: {
     texts: {
