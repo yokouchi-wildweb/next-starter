@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { PROFILE_USER_LINK, isProfileDeclaration } from "../../../src/lib/domain/node.mjs";
+import { toCamelCase } from "../../../src/lib/stringCase/index.mjs";
 import { cacheDeclarationIssues } from "../domain/checks/cacheDeclarations.mjs";
 import { readCacheWorld, readDomainRows } from "../domain/domain/workspace.mjs";
 import { ruleOfDomainRead, ruleOfRegistration } from "../domain/spec/cache.mjs";
@@ -87,7 +88,7 @@ export function cascadesOf(entities, tables) {
   for (const [child, entity] of entities) {
     for (const relation of entity.relations ?? []) {
       if (relation?.relationType !== "belongsTo") continue;
-      if (cascades(relation.onDelete) || (relation.onDelete === undefined && relation.onDeleteCascade === true)) add(relation.domain, child);
+      if (cascades(relation.onDelete) || (relation.onDelete === undefined && relation.onDeleteCascade === true)) add(toCamelCase(relation.domain), child); // domain は snake_case でも書ける。鍵は登録名(実行時は登録名で引く)
     }
     for (const key of entity.foreignKeys ?? []) {
       if (cascades(key?.onDelete) || cascades(key?.onUpdate)) add(tables[key?.references?.table], child);

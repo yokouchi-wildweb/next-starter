@@ -99,6 +99,15 @@ test("cascadesOf: belongsTo の CASCADE・SET_NULL(前の形 onDeleteCascade も
   });
 });
 
+test("cascadesOf: snake_case で書いた belongsTo の domain も、親の鍵は登録名(表の登録・孫まで同じ鍵でつながる、20261231-210100)", () => {
+  const entities = new Map([
+    ["floorTable", { table: "floor_tables" }],
+    ["visitGroup", { relations: [{ relationType: "belongsTo", domain: "floor_table", onDelete: "CASCADE" }] }],
+    ["visit", { relations: [{ relationType: "belongsTo", domain: "visit_group", onDelete: "CASCADE" }] }],
+  ]);
+  assert.deepEqual(cascadesOf(entities, { floor_tables: "floorTable" }), { floorTable: ["visit", "visitGroup"], visitGroup: ["visit"] });
+});
+
 test("描画: 印・型の import・名前順の行、宣言 0 は空の表", () => {
   const text = renderCacheRuleRegistry({
     registrations: { post: { domain: "post", kind: "tagged", life: "hours", tags: ["post", "user"] } },
