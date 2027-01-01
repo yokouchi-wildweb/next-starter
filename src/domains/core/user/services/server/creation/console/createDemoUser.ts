@@ -63,22 +63,23 @@ function assertPasswordRule(password: string | null | undefined): void {
 async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
   assertPasswordRule(data.password);
 
+  // 以前の土台のアカウントだけを持つ人(former)は拾わない: 実在の人をデモとして戻さない(同じメールの 409)
   // ソフトデリート済みユーザーを検索
-  const softDeletedUser = await findSoftDeletedUser({
-    account: "local",
+  const softDeleted = await findSoftDeletedUser({
+    accounts: ["local"],
     role: data.role,
     email: data.email,
   });
 
   // ソフトデリート済みユーザーが存在する場合は再登録処理
-  if (softDeletedUser) {
+  if (softDeleted) {
     return restoreSoftDeletedUser({
-      existingUser: softDeletedUser,
+      existingUser: softDeleted.user,
       name: data.name,
       password: data.password,
       role: data.role,
       isDemo: true,
-      account: "local",
+      account: softDeleted.account,
     });
   }
 
@@ -102,23 +103,23 @@ async function createDemoAdmin(data: CreateDemoUserInput): Promise<User> {
 async function createDemoGeneralUser(data: CreateDemoUserInput): Promise<User> {
   assertPasswordRule(data.password);
 
+  // 以前の土台のアカウントだけを持つ人(former)は拾わない: 実在の人をデモとして戻さない(同じメールの 409)
   // ソフトデリート済みユーザーを検索（提供元のアカウントを作る前に実行）
-  const accountKind = generalAccountKind();
-  const softDeletedUser = await findSoftDeletedUser({
-    account: accountKind,
+  const softDeleted = await findSoftDeletedUser({
+    accounts: [generalAccountKind()],
     role: data.role,
     email: data.email,
   });
 
   // ソフトデリート済みユーザーが存在する場合は再登録処理
-  if (softDeletedUser) {
+  if (softDeleted) {
     return restoreSoftDeletedUser({
-      existingUser: softDeletedUser,
+      existingUser: softDeleted.user,
       name: data.name,
       password: data.password,
       role: data.role,
       isDemo: true,
-      account: accountKind,
+      account: softDeleted.account,
     });
   }
 

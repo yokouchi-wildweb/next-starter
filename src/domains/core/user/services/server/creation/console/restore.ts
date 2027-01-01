@@ -8,6 +8,7 @@ import { withUserNameGuard } from "@/domains/core/user/services/server/helpers/n
 import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { hashPassword } from "@/lib/passwordHash/server";
+import type { UserAccountKind } from "@/domains/core/user/services/server/helpers/accountKind";
 import { userBase } from "../../userBase";
 import { providerAccountItem } from "./providerAccount";
 
@@ -17,8 +18,8 @@ export type RestoreSoftDeletedUserInput = {
   password: string;
   role: string;
   isDemo?: boolean;
-  /** 再登録する行のアカウントの種類(呼び手が findSoftDeletedUser に渡した種類): local = 自前の資格 / provider = 選んだ口の実装のアカウント */
-  account: "local" | "provider";
+  /** 再登録する行のアカウントの種類(findSoftDeletedUser が返した種類): local = 自前の資格 / provider = 選んだ口の実装のアカウント / former = 以前の土台のアカウントだけ */
+  account: UserAccountKind;
 };
 
 /**
@@ -49,9 +50,10 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
   // 資格の操作の 3 段: 書く(①②)→ 復元と同じ取引で settle(③)。表示名は提供元に写さない
   const item = providerAccountItem();
   const passwordIntent = account === "provider" ? await item.setPassword({ userId: existingUser.id, password }) : null;
-  // 自前の行: 身元の subject(呼び手が自前の身元を持つ行を選んだ)とパスワードの資格のハッシュ
+  // 自前の行: 身元の subject(呼び手が自前の身元を持つ行を選んだ)とパスワードの資格のハッシュ。
+  // 以前の土台のアカウントだけの行(former): 行を戻した後に、同じ取引で自前の資格を持たせる(前の身元と許可はそのまま)
   const localAccount = account === "local" ? await item.localAccountOf(existingUser.id) : null;
-  const ownPasswordHash = account === "local" ? await hashPassword(password) : null;
+  const ownPasswordHash = account === "provider" ? null : await hashPassword(password);
 
   const updatePayload: Partial<User> = {
     status: "active",
@@ -83,6 +85,7 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
     if (localAccount && ownPasswordHash) {
       await item.linkLocalAccount({ userId: existingUser.id, subject: localAccount.subject, passwordHash: ownPasswordHash }, tx);
     }
+    if (account === "former" && ownPasswordHash) await item.giveOwnAccount({ userId: existingUser.id, passwordHash: ownPasswordHash }, tx);
 
     await auditLogger.record({
       targetType: "user",

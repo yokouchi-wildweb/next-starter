@@ -56,6 +56,16 @@ export type UserProviderAccountItem = {
   providerAccountOf(userId: string, tx?: DbTransaction): Promise<{ subject: string } | null>;
   /** 自前の身元(subject)。無ければ null(自前のパスワードで入れない利用者) */
   localAccountOf(userId: string, tx?: DbTransaction): Promise<{ subject: string } | null>;
+  /**
+   * ソフトデリート済みの利用者が持つ、以前の土台のアカウント(口 auth を自前に移した後の、前の実装のログインの身元)の subject。
+   * 無い・ソフトデリートされていない・自前を選んでいないなら null。自前の身元の有無は見ない(呼び手が localAccountOf を先に見る)
+   */
+  formerAccountOf(userId: string, tx?: DbTransaction): Promise<{ subject: string } | null>;
+  /**
+   * 居る利用者に自前の資格(自前の身元・用途 login の許可・パスワードの資格)を持たせる。今までの身元と許可には触らない。
+   * 復元では、行を戻した後に同じ取引で呼ぶ(ソフトデリート済みのままなら 404)
+   */
+  giveOwnAccount(input: { userId: string; passwordHash: string }, tx: DbTransaction): Promise<void>;
   /** 利用者ごとのログインに使える身元の発行元(用途 login の許可のある身元)。身元の無い利用者は空の並び */
   loginIssuersOf(userIds: readonly string[]): Promise<Map<string, string[]>>;
 };

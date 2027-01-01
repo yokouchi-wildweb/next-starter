@@ -36,6 +36,7 @@ using:
 - status_milestone: recordStatusTransition takes the tx and fires statusChanged itself | withdrawing a user → userService.withdrawUser (status, history, cleanup milestone)
 - account_kind: account kind, local account and login methods come from the userProviderAccount item (auth's identity tables), never a users column
 - identity_create: a creator of a login-capable user writes its identity in the same lifecycle TX through the userProviderAccount item: linkLocalAccount (own password: subject = a new random id, hash) or settle (provider account) | guest / seed demo users stay identity-less
+  - console re-creation of a soft-deleted person with only a former base account (kind former): giveOwnAccount after the row is restored, same TX | never for demo creation
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 - email_unique: emails are stored normalized (@/utils/normalizeEmail) and one email = one account across every row (users_email_uq, withdrawn and soft-deleted rows too; D73) | a writer checks with helpers/emailMatch assertEmailFree and wraps raw inserts / updates in withEmailUnique (same 409)
 editing:
