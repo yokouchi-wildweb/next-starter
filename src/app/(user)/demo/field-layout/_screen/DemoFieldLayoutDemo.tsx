@@ -78,7 +78,7 @@ export function DemoFieldLayoutDemo() {
       <Section>
         <SecTitle>横並びレイアウト</SecTitle>
         <Form {...form}>
-          <form className="mt-4 rounded-lg border bg-background p-6">
+          <form method="dialog" className="mt-4 rounded-lg border bg-background p-6">
             <Stack gap="lg">
               <ControlledField
                 control={form.control}
@@ -145,7 +145,7 @@ export function DemoFieldLayoutDemo() {
       <Section>
         <SecTitle>レスポンシブレイアウト</SecTitle>
         <Form {...form}>
-          <form className="mt-4 rounded-lg border bg-background p-6">
+          <form method="dialog" className="mt-4 rounded-lg border bg-background p-6">
             <Stack gap="lg">
               <ControlledField
                 control={form.control}
@@ -203,7 +203,7 @@ export function DemoFieldLayoutDemo() {
       <Section>
         <SecTitle>ControlledFieldGroup（横並びレイアウト）</SecTitle>
         <Form {...form}>
-          <form className="mt-4 rounded-lg border bg-background p-6">
+          <form method="dialog" className="mt-4 rounded-lg border bg-background p-6">
             <Stack gap="lg">
               {/* 2個パターン（prefix/suffix あり） */}
               <ControlledFieldGroup
@@ -279,7 +279,7 @@ export function DemoFieldLayoutDemo() {
       <Section>
         <SecTitle>ControlledFieldGroup（レスポンシブレイアウト）</SecTitle>
         <Form {...form}>
-          <form className="mt-4 rounded-lg border bg-background p-6">
+          <form method="dialog" className="mt-4 rounded-lg border bg-background p-6">
             <Stack gap="lg">
               {/* layout="responsive" のみ指定（inputLayout は自動で responsive） */}
               <ControlledFieldGroup

@@ -30,7 +30,7 @@ export function AdminLogin({ redirectTo }: AdminLoginProps = {}) {
 
   return (
     <Section id="admin-login" className="w-full">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <form method="dialog" onSubmit={handleSubmit} className="flex flex-col gap-6">
         <Stack gap="xs">
           <Label htmlFor="admin-login-email" className="block text-foreground">
             メールアドレス

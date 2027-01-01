@@ -77,7 +77,7 @@ export function OtpStep({
           </Para>
         </Stack>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <form method="dialog" onSubmit={handleSubmit} className="flex flex-col gap-6">
           <Stack gap="xs">
             <Label htmlFor="otp-code" className="block text-foreground">
               認証コード

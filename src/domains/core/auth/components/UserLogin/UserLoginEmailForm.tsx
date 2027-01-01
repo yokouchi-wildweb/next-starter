@@ -87,7 +87,7 @@ export function UserLoginEmailForm({ redirectTo = DEFAULT_REDIRECT_PATH, hasOthe
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+    <form method="dialog" onSubmit={handleSubmit} className="flex flex-col gap-6">
       <Stack gap="xs">
         <Label htmlFor="user-login-email" className="block text-foreground">
           メールアドレス

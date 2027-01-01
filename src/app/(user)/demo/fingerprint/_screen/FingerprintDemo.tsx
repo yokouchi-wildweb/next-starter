@@ -210,7 +210,7 @@ function BehaviorSection() {
         </Para>
 
         {/* containerProps を spread した要素の配下が計測対象になる */}
-        <form onSubmit={onSubmit} {...behavior.containerProps}>
+        <form method="dialog" onSubmit={onSubmit} {...behavior.containerProps}>
           <Stack gap="md">
             <Stack gap="2xs">
               <Para size="sm" weight="medium">

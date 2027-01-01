@@ -53,7 +53,7 @@ export function PhoneNumberForm({
         </Para>
       </Stack>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <form method="dialog" onSubmit={handleSubmit} className="flex flex-col gap-6">
         <Stack gap="xs">
           <Label htmlFor="phone-number-plain" className="block text-foreground">
             {currentPhoneNumber ? "新しい電話番号" : "電話番号"}

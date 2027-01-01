@@ -82,7 +82,7 @@ export function PhoneNumberStep({
           </Stack>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <form method="dialog" onSubmit={handleSubmit} className="flex flex-col gap-6">
           <Stack gap="xs">
             <Label htmlFor="phone-number" className="block text-foreground">
               {isChangeMode ? "新しい電話番号" : "電話番号"}
