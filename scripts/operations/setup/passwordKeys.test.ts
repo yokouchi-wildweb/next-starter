@@ -53,6 +53,7 @@ test("行が無い: 末尾に足す。ほかの行は字面のまま", async (t)
   assert.equal(r.text, `${before}${RIGHT.join("\n")}\n`);
   assert.deepEqual(r.calls, ["read", "confirm"]);
   assert.equal(r.output.match(/に書きました/g)?.length, 4);
+  assert.match(r.output, /立て直すまで[\s\S]*本番の env は別です。.*--env production/);
 });
 
 test("空の行・古い値: その場で置き換え、合っている行は触らない", async (t) => {
@@ -67,6 +68,7 @@ test("もう合っている: 書かず、本番でも守りを呼ばない(許�
   assert.equal(r.touched, false);
   assert.deepEqual(r.calls, ["read"]);
   assert.equal(r.output.match(/のまま/g)?.length, 4);
+  assert.match(r.output, /立て直すまで[\s\S]*Vercel には pnpm live/);
 });
 
 test("守りが止めた: 何も書かない", async (t) => {
@@ -85,6 +87,7 @@ test("断る: 段階の印が無い・違う、同じ名の行が 2 つ。Fireba
     const r = await run(t, text);
     assert.ok(!(r.result instanceof Error) && r.result.code === 1, text);
     assert.match(r.output, /何も書いていません/);
+    assert.doesNotMatch(r.output, /次に/);
     assert.deepEqual([r.touched, r.calls], [false, []]);
   }
 });

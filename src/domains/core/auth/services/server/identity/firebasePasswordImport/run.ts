@@ -5,7 +5,7 @@
 // - 束が失敗したら全部が戻るので、1 人ずつやり直す: 1 人の失敗はほかの人に及ばず、件数は人の数のまま
 // - 数えるのは書く所の最後の判断(鍵を取って読み直した後)。試し走りは読んだ時の判断
 // - パスワードのアカウントは必ずどれか 1 つの件数に入る。和が合わなければ失敗で終わる
-// 結果と記録に出すのは件数とコードだけ
+// 結果と記録に出すのは件数とコードだけ。だれを移さなかったかは、呼び手が onNotMoved を渡した時だけ、数える所で渡す
 
 import type { AccountOwnerRow } from "../../connections/store";
 import {
@@ -55,6 +55,9 @@ export type ImportCounts = {
   broughtNoPassword: number;
 };
 
+/** 移さなかった 1 アカウント(brought = 前に持ち込んだ資格が在って残した人) */
+export type NotMovedPeople = { reason: NotMovedReason; brought: boolean; userIds: readonly string[] };
+
 export type ImportStep = "list" | "owners" | "bundle" | "write" | "brought";
 
 export type ImportDeps = {
@@ -69,6 +72,8 @@ export type ImportDeps = {
   listBrought(page: { after: string | null; limit: number }): Promise<Array<{ identityId: string; subjects: string[] }>>;
   /** 失敗の記録。誤りの文は人の値を含みうるので、出すのは呼び手が取り出したコードだけ */
   logFailure(step: ImportStep, error: unknown): void;
+  /** 移さないと数えるたびに 1 回。結果には入らない */
+  onNotMoved?(people: NotMovedPeople): void;
 };
 
 /** stopped = 途中で止まった段(一覧・前に持ち込んだ資格の読み)。null = 最後まで見た */
@@ -121,10 +126,14 @@ export async function runPasswordImport(deps: ImportDeps): Promise<ImportOutcome
     else if (decision.kind === "refresh") counts.refreshed += 1;
     else if (decision.kind === "unchanged") counts.unchanged += 1;
     else if (decision.kind === "unchecked") counts.broughtUnchecked += 1;
-    else if (decision.brought) {
-      counts.broughtKept += 1;
-      counts.broughtKeptBy[decision.reason] += 1;
-    } else counts.notMoved[decision.reason] += 1;
+    else {
+      const { reason, brought, userIds } = decision;
+      if (brought) {
+        counts.broughtKept += 1;
+        counts.broughtKeptBy[reason] += 1;
+      } else counts.notMoved[reason] += 1;
+      deps.onNotMoved?.({ reason, brought, userIds });
+    }
   };
   const fail = (step: ImportStep, error: unknown, people: number): void => {
     counts.failed += people;
