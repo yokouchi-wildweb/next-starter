@@ -13,7 +13,7 @@ change: counterpart = src/config/domains/auth.config.ts | screens: _components/ 
 rules:
 using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
-  - one email = one account over all users rows (users_email_uq) | the old users provider / password / lock columns are unused
+  - one email = one account over all users rows (users_email_uq)
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind
   - own password: lock = authConfig.authLockout per role category, services/server/lockout | login limit = failures only, loginLimit.ts beside it, rateLimit rules loginFailure*
   - one own credential per user, given to an existing or returning user only via giveOwnCredential(s) (locks the users row first) | Firebase passwords: task auth:firebase-password-import (keys: pnpm ops setup firebase-password-keys), never over an own one | former base (auth moved to local, no own password yet) = formerAccountOf, issuer test isFormerBaseIssuer
@@ -36,7 +36,7 @@ using:
   - connections screen = useMyConnections (/mypage/connections, one row per open provider, connectHref / disconnect) | log-in-and-link = /login already_registered → login → /mypage/connections/claim (useClaimTicket, POST on press only) | use names = the use item's label
   - reset screens = useForgotPassword (/forgot-password) → useResetPassword (/password/reset?t=, POST consumes the link) | login failures = useEmailPasswordLogin failure (locked = minutes + reset, never wrong_password)
 - ui_session: UI shows the user from useAuthSession only
-- firebase_copy: under auth local the default Firebase app's sign-in is only a copy of the session (uid = users.id), kept by useFirebaseAuthSync and useAdminLogin | never the login state, never signed in or out elsewhere
+- firebase_copy: under auth local the default Firebase app's sign-in is only a copy of the session (uid = users.id), kept by useFirebaseAuthSync / useAdminLogin only | never the login state
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
 - credential_ops: a credential write to the provider (create account, password, login-name email) = credentialOps (services/server/credentials): intent → provider outside any TX → the caller's TX settles it (local: the TX writes identity + credential) | never getAuthOperations().createAccount / updateAccount from a writer
   - user writers use the userProviderAccount item (create / setPassword / setLoginEmail, then settle in their own lifecycle TX) | only credentials go to the provider (no display name, no phone) | stale intents → cron auth-intent-reconcile
@@ -45,13 +45,14 @@ using:
 - verification_links: a mail link (signup / reset / email_change) = verificationLinks issueLink / consumeLink only (single use, consumed only by the 『続ける』 POST) | no codes, no magic-link login | never a provider's email link
 - email_change: users.email changes only via account requestEmailChange (link to the new address) → confirmEmailChange (userService.update: provider login name first, then users.email, auth.emailChanged to the old address) | never a provider's email change
 - own_password: only through account setOwnPassword / changeOwnPassword (POST /api/me/password/set|change) | change checks the current password on the server (own hash, or a fresh provider idToken), never a client-only provider password change
-- password_id_token: an ID token proves a password sign-in only via passwordIdToken.ts (method pwd, all else refused): login, own-password change | never hand a raw verifyCredential result to bindVerifiedIdentity
+- password_id_token: an ID token proves a password sign-in only via passwordIdToken.ts (method pwd): login, own-password change | never hand a raw verifyCredential result to bindVerifiedIdentity
 - email_password: config userEmailPassword = general users (category not admin) may use email + password; off → server refuses | admins always | own password: local auth = all, firebase = admins | judge: emailPassword.ts
 - account_connections: GET /api/me/connections lists open providers, DELETE /api/me/connections/[provider] removes every use | names only while connectionsDisplay.showNames | an already_registered identity joins the logged-in user via POST /api/me/connections/claim-ticket
 - connection_reads: other domains read connections only via services/server/connectionReads (listNotifyRecipients, readInfos, readKey; never the connections index) with their lib's provider item | never copy identities, keys or infos, never decrypt keys | readKey refresh → API
-- connection_withdraw: on withdrawal the auth userLifecycle item connections removes non-login grants, revokes their keys via the outbox, deletes emptied identities; login grants stay
+- connection_withdraw: on withdrawal the userLifecycle item connections removes non-login grants, revokes their keys, deletes emptied identities; login grants stay
+- hard_delete: provider accounts go only via the outbox jobs of plugs/userLifecycle/providerAccount (one job per account, former Firebase ones too)
 - registration_ticket: between a verified email / identity and the form submit = registrationTicket (auth_registration_tickets + httpOnly cookie reg_ticket) | no users row before the submit
-- email_normalize: every email compare and store = normalizeEmail (@/utils/normalizeEmail) | the same-email check = duplicates findAccountsByEmail (guidance by the hit user's means)
+- email_normalize: every email compare and store = normalizeEmail (@/utils/normalizeEmail) | the same-email check = duplicates findAccountsByEmail
 - connection_uses: an external connection's use = an item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the concept's owner domain | a provider × use request is built by one side only | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only
 - connection_events: a provider webhook = the provider item's webhook part + auth's receiver /api/webhook/[provider] (always open, no fork route) | per-event work = an item <domain>/plugs/connectionEvents/<name>.ts {provider, kinds, handle(ctx, tx)} in the concept's owner domain
   - one event = one TX: external effects via enqueueOutbox only | a throw rolls back and the replay cron retries up to RECEIPT_MAX_ATTEMPTS | handlers also run with identity null (no subject, unknown account)

@@ -7,6 +7,7 @@
 // - providerAccount: hardDeleting で auth.deleteAccount(行が消える前に読んだ id)。メール・電話の写しは持たない
 //   Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)の auth.deleteCustomTokenAccount も積む(自前の実装でも)。
 //   鍵が無い(local だけ)= 積まない、送り箱が閉 = 積まずに警告 1 行(物理削除は止めない)
+//   口が local の時は以前の Firebase のアカウントの auth.deleteFormerAccount も積む(このプロジェクトの発行元だけ、uid = users.id を除く)
 // - sessionInvalidation: banned / security_locked / withdrawn で境界・監査(同じ tx)・auth.revokeSessions、banned は auth.disableAccount(true)、
 //   banned → active は auth.disableAccount(false)、ほかの遷移は何もしない
 // 実行: pnpm test src/domains/core/auth/plugs/userLifecycle/providerAccount.test.ts
@@ -28,11 +29,21 @@ mock.module("../../services/server/createFirebaseToken", {
   namedExports: { customTokenAccountsExist: () => firebaseKeys },
 });
 
+const PROJECT = "https://securetoken.google.com/p";
+let identities: Array<{ issuer: string; subject: string }> = [];
+let projectId: string | null = "p";
+mock.module("@/lib/firebase/server", {
+  namedExports: { firebaseProjectId: () => projectId, isFirebaseServerConfigured: () => firebaseKeys, getServerAuth: () => assert.fail("Admin SDK を起こさない") },
+});
+
 mock.module("../../services/server/identity/identityReads", {
   namedExports: { providerAccountOf: async () => account },
 });
 mock.module("../../services/server/connections/store", {
-  namedExports: { clearPasswordLockStateOfUser: async (userId: string, tx: unknown) => void calls.push(`clearCredentialLock:${userId}:${tx ? "tx" : "-"}`) },
+  namedExports: {
+    listIdentitiesOfUser: async (_userId: string, tx: unknown) => (assert.ok(tx, "行が消える前の取引で読む"), identities),
+    clearPasswordLockStateOfUser: async (userId: string, tx: unknown) => void calls.push(`clearCredentialLock:${userId}:${tx ? "tx" : "-"}`),
+  },
 });
 mock.module("@/lib/drizzle", {
   namedExports: { db: {} },
@@ -66,13 +77,19 @@ mock.module("@/domains/core/auditLog/services/server", {
 
 let providerAccount: typeof import("./providerAccount").item;
 let sessionInvalidation: typeof import("./sessionInvalidation").item;
+let backend: { selected: string | null };
 before(async () => {
+  backend = (await import("@/lib/authBackend/server")).authBackendStatus as { selected: string | null };
   ({ item: providerAccount } = await import("./providerAccount"));
   ({ item: sessionInvalidation } = await import("./sessionInvalidation"));
 });
 
 beforeEach(() => {
   calls.length = 0;
+  warns.length = 0;
+  backend.selected = "firebase";
+  identities = [];
+  projectId = "p";
 });
 
 const tx = {} as unknown as DbTransaction;
@@ -167,11 +184,87 @@ test("providerAccount: 鍵があっても送り箱が閉なら積まずに警告
     account = null;
     await providerAccount.hardDeleting?.tx?.(base, tx);
     assert.deepEqual(calls, []);
-    assert.deepEqual(warns.map((line) => JSON.parse(line)), [{ event: "custom token account kept (outbox closed)", domain: "auth", userId: "u1" }]);
+    assert.deepEqual(warns.map((line) => JSON.parse(line)), [
+      { event: "firebase accounts kept on hard delete", domain: "auth", reason: "outbox_closed", kinds: ["auth.deleteCustomTokenAccount"] },
+    ]);
   } finally {
     warn.mock.restore();
     firebaseKeys = false;
     outboxOpen = true;
     warns.length = 0;
   }
+});
+
+/** 口が local の人の物理削除を 1 回。keys = Firebase の鍵、open = 送り箱 */
+async function hardDeleteUnderLocal({ keys, open }: { keys: boolean; open: boolean }) {
+  backend.selected = "local";
+  account = null;
+  firebaseKeys = keys;
+  outboxOpen = open;
+  const warn = mock.method(console, "warn", (line: string) => void warns.push(line));
+  try {
+    await providerAccount.hardDeleting?.tx?.(base, tx);
+  } finally {
+    warn.mock.restore();
+    firebaseKeys = false;
+    outboxOpen = true;
+  }
+}
+
+test("以前の Firebase のアカウント: このプロジェクトの発行元だけを積む。ほかのプロジェクト・自前・外部ログインは積まず、uid = users.id は写しの仕事だけ", async () => {
+  identities = [
+    { issuer: PROJECT, subject: "fb-1" },
+    { issuer: PROJECT, subject: "fb-2" },
+    { issuer: PROJECT, subject: "u1" },
+    { issuer: "https://securetoken.google.com/other", subject: "fb-3" },
+    { issuer: "local", subject: "own-1" },
+    { issuer: "https://accounts.google.com", subject: "g-1" },
+  ];
+  await hardDeleteUnderLocal({ keys: true, open: true });
+  assert.deepEqual(calls, [
+    'enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}',
+    'enqueue:auth.deleteFormerAccount:{"uid":"fb-1"}',
+    'enqueue:auth.deleteFormerAccount:{"uid":"fb-2"}',
+  ]);
+  assert.deepEqual(warns, []);
+});
+
+test("以前の Firebase のアカウント: 送り箱が閉なら 2 つの仕事をまとめて警告 1 行、誰の事かは書かない", async () => {
+  identities = [{ issuer: PROJECT, subject: "fb-1" }];
+  await hardDeleteUnderLocal({ keys: true, open: false });
+  assert.deepEqual(calls, []);
+  assert.deepEqual(warns.map((line) => JSON.parse(line)), [
+    { event: "firebase accounts kept on hard delete", domain: "auth", reason: "outbox_closed", kinds: ["auth.deleteCustomTokenAccount", "auth.deleteFormerAccount"] },
+  ]);
+});
+
+test("以前の Firebase のアカウント: 鍵か projectId が無ければ警告 1 行で通す。以前の身元の無い人は何も言わない", async () => {
+  const notConfigured = { event: "firebase accounts kept on hard delete", domain: "auth", reason: "firebase_not_configured", kinds: ["auth.deleteFormerAccount"] };
+  identities = [{ issuer: PROJECT, subject: "fb-1" }];
+  await hardDeleteUnderLocal({ keys: false, open: true });
+  assert.deepEqual(calls, []);
+  assert.deepEqual(warns.map((line) => JSON.parse(line)), [notConfigured]);
+
+  warns.length = 0;
+  projectId = null;
+  await hardDeleteUnderLocal({ keys: true, open: true });
+  assert.deepEqual(calls, ['enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}']);
+  assert.deepEqual(warns.map((line) => JSON.parse(line)), [notConfigured]);
+
+  calls.length = warns.length = 0;
+  identities = [{ issuer: "local", subject: "own-1" }];
+  await hardDeleteUnderLocal({ keys: false, open: true });
+  assert.deepEqual([calls, warns], [[], []]);
+});
+
+test("口が firebase の間は以前のアカウントの仕事を積まない(今までの 1 つと写しだけ)", async () => {
+  account = { issuer: PROJECT, subject: "fb-1" };
+  identities = [{ issuer: PROJECT, subject: "fb-1" }];
+  firebaseKeys = true;
+  try {
+    await providerAccount.hardDeleting?.tx?.(base, tx);
+  } finally {
+    firebaseKeys = false;
+  }
+  assert.deepEqual(calls, ['enqueue:auth.deleteAccount:{"accountId":"fb-1"}', 'enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}']);
 });

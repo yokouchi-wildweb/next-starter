@@ -50,7 +50,7 @@
 |---|---|---|
 | Service Usage ユーザー（`roles/serviceusage.serviceUsageConsumer`） | いつも | プロジェクトの Google API（Identity Toolkit など）を呼ぶ前提の権限 |
 | Storage 管理者（`roles/storage.admin`） | いつも | `pnpm ops storage setup` のバケットの作成・IAM・公開アクセス防止・CORS の設定と、アプリのオブジェクトの読み書き（[gcs](gcs.md)） |
-| Firebase Authentication 管理者（`roles/firebaseauth.admin`） | Firebase を足したプロジェクトなら、選択表の `auth` の実装に依らず（`local` でも） | Admin SDK の認証ユーザーの操作。サーバーの鍵があると、どの `auth` でもカスタムトークンのアカウント（uid = `users.id`）が作られ、利用者の物理削除で消す。無いとその後始末（outbox の `auth.deleteCustomTokenAccount`）が insufficient permission で落ちる。請求先つきのプロジェクトでも自動では付かない |
+| Firebase Authentication 管理者（`roles/firebaseauth.admin`） | Firebase を足したプロジェクトなら、選択表の `auth` の実装に依らず（`local` でも） | Admin SDK の認証ユーザーの操作。サーバーの鍵があると、どの `auth` でもカスタムトークンのアカウント（uid = `users.id`）が作られ、利用者の物理削除で消す（`firebase` から `local` に移した後は、前のアカウントも）。無いとその後始末（outbox の `auth.deleteCustomTokenAccount`・`auth.deleteFormerAccount`）が insufficient permission で落ちる。請求先つきのプロジェクトでも自動では付かない |
 
 - Firestore・Firebase のルールを使う機能を開くリポは、下の表のロールも足す（広く 1 つで済ませるなら Firebase 管理者 `roles/firebase.admin`）
 

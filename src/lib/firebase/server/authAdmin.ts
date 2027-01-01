@@ -3,8 +3,14 @@
 
 import type { UserRecord } from "firebase-admin/auth";
 
+import { firebaseConfig } from "../config";
 import { hasFirebaseErrorCode } from "../errors";
 import { getServerAuth } from "./app";
+
+/** アカウントを持つプロジェクトの ID(設定の値。空なら null)。Admin SDK を起こさないので、鍵の誤りで投げない */
+export function firebaseProjectId(): string | null {
+  return firebaseConfig.projectId || null;
+}
 
 /**
  * Firebase Auth ユーザー情報を取得
@@ -34,7 +40,8 @@ export async function deleteAuthUser(uid: string): Promise<void> {
     await auth.deleteUser(uid);
   } catch (error) {
     if (hasFirebaseErrorCode(error, "auth/user-not-found")) {
-      console.warn(`Firebase Auth user already removed for uid: ${uid}`);
+      // uid は書かない(カスタムトークンのアカウントでは users.id そのもの)
+      console.warn("Firebase Auth user already removed");
       return;
     }
     throw error;
