@@ -4,7 +4,7 @@ import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
-import { createSharedLoad } from "@/utils/sharedLoad";
+import { createSharedLoad } from "@/lib/sharedLoad";
 
 import { loadSdkScript } from "./loadSdkScript";
 

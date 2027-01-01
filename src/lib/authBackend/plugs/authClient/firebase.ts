@@ -4,7 +4,7 @@
 
 import type { BackendDeclaration } from "@/lib/backends";
 import { firebaseClientMissing, type FirebaseClientRequiredKey } from "@/lib/firebase";
-import { createSharedLoad } from "@/utils/sharedLoad";
+import { createSharedLoad } from "@/lib/sharedLoad";
 
 import type { AuthClientAdapter } from "../../points";
 import { createFirebaseAuthClientOperations } from "../../firebaseClient/operations";

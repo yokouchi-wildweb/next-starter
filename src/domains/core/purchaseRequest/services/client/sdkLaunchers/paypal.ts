@@ -17,7 +17,7 @@
 
 "use client";
 
-import { createSharedLoad } from "@/utils/sharedLoad";
+import { createSharedLoad } from "@/lib/sharedLoad";
 
 import { loadSdkScript } from "./loadSdkScript";
 import type { SdkLauncher, SdkLaunchOutcome } from "./types";

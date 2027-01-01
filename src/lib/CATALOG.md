@@ -75,6 +75,7 @@
 - src/lib/sms — 1 つの番号へ SMS を 1 通送る送り手の型 SmsSender(結果 = 受け付けた・分からない・断られた)と Twilio の実装。用途を知らない。閉じた lib: 入口 "./server"・"./node"(fake)
 - src/lib/serverErrorReport — サーバーの失敗の既定の記録(console.error に JSON 1 行)と送り先の項目への独立した配送(待ち時間の上限)。一覧と結び目は生成物 src/wiring/serverErrorReport.ts、入口は src/instrumentation.ts
 - src/lib/setup — 外部サービスのセットアップ定義: 定義の型 SetupService(出る条件 need・環境変数の手に入れ方・確かめる命令・人にしかできない場面・手順の文書)、区分の語彙 SETUP_CATEGORIES(状況の表の行)、増設点 setupServices(1 定義 = 1 サービス、一覧は生成物 src/wiring/setup.ts、実行時の読み手なし)
+- src/lib/sharedLoad — 1 度で済む読み込みを 1 つにまとめる createSharedLoad(同時の呼び出しと成功は分け合い、失敗は覚えず次に読み直す)
 - src/lib/siteTheme — エリア別のライト / ダーク解決と SSR 時のちらつき防止(設定 @lib-config/siteTheme、<html> を書く唯一の SiteThemeSync、切替の useSiteThemeStore)
 - src/lib/sortableList — ドラッグ & ドロップの並べ替えリスト UI
 - src/lib/spacing — 余白の段(none…4xl)・余白 prop の型と class の引き当て・生成した class の表(Layout 部品と生成器が読む)

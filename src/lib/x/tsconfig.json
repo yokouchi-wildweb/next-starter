@@ -62,6 +62,12 @@
       "@/lib/setup/*": [
         "../setup/*"
       ],
+      "@/lib/sharedLoad": [
+        "../sharedLoad"
+      ],
+      "@/lib/sharedLoad/*": [
+        "../sharedLoad/*"
+      ],
       "@lib-config/x": [
         "../../config/lib/x.config.ts"
       ]

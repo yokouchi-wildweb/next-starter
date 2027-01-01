@@ -8,7 +8,7 @@
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createSharedLoad } from "@/utils/sharedLoad";
+import { createSharedLoad } from "@/lib/sharedLoad";
 
 import type { AuthClientAdapter } from "./clientAdapter";
 import type { FirebaseClientSdk, FirebaseClientUser } from "./firebaseClient/operations";

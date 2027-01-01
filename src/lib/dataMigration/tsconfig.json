@@ -125,6 +125,12 @@
       "@/lib/setup/*": [
         "../setup/*"
       ],
+      "@/lib/sharedLoad": [
+        "../sharedLoad"
+      ],
+      "@/lib/sharedLoad/*": [
+        "../sharedLoad/*"
+      ],
       "@/lib/sortableList": [
         "../sortableList"
       ],

@@ -7,9 +7,9 @@
 //   collections.ts は従属の表を import し、従属の表は主の表を参照するので、宣言は遅延 import で渡す（循環を避ける）
 // - 主のサービス（applyCollections）も生成時に登録する（entities/drizzle.ts を手書きする主も、サービスが読まれていれば引ける）
 //
-// このモジュールは entities/drizzle.ts から import されるため、依存は型と @/utils/sharedLoad(何も import しない)だけにする（@/lib/drizzle への循環 import を避ける）。
+// このモジュールは entities/drizzle.ts から import されるため、依存は型と @/lib/sharedLoad(何も import しない)だけにする（@/lib/drizzle への循環 import を避ける）。
 
-import { createSharedLoad } from "@/utils/sharedLoad";
+import { createSharedLoad } from "@/lib/sharedLoad";
 
 import type { CrudCollectionConfig } from "./types";
 

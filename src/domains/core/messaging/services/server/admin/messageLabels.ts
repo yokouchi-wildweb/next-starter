@@ -5,7 +5,7 @@
 
 import type { MessageRegistryEntry } from "@/lib/messaging";
 
-import { createSharedLoad } from "@/utils/sharedLoad";
+import { createSharedLoad } from "@/lib/sharedLoad";
 
 export function createMessageLabelReader(registry: Readonly<Record<string, MessageRegistryEntry>>) {
   const loads = new Map<string, () => Promise<string | null>>();

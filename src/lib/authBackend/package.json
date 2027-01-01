@@ -10,6 +10,7 @@
     "backends",
     "errors",
     "firebase",
-    "passwordHash"
+    "passwordHash",
+    "sharedLoad"
   ]
 }

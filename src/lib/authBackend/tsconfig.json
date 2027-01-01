@@ -55,6 +55,12 @@
       ],
       "@/lib/setup/*": [
         "../setup/*"
+      ],
+      "@/lib/sharedLoad": [
+        "../sharedLoad"
+      ],
+      "@/lib/sharedLoad/*": [
+        "../sharedLoad/*"
       ]
     }
   },

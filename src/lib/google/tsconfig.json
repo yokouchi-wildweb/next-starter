@@ -68,6 +68,12 @@
       "@/lib/setup/*": [
         "../setup/*"
       ],
+      "@/lib/sharedLoad": [
+        "../sharedLoad"
+      ],
+      "@/lib/sharedLoad/*": [
+        "../sharedLoad/*"
+      ],
       "@lib-config/google": [
         "../../config/lib/google.config.ts"
       ]

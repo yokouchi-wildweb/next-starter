@@ -1,4 +1,4 @@
-// src/utils/sharedLoad.ts
+// src/lib/sharedLoad — createSharedLoad(入口)。説明: README.md
 // 1 度で済む読み込み(外のスクリプト・遅い import・変わらない値)を 1 つにまとめる。
 // 同時の呼び出しと読めた後は同じ物を返す。失敗は覚えない: 覚えると、一度の通信の途切れの後、再読み込みまで全部の操作が同じ誤りで落ちる
 

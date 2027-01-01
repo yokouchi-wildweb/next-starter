@@ -58,7 +58,7 @@ redirect 型の 1〜6 に加えて以下を行う。
 
 **B. SDK ローダー**: `services/client/sdkLaunchers/<name>.ts` に `SdkLauncher` を実装し、`sdkLaunchers/index.ts` のレジストリに `<sdkName>: <name>SdkLauncher` を追加。
 
-- `load()`: SDK スクリプトの動的読み込み。`createSharedLoad`（`@/utils/sharedLoad`）で `loadSdkScript`（同じフォルダ）を包む = 同時に呼ばれても 1 回だけ、失敗は覚えず次の押下で読み直す
+- `load()`: SDK スクリプトの動的読み込み。`createSharedLoad`（`@/lib/sharedLoad`）で `loadSdkScript`（同じフォルダ）を包む = 同時に呼ばれても 1 回だけ、失敗は覚えず次の押下で読み直す
 - 画面に自分で足した要素（覆いなど）は、SDK が投げた時も含めどの終わり方でも外す（手本 `paypal.ts`。残るとエラーの文が隠れる）
 - `launch(config)` → `SdkLaunchOutcome`: `authorized`（`providerPaymentId`）| `rejected`（`reason`）| `closed`（ユーザーが閉じた）
 

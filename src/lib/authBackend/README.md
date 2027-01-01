@@ -191,7 +191,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 
 - サーバーの firebase の操作は `firebase/operations.ts` の `createFirebaseAuthOperations(getAuth)`。Auth は呼ぶ時に得る(未設定なら `FirebaseNotConfiguredError` を素通し)。Firebase の誤りの名前(`auth/…`)だけを口の誤りに写し、通信の障害はそのまま投げる
 - local の照合は在らない・未設定・無効化を同じ拒否にする(どれかを外に漏らさない)
-- 画面の側の firebase の操作は `firebaseClient/operations.ts` の `createFirebaseAuthClientOperations(loadSdk)`。SDK の口 `FirebaseClientSdk`(auth を束ねた薄い関数)の本物は `firebaseClient/sdk.ts` だけがブラウザの SDK(`@/lib/firebase/client`)を読み、項目が遅い import で 1 度だけ読む(`@/utils/sharedLoad`: 同時の呼び出しは 1 つにまとめ、失敗は覚えずに次の操作で読み直す)。設定済みの判定は純粋な `isFirebaseClientConfigured`(`@/lib/firebase`)
+- 画面の側の firebase の操作は `firebaseClient/operations.ts` の `createFirebaseAuthClientOperations(loadSdk)`。SDK の口 `FirebaseClientSdk`(auth を束ねた薄い関数)の本物は `firebaseClient/sdk.ts` だけがブラウザの SDK(`@/lib/firebase/client`)を読み、項目が遅い import で 1 度だけ読む(`@/lib/sharedLoad`: 同時の呼び出しは 1 つにまとめ、失敗は覚えずに次の操作で読み直す)。設定済みの判定は純粋な `isFirebaseClientConfigured`(`@/lib/firebase`)
   - `observeSession` は SDK を読んでから購読する。読む前にやめれば購読せず、読めなくても `onError` を呼ばない
   - 写す誤りの名前: 資格の拒否 = wrong-password・invalid-credential・user-not-found・user-disabled・invalid-custom-token ほか(一覧は operations.ts)。ほかは素通し
 

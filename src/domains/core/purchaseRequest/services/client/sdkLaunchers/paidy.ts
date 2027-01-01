@@ -12,7 +12,7 @@
 "use client";
 
 import { business } from "@/business";
-import { createSharedLoad } from "@/utils/sharedLoad";
+import { createSharedLoad } from "@/lib/sharedLoad";
 
 import { loadSdkScript } from "./loadSdkScript";
 import type { SdkLauncher, SdkLaunchOutcome } from "./types";

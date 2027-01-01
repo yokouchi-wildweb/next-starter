@@ -1,9 +1,9 @@
-// 読み込みを 1 つにまとめる道具(./sharedLoad.ts)の検査
-// 実行: pnpm test src/utils/sharedLoad.test.ts
+// 読み込みを 1 つにまとめる道具(./index.ts)の検査
+// 実行: pnpm test src/lib/sharedLoad
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createSharedLoad } from "./sharedLoad";
+import { createSharedLoad } from "./index";
 
 test("同時の呼び出しは 1 回の読み込みを分け合い、読めた後は読まない", async () => {
   let loads = 0;
