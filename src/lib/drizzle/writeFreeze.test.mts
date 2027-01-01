@@ -140,6 +140,24 @@ test("allowFrozenWrites: 凍結中も書け(記録 1 行)、凍結していな�
   assert.deepEqual(warns.map((line) => JSON.parse(line)).filter((line) => line.event === "frozen write allowed"), []);
 });
 
+test("allowFrozenWrites: 取引ごとに何度開いても記録は範囲と書き手ごとに 1 行。許しの外はまた断る", async () => {
+  const { db } = makeDb();
+  const allowed = () => warns.map((line) => JSON.parse(line)).filter((line) => line.event === "frozen write allowed");
+  const before = allowed().length;
+  const run = () =>
+    runWithWriteFreeze({ strict: true }, async () => {
+      for (const id of [1, 2, 3]) {
+        await allowFrozenWrites("firebase-password-import", () => db.transaction(async (tx) => tx.insert(Posts).values({ id })));
+      }
+      assert.equal(isWriteFrozen(), true);
+      assert.throws(() => db.insert(Posts), WriteFrozenError);
+    });
+  await run();
+  assert.deepEqual(allowed().slice(before), [{ event: "frozen write allowed", lib: "drizzle", writer: "firebase-password-import" }]);
+  await run();
+  assert.equal(allowed().length - before, 2);
+});
+
 test("runLossyWrite: 凍結中は呼ばずに undefined と記録 1 行、ほかは答えを返す", async () => {
   let calls = 0;
   const write = async () => ++calls;

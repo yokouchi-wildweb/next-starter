@@ -6,6 +6,7 @@ export { getAuthAdapter, setAuthAdapterOverride } from "./override";
 export { createLocalAuthOperations } from "./local/operations";
 export { verifyOwnPassword } from "./local/verifyOwnPassword";
 export { authBackendStatus } from "./backendStatus";
+export { firebaseAccountIssuer } from "./firebase/issuer";
 export { accountBaseOf, type AccountBase } from "./accountBase";
 export { authClientBackendStatus } from "./clientBackendStatus";
 export {

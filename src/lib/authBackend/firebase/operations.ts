@@ -13,7 +13,7 @@ import {
   AuthCredentialRejectedError,
   AuthOperationUnsupportedError,
 } from "../errors";
-import { FIREBASE_ISSUER_PREFIX } from "./issuer";
+import { firebaseAccountIssuer } from "./issuer";
 
 const IMPLEMENTATION = "firebase";
 
@@ -134,7 +134,7 @@ export function createFirebaseAuthOperations(getAuth: () => Auth): AuthOperation
     accountIssuer() {
       const projectId = getAuth().app.options.projectId;
       if (!projectId) throw new Error("[authBackend] Firebase の projectId が無いので発行元を決められない");
-      return `${FIREBASE_ISSUER_PREFIX}${projectId}`;
+      return firebaseAccountIssuer(projectId);
     },
 
     async revokeSessions(accountId) {

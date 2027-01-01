@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 
 import {
   FirebaseScryptKeysError,
+  firebaseScryptKeysProblem,
   makeFirebaseScryptHash,
   needsRehash,
   passwordHashMethodOf,
@@ -127,4 +128,14 @@ test("作り手は崩れた塩・ハッシュと鍵の誤りを断り、誤り�
     );
   }
   assert.throws(() => makeFirebaseScryptHash(SAMPLE, { ...KEYS, signerKey: "" }), keysError("missing", ["SIGNER_KEY"]));
+});
+
+test("鍵の確かめ: 同じなら書き方が違っても null。空・読めない・違う物は、その env の名前だけを言う", () => {
+  const urlKeys = { signerKey: toUrlForm(KEYS.signerKey), saltSeparator: toUrlForm(KEYS.saltSeparator), rounds: 8, memCost: 14 };
+  assert.equal(firebaseScryptKeysProblem(KEYS), null);
+  assert.equal(firebaseScryptKeysProblem(KEYS, urlKeys), null);
+  keysError("missing", ["SIGNER_KEY"])(firebaseScryptKeysProblem({ ...KEYS, signerKey: "" }, KEYS));
+  keysError("broken", ["ROUNDS"])(firebaseScryptKeysProblem({ ...KEYS, rounds: "9" }, KEYS));
+  keysError("mismatch", ["SIGNER_KEY"])(firebaseScryptKeysProblem(KEYS, OTHER_KEYS));
+  keysError("mismatch", ["MEM_COST"])(firebaseScryptKeysProblem({ ...KEYS, memCost: "13" }, KEYS));
 });
