@@ -4,6 +4,7 @@
 // - isDispatchId: uuid の字面だけを通す(旧お知らせの写しの md5 由来の id も通す)。"send" など形の合わない字は通さない
 // - 送信を id で引く store は、形の合わない id では DB を読まずに「無い」を返す(GET /api/admin/messaging/dispatches/send が
 //   Postgres の 500 でなく、呼び手の「送信が見つかりません」404 になる。null → 404 は admin.test.ts・operations.test.ts が見る)
+// - 利用者・端末の登録を id で引く store も同じ(isUuidText)
 // 実行: pnpm test src/domains/core/messaging/services/server/dispatchId.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -17,7 +18,7 @@ let dbUsed: string[] = [];
 const row = { id: UUID, status: "completed", deleted_at: null };
 const chain = (name: string, result: unknown[]) => {
   const step: Record<string, unknown> = {};
-  for (const key of ["from", "where", "limit", "for"]) step[key] = () => step;
+  for (const key of ["from", "where", "limit", "for", "returning"]) step[key] = () => step;
   step.then = (resolve: (value: unknown[]) => void) => {
     dbUsed.push(name);
     resolve(result);
@@ -26,6 +27,7 @@ const chain = (name: string, result: unknown[]) => {
 };
 const fakeDb = {
   select: () => chain("select", [row]),
+  delete: () => chain("delete", [row]),
   transaction: async (run: (tx: unknown) => Promise<unknown>) => run({ select: () => chain("tx.select", [row]) }),
 };
 mock.module("@/lib/drizzle", { namedExports: { executeWrite: async () => [], db: fakeDb } });
@@ -34,10 +36,15 @@ let isDispatchId: typeof import("./dispatchId").isDispatchId;
 let adminStore: typeof import("./admin/store").drizzleAdminDispatchStore;
 let sendResultsStore: typeof import("./admin/store").drizzleSendResultsStore;
 let operationsStore: typeof import("./admin/operationsStore").drizzleMessageOperationsStore;
+let scheduledEditStore: typeof import("./admin/operationsStore").drizzleScheduledEditStore;
+let sendStore: typeof import("./sendMessage/store").drizzleMessageSendStore;
+let endpointStore: typeof import("./endpoints/store").drizzleMessageEndpointStore;
 before(async () => {
   ({ isDispatchId } = await import("./dispatchId"));
   ({ drizzleAdminDispatchStore: adminStore, drizzleSendResultsStore: sendResultsStore } = await import("./admin/store"));
-  ({ drizzleMessageOperationsStore: operationsStore } = await import("./admin/operationsStore"));
+  ({ drizzleMessageOperationsStore: operationsStore, drizzleScheduledEditStore: scheduledEditStore } = await import("./admin/operationsStore"));
+  ({ drizzleMessageSendStore: sendStore } = await import("./sendMessage/store"));
+  ({ drizzleMessageEndpointStore: endpointStore } = await import("./endpoints/store"));
 });
 beforeEach(() => {
   dbUsed = [];
@@ -70,4 +77,20 @@ test("操作の store: 形の合わない id は行を読まずに null で渡�
   const found = await operationsStore.withLockedDispatch(UUID, async (_tx, dispatch) => dispatch);
   assert.deepEqual(found, row);
   assert.deepEqual(dbUsed, ["tx.select"]);
+});
+
+test("予約の直しの store: 形の合わない id は DB を読まずに null(GET edit-options と PATCH の 404 の道)", async () => {
+  assert.equal(await scheduledEditStore.findDispatch("send"), null);
+  assert.deepEqual(dbUsed, []);
+  assert.deepEqual(await scheduledEditStore.findDispatch(UUID), row);
+  assert.deepEqual(dbUsed, ["select"]);
+});
+
+test("利用者と端末の登録の store: 形の合わない id は居ない・無い(受け取れる送信チャンネルの口・選んだ利用者・登録の削除)", async () => {
+  assert.deepEqual(await sendStore.findUsers(["send", "u1"]), []);
+  assert.equal(await endpointStore.deleteOwn(UUID, "send"), false);
+  assert.deepEqual(dbUsed, []);
+  assert.deepEqual(await sendStore.findUsers(["send", UUID]), [row], "形の合う id だけを引く");
+  assert.equal(await endpointStore.deleteOwn(UUID, UUID), true);
+  assert.deepEqual(dbUsed, ["select", "delete"]);
 });

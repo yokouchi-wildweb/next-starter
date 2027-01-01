@@ -31,10 +31,13 @@ const at = new Date("2026-11-01T00:00:00Z");
 const deliveryRow = (id: string, patch: Partial<MessageDelivery>) =>
   ({ id, createdAt: at, user_id: null, channel: "email", status: "failed", reason: null, last_error: null, ...patch }) as MessageDelivery;
 
+/** 配達の id(続きの印に入るので uuid の形) */
+const X = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
 const ROWS = [
-  deliveryRow("x1", { user_id: "u1", status: "failed", last_error: "rate_limited: provider said 429" }),
-  deliveryRow("x2", { user_id: "u2", status: "suppressed", reason: "no_address" }),
-  deliveryRow("x3", { user_id: "u1", status: "bounced", last_error: "Mailbox full" }),
+  deliveryRow(X(1), { user_id: "u1", status: "failed", last_error: "rate_limited: provider said 429" }),
+  deliveryRow(X(2), { user_id: "u2", status: "suppressed", reason: "no_address" }),
+  deliveryRow(X(3), { user_id: "u1", status: "bounced", last_error: "Mailbox full" }),
 ];
 
 function fakeStore(dispatches: Record<string, MessageDispatch>) {
@@ -74,9 +77,9 @@ test("cursor のページ送り: 次の印を返し、印を store へ戻し、�
   const first = await sendResults(deps, "d1", { limit: "2" } as never);
   assert.deepEqual(first.failed.items.map((item) => item.status), ["failed", "suppressed"]);
   assert.ok(first.failed.nextCursor);
-  assert.deepEqual(decodeCursor(first.failed.nextCursor!), { createdAt: at, id: "x2" });
+  assert.deepEqual(decodeCursor(first.failed.nextCursor!), { createdAt: at, id: X(2) });
   const second = await sendResults(deps, "d1", { limit: 2, cursor: first.failed.nextCursor! });
-  assert.deepEqual(calls.listed[1], { after: { createdAt: at, id: "x2" }, limit: 3 });
+  assert.deepEqual(calls.listed[1], { after: { createdAt: at, id: X(2) }, limit: 3 });
   assert.deepEqual(second.failed.items.map((item) => item.status), ["bounced"]);
   assert.equal(second.failed.nextCursor, null);
   assert.deepEqual(second.channels, COUNTS, "どのページも数を返す");
@@ -84,7 +87,7 @@ test("cursor のページ送り: 次の印を返し、印を store へ戻し、�
 
 test("まだ数の無い送信は {}、届かなかった人が居なければ名前を引かない", async () => {
   const { store, calls } = fakeStore({ d1: dispatchRow({ channel_counts: null }) });
-  const result = await sendResults({ ...check("admin1"), sendResultsStore: store }, "d1", { cursor: encodeCursor({ createdAt: at, id: "x3" }) });
+  const result = await sendResults({ ...check("admin1"), sendResultsStore: store }, "d1", { cursor: encodeCursor({ createdAt: at, id: X(3) }) });
   assert.deepEqual(result, { channels: {}, failed: { items: [], nextCursor: null } });
   assert.deepEqual(calls.names, []);
 });
@@ -96,6 +99,7 @@ test("無い・削除した送信は 404、壊れた印・limit は 400、管理
   await assert.rejects(sendResults(deps, "nope"), status(404));
   await assert.rejects(sendResults(deps, "gone"), status(404));
   await assert.rejects(sendResults(deps, "d1", { cursor: "zzz" }), status(400));
+  await assert.rejects(sendResults(deps, "d1", { cursor: encodeCursor({ createdAt: at, id: "x3" }) }), status(400), "印の中の id が uuid の形でない");
   await assert.rejects(sendResults(deps, "d1", { limit: 101 }), status(400));
   await assert.rejects(sendResults({ ...check("user1"), sendResultsStore: store }, "d1"), status(403));
 });

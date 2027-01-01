@@ -12,7 +12,7 @@ import { DomainError } from "@/lib/errors";
 
 import type { MessageDispatch } from "../../../entities/model";
 import { dispatchReaders, type DispatchReaderRow, type DispatchReadersStore } from "./dispatchReaders";
-import { decodeCursor, type AdminCursor } from "./readDispatches";
+import { decodeCursor, encodeCursor, type AdminCursor } from "./readDispatches";
 
 const ctx = (actorId: string, actorType: AuditContext["actorType"] = "admin") =>
   ({ actorId, actorType, ip: null, userAgent: null, sessionId: null, requestId: "r" }) as AuditContext;
@@ -21,26 +21,29 @@ const check = (actorId: string) => ({ context: () => ctx(actorId), roleCategoryO
 
 const time = (minute: number) => new Date(Date.UTC(2026, 10, 1, 0, minute));
 
+/** 利用者の id(続きの印に入るので uuid の形) */
+const U = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
 /** inApp の行: d1 の受信者ごとの行 2 つ・d1 の共有の行・d2 の行 */
 const ITEMS = [
-  { id: "i-u1", dispatchId: "d1", userId: "u1" },
-  { id: "i-u2", dispatchId: "d1", userId: "u2" },
+  { id: "i-u1", dispatchId: "d1", userId: U(1) },
+  { id: "i-u2", dispatchId: "d1", userId: U(2) },
   { id: "i-all", dispatchId: "d1", userId: null },
-  { id: "i-other", dispatchId: "d2", userId: "u1" },
+  { id: "i-other", dispatchId: "d2", userId: U(1) },
 ];
 const READS = [
-  { itemId: "i-u1", userId: "u1", readAt: time(1) },
-  { itemId: "i-u2", userId: "u2", readAt: time(5) },
-  { itemId: "i-all", userId: "u3", readAt: time(3) },
-  { itemId: "i-all", userId: "u4", readAt: time(3) },
+  { itemId: "i-u1", userId: U(1), readAt: time(1) },
+  { itemId: "i-u2", userId: U(2), readAt: time(5) },
+  { itemId: "i-all", userId: U(3), readAt: time(3) },
+  { itemId: "i-all", userId: U(4), readAt: time(3) },
   { itemId: "i-all", userId: "gone", readAt: time(9) },
-  { itemId: "i-other", userId: "u1", readAt: time(7) },
+  { itemId: "i-other", userId: U(1), readAt: time(7) },
 ];
 const USERS: Record<string, { name: string | null; deleted: boolean }> = {
-  u1: { name: "山田", deleted: false },
-  u2: { name: null, deleted: false },
-  u3: { name: "佐藤", deleted: false },
-  u4: { name: "鈴木", deleted: false },
+  [U(1)]: { name: "山田", deleted: false },
+  [U(2)]: { name: null, deleted: false },
+  [U(3)]: { name: "佐藤", deleted: false },
+  [U(4)]: { name: "鈴木", deleted: false },
   gone: { name: "消えた人", deleted: true },
 };
 
@@ -79,10 +82,10 @@ test("受信者ごとの行と共有の行の既読が既読の新しい順に�
   const { store } = fakeStore(DISPATCHES);
   const page = await dispatchReaders(deps(store), "d1");
   assert.deepEqual(page.items, [
-    { userId: "u2", name: null, readAt: time(5).toISOString() },
-    { userId: "u4", name: "鈴木", readAt: time(3).toISOString() },
-    { userId: "u3", name: "佐藤", readAt: time(3).toISOString() },
-    { userId: "u1", name: "山田", readAt: time(1).toISOString() },
+    { userId: U(2), name: null, readAt: time(5).toISOString() },
+    { userId: U(4), name: "鈴木", readAt: time(3).toISOString() },
+    { userId: U(3), name: "佐藤", readAt: time(3).toISOString() },
+    { userId: U(1), name: "山田", readAt: time(1).toISOString() },
   ]);
   assert.equal(page.nextCursor, null);
 });
@@ -90,13 +93,13 @@ test("受信者ごとの行と共有の行の既読が既読の新しい順に�
 test("keyset: 1 件多く引いて次の印(既読の時刻 + 利用者 id)、印を store へ戻す", async () => {
   const { store, calls } = fakeStore(DISPATCHES);
   const first = await dispatchReaders(deps(store), "d1", { limit: 2 });
-  assert.deepEqual(first.items.map((item) => item.userId), ["u2", "u4"]);
+  assert.deepEqual(first.items.map((item) => item.userId), [U(2), U(4)]);
   assert.equal(calls[0]!.limit, 3);
   assert.ok(first.nextCursor);
-  assert.deepEqual(decodeCursor(first.nextCursor), { createdAt: time(3), id: "u4" });
+  assert.deepEqual(decodeCursor(first.nextCursor), { createdAt: time(3), id: U(4) });
   const second = await dispatchReaders(deps(store), "d1", { limit: 2, cursor: first.nextCursor });
-  assert.deepEqual(calls[1]!.after, { createdAt: time(3), id: "u4" });
-  assert.deepEqual(second.items.map((item) => item.userId), ["u3", "u1"]);
+  assert.deepEqual(calls[1]!.after, { createdAt: time(3), id: U(4) });
+  assert.deepEqual(second.items.map((item) => item.userId), [U(3), U(1)]);
   assert.equal(second.nextCursor, null);
 });
 
@@ -106,6 +109,7 @@ test("無い送信は 404(削除した送信は答える)、壊れた印・limit
   await assert.rejects(dispatchReaders(deps(store), "nope"), status(404));
   assert.deepEqual((await dispatchReaders(deps(store), "gone")).items, []);
   await assert.rejects(dispatchReaders(deps(store), "d1", { cursor: "zzz" }), status(400));
+  await assert.rejects(dispatchReaders(deps(store), "d1", { cursor: encodeCursor({ createdAt: time(3), id: "u4" }) }), status(400), "印の中の id が uuid の形でない");
   await assert.rejects(dispatchReaders(deps(store), "d1", { limit: 0 }), status(400));
   await assert.rejects(dispatchReaders(deps(store), "d1", { limit: 101 }), status(400));
   await assert.rejects(dispatchReaders(deps(store, "user1"), "d1"), status(403));

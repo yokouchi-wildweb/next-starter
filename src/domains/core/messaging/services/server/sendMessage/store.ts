@@ -17,6 +17,7 @@ import { MessagePreferenceTable, MessageSuppressionTable } from "../../../entiti
 import { MessagePromotionConsentTable } from "../../../entities/drizzle";
 import { MessageDispatchRecipientTable } from "../../../entities/drizzle";
 import { MESSAGE_ALL } from "../../../constants/domain";
+import { isUuidText } from "../dispatchId";
 import { MessageIdempotencyConflict } from "./errors";
 import type { MessageSendStore } from "./types";
 
@@ -134,11 +135,13 @@ export function createDrizzleMessageSendStore(executor: MessageStoreExecutor): M
     },
 
     async findUsers(ids) {
-      if (ids.length === 0) return [];
+      // uuid の形でない id は居ない利用者(Postgres の 500 にしない)
+      const valid = ids.filter(isUuidText);
+      if (valid.length === 0) return [];
       return executor
         .select({ id: UserTable.id, name: UserTable.name, email: UserTable.email })
         .from(UserTable)
-        .where(and(inArray(UserTable.id, [...ids]), isNull(UserTable.deletedAt)));
+        .where(and(inArray(UserTable.id, valid), isNull(UserTable.deletedAt)));
     },
 
     async listUserIds(filter, cursor, limit) {

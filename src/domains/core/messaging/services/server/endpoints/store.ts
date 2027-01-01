@@ -5,6 +5,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/drizzle";
 
 import { MessageEndpointTable } from "../../../entities/drizzle";
+import { isUuidText } from "../dispatchId";
 import type { MessageEndpointStore } from "./types";
 
 export const drizzleMessageEndpointStore: MessageEndpointStore = {
@@ -25,6 +26,8 @@ export const drizzleMessageEndpointStore: MessageEndpointStore = {
     return row;
   },
   async deleteOwn(userId, id) {
+    // uuid の形でない id は無い登録(呼び手が 404)
+    if (!isUuidText(id)) return false;
     const rows = await db
       .delete(MessageEndpointTable)
       .where(and(eq(MessageEndpointTable.id, id), eq(MessageEndpointTable.user_id, userId)))

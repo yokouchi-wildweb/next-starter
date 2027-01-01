@@ -12,6 +12,7 @@ import { categoryAdminLabel, MESSAGE_KINDS, type MessageCategory, type MessageKi
 import type { MessageDelivery, MessageDispatch } from "../../../entities/model";
 import { MESSAGE_DELIVERY_STATUSES, MESSAGE_DISPATCH_STATUSES } from "../../../entities/schema";
 import { DISPATCH_SENT_BY } from "../../../types/dispatchSentBy";
+import { isUuidText } from "../dispatchId";
 import { assertAdminActor, type AdminCheckDeps } from "./assertAdmin";
 import { operationFlags, type DispatchPolicy } from "./operations";
 import { ADMIN_SEND_MAX_USERS } from "./send";
@@ -28,7 +29,7 @@ export function encodeCursor(row: { createdAt: Date; id: string }): string {
 export function decodeCursor(cursor: string): AdminCursor {
   const [time, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
   const createdAt = new Date(time ?? "");
-  if (!id || Number.isNaN(createdAt.getTime())) throw new DomainError("cursor が不正です", { status: 400 });
+  if (!id || !isUuidText(id) || Number.isNaN(createdAt.getTime())) throw new DomainError("cursor が不正です", { status: 400 });
   return { createdAt, id };
 }
 

@@ -6,6 +6,8 @@
 
 import type { MessageLayoutFields } from "@/lib/messaging";
 
+import { isUuidText } from "../dispatchId";
+
 export type InboxItemDto = {
   id: string;
   title: string | null;
@@ -41,6 +43,6 @@ export function decodeInboxCursor(cursor: string | null | undefined): { publishe
   if (!cursor) return null;
   const [iso, id] = Buffer.from(cursor, "base64url").toString("utf8").split("|");
   const publishedAt = new Date(iso ?? "");
-  if (!id || Number.isNaN(publishedAt.getTime())) return null;
+  if (!id || !isUuidText(id) || Number.isNaN(publishedAt.getTime())) return null;
   return { publishedAt, id };
 }

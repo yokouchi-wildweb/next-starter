@@ -477,13 +477,17 @@ test("一覧の絞りの選択肢: 送り元 { key, label }(表示名が無け�
 
 test("keyset の印は往復し、壊れた印は 400", () => {
   const at = new Date("2026-11-01T00:00:00Z");
-  assert.deepEqual(decodeCursor(encodeCursor({ createdAt: at, id: "d9" })), { createdAt: at, id: "d9" });
+  const id = "00000000-0000-4000-8000-000000000009";
+  assert.deepEqual(decodeCursor(encodeCursor({ createdAt: at, id })), { createdAt: at, id });
+  assert.throws(() => decodeCursor(encodeCursor({ createdAt: at, id: "d9" })), (e: unknown) => e instanceof DomainError && e.status === 400, "印の中の id が uuid の形でない");
   assert.throws(() => decodeCursor("zzz"), (e: unknown) => e instanceof DomainError && e.status === 400);
 });
 
 test("読む口: 1 件多く引いて次の印を作る、絞り込みを store へ、配達は送信の記録の段で絞る、管理者だけ", async () => {
   const seen: unknown[] = [];
-  const rows = [dispatchRow({ id: "d3" }), dispatchRow({ id: "d2" }), dispatchRow({ id: "d1" })];
+  // 続きの印に入る id(uuid の形)
+  const D2 = "00000000-0000-4000-8000-000000000002";
+  const rows = [dispatchRow({ id: "d3" }), dispatchRow({ id: D2 }), dispatchRow({ id: "d1" })];
   const store: AdminDispatchStore = {
     listDispatches: async (filter, after, limit) => {
       seen.push({ filter, after, limit });
@@ -502,11 +506,11 @@ test("読む口: 1 件多く引いて次の印を作る、絞り込みを store 
   const operationInputs = async () => ({ policy: null, counts: { failed: 0, unknown: 0 } });
   const deps = { ...check(ctx("admin1")), dispatchStore: store, operationInputs, sourceLabel: async () => null, definitionLabel: async () => null };
   const first = await listDispatches(deps, { limit: "2", kind: "promotion", category: "campaign", channel: "email", messageKey: "messaging.x" } as never);
-  assert.deepEqual(first.items.map((item) => item.id), ["d3", "d2"]);
+  assert.deepEqual(first.items.map((item) => item.id), ["d3", D2]);
   assert.ok(first.nextCursor);
   assert.deepEqual(seen[0], { filter: { kind: "promotion", category: "campaign", channel: "email", deleted: "exclude" }, after: null, limit: 3 }, "定義の鍵では絞らない(落とす)。削除した送信は既定で出さない(D88)");
   await listDispatches(deps, { cursor: first.nextCursor! });
-  assert.deepEqual((seen[1] as { after: unknown }).after, { createdAt: rows[1].createdAt, id: "d2" });
+  assert.deepEqual((seen[1] as { after: unknown }).after, { createdAt: rows[1].createdAt, id: D2 });
   await assert.rejects(listDispatches(deps, { status: "nope" } as never), (e: unknown) => e instanceof DomainError && e.status === 400);
   // 送り元・送った人・手動送信(sentBy admin)・件名の文字(D210)。字は前後の空白を落として store へ、keyset はそのまま
   await listDispatches(deps, { source: "messaging.adminSend", actor: "admin1", sentBy: "admin", q: "  セール ", limit: 2 });

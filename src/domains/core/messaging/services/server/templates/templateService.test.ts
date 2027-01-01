@@ -332,6 +332,7 @@ test("一覧(新しい順・cursor・種別で絞る D135)、無い id は 404�
   await rejectsWith(service.listTemplates({ kind: "nope" }), 400);
   // 読めない cursor は 400
   await rejectsWith(service.listTemplates({ cursor: "!!" }), 400);
+  await rejectsWith(service.listTemplates({ cursor: Buffer.from("2026-11-01T00:00:00.000Z|abc", "utf8").toString("base64url") }), 400);
   await rejectsWith(service.getTemplate(randomUUID()), 404);
   await rejectsWith(service.listTemplateVersions(randomUUID()), 404);
   await rejectsWith(service.getTemplateVersion(a.id, 0), 400);

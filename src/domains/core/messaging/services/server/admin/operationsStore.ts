@@ -151,6 +151,8 @@ export const drizzleMessageOperationsStore: MessageOperationsStore<TransactionCl
 /** 予約の直しの DB(scheduledEdit.ts)。書き込みは条件つきの UPDATE 1 回(cron の activateScheduled と同じ条件の逆: 拾われた・消された送信は 0 行) */
 export const drizzleScheduledEditStore: ScheduledEditStore = {
   async findDispatch(id) {
+    // uuid の形でない id は無い送信(読まずに null。呼び手が 404)
+    if (!isDispatchId(id)) return null;
     const [row] = await db.select().from(MessageDispatchTable).where(eq(MessageDispatchTable.id, id)).limit(1);
     return row ?? null;
   },

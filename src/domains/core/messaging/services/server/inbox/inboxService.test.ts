@@ -104,9 +104,11 @@ function setup(items: Item[], layouts: Record<string, MessageLayout> = {}) {
 }
 
 const viewer = { userId: "u1", role: "user" };
+/** 1 ページ目の最後の行の id(続きの印に入るので uuid の形) */
+const B = "00000000-0000-4000-8000-00000000000b";
 const items: Item[] = [
   { id: "a", userId: null, targetRoles: null, publishedAt: at(10) },
-  { id: "b", userId: "u1", targetRoles: null, publishedAt: at(9) },
+  { id: B, userId: "u1", targetRoles: null, publishedAt: at(9) },
   { id: "c", userId: "u2", targetRoles: null, publishedAt: at(8) },
   { id: "d", userId: null, targetRoles: ["admin"], publishedAt: at(7) },
   { id: "e", userId: null, targetRoles: ["user"], publishedAt: at(6) },
@@ -115,13 +117,15 @@ const items: Item[] = [
 test("一覧: 見える行だけを降順の keyset で、続きの印で次のページ", async () => {
   const { service } = setup(items);
   const first = await service.listInbox(viewer, { limit: 2 });
-  assert.deepEqual(first.items.map((i) => i.id), ["a", "b"]);
+  assert.deepEqual(first.items.map((i) => i.id), ["a", B]);
   assert.ok(first.nextCursor);
   const second = await service.listInbox(viewer, { limit: 2, cursor: first.nextCursor });
   assert.deepEqual(second.items.map((i) => i.id), ["e"]);
   assert.equal(second.nextCursor, null);
   assert.deepEqual(Object.keys(first.items[0]).sort(), ["body", "id", "image", "link", "metadata", "publishedAt", "read", "title"]);
   await assert.rejects(service.listInbox(viewer, { cursor: "garbage" }), (e: unknown) => e instanceof DomainError && e.status === 400);
+  const badId = Buffer.from("2026-11-01T00:00:00.000Z|b", "utf8").toString("base64url");
+  await assert.rejects(service.listInbox(viewer, { cursor: badId }), (e: unknown) => e instanceof DomainError && e.status === 400, "印の中の id が uuid の形でない");
 });
 
 test("limit の上限と既定", async () => {
@@ -136,7 +140,7 @@ test("既読: 1 件は見える行だけ(他人・ロール違いは 404)、未�
   assert.equal(await service.inboxUnreadCount(viewer), 3);
   await service.markInboxRead(viewer, "a");
   assert.equal(await service.inboxUnreadCount(viewer), 2);
-  assert.deepEqual((await service.listInbox(viewer, { unreadOnly: true })).items.map((i) => i.id), ["b", "e"]);
+  assert.deepEqual((await service.listInbox(viewer, { unreadOnly: true })).items.map((i) => i.id), [B, "e"]);
   for (const id of ["c", "d", "missing"]) {
     await assert.rejects(service.markInboxRead(viewer, id), (e: unknown) => e instanceof DomainError && e.status === 404);
   }
@@ -154,9 +158,9 @@ test("全部既読: watermark で全部既読になり、自分の個別の既�
 
 test("静かな行(metadata.silent): 一覧には出し、未読の数と unreadOnly からは除く", async () => {
   const { service } = setup([...items, { id: "s", userId: "u1", targetRoles: null, publishedAt: at(11), metadata: { silent: true } }]);
-  assert.deepEqual((await service.listInbox(viewer)).items.map((i) => i.id), ["s", "a", "b", "e"]);
+  assert.deepEqual((await service.listInbox(viewer)).items.map((i) => i.id), ["s", "a", B, "e"]);
   assert.equal(await service.inboxUnreadCount(viewer), 3);
-  assert.deepEqual((await service.listInbox(viewer, { unreadOnly: true })).items.map((i) => i.id), ["a", "b", "e"]);
+  assert.deepEqual((await service.listInbox(viewer, { unreadOnly: true })).items.map((i) => i.id), ["a", B, "e"]);
 });
 
 test("isSilent: silent が true の時だけ", () => {
