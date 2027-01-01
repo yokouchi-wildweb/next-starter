@@ -74,7 +74,7 @@ async function toSignIn(user: FirebaseClientUser): Promise<AuthClientSignIn> {
   return { session: toSession(user), idToken: await user.getIdToken(), app: null };
 }
 
-/** 実装 firebase の操作。loadSdk = 呼ぶ時に SDK を読む(1 度読めば同じ物を返してよい。失敗は覚えずに次の呼び出しで読み直す: ./sharedLoad.ts) */
+/** 実装 firebase の操作。loadSdk = 呼ぶ時に SDK を読む(1 度読めば同じ物を返してよい。失敗は覚えずに次の呼び出しで読み直す: @/utils/sharedLoad) */
 export function createFirebaseAuthClientOperations(loadSdk: () => Promise<FirebaseClientSdk>): AuthClientOperations {
   return {
     signInWithPassword: (input) =>

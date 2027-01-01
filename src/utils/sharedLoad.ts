@@ -1,5 +1,5 @@
-// src/lib/authBackend/firebaseClient/sharedLoad.ts
-// 遅い読み込みを 1 度にまとめる(SDK の読み込み、項目 plugs/authClient/firebase.ts が使う)。
+// src/utils/sharedLoad.ts
+// 1 度で済む読み込み(外のスクリプト・遅い import・変わらない値)を 1 つにまとめる。
 // 同時の呼び出しと読めた後は同じ物を返す。失敗は覚えない: 覚えると、一度の通信の途切れの後、再読み込みまで全部の操作が同じ誤りで落ちる
 
 export function createSharedLoad<T>(load: () => Promise<T>): () => Promise<T> {

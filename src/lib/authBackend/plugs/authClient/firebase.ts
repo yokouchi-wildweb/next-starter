@@ -4,10 +4,10 @@
 
 import type { BackendDeclaration } from "@/lib/backends";
 import { firebaseClientMissing, type FirebaseClientRequiredKey } from "@/lib/firebase";
+import { createSharedLoad } from "@/utils/sharedLoad";
 
 import type { AuthClientAdapter } from "../../points";
 import { createFirebaseAuthClientOperations } from "../../firebaseClient/operations";
-import { createSharedLoad } from "../../firebaseClient/sharedLoad";
 
 export const declaration = {
   provides: [

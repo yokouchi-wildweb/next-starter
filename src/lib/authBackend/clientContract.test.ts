@@ -8,6 +8,8 @@
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
 
+import { createSharedLoad } from "@/utils/sharedLoad";
+
 import type { AuthClientAdapter } from "./clientAdapter";
 import type { FirebaseClientSdk, FirebaseClientUser } from "./firebaseClient/operations";
 
@@ -59,14 +61,12 @@ let authClientContract: typeof import("./clientContract").authClientContract;
 let authClientContractAccount: typeof import("./clientContract").authClientContractAccount;
 let localAdapter: AuthClientAdapter;
 let ops: typeof import("./firebaseClient/operations");
-let sharedLoad: typeof import("./firebaseClient/sharedLoad");
 let errors: typeof import("./errors");
 
 before(async () => {
   ({ authClientContract, authClientContractAccount } = await import("./clientContract"));
   ({ adapter: localAdapter } = await import("./plugs/authClient/local"));
   ops = await import("./firebaseClient/operations");
-  sharedLoad = await import("./firebaseClient/sharedLoad");
   errors = await import("./errors");
 });
 
@@ -124,7 +124,7 @@ test("firebase: SDK の読み込みに 1 度失敗しても、次の操作は読
   const offline = new Error("Failed to load chunk");
   let loads = 0;
   const auth = ops.createFirebaseAuthClientOperations(
-    sharedLoad.createSharedLoad(async () => {
+    createSharedLoad(async () => {
       loads++;
       if (loads === 1) throw offline;
       return sdk;
