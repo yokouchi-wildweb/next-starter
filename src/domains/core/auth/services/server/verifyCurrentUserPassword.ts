@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/verifyCurrentUserPassword.ts
 
-import { verifyPassword } from "@/lib/passwordHash/server";
+import { verifyOwnPassword } from "@/lib/authBackend/server";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { DomainError } from "@/lib/errors";
 
@@ -41,5 +41,5 @@ export async function verifyCurrentUserPassword(
   }
 
   // パスワードを検証
-  return verifyPassword(password, hash);
+  return verifyOwnPassword(password, hash);
 }

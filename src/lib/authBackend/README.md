@@ -12,7 +12,7 @@
 - ドメイン認証(`src/domains/core/auth`)とは別物: 身元と資格の表・ロック・監査・通知・状態の分岐・セッションはドメイン、提供元の操作だけがこの lib
 - `@/domains` も `@/config` も読まない。呼び手の物は bind で渡す: サーバーは自前の資格の読み書き `bind(store)`(lib は DB を持たない)、画面はアプリのセッションの操作 `bind(app)`(lib はアプリのルートを知らない)
 - 自前の操作 `createLocalAuthOperations` は選択に依らずいつも出す(firebase を選んだリポでも管理者は自前のパスワードで入る)
-- ハッシュは `src/lib/passwordHash`
+- ハッシュは `src/lib/passwordHash`。自前の保存の値の照合は `verifyOwnPassword(password, hash)`(`./server`)だけを通す: Firebase から持ち込んだハッシュが要る鍵を `@/lib/firebase` の設定から渡すただ 1 か所。鍵の誤りは false ではなく投げる
 - 使う時の決まりは札 .claude/rules/items/lib/authBackend.md にある
 
 ## Usage
@@ -127,7 +127,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 
 | 実装 | 資格 | revokeSessions | 課金 | env |
 | --- | --- | --- | --- | --- |
-| local | password | 何もしない | none | 無し |
+| local | password | 何もしない | none | 任意: FIREBASE_PASSWORD_HASH_*(4 つ、Firebase から持ち込んだパスワードを照らす時だけ) |
 | firebase | idToken(失効・無効化も拒む) | リフレッシュトークンの失効 | mau | MY_SERVICE_ACCOUNT_KEY |
 
 ### 画面の側の点 authClient

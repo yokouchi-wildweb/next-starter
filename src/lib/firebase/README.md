@@ -25,11 +25,18 @@ export default {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   // authDomain・projectId・storageBucket・messagingSenderId・appId・measurementId も同じ形(NEXT_PUBLIC_FIREBASE_*)
   serviceAccountKey: () => process.env.MY_SERVICE_ACCOUNT_KEY,
+  passwordHashKeys: {
+    signerKey: () => process.env.FIREBASE_PASSWORD_HASH_SIGNER_KEY,
+    // saltSeparator・rounds・memCost も同じ形(FIREBASE_PASSWORD_HASH_*)
+  },
 } satisfies FirebaseOverride;
 ```
 
 - 公開の値(`FirebasePublicConfig`: `apiKey`・`authDomain`・`projectId`・`storageBucket`・`messagingSenderId`・`appId`・`measurementId`): `process.env.NEXT_PUBLIC_*` をこの字面で書く(client ではビルド時に埋め込まれる。変数を介すと埋め込まれない)。既定はすべて `""`(= 未設定)
 - サーバーだけの値(`FirebaseServerConfig`: `serviceAccountKey`): 呼んだ時に読む関数。`./server` の中でだけ、Admin を使う時に毎回呼ぶ(読み込み時には読まない)。関数の本体は client にも載るが、値は載らない(埋め込まれるのは `NEXT_PUBLIC_*` だけ)
+- パスワードのハッシュの鍵(`passwordHashKeys`、サーバーだけの値): Firebase から持ち込んだパスワードを自前のログインで照らす時だけ要る 4 つ。1 つずつ、呼んだ時に読む関数。入口 `.` の `firebasePasswordHashKeys()` が 4 つの今の値を返す(空の物も字面のまま)
+  - 読み手は `@/lib/authBackend` の自前の照合だけ。Admin SDK を読まずに済むように `./server` ではなく `.` に置く。client で呼んでも env が無いので値は出ない
+  - 取る所: Firebase コンソールの Authentication > Users > パスワード ハッシュのパラメータ。持ち込みをしないリポは空のまま(ほかの動きは変わらない)
 - 別の env の名前で読みたい fork は自分の上書きの右辺を変える
 
 ### Firebase Analytics を使う

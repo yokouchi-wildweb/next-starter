@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { firebaseConfigDef } from "./config";
+import { firebaseConfigDef, firebasePasswordHashKeys } from "./config";
 import { firebaseClientOptions, isClientConfigComplete } from "./client/options";
 import { firebaseAdminOptions, readServiceAccountKey } from "./server/options";
 
@@ -64,4 +64,23 @@ test("鍵の関数は compose では呼ばれず、Admin の側が読む時に�
   assert.equal(readServiceAccountKey(config), '{"type":"service_account"}');
   assert.equal(readServiceAccountKey(config), '{"type":"service_account"}');
   assert.equal(calls, 2, "読むたびに呼ぶ");
+});
+
+test("パスワードのハッシュの鍵は compose では呼ばれず、読むたびに呼ばれる。既定はどれも空", () => {
+  let calls = 0;
+  const config = firebaseConfigDef.compose({
+    passwordHashKeys: {
+      signerKey: () => {
+        calls += 1;
+        return "signer";
+      },
+      rounds: () => "8",
+    },
+  });
+  assert.equal(calls, 0, "合成では呼ばない");
+  const expected = { signerKey: "signer", saltSeparator: undefined, rounds: "8", memCost: undefined };
+  assert.deepEqual(firebasePasswordHashKeys(config), expected);
+  assert.deepEqual(firebasePasswordHashKeys(config), expected);
+  assert.equal(calls, 2, "読むたびに呼ぶ");
+  assert.deepEqual(Object.values(firebasePasswordHashKeys(firebaseConfigDef.compose({}))), [undefined, undefined, undefined, undefined]);
 });
