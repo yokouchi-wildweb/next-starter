@@ -3,8 +3,8 @@
 import { z } from "zod";
 
 import type { SessionUser } from "@/domains/core/auth/entities/session";
-import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
-import { hashPassword, needsRehash, verifyPassword } from "@/lib/passwordHash/server";
+import { LOCAL_AUTH_ISSUER, verifyOwnPassword } from "@/lib/authBackend/server";
+import { hashPassword, needsRehash } from "@/lib/passwordHash/server";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messages/accountLocked";
 import { messagingService } from "@/domains/core/messaging/services/server";
@@ -243,7 +243,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   const verifiedHash = attempt.credential.hash;
   let passwordMatched: boolean;
   try {
-    passwordMatched = await verifyPassword(password, verifiedHash);
+    passwordMatched = await verifyOwnPassword(password, verifiedHash);
   } catch (error) {
     await giveBackAttempt(attempt);
     throw error;

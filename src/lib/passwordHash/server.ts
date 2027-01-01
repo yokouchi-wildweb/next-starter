@@ -2,3 +2,5 @@
 
 export { hashPassword, needsRehash, passwordHashMethodOf, verifyPassword } from "./hash";
 export type { PasswordHashMethod } from "./hash";
+export { FirebaseScryptKeysError, makeFirebaseScryptHash } from "./firebaseScrypt";
+export type { FirebaseScryptKeys, FirebaseScryptKeysProblem } from "./firebaseScrypt";

@@ -18,7 +18,16 @@ export const declaration = {
   ],
   requires: [],
   billing: [{ kind: "none" }],
-  env: { required: [] },
+  env: {
+    required: [],
+    // Firebase から持ち込んだパスワードを照らす時だけ要る
+    optional: [
+      "FIREBASE_PASSWORD_HASH_SIGNER_KEY",
+      "FIREBASE_PASSWORD_HASH_SALT_SEPARATOR",
+      "FIREBASE_PASSWORD_HASH_ROUNDS",
+      "FIREBASE_PASSWORD_HASH_MEM_COST",
+    ],
+  },
 } as const satisfies BackendDeclaration;
 
 export const adapter: AuthAdapter = {
