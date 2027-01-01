@@ -15,7 +15,7 @@ const iconSizeClassName = "[&_svg:not([class*='size-'])]:size-4";
 export type ButtonIconSizing = "auto" | "none";
 
 /**
- * Carousel に貸す印の名前(前後のボタン)。印の持ち主は Carousel(Carousel が slot に渡す字面がこの union に無ければ型の検査が止める)。
+ * Carousel に貸す印の名前(前後のボタン)。印の持ち主は Carousel。
  * Carousel は Button を読むので、ここから Carousel を読まない(型でも単位の輪になる)。字面で書く
  */
 type CarouselButtonSlot = "carousel-previous" | "carousel-next";
@@ -33,16 +33,16 @@ type FrameButtonSlot = "bottom-nav-item";
 type TableSuiteButtonSlot = "cell-click-overlay";
 
 /**
- * 印(data-slot)。button 以外は同じ要素を描く上流の部品が渡す: Carousel の前後のボタン・下のナビのメニュー項目(枠の印 bottom-nav-item)。
- * fork は名前を変えずに印を狙う
+ * 印(data-slot)の名前。どの文字列でもよい: 画面・ドメインの部品と fork は自分のボタンに自分の名前を渡す(持ち主は渡す側。ここに名前を足さない)。
+ * 並べた名前はエディタの候補に出る物(既定の button と、Carousel・枠・tableSuite に貸す名前)
  */
-export type ButtonSlot = "button" | CarouselButtonSlot | FrameButtonSlot | TableSuiteButtonSlot;
+export type ButtonSlot = "button" | CarouselButtonSlot | FrameButtonSlot | TableSuiteButtonSlot | (string & {});
 
 const Button = React.forwardRef<
   HTMLButtonElement,
   Omit<React.ComponentPropsWithoutRef<"button">, "slot"> & {
     asChild?: boolean;
-    /** 印の名前(上流の包む部品だけが使う。既定 button)。props の data-slot はこれに負ける */
+    /** 印(data-slot)の名前 @default "button"。props の data-slot は上書きされて出ないので、名前はここに渡す */
     slot?: ButtonSlot;
     /** 中のアイコンの大きさを揃えるか @default "auto" */
     iconSizing?: ButtonIconSizing;

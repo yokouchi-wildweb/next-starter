@@ -67,7 +67,7 @@ function OverrideModalBody({ open, onOpenChange, messageKey }: { open: boolean; 
               <VarPopover common={editor.varTags.common} own={editor.varTags.own} onCopy={editor.varTags.copy} />
               <ConfirmPopover
                 trigger={
-                  <Button type="button" size="sm" variant="outline" disabled={!editor.canResetAll || editor.isSaving || editor.isResetting} data-slot="override-reset-all">
+                  <Button type="button" size="sm" variant="outline" disabled={!editor.canResetAll || editor.isSaving || editor.isResetting} slot="override-reset-all">
                     すべてデフォルトに戻す
                   </Button>
                 }

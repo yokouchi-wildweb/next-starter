@@ -39,7 +39,7 @@ export function DispatchFilterChips({ chips, onClearAll }: DispatchFilterChipsPr
           size="xxs"
           className="rounded-full"
           aria-label={`${chip.label}「${chip.value}」の絞り込みを外す`}
-          data-slot="dispatch-filter-chip"
+          slot="dispatch-filter-chip"
           onClick={chip.onRemove}
         >
           <Span size="xs" tone="muted">
@@ -50,7 +50,7 @@ export function DispatchFilterChips({ chips, onClearAll }: DispatchFilterChipsPr
         </Button>
       ))}
       {onClearAll ? (
-        <Button type="button" variant="ghost" size="xxs" onClick={onClearAll} data-slot="dispatch-filter-clear">
+        <Button type="button" variant="ghost" size="xxs" onClick={onClearAll} slot="dispatch-filter-clear">
           すべて解除
         </Button>
       ) : null}

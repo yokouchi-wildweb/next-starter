@@ -255,7 +255,7 @@ export function TemplateVarsModal({
             variant="none"
             className="flex h-auto w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
             onClick={onAddRow}
-            data-slot="template-vars-info-add"
+            slot="template-vars-info-add"
           >
             <Plus className="size-4" />
             埋め込み情報を追加

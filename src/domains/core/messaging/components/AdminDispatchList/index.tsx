@@ -208,7 +208,7 @@ export function AdminDispatchList({ initialFilters = {}, limit, showSendButton =
             align="end"
             className="w-[min(32rem,calc(100vw-1rem))]"
             trigger={
-              <Button type="button" size="md" variant="outline" data-slot="dispatch-filter-trigger">
+              <Button type="button" size="md" variant="outline" slot="dispatch-filter-trigger">
                 <SlidersHorizontal aria-hidden />
                 絞り込み
                 {detailCount > 0 ? (

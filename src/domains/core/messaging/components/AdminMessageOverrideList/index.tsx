@@ -50,7 +50,7 @@ export function AdminMessageOverrideList() {
           variant="none"
           onClick={() => modal.openMessage(item.key)}
           className="block h-auto w-full whitespace-normal rounded-md border border-border bg-card px-4 py-3 text-left hover:bg-muted/40"
-          data-slot="override-message-row"
+          slot="override-message-row"
         >
           {/* 行の形は送信一覧・テンプレートと同じ: 1 段目 = 名前・印の札 … 右に最終編集(書き換えてある連絡だけ、D247)/ いつ送られるかの説明(D247)/
               3 段目 = 種別 › カテゴリー・送信方法(『編集できる項目 n』・件名は出さない、D246・D247) */}

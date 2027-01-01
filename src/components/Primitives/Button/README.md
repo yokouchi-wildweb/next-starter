@@ -7,6 +7,7 @@
 
 ## API
 
+- `slot`: 印(`data-slot`)の名前、既定 `"button"`。`Button` に渡した `data-slot` は上書きされて DOM に出ない → 名前を付けるときは `slot="<名前>"` を渡す(`Button/Button` も同じ)。どの文字列でもよく、名前の持ち主は渡す側(ドメインの部品・fork の自分のボタン)
 - `iconSizing`: 既定 `"auto"` = 大きさの class(`size-*`)の無い中の svg を 16px に揃える。`"none"` = 揃えず、呼び手の付けた大きさ(`h-* w-*`・style)のまま(アイコンの大きさを自分で決める押し口: 表のセルの押し口・アバターの押し口など)。`Button/Button` も同じ名前で受ける
 
 ## Extension

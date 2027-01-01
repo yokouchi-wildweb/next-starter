@@ -3,6 +3,7 @@
 // - loading で Spinner が子の前に出て、disabled と aria-busy が付く
 // - loadingLabel は子の代わりに出る(null = Spinner だけ)。asChild では子に手を入れない
 // - TabletButton も同じ指定を持つ
+// - 印(data-slot)の名前は slot で渡す(data-slot を渡しても上書きされて出ない)。吹き出しの引き金でも自分の名前が残る
 // 実行: pnpm test src/components/Button(tsx + node:test、サーバー描画の文字列で比べる)
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,6 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Button } from "./Button";
 import { TabletButton } from "./TabletButton";
 import { buttonVariants, tabletButtonVariants } from "./variants";
+import { Popover } from "@/components/Overlays/Popover";
 import { Button as PrimitiveButton } from "@/components/Primitives/Button";
 import { cn } from "@/lib/cn";
 
@@ -66,4 +68,16 @@ test("TabletButton: loading 無しは前の出力と同じ、loading は Button 
   assert.match(out, /aria-busy="true"/);
   assert.match(out, / disabled=""/);
   assert.match(out, /<\/svg>送信中<\/button>$/);
+});
+
+test("印の名前は slot で渡す: 好きな名前が data-slot に出る。data-slot は上書きされて出ない", () => {
+  assert.match(html(createElement(Button, { slot: "my-own-button" }, "x")), /^<button[^>]* data-slot="my-own-button"/);
+  const lost = html(createElement(Button, { "data-slot": "caller" } as Record<string, string>, "x"));
+  assert.match(lost, / data-slot="button"/);
+  assert.doesNotMatch(lost, /caller/);
+});
+
+test("吹き出しの引き金の Button でも slot の名前が出る", () => {
+  const out = html(createElement(Popover, { trigger: createElement(Button, { slot: "my-trigger" }, "開く"), children: "中身" }));
+  assert.equal(out.match(/data-slot="my-trigger"/g)?.length, 1, out);
 });

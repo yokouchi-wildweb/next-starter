@@ -255,7 +255,7 @@ function UserGroupModalBody({
                     size="md"
                     variant="outline"
                     disabled={freeze.running || form.dirty}
-                    data-slot="user-group-freeze-current"
+                    slot="user-group-freeze-current"
                   >
                     固定グループとして保存
                   </Button>

@@ -82,7 +82,7 @@ export function AdminMailSettingsButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} data-slot="mail-settings-open">
+      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)} slot="mail-settings-open">
         共通設定
       </Button>
       <AdminMailSettingsModal open={open} onOpenChange={setOpen} />

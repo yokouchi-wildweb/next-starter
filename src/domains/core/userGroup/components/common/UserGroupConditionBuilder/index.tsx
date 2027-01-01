@@ -69,7 +69,7 @@ function CollapseToggle({ open, onToggle }: { open: boolean; onToggle: () => voi
       aria-label={open ? "たたむ" : "開く"}
       title={open ? "たたむ" : "開く"}
       className="size-8 text-muted-foreground"
-      data-slot="condition-collapse"
+      slot="condition-collapse"
     >
       <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
     </Button>

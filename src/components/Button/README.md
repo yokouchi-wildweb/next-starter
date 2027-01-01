@@ -32,6 +32,7 @@ import { Button } from "@/components/Button/Button";
 ```
 
 - 実行中の表示は `loading` で持つ。ボタンの中に Spinner を手で組まない(`Button` と `TabletButton`)
+- 印(`data-slot`)の名前を付けるときは `slot="<名前>"` で渡す。`Button` に渡した `data-slot` は上書きされて出ない
 - ボタンでない要素にボタンの見た目だけ付ける時は `buttonVariants({ variant, size })`(`@/components/Button/variants`)。ファイル選択のボタンは `FilePickButton` を使う(label + buttonVariants で組まない)
 
 ### 形を自分で付ける押し口

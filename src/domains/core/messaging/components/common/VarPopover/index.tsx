@@ -48,7 +48,7 @@ export function VarPopover({ common, own, onCopy, unknownNames = [], onManage, m
         size="xl"
         title="埋め込み情報"
         trigger={
-          <Button type="button" size="sm" variant="outline" className="gap-1.5" data-slot="vars-info-open">
+          <Button type="button" size="sm" variant="outline" className="gap-1.5" slot="vars-info-open">
             <Braces className="size-4" />
             埋め込み情報
             {/* 数と矢印は文字色を受け継いで薄くする(乗った時は accent の地に合う色のまま薄く) */}

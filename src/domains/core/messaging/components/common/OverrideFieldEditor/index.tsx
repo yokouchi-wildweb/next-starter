@@ -156,7 +156,7 @@ export function OverrideFieldEditor({
             {field.edited ? (
               <ConfirmPopover
                 trigger={
-                  <Button type="button" size="xs" variant="outline" disabled={resetting} data-slot="override-field-reset">
+                  <Button type="button" size="xs" variant="outline" disabled={resetting} slot="override-field-reset">
                     元の文言に戻す
                   </Button>
                 }
@@ -166,7 +166,7 @@ export function OverrideFieldEditor({
                 onConfirm={onReset}
               />
             ) : dirty ? (
-              <Button type="button" size="xs" variant="outline" onClick={() => void onReset()} data-slot="override-field-reset">
+              <Button type="button" size="xs" variant="outline" onClick={() => void onReset()} slot="override-field-reset">
                 元の文言に戻す
               </Button>
             ) : null}

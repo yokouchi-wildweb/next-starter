@@ -188,7 +188,7 @@ export function LayoutBlocksInput({ id, path, constraint, value, onChange, readO
                   className="h-8 gap-1.5 rounded-full px-3 font-normal"
                   disabled={!canAdd}
                   onClick={() => addBlock(option.value)}
-                  data-slot="layout-field-blocks-add-kind"
+                  slot="layout-field-blocks-add-kind"
                 >
                   {Icon ? <Icon className="size-3.5" aria-hidden /> : null}
                   {option.label}

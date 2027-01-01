@@ -81,7 +81,7 @@ export function SendCategoryChannels({
                 channel.on ? "border-primary/60 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary" : "text-muted-foreground",
               )}
               onClick={() => onToggleChannel(channel.key, !channel.on)}
-              data-slot="send-channel"
+              slot="send-channel"
             >
               {channel.locked ? <Lock className="size-3.5" aria-hidden /> : channel.on ? <Check className="size-3.5" aria-hidden /> : null}
               {channel.label}

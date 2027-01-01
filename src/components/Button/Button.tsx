@@ -14,7 +14,7 @@ export type ButtonProps = React.ComponentPropsWithoutRef<typeof PrimitiveButton>
   ButtonStyleProps & {
     /** クリックイベントを親要素に伝播させるか @default false */
     propagateClick?: boolean;
-    /** 印(data-slot)の名前。上流の包む部品だけが使う(既定 button)。props の data-slot はこれに負ける */
+    /** 印(data-slot)の名前 @default "button"。props の data-slot は上書きされて出ないので、名前はここに渡す */
     slot?: ButtonSlot;
   } & ButtonLoadingProps;
 

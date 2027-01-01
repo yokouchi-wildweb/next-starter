@@ -164,7 +164,7 @@ function TemplateModalBody({
               </SoftBadge>
             </Flex>
             {/* 版の履歴はタブにせず、状態の札の横のボタンから重ねたモーダルで見る(作る時は版が無いので出さない) */}
-            <Button type="button" size="sm" variant="ghost" onClick={() => setVersionsOpen(true)} data-slot="template-versions-open">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setVersionsOpen(true)} slot="template-versions-open">
               <History className="size-4" />
               バージョン履歴
             </Button>
