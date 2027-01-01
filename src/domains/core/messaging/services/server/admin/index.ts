@@ -70,6 +70,7 @@ import {
   policyOf,
   type AdminOperationsDeps,
 } from "./operations";
+import { createMessageLabelReader } from "./messageLabels";
 import { drizzleMessageOperationsStore, drizzleScheduledEditStore } from "./operationsStore";
 import {
   adminEditScheduledDispatch as adminEditScheduledDispatchWith,
@@ -169,21 +170,8 @@ export const adminDispatchDeleteSummary = (input: unknown) => adminDispatchDelet
 export const adminResendFailed = (dispatchId: string, input?: unknown) => adminResendFailedWith(operationsDeps, dispatchId, input);
 
 /** 送信の読む口の部品(1 件は操作ができるかも返す) */
-/** 連絡の名前(定義の label、上書きの後)。鍵ごとに 1 度だけ読む */
-const messageLabels = new Map<string, Promise<string | null>>();
-function messageLabel(messageKey: string): Promise<string | null> {
-  const entry = messageRegistry[messageKey];
-  if (!entry) return Promise.resolve(null);
-  let label = messageLabels.get(messageKey);
-  if (!label) {
-    label = (async () => {
-      const [{ message }, override] = await Promise.all([entry.definition(), entry.override ? entry.override() : Promise.resolve(null)]);
-      return override?.messageOverride?.label ?? message.label ?? null;
-    })().catch(() => null);
-    messageLabels.set(messageKey, label);
-  }
-  return label;
-}
+/** 連絡の名前(定義の label、上書きの後) */
+const messageLabel = createMessageLabelReader(messageRegistry);
 
 /** 送る画面のグループの選択肢の数(名前の順) */
 const GROUP_OPTIONS_LIMIT = 200;
