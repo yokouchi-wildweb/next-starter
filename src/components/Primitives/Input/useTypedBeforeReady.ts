@@ -20,7 +20,7 @@ const SKIPPED_TYPES: ReadonlySet<string> = new Set(["hidden", "file", "radio", "
 
 /** サーバーの HTML の値を、ブラウザがその欄に持たせる形にした文字(type=date に合わない値は "" になる、など) */
 function servedText(node: FieldNode): string {
-  if (node instanceof HTMLTextAreaElement) return node.defaultValue.replace(/\r\n?/g, "\n");
+  if (node.type === "textarea") return node.defaultValue.replace(/\r\n?/g, "\n");
   const blank = document.createElement("input");
   for (const name of ["type", "min", "max", "step"]) {
     const attribute = node.getAttribute(name);
@@ -33,7 +33,7 @@ function servedText(node: FieldNode): string {
 /** 準備の前に入った値。無ければ null */
 function typedValueOf(node: FieldNode): string | boolean | null {
   if (SKIPPED_TYPES.has(node.type)) return null;
-  if (node instanceof HTMLInputElement && node.type === "checkbox") return node.checked === node.defaultChecked ? null : node.checked;
+  if ("checked" in node && node.type === "checkbox") return node.checked === node.defaultChecked ? null : node.checked;
   if (node.value === node.defaultValue || node.value === servedText(node)) return null;
   return node.value;
 }

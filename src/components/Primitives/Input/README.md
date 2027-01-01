@@ -9,6 +9,15 @@
 
 - `useTypedBeforeReady(outerRef, current, onChange)` → `{ ref, shown }`: 素の `<input>` / `<textarea>` を自分で書く部品が、準備の前に入った値を引き継ぐ hook。`ref` を欄に付け、`shown` を `value`(checkbox は `checked`)に渡す。`Input` / `Textarea` は中で使っているので要らない
 
+## Extension
+
+- fork の CSS は下の一覧の印 `[data-slot="<名前>"]` を狙う。印の数と名前は部品のファイルの物と一致する
+
+### data-slot の一覧
+
+- `input` — `Input` の `<input>`
+- `textarea` — `Textarea` の `<textarea>`
+
 ## Internals
 
 ### 準備の前に入った値の引き継ぎ
@@ -19,15 +28,6 @@
 - client だけで出た欄は値の比較 1 回だけ(描画は増えない)
 - blur で動く処理(日付の形をそろえる・自動保存)は、準備の前に欄を離れていれば、次に離れた時に動く
 - React の実験版は同じ働きを持つ(`queueChangeEvent`)。ふつうの版に入ったら、この hook を消す
-
-## Extension
-
-- fork の CSS は下の一覧の印 `[data-slot="<名前>"]` を狙う。印の数と名前は部品のファイルの物と一致する
-
-### data-slot の一覧
-
-- `input` — `Input` の `<input>`
-- `textarea` — `Textarea` の `<textarea>`
 
 ## Verification
 
