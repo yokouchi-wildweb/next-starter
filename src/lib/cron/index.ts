@@ -37,6 +37,7 @@ export {
   EXPIRY_LOCK_KEY,
   EXPIRY_REMOVE_DEFAULT_BATCH,
   EXPIRY_REMOVE_MAX_BATCH,
+  ExpiryRunFailedError,
   expiryBatchSize,
   expiryCondition,
   expiryDeleteQuery,

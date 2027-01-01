@@ -8,10 +8,14 @@
 //   remove の項目: 行の鍵を持たずに SELECT key … WHERE <規則> AND key > <この回の続き> ORDER BY key LIMIT n(既定 50)で選び、束ごとに remove を呼ぶ。
 //   remove は 1 行ずつ冪等(もう無い行は消せたと数える)、自分の TX で ctx.condition を確かめ直してから消す。失敗した鍵は結果に記録して鍵の順で先へ進み、
 //   次の回にもう一度選ばれる(後ろの行・項目を詰まらせない)
+// - 投げた項目は記録して次の項目へ進む(印は進めない)。最後の項目か締切の後に ExpiryRunFailedError を投げ、実行を失敗で終える
+//   (記録に残るのは誤りの name・message・stack だけなので、失敗した項目・ほかの項目の消した数・回れなかった項目を message の 1 行に載せる)
 // - 表・列の名前は項目の字面(識別子の形だけを通し、sql.identifier で括る)
 // 依存(表の読み書き・印)は渡す: lib はドメインを読まない。本物の表は ./expiryStore.ts(入口 ./server)、本物の束は src/wiring/expiryPrune.ts
 
 import { sql, type SQL } from "drizzle-orm";
+
+import { WriteFrozenError } from "@/lib/drizzle";
 
 import { runBudgetedBatches } from "./runBudgetedBatches";
 
@@ -82,6 +86,8 @@ export type ExpiryItemResult = {
   exhausted: boolean;
   /** remove の項目: 消せなかった鍵の数と先頭 EXPIRY_FAILED_LIST_MAX 件(次の回にもう一度選ばれる)。直の DELETE の項目には無い */
   failed?: { count: number; keys: { key: string; error: string }[] };
+  /** 項目が投げた誤り(行の値を含まない文、expiryErrorText)。投げた項目にだけある。deleted = 投げる前に消した数、印は進めていない */
+  error?: string;
 };
 
 export type ExpiryRunResult = {
@@ -91,6 +97,35 @@ export type ExpiryRunResult = {
   /** 締切で残した項目がある(次の回の先頭) */
   truncated: boolean;
 };
+
+/** 投げた項目がある実行の失敗。message の 1 行に全部を載せ、同じ中身を型のある値でも持つ。元の誤りは付けない(SQL の引数・行の値を記録や送り先へ渡さない) */
+export class ExpiryRunFailedError extends Error {
+  readonly result: ExpiryRunResult;
+  /** 締切・書き込みの凍結で回れなかった項目の名前 */
+  readonly notReached: string[];
+
+  constructor(result: ExpiryRunResult, notReached: string[]) {
+    super(failureMessage(result, notReached));
+    this.name = "ExpiryRunFailedError";
+    this.result = result;
+    this.notReached = notReached;
+  }
+}
+
+function failureMessage(result: ExpiryRunResult, notReached: string[]): string {
+  const broken = result.items.filter((item) => item.error !== undefined);
+  const others = result.items.filter((item) => item.error === undefined);
+  const parts = [`expiry: ${broken.length} 項目が失敗: ${broken.map((item) => `${item.name}(${item.error}、消した数 ${item.deleted})`).join(", ")}`];
+  if (others.length > 0) {
+    parts.push(
+      `ほかの項目の消した数: ${others
+        .map((item) => `${item.name}=${item.deleted}${item.failed?.count ? `(消せなかった鍵 ${item.failed.count})` : ""}${item.exhausted ? "" : "(途中)"}`)
+        .join(", ")}`,
+    );
+  }
+  if (notReached.length > 0) parts.push(`回れなかった項目: ${notReached.join(", ")}`);
+  return parts.join(" / ");
+}
 
 export const EXPIRY_LOCK_KEY = "cron:expiry-prune";
 export const EXPIRY_CHECKPOINT_PREFIX = "expiry-prune:";
@@ -159,13 +194,35 @@ export function expirySelectKeysQuery(rule: ExpiryRule, batchSize: number, now: 
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** 1 項目を予算の内で消す。exhausted = 選び切った(印を進めてよい) */
-async function runItem(item: ExpiryRuleItem, store: ExpiryStore, deadline: Date, now: () => Date): Promise<ExpiryItemResult> {
+const ERROR_TEXT_MAX = 200;
+/** SQLSTATE(5 文字、数字を必ず含む)。EPIPE のような Node の番号と分ける */
+const SQLSTATE = /^(?=.*\d)[0-9A-Z]{5}$/;
+
+/**
+ * 項目が投げた誤りの、記録に載せる文。行の値を出さない:
+ * - DB の誤り(cause の鎖に SQLSTATE がある): 番号と制約・表・列の名前だけ(PostgreSQL の文・DrizzleQueryError の SQL と引数は値を含みうる)
+ * - ほか: 鎖の一番奥の誤りの name・code・文の 1 行目(ERROR_TEXT_MAX 字まで)。SQL と引数を持つ包みしか無ければ name だけ
+ */
+function expiryErrorText(error: unknown): string {
+  let innermost: unknown = error;
+  for (let current: unknown = error, depth = 0; current && depth < 5; current = (current as { cause?: unknown }).cause, depth++) {
+    innermost = current;
+    const db = current as { code?: unknown; constraint?: unknown; table?: unknown; column?: unknown };
+    if (typeof db.code !== "string" || !SQLSTATE.test(db.code)) continue;
+    const names = (["constraint", "table", "column"] as const).flatMap((key) => (typeof db[key] === "string" && db[key] ? [`${key} ${db[key]}`] : []));
+    return [`DB ${db.code}`, ...names].join(" ");
+  }
+  if (!(innermost instanceof Error)) return `投げた値は Error でない(${typeof innermost})`;
+  const code = (innermost as { code?: unknown }).code;
+  const head = typeof code === "string" ? `${innermost.name} ${code}` : innermost.name;
+  return "params" in innermost ? head : `${head}: ${innermost.message.split("\n", 1)[0].slice(0, ERROR_TEXT_MAX)}`;
+}
+
+/** 1 項目を予算の内で消し、数を result に足していく(投げても、それまでに消した数が result に残る)。exhausted = 選び切った(印を進めてよい) */
+async function runItem(item: ExpiryRuleItem, result: ExpiryItemResult, store: ExpiryStore, deadline: Date, now: () => Date): Promise<void> {
   const batchSize = expiryBatchSize(item.plug);
-  const name = expiryItemName(item);
   const remove = item.plug.remove;
   if (!remove) {
-    let deleted = 0;
     const batches = await runBudgetedBatches<number, null>({
       deadline,
       fetchNext: async () => {
@@ -174,14 +231,15 @@ async function runItem(item: ExpiryRuleItem, store: ExpiryStore, deadline: Date,
         return { items: [n], cursor: null, done: n < batchSize };
       },
       processChunk: async ([n]) => {
-        deleted += n;
+        result.deleted += n;
       },
     });
-    return { name, deleted, exhausted: batches.exhausted };
+    result.exhausted = batches.exhausted;
+    return;
   }
 
-  let deleted = 0;
-  const failed: { count: number; keys: { key: string; error: string }[] } = { count: 0, keys: [] };
+  const failed: NonNullable<ExpiryItemResult["failed"]> = { count: 0, keys: [] };
+  result.failed = failed;
   const recordFailures = (keys: { key: string; error: string }[]) => {
     failed.count += keys.length;
     for (const entry of keys) if (failed.keys.length < EXPIRY_FAILED_LIST_MAX) failed.keys.push(entry);
@@ -196,21 +254,23 @@ async function runItem(item: ExpiryRuleItem, store: ExpiryStore, deadline: Date,
     processChunk: async (keys) => {
       const at = now();
       try {
-        const result = await remove(keys, { now: at, deadline, condition: expiryCondition(item.plug, at) });
-        deleted += result.removed;
-        recordFailures(result.failed);
+        const removal = await remove(keys, { now: at, deadline, condition: expiryCondition(item.plug, at) });
+        result.deleted += removal.removed;
+        recordFailures(removal.failed);
       } catch (error) {
         // 束ごと失敗: 全部の鍵を記録して先へ(次の回にもう一度選ばれる)
         recordFailures(keys.map((key) => ({ key, error: errorText(error) })));
       }
     },
   });
-  return { name, deleted, exhausted: batches.exhausted, failed };
+  result.exhausted = batches.exhausted;
 }
 
 /**
  * 1 回の実行。items = 門番で絞った一覧(src/wiring/expiryPrune.ts が渡す)
- * @throws Error 項目の字面が使えない(消す前に止める)
+ * @throws Error 項目の字面が使えない(消す前に止める)・鍵や印の読み取りの失敗(実行全体の失敗)
+ * @throws ExpiryRunFailedError 投げた項目がある(ほかの項目を回し終えた後・締切の後)
+ * @throws WriteFrozenError 途中で書き込みの凍結に入った(それまでに投げた項目が無い時。あれば ExpiryRunFailedError)
  */
 export async function runExpiryRules(options: {
   items: readonly ExpiryRuleItem[];
@@ -234,22 +294,41 @@ export async function runExpiryRules(options: {
       .sort((a, b) => a.mark - b.mark || expiryItemName(a.item).localeCompare(expiryItemName(b.item)));
     const results: ExpiryItemResult[] = [];
     let truncated = false;
+    let frozen: WriteFrozenError | null = null;
     for (const { item } of ordered) {
       if (Date.now() >= options.deadline.getTime()) {
         truncated = true;
         break;
       }
-      const result = await runItem(item, options.store, options.deadline, now);
+      const result: ExpiryItemResult = { name: expiryItemName(item), deleted: 0, exhausted: false };
       results.push(result);
-      // 失敗した行があっても選び切れば印を進める(失敗の行は条件に合うまま残り、次の回にもう一度選ばれる)
+      try {
+        await runItem(item, result, options.store, options.deadline, now);
+        // 失敗した行があっても選び切れば印を進める(失敗の行は条件に合うまま残り、次の回にもう一度選ばれる)
+        if (result.exhausted) await options.checkpoint.advance(`${EXPIRY_CHECKPOINT_PREFIX}${result.name}`, startedAt);
+      } catch (error) {
+        if (error instanceof WriteFrozenError) {
+          // 項目の失敗ではない: 後ろの項目も書けないので止める
+          frozen = error;
+          truncated = true;
+          break;
+        }
+        // 印は進めずに次の項目へ
+        result.exhausted = false;
+        result.error = expiryErrorText(error);
+        continue;
+      }
       if (!result.exhausted) {
         truncated = true;
         break;
       }
-      await options.checkpoint.advance(`${EXPIRY_CHECKPOINT_PREFIX}${expiryItemName(item)}`, startedAt);
     }
-    return { items: results, truncated };
+    const notReached = ordered.slice(results.length).map(({ item }) => expiryItemName(item));
+    return { result: { items: results, truncated }, notReached, frozen };
   });
   if (!run.locked) return { skipped: "locked", items: [], truncated: false };
-  return run.value;
+  const { result, notReached, frozen } = run.value;
+  if (result.items.some((item) => item.error !== undefined)) throw new ExpiryRunFailedError(result, notReached);
+  if (frozen) throw frozen;
+  return result;
 }

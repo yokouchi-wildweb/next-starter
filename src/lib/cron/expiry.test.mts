@@ -3,15 +3,19 @@
 // 印の古い順に回す(前回切れた項目が先頭)、予算で切れた項目は印を進めない、鍵が取れなければ locked、項目 0・enabled false は skipped、
 // 字面の使えない項目は消す前に止める。消し方 remove の項目: 鍵の SELECT の字面(行の鍵なし・鍵の順・続き)、束ごとに remove(条件つき)、
 // 失敗の鍵は記録して先へ・投げた束も記録して先へ・後ろの項目は回る・締切で切れれば印を進めない・既定の束 50・remove の字面の止め。
+// 投げた項目: 次の項目へ進む・印は進めない・最後に ExpiryRunFailedError(失敗した項目・ほかの数・回れなかった項目)・誤りの文に行の値を出さない・書き込みの凍結は項目の失敗にしない。
 // 実行: pnpm test src/lib/cron/expiry.test.mts
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { WriteFrozenError } from "@/lib/drizzle";
+import { DrizzleQueryError } from "drizzle-orm/errors";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 import {
   EXPIRY_FAILED_LIST_MAX,
+  ExpiryRunFailedError,
   expiryDeleteQuery,
   expirySelectKeysQuery,
   runExpiryRules,
@@ -263,4 +267,115 @@ test("remove の字面: 関数でない remove・束 1000 超は消す前に止�
   const plain = fakeStore({ a_rows: 1 });
   await runExpiryRules({ items: [item("a", "a_rows", { batchSize: 5000 })], store: plain.store, checkpoint, deadline: far() });
   assert.deepEqual(plain.calls, ["a_rows:5000"]);
+});
+
+// ---- 投げた項目 ----
+
+/** throwAt の表は、その回数だけ束を消した後に投げる */
+function throwingStore(rows: Record<string, number>, throwAt: Record<string, { after?: number; error: unknown }>) {
+  const base = fakeStore(rows);
+  const done: Record<string, number> = {};
+  const store: ExpiryStore = {
+    ...base.store,
+    async deleteBatch(rule, batchSize, now) {
+      const plan = throwAt[rule.table];
+      if (plan && (done[rule.table] ?? 0) >= (plan.after ?? 0)) throw plan.error;
+      done[rule.table] = (done[rule.table] ?? 0) + 1;
+      return base.store.deleteBatch(rule, batchSize, now);
+    },
+  };
+  return { store, calls: base.calls };
+}
+
+async function failureOf(run: Promise<unknown>): Promise<ExpiryRunFailedError> {
+  const error = await run.then(
+    () => assert.fail("失敗で終わるはず"),
+    (e: unknown) => e,
+  );
+  assert.ok(error instanceof ExpiryRunFailedError, String(error));
+  return error;
+}
+
+const three = (plug: Partial<ExpiryRule> = {}) => [item("a", "a_rows"), item("b", "b_rows", plug), item("c", "c_rows")];
+
+test("3 つのうち真ん中が投げる: 前後は回り、その項目の印は動かず、実行は名指しの失敗で終わる", async () => {
+  const { store } = throwingStore({ a_rows: 3, b_rows: 9, c_rows: 4 }, { b_rows: { error: new Error("boom") } });
+  const { checkpoint, marks } = checkpoints({ "expiry-prune:a/a_rows": 1, "expiry-prune:b/b_rows": 2, "expiry-prune:c/c_rows": 3 });
+  const error = await failureOf(runExpiryRules({ items: three(), store, checkpoint, deadline: far(), now: () => new Date(5000) }));
+  assert.equal(error.message, "expiry: 1 項目が失敗: b/b_rows(Error: boom、消した数 0) / ほかの項目の消した数: a/a_rows=3, c/c_rows=4");
+  assert.deepEqual(error.result, {
+    items: [
+      { name: "a/a_rows", deleted: 3, exhausted: true },
+      { name: "b/b_rows", deleted: 0, exhausted: false, error: "Error: boom" },
+      { name: "c/c_rows", deleted: 4, exhausted: true },
+    ],
+    truncated: false,
+  });
+  assert.deepEqual(error.notReached, []);
+  assert.deepEqual([...marks.values()].map((d) => d.getTime()), [5000, 2, 5000]);
+});
+
+test("2 つが投げる: 両方を名指しする。投げる前に消した数は残る", async () => {
+  const { store } = throwingStore({ a_rows: 1, b_rows: 9, c_rows: 4 }, { b_rows: { after: 2, error: new Error("late") }, c_rows: { error: new Error("boom") } });
+  const { checkpoint, marks } = checkpoints();
+  const error = await failureOf(runExpiryRules({ items: three({ batchSize: 2 }), store, checkpoint, deadline: far() }));
+  assert.match(error.message, /^expiry: 2 項目が失敗: b\/b_rows\(Error: late、消した数 4\), c\/c_rows\(Error: boom、消した数 0\)/);
+  assert.deepEqual([...marks.keys()], ["expiry-prune:a/a_rows"]);
+});
+
+test("投げた項目が締切を過ぎさせた: そこで切れ、回れなかった項目を名指しする", async () => {
+  const deadline = new Date(Date.now() + 60_000);
+  const base = fakeStore({ a_rows: 1, b_rows: 1, c_rows: 1 });
+  const store: ExpiryStore = {
+    ...base.store,
+    async deleteBatch() {
+      deadline.setTime(Date.now() - 1);
+      throw new Error("slow");
+    },
+  };
+  const { checkpoint, marks } = checkpoints();
+  const error = await failureOf(runExpiryRules({ items: three(), store, checkpoint, deadline }));
+  assert.equal(error.result.truncated, true);
+  assert.deepEqual(error.notReached, ["b/b_rows", "c/c_rows"]);
+  assert.match(error.message, /回れなかった項目: b\/b_rows, c\/c_rows$/);
+  assert.equal(marks.size, 0);
+});
+
+test("印を進められない項目も失敗として記録し、次へ進む。印の読み取りの失敗は実行全体の失敗のまま", async () => {
+  const { store, calls } = fakeStore({ a_rows: 2, b_rows: 1, c_rows: 1 });
+  const { checkpoint } = checkpoints();
+  const advance = async (name: string, ts: Date) => {
+    if (name.endsWith("a_rows")) throw new Error("mark");
+    await checkpoint.advance(name, ts);
+  };
+  const error = await failureOf(runExpiryRules({ items: three(), store, checkpoint: { ...checkpoint, advance }, deadline: far() }));
+  assert.deepEqual(error.result.items[0], { name: "a/a_rows", deleted: 2, exhausted: false, error: "Error: mark" });
+  assert.equal(calls.length, 3);
+  const get = async () => {
+    throw new Error("marks down");
+  };
+  await assert.rejects(runExpiryRules({ items: three(), store, checkpoint: { ...checkpoint, get }, deadline: far() }), /^Error: marks down$/);
+  assert.equal(calls.length, 3);
+});
+
+test("誤りの文: DB の誤りは番号と名前だけ、SQL の引数・行の値・元の誤りは出さない", async () => {
+  const pg = Object.assign(new Error('value "secret@x" is bad'), { code: "23503", constraint: "fk_rows", table: "b_rows", detail: "Key (email)=(secret@x)" });
+  const wrapped = new DrizzleQueryError("DELETE … $1", ["secret@x"], pg);
+  const unreachable = new DrizzleQueryError("DELETE … $1", ["secret@x"], Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+  const bare = new DrizzleQueryError("DELETE … $1", ["secret@x"]);
+  const { store } = throwingStore({}, { a_rows: { error: wrapped }, b_rows: { error: unreachable }, c_rows: { error: bare } });
+  const error = await failureOf(runExpiryRules({ items: three(), store, checkpoint: checkpoints().checkpoint, deadline: far() }));
+  assert.deepEqual(error.result.items.map((i) => i.error), ["DB 23503 constraint fk_rows table b_rows", "Error EPIPE: write EPIPE", "Error"]);
+  assert.doesNotMatch(`${error.message}${error.stack}${JSON.stringify(error.result)}`, /secret/);
+  assert.equal(error.cause, undefined);
+});
+
+test("途中で書き込みの凍結: 失敗が無ければ WriteFrozenError のまま、あれば名指しの失敗。後ろの項目は回さない", async () => {
+  const frozen = new WriteFrozenError("execute");
+  const clean = throwingStore({ a_rows: 1, c_rows: 1 }, { b_rows: { error: frozen } });
+  await assert.rejects(runExpiryRules({ items: three(), store: clean.store, checkpoint: checkpoints().checkpoint, deadline: far() }), (e) => e === frozen);
+  assert.deepEqual(clean.calls, ["a_rows:1000"]);
+  const mixed = throwingStore({ c_rows: 1 }, { a_rows: { error: new Error("boom") }, b_rows: { error: frozen } });
+  const error = await failureOf(runExpiryRules({ items: three(), store: mixed.store, checkpoint: checkpoints().checkpoint, deadline: far() }));
+  assert.match(error.message, /^expiry: 1 項目が失敗: a\/a_rows.*b\/b_rows=0\(途中\) \/ 回れなかった項目: c\/c_rows$/);
 });
