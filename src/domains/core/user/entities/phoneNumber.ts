@@ -7,5 +7,5 @@ import { z } from "zod";
 export const PhoneNumberSchema = z
   .string({ required_error: "電話番号を入力してください" })
   .trim()
-  .refine(isValidE164, { message: "電話番号はE.164形式で入力してください" })
+  .refine(isValidE164, { message: "電話番号を正しい書式で入力してください" })
   .transform(normalizePhoneNumber);
