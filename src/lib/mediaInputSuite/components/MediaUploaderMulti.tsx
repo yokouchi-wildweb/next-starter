@@ -131,8 +131,9 @@ export const MediaUploaderMulti = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   // 用途の方針（サーバーから。分かるまでは accept を狭めない）。strip なら accept の image/* を受け付ける画像の型に狭める
   const metadata = usePurposeMetadata(purpose);
+  // 初めの行の id は位置で決める: 最初の描画で乱数を作ると、公開の画面のビルドの時に先に作る HTML が壊れる(src/lib/screens/README.md の「Cache Components とこのリポ」)
   const [slots, setSlots] = useState<SlotState[]>(() =>
-    (initialUrls ?? []).map((url) => ({ kind: "uploaded", id: uuidv7(), url })),
+    (initialUrls ?? []).map((url, index) => ({ kind: "uploaded", id: `initial-${index}`, url })),
   );
   const [isDraggingFile, setIsDraggingFile] = useState(false);
 

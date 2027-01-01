@@ -53,8 +53,10 @@ function uploadFile(file: File): Promise<string> {
   });
 }
 
+// 初めの枠の id は位置で決める: 描画の中で乱数を作ると、ビルドの時に先に作る HTML が壊れる(src/lib/screens/README.md の「Cache Components とこのリポ」)
+const makeInitialSlots = (n: number): Slot[] => Array.from({ length: n }, (_, i) => ({ id: `initial-${i}` }));
+/** 押した時に足す枠 */
 const makeSlot = (): Slot => ({ id: crypto.randomUUID() });
-const makeSlots = (n: number): Slot[] => Array.from({ length: n }, makeSlot);
 
 // 環境サポート(不変)を useSyncExternalStore で読む
 type EnvSupport = { mse: boolean; webAudio: boolean };
@@ -86,7 +88,7 @@ const fmtSec = (s: number | null | undefined) => (s == null ? "—" : `${s.toFix
 export function SeamlessAvDemo() {
   const env = useSyncExternalStore(subscribeEnv, getClientEnv, getServerEnv);
 
-  const [slots, setSlots] = useState<Slot[]>(() => makeSlots(INITIAL_SLOTS));
+  const [slots, setSlots] = useState<Slot[]>(() => makeInitialSlots(INITIAL_SLOTS));
   const [report, setReport] = useState<ReelValidationReport | null>(null);
   const [valBySlot, setValBySlot] = useState<Record<string, ReelFragmentValidation>>({});
   const [logs, setLogs] = useState<string[]>([]);
