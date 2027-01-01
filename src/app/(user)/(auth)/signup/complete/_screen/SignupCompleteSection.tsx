@@ -30,7 +30,10 @@ export function SignupCompleteSection() {
   return (
     <>
       <UserPageTitle>{wording.title}</UserPageTitle>
-      <Para>{wording.body}</Para>
+      {/* 文言の "\n" で改行する */}
+      <Para align="center" className="whitespace-pre-line">
+        {wording.body}
+      </Para>
 
       <Block>
         <Button asChild>

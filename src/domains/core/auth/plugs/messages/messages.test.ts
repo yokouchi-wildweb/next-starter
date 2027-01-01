@@ -1,5 +1,5 @@
 // auth のシステムの連絡(messages/<名前>.ts、レイアウト simple)の検査:
-// - 件名と見える文面が前のテンプレート(createMailTemplate の auth/mail/*Email.tsx)と同じ(文面は前のテンプレートを描いて写した値)
+// - 件名と見える文面が前のテンプレート(createMailTemplate の auth/mail/*Email.tsx)と同じ(文面は前のテンプレートを描いて写した値。passwordReset だけは後で決めた文)
 // - トークン入りのリンクは秘密の印(secretVar)、認証の流れが依る 4 本は required
 // - 送る口と同じくレイアウトのメールの描き方(layoutEmails)で描く
 // 実行: pnpm test src/domains/core/auth/messages
@@ -94,12 +94,12 @@ test("earlyRegistration: 件名と文面が前のテンプレートと同じ", t
   );
 });
 
-test("passwordReset: 件名と文面が前のテンプレートと同じ", tier1Only, async () => {
+test("passwordReset: 件名と文面", tier1Only, async () => {
   const drawn = await draw(passwordReset, { resetUrl: "https://x.test/r?oob=1" });
-  assert.equal(drawn.subject, "パスワードのリセット");
+  assert.equal(drawn.subject, "パスワードの再設定");
   assert.equal(
     drawn.text,
-    `パスワードのリセット パスワードリセットのリクエストを受け付けました。 以下のボタンをクリックして、新しいパスワードを設定してください。 このメールに心当たりがない場合は、無視してください。 パスワードは変更されません。 パスワードをリセットする ${BUTTON_TAIL} https://x.test/r?oob=1`,
+    `パスワードの再設定 パスワードの再設定を受け付けました。 以下のボタンをクリックして、新しいパスワードを設定してください。 このメールに心当たりがない場合は、無視してください。 パスワードは変更されません。 パスワードを再設定する ${BUTTON_TAIL} https://x.test/r?oob=1`,
   );
 });
 
