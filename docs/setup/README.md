@@ -39,6 +39,7 @@
 ### サービスをまたぐ文書(上の段)
 
 - [新規プロジェクトの立ち上げ_フォークからデプロイまで](新規プロジェクトの立ち上げ_フォークからデプロイまで.md) — fork の立ち上げの通し手順
+- [Firebaseから自前のログインへの移行](Firebaseから自前のログインへの移行.md) — Firebase のパスワードの利用者を、今のパスワードのまま自前のログイン(`auth: local`)へ移す通し手順
 - [SMS認証（電話番号認証）のセットアップ方法](SMS認証（電話番号認証）のセットアップ方法.md) — 電話番号の確かめ(phoneVerification)の実装ごとの手順の案内と、firebase(Firebase Phone Auth)の手順
 - [StorageのCORS設定（リモートメディア読み取りの基盤前提）](StorageのCORS設定（リモートメディア読み取りの基盤前提）.md) — バケットの CORS(storage・storageCors・seamlessVideo)
 
