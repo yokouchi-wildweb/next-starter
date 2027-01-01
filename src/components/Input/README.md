@@ -53,6 +53,7 @@ import { SelectInput } from "@/components/Input/Select";
 ### 非同期の選ぶ欄(AsyncComboboxInput / AsyncMultiSelectInput)
 
 - `renderOption?: AsyncOptionRenderer<T>` = `(option, item) => ReactNode`: 候補の行をその node で描く。`item` = 取得の cache にある元の行(未取得なら `undefined`)。トリガーの表示は `label` のまま
+- `unresolvedLabel?: ReactNode`: 値はあるが名前がまだ分からない時に値の所へ出す物(既定 = 読み込み中の骨組み。`placeholder` は値が無い時だけ)。名前を読めなかった・項目が無くなった時は呼び手が文を渡す
 - 範囲のタブ(AsyncComboboxInput だけ): `scopes={[{ value, label, count? }]}`。選んだ範囲は `searchFn(params, { scope })` の第 2 引数、替えると今のモードの 1 ページ目を取り直す。既定は `defaultScope` か先頭、制御は `scope` + `onScopeChange`
 - 「すべて」(AsyncComboboxInput だけ): `allOption={{ value, label }}` は候補の一番上に常に出る行。選ぶと `onChange(allOption.value)`
 

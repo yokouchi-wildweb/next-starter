@@ -113,6 +113,8 @@ export type AsyncComboboxInputProps<T> = {
   // ===== 初期表示用（編集画面で既存値を表示） =====
   /** 編集時の既存値のオプション */
   initialOption?: Options;
+  /** 名前がまだ分からない選択中の値の代わりに出す物（既定 = 読み込み中の骨組み）。取れなかった・無くなった時に呼び手が文を渡す */
+  unresolvedLabel?: ReactNode;
 
   // ===== UI =====
   /** トリガーのプレースホルダー */
@@ -173,6 +175,7 @@ export function AsyncComboboxInput<T>({
   limit = 20,
   preloadOnOpen = true,
   initialOption,
+  unresolvedLabel = <PendingOptionLabel />,
   placeholder = "選択してください",
   searchPlaceholder = "Enterで検索",
   emptyMessage = "該当する項目がありません",
@@ -345,7 +348,7 @@ export function AsyncComboboxInput<T>({
         {renderOption && selectedOption ? (
           <span className="min-w-0 flex-1">{renderOption(selectedOption, resolveItem(selectedOption.value))}</span>
         ) : (
-          <span className="flex-1 truncate">{selectedLabel ?? <PendingOptionLabel />}</span>
+          <span className="flex-1 truncate">{selectedLabel ?? unresolvedLabel}</span>
         )}
         <X className="size-4 shrink-0 opacity-50 hover:opacity-100" />
       </CommandItem>
@@ -432,7 +435,7 @@ export function AsyncComboboxInput<T>({
             })}
           >
             <span className="truncate">
-              {hasValue ? (selectedLabel ?? placeholder) : placeholder}
+              {hasValue ? (selectedLabel ?? unresolvedLabel) : placeholder}
             </span>
             <span className="flex shrink-0 items-center gap-1">
               {clearable && hasValue && (

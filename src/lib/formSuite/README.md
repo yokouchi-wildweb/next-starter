@@ -260,7 +260,7 @@ ControlledField / ManualField / ControlledFieldGroup / ManualFieldGroup / Config
 - 登録の entity.json の欄に書けるキーは `DomainField`(`@/lib/domain`)のまま。`FieldConfig` はそれを広げた物で、キーを写し直さない
 - `fieldType` は省ける(画面で手で組む設定は型を書かないことがある。entity.json では必須)。型の名前は `@/lib/domain` の表から導く union(`FieldTypeName` など)で、この lib に一覧は無い
 - この lib が狭める物: `formInput`(組み込みの名前 `BuiltinFormInput` + 登録した入力部品の名前)・`options`(`DomainFieldOption`)・`mediaTypePreset`・`validationRule`(メディアの形 `MediaValidationRule`)
-- この lib が足す物(画面でだけ使う値): `purpose`(生成の Fields が付ける)・`optionsFailure`(`useRelationOptions` が付ける)・`onMetadataChange`・`asyncApiPath` / `asyncLabelField` / `asyncSearchFields`
+- この lib が足す物(画面でだけ使う値): `purpose`(生成の Fields が付ける)・`optionsFailure`(`useRelationOptions` が付ける。画面が自分で読む選択肢は `fieldPatches` で渡す)・`onMetadataChange`・`asyncApiPath` / `asyncLabelField` / `asyncSearchFields`
 - entity.json の欄の新しいキーは `DomainField` に足す(ここには足さない)
 
 ### 関連の選択肢(useRelationOptions)
@@ -272,6 +272,7 @@ ControlledField / ManualField / ControlledFieldGroup / ManualFieldGroup / Config
   - `isLoading` は最初の取得の間だけ true。失敗の後の読み直しではフォームを骨組みに戻さない
   - 一度読めた選択肢(SSR の先読みも)は、後の読み直しが失敗しても残る
   - 403(一覧を見る権限が無い)は空の選択肢(SSR の先読みも同じ)。画面が `fieldPatches` で `options` を渡した欄は理由を出さず入力を出す
+- 検索つきの欄(`asyncCombobox` / `asyncMultiSelect`)の選択中の値は、名前を読む間も「未選択」と見せない。読めなければ入力の下に理由と「再読み込み」(入力は使えるまま)、無くなった項目は「見つからない項目」
 
 ### メディアの欄
 

@@ -106,6 +106,8 @@ export type AsyncMultiSelectInputProps<T> = {
   // ===== 初期表示用（編集画面で既存値を表示） =====
   /** 編集時の既存選択肢ラベル（id->label のヒント。未解決時は内部で fallback 表示） */
   initialOptions?: Options[];
+  /** 名前がまだ分からない選択中の値の代わりに出す物（既定 = 読み込み中の骨組み）。取れなかった・無くなった時に呼び手が文を渡す */
+  unresolvedLabel?: ReactNode;
 
   // ===== UI =====
   /** トリガーのプレースホルダー */
@@ -155,6 +157,7 @@ export function AsyncMultiSelectInput<T>({
   minChars = 1,
   limit = 20,
   initialOptions,
+  unresolvedLabel,
   placeholder = "選択してください",
   searchPlaceholder = "Enterで検索",
   emptyMessage = "該当する項目がありません",
@@ -213,8 +216,8 @@ export function AsyncMultiSelectInput<T>({
   // ラベル解決: initialOptions → cache → Pending 代替
   const { resolveOption } = source;
   const resolveLabel = useCallback(
-    (v: OptionPrimitive): Options => resolveOption(v) ?? { value: v, label: <PendingOptionLabel /> },
-    [resolveOption],
+    (v: OptionPrimitive): Options => resolveOption(v) ?? { value: v, label: unresolvedLabel ?? <PendingOptionLabel /> },
+    [resolveOption, unresolvedLabel],
   );
 
   // 「選択済み」タブで描画する Options 配列
