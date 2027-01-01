@@ -232,11 +232,11 @@ const WRITE_ENTRIES = [
   "scripts/operations/data/update.ts",
   "scripts/operations/data/delete.ts",
 ];
-const READ_ENTRIES = ["scripts/operations/data/export.ts", "scripts/operations/db/check-schema-roundtrip.ts", "scripts/operations/db/inspect.ts", "scripts/operations/firestore/inspect.ts", "scripts/operations/room/check.ts", "scripts/operations/claude/test.ts"];
+const READ_ENTRIES = ["scripts/operations/data/export.ts", "scripts/operations/db/check-schema-roundtrip.ts", "scripts/operations/db/inspect.ts", "scripts/operations/firestore/inspect.ts", "scripts/operations/room/check.ts", "scripts/operations/claude/test.ts", "scripts/operations/setup/firebase-password-keys.ts"];
 // pnpm task は env を ./env.ts で読み、run.ts の最初の import に置く(後ろの import が @/lib/drizzle を読む前に DATABASE_URL を入れる)
 const PREPARE_USERS = ["scripts/runner/task/env.ts", "scripts/runner/seed/run.ts", "scripts/workflow/dev-admin/run.ts"];
 // 本番の値を書く入口(ホスティング側の設定と checkout の .env.production。本番の確認だけ、何も出さないのでセーフポイントの知らせは無い)
-const VERCEL_WRITES = ["scripts/operations/vercel/env-add.ts", "scripts/operations/vercel/env-rm.ts", "scripts/operations/vercel/env-pull.ts", "scripts/operations/setup/env-production.ts"];
+const VERCEL_WRITES = ["scripts/operations/vercel/env-add.ts", "scripts/operations/vercel/env-rm.ts", "scripts/operations/vercel/env-pull.ts", "scripts/operations/setup/env-production.ts", "scripts/operations/setup/firebase-password-keys.ts"];
 const DEPLOY_ENTRIES = ["scripts/operations/deploy/app.ts", "scripts/operations/deploy/all.ts", "scripts/operations/deploy/room.ts", "scripts/operations/room/deploy.ts", "scripts/operations/room/secret.ts", ...VERCEL_WRITES];
 
 test("入口の一覧: 書く・読む入口は guardEntry、prepare の利用者は loadEnvFile、デプロイは guardDeploy を呼び、dotenv を自前で読まない", () => {

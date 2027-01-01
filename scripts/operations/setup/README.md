@@ -2,9 +2,9 @@
 
 ## Overview
 
-- 外部サービスの準備の道具。`pnpm ops setup env` = env ファイルを作り手元で作れる秘密を埋める、`pnpm ops setup status` = 区分ごとの箱の表と未設定の内訳で何が足りないかを見る(読むだけ)、`pnpm ops setup env-production` = 本番の env のファイルに値を書く(名前 1 つ以上、危険な種類 `env_production` の入口)
+- 外部サービスの準備の道具。`pnpm ops setup env` = env ファイルを作り手元で作れる秘密を埋める、`pnpm ops setup status` = 区分ごとの箱の表と未設定の内訳で何が足りないかを見る(読むだけ)、`pnpm ops setup env-production` = 本番の env のファイルに値を書く(名前 1 つ以上、危険な種類 `env_production` の入口)、`pnpm ops setup firebase-password-keys` = Firebase のパスワードのハッシュの鍵 4 つを読んで env のファイルに書く
 - セットアップ定義 = `src/lib/setup` の増設点 `setupServices` の項目(サービス 1 つに 1 つ、`<持ち主>/plugs/setupServices/<名前>.ts`)。手順のページは `docs/setup/services/<名前>.md`([docs/setup/README.md](../../../docs/setup/README.md))
-- どちらも値を画面に出さない(名前と状態だけ)
+- どれも値を画面に出さない(名前と状態だけ)
 - Vercel にリンクした checkout(`.vercel/project.json` か `.vercel/repo.json`)では、`status` と `env` の本番の段が Vercel の本番の環境変数の名前を読む(`vercel env ls production` 1 回、名前だけ・値は読まない。`scripts/operations/vercel/lib.vercel.mjs` の `readVercelProductionNames`)。`--offline` = 読まない
 
 ## Usage
@@ -13,6 +13,7 @@
 pnpm ops setup env [ファイル名] [--offline]     # 引数なし = .env.development と .env.production。在れば上書きせず、足りない秘密の鍵だけ足す(本番は Vercel にある名前を作らない)
 pnpm ops setup status [--json] [--offline]      # 区分ごとの箱の表(設定済み / 設定済み（Vercel）/ 手元のみ（デプロイ時に反映）/ 未設定 / 対象外)+ ホスティングの行、表の下に未設定の内訳
 pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.production に書く。値は標準入力か --value-file(名前 2 つ以上は NAME=値 の行。引数に書かない)
+pnpm ops setup firebase-password-keys [--env <段階>]   # Firebase から読んだハッシュの鍵 4 つを .env.<段階> に書く(既定 development)
 ```
 
 - 立ち上げ・上流の取り込みの後: `env` を打ってから `status` で残りを見る。未設定の内訳の行の末尾のページの手順で埋め、もう一度 `status`
@@ -74,16 +75,36 @@ pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.producti
 - 値は出さない(報告は名前ごとに「置き換えた / 足した」の 1 行だけ)。`.env.production` が無ければ `pnpm ops setup env .env.production` を案内して止める
 - 終了コード: 0 = 書いた / 1 = 使い方の誤り・ファイルや値が無い・守りが止めた
 
+### firebase-password-keys
+
+- Firebase から持ち込んだパスワードを自前のログインで照らす鍵(`FIREBASE_PASSWORD_HASH_SIGNER_KEY`・`_SALT_SEPARATOR`・`_ROUNDS`・`_MEM_COST`)を、その段階の env のファイルに書く。持ち込みをしないリポは使わない
+- 読む先: その段階のファイルの `MY_SERVICE_ACCOUNT_KEY` と `NEXT_PUBLIC_FIREBASE_PROJECT_ID` のプロジェクト。呼ぶ API は設定を読む 1 つだけ(`@/lib/firebase/server` の `readPasswordHashKeys`。要る権限と付け方: `src/lib/firebase/README.md`)
+- 書く物: 値の違う名前の行だけ(書き手は `lib.envFile.mjs` の `writeEnvValue`)。ほかの行は変えない。全部合っていれば書かない
+- 断る(何も書かない): ファイルが無い / 段階の印 `APP_ENV` が無い・違う / 4 つの名のどれかが 2 行以上ある / シェルから継いだ読む先の値がファイルと違う(別のプロジェクトの鍵を書かない)/ Firebase から読めない
+- `.env.<段階>.local` に同じ名があれば知らせるだけ(読む時はそちらが勝つ)
+- 本番(`--env production`): 読んで比べた後、書く物がある時だけ、`env-production` と同じ守り `guardDeploy`(種類 `env_production`)を書く直前に通す。端末は `production` と打つ、非対話は方針 `manual` と人の `/allow evp` の 1 回分。読めない時・書く物が無い時は許可を使わない
+- 報告は名前と「書いた / そのまま」だけ。終了コード: 0 = 書いた・もう合っている / 1 = 断った・読めない・守りが止めた
+- Vercel には書かない。本番の値の届け方は 2 つ:
+  - `pnpm live`: Vercel の本番に無い名前を、デプロイの前に `.env.production` から足す(ある名前は上書きしない)
+  - 先に入れる・入れ替える: 4 行だけのファイルを作って `env-add` に渡し、終わったら消す(値は画面に出ない。`.env.production` をそのまま渡すと余分な名前で断られる)。許可はここでもう 1 回分
+
+```bash
+(umask 077; grep '^FIREBASE_PASSWORD_HASH_' .env.production > .env.password-keys.local)
+pnpm ops vercel env-add FIREBASE_PASSWORD_HASH_SIGNER_KEY FIREBASE_PASSWORD_HASH_SALT_SEPARATOR FIREBASE_PASSWORD_HASH_ROUNDS FIREBASE_PASSWORD_HASH_MEM_COST production --value-file=.env.password-keys.local
+rm .env.password-keys.local
+```
+
 ## Internals
 
 - `lib.status.ts` = 判定と出力の純関数(罫線は `scripts/workflow/init/lib.grid.ts` の `renderGrid`)。値は受け取らず、ファイルごとに「名前に値が入っているか」「手元の URL を指すか」の判定の関数だけを受ける(値から判定するのは `status.ts` の中だけ)
 - 特定の env の名前を道具が特別扱いする所は無い: 段ごとの扱いはセットアップ定義の env の項目の印で書く
 - env ファイルの読み方は `scripts/workflow/backend-selection/lib.mjs` の `parseEnvFile`(`#` の行・`export`・引用符を読む)
+- `lib.passwordKeys.ts` = `firebase-password-keys` の本体(読み手と守りは入口が渡す)
 - env ファイルの書き手は 1 つ: `lib.envFile.mjs`(値の受け取り `readValueInput`・`readValuesInput`・`writeEnvValue`・`envValueText`)。`pnpm ops vercel env-add` の本番の `.env.production` もここで書く
 
 ## Verification
 
-- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値・skip の鍵(Vercel にある名前)は作らない、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・need.connection(開いた用途で出る・利用機能は用途の名前・どれも閉なら対象外)・Vercel の本番の名前(手元に無い・手元の URL を満たして 設定済み（Vercel）・手元にだけある名前は 手元のみ（デプロイ時に反映）で VERCEL_ は数えず読んでいない時は分けない・読めない時の 1 行・読んだ時は確かめ方の行なし)・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・名前 2 つ以上の受け取り・断る形で何も書かない・値を出さない・守りは前半の後で書く前)
+- `pnpm test scripts/operations/setup`(`env.test.ts` = 段階の印・上書きしない・足りない秘密だけ足す・ファイルごとに別の値・skip の鍵(Vercel にある名前)は作らない、`status.test.ts` = 出る・出ない・任意・一部の欠け・after の順・値を出さない・選択表に無い口・印 optionalIn / publicUrlIn・Vercel の行・need.connection(開いた用途で出る・利用機能は用途の名前・どれも閉なら対象外)・Vercel の本番の名前(手元に無い・手元の URL を満たして 設定済み（Vercel）・手元にだけある名前は 手元のみ（デプロイ時に反映）で VERCEL_ は数えず読んでいない時は分けない・読めない時の 1 行・読んだ時は確かめ方の行なし)・箱の表(区分の順・one / each・自動生成・利用機能・状態の言葉・ホスティング)・未設定の内訳、`envFile.test.mjs` = 書き手が読み手と同じ値に戻る・置き換え / 末尾・名前 2 つ以上の受け取り・断る形で何も書かない・値を出さない・守りは前半の後で書く前、`passwordKeys.test.ts` = 鍵 4 つを足す・置き換える・合っていれば書かず守りも呼ばない・断る形・ほかの行は字面のまま・値を出さない)
 
 ## Related
 
