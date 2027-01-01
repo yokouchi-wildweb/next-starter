@@ -24,6 +24,8 @@ const state = {
   lastSearch: null as Record<string, unknown> | null,
   lastCreate: null as Record<string, unknown> | null,
   isNewUser: true,
+  /** users の行のメール(userService.findLoginNameValues の答え) */
+  storedEmail: "a@example.com",
   /** 選んだ実装(Firebase)の身元の subject(providerAccountOf の元。null = 身元なし) */
   accountSubject: "acc-1" as string | null,
   /** 提供元のアカウントにつながる外部の提供元(空 = メールとパスワードのアカウント) */
@@ -92,6 +94,7 @@ mock.module("@/domains/core/user/services/server/userService", {
         calls.push(`user:${userId}`);
         return state.found;
       },
+      findLoginNameValues: async () => ({ role: "user", email: state.storedEmail }),
       search: async (params: Record<string, unknown>) => {
         state.lastSearch = params;
         return { results: [{ id: "u1" }], total: 1 };
@@ -171,8 +174,8 @@ before(async () => {
           return state.existing ? { accountId: "other", email, disabled: false, hasPassword: true } : null;
         },
         getAccount: async (accountId: string) => ({ accountId, email: null, disabled: false, hasPassword: state.hasPassword }),
-        updateAccount: async (accountId: string, input: { password?: string }) => {
-          calls.push(`updateAccount:${accountId}:${input.password}`);
+        updateAccount: async (accountId: string, input: { password?: string; email?: string }) => {
+          calls.push(`updateAccount:${accountId}:${input.email && !input.password ? `email=${input.email}` : input.password}`);
           if (state.createError) throw state.createError;
         },
       }) as unknown as import("@/lib/authBackend/server").AuthOperations,
@@ -193,6 +196,7 @@ beforeEach(() => {
   state.lastSearch = null;
   state.lastCreate = null;
   state.isNewUser = true;
+  state.storedEmail = "a@example.com";
   state.accountSubject = "acc-1";
   state.hasPassword = true;
   state.issuer = "";
@@ -274,6 +278,26 @@ test("createWithIdentity account: 戻る利用者が選んだ実装のアカウ�
   ]);
 });
 
+test("createWithIdentity account: Gmail の点違いで戻る人は、ログインの名前もパスワードより先に入力のアドレスへ。意図は 2 つとも同じ TX で閉じる", async () => {
+  const { prepareSignupAccount } = await import("./createWithIdentity");
+  state.storedEmail = "abc@gmail.com";
+  const input = { email: "a.bc@gmail.com", password: "pw-new-123", existingUserId: "u-old" };
+  const prepared = await prepareSignupAccount(input);
+  await m.createWithIdentity({ ...base, email: input.email, account: prepared, existingUserId: "u-old" });
+  assert.deepEqual(calls, [
+    "intent:open:set_login_email",
+    "updateAccount:acc-1:email=a.bc@gmail.com",
+    "intent:open:set_password",
+    "updateAccount:acc-1:pw-new-123",
+    "createSignupUser:u-old",
+    `link:u-old:${FIREBASE}:acc-1:lifecycle-tx`,
+    "grant:login:idn-1",
+    "intent:done:i1:u-old:lifecycle-tx",
+    "intent:done:i2:u-old:lifecycle-tx",
+  ]);
+  assert.equal(state.lastCreate?.email, "a.bc@gmail.com");
+});
+
 test("prepareSignupAccount: 同じメールは 409、ほかの提供元の誤りはそのまま。discardSignupAccount は作ったアカウントを消す", async () => {
   const { prepareSignupAccount, discardSignupAccount } = await import("./createWithIdentity");
   state.createError = "exists";
@@ -350,7 +374,7 @@ test("userProviderAccount の auth の項目: ログインの名前(メールは
   state.accountSubject = "acc-1";
   // Google がつながったままパスワードを足したアカウント: メールはログインの名前なので提供元へ書く
   assert.deepEqual(await item.setLoginEmail({ userId: "u1", email: "b@example.com" }), { intentId: "i1" });
-  assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:undefined"]);
+  assert.deepEqual(calls, ["intent:open:set_login_email", "updateAccount:acc-1:email=b@example.com"]);
 });
 
 /** 口 auth の選んだ実装を local にして fn を回す */

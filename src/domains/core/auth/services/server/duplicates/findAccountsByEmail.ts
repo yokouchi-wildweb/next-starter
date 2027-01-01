@@ -3,7 +3,9 @@
 // 同じメールの利用者が居るかと、居ればその人のログインの手段(D86 D91 (c)、auth.signupFlow の重複の確かめ)。
 // 確かめる所: 確かめのリンクを送る時(POST /api/auth/links/signup)・外部の提供元からの戻り・最後は DB の一意 users_email_uq。
 // - メールは正規化して比べる(normalizeEmail。users.email はこの形で保存する = 部分一意 users_email_uq なので、
-//   user の listByNormalizedEmail は正規化した入力を保存した値とそのまま比べる)。読む行は一意が数える行の全部(論理削除の行も、D73)
+//   user の listBySameMailbox は正規化した入力を保存した値と比べる)。読む行は一意が数える行の全部(論理削除の行も、D73)
+// - Gmail は点違いの行も同じ人と見る(D178)。選び方: 本登録済みが 1 人でも居れば当たり(ぴったり同じ行が先)→
+//   居なければ、ぴったり同じ行が在ればその行だけで決める(点違いの退会者を戻すと、入力のアドレスが一意にぶつかる)→ 無ければ点違いの行を下の順で
 // - 論理削除の行(管理者の削除)だけが持つアドレス = unavailable(D122: 呼び手は断る ../signup/withdrawn.ts EmailUnavailableError、
 //   戻さず作り直さない。管理者の削除は本人の退会ではない = D63 の戻す・断るの外)。送信で一意にぶつかる 500 にしない
 // - 当たり = 本登録済みの状態(USER_REGISTERED_STATUSES)の利用者。退会済みだけの時は withdrawn: true(当たりにしない、
@@ -43,10 +45,10 @@ export type DuplicateCheckResult = {
 };
 
 /** 読む利用者の最小の形 */
-export type DuplicateUserRow = { id: string; status: string; createdAt?: Date | null; deletedAt?: Date | null; sessionsInvalidatedAt?: Date | null };
+export type DuplicateUserRow = { id: string; email: string | null; status: string; createdAt?: Date | null; deletedAt?: Date | null; sessionsInvalidatedAt?: Date | null };
 
 export type FindAccountsDeps = {
-  /** 正規化したメールの行の全部(論理削除の行も。deletedAt で見分ける) */
+  /** 正規化したメールと同じ受信箱の行の全部(論理削除の行も。deletedAt で見分ける) */
   listUsers: (normalizedEmail: string, tx?: DbTransaction) => Promise<DuplicateUserRow[]>;
   isRegistered: (status: string) => boolean;
   /** パスワードを持つか(自前の資格 または 選んだ実装のメールのアカウント) */
@@ -69,10 +71,12 @@ export function createFindAccountsByEmail(deps: FindAccountsDeps) {
   return async function findAccountsByEmail(email: string, options: FindAccountsOptions): Promise<DuplicateCheckResult> {
     const normalized = normalizeEmail(email);
     if (!normalized) return NONE;
-    const all = await deps.listUsers(normalized, options.tx);
-    const rows = all.filter((row) => !row.deletedAt);
-    const hit = rows.find((row) => deps.isRegistered(row.status));
+    const found = await deps.listUsers(normalized, options.tx);
+    const exact = found.filter((row) => row.email === normalized);
+    const hit = [...exact, ...found].find((row) => !row.deletedAt && deps.isRegistered(row.status));
     if (!hit) {
+      const all = exact.length > 0 ? exact : found;
+      const rows = all.filter((row) => !row.deletedAt);
       const deleted = rows.length === 0 ? all.find((row) => row.deletedAt) : undefined;
       if (deleted) return { ...NONE, unavailable: true, userId: deleted.id };
       const withdrawn = rows.find((row) => row.status === "withdrawn");

@@ -12,6 +12,7 @@
 - src/utils/assets — アセットのパス(assetPath・iconPath・imgPath・videoPath・sePath など)
 - src/utils/bodyScrollLock — body のスクロールロックを参照カウントで持つ純粋関数
 - src/utils/date — 日付の日本語の書式(formatDateJa)と時刻帯の扱い
+- src/utils/gmailMailbox — 同じ Gmail の受信箱かを比べる名前(@ の前の点を除く、gmail.com = googlemail.com)。Gmail でなければ null
 - src/utils/hash — scrypt による文字列のハッシュと照合
 - src/utils/log — 段階つきの開発用ログ
 - src/utils/math — 範囲の乱数・決まった種の乱数・確率の判定

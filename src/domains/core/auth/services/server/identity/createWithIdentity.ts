@@ -7,6 +7,7 @@
 //   createWithIdentity(呼び手の取引の中: 行の作成と意図を閉じる)→ 失敗したら discardSignupAccount(作ったアカウントを消す)。
 //   選んだ口の実装に提供元のアカウントを作る(同じメールのアカウントが在れば 409、ほかの提供元の誤りは 500、未設定はそのまま)。
 //   戻る利用者(existingUserId)が選んだ実装のアカウントを持つなら、作らずにパスワードを替える。
+//   Gmail の点違いで戻る人は users.email が入力のアドレスになるので、そのアカウントのログインの名前も先に替える(D178)。
 //   自前(local)で戻る利用者は、持っている身元によらず ② でハッシュだけを作り、行を戻した後の同じ TX で giveOwnCredential が
 //   自前の身元と資格を 1 つにする(前のパスワードは消える)。ロックの状態も同じ TX、そのメールのログインの失敗の数は確定の後に消す。
 //   自前で新しい人は ② は何も書かず(id とハッシュだけ)、行と同じ TX で自前の身元・login の許可・パスワードの資格を書く(linkCreatedAccount)
@@ -19,14 +20,15 @@ import { REGISTRATION_DEFAULT_ROLE } from "@/domains/core/auth/constants/registr
 import type { User } from "@/domains/core/user/entities";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { UserLifecycleSignup } from "@/domains/core/user/types";
-import { authBackendStatus } from "@/lib/authBackend/server";
+import { AuthAccountExistsError, authBackendStatus } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
+import { DomainError } from "@/lib/errors";
 import { hashPassword } from "@/lib/passwordHash/server";
 
 import { clearPasswordLockStateOfUser } from "../connections/store";
 import { credentialOps, type CredentialIntent } from "../credentials";
 import { clearLoginFailures } from "../loginLimit";
-import { createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
+import { ACCOUNT_EXISTS_MESSAGE, createProviderAccount, removeProviderAccountQuietly } from "./createProviderAccount";
 import type { IdentityKey } from "./findByIdentity";
 import { providerAccountOf } from "./identityReads";
 import { linkCreatedAccount, linkLoginIdentity } from "./linkLoginIdentity";
@@ -35,7 +37,7 @@ import { giveOwnCredential } from "./ownCredential";
 /** 取引の外で用意したメールの登録のアカウント(created = 作った / held = 在る物のパスワードを替えた / own = 自前で戻る人のハッシュだけ) */
 export type PreparedSignupAccount =
   | { kind: "created"; intentId: string | null; accountId: string; localPasswordHash?: string }
-  | { kind: "held"; intent: CredentialIntent; account: IdentityKey }
+  | { kind: "held"; intent: CredentialIntent; emailIntent: CredentialIntent | null; account: IdentityKey }
   | { kind: "own"; hash: string };
 
 export type CreateWithIdentityInput = {
@@ -74,14 +76,28 @@ export async function prepareSignupAccount(input: { email: string; password: str
   }
   const held = input.existingUserId ? await providerAccountOf(input.existingUserId) : null;
   if (held && input.existingUserId) {
+    // メールを先に: 断られても何も変わらない。後が失敗したら意図の照らし合わせが DB の値に戻す
+    const emailIntent = await moveLoginEmail(input.existingUserId, held, input.email);
     const intent = await credentialOps.setPassword({ userId: input.existingUserId, account: held, password: input.password });
-    return { kind: "held", intent, account: held };
+    return { kind: "held", intent, emailIntent, account: held };
   }
   const created = await createProviderAccount({ email: input.email, password: input.password });
   return { kind: "created", ...created };
 }
 
-/** 用意したアカウントを片づける(行の作成が失敗した時。作ったアカウントは消す、替えたパスワードは意図の照らし合わせに任せる、自前で戻る人は何も書いていない) */
+/** 戻る人のアカウントのログインの名前を入力のアドレスにする(users.email と同じなら null)。そのアドレスのアカウントがほかに在れば 409 */
+async function moveLoginEmail(userId: string, account: IdentityKey, email: string): Promise<CredentialIntent | null> {
+  const stored = await userService.findLoginNameValues(userId);
+  if (stored?.email === email) return null;
+  try {
+    return await credentialOps.setLoginEmail({ userId, account, email });
+  } catch (error) {
+    if (error instanceof AuthAccountExistsError) throw new DomainError(ACCOUNT_EXISTS_MESSAGE, { status: 409 });
+    throw error;
+  }
+}
+
+/** 用意したアカウントを片づける(行の作成が失敗した時。作ったアカウントは消す、替えたパスワードとログインの名前は意図の照らし合わせに任せる、自前で戻る人は何も書いていない) */
 export async function discardSignupAccount(prepared: PreparedSignupAccount): Promise<void> {
   if (prepared.kind !== "created") return;
   await removeProviderAccountQuietly({ accountId: prepared.accountId, intentId: prepared.intentId });
@@ -108,6 +124,7 @@ export async function createWithIdentity(input: CreateWithIdentityInput): Promis
     if (prepared.kind === "held") {
       const result = await userService.createSignupUser({ ...common, tx });
       await linkLoginIdentity({ userId: result.user.id, issuer: prepared.account.issuer, subject: prepared.account.subject }, tx);
+      if (prepared.emailIntent) await credentialOps.settle(prepared.emailIntent, { userId: result.user.id, tx });
       await credentialOps.settle(prepared.intent, { userId: result.user.id, tx });
       return { ...result, identity: prepared.account };
     }

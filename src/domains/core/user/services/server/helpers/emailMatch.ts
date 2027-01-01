@@ -3,7 +3,7 @@
 // 1 メール 1 アカウント = 部分一意 users_email_uq(メールの在る行の全部、退会・論理削除の行も)。ぶつかった書き込みは同じ 409 の文に替える
 // 呼び手は @/utils/normalizeEmail で正規化した値を渡す
 
-import { and, eq, ne, type SQL } from "drizzle-orm";
+import { and, eq, ne, sql, type SQL } from "drizzle-orm";
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { isPgUniqueViolation, type DbTransaction } from "@/lib/crud/server";
@@ -22,6 +22,14 @@ export function emailTakenError(message: string = EMAIL_TAKEN_MESSAGE): DomainEr
 
 export function normalizedEmailEquals(normalizedEmail: string): SQL {
   return eq(UserTable.email, normalizedEmail);
+}
+
+/**
+ * 同じ Gmail の箱の行(D178)。mailbox = @/utils/gmailMailbox の gmailMailboxOf の値。
+ * 式と条件は索引 users_gmail_mailbox_idx(entities/user の entity.json・drizzle.ts)と同じ字面にする(違うと索引が効かず全行を読む)
+ */
+export function sameGmailMailbox(mailbox: string): SQL {
+  return sql`(replace(split_part(${UserTable.email}, '@', 1), '.', '') = ${mailbox} and split_part(${UserTable.email}, '@', 2) in ('gmail.com', 'googlemail.com'))`;
 }
 
 /** 投げられた誤りが users_email_uq の一意の違反か(制約の名前は誤り自身か cause に載る) */

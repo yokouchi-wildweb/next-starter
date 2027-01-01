@@ -5,6 +5,7 @@ import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { DomainError } from "@/lib/errors";
+import { gmailMailboxOf } from "@/utils/gmailMailbox";
 
 import { createEmailChange } from "./emailChange";
 
@@ -28,7 +29,8 @@ beforeEach(() => {
 
 const service = createEmailChange({
   currentEmailOf: async (userId) => (state.emails.has(userId) ? state.emails.get(userId)! : undefined),
-  holdersOf: async (email) => state.holders.get(email) ?? [],
+  // 本物(user の listBySameMailbox)と同じく、Gmail は箱の名前で引く
+  holdersOf: async (email) => state.holders.get(gmailMailboxOf(email) ?? email) ?? [],
   issueLink: async (input) => {
     state.issued.push(input);
     return { expiresAt: new Date("2026-12-03T10:00:00Z") };
@@ -85,4 +87,23 @@ test("使う: その間にほかの人が持ったら 409 で書かない", asyn
   await assert.rejects(service.confirmEmailChange({ token: "t" }), codeOf("email_taken"));
   assert.deepEqual(state.written, []);
   assert.deepEqual(state.notified, []);
+});
+
+test("Gmail の点違い: ほかの人の物は送る時も使う時も 409 email_taken", async () => {
+  state.holders.set("abc", ["u2"]);
+  await assert.rejects(service.requestEmailChange({ userId: "u1", email: "a.bc@gmail.com" }), codeOf("email_taken"));
+  state.link = { ...state.link, email: "ab.c@googlemail.com" };
+  await assert.rejects(service.confirmEmailChange({ token: "t" }), codeOf("email_taken"));
+  assert.deepEqual([state.issued, state.written], [[], []]);
+});
+
+test("Gmail の点違い: 自分のアドレスの点違いへは変えられ、入力のまま書く", async () => {
+  state.emails.set("u1", "abc@gmail.com");
+  state.holders.set("abc", ["u1"]);
+  await service.requestEmailChange({ userId: "u1", email: "A.bc@gmail.com" });
+  assert.equal((state.issued[0] as { email: string }).email, "a.bc@gmail.com");
+  state.link = { ...state.link, email: "a.bc@gmail.com" };
+  await service.confirmEmailChange({ token: "t" });
+  assert.deepEqual(state.written, [["u1", "a.bc@gmail.com"]]);
+  assert.deepEqual(state.notified, ["abc@gmail.com"]);
 });

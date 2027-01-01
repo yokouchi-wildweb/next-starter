@@ -37,6 +37,7 @@
 ### アカウントとプロバイダ
 
 - 1 メール 1 アカウント(D73): 同じメールアドレスの `users` 行は 1 つだけ(正規化した形の部分一意 `users_email_uq`、退会・論理削除の行も)。別の登録経路は同じ利用者に身元を足す
+  - Gmail(gmail.com = googlemail.com)は点だけが違うアドレスも同じ人と見る(D178): 新規登録は「登録済み」、メールの変更はほかの人の物なら 409 `email_taken`(自分の点違いへは変えられる)。保存するアドレスと送り先は入力のまま。ログインと再設定は登録したアドレスとぴったり同じ入力だけ。前からある点違いの組はそのまま使える
 - 利用者の識別キーは身元 `(issuer, subject)`(身元の表 `auth_identities`、Internals「身元と用途の表」。ログインの道は 02-5 からここを引く)。メールアドレスは識別キーではない
 - 身元の種類(発行元): 選んだ口の実装のアカウント(Firebase = `https://securetoken.google.com/<projectId>`、subject = Firebase UID)・自前 `"local"`(自前のパスワードの人。口 auth が local なら新規登録・再設定・マイページの設定・管理画面の作成のどれでもでき、firebase なら管理者だけ。Firebase に依存せず、身元 "local" のパスワードの資格 `auth_password_credentials` で認証。ロックの数も資格の行、D97)
   - 自前の身元とパスワードは 1 人に 1 つ。口 auth を firebase から local に移すと、一般の利用者は再設定(か管理者の設定)で自前のパスワードを決めるまでメールとパスワードで入れない。答えの一覧は [Internals.md](Internals.md) の「以前の土台の人」

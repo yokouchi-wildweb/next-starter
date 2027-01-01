@@ -39,6 +39,7 @@ using:
   - console re-creation of a soft-deleted person with only a former base account (kind former): giveOwnAccount after the row is restored, same TX | never for demo creation
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 - email_unique: emails are stored normalized (@/utils/normalizeEmail) and one email = one account across every row (users_email_uq, withdrawn and soft-deleted rows too; D73) | a writer checks with helpers/emailMatch assertEmailFree and wraps raw inserts / updates in withEmailUnique (same 409)
+  - Gmail dot variants: self sign-up and email change look up finders/listBySameMailbox (index users_gmail_mailbox_idx, not unique) | its expression = helpers/emailMatch sameGmailMailbox, change both together
 editing:
 - no_silent_password: newPassword with no password route → 400, never success
 read: statuses → Overview | roles, bulk, search, avatar, list → Usage | columns, createSignupUser → src/domains/core/user/API.md API | mypage, cleanup, lifecycle → src/domains/core/user/Extension.md Extension | deletion, history → src/domains/core/user/Internals.md Internals

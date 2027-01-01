@@ -187,6 +187,13 @@
       "where": "email IS NOT NULL"
     },
     {
+      "name": "users_gmail_mailbox_idx",
+      "expressions": [
+        "replace(split_part(\"users\".\"email\", '@', 1), '.', '')"
+      ],
+      "where": "split_part(email, '@', 2) in ('gmail.com', 'googlemail.com')"
+    },
+    {
       "name": "users_role_idx",
       "fields": [
         "role"

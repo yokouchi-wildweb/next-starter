@@ -4,7 +4,7 @@ import { userBase } from "./userBase";
 import { checkAdminUserExists } from "./finders/checkAdminUserExists";
 import { listActiveByEmail } from "./finders/listActiveByEmail";
 import { listActiveByNormalizedEmail } from "./finders/listActiveByNormalizedEmail";
-import { listByNormalizedEmail } from "./finders/listByNormalizedEmail";
+import { listBySameMailbox } from "./finders/listBySameMailbox";
 import { findIdentityUser } from "./finders/findIdentityUser";
 import { findLoginNameValues } from "./finders/findLoginNameValues";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
@@ -75,8 +75,8 @@ export const userService = {
   listActiveByEmail,
   // 正規化したメールで引く(auth の重複の確かめ。退会済みも返す)
   listActiveByNormalizedEmail,
-  // 正規化したメールで引く、論理削除の行も(auth の重複・メールの変更の確かめ。users_email_uq が数える行の全部)
-  listByNormalizedEmail,
+  // 同じ受信箱の行を引く、論理削除の行も(auth の重複・メールの変更の確かめ。Gmail は点違いも、ほかはぴったり同じ行)
+  listBySameMailbox,
   checkAdminUserExists,
   // ログインの名前(メール)とロールだけ(auth の資格の意図の照合が読む。論理削除済みも返す)
   findLoginNameValues,

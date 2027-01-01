@@ -69,8 +69,7 @@ async function makeUser(kinds: Kind[], status: "withdrawn" | "pending" | "active
 }
 
 /** メールの登録で戻る(本登録の送信の取引と同じ形)。fail = 戻した後に取引を失敗させる */
-async function rejoin(userId: string, { fail = false } = {}) {
-  const email = emailOf(userId);
+async function rejoin(userId: string, { fail = false, email = emailOf(userId) } = {}) {
   const account = await m.prepareSignupAccount({ email, password: NEW_PASSWORD, existingUserId: userId });
   return m.runAsSystem(() =>
     m.withAfterCommit(undefined, async (tx) => {
@@ -122,6 +121,16 @@ describe("自前の口で戻る人(実 DB)", { skip }, () => {
       assert.deepEqual([now.credential?.failed_login_count, now.credential?.locked_until, now.credential?.last_failed_login_at], [0, null, null]);
     });
   }
+
+  test("Gmail の点違いで戻る: 同じ users.id、メールは入力のアドレスになる", async () => {
+    const userId = await makeUser(["own"], "withdrawn");
+    const local = `rejoin${userId.replaceAll("-", "")}`;
+    await m.db.update(m.UserTable).set({ email: `${local}@gmail.com` }).where(m.eq(m.UserTable.id, userId));
+    const typed = `${local.slice(0, 6)}.${local.slice(6)}@gmail.com`;
+    const result = await rejoin(userId, { email: typed });
+    assert.deepEqual([result.user.id, result.isRejoin, result.user.email], [userId, true, typed]);
+    assert.equal((await stateOf(userId)).own.length, 1);
+  });
 
   test("取引が失敗したら、状態も前の資格もロックもそのまま", async () => {
     const userId = await makeUser(["own"], "withdrawn");

@@ -38,6 +38,11 @@ export const UserTable = pgTable(
   (table) => ({
     // 1 メール 1 アカウント(D73): メールの在る行の全部(退会・論理削除の行も)で一意。値は書き手が正規化して書く
     emailUnique: uniqueIndex("users_email_uq").on(table.email).where(sql`email IS NOT NULL`),
+    // 同じ Gmail の箱(点違い)を引く索引(D178)。既にある組は触らないので一意にしない。
+    // 式と条件は services/server/helpers/emailMatch.ts の sameGmailMailbox と同じ字面
+    gmailMailboxIdx: index("users_gmail_mailbox_idx")
+      .on(sql`replace(split_part(${table.email}, '@', 1), '.', '')`)
+      .where(sql`split_part(email, '@', 2) in ('gmail.com', 'googlemail.com')`),
     // Analytics ユーザーフィルタ用（roles ホワイトリスト + デモ除外サブクエリ）
     roleIdx: index("users_role_idx").on(table.role),
     isDemoIdx: index("users_is_demo_idx").on(table.isDemo),

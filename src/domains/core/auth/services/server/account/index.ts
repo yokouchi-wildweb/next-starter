@@ -1,13 +1,13 @@
 // src/domains/core/auth/services/server/account/index.ts
 // アカウントの口(auth.account)の本物の束。メールアドレスの変更・登録 = ./emailChange.ts、本人のパスワード = ./password.ts(保存先 ./attachPassword.ts)、
 // 連携サービス = ./connections.ts、ログインして連携する = ./claimTicket.ts
-// 本物: 利用者の読み書き = user の userService・listByNormalizedEmail、リンク = ../verificationLinks、知らせ = messaging(auth.emailChanged・
+// 本物: 利用者の読み書き = user の userService・listBySameMailbox、リンク = ../verificationLinks、知らせ = messaging(auth.emailChanged・
 // auth.loginAdded・auth.passwordChanged)、パスワードを持つ人 = ../reset の holderOfUser、提供元の読み手は呼び手(route)が渡す
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
 import { messagingService } from "@/domains/core/messaging/services/server";
-import { listByNormalizedEmail } from "@/domains/core/user/services/server/finders/listByNormalizedEmail";
+import { listBySameMailbox } from "@/domains/core/user/services/server/finders/listBySameMailbox";
 import { userService } from "@/domains/core/user/services/server/userService";
 import type { ConnectionProviderRegistry } from "@/lib/authBackend/server";
 
@@ -39,8 +39,8 @@ export const { requestEmailChange, confirmEmailChange } = createEmailChange({
     const user = await userService.get(userId);
     return user ? (user.email ?? null) : undefined;
   },
-  // 論理削除の行も持ち主(users_email_uq が数える行の全部。送る時に 409、使う時の一意のぶつかりにしない)
-  holdersOf: async (email) => (await listByNormalizedEmail(email)).map((user) => user.id),
+  // 論理削除の行も持ち主(users_email_uq が数える行の全部。送る時に 409、使う時の一意のぶつかりにしない)。Gmail の点違いの行も持ち主(D178)
+  holdersOf: async (email) => (await listBySameMailbox(email)).map((user) => user.id),
   issueLink: (input) => issueLink(input),
   consumeLink: (token, kind) => consumeLink(token, kind),
   writeEmail: async (userId, email) => {

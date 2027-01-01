@@ -92,12 +92,13 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 | 口(`@/domains/core/auth/services/server/…`。正規化だけ `@/utils`) | 引数 → 戻り値 | 中身 |
 |------|------|------|
 | `@/utils/normalizeEmail` の `normalizeEmail` | `(s)` → 文字列 | 前後の空白を除き NFC で小文字(Gmail の点・+ は残す、D91 (a))。比べる・書くメールはいつもこの値 |
+| `@/utils/gmailMailbox` の `gmailMailboxOf` | `(正規化したメール)` → 文字列 \| null | 同じ Gmail の箱かを比べる名前(@ の前の点を除く、gmail.com = googlemail.com、D178)。Gmail でなければ null。使うのは登録済みか・ほかの人の物かの確かめだけ |
 | `verificationLinks` の `issueLink` | `({ kind: signup \| reset \| email_change, email, userId?, context })` → `{ expiresAt }` | 値はハッシュだけを `auth_verification_links` に書き、メール(新規 = `auth.verification`、入口 entry = `auth.earlyRegistration`、再設定 = `auth.passwordReset`、メールの変更・登録 = `auth.emailChange`)で `/auth/continue?t=<値>&k=<種類>` を送る。同じ種類 × 宛先の前のリンクは使えなくなる |
 | `verificationLinks` の `consumeLink` | `(token, kind, tx?)` → `{ kind, email, userId, context }` | 『続ける』の POST だけが呼ぶ(GET では使わない、D65)。1 回だけ。無い・使用済み・期限切れ・種類違いは同じ 400 `link_invalid` |
 | `registrationTicket` の `openTicket` / `readTicket` / `closeTicket` | `(content, tx?)` → `{ token, ticket }` / `(token, tx?)` → 券 \| null / `(id, tx)` | 券の値はハッシュだけを `auth_registration_tickets` に。中身 = 確かめたメール・入口・外部の身元と受け取った情報・行き先(同じオリジンの相対パスだけ)・印(招待・流入)。フォームの取引の中で閉じる |
 | `registrationTicket` の `openTicketFromSignupLink` | `(token)` → `{ token, ticket }` | 新規登録のリンクを使い切り、同じ取引で券を開く |
 | `registrationTicket` の Cookie の口 | `setTicketCookie` / `ticketTokenOf` / `clearTicketCookie` | Cookie `reg_ticket`: httpOnly・本番 secure・sameSite lax・path /・券の期限まで |
-| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, unavailable, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。行は一意 `users_email_uq` が数える全部(論理削除の行も)を読み、論理削除の行(管理者の削除)だけが持つアドレスは `unavailable: true`(呼び手が 403 `email_unavailable` で断る、戻す行にしない、D122)。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
+| `duplicates` の `findAccountsByEmail` | `(email, { providers, tx? })` → `{ registered, means, providers, withdrawn, unavailable, userId, returning }` | 同じメール(正規化)の本登録済みの利用者と手段: `password`(ログイン・再設定へ)/ `providers`(`[{ name, label }]`、外部だけの人)/ `none`。行は一意 `users_email_uq` が数える全部(論理削除の行も)を読み、論理削除の行(管理者の削除)だけが持つアドレスは `unavailable: true`(呼び手が 403 `email_unavailable` で断る、戻す行にしない、D122)。Gmail は点違いの行も読む(D178): 本登録済みが 1 人でも居れば当たり(ぴったり同じ行が先)、居なければぴったり同じ行、それも無ければ点違いの行で決める。退会済みだけは `withdrawn: true`(当たりにしない)。戻せる行(退会者、無ければ古い仮の行 pending)は `returning: { userId, status }`。提供元の項目は呼び手が `connectionProviderRegistry.list()` を渡す |
 
 - 寿命と回数(`authConfig.links`・`authConfig.registrationTicket`): リンク 60 分・送り直しの間は置かない(D139)・宛先ごとに 1 時間 5 回(429 `link_email_limited`、rateLimit の scope `auth.linkEmail`)・券 60 分。IP ごとはルートの rateLimit
 - `POST /api/auth/links/signup` `{ email, entry?: "signup" | "entry", destination? }`(門番 signup): 使い捨て・Hide My Email の扱いは今までと同じ。本登録済みに当たればメールを送らず 200 `{ status: "registered", means, providers }`(D86)、管理者が削除した(論理削除の)行だけが持つアドレスは 403 `{ message, code: "email_unavailable", details: { contactPath } }`(D122、送らない)、ほかは 200 `{ status: "sent" }`(退会済みだけの時も送る)。スイッチ `authConfig.userEmailPassword` が切なら何より先に 403 `{ message, code: "email_password_closed" }`(送らない)。招待の保留コードはリンクの値が運ぶ
@@ -136,7 +137,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 - 券を開く所: `POST /api/auth/links/continue`(メール)・外部の提供元の戻り(新しい身元・入口 `intent=signup` の退会者・古い仮の行、`connections/login.ts`)。退会者のログイン(`POST /api/auth/local/login`・Firebase のログイン・外部の提供元の入口 login)は 403 `account_unavailable`(券もセッションも出さない、D124)
 - `GET /api/auth/signup/ticket`(門番 signup): 200 `{ email(表示だけ D76), entry, method, provider: { name, label } | null, initialName(外部 = 提供元の表示名、ほか空。退会者の戻りも同じ D124), rejoin, needsPassword(メールの登録だけ), destination }` / 400 `ticket_invalid`(無い・期限切れ・戻す人の退会より前に開いた券、submit も同じ)/ 409 / 403(`withdrawn_refused`・`email_unavailable`・`email_password_closed` = メールの券でスイッチ `userEmailPassword` が切、submit も同じ)。何も書かない
 - `POST /api/auth/signup/submit`(門番 signup、回数 signupRegister + signupSubnet、reCAPTCHA REGISTER): 本文 `SignupSubmitSchema` = `{ name, password?, agreeToTerms: true, consents?: { [項目の name]: 値 }, role?, profileData?, inviteCode? }`(誰かとメールは券が持つ)
-  - 1 つの節目の取引: 券を消す(同じ券の 2 回目 = 400 `ticket_invalid`)→ `createWithIdentity` → 外部の身元は情報の入れ物と用途 login の `granted` → 規約の同意の行(legal `recordTermsConsents`: 利用規約・プライバシーポリシー、版 = `lastUpdatedAt` ?? `enactedAt`)→ 受け口 `signupConsents` の項目
+  - 1 つの節目の取引: 券を消す(同じ券の 2 回目 = 400 `ticket_invalid`)→ Gmail は箱ごとの錠(`signup/mailboxLock.ts`)を取って相手を決め直す(その間に点違いの登録が済んでいれば 409 `already_registered`)→ `createWithIdentity` → 外部の身元は情報の入れ物と用途 login の `granted` → 規約の同意の行(legal `recordTermsConsents`: 利用規約・プライバシーポリシー、版 = `lastUpdatedAt` ?? `enactedAt`)→ 受け口 `signupConsents` の項目
   - コミットの後(失敗しても登録は止めない): プロフィール・流入経路・招待コード(フォームの値 → 券の印 → 招待リンクの Cookie)・milestone `user_registered`・登録完了のメール → `bindVerifiedIdentity`(認証時刻 = 券を開いた時)→ `establishSession`
   - 200 `{ userId, destination, requiresReactivation, rejoin, inviteCode }`(users の行は返さない)+ セッションの Cookie、券・流入・招待の Cookie を消す / 400(入力・パスワード無し・券)/ 409(`already_registered`・名前の重複)/ 403 `withdrawn_refused`
 - 外部の提供元の戻りの失敗: `/login?login_error=email_required`(提供元がメールを返さない D75)・`already_registered&means=<password|providers|none>&provider=<名前>`(D86 D91 (c))・`withdrawn`。始めた画面の行き先は `returnTo`
@@ -148,7 +149,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
-| `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(退会者・論理削除の行も = `users_email_uq` が数える行の全部、D91 (h) D73)が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
+| `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(退会者・論理削除の行も = `users_email_uq` が数える行の全部、D91 (h) D73。Gmail は点違いの行も、D178)が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
 | `confirmEmailChange` | `({ token })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が資格の操作の 3 段(意図 → 提供元のログインの名前 = パスワードを持つ人だけ → 本体の TX で `users.email` と意図を閉じる、D58 (1) D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
 
 - `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_email_limited`
@@ -172,7 +173,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 - `AccountDetails` のパスワードの項目: 持つ = 変更 / 持たずメールあり = 設定 / メールも無い = メールの画面へ(先に『メールを登録』)
 
 - やめた道: 前のメールの確かめの送信・確定の route と hook、Firebase の同期のメールの変更、口 authClient の確かめの code の操作・パスワードの変更(名前の対応は告知 .notices/20261203-193000-account.md の 4)
-- 同時に使い切った時のぶつかりの最後の守りは一意 `users_email_uq`(書き込みが 409)
+- 同時に使い切った時のぶつかりの最後の守りは一意 `users_email_uq`(書き込みが 409)。Gmail の点違いどうしの同時の変更には最後の守りが無い(どちらも既にアカウントを持つ人なので、数は増えない)
 
 ### 本人のパスワード・連携サービス・ログインして連携する(auth.account、02-7)
 

@@ -52,7 +52,7 @@ using:
 - connection_withdraw: on withdrawal the userLifecycle item connections removes non-login grants, revokes their keys, deletes emptied identities; login grants stay
 - hard_delete: provider accounts go only via the outbox jobs of plugs/userLifecycle/providerAccount (one job per account, former Firebase ones too)
 - registration_ticket: between a verified email / identity and the form submit = registrationTicket (auth_registration_tickets + httpOnly cookie reg_ticket) | no users row before the submit
-- email_normalize: every email compare and store = normalizeEmail (@/utils/normalizeEmail) | the same-email check = duplicates findAccountsByEmail
+- email_normalize: every email compare and store = normalizeEmail (@/utils/normalizeEmail) | same-person check = duplicates findAccountsByEmail (Gmail dots ignored)
 - connection_uses: an external connection's use = an item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the concept's owner domain | a provider × use request is built by one side only | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only
 - connection_events: a provider webhook = the provider item's webhook part + auth's receiver /api/webhook/[provider] (always open, no fork route) | per-event work = an item <domain>/plugs/connectionEvents/<name>.ts {provider, kinds, handle(ctx, tx)} in the concept's owner domain
   - one event = one TX: external effects via enqueueOutbox only | a throw rolls back and the replay cron retries up to RECEIPT_MAX_ATTEMPTS | handlers also run with identity null (no subject, unknown account)

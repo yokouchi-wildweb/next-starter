@@ -13,9 +13,10 @@ user の README の API を分けた文書。列・型・スキーマと、公�
 - `signupIp`: 登録時 IP（referral / 管理画面が参照）
 - `metadata`: JSONB。`loginHistory`（直近ログイン履歴）等を格納
 
-- 秘匿カラムは無い: パスワードのハッシュとロックの数は auth のパスワードの資格の表（`auth_password_credentials`、D97）。メールで引くのは `finders/listActiveByEmail.ts`（論理削除されていない行、auth の自前のログインが自前の身元を持つ行を選ぶ）・`finders/listActiveByNormalizedEmail.ts`（退会済みも返す、論理削除は飛ばす。auth のパスワードの再設定が読む）・`finders/listByNormalizedEmail.ts`（論理削除の行も = `users_email_uq` が数える行の全部。auth の重複・メールの変更の確かめが読む）。`localCredentials.ts` は口 auth の local の store が呼ぶ書き込みだけ（メールを、自前の身元の利用者の id の行へ）。
+- 秘匿カラムは無い: パスワードのハッシュとロックの数は auth のパスワードの資格の表（`auth_password_credentials`、D97）。メールで引くのは `finders/listActiveByEmail.ts`（論理削除されていない行、auth の自前のログインが自前の身元を持つ行を選ぶ）・`finders/listActiveByNormalizedEmail.ts`（退会済みも返す、論理削除は飛ばす。auth のパスワードの再設定が読む）・`finders/listBySameMailbox.ts`（論理削除の行も。Gmail は点違いの行も、ほかはぴったり同じ行 = `users_email_uq` が数える行。auth の重複・メールの変更の確かめが読む）。`localCredentials.ts` は口 auth の local の store が呼ぶ書き込みだけ（メールを、自前の身元の利用者の id の行へ）。
 
 - メール（D73 D91 (a)）: 保存する形は `normalizeEmail`（前後の空白・NFC・小文字。スキーマの `email` が書く前にそろえる）。1 メール 1 アカウント = 部分一意 `users_email_uq`（メールの在る行の全部、退会・論理削除の行も。アドレスを空けるのは物理削除だけ）。書く前の確かめと書いた時のぶつかりは `helpers/emailMatch.ts`（`assertEmailFree`・`withEmailUnique`）で同じ 409「同じメールアドレスのユーザーが既に存在します」
+  - Gmail の点違い（D178）: 同じ箱かは `@/utils/gmailMailbox`、DB の条件は `helpers/emailMatch.ts` の `sameGmailMailbox`、索引は `users_gmail_mailbox_idx`（一意ではない: 前からある点違いの組はそのまま）。管理画面の作成・編集は今まで通りぴったり同じアドレスだけを断る
 
 - 電話番号: 保存する形は `normalizePhoneNumber`（`PhoneNumberSchema` が受けた時にそろえる）。書く前の確かめは `helpers/assertPhoneAvailability.ts`（前の形で保存した行・退会・論理削除の行にも当たる。409「この電話番号は既に使用されています」）。退会で空く決まりは [Internals.md「電話番号」](./Internals.md#電話番号)
 
