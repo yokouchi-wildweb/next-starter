@@ -1,5 +1,6 @@
 // 移行 messaging:overrides-to-simple の変換の検査(純関数、DB なし)
-// - 書き換えの無い時の新しい値が、今の連絡の定義(指令 23 の後)の values と同じ(凍結した旧い値と並べ方の誤りを捕まえる。後で足した見出しは除く)
+// - 書き換えの無い時の新しい値が、今の連絡の定義(指令 23 の後)の values と同じ(凍結した旧い値と並べ方の誤りを捕まえる。後で足した見出しは除き、
+//   後で文言を直した連絡は移行の時の値と比べる)
 // - 形ごと: 本文の一部だけ書き換え = 本文の行 / 同じ鍵の欄 = 今の版で書き直し / 消えた欄だけ = 捨てる / 汎用のブロック = 段落の文
 // 実行: pnpm test src/domains/core/messaging/scripts/migrations
 import { test } from "node:test";
@@ -27,13 +28,22 @@ const DEFINITIONS = [
 ];
 /** 移行の後に定義を消した連絡(残高の変更の知らせ、D249)。手順 RECIPES は過去の移し替えの記録として凍ったまま持つ */
 const REMOVED_KEYS = ["wallet.adjustmentNotice"];
+/** 移行の後に定義の文言を直した連絡の、移行の時の values。手順 RECIPES の旧い文は凍ったままなので、今の定義ではなくこれと比べる */
+const VALUES_AT_MIGRATION: Record<string, Record<string, unknown>> = {
+  "auth.passwordReset": {
+    subject: "パスワードのリセット",
+    heading: "パスワードのリセット",
+    body: "パスワードリセットのリクエストを受け付けました。\n\n以下のボタンをクリックして、新しいパスワードを設定してください。\n\nこのメールに心当たりがない場合は、無視してください。\nパスワードは変更されません。",
+    button: { label: "パスワードをリセットする", url: "{{resetUrl}}" },
+  },
+};
 
-test("14 本の手順(定義が残る 13 本): 書き換えの無い時の新しい値 = 今の連絡の定義の values(シンプル)", () => {
+test("14 本の手順(定義が残る 13 本): 書き換えの無い時の新しい値 = 連絡の定義の values(シンプル、後で文言を直した 1 本は移行の時の値)", () => {
   assert.deepEqual(Object.keys(RECIPES).sort(), [...DEFINITIONS.map((d) => d.key), ...REMOVED_KEYS].sort());
   for (const definition of DEFINITIONS) {
     assert.equal(definition.layout, "simple", definition.key);
     // 旧い形に見出しが無かった連絡(statement・notice)は、後で定義に件名と同じ見出しを足した(D244)。移行は見出しの行を作らないので見出しを除いて比べる
-    const expected: Record<string, unknown> = { ...definition.values };
+    const expected: Record<string, unknown> = { ...(VALUES_AT_MIGRATION[definition.key] ?? definition.values) };
     if (!("heading" in RECIPES[definition.key]!.old)) delete expected.heading;
     assert.deepEqual(newCodeValues(definition.key), expected, definition.key);
   }
