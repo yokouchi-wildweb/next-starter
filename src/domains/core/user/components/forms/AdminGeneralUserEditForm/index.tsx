@@ -9,6 +9,7 @@ import { useToast } from "@/lib/toast";
 import { AppForm } from "@/lib/formSuite";
 import { Button } from "@/components/Button/Button";
 import { Flex } from "@/components/Layout/Flex";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 import { ControlledField } from "@/lib/formSuite";
 import { ControlledTextInput } from "@/lib/formSuite";
 import { ControlledCheckGroupInput } from "@/lib/formSuite";
@@ -46,7 +47,7 @@ export default function GeneralUserEditForm({
   const { showToast } = useToast();
   const { trigger, isMutating } = useUpdateUser();
   // ユーザータグは常設(門番の規則を持たない、設定 D64・D115)
-  const { data: userTags = [] } = useUserTagList();
+  const { data: userTags, isLoaded: tagsLoaded, isLoading: tagsLoading, error: tagsError, mutate: reloadTags } = useUserTagList();
   const tagOptions = userTags.map((tag) => ({ value: tag.id, label: tag.name, color: tag.color ?? undefined }));
 
   const submit = async (values: FormValues) => {
@@ -81,14 +82,25 @@ export default function GeneralUserEditForm({
       pending={isMutating}
       fieldSpace="lg"
     >
-      {tagOptions.length > 0 && (
+      {/* タグが本当に無い時だけ欄を出さない。読めるまでは読み込み中か理由を出す */}
+      {(!tagsLoaded || tagOptions.length > 0) && (
         <ControlledField
           control={control}
           name="user_tag_ids"
           label="ユーザータグ"
-          renderInput={(field) => (
-            <ControlledCheckGroupInput field={field} options={tagOptions} displayType="bookmark" colorMap={TAG_COLOR_STYLES} />
-          )}
+          renderInput={(field) =>
+            tagsLoaded ? (
+              <ControlledCheckGroupInput field={field} options={tagOptions} displayType="bookmark" colorMap={TAG_COLOR_STYLES} />
+            ) : (
+              <LoadPendingNotice
+                size="sm"
+                isLoading={tagsLoading}
+                error={tagsError}
+                fallbackMessage="ユーザータグを取得できませんでした"
+                onReload={() => void reloadTags()}
+              />
+            )
+          }
         />
       )}
       <ControlledField

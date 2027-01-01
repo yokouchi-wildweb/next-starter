@@ -24,7 +24,8 @@ export type UserTagListProps = {
 
 /**
  * ユーザータグをカラー付きバッジで表示するコンポーネント
- * タグIDを渡すと、内部でマスターデータをキャッシュ参照して色付き表示する
+ * タグIDを渡すと、内部でマスターデータをキャッシュ参照して色付き表示する。
+ * 名前を読めるまで(失敗も)は件数だけ「タグ n 件」と出す(タグが無いと見せない。読み直しは SWR が自分で行う)
  */
 export function UserTagList({
   tagIds,
@@ -32,7 +33,7 @@ export function UserTagList({
   direction = "row",
   space = "2xs",
 }: UserTagListProps) {
-  const { data: allTags = [] } = useUserTagList({
+  const { data: allTags, isLoaded } = useUserTagList({
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
   });
@@ -45,6 +46,13 @@ export function UserTagList({
       .filter((t): t is UserTag => t !== undefined);
   }, [tagIds, allTags]);
 
+  if (!isLoaded && tagIds && tagIds.length > 0) {
+    return (
+      <SolidBadge size={size} variant="muted">
+        タグ {tagIds.length} 件
+      </SolidBadge>
+    );
+  }
   if (displayTags.length === 0) return null;
 
   return (

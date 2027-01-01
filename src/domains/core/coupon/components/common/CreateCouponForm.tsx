@@ -10,6 +10,7 @@ import { CouponCreateFields } from "@/domains/core/coupon/entities/form";
 import { useCreateCoupon } from "@/domains/core/coupon/hooks/useCreateCoupon";
 import { CouponTypeOptions } from "@/domains/core/coupon/constants/couponField";
 import { useCouponCategories } from "@/domains/core/coupon/hooks/useCouponCategories";
+import { categoryFieldPatch } from "./categoryFieldPatch";
 import { CouponForm } from "./CouponForm";
 import { useRouter } from "@/lib/unsavedGuard";
 import { useToast, useLoadingToast } from "@/lib/toast";
@@ -36,7 +37,8 @@ function filterSettingsField(name: string, discountMode?: string): boolean {
 }
 
 export default function CreateCouponForm({ redirectPath = "/" }: Props) {
-  const { categories, categoryInfoList } = useCouponCategories();
+  const categoriesQuery = useCouponCategories();
+  const { categoryInfoList } = categoriesQuery;
 
   const methods = useForm<CouponCreateFields>({
     resolver: zodResolver(CouponCreateSchema) as Resolver<CouponCreateFields>,
@@ -103,7 +105,7 @@ export default function CreateCouponForm({ redirectPath = "/" }: Props) {
       onCancel={() => router.push(redirectPath)}
       fieldPatches={[
         { name: "type", options: officialOnlyOptions },
-        { name: "category", options: categories, placeholder: "カテゴリを選択" },
+        categoryFieldPatch(categoriesQuery),
       ]}
       insertAfter={
         settingsFields.length > 0

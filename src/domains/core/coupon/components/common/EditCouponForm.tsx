@@ -11,6 +11,7 @@ import type { Coupon } from "@/domains/core/coupon/entities";
 import { useUpdateCoupon } from "@/domains/core/coupon/hooks/useUpdateCoupon";
 import { CouponTypeOptions } from "@/domains/core/coupon/constants/couponField";
 import { useCouponCategories } from "@/domains/core/coupon/hooks/useCouponCategories";
+import { categoryFieldPatch } from "./categoryFieldPatch";
 import { CouponForm } from "./CouponForm";
 import { useRouter } from "@/lib/unsavedGuard";
 import { useToast, useLoadingToast } from "@/lib/toast";
@@ -38,7 +39,8 @@ function filterSettingsField(name: string, discountMode?: string): boolean {
 }
 
 export default function EditCouponForm({ coupon, redirectPath = "/" }: Props) {
-  const { categories, categoryInfoList } = useCouponCategories();
+  const categoriesQuery = useCouponCategories();
+  const { categoryInfoList } = categoriesQuery;
 
   // buildFormDefaultValues で settings オブジェクトごと defaultValues に入る
   // react-hook-form がドット記法で settings.* を自動解決する
@@ -108,7 +110,7 @@ export default function EditCouponForm({ coupon, redirectPath = "/" }: Props) {
       fieldPatches={[
         { name: "code", disabled: true },
         { name: "type", disabled: true, options: officialOnlyOptions },
-        { name: "category", options: categories, placeholder: "カテゴリを選択" },
+        categoryFieldPatch(categoriesQuery),
       ]}
       insertAfter={
         settingsFields.length > 0

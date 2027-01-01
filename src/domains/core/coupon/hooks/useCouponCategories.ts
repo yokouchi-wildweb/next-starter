@@ -19,7 +19,11 @@ type UseCouponCategoriesReturn = {
   /** 一度でも結果を受け取ったか(空と未取得の見分け) */
   isLoaded: boolean;
   isLoading: boolean;
+  /** 読み直している間も true */
+  isValidating: boolean;
   error: Error | undefined;
+  /** 読み直す */
+  reload: () => void;
 };
 
 /**
@@ -34,7 +38,7 @@ type UseCouponCategoriesReturn = {
  * // categoryInfoList[0].settingsFields = [{ name: "discountValue", ... }]
  */
 export function useCouponCategories(): UseCouponCategoriesReturn {
-  const { data, error, isLoading } = useSWR(SWR_KEY, getCouponCategories);
+  const { data, error, isLoading, isValidating, mutate } = useSWR(SWR_KEY, getCouponCategories);
 
   const categoryInfoList = data ?? [];
   const categories: CouponCategoryOption[] = categoryInfoList.map(({ value, label }) => ({
@@ -47,6 +51,8 @@ export function useCouponCategories(): UseCouponCategoriesReturn {
     categories,
     isLoaded: data !== undefined,
     isLoading,
+    isValidating,
     error,
+    reload: () => void mutate(),
   };
 }
