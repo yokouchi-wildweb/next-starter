@@ -45,7 +45,7 @@ export function useRelationChoices(apiPath: string | null) {
   };
 }
 
-type RelationReloadButtonProps = Pick<ButtonStyleProps, "size" | "variant"> & {
+type RelationReloadButtonProps = Partial<Pick<ButtonStyleProps, "size" | "variant">> & {
   choices: Pick<ReturnType<typeof useRelationChoices>, "error" | "reload">;
   /** 元のボタンの文 */
   label: string;
