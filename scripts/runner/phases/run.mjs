@@ -3,7 +3,9 @@
 //   対象なし = 全部の対象の check(generate)を順に / <対象> = その 1 つ / --phase=<段階>[,<段階>…] = そのどれかに乗る物だけ(phases.json の段階の名前。
 //   複数なら after の順に 1 回ずつ、env PHASE はその対象が乗る最初の段階)
 //   各対象の入口(phase.json の check / generate のファイル)を、.mjs/.js は node、.ts は tsx(+ server-only の下駄)で起動する。
-//   引数は入口にそのまま渡し、env PHASE=<段階 | ->を付ける。
+//   引数は入口にそのまま渡し、env PHASE=<段階 | ->を付ける。引数を取る入口は phase.json の args に形を書く: 無い入口に -- の後を渡すと
+//   何も起動せずに止まる(exit 2)。-- の前の知らない旗・2 つ目の対象も同じ。
+//   --help / -h(-- の前か、-- の直後)= 対象の入口(対象なし = このファイル)の先頭のコメントを出すだけで、どの入口も起動しない(../usage.mjs)
 //   features の機能が閉じていれば飛ばし「機能 <名前> が閉じているので飛ばした」を必ず出す。
 //   offline の段階(build・build:post)に乗る対象の check は、DB・外部の env を外し(未設定にする。"" は値なので `??` に残り、
 //   "https://${id}.web.app" のような組み立てを壊す)、netGuard.mjs を preload して起動し、外に届こうとしたら落とす。
@@ -15,7 +17,7 @@
 //   宣言として読む(outputs の古い形もそろえて読む、D313)。... の無い値は exit 2
 //   リポ = cwd の git の直下(自分の置き場所ではない): 遅れた fork で先端の版を git archive で .flux/tip/<sha>/ に取り出して走らせても(/flux TIP TOOLS)、
 //   宣言・入口・features.ts はその fork の木から読む
-//   exit 0 = 全部通る(対象なし含む)| 1 = 落ちた・外に届いた | 2 = 宣言の誤り(知らない段階・欄・入口のファイル・after の循環)
+//   exit 0 = 全部通る(対象なし含む)| 1 = 落ちた・外に届いた | 2 = 宣言・引数の誤り(知らない段階・欄・旗・入口のファイル・after の循環。対象を名指した時は入口の 2 も)
 import { spawnSync } from "node:child_process";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +25,7 @@ import { changedFiles, globToRegExp } from "./changed.mjs";
 import { MARK } from "./netGuard.mjs";
 import { OFFLINE_ENV } from "./offlineEnv.mjs";
 import { PhaseError, loadPhases, scanTargets } from "./scan.mjs";
+import { helpAsked, isHelp, usageOf } from "../usage.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export { changedFiles, globToRegExp };
@@ -42,6 +45,12 @@ export function command(repo, file, offline) {
   return [process.execPath, [...guard, file]];
 }
 
+/** pnpm check / generate 自身の旗か(対象の入口への引数は -- の後) */
+const OWN_FLAG = (a) => a === "--all" || a.startsWith("--phase=") || a.startsWith("--range=");
+
+/** 対象の入口への引数の形(pnpm generate cron [-- --plan <hobby|pro>])。取らない入口は対象まで */
+const usageLine = (mode, t) => `pnpm ${mode} ${t.name}${t.decl.args?.[mode] ? ` [-- ${t.decl.args[mode]}]` : ""}`;
+
 /** 本体: { code, lines }(テストは scriptsDir・repo・log を渡す) */
 export function run(argv, { repo = join(HERE, "../../.."), scriptsDir = join(repo, "scripts"), log = console.log, changed = changedFiles } = {}) {
   const mode = argv[0];
@@ -52,9 +61,20 @@ export function run(argv, { repo = join(HERE, "../../.."), scriptsDir = join(rep
   const sep = argv.indexOf("--");
   const own = sep < 0 ? argv.slice(1) : argv.slice(1, sep);
   const pass = sep < 0 ? [] : argv.slice(sep + 1);
+  const names = own.filter((a) => !a.startsWith("-"));
+  const help = helpAsked(own) || isHelp(pass[0]);
+  if (help && !names.length) {
+    log(usageOf(fileURLToPath(import.meta.url)));
+    return 0;
+  }
+  const strange = help ? [] : [...own.filter((a) => a.startsWith("-") && !OWN_FLAG(a)), ...names.slice(1)];
+  if (strange.length) {
+    log(`phases: 止まる — 知らない引数 ${strange.join(" ")}(何も起動していません)。対象の入口への引数は -- の後: pnpm ${mode} [<対象>] [--phase=<段階>] [--all] [--range=<前>...<先>] [-- <入口への引数>]`);
+    return 2;
+  }
   const phase = own.find((a) => a.startsWith("--phase="))?.slice("--phase=".length) ?? null;
   const phaseList = phase ? phase.split(",").map((g) => g.trim()).filter(Boolean) : null;
-  const name = own.find((a) => !a.startsWith("--")) ?? null;
+  const name = names[0] ?? null;
   const all = own.includes("--all");
   const rangeArg = own.find((a) => a.startsWith("--range="));
   const range = rangeArg === undefined ? undefined : rangeArg.slice("--range=".length);
@@ -77,6 +97,11 @@ export function run(argv, { repo = join(HERE, "../../.."), scriptsDir = join(rep
     log(`phases: 対象 ${name} が無い(phase.json を持つ対象: ${targets.map((t) => t.name).join(", ") || "なし"})`);
     return 2;
   }
+  if (help) {
+    const t = targets.find((x) => x.name === name);
+    log(t.decl[mode] ? `${usageLine(mode, t)}\n\n${usageOf(join(t.dir, t.decl[mode]))}` : `phases: ${name} に ${mode} の入口は無い`);
+    return 0;
+  }
   // explicit の段階(build:post = 組み上がった物が要る)だけに乗る対象は、その段階か名前で呼んだ時だけ回す
   const explicitPhases = Object.entries(phases.phases).filter(([, g]) => g.explicit).map(([n]) => n);
   const onlyExplicit = (t) => (t.decl.phases ?? []).length > 0 && (t.decl.phases ?? []).every((g) => explicitPhases.includes(g));
@@ -85,6 +110,12 @@ export function run(argv, { repo = join(HERE, "../../.."), scriptsDir = join(rep
   if (!picked.length) {
     log(`phases: ${mode}${phase ? ` --phase=${phase}` : ""}${name ? ` ${name}` : ""}: 対象なし`);
     return 0;
+  }
+  // 引数を取らない入口に引数を渡しても黙って捨てられ、頼んでいない全部の書き込みが走る: 起動の前に止める
+  const refusing = pass.length ? picked.filter((t) => !t.decl.args?.[mode]) : [];
+  if (refusing.length) {
+    log(`phases: 止まる — 引数 ${pass.join(" ")} を取らない入口: ${refusing.map((t) => t.name).join(", ")}(何も起動していません)。形: ${refusing.map((t) => usageLine(mode, t)).join(" / ")}`);
+    return 2;
   }
   let states = null;
   if (picked.some((t) => t.decl.features?.length)) {
@@ -142,7 +173,7 @@ export function run(argv, { repo = join(HERE, "../../.."), scriptsDir = join(rep
       code = 1;
     } else if (r.status !== 0) {
       log(`phases: ${label}: ${mode} が落ちた(exit ${r.status})`);
-      code = 1;
+      code = name && r.status === 2 ? 2 : 1;   // 名指しの 1 つは入口の「引数の誤り・未検証」(2)をそのまま返す
     } else log(`phases: ${label}: ${mode} 通る`);
   }
   return code;

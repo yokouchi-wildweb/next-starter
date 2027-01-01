@@ -27,13 +27,13 @@ import { loadCronTasks, scheduledCronTasks } from "./discover";
 
 const VERCEL_SCHEMA_URL = "https://openapi.vercel.sh/vercel.json";
 
-function readFlag(args: string[], name: string): string | undefined {
-  const index = args.indexOf(`--${name}`);
-  return index >= 0 ? args[index + 1] : undefined;
-}
-
 async function main() {
   const args = process.argv.slice(2).filter((arg) => arg !== "--");
+  // --plan <値> だけ。ほかの引数を捨てて書き始めない
+  if (args.length > 0 && !(args.length === 2 && args[0] === "--plan")) {
+    console.error(`✗ 知らない引数です: ${args.join(" ")}\nUsage: pnpm generate cron [-- --plan <${CRON_PLANS.join("|")}>]`);
+    process.exit(2);
+  }
   const repoRoot = path.resolve(import.meta.dirname, "../../..");
   const declared = readVercelPlan(repoRoot);
   if (declared.error) {
@@ -41,7 +41,7 @@ async function main() {
     process.exit(1);
   }
   const file = path.join(repoRoot, "vercel.json");
-  const flagged = readFlag(args, "plan");
+  const flagged: string | undefined = args[1];
   if (flagged !== undefined && !isCronPlan(flagged)) {
     console.error(`Usage: pnpm generate cron [-- --plan <${CRON_PLANS.join("|")}>]`);
     process.exit(1);

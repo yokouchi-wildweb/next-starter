@@ -1,6 +1,7 @@
 {
   "check": "check.mjs",
   "generate": "generateAll.mjs",
+  "args": {"check": "--compare [<Domain>...] [<旗>] | --parity <git-ref> [<旗>]", "generate": "[<Domain>] [--only <categories>] [--dry-run] [-i] | --delete <Domain> --confirm <snake_name> | --unmark [<Domain>]"},
   "phases": ["forge:pre", "ship"],
   "after": ["role"],
   "watch": ["src/domains/**", "src/app/admin/**", "src/registry/**", "src/**/plugs/formInputs/**", "src/lib/domain/**", "src/lib/forkOwnership/**", "src/lib/districtMap/**", "src/lib/libPackage/**", "src/lib/stringCase/**", "src/lib/plainObject/**", "scripts/structure/domain/**", "scripts/structure/registry/**", "tsconfig.json", "eslint-rules/resolve-import.mjs", "package.json", "pnpm-lock.yaml", "scripts/runner/phases/**", "scripts/runner/preload/**", "src/lib/cacheTags/limits.mjs", "src/lib/cacheTags/node.mjs"],

@@ -1,7 +1,7 @@
 // pnpm generate domain [-- <Domain>] / pnpm generate domain -- --delete の振り分け（index.mjs の本体）。宣言(domain.json と entities/<登録名>/entity.json)は手で書く（対話で組み立てる入口は無い）
 
 import { createWorkspace } from "../domain/workspace.mjs";
-import { getCliArgs, parseOnlyOption, takeValueOption } from "./args.mjs";
+import { argsProblem, getCliArgs, parseOnlyOption, takeValueOption } from "./args.mjs";
 import { runDelete } from "./delete.mjs";
 import { runUnmark } from "./unmark.mjs";
 import { runGenerate } from "./generate.mjs";
@@ -24,6 +24,11 @@ export async function main() {
   } catch (err) {
     console.error(err.message);
     process.exit(1);
+  }
+  const problem = argsProblem(args);
+  if (problem) {
+    console.error(`${problem}（何も書いていません）\n${USAGE}`);
+    process.exit(2);
   }
   const hasGenerate = args.includes("--generate");
   const hasAll = args.includes("--all");

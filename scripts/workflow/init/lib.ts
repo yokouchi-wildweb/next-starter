@@ -309,7 +309,7 @@ export function buildSteps(root: string, input: LoadedAnswers, runner: Runner, o
     },
     {
       id: "vercel",
-      what: `vercel.json(pnpm generate cron --plan ${answers.vercel_plan ?? "hobby"}、同じなら書かない)`,
+      what: `vercel.json(pnpm generate cron -- --plan ${answers.vercel_plan ?? "hobby"}、同じなら書かない)`,
       state: () => "run",
       apply: (r) => runner("pnpm", ["generate", "cron", "--", "--plan", answers.vercel_plan ?? "hobby"], r),
     },

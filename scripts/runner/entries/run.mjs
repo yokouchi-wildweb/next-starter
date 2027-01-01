@@ -3,11 +3,13 @@
 //   <対象> = scripts/<種類>/<対象>/(fork が直下に足したフォルダも同じ規則)、<動作> = そのフォルダの直下の <動作>.{mjs,js,ts}。
 //   動作にならない物: *.test.* と lib.*、そのフォルダの phase.json が名指す段階の入口(pnpm check / generate で呼ぶ)、下のフォルダの中(部品の置き場。動作の間で共有する物はここへ)。
 //   .ts は tsx + server-only の下駄、.mjs / .js は node で起動し、残りの引数はそのまま渡す。終了コードは動作のものを返す。
-//   対象・動作を省くと一覧を出す(exit 0)。知らない種類・対象・動作は止める(exit 2)。
+//   --help / -h(動作の引数の最初の -- より前か、先頭の -- の直後)= 動作を起動せず、そのファイルの先頭のコメントを出す(exit 0、../usage.mjs)。
+//   対象・動作を省くと(その位置の --help も)一覧を出す(exit 0)。知らない種類・対象・動作は止める(exit 2)。
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { helpAsked, isHelp, usageOf } from "../usage.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXTS = [".mjs", ".js", ".ts"];
@@ -57,7 +59,7 @@ export function run(argv, { repo = join(HERE, "../../.."), log = console.log, sp
   const [targetName, actionName, ...rest] = restArgv[0] === "--" ? restArgv.slice(1) : restArgv;
   const targets = listTargets(join(repo, "scripts", kind));
   const line = (t) => `  ${t.name}: ${t.actions.map((a) => a.name).join(" ") || "(動作なし)"}`;
-  if (!targetName) {
+  if (!targetName || isHelp(targetName)) {
     log([`usage: ${cmd} <対象> <動作> [<引数>...]`, ...targets.map(line)].join("\n"));
     return 0;
   }
@@ -66,7 +68,7 @@ export function run(argv, { repo = join(HERE, "../../.."), log = console.log, sp
     log(`${KINDS[kind]}: 対象 ${targetName} が無い(対象: ${targets.map((t) => t.name).join(", ") || "なし"})`);
     return 2;
   }
-  if (!actionName) {
+  if (!actionName || isHelp(actionName)) {
     log([`usage: ${cmd} ${target.name} <動作> [<引数>...]`, line(target)].join("\n"));
     return 0;
   }
@@ -76,6 +78,10 @@ export function run(argv, { repo = join(HERE, "../../.."), log = console.log, sp
     return 2;
   }
   const file = join(target.dir, action.file);
+  if (helpAsked(rest)) {
+    log(usageOf(file));
+    return 0;
+  }
   if (extname(file) === ".ts") return spawn("npx", ["tsx", "--import", "./scripts/runner/preload/serverOnly.mjs", file, ...rest], repo);
   return spawn(process.execPath, [file, ...rest], repo);
 }

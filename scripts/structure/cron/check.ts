@@ -4,7 +4,7 @@
 //
 // 使い方:
 //   pnpm check cron                 # 手元で検査（pnpm live 系もデプロイ前に実行する）
-//   pnpm check cron --vercel-build  # build の段階(pnpm check --phase=build)から。Vercel 上のビルド（VERCEL=1）のときだけ検査し、それ以外は何もしない
+//   pnpm check cron -- --vercel-build  # build の段階(pnpm check --phase=build)から。Vercel 上のビルド（VERCEL=1）のときだけ検査し、それ以外は何もしない
 //
 // 失敗する条件:
 // - vercel.json が無い・repo.json に vercel.plan が無い（全部の fork が Vercel にデプロイする、D393。デプロイ前のリポも宣言と生成で通る）

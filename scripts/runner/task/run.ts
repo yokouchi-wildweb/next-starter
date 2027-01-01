@@ -7,6 +7,7 @@
 //   pnpm task <task-name>
 //   pnpm task expire-pending-purchases      # 定期タスク（平らな名前）
 //   pnpm task wallet:lots-init -- --all      # ドメインのタスク・移行（<ドメイン>:<名前>）
+//   pnpm task [<task-name>] --help  # 使い方だけ(何も走らせず、env も読まない。./help.ts)
 //   pnpm task --list            # 登録済みタスク一覧
 //   pnpm task --due             # 今の分（UTC）に schedule が一致する定期タスクを順に実行
 //
@@ -29,6 +30,8 @@
 // package.json の task スクリプトは scripts/runner/preload/serverOnly.mjs を preload する
 // （タスクが `import "server-only"` を持つ server コードに届くため。テストと同じ理由）。
 
+// --help は env より先(./help.ts: 使い方を出して終わる)
+import "./help";
 // env ファイルを最初に読む(./env.ts: 後ろの import が @/lib/drizzle を読む前に DATABASE_URL を入れる)
 import "./env";
 

@@ -251,6 +251,23 @@ test("入口の一覧: 書く・読む入口は guardEntry、prepare の利用�
   for (const rel of [...WRITE_ENTRIES, ...READ_ENTRIES, ...PREPARE_USERS, ...DEPLOY_ENTRIES]) assert.doesNotMatch(read(rel), /from ["']dotenv["']/, rel);
 });
 
+test("--help / -h: env ファイルを読む前・確認の前に、入口の先頭のコメントを出して exit 0(一時の入口。env ファイルの無いフォルダで)", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "guard-help-"));
+  dirs.push(dir);
+  const guard = JSON.stringify(path.join(ROOT, "scripts/runner/guard/index.ts"));
+  writeFileSync(path.join(dir, "push.ts"), `// 反映の使い方\n//   --force\nimport { guardEntry } from ${guard};\nguardEntry({ write: true, db: true, what: "x" });\nconsole.log("RAN");\n`);
+  writeFileSync(path.join(dir, "live.ts"), `// デプロイの使い方\nimport { guardDeploy } from ${guard};\nguardDeploy("x", true);\nconsole.log("RAN");\n`);
+  const run = (file: string, args: string[]) => spawnSync(process.execPath, [path.join(ROOT, "node_modules/tsx/dist/cli.mjs"), path.join(dir, file), ...args], { cwd: dir, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+  for (const args of [["--help"], ["-h"], ["--", "--help"], ["--env", "production", "--help"]]) {
+    const r = run("push.ts", args);
+    assert.deepEqual([r.status, r.stdout], [0, "反映の使い方\n  --force\n"], args.join(" ") + r.stderr);
+  }
+  assert.deepEqual([run("live.ts", ["--help"]).status, run("live.ts", ["--help"]).stdout], [0, "デプロイの使い方\n"]);
+  const plain = run("push.ts", []);
+  assert.equal(plain.status, 1);
+  assert.match(plain.stderr, /\.env\.development がありません/);
+});
+
 test("デプロイ(指令 45 の事故の形): 非対話の pnpm live:all は許可が無ければ --confirm=production を付けても何も打たずに拒否、dep の許可があれば vercel --prod に進み許可を使う(偽の vercel。進む側はルームが無効で、このチェックアウトに人の許可が無い時だけ)", (t) => {
   const bin = mkdtempSync(path.join(tmpdir(), "fake-vercel-"));
   dirs.push(bin);

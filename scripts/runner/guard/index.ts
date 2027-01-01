@@ -18,6 +18,7 @@
 //   方針と許可の読み手は devcheck の物(lib.kinds.mjs・lib.allow.mjs)をそのまま使う(読み方は 1 つ)。
 // デプロイ(env ファイルを読まない)は confirmProduction だけを通す。
 // 守りの旗(--env・--confirm)は process.argv から外して入口に渡す(--dry-run は入口の物なので残す)。
+// --help / -h は守りの前に使い方(入口の先頭のコメント)を出して exit 0(../usage.mjs。env も DB も読まない)。
 // 同期で動く(tsx の CJS で先頭から呼べるように。確認の入力は標準入力から 1 行を同期で読む)。README.md
 
 import { closeSync, existsSync, openSync, readFileSync, readSync, writeSync } from "node:fs";
@@ -28,6 +29,7 @@ import { parse } from "dotenv";
 import { APP_ENVS, type AppEnv } from "../../../src/lib/appEnv";
 import { parseRepoJson } from "../../../src/lib/forkOwnership/node.mjs";
 import { consumePermit, readPermit } from "../../workflow/devcheck/lib.allow.mjs";
+import { helpAsked, usageOf } from "../usage.mjs";
 import { agentPolicyFromFile, policyKeyOf, switchOf } from "../../workflow/devcheck/lib.kinds.mjs";
 import { checkoutRoot } from "../../workflow/dev-tab/lib";
 
@@ -272,6 +274,13 @@ function stripGuardFlags(): void {
   process.argv.splice(2, process.argv.length - 2, ...rest);
 }
 
+/** --help / -h なら入口の使い方を出して終わる(env ファイルを読む前・何かを打つ前) */
+function stopOnHelp(): void {
+  if (!helpAsked(process.argv.slice(2))) return;
+  console.log(usageOf(process.argv[1]));
+  process.exit(0);
+}
+
 const fail = (error: unknown): never => {
   if (error instanceof GuardError) {
     console.error(`✗ ${error.message}`);
@@ -285,6 +294,7 @@ const fail = (error: unknown): never => {
  * 守りの旗を process.argv から外す。通らなければ理由を出して exit 1(何もしない)
  */
 export function guardEntry(options: ResolveOptions): WriteTarget {
+  stopOnHelp();
   try {
     const target = resolveTarget(process.argv.slice(2), options, realIO());
     for (const [key, value] of Object.entries(target.values)) if (process.env[key] === undefined) process.env[key] = value;
@@ -298,6 +308,7 @@ export function guardEntry(options: ResolveOptions): WriteTarget {
 
 /** デプロイの入口: 本番に出す時だけ確認(env ファイルは読まない)。kind = 非対話の本番を通す種類(Vercel の env は env_production)。守りの旗を外す */
 export function guardDeploy(what: string, production: boolean, kind: DangerKind = "deploy"): void {
+  stopOnHelp();
   try {
     const flags = parseGuardFlags(process.argv.slice(2));
     if (production) confirmProduction(flags, realIO(), what, kind)?.consume();   // 許可を消すのはここだけ

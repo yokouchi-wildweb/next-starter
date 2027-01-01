@@ -12,6 +12,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
+import { helpAsked, usageOf } from "../../runner/usage.mjs";
 import { buildSteps, runSteps } from "./steps.mjs";
 import { changedTables, snapshotTables } from "./tables.mjs";
 
@@ -32,7 +33,12 @@ function exec(step) {
 }
 
 function main() {
-  const options = parseForgeArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (helpAsked(argv)) {
+    console.log(usageOf(import.meta.filename));
+    return;
+  }
+  const options = parseForgeArgs(argv);
 
   const before = snapshotTables(rootDir);
   const { ok } = runSteps(buildSteps({ lint: options.lint }), { exec });

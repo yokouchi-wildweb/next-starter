@@ -15,6 +15,7 @@ pnpm ops <対象> <動作> [<引数>...]                # 手で使う操作・�
 ```
 
 - 例: `pnpm workflow worktree new <branch>` / `pnpm workflow notices pickCheck <commit>` / `pnpm ops db inspect tables` / `pnpm ops features list`
+- `--help` / `-h`(動作の引数の最初の `--` より前か、先頭の `--` の直後)= 動作を起動せず、そのファイルの先頭のコメントを出す(exit 0、`scripts/runner/usage.mjs`)。動作を書く時は先頭のコメントに使い方を書く。後ろの `--` の先(走らせる命令・打つ文)はそのまま渡す
 - 終了コードは動作のもの。対象・動作を省くと一覧(exit 0)、知らない種類・対象・動作は止める(exit 2)
 
 ## Internals

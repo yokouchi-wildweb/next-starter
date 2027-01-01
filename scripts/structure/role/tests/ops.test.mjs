@@ -294,6 +294,17 @@ test("ロールの一覧の並び(= enum user_role): 設定 user の roleOrder �
   }
 });
 
+test("段階の入口 generateAll.mjs: 知らない引数・<roleId> の後の余る引数は、何も生成せずに exit 2", () => {
+  const roles = path.join(root, "src/domains/core/user/extensions/roles.ts");
+  const before = fs.readFileSync(roles, "utf8");
+  for (const args of [["--help"], ["contributor", "--help"], ["contributor", "admin"]]) {
+    const r = run("generateAll.mjs", ...args);
+    assert.equal(r.status, 2, args.join(" ") + r.stdout + r.stderr);
+    assert.match(r.stderr, /知らない引数です/);
+  }
+  assert.equal(fs.readFileSync(roles, "utf8"), before);
+});
+
 test("pnpm generate role -- --profile: ID か --all が必須、見つからない = 1", () => {
   assert.equal(run("generateProfile.mjs").status, 1);
   const missing = run("generateProfile.mjs", "nobody");

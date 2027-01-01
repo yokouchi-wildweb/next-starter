@@ -2,6 +2,7 @@
 //   引数なし / 旗だけ   = 全ドメインを生成(index.mjs --generate --all <旗>。例: -- --dry-run、-- --only registry)
 //   <Domain> [<旗>]     = そのドメインを生成(index.mjs --generate <Domain> <旗>。例: -- Sample --dry-run、-- Sample -i)
 //   --delete <Domain> --confirm <snake_name> = 生成物を消す(index.mjs --delete)
+//   知らない旗・2 つ目のドメイン名は、何も読まずに止まる(exit 2、cli/args.mjs)
 //   --unmark [<Domain>] = generate: false のドメインから生成物の印を外す(index.mjs --unmark、D222)
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";

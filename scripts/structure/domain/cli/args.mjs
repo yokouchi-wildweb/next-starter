@@ -10,6 +10,23 @@ export function getCliArgs(argv = process.argv) {
   return argv.slice(2).filter((arg) => arg !== "--");
 }
 
+const FLAGS = new Set(["--generate", "--all", "--delete", "--unmark", "-i", "--interactive", "--yes", "--dry-run", "--remove-config"]);
+
+/**
+ * 値を取るオプション(--only・--confirm・--extra)を除いた引数の誤り(無ければ null)。知らない旗・2 つ目のドメイン名・--all とドメイン名の両方を
+ * 黙って捨てると、頼んでいない範囲(全ドメイン)を書く
+ * @param {string[]} args
+ * @returns {string | null}
+ */
+export function argsProblem(args) {
+  const unknown = args.filter((arg) => arg.startsWith("-") && !FLAGS.has(arg));
+  if (unknown.length > 0) return `知らない引数です: ${unknown.join(" ")}`;
+  const names = args.filter((arg) => !arg.startsWith("-"));
+  if (names.length > 1) return `ドメイン名は 1 つです: ${names.join(" ")}`;
+  if (names.length === 1 && args.includes("--all")) return `--all とドメイン名(${names[0]})は一緒に使えません`;
+  return null;
+}
+
 /**
  * 引数列から `--only <list>`（または `--only=<list>`）を取り出す
  * @param {string[]} args getCliArgs() の結果

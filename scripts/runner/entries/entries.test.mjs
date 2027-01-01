@@ -59,6 +59,28 @@ test("入口: 省けば一覧(exit 0)、.mjs は node・.ts は tsx + server-onl
   assert.deepEqual(calls.at(-1), { cmd: "npx", args: ["tsx", "--import", "./scripts/runner/preload/serverOnly.mjs", join(root, "scripts/operations/db/inspect.ts"), "tables"], repo: root });
 });
 
+test("--help: 動作を起動せず、そのファイルの先頭のコメントを出す(exit 0)。後ろの -- の先(走らせる命令・打つ文)はそのまま渡す", () => {
+  const root = fixture({ ...FILES, "scripts/operations/storage/setup-cors.ts": "// バケットの CORS を書く\n//   pnpm ops storage setup-cors <origin>...\nimport x from 'x';\n", "scripts/workflow/tool/block.mjs": "#!/usr/bin/env node\n/**\n * 塊の使い方\n *   二行目\n */\n" });
+  const logs = [];
+  const calls = [];
+  const opts = { repo: root, log: (m) => logs.push(m), spawn: (cmd, args) => (calls.push(args), 3) };
+  for (const rest of [["--help"], ["-h"], ["https://a.example", "--help"], ["--", "--help"], ["--help", "--", "x"]]) {
+    assert.equal(run(["operations", "storage", "setup-cors", ...rest], opts), 0, rest.join(" "));
+    assert.equal(logs.at(-1), "バケットの CORS を書く\n  pnpm ops storage setup-cors <origin>...");
+  }
+  assert.equal(run(["workflow", "tool", "block", "-h"], opts), 0);
+  assert.equal(logs.at(-1), "塊の使い方\n  二行目");
+  assert.equal(run(["workflow", "tool", "go", "--help"], opts), 0);
+  assert.match(logs.at(-1), /go\.mjs: 先頭に使い方のコメントがありません/);
+  assert.equal(run(["workflow", "--help"], opts), 0);
+  assert.match(logs.at(-1), /usage: pnpm workflow <対象> <動作>/);
+  assert.equal(run(["workflow", "tool", "--help"], opts), 0);
+  assert.match(logs.at(-1), /usage: pnpm workflow tool <動作>/);
+  assert.deepEqual(calls, []);
+  assert.equal(run(["workflow", "tool", "block", "tab", "--", "claude", "--help"], opts), 3);
+  assert.deepEqual(calls.at(-1).slice(1), ["tab", "--", "claude", "--help"]);
+});
+
 test("入口: 知らない種類・対象・動作・部品(lib・テスト・下のフォルダ)の名前は止める(exit 2、動作を起動しない)", () => {
   const root = fixture(FILES);
   const logs = [];

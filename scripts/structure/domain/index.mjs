@@ -13,7 +13,7 @@
  *   書き込みの最後に地区の地図 src/registry/district-map.jsonl（ドメインの一覧を含む）を書き直します。
  *
  * 単独の `--` は無視します（`pnpm generate domain -- User` を許容するため）。
- * 失敗時は終了コード 1 で終了します。何も書く前に検査で止まり、書きかけのファイルは残しません。
+ * 知らない旗・2 つ目のドメイン名は終了コード 2、ほかの失敗は終了コード 1 で終了します。何も書く前に検査で止まり、書きかけのファイルは残しません。
  *
  * 例:
  *   node scripts/structure/domain/index.mjs --generate User

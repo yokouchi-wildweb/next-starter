@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { normalizeGateOutputs } from "../../../src/lib/districtMap/node.mjs";
 
 export const KINDS = ["structure", "workflow"];
-export const KEYS = ["check", "generate", "phases", "after", "watch", "features", "outputs", "regions", "tests"];
+export const KEYS = ["check", "generate", "phases", "after", "watch", "features", "outputs", "regions", "tests", "args"];
 /** テストのファイルの形(pnpm test の入口と同じ: scripts/runner/test/scan.mjs の TEST_FILE) */
 const TEST_FILE = /\.test\.(ts|tsx|mts|mjs|js|cjs)$/;
 
@@ -38,6 +38,12 @@ export function validate(decl, dir, phaseNames, { strict = true } = {}) {
     else if (!existsSync(join(dir, decl[k]))) errs.push(`${k} のファイル ${decl[k]} が無い`);
   }
   for (const k of ["phases", "after", "watch", "features", "regions", "tests"]) if (decl[k] !== undefined && !strings(decl[k])) errs.push(`${k} は文字列の配列`);
+  // args: 入口が -- の後に取る引数の形(check / generate ごと)。無い入口に引数を渡すと run.mjs が起動の前に止める
+  if (decl.args !== undefined) {
+    const args = decl.args;
+    if (args === null || typeof args !== "object" || Array.isArray(args) || !Object.keys(args).length) errs.push("args は { check | generate: 引数の形 }");
+    else for (const [k, v] of Object.entries(args)) if (!["check", "generate"].includes(k) || decl[k] === undefined || typeof v !== "string" || !v.trim()) errs.push(`args の ${k} は、この phase.json の入口(check / generate)の引数の形を書く文字`);
+  }
   // tests: check が node --test に渡すテストのファイル(リポ相対)。pnpm test はこれと、テストのファイルそのものの check を回さない(段階 1 回、D389)
   if (strings(decl.tests)) {
     for (const f of decl.tests) {

@@ -2,10 +2,12 @@
 // 実行: pnpm test scripts/structure/forge
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { copyByImports } from "../../../runner/test/lib.copyByImports.mjs";
 import { parseForgeArgs } from "../run.mjs";
 import { POST_TESTS, buildSteps, runSteps } from "../steps.mjs";
 import { changedTables, snapshotTables } from "../tables.mjs";
@@ -77,6 +79,21 @@ test("表の定義の hash: 増えた・消えた・変わったファイルを�
   fs.mkdirSync(path.dirname(drizzle("c/entities")), { recursive: true });
   fs.writeFileSync(drizzle("c/entities"), table("new"));
   assert.deepEqual(changedTables(before, snapshotTables(root)), ["src/domains/a/entities/drizzle.ts", "src/domains/b/entities/drizzle.ts", "src/domains/c/entities/drizzle.ts", "src/domains/core/c/entities/read.ts"]);
+});
+
+test("--help: 生成も検査も始めずに先頭のコメントを出して exit 0(一時の写しで、pnpm は呼ばれたら記録する偽物)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "forge-help-"));
+  tmpDirs.push(dir);
+  await copyByImports({ from: path.resolve(import.meta.dirname, "../../../.."), to: dir, entries: ["scripts/structure/forge/run.mjs"], data: [], nodeModules: true });
+  const bin = path.join(dir, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "pnpm"), `#!/bin/sh\necho "$@" >> "${dir}/calls.log"\n`, { mode: 0o755 });
+  for (const args of [["--help"], ["-h"], ["--", "--help"]]) {
+    const r = spawnSync(process.execPath, [path.join(dir, "scripts/structure/forge/run.mjs"), ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^pnpm forge: [\s\S]*pnpm forge --lint/);
+  }
+  assert.equal(fs.existsSync(path.join(dir, "calls.log")), false);
 });
 
 test("引数: --lint だけ受け付ける", () => {

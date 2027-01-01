@@ -2,7 +2,11 @@
 // 実行: pnpm test scripts/structure/domain/tests/onlyOption.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseOnlyOption } from "../cli/args.mjs";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { argsProblem, parseOnlyOption } from "../cli/args.mjs";
 import { COLLECTION_CHILD_CATEGORIES, GENERATE_CATEGORIES, generateTargets, narrowGenerateTargets } from "../spec/categories.mjs";
 
 test("parseOnlyOption: --only の値をドメイン名と取り違えないよう取り除く", () => {
@@ -21,6 +25,24 @@ test("parseOnlyOption: 値なし・不明なカテゴリはエラー", () => {
   assert.throws(() => parseOnlyOption(["--generate", "--only"]), /カテゴリを指定/);
   assert.throws(() => parseOnlyOption(["--generate", "--only", "--yes"]), /カテゴリを指定/);
   assert.throws(() => parseOnlyOption(["--only", "registry,services"]), /不明なカテゴリ.*services/);
+});
+
+test("argsProblem: 知らない旗・2 つ目のドメイン名・--all とドメイン名の両方は誤り、今の書き方は全部通る", () => {
+  for (const args of [["--generate", "--all"], ["--generate", "--all", "--dry-run", "-i"], ["--generate", "Sample", "--yes", "--interactive"], ["--delete", "Sample", "--remove-config"], ["--unmark"], ["--unmark", "Sample"]]) assert.equal(argsProblem(args), null, args.join(" "));
+  assert.match(argsProblem(["--generate", "--all", "--help"]), /知らない引数です: --help/);
+  assert.match(argsProblem(["--generate", "Sample", "Other"]), /ドメイン名は 1 つです: Sample Other/);
+  assert.match(argsProblem(["--generate", "Sample", "--all"]), /--all とドメイン名/);
+});
+
+test("段階の入口 generateAll.mjs: 知らない引数は使い方を出して exit 2、何も書かない(空の一時フォルダで走らせる)", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "domain-args-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const args of [["--help"], ["--bogus"], ["Sample", "--dry-rum"], ["Sample", "Other"]]) {
+    const r = spawnSync(process.execPath, [path.join(import.meta.dirname, "../generateAll.mjs"), ...args], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 2, `${args.join(" ")}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /何も書いていません[\s\S]*使い方:/);
+  }
+  assert.deepEqual(fs.readdirSync(dir), []);
 });
 
 const onOf = (gen) => GENERATE_CATEGORIES.filter((c) => gen[c]);

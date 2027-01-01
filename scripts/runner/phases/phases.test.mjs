@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -123,7 +123,7 @@ test("順序: after を満たし、同じ段は上流が先で名前順、名簿
 
 test("入口: 全部・対象 1 つ・--phase で選ぶ、落ちたら exit 1、対象なしは exit 0、引数は -- の後を入口へ", (t) => {
   const f = fixture(t);
-  f.add("structure", "domain", { check: "check.mjs", generate: "gen.mjs", phases: ["ship", "forge:post"] }, { "check.mjs": "process.exit(0)\n", "gen.mjs": "process.exit(process.argv.includes('--ok') ? 0 : 3)\n" });
+  f.add("structure", "domain", { check: "check.mjs", generate: "gen.mjs", phases: ["ship", "forge:post"], args: { generate: "--ok" } }, { "check.mjs": "process.exit(0)\n", "gen.mjs": "process.exit(process.argv.includes('--ok') ? 0 : 3)\n" });
   f.add("structure", "routes", { check: "check.mjs", phases: ["ship"] }, { "check.mjs": "process.exit(1)\n" });
   assert.equal(f.exec(["check", "domain"]).code, 0);
   const all = f.exec(["check"]);
@@ -136,6 +136,53 @@ test("入口: 全部・対象 1 つ・--phase で選ぶ、落ちたら exit 1、
   assert.equal(f.exec(["generate", "domain", "--", "--ok"]).code, 0);
   assert.equal(f.exec(["check", "nowhere"]).code, 2);
   assert.equal(f.exec(["check", "--phase=nightly"]).code, 2);
+});
+
+test("--help: -- の前でも直後でも、入口の先頭のコメントを出すだけで何も起動しない(対象なしは入口 run.mjs の物)。後ろの --help は入口へ", (t) => {
+  const f = fixture(t);
+  const gen = (name) => ({ "gen.mjs": `#!/usr/bin/env node\n// 使い方の文 ${name}\n//   二行目\n\n// 別のコメント\nimport { appendFileSync } from "node:fs";\nappendFileSync("ran.txt", "${name} " + process.argv.slice(2).join(" ") + "\\n");\n` });
+  f.add("structure", "domain", { generate: "gen.mjs", phases: ["ship"], args: { generate: "[<Domain>]" } }, gen("domain"));
+  f.add("structure", "registry", { generate: "gen.mjs", phases: ["ship"] }, gen("registry"));
+  const ran = () => (existsSync(join(f.repo, "ran.txt")) ? readFileSync(join(f.repo, "ran.txt"), "utf8") : "");
+  for (const argv of [["domain", "--help"], ["domain", "-h"], ["--help", "domain"], ["domain", "--", "--help"], ["domain", "--", "-h"], ["domain", "--phase=ship", "--help"]]) {
+    const r = f.exec(["generate", ...argv]);
+    assert.equal(r.code, 0, argv.join(" "));
+    assert.match(r.out, /^pnpm generate domain \[-- \[<Domain>\]\]\n\n使い方の文 domain\n  二行目$/);
+  }
+  for (const argv of [["generate", "--help"], ["generate", "--", "--help"], ["check", "-h"]]) {
+    const r = f.exec(argv);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /段階の入口\(pnpm check \/ pnpm generate\)/);
+  }
+  assert.equal(f.exec(["generate", "nowhere", "--help"]).code, 2);
+  assert.equal(ran(), "");
+  assert.equal(f.exec(["generate", "domain", "--", "show", "--help"]).code, 0);
+  assert.equal(ran(), "domain show --help\n");
+});
+
+test("引数: 取らない入口への引数・-- の前の知らない旗・2 つ目の対象は、何も起動せずに exit 2 で形を出す / 名指した入口の 2 はそのまま返す", (t) => {
+  const f = fixture(t);
+  const gen = { "gen.mjs": 'import { appendFileSync } from "node:fs";\nappendFileSync("ran.txt", "x");\nprocess.exitCode = process.argv.includes("--odd") ? 2 : 0;\n' };
+  f.add("structure", "domain", { generate: "gen.mjs", phases: ["ship"], args: { generate: "[<Domain>]" } }, gen);
+  f.add("structure", "registry", { generate: "gen.mjs", check: "gen.mjs", phases: ["ship"], args: { check: "--json" } }, gen);
+  const stops = (argv, re) => {
+    const r = f.exec(argv);
+    assert.equal(r.code, 2, argv.join(" "));
+    assert.match(r.out, re);
+  };
+  stops(["generate", "registry", "--", "--bogus"], /引数 --bogus を取らない入口: registry[\s\S]*形: pnpm generate registry$/);
+  stops(["generate", "--", "Sample"], /取らない入口: registry/); // 対象なし: 1 つでも取らない入口があれば全部を起動しない
+  stops(["generate", "domain", "--dry-run"], /知らない引数 --dry-run[\s\S]*-- の後/);
+  stops(["generate", "domain", "--phase", "ship"], /知らない引数 --phase ship/);
+  stops(["generate", "domain", "registry"], /知らない引数 registry/);
+  assert.equal(existsSync(join(f.repo, "ran.txt")), false);
+  assert.equal(f.exec(["check", "registry", "--", "--json"]).code, 0);
+  assert.equal(f.exec(["generate", "domain", "--", "--odd"]).code, 2);
+  // 宣言の誤り: 無い入口の args・文字でない形
+  f.add("structure", "cron", { generate: "gen.mjs", args: { check: "x" } }, gen);
+  stops(["generate"], /args の check/);
+  f.add("structure", "cron", { generate: "gen.mjs", args: "x" }, gen);
+  stops(["generate"], /args は \{ check/);
 });
 
 test("features: 機能が閉じていれば飛ばし、飛ばしたことを必ず出す / 知らない機能は止める", (t) => {
