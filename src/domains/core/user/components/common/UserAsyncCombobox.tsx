@@ -8,8 +8,10 @@ import {
   AsyncComboboxInput,
   type AsyncComboboxInputProps,
 } from "@/components/Input/AsyncComboboxInput";
+import { SelectedNames } from "@/components/Input/AsyncOptionSource";
 import type { User } from "@/domains/core/user/entities";
 import type { UserRoleType } from "@/domains/core/user/types";
+import { cn } from "@/lib/cn";
 import type { WhereExpr } from "@/lib/crud";
 
 import { useUserAsyncOptionSource } from "@/domains/core/user/hooks/useUserAsyncOptionSource";
@@ -35,7 +37,7 @@ export type UserAsyncComboboxProps = Omit<
   formatLabel?: (user: User) => ReactNode;
   /** 検索対象フィールド（デフォルト: ["name", "email"]） */
   searchFields?: string[];
-  /** 編集時の既存値ID（内部でSWR解決） */
+  /** 渡さなくてよい（名前は value から読む）。今までの呼び手のために受けるだけ */
   initialId?: string;
 };
 
@@ -44,28 +46,40 @@ export function UserAsyncCombobox({
   where,
   formatLabel,
   searchFields = DEFAULT_USER_SEARCH_FIELDS,
-  initialId,
+  initialId: _initialId,
+  value,
+  allOption,
+  className,
   ...rest
 }: UserAsyncComboboxProps) {
-  const initialIds = useMemo(() => (initialId ? [initialId] : undefined), [initialId]);
-  const { searchFn, getOptionFromResult, initialOptions } = useUserAsyncOptionSource({
+  // 「すべて」の値は利用者ではないので、名前を聞かない
+  const isUser = typeof value === "string" && value !== "" && value !== String(allOption?.value ?? "");
+  const userId = isUser ? value : undefined;
+  const initialIds = useMemo(() => (userId ? [userId] : undefined), [userId]);
+  const { searchFn, getOptionFromResult, initialOptions, selectedNames } = useUserAsyncOptionSource({
     role,
     where,
     formatLabel,
     initialIds,
   });
-  const initialOption = initialOptions?.[0];
 
   return (
-    <AsyncComboboxInput<User>
-      searchFn={searchFn}
-      getOptionFromResult={getOptionFromResult}
-      searchFields={searchFields}
-      initialOption={initialOption}
-      placeholder="ユーザーを検索して選択"
-      searchPlaceholder="名前またはメールで検索（Enter）"
-      emptyMessage="該当するユーザーがいません"
-      {...rest}
-    />
+    <SelectedNames state={selectedNames} className={cn("w-full", className)}>
+      {(unresolvedLabel) => (
+        <AsyncComboboxInput<User>
+          value={value}
+          allOption={allOption}
+          searchFn={searchFn}
+          getOptionFromResult={getOptionFromResult}
+          searchFields={searchFields}
+          initialOption={initialOptions?.[0]}
+          unresolvedLabel={unresolvedLabel}
+          placeholder="ユーザーを検索して選択"
+          searchPlaceholder="名前またはメールで検索（Enter）"
+          emptyMessage="該当するユーザーがいません"
+          {...rest}
+        />
+      )}
+    </SelectedNames>
   );
 }

@@ -17,6 +17,11 @@ export type {
   UseAsyncOptionSourceOptions,
 } from "./useAsyncOptionSource";
 export type { AsyncSearchParams, AsyncSearchRankField, AsyncSearchRankSpec, AsyncSearchResult } from "./types";
+export {
+  useSelectedOptionNames,
+  type SelectedOptionNames,
+  type UseSelectedOptionNamesOptions,
+} from "./useSelectedOptionNames";
 export { useSelectionSnapshot } from "./useSelectionSnapshot";
 export { AsyncOptionList } from "./AsyncOptionList";
 export type { AsyncOptionListProps, AsyncOptionListSelectionMode, AsyncOptionRenderer } from "./AsyncOptionList";
@@ -26,6 +31,7 @@ export {
   isAsyncOptionInitialState,
 } from "./AsyncOptionListStates";
 export { PendingOptionLabel } from "./PendingOptionLabel";
+export { SelectedNames, type SelectedNamesProps, type SelectedNamesState } from "./SelectedNames";
 export {
   decidePopoverSide,
   PICKER_POPOVER_BODY_CLASS,
