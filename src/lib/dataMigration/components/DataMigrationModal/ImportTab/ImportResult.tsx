@@ -21,7 +21,17 @@ export function ImportResult({ result }: ImportResultProps) {
   // 最初に失敗したチャンクで全体を止める（前のチャンクは DB に入っている。後のチャンクは流していない）
   const failed = result.failedChunks > 0;
   const notRunChunks = result.notRunChunks ?? [];
+  const writtenChunks = result.chunkResults.filter((c) => c.success);
+  // 返事が届かなかったチャンクは「入っていないもの」に数えない（書き込みは終わっているかもしれない）
+  const maybeChunks = result.chunkResults.filter((c) => c.maybeWritten);
+  const notWritten = [
+    result.failedChunks > maybeChunks.length && `失敗した ${result.failedChunks - maybeChunks.length}チャンク`,
+    notRunChunks.length > 0 && `流さなかった ${notRunChunks.length}チャンク`,
+  ].filter(Boolean);
   const label = (domain: string, chunkName: string) => (result.isMultiDomain ? `[${domain}] ${chunkName}` : chunkName);
+
+  const labels = (chunks: readonly { domain: string; chunkName: string }[]) =>
+    chunks.map((c) => label(c.domain, c.chunkName)).join("、");
 
   return (
     <Block className="mb-4">
@@ -36,12 +46,18 @@ export function ImportResult({ result }: ImportResultProps) {
                 DB に入ったもの: {result.successfulChunks}チャンク・{result.totalRecords}件
                 {result.successfulChunks > 0 && "（取り消されません）"}
               </Para>
-              <Para size="inherit" weight="inherit" tone="destructive" align="inherit" className="my-0">
-                入っていないもの: 失敗した {result.failedChunks}チャンク
-                {notRunChunks.length > 0 && ` + 流さなかった ${notRunChunks.length}チャンク`}
-              </Para>
+              {maybeChunks.length > 0 && (
+                <Para size="inherit" weight="inherit" tone="destructive" align="inherit" className="my-0">
+                  入っているかもしれないもの: {labels(maybeChunks)}（サーバーの返事が届きませんでした）
+                </Para>
+              )}
+              {notWritten.length > 0 && (
+                <Para size="inherit" weight="inherit" tone="destructive" align="inherit" className="my-0">
+                  入っていないもの: {notWritten.join(" + ")}
+                </Para>
+              )}
               <Para size="inherit" weight="inherit" tone="muted" align="inherit" className="my-0">
-                原因を直して同じファイルを取り込み直すと、入ったチャンクは上書きされ、残りが続けて入ります。
+                原因を直して取り込み直してください。ID のある行は上書きされ、二重には入りません。ID の無い行はもう一度追加されるので、二重になることがあります。
               </Para>
             </>
           ) : (
@@ -89,12 +105,21 @@ export function ImportResult({ result }: ImportResultProps) {
         </Block>
       )}
 
+      {/* 止まる前に DB に入ったチャンク */}
+      {failed && writtenChunks.length > 0 && (
+        <Block className="mt-3 p-3 bg-muted rounded text-sm">
+          <Para size="inherit" weight="inherit" align="inherit" className="my-0">
+            DB に入ったチャンク: {labels(writtenChunks)}
+          </Para>
+        </Block>
+      )}
+
       {/* 止まったために流さなかったチャンク */}
       {notRunChunks.length > 0 && (
         <Block className="mt-3 p-3 bg-muted rounded text-sm">
           <Para size="inherit" weight="medium" align="inherit" className="mt-0 mb-1">流さなかったチャンク（DB に入っていません）:</Para>
           <Para size="inherit" weight="inherit" tone="muted" align="inherit" className="my-0">
-            {notRunChunks.map((c) => label(c.domain, c.chunkName)).join("、")}
+            {labels(notRunChunks)}
           </Para>
         </Block>
       )}
