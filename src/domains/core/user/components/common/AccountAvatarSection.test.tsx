@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { JSDOM } from "jsdom";
 
+import { createHttpError } from "@/lib/errors";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
 // Element 以下は浮く物(ActionPopover = Radix の Popover)が開く時に使う物
 for (const key of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Event", "MouseEvent", "File", "navigator", "getComputedStyle", "Element", "NodeFilter", "MutationObserver", "CustomEvent", "FocusEvent", "KeyboardEvent"]) {
@@ -31,7 +33,7 @@ mock.module("@/domains/core/user/hooks/useAvatarUpload", {
     useAvatarUpload: () => ({
       upload: async () => {
         uploads += 1;
-        if (!(outcomes.shift() ?? true)) throw new Error("アップロードに失敗しました(テスト)");
+        if (!(outcomes.shift() ?? true)) throw createHttpError({ message: "アップロードに失敗しました(テスト)" });
         return { ref: `storage://user.avatar/${uploads}`, objectId: `o${uploads}`, src: "" };
       },
       discard: async () => {},
