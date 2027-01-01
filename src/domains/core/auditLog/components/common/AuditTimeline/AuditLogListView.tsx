@@ -31,6 +31,8 @@ export const AUDIT_LOG_OBSERVER_OPTIONS: IntersectionObserverInit = {
 export type AuditLogListQuery = {
   items: AuditLog[];
   total: number;
+  /** 一度でも結果を受け取ったか(0 件と未取得の見分け) */
+  isLoaded: boolean;
   isInitialLoading: boolean;
   isFetchingMore: boolean;
   hasMore: boolean;
@@ -65,7 +67,7 @@ type Props = {
 export function AuditLogListView({ query, showTargetColumn, className }: Props) {
   const [detailLog, setDetailLog] = useState<AuditLog | null>(null);
 
-  const { items: logs, total, isInitialLoading, isFetchingMore, error, hasMore, sentinelRef, retry } = query;
+  const { items: logs, total, isLoaded, isInitialLoading, isFetchingMore, error, hasMore, sentinelRef, retry } = query;
 
   const columns: DataTableColumn<AuditLog>[] = [
     { header: "日時", render: (log) => formatAuditDate(log.createdAt) },
@@ -140,7 +142,7 @@ export function AuditLogListView({ query, showTargetColumn, className }: Props) 
     <>
       <Stack gap="md" className={className}>
         <Para size="xs" tone="muted">
-          {total ? `合計 ${total} 件` : "履歴 0 件"}
+          {!isLoaded ? "合計 - 件" : total ? `合計 ${total} 件` : "履歴 0 件"}
         </Para>
         <InfiniteScrollList
           items={logs}

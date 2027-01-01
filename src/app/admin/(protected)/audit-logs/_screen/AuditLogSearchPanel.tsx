@@ -48,7 +48,7 @@ export function AuditLogSearchPanel() {
     [],
   );
 
-  const { items: logs, total, isInitialLoading, isFetchingMore, error, hasMore, sentinelRef, retry } =
+  const { items: logs, total, isLoaded, isInitialLoading, isFetchingMore, error, hasMore, sentinelRef, retry } =
     useAuditLogSearch({ where, limit: PAGE_SIZE, observerOptions });
 
   const columns: DataTableColumn<AuditLog>[] = [
@@ -137,7 +137,7 @@ export function AuditLogSearchPanel() {
           </Flex>
         </Stack>
 
-        <Para size="xs" tone="muted">{total ? `合計 ${total} 件` : "履歴 0 件"}</Para>
+        <Para size="xs" tone="muted">{!isLoaded ? "合計 - 件" : total ? `合計 ${total} 件` : "履歴 0 件"}</Para>
 
         <InfiniteScrollList
           items={logs}
