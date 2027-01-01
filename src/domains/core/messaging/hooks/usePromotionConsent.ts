@@ -37,6 +37,8 @@ export function usePromotionConsent(options: { enabled?: boolean } = {}) {
     open: query.data?.open ?? false,
     state: query.data?.state ?? null,
     text: query.data?.text ?? "",
+    /** 一度でも同意の今を受け取ったか(open が false なのが門の閉か未取得かの見分け。enabled: false は false) */
+    isLoaded: query.data !== undefined,
     isLoading: query.isLoading,
     error: query.error ?? mutation.error ?? null,
     grant,

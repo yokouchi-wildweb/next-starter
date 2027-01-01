@@ -23,6 +23,8 @@ export function useSearchDomain<T, P extends Record<string, unknown>>(
   return {
     data: data?.results ?? [],
     total: data?.total ?? 0,
+    /** 今の条件で一度でも結果を受け取ったか。0 件・合計はこれが true の時だけ出す(README「未取得と 0 件の見分け」) */
+    isLoaded: data !== undefined,
     isLoading,
     error,
     mutate,

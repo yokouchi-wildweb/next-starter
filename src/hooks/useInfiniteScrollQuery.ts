@@ -114,6 +114,12 @@ type UseInfiniteScrollQueryResult<TItem> = {
    * リスト末尾のインラインインジケータ表示用。
    */
   isFetchingMore: boolean;
+  /**
+   * 今の条件で一度でも取得に成功したか (initialData・戻る / 進むの覚えで描いた時は初めから true)。
+   * 読み込み中と失敗の間も `total` は 0 なので、「0 件」「合計」はこれが true の時だけ出す。
+   * 後の取得が失敗しても true のまま。reset・deps の変化で取り直す間と enabled: false は false。
+   */
+  isLoaded: boolean;
   error: unknown;
   hasMore: boolean;
   /** 次に `loadMore` / `retry` で取得されるページ番号。 */
@@ -429,6 +435,9 @@ export function useInfiniteScrollQuery<
   // 上位コンポーネントが「fetch 前の空 items」を「結果なし」と誤判定するため必要。
   const [hasFetchedOnce, setHasFetchedOnce] = useState<boolean>(hasInitialData);
 
+  // 一度でも取得に成功したか (hasFetchedOnce は失敗でも true になる)
+  const [hasLoadedOnce, setHasLoadedOnce] = useState<boolean>(hasInitialData);
+
   // fetch トリガ: tick が変化すると useEffect が fetchPage(pendingPageRef) を走らせる。
   // state + ref の組合せにする理由: setState(同値) では useEffect が再発火せず
   // 同ページの retry を表現できないため、tick を使う。
@@ -551,6 +560,7 @@ export function useInfiniteScrollQuery<
         setItems(nextItems);
         setTotal(nextItems.length);
         setHasMore(nextHasMore);
+        setHasLoadedOnce(true);
         setError(null);
         return;
       }
@@ -587,6 +597,7 @@ export function useInfiniteScrollQuery<
       setItems(nextItems);
       setTotal(result.total);
       setHasMore(nextHasMore);
+      setHasLoadedOnce(true);
       setError(null);
     } catch (err) {
       if (currentRequestId !== requestIdRef.current) return;
@@ -667,6 +678,7 @@ export function useInfiniteScrollQuery<
     // initialData が無い reset では「これから初回 fetch を改めて行う」状態に戻す。
     // initialData があれば既に取得済み扱い。
     setHasFetchedOnce(hasInit);
+    setHasLoadedOnce(hasInit);
 
     pendingPageRef.current = hasInit ? nextLastFetched + 1 : initialPageRef.current;
     pendingSkipRef.current = 0;
@@ -818,6 +830,7 @@ export function useInfiniteScrollQuery<
     // enabled=false の場合はそもそも fetch しないので false (上位はローダーを出さない)。
     isInitialLoading: enabled && (!hasFetchedOnce || (isLoading && items.length === 0)),
     isFetchingMore: isLoading && items.length > 0,
+    isLoaded: enabled && hasLoadedOnce,
     error,
     hasMore,
     // removeItems の補正込み (詰まった分を含むページ)

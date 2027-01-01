@@ -3,6 +3,8 @@
 // src/domains/core/couponIssuerGrant/hooks/useCouponIssuerGrantAdmin.ts
 //
 // 管理画面用フック。一覧は page / sort / status をキーに SWR キャッシュする。
+// isLoaded = 一度でも結果を受け取ったか(空と未取得の見分け)。keepPreviousData の間は前の結果を出すので true のまま。
+// 利用履歴・報酬履歴は grantId が無ければ false(前の結果が data に残っていても)
 
 import useSWR from "swr";
 
@@ -28,6 +30,7 @@ export function useCouponIssuerGrantListWithStats(query: GrantListWithStatsQuery
     total: data?.total ?? 0,
     grandTotals: data?.grandTotals ?? null,
     period: data?.period ?? null,
+    isLoaded: data !== undefined,
     error,
     isLoading,
     mutate: () => mutate(),
@@ -53,7 +56,7 @@ export function useCouponIssuerUsageHistory(
     () => fetchIssuerUsageHistory(grantId as string, params),
     { keepPreviousData: true },
   );
-  return { items: data?.items ?? [], total: data?.total ?? 0, error, isLoading, mutate: () => mutate() };
+  return { items: data?.items ?? [], total: data?.total ?? 0, isLoaded: Boolean(grantId) && data !== undefined, error, isLoading, mutate: () => mutate() };
 }
 
 /** 発行者の報酬履歴（ページング） */
@@ -66,5 +69,5 @@ export function useCouponIssuerRewardHistory(
     () => fetchIssuerRewardHistory(grantId as string, params),
     { keepPreviousData: true },
   );
-  return { items: data?.items ?? [], total: data?.total ?? 0, error, isLoading, mutate: () => mutate() };
+  return { items: data?.items ?? [], total: data?.total ?? 0, isLoaded: Boolean(grantId) && data !== undefined, error, isLoading, mutate: () => mutate() };
 }

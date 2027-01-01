@@ -45,6 +45,8 @@ export function useMessagingAnalyticsDispatchReads(
   );
   return {
     rows,
+    /** 今の ids の組の結果を一度でも受け取ったか(行が無いのと未取得の見分け。取らない時 = ids が空・enabled: false は false) */
+    isLoaded: key !== null && swr.data !== undefined,
     dispatchesEnabled: swr.data?.dispatchesEnabled ?? null,
     trackingEnabled: swr.data?.trackingEnabled ?? null,
     isLoading: swr.isLoading,

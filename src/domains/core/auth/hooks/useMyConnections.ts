@@ -63,6 +63,8 @@ export function useMyConnections({ initialConnections, redirectAfter }: UseMyCon
 
   return {
     connections: data ?? [],
+    /** 一度でも一覧を受け取ったか(initialConnections があれば初めから true) */
+    isLoaded: data !== undefined,
     isLoading,
     error,
     connectHref,

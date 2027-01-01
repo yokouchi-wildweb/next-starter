@@ -16,6 +16,8 @@ type UseCouponCategoriesReturn = {
   categoryInfoList: CouponCategoryInfo[];
   /** カテゴリ選択肢（{ value, label }[]） — フォームの options にそのまま渡せる */
   categories: CouponCategoryOption[];
+  /** 一度でも結果を受け取ったか(空と未取得の見分け) */
+  isLoaded: boolean;
   isLoading: boolean;
   error: Error | undefined;
 };
@@ -43,6 +45,7 @@ export function useCouponCategories(): UseCouponCategoriesReturn {
   return {
     categoryInfoList,
     categories,
+    isLoaded: data !== undefined,
     isLoading,
     error,
   };

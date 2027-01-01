@@ -66,6 +66,8 @@ export function useAdminBankTransferReviewList({ status, searchQuery: searchQuer
     selectedKeys,
     setSelectedKeys,
     searchQuery,
+    /** 今の範囲(status・検索語・ページ)の結果を一度でも受け取ったか(0 件と未取得の見分け) */
+    isLoaded: data !== undefined,
     isLoading,
     error,
     refresh,

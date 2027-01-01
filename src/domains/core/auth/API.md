@@ -200,7 +200,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | hook | 引数 | 戻り値 |
 | --- | --- | --- |
-| `useMyConnections({ initialConnections?, redirectAfter? })` | loader の一覧(初回の描画、SWR の fallbackData)・つないだ後の戻り先(`connectHref` の既定) | `{ connections, isLoading, error, connectHref(provider, redirectAfter?), disconnect(provider), disconnecting, disconnectError }`(行は `listConnections` の形。`connectHref` = `connectionStartUrl`、`disconnect` の 409 = 最後のログインの方法、404 = もう無い) |
+| `useMyConnections({ initialConnections?, redirectAfter? })` | loader の一覧(初回の描画、SWR の fallbackData)・つないだ後の戻り先(`connectHref` の既定) | `{ connections, isLoaded, isLoading, error, connectHref(provider, redirectAfter?), disconnect(provider), disconnecting, disconnectError }`(行は `listConnections` の形。`connectHref` = `connectionStartUrl`、`disconnect` の 409 = 最後のログインの方法、404 = もう無い) |
 | `useClaimTicket({ next })` | `next`: つないだ後の行き先 | `{ claim, isClaiming, outcome }` |
 
 - `/mypage/connections` の loader: 一覧 `initialConnections`・`redirectAfter`(この画面)・`connectionError`(戻りの `?connection_error=` を検めた物)

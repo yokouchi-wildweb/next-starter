@@ -136,3 +136,27 @@ test("onRetry を渡さなければ再試行ボタンは出ない(エラー文�
   assert.equal(retryButton(second.container), undefined);
   await second.unmount();
 });
+
+test("isLoaded: 1 ページ目の失敗は false、取り直せたら true、続きの失敗でも true のまま、reset で取り直す間は false", async () => {
+  const { fetcher } = failingFetcher(1);
+  const view = await mount(fetcher);
+  assert.deepEqual([view.query().isLoaded, view.query().isInitialLoading, view.query().total], [false, false, 0]);
+  await act(async () => view.query().retry());
+  assert.deepEqual([view.query().isLoaded, view.query().total], [true, ROWS.length]);
+  await view.unmount();
+
+  const next = await mount(failingFetcher(2).fetcher);
+  assert.equal(next.query().isLoaded, true);
+  await act(async () => next.query().loadMore());
+  assert.ok(next.query().error);
+  assert.equal(next.query().isLoaded, true);
+  await next.unmount();
+
+  // 2 回目(reset の後)は終わらない取得
+  let calls = 0;
+  const pending = await mount(() => (calls++ === 0 ? Promise.resolve({ results: [], total: 0 }) : new Promise(() => {})));
+  assert.deepEqual([pending.query().isLoaded, pending.query().total], [true, 0]);
+  await act(async () => pending.query().reset());
+  assert.equal(pending.query().isLoaded, false);
+  await pending.unmount();
+});

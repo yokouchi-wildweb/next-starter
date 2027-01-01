@@ -14,7 +14,7 @@
   - 返す DTO: `id`・`channel`・`kind`・`addressHint`（宛先の末尾 6 文字）・`isActive`・`lastUsedAt`・`createdAt`。宛先の全体と `metadata` は返さない
   - 汎用の形: `address` 2048 文字まで、`kind` 32 文字まで、`metadata` は平らな値で 2KB まで（秘密は入れない）
 - 送信チャンネルごとの宛先の形: 送信チャンネルの項目が `endpoint: { address: <zod> }` を宣言すると登録の口がそれで検査し（誤りは 400）、変換の後の値を残す。例（fork の SMS）: `endpoint: { address: z.string().transform((v) => v.replace(/-/g, "")).pipe(z.string().regex(/^\+[1-9]\d{6,14}$/)) }`
-- client `services/client/endpointClient.ts`、hook `useMessageEndpoints()`（`{ endpoints, register, remove, … }`）
+- client `services/client/endpointClient.ts`、hook `useMessageEndpoints()`（`{ endpoints, isLoaded, register, remove, … }`）
 
 ## Internals
 

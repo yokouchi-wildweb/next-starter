@@ -23,6 +23,17 @@
 - **件数だけ** → `useCount<Domain>`（レコードを取らない）
 - **リレーション展開（`withRelations` / `withCount` / `hasManyLimit`）** → `useSearch<Domain>` の `params` に渡す。`use<Domain>` / `use<Domain>List` は `WithOptions` を受け取らない
 
+#### 未取得と 0 件の見分け（isLoaded）
+
+一覧・件数のフックは、まだ読めていない間と失敗した時も `data` を `[]`、`total` を `0` で返す。**「0 件」「空」「合計」を出すのは `isLoaded` が true の時だけ**にする（`isLoading` が false なだけでは足りない: 失敗も false になる）。
+
+- `isLoaded` = 今の条件（SWR のキー）で一度でも結果を受け取ったか。結果が 0 件でも true
+- 後の再検証が失敗しても true のまま（前の `data` も残る。`error` は入る）→ 出していた表示は消さず、`error` だけで失敗の画面に替えない
+- 最初の取得の途中と失敗、`enabled: false`・key が null、条件が変わって取り直す間は false
+- 呼び手が渡した `fallbackData`（loader の初期値）があれば初めから true。`use<Domain>List` の `suspense: true` でフックが入れる仮の `[]` は数えない
+- 持つフック: `useSearchDomain`・`useDomainList`・`useSearchForSortingDomain`・`useCountDomain`・`useFetchDomains`（生成フックも同じ）と `useInfiniteScrollQuery`。`useDomain` は `data` が `undefined` なら未取得
+- `data ?? []` や `?? 0` を返す自作のフックも、同じ意味の `isLoaded` を返す
+
 #### `useSearch<Domain>`
 
 `params` は `SearchParams & WithOptions`（`page` / `limit` / `searchQuery` / `searchFields` / `searchRank` / `where` / `orderBy` / `relationWhere` など）。`params` は SWR キーに入るので、変えると取り直す。各パラメータの仕様は [`../README.md`「search() / count() の詳細仕様」](../README.md#search--count-の詳細仕様)。
@@ -36,7 +47,7 @@ import { useSearch<Domain> } from "@/domains/<domain>/hooks/useSearch<Domain>";
 import { err } from "@/lib/errors";
 
 export function <Domain>SearchResult({ keyword }: { keyword: string }) {
-  const { data, total, isLoading, error } = useSearch<Domain>({
+  const { data, total, isLoaded, isLoading, error } = useSearch<Domain>({
     page: 1,
     limit: 20,
     searchQuery: keyword,
@@ -47,8 +58,11 @@ export function <Domain>SearchResult({ keyword }: { keyword: string }) {
     enabled: keyword.length > 0,
   });
 
-  if (isLoading) return <Para tone="muted">検索中...</Para>;
-  if (error) return <Para tone="destructive">{err(error, "検索結果を取得できませんでした")}</Para>;
+  if (!isLoaded) {
+    if (isLoading) return <Para tone="muted">検索中...</Para>;
+    if (error) return <Para tone="destructive">{err(error, "検索結果を取得できませんでした")}</Para>;
+    return null; // 検索語が空（enabled: false）
+  }
 
   return (
     <Stack gap="xs">
@@ -249,9 +263,9 @@ removeItems((s) => s.id === id);
 | 操作 | フック | 戻り値 / trigger |
 |---|---|---|
 | get | `use<Domain>(id)` | `{ data, isLoading, error, mutate }`。`id` が空ならリクエストしない |
-| list | `use<Domain>List(config?)` | `{ data(既定 []), isLoading, error, mutate }` |
-| search | `useSearch<Domain>(params)` | `{ data, total, isLoading, error, mutate }`。`params.enabled === false` でリクエストしない |
-| count | `useCount<Domain>(params)` | `{ total, isLoading, error, mutate }` |
+| list | `use<Domain>List(config?)` | `{ data(既定 []), isLoaded, isLoading, error, mutate }` |
+| search | `useSearch<Domain>(params)` | `{ data, total, isLoaded, isLoading, error, mutate }`。`params.enabled === false` でリクエストしない |
+| count | `useCount<Domain>(params)` | `{ total, isLoaded, isLoading, error, mutate }` |
 | create | `useCreate<Domain>()` | `trigger(data)` |
 | update | `useUpdate<Domain>()` | `trigger({ id, data })` |
 | upsert | `useUpsert<Domain>()` | `trigger(data, options?)` |

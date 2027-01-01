@@ -70,11 +70,11 @@ export function useIssueMyCoupon() {
   return { issue, isIssuing };
 }
 
-/** 自分が発行したクーポン一覧（過去周期含む） */
+/** 自分が発行したクーポン一覧（過去周期含む）。isLoaded = 一度でも結果を受け取ったか */
 export function useMyIssuedCoupons(options: { limit?: number } = {}) {
   const { data, error, isLoading, mutate } = useSWR(
     [MY_ISSUED_COUPONS_SWR_KEY, options.limit ?? null],
     () => fetchMyIssuedCoupons({ limit: options.limit }),
   );
-  return { coupons: data ?? [], error, isLoading, mutate: () => mutate() };
+  return { coupons: data ?? [], isLoaded: data !== undefined, error, isLoading, mutate: () => mutate() };
 }

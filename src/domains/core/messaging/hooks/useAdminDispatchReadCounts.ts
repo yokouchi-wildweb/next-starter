@@ -23,9 +23,11 @@ export function useAdminDispatchReadCounts(ids: readonly string[]) {
       enabled,
       /** 送信の既読数(門が閉 = undefined = 列なし / 行が無い = null =「-」) */
       readCountOf: (id: string): number | null | undefined => (enabled ? readCountOf(id) : undefined),
+      /** 既読数を一度でも受け取ったか(「-」が行の無い送信か未取得かの見分け) */
+      isLoaded: reads.isLoaded,
       isLoading: reads.isLoading,
       error: reads.error,
     }),
-    [enabled, readCountOf, reads.isLoading, reads.error],
+    [enabled, readCountOf, reads.isLoaded, reads.isLoading, reads.error],
   );
 }

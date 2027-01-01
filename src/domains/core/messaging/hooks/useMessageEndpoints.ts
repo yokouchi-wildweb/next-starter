@@ -34,6 +34,8 @@ export function useMessageEndpoints() {
   );
   return {
     endpoints: list.data ?? [],
+    /** 一度でも結果を受け取ったか(空と未取得の見分け) */
+    isLoaded: list.data !== undefined,
     isLoading: list.isLoading,
     error: list.error,
     /** 宛先を登録する(例 { channel: "push", address: token, kind: "web" }) */
