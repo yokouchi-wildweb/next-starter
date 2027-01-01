@@ -3,14 +3,14 @@
 // 自前のログインでのパスワードのハッシュの書き換えの検査(DB・Firebase なし。lib passwordHash は本物、資格の行は偽物)。
 // - 古い形はログインの成功の後に 1 回だけ今の形になる / 今の形は書かない
 // - 照合の後にハッシュが変わっていたら触らない / 書き換えの失敗でもログインは通り、記録はエラーの名前だけ
-// - Firebase から持ち込んだ形も今の形になる / その鍵の誤りはパスワード違いと数えず、応答は一般の障害の文だけ
+// - Firebase から持ち込んだ形も今の形になる / その鍵の誤りはパスワード違いと数えず、想定外の失敗として投げる
 // - 断ったログイン(パスワード違い・退会者・login の許可なし)は書き換えない
 // 実行: pnpm test src/domains/core/auth/services/server/localLogin.rehash.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 
-import nextServer, { NextRequest } from "next/server";
+import { isBackendNotConfiguredError, isDomainError } from "@/lib/errors";
 
 const PASSWORD = "pw-fixture-123";
 /** PASSWORD の古い形(固定の値) */
@@ -44,9 +44,6 @@ const state = {
   failures: 0,
   counted: 0,
 };
-
-// API の入口の芯が待つ connection() は、Next のリクエストの外では投げるので空にする
-mock.module("next/server", { namedExports: { ...nextServer, connection: async () => {} } });
 
 mock.module("@/lib/firebase/server", { namedExports: { isFirebaseServerConfigured: () => false, getServerAuth: () => assert.fail() } });
 mock.module("./createFirebaseToken", { namedExports: { customTokenAccountsExist: () => false } });
@@ -142,20 +139,9 @@ test("Firebase から持ち込んだ形はログインの成功の後に今の�
   assert.equal(await verifyPassword(FIREBASE_PASSWORD, state.hash), true);
 });
 
-test("Firebase の鍵が無い・違う: 試しを戻し、失敗を数えず、応答は一般の障害の文だけ", async (t) => {
-  t.mock.method(console, "error", () => {});
-  const { createRouteFactories } = await import("@/lib/routeFactory");
-  const reported: unknown[] = [];
-  const unused = () => assert.fail("not used");
-  const { createApiRoute } = createRouteFactories({
-    rateLimit: { checkRateLimit: unused },
-    user: { resolveUser: async () => null, resolveTokenSession: async () => null, evaluateAccess: unused, availableStatuses: ["active"] },
-    device: { authenticateRequestDevice: unused, syncPairedDeviceCookie: unused, checkPairedDeviceRateLimit: unused, pairedDeviceErrorResponse: unused },
-    domains: {},
-    serverError: { onServerError: async (error: unknown) => void reported.push(error) },
-  } as unknown as Parameters<typeof createRouteFactories>[0]);
-  const post = createApiRoute({ operation: "POST /api/x", operationType: "write", access: "public" }, () => login(FIREBASE_PASSWORD) as never);
-
+// 応答の文は API の入口が決める: 利用者向けの誤り(DomainError)でも設定の無い口の誤りでもない例外は、名前も鍵も載らない
+// 一般の 500 の文だけになる(その検査は src/lib/routeFactory/unconfigured.test.mts)。ここではその枝に入る誤りであることを見る
+test("Firebase の鍵が無い・違う: 試しを戻し、失敗を数えず、想定外の失敗(応答は一般の 500)として投げる", async () => {
   const mistakes = [
     { FIREBASE_PASSWORD_HASH_SIGNER_KEY: "" },
     { FIREBASE_PASSWORD_HASH_SIGNER_KEY: Buffer.alloc(64, 7).toString("base64") },
@@ -163,10 +149,12 @@ test("Firebase の鍵が無い・違う: 試しを戻し、失敗を数えず、
   for (const [index, mistake] of mistakes.entries()) {
     state.hash = imported;
     Object.assign(process.env, FIREBASE_ENV, mistake);
-    const response = await post(new NextRequest("http://localhost/api/x", { method: "POST" }), { params: Promise.resolve({}) });
-    assert.equal(response.status, 500);
-    assert.deepEqual(await response.json(), { message: "サーバーでエラーが発生しました" });
-    assert.match(String(reported[index]), /^FirebaseScryptKeysError: .*FIREBASE_PASSWORD_HASH_SIGNER_KEY/);
+    await assert.rejects(login(FIREBASE_PASSWORD), (error: unknown) => {
+      assert.match(String(error), /^FirebaseScryptKeysError: .*FIREBASE_PASSWORD_HASH_SIGNER_KEY/);
+      assert.equal(isDomainError(error), false);
+      assert.equal(isBackendNotConfiguredError(error), false);
+      return true;
+    });
     assert.deepEqual([state.returned, state.counted, state.failures, state.replaceCalls], [index + 1, 0, 0, 0]);
   }
 });
