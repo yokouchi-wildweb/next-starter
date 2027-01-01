@@ -182,7 +182,7 @@ export type AuthConfig = {
     };
   };
   /**
-   * 確かめのリンク(auth.verificationLinks、D8 D83): 新規登録・パスワードの再設定(メールの変更は 02-7)。読み手 services/server/verificationLinks
+   * 確かめのリンク(auth.verificationLinks、D8 D83): 新規登録・パスワードの再設定・メールの変更。読み手 services/server/verificationLinks
    * - ttlMinutes: リンクの寿命(分)(送り直しの間は置かない、D139)
    * - perEmail: 宛先のメールごとの送る回数の制限(windowSeconds 秒に limit 回、種類ごと)。IP ごとの制限はルートの rateLimit(signupEmail・passwordReset)
    */

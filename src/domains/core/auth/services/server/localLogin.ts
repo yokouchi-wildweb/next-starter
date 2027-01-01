@@ -219,7 +219,7 @@ export async function localLogin(input: unknown): Promise<LocalLoginResult> {
   // 不明 email への試行パターン検知のため targetId=unknown:<hash> で監査ログ記録。
   if (!user) return rejectWithoutOwnPassword(source, null);
 
-  // 自前の身元(auth_identities の発行元 "local")とパスワードの資格(auth_password_credentials)。users の古い列は読まない(02-6、D29)。
+  // 自前の身元(auth_identities の発行元 "local")とパスワードの資格(auth_password_credentials)。
   // 身元か資格が無い(外部ログインだけの人)= 自前のアカウントが無いのと同じ 401 account_not_found(D78 D82)
   const local = await localCredentialOf(user.id);
   if (!local?.credential) return rejectWithoutOwnPassword(source, user);

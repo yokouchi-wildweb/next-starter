@@ -63,9 +63,15 @@ SMS 認証の準備は、選択表 `backend-selection.json` の `phoneVerificati
 1. **Authentication** > **Settings**（設定）タブを開きます。
 2. 「承認済みドメイン」セクションを確認します。
 3. 以下のドメインが含まれていることを確認してください：
-   - `localhost`（開発環境用）
+   - 開発で電話番号の確認を試す https のドメイン（下の注意）
+   - `localhost`（ほかのログインの開発用。電話番号の確認には足りません）
    - 本番ドメイン（例: `example.com`）
    - Firebase のデフォルトドメイン（`<project-id>.firebaseapp.com`）
+
+> **注意**: 開発でも、電話番号の確認は承認済みドメインに足した https のドメインで開いて試してください。`localhost` が一覧にあるだけでは足りません。
+>
+> - Firebase のドキュメントは、電話番号の認証に `localhost` を使えないとしています。
+> - 2027-01-01 に試した時は、自動操作のブラウザで `localhost` から送ると `INVALID_APP_CREDENTIAL` で断られ、ふつうの Chrome で承認済みの https のドメインから送ると通りました。`localhost` と自動操作のブラウザのどちらが効いたのかは、分けて確かめていません。
 
 ### 2.4 SMS を送れる地域の設定（必須）
 
@@ -200,7 +206,7 @@ MY_SERVICE_ACCOUNT_KEY
 - [ ] 機能 `phoneVerification` を開けた(`pnpm ops features set phoneVerification on`。上流の既定は閉。中身は `src/domains/core/phoneVerification/README.md`)
 - [ ] Firebase Authentication で電話番号プロバイダが有効
 - [ ] Google Cloud Console で reCAPTCHA Enterprise API が有効
-- [ ] 承認済みドメインに `localhost` と本番ドメインが含まれている
+- [ ] 承認済みドメインに本番ドメインと、開発で電話番号の確認を試す https のドメインが含まれている（`localhost` だけでは足りない。2.3）
 - [ ] SMS を送れる地域を必要な国だけにした（2.4。アプリの `allowedCallingCodes` と同じ国）
 - [ ] 開発環境用のテスト電話番号が登録されている
 - [ ] テスト用電話番号で認証フローが完了することを確認

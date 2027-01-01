@@ -1,8 +1,8 @@
 // src/domains/core/auth/entities/authPasswordCredential/drizzle.ts
-// パスワードの資格の表(D97・D101・D98)。身元 "local" 1 つに 1 行。ログインの失敗の数とロックの 3 列は users から移る(移すのは 02-9、users の列は 02-10 まで残る)。
+// パスワードの資格の表(D97・D101・D98)。身元 "local" 1 つに 1 行。ハッシュ・ログインの失敗の数・一時のロックはここだけが持つ(users には無い)。
 // - hash_method: ハッシュの方式。argon2id(自前が今作る形)| scrypt(自前の古い形。ログインに成功すると argon2id に書き換わる)| firebase-scrypt(Firebase から持ち込んだハッシュ、D98)
 // - ここは失敗の数と一時のロック。決まり(ロールの区分ごと)は authConfig.authLockout、永久のロックは users.status = security_locked(D97)
-// 書き手・読み手は 02-6 以降(登録・パスワードの設定・切り替え)
+// 書き手・読み手は services/server/connections/store.ts を通る(登録・パスワードの設定・ログイン)
 
 import { integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 

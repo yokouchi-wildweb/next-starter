@@ -3,7 +3,7 @@
 // 資格の要約(auth.credentialSummary、D14・D15(a)): その利用者がパスワードを持つか・使える方法・本人がマイページで変えられるか。
 // 画面は資格の置き場で分けずにこれを読む(useCredentialSummary / useAdminCredentialSummary、GET /api/me/credentials・
 // GET /api/admin/user/[userId]/credentials)。身元と資格の表から読む(02-6):
-// - 自前の身元にハッシュのある資格 → pwd(本人の変更は無い)
+// - 自前の身元にハッシュのある資格 → pwd
 // - 選んだ実装のメールとパスワードのアカウント(./identity/passwordAccount.ts)→ pwd・link
 // - passwordHolder = パスワードの持ち方(パスワードを持つ人の 1 つの判断 reset/holder.ts holderOfUser と同じ順: 自前の資格が先)。
 //   own = 自前の資格(変える時は今のパスワード)/ provider = 選んだ実装のアカウント(変える時は画面が口 authClient でログインし直したトークン)/ null = 持たない

@@ -45,7 +45,7 @@ export const item: UserLifecycleItem = {
   required: true,
   statusChanged: {
     tx: async (event, tx) => {
-      // 管理者のロックの解除(security_locked から別の状態へ): 自前の資格のロックの状態も消す(users の列は changeStatus が消す、D29)
+      // 管理者のロックの解除(security_locked から別の状態へ): 自前の資格のロックの状態も消す
       if (event.from === "security_locked" && event.to !== "security_locked") {
         await clearPasswordLockStateOfUser(event.userId, tx);
       }

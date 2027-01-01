@@ -18,7 +18,7 @@ export type WriteStatusTransitionInput = {
   fromStatus: UserStatus;
   toStatus: UserStatus;
   trigger: UserStatusTransitionTrigger;
-  /** 状態と一緒に書く列(例: ロック解除のカウンタのリセット) */
+  /** 状態と一緒に書く列(省略 = 状態だけ) */
   columns?: Partial<User>;
   tx: DbTransaction;
 };

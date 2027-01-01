@@ -67,7 +67,7 @@ design_check: before building a new lib, domain, mechanism, config or file place
 order: 1 a public means is enough → use it | 2 one of the five types at a declared point | 3 none → /order <direct parent> + temporary permit | never invent another way (fork-name marks, keep-own merge settings, edits outside intake points without a permit)
 
 ## STACK
-next: 16 (react 19, app router) | pkg: pnpm | db: drizzle (neon/postgresql), firestore | state: zustand, swr | forms: react-hook-form + zod | ui: tailwind 4, radix | auth: firebase-auth + jwt | storage: gcs signed direct upload + image metadata strip (lib/storage) | http: axios (client), fetch (server)
+next: 16 (react 19, app router) | pkg: pnpm | db: drizzle (neon/postgresql), firestore | state: zustand, swr | forms: react-hook-form + zod | ui: tailwind 4, radix | auth: own passwords or firebase-auth (backend selection key auth) + jwt | storage: gcs signed direct upload + image metadata strip (lib/storage) | http: axios (client), fetch (server)
 - drizzle_kit: pinned 0.31.8 with patches/drizzle-kit@0.31.8.patch (pnpm.patchedDependencies) = this project's architecture until drizzle 1.0 is GA, then consider moving | forks never change its version (pnpm check registry)
 - next: its APIs, config and recommendations → node_modules/next/dist/docs/ (the installed version's docs), not memory | follow its deprecation notices
 

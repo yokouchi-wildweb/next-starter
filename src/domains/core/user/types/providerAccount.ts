@@ -36,7 +36,7 @@ export type UserProviderAccountItem = {
   /** 作ったアカウントを消して意図を閉じる(行の作成が失敗した時の後始末。在らなくても成功する) */
   remove(account: UserProviderAccountHandle): Promise<void>;
   /**
-   * 復元の時のパスワードを提供元に書く。自前(local)の行は何もしない(intentId null。ハッシュは user が行に書く)。
+   * 復元の時のパスワードを提供元に書く。自前(local)の行は何もしない(intentId null。ハッシュは linkLocalAccount が資格の表に書く)。
    * 失敗は DomainError 500
    */
   setPassword(input: { userId: string; password: string }): Promise<UserProviderAccountIntent>;

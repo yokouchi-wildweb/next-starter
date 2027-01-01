@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/duplicates/findAccountsByEmail.ts
 //
 // 同じメールの利用者が居るかと、居ればその人のログインの手段(D86 D91 (c)、auth.signupFlow の重複の確かめ)。
-// 確かめる所: 確かめのリンクを送る時(POST /api/auth/links/signup)・外部の提供元からの戻り(T69)・最後は DB の unique(02-10)。
+// 確かめる所: 確かめのリンクを送る時(POST /api/auth/links/signup)・外部の提供元からの戻り・最後は DB の一意 users_email_uq。
 // - メールは正規化して比べる(normalizeEmail。users.email はこの形で保存する = 部分一意 users_email_uq なので、
 //   user の listByNormalizedEmail は正規化した入力を保存した値とそのまま比べる)。読む行は一意が数える行の全部(論理削除の行も、D73)
 // - 論理削除の行(管理者の削除)だけが持つアドレス = unavailable(D122: 呼び手は断る ../signup/withdrawn.ts EmailUnavailableError、

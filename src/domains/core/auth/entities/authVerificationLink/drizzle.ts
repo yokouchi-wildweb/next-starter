@@ -6,7 +6,7 @@
 // - context: 送った時から「続ける」までに運ぶ値(新規登録: 入口・行き先・招待の印。改ざんされないよう URL に載せない)
 // - 再送は同じ宛先 × 種類の前のリンクを使えなくする(索引 kind, email)
 // 期限 expires_at を過ぎた行は(使った行も)増設点 expiryRules の項目 plugs/expiryRules/verificationLinksPrune.ts が消す
-// 書き手・読み手は 02-6(登録・再設定)・02-7(メールの変更)
+// 書き手・読み手は services/server/verificationLinks(登録・再設定・メールの変更)
 
 import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
