@@ -15,6 +15,7 @@ import {
   type BehaviorPayload,
   type FingerprintPayload,
 } from "@/lib/fingerprint";
+import { err } from "@/lib/errors";
 import { reportFingerprint } from "@/domains/core/deviceFingerprint/services/client/fingerprintClient";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
@@ -92,7 +93,7 @@ function DeviceSignalsSection() {
     } catch (error) {
       setSendState({
         status: "error",
-        message: error instanceof Error ? error.message : String(error),
+        message: err(error, "フィンガープリントの送信に失敗しました"),
       });
     }
   }, [payload]);

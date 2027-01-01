@@ -13,6 +13,7 @@ import {
   type FragmentInfo,
   type ValidationReport,
 } from "@/lib/seamlessVideo";
+import { err } from "@/lib/errors";
 import { SortableList, type ReorderResult } from "@/lib/sortableList";
 import { Button } from "@/components/Button/Button";
 import { Block } from "@/components/Layout/Block";
@@ -313,7 +314,7 @@ export function SeamlessVideoDemo() {
               </Para>
               {error && (
                 <Para size="sm" className="text-destructive-text">
-                  エラー: {error.message}
+                  エラー: {err(error, "動画を再生できませんでした")}
                 </Para>
               )}
             </Stack>

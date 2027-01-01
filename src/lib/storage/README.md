@@ -57,6 +57,7 @@
 ### アップロード: `uploadToStorage`
 
 ```ts
+import { err } from "@/lib/errors";
 import { uploadToStorage, isStorageUploadCanceled } from "@/lib/storage";
 
 const { cancel } = uploadToStorage(file, {
@@ -65,7 +66,7 @@ const { cancel } = uploadToStorage(file, {
   reencodeImage: false,             // 既定 false（任意の描き直し。保証には数えない）
   onProgress: ({ percent }) => setPercent(percent),
   onComplete: ({ ref, objectId, src }) => setValue(ref), // 業務行には ref を保存する
-  onError: (error) => isStorageUploadCanceled(error) || toast.error(error.message),
+  onError: (error) => isStorageUploadCanceled(error) || toast.error(err(error, "アップロードに失敗しました")),
 });
 ```
 

@@ -15,6 +15,7 @@ import {
   type ReelManifestFragment,
   type ReelValidationReport,
 } from "@/lib/seamlessVideo";
+import { err } from "@/lib/errors";
 import { uploadToStorage } from "@/lib/storage";
 import { useToast } from "@/lib/toast";
 import { Button } from "@/components/Button/Button";
@@ -257,7 +258,7 @@ export function SeamlessAvDemo() {
       setShareUrl(`${window.location.origin}/demo/seamless-av/play`);
       showToast("保存しました。共有 URL を発行しました", "success");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "保存に失敗しました", "error");
+      showToast(err(e, "保存に失敗しました"), "error");
     } finally {
       setSaving(false);
       setSaveMsg(null);
@@ -582,7 +583,7 @@ export function SeamlessAvDemo() {
             {ended && <Para size="sm" className="text-success-text">演出終了（onEnded 発火）</Para>}
             {error && (
               <Para size="sm" className="text-destructive-text">
-                エラー: {error.message}
+                エラー: {err(error, "動画を再生できませんでした")}
               </Para>
             )}
           </Stack>

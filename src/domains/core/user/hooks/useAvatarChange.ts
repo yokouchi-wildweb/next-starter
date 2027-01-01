@@ -9,6 +9,7 @@
 
 import { useCallback, useRef, useState } from "react";
 
+import { err } from "@/lib/errors";
 import { STRIP_IMAGE_TYPES } from "@/lib/storage";
 import type { User } from "@/domains/core/user/entities";
 import { useAvatarUpload } from "@/domains/core/user/hooks/useAvatarUpload";
@@ -106,8 +107,8 @@ export function useAvatarChange({
         setAvatarUrl(uploaded.ref);
         onAvatarUpdated?.(updatedUser);
         return true;
-      } catch (err) {
-        setLocalError((err instanceof Error && err.message) || "アップロードに失敗しました");
+      } catch (error) {
+        setLocalError(err(error, "アップロードに失敗しました"));
         return false;
       } finally {
         lockRef.current = false;

@@ -21,6 +21,7 @@ import {
 } from "@/domains/core/bankTransferReview";
 import { buildCsv, downloadCsv, downloadCsvTemplate, formatYmd } from "@/lib/csv";
 import { useDomainMutation } from "@/lib/crud";
+import { err } from "@/lib/errors";
 import { useToast } from "@/lib/toast";
 
 import { ADMIN_BANK_TRANSFER_REVIEW_KEYS } from "./adminBankTransferReviewKeys";
@@ -34,8 +35,6 @@ type ImportArg = { csvText: string; dryRun: boolean };
 
 /** エラー行の確認用 CSV の列(後追いの調査用の固定列) */
 const ERROR_ROW_HEADERS = ["row_index", "transfer_name", "transfer_amount", "parsed_identifier", "error_message"];
-
-const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 export function useAdminBankTransferReviewCsvImport({ onDone }: UseAdminBankTransferReviewCsvImportOptions = {}) {
   const { showToast } = useToast();
@@ -125,7 +124,7 @@ export function useAdminBankTransferReviewCsvImport({ onDone }: UseAdminBankTran
       setExecuted(false);
       return true;
     } catch (error) {
-      showToast(messageOf(error, "検証に失敗しました"), "error");
+      showToast(err(error, "検証に失敗しました"), "error");
       return false;
     }
   }, [csvText, dryRunTrigger, showToast]);
@@ -148,7 +147,7 @@ export function useAdminBankTransferReviewCsvImport({ onDone }: UseAdminBankTran
       onDone?.();
       return true;
     } catch (error) {
-      showToast(messageOf(error, "取り込みに失敗しました"), "error");
+      showToast(err(error, "取り込みに失敗しました"), "error");
       return false;
     }
   }, [preview, executed, csvText, executeTrigger, showToast, onDone]);

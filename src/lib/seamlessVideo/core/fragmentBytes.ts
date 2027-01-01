@@ -4,6 +4,7 @@
 // 連結再生コアと検証(probe)の双方で共有する。
 // URL 文字列の場合のみ、任意の FragmentFetcher で取得方法を差し替えられる。
 
+import { createHttpError } from "@/lib/errors";
 import { fetchStorageBytes } from "@/lib/storageCors";
 
 import type { FragmentFetcher, SeamlessFragmentSource } from "../types";
@@ -19,7 +20,12 @@ export async function toArrayBuffer(
     // TypeError(Failed to fetch) になるため、fetchStorageBytes 経由にして開発時に自己診断を出す。
     const res = await fetchStorageBytes(source);
     if (!res.ok) {
-      throw new Error(`フラグメントの取得に失敗しました: ${source} (HTTP ${res.status})`);
+      // 画面に出る文。アドレスと番号は原因に残す
+      throw createHttpError({
+        message: "動画のファイルを取得できませんでした",
+        status: res.status,
+        cause: new Error(`フラグメントの取得に失敗しました: ${source} (HTTP ${res.status})`),
+      });
     }
     return res.arrayBuffer();
   }

@@ -10,6 +10,9 @@
 //     同一コーデックなら順次 append でき、コーデックが変わる場合のみ changeType で切り替える。
 //   - iPhone Safari は ManagedMediaSource を使用(codecSupport で透過解決)。
 
+// 画面に出してよい理由(環境・コーデック)は createHttpError で投げる(err がその文を出す)。ほかの失敗は素の Error のまま
+import { createHttpError } from "@/lib/errors";
+
 import type { FragmentFetcher, SeamlessFragmentSource } from "../types";
 import { getMediaSourceCtor, isManagedMediaSource, isTypeSupported } from "./codecSupport";
 import { toArrayBuffer } from "./fragmentBytes";
@@ -54,7 +57,7 @@ export class SeamlessSource {
    * 全ソースのバイト取得は並列で開始し、append のみ順序を保って直列に行う(ダウンロード律速を短縮)。
    */
   async load(sources: SeamlessFragmentSource[], finalize = true): Promise<void> {
-    if (!this.msCtor) throw new Error("この環境は MSE(MediaSource)に対応していません");
+    if (!this.msCtor) throw createHttpError({ message: "この環境は MSE(MediaSource)に対応していません" });
     this.plannedTotal = sources.length;
     await this.attach();
 
@@ -80,7 +83,7 @@ export class SeamlessSource {
 
   /** 実行時に 1 フラグメントを末尾へ追加する(抽選など順序・本数が動的に決まるユースケース向け)。 */
   async append(source: SeamlessFragmentSource): Promise<void> {
-    if (!this.msCtor) throw new Error("この環境は MSE(MediaSource)に対応していません");
+    if (!this.msCtor) throw createHttpError({ message: "この環境は MSE(MediaSource)に対応していません" });
     await this.attach();
     const buffer = await toArrayBuffer(source, this.options.fetcher);
     await this.ensureSourceBuffer(buffer);
@@ -131,7 +134,7 @@ export class SeamlessSource {
     return new Promise<void>((resolve, reject) => {
       const Ctor = this.msCtor;
       if (!Ctor) {
-        reject(new Error("この環境は MSE(MediaSource)に対応していません"));
+        reject(createHttpError({ message: "この環境は MSE(MediaSource)に対応していません" }));
         return;
       }
       const ms = new Ctor();
@@ -173,10 +176,10 @@ export class SeamlessSource {
       mime = parseFragmentSafe(firstBuffer)?.mimeType ?? undefined;
     }
     if (!mime) {
-      throw new Error("フラグメントからコーデックを判定できませんでした。mimeType を明示してください");
+      throw createHttpError({ message: "フラグメントからコーデックを判定できませんでした。mimeType を明示してください" });
     }
     if (!isTypeSupported(mime)) {
-      throw new Error(`この環境では未対応のコーデックです: ${mime}`);
+      throw createHttpError({ message: `この環境では未対応のコーデックです: ${mime}` });
     }
 
     const sb = this.mediaSource.addSourceBuffer(mime);

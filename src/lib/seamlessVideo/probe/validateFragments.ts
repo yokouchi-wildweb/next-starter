@@ -4,6 +4,8 @@
 // 入力フォーマット規約(README.md)を口頭ルールではなくコードで判定できる契約にするための汎用機能。
 // サーバー変換は行わない。アップロード前/再生前のクライアントチェックとして利用する。
 
+import { err } from "@/lib/errors";
+
 import type { FragmentInfo, SeamlessFragmentSource } from "../types";
 import { toArrayBuffer } from "../core/fragmentBytes";
 import { isTypeSupported } from "../core/codecSupport";
@@ -70,7 +72,7 @@ export async function validateFragments(inputs: FragmentInput[]): Promise<Valida
         validation.warnings.push("音声トラックを含みます。v1 は映像のみを想定しており、継ぎ目で問題が出る可能性があります");
       }
     } catch (e) {
-      validation.issues.push(e instanceof Error ? e.message : "解析に失敗しました(MP4 として不正の可能性)");
+      validation.issues.push(err(e, "解析に失敗しました(MP4 として不正の可能性)"));
     }
     fragments.push(validation);
   }

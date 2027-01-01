@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 
+import { err } from "@/lib/errors";
 import { manifestToFragments, useSeamlessReel, type ReelManifest } from "@/lib/seamlessVideo";
 import { Block } from "@/components/Layout/Block";
 import { Button } from "@/components/Button/Button";
@@ -77,7 +78,7 @@ export function SeamlessAvPlayer({ manifest }: Props) {
 
         {error && (
           <Para size="sm" tone="muted" align="center" className="text-destructive-text">
-            {error.message}
+            {err(error, "動画を再生できませんでした")}
           </Para>
         )}
       </Stack>

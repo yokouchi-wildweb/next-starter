@@ -13,14 +13,14 @@
 //     purpose: "user.avatar",
 //     onProgress: ({ percent }) => setPercent(percent),
 //     onComplete: ({ ref, src }) => setValue(ref),
-//     onError: (error) => isStorageUploadCanceled(error) || toast.error(error.message),
+//     onError: (error) => isStorageUploadCanceled(error) || toast.error(err(error, "アップロードに失敗しました")),
 //   });
 
 "use client";
 
 import axios, { type AxiosInstance } from "axios";
 
-import { normalizeHttpError } from "@/lib/errors";
+import { isHttpError, normalizeHttpError } from "@/lib/errors";
 
 import { putTransfer } from "./drivers/put";
 import { sessionTransfer } from "./drivers/gcsSession";
@@ -144,12 +144,10 @@ export function createUploader(deps: UploaderDeps) {
       (result) => options.onComplete?.(result),
       async (error: unknown) => {
         await discardQuietly();
-        const normalized =
-          error instanceof StorageUploadError
-            ? error
-            : error instanceof Error
-              ? error
-              : new StorageUploadError("storage/failed", "アップロードに失敗しました", { cause: error });
+        // HttpError(サーバーの文・StorageUploadError)だけが見せる文を持つ。ブラウザの画像の描き直しなどの生の失敗は包む
+        const normalized = isHttpError(error)
+          ? error
+          : new StorageUploadError("storage/failed", "アップロードに失敗しました", { cause: error });
         options.onError?.(normalized);
       },
     );

@@ -8,6 +8,7 @@ import { createElement } from "react";
 import { JSDOM } from "jsdom";
 
 import type { User } from "@/domains/core/user/entities";
+import { createHttpError } from "@/lib/errors";
 
 import type { UseAvatarChangeReturn } from "./useAvatarChange";
 
@@ -20,7 +21,7 @@ g.Node = dom.window.Node;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 
 // 偽物の振る舞い(テストごとに beforeEach で戻す)
-let uploadFails = false;
+let uploadFails: false | "server" | "raw" = false;
 let saveFails = false;
 let holdUpload: Promise<void> | null = null;
 let uploads = 0;
@@ -36,7 +37,7 @@ mock.module("@/domains/core/user/hooks/useAvatarUpload", {
         uploads += 1;
         const n = uploads;
         if (holdUpload) await holdUpload;
-        if (uploadFails) throw new Error("アップロードに失敗しました(テスト)");
+        if (uploadFails) throw uploadFails === "raw" ? new Error("Load failed") : createHttpError({ message: "アップロードに失敗しました(テスト)" });
         return { ref: `storage://user.avatar/${n}`, objectId: `o${n}`, src: "" };
       },
       discard: async (objectId: string) => {
@@ -153,7 +154,7 @@ test("サイズの拒否: 上限を超えるとアップロードせずに文言
 });
 
 test("アップロードの失敗: 保存を呼ばず、エラーの文言を出す", async () => {
-  uploadFails = true;
+  uploadFails = "server";
   const { hook, unmount } = await mount();
   let ok = true;
   await act(async () => {
@@ -163,6 +164,12 @@ test("アップロードの失敗: 保存を呼ばず、エラーの文言を出
   assert.deepEqual(saved, []);
   assert.equal(hook().error, "アップロードに失敗しました(テスト)");
   assert.equal(hook().avatarUrl, null);
+  // ブラウザの生の英語は出さず、画面の文にする
+  uploadFails = "raw";
+  await act(async () => {
+    await hook().change(png());
+  });
+  assert.equal(hook().error, "アップロードに失敗しました");
   await unmount();
 });
 

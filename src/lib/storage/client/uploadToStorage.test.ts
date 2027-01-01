@@ -301,6 +301,15 @@ describe("中止と失敗", () => {
 });
 
 describe("画像の扱い（位置情報などの除去の保証はサーバー）", () => {
+  test("描き直しがブラウザの生の失敗で落ちたら、見せる文を持つ StorageUploadError に包み、元の失敗は cause に残す", async () => {
+    const raw = new Error("The source image could not be decoded.");
+    const codec: ImageCodec = { available: () => true, redraw: async () => Promise.reject(raw) };
+    const { error } = await harness({}, codec).run(png(), { reencodeImage: true });
+    assert.ok(error instanceof StorageUploadError);
+    assert.equal(error.message, "アップロードに失敗しました");
+    assert.equal(error.cause, raw);
+  });
+
   // strip の用途の画像は commit でサーバーが描き直す。端末は既定で描き直さず、
   // サーバーが描き直せない形式（HEIC など）を選んだときだけ用途の方針をサーバーに問い合わせ、strip なら JPEG にして送る
   const recordingCodec = (result?: (type: string) => Blob | Promise<Blob>) => {

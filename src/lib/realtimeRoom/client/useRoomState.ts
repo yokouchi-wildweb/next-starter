@@ -15,6 +15,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { err } from "@/lib/errors";
+
 import { realtimeRoomConfig } from "../config";
 import { ROOM_CLOSE_CODES, ROOM_PROTOCOL_VERSION } from "../node";
 import type { RoomActionBase, RoomServerMessage, RoomStateBase } from "../node";
@@ -85,10 +87,10 @@ export const useRoomState = <
       let session;
       try {
         session = await roomSessionClient.getSession(namespace, roomId);
-      } catch (err) {
+      } catch (error) {
         if (disposed) return;
         // 503 = サーバー側で無効化されている (config/env 不一致)。再試行しない
-        const message = err instanceof Error ? err.message : "接続情報の取得に失敗しました";
+        const message = err(error, "接続情報の取得に失敗しました");
         setConnStatus("error");
         setError(message);
         return;

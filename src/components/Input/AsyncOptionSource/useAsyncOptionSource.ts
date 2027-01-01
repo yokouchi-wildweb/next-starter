@@ -28,6 +28,7 @@ import {
 } from "react";
 
 import { serializeOptionValue, type OptionPrimitive } from "@/components/Input/options";
+import { err } from "@/lib/errors";
 import { type Options } from "@/components/Input/options";
 import type { AsyncSearchParams, AsyncSearchResult, AsyncSearchRankSpec } from "./types";
 
@@ -221,12 +222,12 @@ export function useAsyncOptionSource<T>({
           errorMessage: null,
           nextCursor: result.nextCursor,
         }));
-      } catch (err) {
+      } catch (error) {
         if (browseRequestIdRef.current !== myId) return;
         setBrowseState((prev) => ({
           ...prev,
           status: "error",
-          errorMessage: err instanceof Error ? err.message : "読み込みに失敗しました",
+          errorMessage: err(error, "読み込みに失敗しました"),
         }));
       }
     },
@@ -268,12 +269,12 @@ export function useAsyncOptionSource<T>({
           errorMessage: null,
           nextCursor: result.nextCursor,
         }));
-      } catch (err) {
+      } catch (error) {
         if (searchRequestIdRef.current !== myId) return;
         setSearchState((prev) => ({
           ...prev,
           status: "error",
-          errorMessage: err instanceof Error ? err.message : "検索に失敗しました",
+          errorMessage: err(error, "検索に失敗しました"),
         }));
       }
     },

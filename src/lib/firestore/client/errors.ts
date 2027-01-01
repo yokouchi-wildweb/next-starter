@@ -6,6 +6,8 @@
 
 import { FirestoreError } from "firebase/firestore";
 
+import { err } from "@/lib/errors";
+
 import type { FirestoreClientError } from "../types";
 
 /** Firestore エラーコード → 日本語メッセージ */
@@ -40,15 +42,9 @@ export function normalizeFirestoreError(
     };
   }
 
-  if (error instanceof Error) {
-    return {
-      message: error.message || fallbackMessage,
-      cause: error,
-    };
-  }
-
+  // 見せる文を持つのは HttpError だけ。素の Error・SDK の生の文は出さず、元の失敗は cause に残す
   return {
-    message: fallbackMessage,
+    message: err(error, fallbackMessage),
     cause: error,
   };
 }

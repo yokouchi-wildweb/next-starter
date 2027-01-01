@@ -8,6 +8,7 @@ import {
   type ReorderResult,
   type SortableListColumn,
 } from "@/lib/sortableList";
+import { err } from "@/lib/errors";
 import type { Sample } from "@/domains/sample/entities/model";
 import { Stack } from "@/components/Layout/Stack";
 import { Flex } from "@/components/Layout/Flex";
@@ -48,10 +49,10 @@ export function SampleSortableList({ initialSamples }: Props) {
     setIsReordering(true);
     try {
       await sampleClient.reorder?.(result.itemId, result.afterItemId);
-    } catch (err) {
+    } catch (error) {
       // エラー時は元の状態に戻す
       setSamples(previousSamples);
-      setError(err instanceof Error ? err.message : "並び替えに失敗しました");
+      setError(err(error, "並び替えに失敗しました"));
     } finally {
       setIsReordering(false);
     }

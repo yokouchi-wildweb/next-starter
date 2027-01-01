@@ -14,7 +14,7 @@ export type WakeLockState = {
   active: boolean;
   /** Screen Wake Lock API が利用可能か (SSR / 非対応ブラウザは false) */
   supported: boolean;
-  /** 直近の取得失敗理由 (低電力モード・権限拒否等)。成功で null に戻る */
+  /** 直近の取得が失敗した時の画面向けの文 (低電力モード・権限拒否等。ブラウザの理由はコンソールに出す)。成功で null に戻る */
   error: string | null;
 };
 
@@ -73,7 +73,8 @@ export function useWakeLock(enabled: boolean): WakeLockState {
       } catch (e) {
         if (cancelled) return;
         setActive(false);
-        setError(e instanceof Error ? e.message : String(e));
+        console.warn("[useWakeLock] 画面のスリープの抑止を取得できません:", e);
+        setError("画面を点けたままにできませんでした");
       } finally {
         requesting = false;
       }

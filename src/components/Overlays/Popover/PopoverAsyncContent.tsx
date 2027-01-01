@@ -5,6 +5,7 @@
 import { type ReactNode, useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 
 import { Spinner } from "@/components/Overlays/Loading";
+import { err } from "@/lib/errors";
 
 export type PopoverAsyncContentProps<T> = {
   /** データ取得関数 */
@@ -34,10 +35,12 @@ function DefaultLoading() {
 
 // デフォルトのエラー表示
 function DefaultError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  // 見せる文(サーバーの文・createHttpError の文)を持つ失敗だけ 2 行目に出す。ブラウザや SDK の生の文は出さない
+  const detail = err(error, "");
   return (
     <div className="flex flex-col items-center gap-2 py-4 text-center">
       <p className="text-sm text-destructive-text">読み込みに失敗しました</p>
-      <p className="text-xs text-muted-foreground">{error.message}</p>
+      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
       <button
         type="button"
         onClick={onRetry}
@@ -127,9 +130,9 @@ export function PopoverAsyncContent<T>({
         setIsLoading(false);
         onSuccess?.(result);
       }
-    } catch (err) {
+    } catch (reason) {
       if (isMountedRef.current) {
-        const error = err instanceof Error ? err : new Error(String(err));
+        const error = reason instanceof Error ? reason : new Error(String(reason));
         setError(error);
         setIsLoading(false);
         onError?.(error);

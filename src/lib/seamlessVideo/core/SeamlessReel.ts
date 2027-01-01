@@ -14,6 +14,8 @@
 //   - 既定(progressive=false): リール全体を読み込んでから playable(=ready)。
 //   - progressive=true: 先頭フラグメントが用意でき次第 playable にし、残りは裏で読み込み+逐次デコード/スケジュール。
 
+import { createHttpError } from "@/lib/errors";
+
 import type { FragmentFetcher, ReelFragment, SeamlessFragmentSource } from "../types";
 import { SeamlessSource } from "./SeamlessSource";
 import { AudioReel, clampPlaybackRate } from "./AudioReel";
@@ -447,7 +449,7 @@ export class SeamlessReel {
       this.complete = true;
       // 1 本も再生可能にならずに処理完了 = 全滅。load を reject して呼び出し側のフォールバックへ
       if (!this.playable) {
-        const err = new Error("再生可能なフラグメントがありません");
+        const err = createHttpError({ message: "再生可能なフラグメントがありません" });
         this.options.onError?.(err);
         this.playableReject?.(err);
         this.playableReject = null;

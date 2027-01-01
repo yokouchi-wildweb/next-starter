@@ -4,6 +4,8 @@
 // 各フラグメントの「映像(fmp4)」と「音声(デコード可否・尺)」を検査し、映像/音声尺の整合まで確認する。
 // 映像のみの検証は validateFragments を流用し、ここでは音声と尺整合を上乗せする。
 
+import { err } from "@/lib/errors";
+
 import type { FragmentInfo, SeamlessFragmentSource } from "../types";
 import { toArrayBuffer } from "../core/fragmentBytes";
 import { isTypeSupported } from "../core/codecSupport";
@@ -103,7 +105,7 @@ export async function validateReel(inputs: ReelFragmentInput[]): Promise<ReelVal
         v.warnings.push("映像に音声トラックが含まれます。音声は別ファイルから再生するため、映像は無音版を推奨(映像側は常時ミュート)");
       }
     } catch (e) {
-      v.issues.push(e instanceof Error ? e.message : "映像の解析に失敗しました");
+      v.issues.push(err(e, "映像の解析に失敗しました"));
     }
 
     // 音声
