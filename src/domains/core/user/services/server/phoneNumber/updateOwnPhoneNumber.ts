@@ -1,6 +1,6 @@
 // src/domains/core/user/services/server/phoneNumber/updateOwnPhoneNumber.ts
 // 本人が SMS 認証なしで電話番号を登録・変更・消す(設定の議会 D122・L1.39)。
-// 番号は DB だけに書き、認証の印 phoneVerifiedAt は null にする(印が付くのは SMS で確かめた時だけ。番号は提供元のアカウントに結ばない)。
+// 番号は DB だけに書き、認証の印 phoneVerifiedAt は null にする(印を付けるのは SMS での確認と管理者の保存。番号は提供元のアカウントに結ばない)。
 // 受け付ける条件(一覧に phone があり SMS 認証が閉)は呼び手の route が確かめる
 
 import { z } from "zod";
