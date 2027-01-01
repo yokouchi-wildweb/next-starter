@@ -14,6 +14,7 @@ import { Flex } from "@/components/Layout/Flex";
 import { Button } from "@/components/Button/Button";
 import { Span } from "@/components/TextBlocks/Span";
 import { useReorderSample } from "@/domains/sample/hooks/useReorderSample";
+import { err } from "@/lib/errors";
 import { useLoadingToast } from "@/lib/toast";
 
 type Props = {
@@ -43,10 +44,10 @@ export default function AdminSampleSort({ initialSamples }: Props) {
     // サーバーに並び替えを送信
     try {
       await reorder(result.itemId, result.afterItemId);
-    } catch (err) {
+    } catch (error) {
       // エラー時は元の状態に戻す
       setItems(previous);
-      setError(err instanceof Error ? err.message : "並び替えに失敗しました");
+      setError(err(error, "並び替えに失敗しました"));
     }
   };
 

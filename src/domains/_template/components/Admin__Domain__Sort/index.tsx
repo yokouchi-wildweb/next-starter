@@ -13,6 +13,7 @@ import { Flex } from "@/components/Layout/Flex";
 import { Button } from "@/components/Button/Button";
 import { Span } from "@/components/TextBlocks/Span";
 import { useReorder__Domain__ } from "@/domains/__folder__/hooks/useReorder__Domain__";
+import { err } from "@/lib/errors";
 import { useLoadingToast } from "@/lib/toast";
 
 type Props = {
@@ -42,10 +43,10 @@ export default function Admin__Domain__Sort({ initial__Domains__ }: Props) {
     // サーバーに並び替えを送信
     try {
       await reorder(result.itemId, result.afterItemId);
-    } catch (err) {
+    } catch (error) {
       // エラー時は元の状態に戻す
       setItems(previous);
-      setError(err instanceof Error ? err.message : "並び替えに失敗しました");
+      setError(err(error, "並び替えに失敗しました"));
     }
   };
 
