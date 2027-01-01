@@ -18,7 +18,7 @@ import type { User } from "@/domains/core/user/entities";
 import { useUpdateUser } from "@/domains/core/user/hooks/useUpdateUser";
 import { useSetAccountPassword } from "@/domains/core/auth/hooks/useSetAccountPassword";
 import { useAdminCredentialSummary } from "@/domains/core/auth/hooks/useAdminCredentialSummary";
-import { formatForDisplay, formatToE164 } from "@/domains/core/user/utils/phoneNumber";
+import { formatForDisplay, formatToE164, isValidE164, normalizePhoneNumber } from "@/domains/core/user/utils/phoneNumber";
 import { UserInfoHeader } from "./UserInfoHeader";
 import { passwordRuleSchema } from "@/lib/passwordHash";
 
@@ -172,9 +172,9 @@ function PhoneSection({ user, onSuccess }: SectionProps) {
 
   const trimmed = phoneNumber.trim();
   const e164Value = trimmed ? formatToE164(trimmed) : "";
-  const hasChanged = trimmed !== "" ? e164Value !== (user.phoneNumber ?? "") : (user.phoneNumber ?? "") !== "";
+  const hasChanged = e164Value !== normalizePhoneNumber(user.phoneNumber ?? "");
   // 空の場合はクリア（null送信）、値がある場合はE.164変換後にバリデーション
-  const isValid = hasChanged && (trimmed === "" || /^\+[1-9]\d{1,14}$/.test(e164Value));
+  const isValid = hasChanged && (trimmed === "" || isValidE164(e164Value));
 
   const handleSave = async () => {
     try {
@@ -221,7 +221,7 @@ function PhoneSection({ user, onSuccess }: SectionProps) {
           {isMutating ? "更新中..." : trimmed === "" ? "クリア" : "保存"}
         </Button>
       </Flex>
-      {trimmed !== "" && !(/^\+[1-9]\d{1,14}$/.test(e164Value)) && (
+      {trimmed !== "" && !isValidE164(e164Value) && (
         <Para size="xs" tone="destructive" className="mt-1">
           有効な電話番号を入力してください（例: 09012345678）
         </Para>

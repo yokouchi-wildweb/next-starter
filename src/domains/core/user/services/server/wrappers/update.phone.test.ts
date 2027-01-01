@@ -16,7 +16,7 @@ const USED = "+819011112222";
 const FREE = "+819033334444";
 const calls: string[] = [];
 const written: Record<string, unknown>[] = [];
-const current = { id: "u1", role: "user", status: "active", isDemo: false, name: "a", email: "a@example.com", phoneNumber: "+819000000000", phoneVerifiedAt: null };
+const current: Record<string, unknown> = { id: "u1", role: "user", status: "active", isDemo: false, name: "a", email: "a@example.com", phoneNumber: "+819000000000", phoneVerifiedAt: null };
 
 mock.module("@/lib/drizzle", {
   namedExports: { ...realDrizzle, withAfterCommit: async (_tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ tx: true }) },
@@ -102,4 +102,19 @@ test("使われている番号は、メールも変える保存でも提供元�
 test("メールの変更は提供元に書いてから行を書き、節目の TX で settle する", async () => {
   await update("u1", { email: "b@example.com" });
   assert.deepEqual(calls, ["item.setLoginEmail", "row", "attributesChanged:email", "item.settle"]);
+});
+
+test("+810… は +81… にして書く。前に +810… で保存した同じ番号は変更ではなく、確認済みの印を動かさない", async () => {
+  await update("u1", { phoneNumber: "+8109033334444" });
+  assert.equal(written[0].phoneNumber, FREE);
+
+  calls.length = 0;
+  const saved = current.phoneNumber;
+  current.phoneNumber = "+8109033334444";
+  try {
+    await update("u1", { phoneNumber: FREE });
+  } finally {
+    current.phoneNumber = saved;
+  }
+  assert.deepEqual(calls, []);
 });

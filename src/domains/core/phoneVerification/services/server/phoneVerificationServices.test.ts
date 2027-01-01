@@ -167,6 +167,41 @@ test("start: 送ってよい国でない番号は 400 で、番号の重なり�
   assert.deepEqual([calls, peeked, counted], [[], [], []]);
 });
 
+test("start: 使われている番号の 409 は利用者と IP の上限だけに数え、番号の上限は減らさない", async () => {
+  noPort();
+  await assert.rejects(start(USED), refusedWith(409, "この電話番号は既に使用されています"));
+  assert.deepEqual(scopesOf(counted), ["phoneVerification.user", "phoneVerification.ip"]);
+  assert.deepEqual(counted.map(({ rule }) => (typeof rule === "string" ? rule : rule.limit)), [10, 100]);
+
+  // 同時の要求が上限まで数えていれば、使われているとは言わない
+  limits.consume.set("phoneVerification.user", untilReset(270));
+  await assert.rejects(start(USED), refusedWith(429, "続けて送信できません。約5分後にもう一度お試しください。"));
+});
+
+test("start: 上限に届いた後は、番号が使われているかを確かめずに 429", async () => {
+  noPort();
+  for (const scope of ["phoneVerification.user", "phoneVerification.ip"]) {
+    limits.peek.clear();
+    limits.peek.set(scope, untilReset(270));
+    await assert.rejects(start(USED), refusedWith(429, "続けて送信できません。約5分後にもう一度お試しください。"));
+  }
+  assert.deepEqual([calls, counted], [[], []]);
+});
+
+test("start と verify: +810… は +81… にして、重複の確かめ・口・書き込みに渡す", async () => {
+  const asked: string[] = [];
+  useBackend({
+    start: async ({ phoneNumber }) => {
+      asked.push(phoneNumber);
+      return { kind: "client" };
+    },
+  });
+  await start("+8109012345678");
+  await services.verifyPhone({ userId: "u1", input: { phoneNumber: "+8109012345678", proof: TOKEN } });
+  assert.deepEqual(asked, [PHONE]);
+  assert.ok(calls.includes(`write:u1:${PHONE}`));
+});
+
 test("start: どの上限も 1 つで断り(429)、何も数えず、口を呼ばない", async () => {
   noPort();
   for (const scope of SCOPES) {

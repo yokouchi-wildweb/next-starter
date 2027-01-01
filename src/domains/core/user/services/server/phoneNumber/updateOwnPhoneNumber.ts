@@ -6,24 +6,23 @@
 import { z } from "zod";
 
 import type { User } from "@/domains/core/user/entities";
-import { E164_PHONE_REGEX } from "@/domains/core/user/utils/phoneNumber";
+import { PhoneNumberSchema } from "@/domains/core/user/entities/phoneNumber";
+import { normalizePhoneNumber } from "@/domains/core/user/utils/phoneNumber";
 import { DomainError } from "@/lib/errors";
 
 import { userBase } from "../userBase";
-import { assertPhoneAvailability } from "../helpers/assertPhoneAvailability";
+import { assertOwnPhoneAvailable } from "./inUseLimit";
 
 const OwnPhoneNumberSchema = z.object({
-  phoneNumber: z
-    .string()
-    .trim()
-    .regex(E164_PHONE_REGEX, { message: "電話番号はE.164形式で入力してください" })
-    .nullable(),
+  phoneNumber: PhoneNumberSchema.nullable(),
 });
 
 export type UpdateOwnPhoneNumberParams = {
   userId: string;
   /** { phoneNumber: E.164 の文字列 | null(消す) }。検証前の値 */
   input: unknown;
+  /** 要求の IP。分からなければ null */
+  ip: string | null;
 };
 
 export type UpdateOwnPhoneNumberResult = {
@@ -32,10 +31,10 @@ export type UpdateOwnPhoneNumberResult = {
 };
 
 /**
- * 本人の電話番号を書く。同じ番号なら何も書かない。他の利用者が使う番号は 409。
+ * 本人の電話番号を書く。同じ番号なら何も書かない。他の利用者が使う番号は 409(答えた回数に上限があり、届いたら 429)。
  * 書くときは base.update を通す(監査が素通りしない)
  */
-export async function updateOwnPhoneNumber({ userId, input }: UpdateOwnPhoneNumberParams): Promise<UpdateOwnPhoneNumberResult> {
+export async function updateOwnPhoneNumber({ userId, input, ip }: UpdateOwnPhoneNumberParams): Promise<UpdateOwnPhoneNumberResult> {
   const parsed = OwnPhoneNumberSchema.safeParse(input);
   if (!parsed.success) {
     throw new DomainError(parsed.error.errors[0]?.message ?? "入力内容が不正です", { status: 400 });
@@ -46,12 +45,13 @@ export async function updateOwnPhoneNumber({ userId, input }: UpdateOwnPhoneNumb
   if (!current) {
     throw new DomainError("ユーザーが見つかりません", { status: 404 });
   }
-  if (current.phoneNumber === phoneNumber) {
+  const currentNumber = current.phoneNumber ? normalizePhoneNumber(current.phoneNumber) : null;
+  if (currentNumber === phoneNumber) {
     return { phoneNumber: current.phoneNumber ?? null, phoneVerifiedAt: current.phoneVerifiedAt ?? null };
   }
 
   if (phoneNumber) {
-    await assertPhoneAvailability({ phoneNumber, excludeUserId: userId });
+    await assertOwnPhoneAvailable({ userId, phoneNumber, ip });
   }
 
   const updated = await userBase.update(userId, {

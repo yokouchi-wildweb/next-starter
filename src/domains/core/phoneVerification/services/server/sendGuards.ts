@@ -19,20 +19,25 @@ export function assertAllowedCountry(phoneNumber: string): void {
 
 const limitKey = (kind: "number" | "ip", value: string) => keyedHash("sendLimit", `${kind}:${value}`);
 
-/** 国内の 0 を残した +810… を +81… と同じ番号として数える(0 が番号の一部の国もあるので、日本だけ) */
-const sameNumber = (phoneNumber: string) => phoneNumber.replace(/^\+810/, "+81");
-
 const fixed = ({ max, windowSeconds }: PhoneSendLimit) => ({ window: "fixed", windowSeconds, limit: max }) as const;
 
-/** 数える順に並べた上限。先頭は送る間隔 */
-function limitsOf({ userId, phoneNumber, ip }: PhoneSendTarget): ConsumeRateLimitInput[] {
+/** 送る人の上限(利用者・IP) */
+function senderLimitsOf({ userId, ip }: PhoneSendTarget): ConsumeRateLimitInput[] {
+  const { limits } = phoneVerificationConfig;
+  return [
+    { key: { scope: "phoneVerification.user", identifier: userId }, rule: fixed(limits.perUser) },
+    ...(ip ? [{ key: { scope: "phoneVerification.ip", identifier: limitKey("ip", ip) }, rule: fixed(limits.perIp) }] : []),
+  ];
+}
+
+/** 数える順に並べた上限の全部。先頭は送る間隔。番号は受け口のスキーマが 1 つの形にそろえてある(+810… と +81… は同じ鍵) */
+function limitsOf(target: PhoneSendTarget): ConsumeRateLimitInput[] {
   const { resendIntervalSeconds, limits } = phoneVerificationConfig;
-  const number = limitKey("number", sameNumber(phoneNumber));
+  const number = limitKey("number", target.phoneNumber);
   return [
     { key: { scope: "phoneVerification.interval", identifier: number }, rule: fixed({ max: 1, windowSeconds: resendIntervalSeconds }) },
     { key: { scope: "phoneVerification.number", identifier: number }, rule: fixed(limits.perNumber) },
-    { key: { scope: "phoneVerification.user", identifier: userId }, rule: fixed(limits.perUser) },
-    ...(ip ? [{ key: { scope: "phoneVerification.ip", identifier: limitKey("ip", ip) }, rule: fixed(limits.perIp) }] : []),
+    ...senderLimitsOf(target),
   ];
 }
 
@@ -42,22 +47,33 @@ function refusal(refused: RateLimitResult[]): DomainError {
   return new DomainError(sendAgainText(sendableAt), { status: 429 });
 }
 
-/**
- * 送る 1 回を数え、同じ番号へもう一度送れるようになる時刻(送る間隔が空く時)を返す。先に全部の上限を読み、1 つでも断るなら何も数えない。
- * 読んだ後に同時の要求が先に数えた時は、数える途中で断る(その前に数えた分は残る)
- */
-export async function countSend(target: PhoneSendTarget): Promise<{ resendAt: Date }> {
-  const limits = limitsOf(target);
-
-  const refused = (await Promise.all(limits.map((limit) => peekRateLimit(limit)))).filter(({ allowed }) => !allowed);
+/** 全部の上限を読み、1 つでも届いていれば断る(429)。数えない */
+export async function assertWithinLimits(target: PhoneSendTarget): Promise<void> {
+  const refused = (await Promise.all(limitsOf(target).map((limit) => peekRateLimit(limit)))).filter(({ allowed }) => !allowed);
   if (refused.length > 0) throw refusal(refused);
+}
 
+/** 順に 1 回ずつ数える。読んだ後に同時の要求が先に数えた時は、途中で断る(その前に数えた分は残る) */
+async function consumeAll(limits: ConsumeRateLimitInput[]): Promise<Date[]> {
   const resets: Date[] = [];
   for (const limit of limits) {
     const counted = await consumeRateLimit(limit);
     if (!counted.allowed) throw refusal([counted]);
     resets.push(counted.resetAt);
   }
-  const [resendAt] = resets;
+  return resets;
+}
+
+/** 送る 1 回を数え、同じ番号へもう一度送れるようになる時刻(送る間隔が空く時)を返す */
+export async function countSend(target: PhoneSendTarget): Promise<{ resendAt: Date }> {
+  const [resendAt] = await consumeAll(limitsOf(target));
   return { resendAt };
+}
+
+/**
+ * 「使われている番号」と答える 1 回を、送る人の上限だけに数える(番号が使用中かを何度も調べさせない)。
+ * 番号の上限には数えない: 数えると、他人の番号を打ち続けてその持ち主の送る回数を使い切れる
+ */
+export async function countInUseAnswer(target: PhoneSendTarget): Promise<void> {
+  await consumeAll(senderLimitsOf(target));
 }

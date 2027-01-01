@@ -33,6 +33,6 @@ export async function writeStatusTransition({
   tx,
 }: WriteStatusTransitionInput): Promise<User> {
   const updated = await userBase.update(userId, { ...columns, status: toStatus } as Partial<User>, tx);
-  await recordStatusTransition({ userId, fromStatus, toStatus, trigger, tx });
-  return updated;
+  const freed = await recordStatusTransition({ userId, fromStatus, toStatus, trigger, tx });
+  return { ...updated, ...freed };
 }

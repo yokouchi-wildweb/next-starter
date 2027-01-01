@@ -1,6 +1,7 @@
 // src/domains/core/user/entities/user/schema.ts
 
 import { USER_ROLES, USER_STATUSES } from "@/domains/core/user/constants";
+import { PhoneNumberSchema } from "@/domains/core/user/entities/phoneNumber";
 import { UserNameNullishSchema, UserNameSchema } from "@/domains/core/user/entities/userName";
 import { storageMediaValueSchema } from "@/lib/storage";
 import { normalizeEmail } from "@/utils/normalizeEmail";
@@ -20,10 +21,7 @@ export const UserCoreSchema = z.object({
     .transform((value) => emptyToNull(value))
     .transform((value) => (value == null ? value : normalizeEmail(value))),
   lastAuthenticatedAt: z.coerce.date().nullish(),
-  phoneNumber: z
-    .string()
-    .regex(/^\+[1-9]\d{1,14}$/, { message: "電話番号はE.164形式で入力してください" })
-    .nullish(),
+  phoneNumber: PhoneNumberSchema.nullish(),
   phoneVerifiedAt: z.coerce.date().nullish(),
   avatarUrl: storageMediaValueSchema.nullish(),
   signupIp: z.string().nullish(),

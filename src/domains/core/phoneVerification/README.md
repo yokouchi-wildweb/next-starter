@@ -25,7 +25,7 @@
 
 | メソッド・パス | 呼び手 | 処理 |
 |---|---|---|
-| `POST /api/phone-verification/start` | authenticated | `{ phoneNumber }`(E.164)。宛先の国・番号の重なり(自分は除く)・回数の上限を確かめ、口の `start` の結果をそのまま返す |
+| `POST /api/phone-verification/start` | authenticated | `{ phoneNumber }`(E.164)。宛先の国・回数の上限・番号の重なり(自分は除く)を確かめ、口の `start` の結果をそのまま返す |
 | `POST /api/phone-verification/verify` | authenticated | `{ phoneNumber, proof }`。証し(`{ kind: "token", token }` か `{ kind: "code", challengeId, code }`)を口の `confirm` で照らし、番号と認証日時を保存して返す |
 
 - 断り: 400 = 入力の誤り・送れない国の番号・証しが通らない(理由ごとの文)/ 409 = 番号がほかの利用者の物 / 429 = 送る間隔・回数の上限(次に送れるまでの待ち時間を言う。どの上限かは言わない)か、提供元の上限 / 503 = 使えない(`none`、サーバーから送れなかった、サーバーと画面の実装の食い違い)。提供元の障害と設定の不足は隠さず 500
@@ -46,8 +46,8 @@
 | `allowedCallingCodes` | `["81"]` | 送ってよい国番号(`+` なし)。一覧は丸ごと置き換わる |
 | `resendIntervalSeconds` | 60 | 同じ番号へもう一度送れるまでの秒数 |
 | `limits.perNumber` | 24 時間に 5 回 | 同じ番号へ(送る人が違っても合わせて数える) |
-| `limits.perUser` | 24 時間に 10 回 | 1 人の利用者が |
-| `limits.perIp` | 1 時間に 100 回 | 同じ IP から。IP が分からない時はこの上限だけを飛ばす |
+| `limits.perUser` | 24 時間に 10 回 | 1 人の利用者が(「使われている番号」の答えも数える) |
+| `limits.perIp` | 1 時間に 100 回 | 同じ IP から(「使われている番号」の答えも数える)。IP が分からない時はこの上限だけを飛ばす |
 
 ```ts
 // 日本と台湾の番号に送る
@@ -88,7 +88,8 @@ export default { allowedCallingCodes: ["81", "886"] } satisfies PhoneVerificatio
 - 文言: 口の中立な理由 → 文の表は `constants/texts.ts` の 1 つだけで、サーバーの `DomainError` と画面の両方が引く。提供元の誤りの名前はこのドメインに出てこない
   - 画面に出す文は `utils/phoneVerificationMessage.ts` が選ぶ: 自分の API の断り(400 番台・503)= サーバーの文 / 画面の側の口の失敗 = 表の文 / ほか = 操作ごとの代わりの文
 - サーバー: `startPhoneVerification`(送る前の守り → 口の `start`)・`verifyPhone`(口の `confirm` → 書き込み → 片づけ)
-  - 送る前の守りの順: 番号の形 → 宛先の国 → 番号の重なり → 上限(`services/server/sendGuards.ts`)。上限は全部を読んでから、通る時だけ間隔・番号・利用者・IP の順に数える。1 つでも断る時は何も数えない
+  - 送る前の守りの順: 番号の形 → 宛先の国 → 上限(`services/server/sendGuards.ts`)→ 番号の重なり。上限は全部を読み、1 つでも断る時は何も数えない。通って番号も空いていれば、間隔・番号・利用者・IP の順に数える
+  - 番号が使われている時(409)は利用者と IP の上限だけに数える: 番号が使用中かを何度も調べさせない。番号の上限に数えると、他人の番号を打ち続けてその持ち主の送る回数を使い切れる
   - 同時の要求が先に数えた時は、数える途中で断る(その前に数えた分は残る)。口が送れなかった 1 回も数えたままになる
   - 数え方は rateLimit の固定の窓(最初の 1 回から始まる)、scope は `phoneVerification.interval`・`.number`・`.user`・`.ip`。番号と IP は `AUTH_JWT_SECRET` の HMAC(`services/server/keyedHash.ts`)で残し、元の値を残さない(秘密を替えると数えは始めからになる)
   - 守りの届く範囲: アプリを通る送信。実装 firebase は SMS を画面から Firebase に頼むので、Firebase の側の「SMS を送れる地域」の設定も必ず行う(手順は上のセットアップ方法)。サーバーがコードを作って送る形の実装(twilio)なら、全部の送信がこの守りを通る
@@ -97,7 +98,7 @@ export default { allowedCallingCodes: ["81", "886"] } satisfies PhoneVerificatio
   - 消してよいかの判断 `isAppAccount` は auth が答える(`@/domains/core/auth/services/server/identity`)
   - 口の誤りの写しは `services/server/portErrors.ts`。提供元の障害は、操作と誤りの名前だけを持つ誤りに替えて投げる(元の文には番号やトークンが入りうる)
 - 送り直せる時刻 `resendAt` は、送る間隔の上限が空く時刻を `countSend` が返し、口の `start` に渡す
-- 書き込みは user が持つ: `verifyPhone` が user の `updatePhoneVerified`(`@/domains/core/user/services/server/phoneVerification`、重複の確認と base.update で監査を通す)を呼ぶ。番号の形式(`E164_PHONE_REGEX`・`formatToE164`・`formatForDisplay`)も user の `utils/phoneNumber`(札 pv_write_via_user / pv_phone_format)
+- 書き込みは user が持つ: `verifyPhone` が user の `updatePhoneVerified`(`@/domains/core/user/services/server/phoneVerification`、重複の確認と base.update で監査を通す)を呼ぶ。番号の形式(受け口の `PhoneNumberSchema`、`formatToE164`・`formatForDisplay`)も user の物で、`+810…` は受けた時に `+81…` にそろう(上限の鍵も同じになる)(札 pv_write_via_user / pv_phone_format)
 - reCAPTCHA の置き場(`<Block id="phone-verification-recaptcha" />`)はこのドメインの根の常駐の部品 `plugs/rootMounts/recaptchaSlot.tsx`(根の枠の点 rootMounts、モーダルの外に 1 度だけ。閉じたドメインでは門番が外す。札 pv_recaptcha_slot)
 
 ## Verification

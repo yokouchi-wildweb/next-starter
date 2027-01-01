@@ -3,7 +3,7 @@
 // 管理者向けのレビュー一覧(GET /api/admin/bank-transfer-reviews の取得部分)。
 // 一覧 + 関連 purchase_request + 申告ユーザー(表示用フィールド)+ 氏名プロファイル(あれば)+ 件数。
 
-import { and, count, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/drizzle";
 import { BankTransferReviewTable } from "@/domains/bankTransferReview/entities/drizzle";
@@ -11,6 +11,8 @@ import type { BankTransferReviewMode, BankTransferReviewStatus } from "@/domains
 import { PurchaseRequestTable } from "@/domains/core/purchaseRequest/entities/drizzle";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { profileTables } from "@/domains/core/userProfile/extensions/profileTables";
+
+import { bankTransferReviewSearchCondition } from "./searchCondition";
 
 // 氏名（lastName / firstName）を持つプロファイルテーブルをプロジェクト構成から動的検出する。
 // プロファイルは pnpm generate role でプロジェクト毎に生成されるため、列の有無を実行時に判定し、
@@ -43,22 +45,8 @@ export async function searchForAdmin(query: AdminBankTransferReviewQuery) {
   if (dateTo) {
     conditions.push(lte(BankTransferReviewTable.submitted_at, new Date(dateTo)));
   }
-  // フリーキーワード検索: 承認番号 / ユーザー名 / メール / 電話番号 を ILIKE 横断
-  // ILIKE のワイルドカード（% _）はバックスラッシュでエスケープしてユーザー入力を
-  // パターンとして悪用されないようにする。
-  const trimmedQuery = searchQuery?.trim();
-  if (trimmedQuery) {
-    const escaped = trimmedQuery.replace(/[\\%_]/g, (c) => `\\${c}`);
-    const pattern = `%${escaped}%`;
-    conditions.push(
-      sql`(
-        ${PurchaseRequestTable.provider_order_id} ILIKE ${pattern} OR
-        ${UserTable.name} ILIKE ${pattern} OR
-        ${UserTable.email} ILIKE ${pattern} OR
-        ${UserTable.phoneNumber} ILIKE ${pattern}
-      )`,
-    );
-  }
+  const searchCondition = bankTransferReviewSearchCondition(searchQuery);
+  if (searchCondition) conditions.push(searchCondition);
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
   // 並び順: 終端ステータス (承認済み / 拒否) は判定日時 (reviewed_at) の新しい順。

@@ -19,6 +19,8 @@ using:
 - name_write (MANDATORY): every write path to users.name uses the shared schemas (entities/userName.ts) and withUserNameGuard, never name rules inline | uniqueness = an app-layer check, not a DB constraint
 - status_write (MANDATORY): any code that writes users.status calls recordStatusTransition (services/server/statusHistory.ts)
   - security_locked after failed logins = userService.lockForSecurity, called by auth only (auth owns when)
+- phone_number: every number taken in passes PhoneNumberSchema (entities/phoneNumber.ts, one form per number) | compare with a stored number → phoneNumberForms / assertPhoneAvailability, search → phoneSearchForms (old rows may hold +810...)
+  - recordStatusTransition frees number and verified mark on the move to withdrawn, except from banned (a freed number lets a banned person sign up again)
 - no_user_columns: no analytics columns on users → per-concern satellite tables (aggregation axes = typed columns, long tail = jsonb extras)
 - delete_one_by_one: delete users one by one (softDelete)
 - bulk_fields: no side-effect columns in bulkUpdate.fields (status, role, name, email, phone, password, isDemo)
