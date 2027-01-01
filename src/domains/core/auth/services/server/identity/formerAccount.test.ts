@@ -81,6 +81,21 @@ test("退会・仮登録・論理削除の人は null、ほかの本登録の状
   assert.equal(await m.formerAccountOf("u1"), null);
 });
 
+test("論理削除済みの人の読み口: 状態によらず通り、削除されていない人・login の許可の無い人・firebase を選んだ時は null", async () => {
+  assert.equal(await m.deletedFormerAccountOf("u1"), null);
+  for (const userStatus of ["withdrawn", "active", "pending"]) {
+    state.user = { status: userStatus, deletedAt: new Date() };
+    assert.deepEqual(await m.deletedFormerAccountOf("u1"), { issuer: FIREBASE, subject: "f1" }, userStatus);
+  }
+  state.grants.u1 = [grant(FIREBASE, "f1", "notify"), grant("https://accounts.google.com", "g")];
+  assert.equal(await m.deletedFormerAccountOf("u1"), null);
+  state.grants.u1 = [grant(FIREBASE, "f1")];
+  state.reads = 0;
+  status.selected = "firebase";
+  assert.equal(await m.deletedFormerAccountOf("u1"), null);
+  assert.equal(state.reads, 0);
+});
+
 test("メールで引く: 以前の土台の人が居ればその人、居なければ null", async () => {
   state.users = ["u0", "u1"];
   assert.equal((await m.findFormerUserByEmail("a@example.com"))?.id, "u1");

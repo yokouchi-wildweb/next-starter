@@ -10,10 +10,13 @@
 // 自前の資格の作り手(管理者・自前の一般利用者・デモの一般利用者・復元)は linkLocalAccount で自前の身元・login の許可・パスワードの資格を
 // 行と同じ取引で書く(subject = 作り手が決める値、ハッシュ = パスワードの資格の値)。
 // ゲスト・シードのデモ利用者は身元を持たない(D97)。読み: localAccountOf・loginIssuersOf(user は auth を読まない)
+// 以前の土台のアカウントだけを持つ論理削除済みの人の作り直し: formerAccountOf で見つけ、行を戻した後に giveOwnAccount で自前の資格を持たせる
 
 import { rethrowIfNotConfigured } from "@/domains/core/auth/services/server/authPort";
 import { credentialOps } from "@/domains/core/auth/services/server/credentials";
 import { createProviderAccount, removeProviderAccountQuietly } from "@/domains/core/auth/services/server/identity/createProviderAccount";
+import { deletedFormerAccountOf } from "@/domains/core/auth/services/server/identity/formerAccount";
+import { giveOwnCredential } from "@/domains/core/auth/services/server/identity/ownCredential";
 import { passwordAccountOf } from "@/domains/core/auth/services/server/identity/passwordAccount";
 import { identityFor, loginIssuersOf, providerAccountOf } from "@/domains/core/auth/services/server/identity/identityReads";
 import { linkAccountIdentity, linkCreatedAccount, linkLoginIdentity } from "@/domains/core/auth/services/server/identity/linkLoginIdentity";
@@ -87,6 +90,13 @@ export const item: UserProviderAccountItem = {
   async localAccountOf(userId, tx) {
     const identity = await identityFor(userId, LOCAL_AUTH_ISSUER, tx);
     return identity ? { subject: identity.subject } : null;
+  },
+  async formerAccountOf(userId, tx) {
+    const account = await deletedFormerAccountOf(userId, tx);
+    return account ? { subject: account.subject } : null;
+  },
+  async giveOwnAccount({ userId, passwordHash }, tx) {
+    await giveOwnCredential({ userId, hash: passwordHash, overwrite: true }, tx);
   },
   loginIssuersOf: (userIds) => loginIssuersOf(userIds),
 };

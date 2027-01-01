@@ -54,19 +54,20 @@ export async function createAdmin(data: CreateAdminInput): Promise<User> {
   const role = data.role ?? "admin";
   assertRoleEnabled(role);
 
-  const softDeletedUser = await findSoftDeletedUser({
-    account: "local",
+  // ソフトデリート済みの管理者を検索。以前の土台のアカウントだけを持つ人も戻す
+  const softDeleted = await findSoftDeletedUser({
+    accounts: ["local", "former"],
     role,
     email: data.email,
   });
 
-  if (softDeletedUser) {
+  if (softDeleted) {
     return restoreSoftDeletedUser({
-      existingUser: softDeletedUser,
+      existingUser: softDeleted.user,
       name: data.name,
       password: data.password,
       role,
-      account: "local",
+      account: softDeleted.account,
     });
   }
 

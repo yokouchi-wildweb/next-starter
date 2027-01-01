@@ -3,6 +3,8 @@
 // - 口 auth が local: 一般の人の作り直しは同じ users.id が戻り、新しいパスワードが自前の資格に入る
 // - 管理者の作成は一般の人の行を拾わない(409)、一般の作成は管理者の行を拾わない(409)、管理者の作り直しは同じ行が戻る
 // - 口 auth が local でない時は今まで通り: 一般 = 選んだ実装のアカウント(項目は偽物)、自前の身元だけの一般の行は 409
+// - 以前の土台(Firebase)の身元だけの行: 一般も管理者も同じ users.id が戻り、自前の資格が付き、前の身元と許可は残る。
+//   途中の失敗は全部が戻る。区分違い・居る人・アカウントの無い行・デモの作成・firebase を選んだ時は 409
 // 利用者を書いて試し、最後に消す(身元・資格・状態の履歴は利用者の行と一緒に消える。監査の行は残る)
 // 実行: pnpm test --db src/domains/core/user/services/server/creation/console/restoreLookup.db.test.ts
 
@@ -19,6 +21,7 @@ if (existsSync(envFile)) loadEnv({ path: envFile, quiet: true });
 
 const skip = (process.env.DATABASE_URL ?? "").trim().length === 0;
 const PASSWORD = "restore-password-2";
+const FORMER_ISSUER = "https://securetoken.google.com/restore-lookup-test";
 const userIds: string[] = [];
 
 async function load() {
@@ -30,10 +33,12 @@ async function load() {
   const { hashPassword, verifyPassword } = await import("@/lib/passwordHash/server");
   const store = await import("@/domains/core/auth/services/server/connections/store");
   const { createAdmin } = await import("./createAdmin");
+  const { createDemoUser } = await import("./createDemoUser");
+  const { linkLoginIdentity } = await import("@/domains/core/auth/services/server/identity/linkLoginIdentity");
   const { createGeneralUser } = await import("./createGeneralUser");
   const { providerAccountItem } = await import("./providerAccount");
   return {
-    db, eq, inArray, UserTable, runAsSystem, hashPassword, verifyPassword, store, createAdmin, createGeneralUser,
+    db, eq, inArray, UserTable, runAsSystem, hashPassword, verifyPassword, store, createAdmin, createDemoUser, createGeneralUser, linkLoginIdentity,
     item: providerAccountItem(),
     status: authBackendStatus as { selected: string | null },
   };
@@ -56,6 +61,16 @@ async function makeDeleted(role: "user" | "admin", own: boolean): Promise<string
   }
   return id;
 }
+
+/** 以前の土台(Firebase)の身元と login の許可だけを持つ行(発行元は架空のプロジェクト) */
+async function makeFormer(role: "user" | "admin", deleted = true): Promise<string> {
+  const id = await makeDeleted(role, false);
+  if (!deleted) await m.db.update(m.UserTable).set({ status: "active", deletedAt: null }).where(m.eq(m.UserTable.id, id));
+  await m.db.transaction((tx) => m.linkLoginIdentity({ userId: id, issuer: FORMER_ISSUER, subject: `former-${id}` }, tx as never));
+  return id;
+}
+
+const grantsOf = async (id: string) => (await m.store.listGrantsOfUser(id)).map((row) => `${row.use}:${row.issuer === FORMER_ISSUER ? row.subject : row.issuer}`).sort();
 
 async function stateOf(id: string) {
   const [row] = await m.db.select({ role: m.UserTable.role, status: m.UserTable.status, deletedAt: m.UserTable.deletedAt }).from(m.UserTable).where(m.eq(m.UserTable.id, id));
@@ -97,6 +112,56 @@ describe("管理画面の作成が拾うソフトデリート済みの行(実 DB
     await assert.rejects(m.runAsSystem(() => m.createAdmin(inputOf(general))), isConflict);
     await assert.rejects(m.runAsSystem(() => m.createGeneralUser(inputOf(admin))), isConflict);
     assert.deepEqual([await stateOf(general), await stateOf(admin)], before);
+  });
+
+  for (const role of ["user", "admin"] as const) {
+    test(`local: 以前の土台の身元だけの ${role} も同じ users.id が戻り、自前の資格が付き、前の身元と許可は残る`, async () => {
+      const id = await makeFormer(role);
+      const create = role === "admin" ? m.createAdmin : m.createGeneralUser;
+      const user = await m.runAsSystem(() => create({ ...inputOf(id), role }));
+      const now = await stateOf(id);
+      assert.deepEqual([user.id, now.role, now.status, now.deleted, now.own], [id, role, "active", false, 1]);
+      assert.equal(await m.verifyPassword(PASSWORD, now.hash as string), true);
+      assert.deepEqual(await grantsOf(id), [`login:former-${id}`, "login:local"]);
+    });
+  }
+
+  test("local: 以前の土台の人の作り直しが資格を書いた後で失敗したら、行はソフトデリートのまま何も残らない", async (t) => {
+    const id = await makeFormer("user");
+    const before = await stateOf(id);
+    const give = m.item.giveOwnAccount;
+    let given = 0;
+    t.mock.method(m.item, "giveOwnAccount", async (...args: Parameters<typeof give>) => {
+      await give(...args);
+      given += 1;
+      throw new Error("boom");
+    });
+    await assert.rejects(m.runAsSystem(() => m.createGeneralUser(inputOf(id))), /boom/);
+    assert.equal(given, 1);
+    assert.deepEqual(await stateOf(id), before);
+    assert.deepEqual(await grantsOf(id), [`login:former-${id}`]);
+  });
+
+  test("local: 以前の土台の人でも、区分違い・居る人・デモの作成は 409、アカウントの無い行も 409(行はそのまま)", async () => {
+    const general = await makeFormer("user");
+    const admin = await makeFormer("admin");
+    const live = await makeFormer("user", false);
+    const bare = await makeDeleted("user", false);
+    const ids = [general, admin, live, bare];
+    const before = await Promise.all(ids.map(stateOf));
+    await assert.rejects(m.runAsSystem(() => m.createAdmin(inputOf(general))), isConflict);
+    await assert.rejects(m.runAsSystem(() => m.createGeneralUser(inputOf(admin))), isConflict);
+    await assert.rejects(m.runAsSystem(() => m.createGeneralUser(inputOf(live))), isConflict);
+    await assert.rejects(m.runAsSystem(() => m.createGeneralUser(inputOf(bare))), isConflict);
+    await assert.rejects(m.runAsSystem(() => m.createDemoUser({ ...inputOf(general), role: "user" } as never)), isConflict);
+    assert.deepEqual(await Promise.all(ids.map(stateOf)), before);
+  });
+
+  test("firebase: 以前の土台の判断は働かず、Firebase の身元だけの管理者の行は 409", async () => {
+    m.status.selected = "firebase";
+    const admin = await makeFormer("admin");
+    await assert.rejects(m.runAsSystem(() => m.createAdmin(inputOf(admin))), isConflict);
+    assert.equal((await stateOf(admin)).deleted, true);
   });
 
   test("firebase: 一般は選んだ実装のアカウントを持つ行が戻り、自前の身元だけの行は 409", async (t) => {
