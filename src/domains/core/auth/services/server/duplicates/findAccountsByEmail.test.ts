@@ -9,6 +9,7 @@ import { createFindAccountsByEmail, type DuplicateUserRow } from "./findAccounts
 
 const LINE = "https://access.line.me";
 const GOOGLE = "https://accounts.google.com";
+const FIREBASE = "https://securetoken.google.com/p";
 const providers = [
   { name: "line", issuer: LINE, label: "LINE" },
   { name: "google", issuer: GOOGLE, label: "Google" },
@@ -43,14 +44,25 @@ test("パスワードを持つ人: password", async () => {
   assert.deepEqual(await find("a@example.com", { providers }), { registered: true, means: "password", providers: [], withdrawn: false, unavailable: false, userId: "u1", returning: null });
 });
 
-test("外部だけの人: 提供元の名前と表示名(local は除く、項目の無い発行元は字面)", async () => {
+test("外部だけの人: 提供元の名前と表示名。項目の無い発行元(local・知らない発行元)は出さない", async () => {
   const { find } = setup({ users: [{ id: "u2", status: "suspended" }], issuers: { u2: ["local", LINE, "https://other.example"] } });
   const result = await find("a@example.com", { providers });
   assert.equal(result.means, "providers");
-  assert.deepEqual(result.providers, [
-    { name: "line", label: "LINE" },
-    { name: "https://other.example", label: "https://other.example" },
-  ]);
+  assert.deepEqual(result.providers, [{ name: "line", label: "LINE" }]);
+});
+
+test("Google と Firebase の発行元を持つ人: Google だけを出す", async () => {
+  const { find } = setup({ users: [{ id: "u2", status: "active" }], issuers: { u2: [FIREBASE, GOOGLE] } });
+  const result = await find("a@example.com", { providers });
+  assert.deepEqual([result.means, result.providers], ["providers", [{ name: "google", label: "Google" }]]);
+});
+
+test("項目の無い発行元だけの人(Firebase だけ・知らない発行元だけ): registered で means none", async () => {
+  for (const issuer of [FIREBASE, "https://other.example"]) {
+    const { find } = setup({ users: [{ id: "u2", status: "active" }], issuers: { u2: [issuer] } });
+    const result = await find("a@example.com", { providers });
+    assert.deepEqual([result.registered, result.means, result.providers], [true, "none", []], issuer);
+  }
 });
 
 test("退会済みだけ: 当たりにせず withdrawn。登録の途中(pending)は当たりにせず戻す行", async () => {
@@ -95,7 +107,6 @@ test("空のメールは引かない", async () => {
 });
 
 test("以前の土台の人: 本物のパスワードを持つ人の判断を通して password(パスワードでログイン)。提供元の並びにしない", async () => {
-  const FIREBASE = "https://securetoken.google.com/p";
   const { holderOfUser } = createPasswordHolders({
     listUsers: async () => [],
     isRegistered: () => true,

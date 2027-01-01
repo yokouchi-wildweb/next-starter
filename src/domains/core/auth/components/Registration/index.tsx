@@ -1,6 +1,6 @@
 // src/domains/core/auth/components/Registration/index.tsx
 // 本登録フォームのセクションコンテナ(/signup/register、auth.signupFlow)。処理は公開 hook useSignupRegistrationForm(登録の券の値を読む)。
-// 券を読む間は読み込み中。券が使えない・本登録済み・退会者を断る は同じ画面に案内。進み具合の表示は設定 signup.showRegistrationSteps(段は入口によらず 1 本、今 = 本登録フォーム)
+// 券を読む間は読み込み中。券が使えない・本登録済み・退会者を断る は同じ画面に案内(本登録済みは文の下に『ログインはこちら』、D187)。進み具合の表示は設定 signup.showRegistrationSteps(段は入口によらず 1 本、今 = 本登録フォーム)
 
 "use client";
 
@@ -9,6 +9,7 @@ import { Stack } from "@/components/Layout/Stack";
 import { Link } from "@/components/Navigation/Link";
 import { ScreenLoader } from "@/components/Overlays/Loading";
 import { Para } from "@/components/TextBlocks/Para";
+import { LoginLinkButton } from "@/domains/core/auth/components/common/LoginLinkButton";
 import { SignupGuidance } from "@/domains/core/auth/components/SignupGuidance";
 import { WithdrawnRefusal } from "@/domains/core/auth/components/WithdrawnRefusal";
 import { authConfig } from "@/domains/core/auth/config";
@@ -34,7 +35,14 @@ export function Registration({ consentSlots }: RegistrationProps) {
   const { view, isLoadingView, outcome } = registration;
   const { texts } = authConfig.signup;
 
-  if (outcome?.kind === "registered") return <SignupGuidance means={outcome.means} providers={outcome.providers} />;
+  if (outcome?.kind === "registered") {
+    return (
+      <Stack gap="lg">
+        <SignupGuidance means={outcome.means} providers={outcome.providers} />
+        <LoginLinkButton />
+      </Stack>
+    );
+  }
   if (outcome?.kind === "refused") return <WithdrawnRefusal message={outcome.message} contactPath={outcome.contactPath} />;
   if (outcome?.kind === "ticketInvalid") {
     return (

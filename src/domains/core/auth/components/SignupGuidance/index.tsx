@@ -1,6 +1,7 @@
 // src/domains/core/auth/components/SignupGuidance/index.tsx
 // 本登録済みの人への案内の部品(D86 D179): 新規登録の最初の画面・リンクの着地・本登録フォームで、同じメールの本登録済みの利用者に当たった時に
-// 同じ画面に出す文。ボタンは出さない。手段 password = パスワードでログイン / providers = その提供元でログイン /
+// 同じ画面に出す文。ボタンは出さない(ほかにログインへの道が無い画面 = リンクの着地・本登録フォームは、
+// 画面の側が下に common/LoginLinkButton を置く、D187)。手段 password = パスワードでログイン / providers = その提供元でログイン /
 // none = 使われているとだけ言い、問い合わせの道(設定 withdrawnRefusal.contactPath、在る時だけ)へ = 断りの部品 WithdrawnRefusal で出す
 // (手段の無い人・管理者が論理削除した人: ログインも再設定も通らない)。
 // 設定 userEmailPassword が false(一般の利用者のメール + パスワードを止める、D141)の時の password は none と同じ案内(パスワードでは入れない)。

@@ -7,16 +7,15 @@
 import { Link } from "@/components/Navigation/Link";
 
 import { SignupEmailForm } from "./EmailForm";
+import { LoginLinkButton } from "@/domains/core/auth/components/common/LoginLinkButton";
 import { LoginEntries } from "@/domains/core/auth/components/LoginEntries";
 import { authConfig } from "@/domains/core/auth/config";
 import type { LoginEntry } from "@/domains/core/auth/services/server/loginEntries";
 
-import { Button } from "@/components/Button/Button";
 import { Block } from "@/components/Layout/Block";
 import { Stack } from "@/components/Layout/Stack";
 import { Section } from "@/components/Layout/Section";
 import { Para } from "@/components/TextBlocks/Para";
-import { Span } from "@/components/TextBlocks/Span";
 
 export { SignupEmailForm, type SignupEmailFormProps } from "./EmailForm";
 export { LoginEntries, type LoginEntriesProps } from "@/domains/core/auth/components/LoginEntries";
@@ -45,11 +44,7 @@ export function Signup({ destination, loginEntries }: SignupProps) {
         </Para>
 
         <Block className="mt-6 border-t border-muted-foreground pt-6">
-          <Button variant="outline" asChild className="w-full border-primary text-primary hover:bg-primary hover:text-primary-foreground">
-            <Link href="/login">
-              ログインはこちら <Span size="xs" weight="inherit" className="ml-1">▶</Span>
-            </Link>
-          </Button>
+          <LoginLinkButton />
         </Block>
       </Stack>
     </Section>
