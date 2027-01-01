@@ -24,6 +24,12 @@ export type ParseZipError = {
   code: "INVALID_ZIP" | "MISSING_MANIFEST" | "INVALID_MANIFEST" | "DOMAIN_MISMATCH" | "NO_CHUNKS" | "UNSUPPORTED_VERSION";
 };
 
+const DAMAGED_ZIP: ParseZipError = {
+  success: false,
+  error: "ZIP ファイルを読めません（壊れているか、ZIP ではありません）",
+  code: "INVALID_ZIP",
+};
+
 /**
  * マニフェストを検証（v1.0 形式のみ）
  */
@@ -40,6 +46,47 @@ function validateManifestV1(data: unknown): data is ExportManifestV1 {
   );
 }
 
+/** 全チャンクの data.csv と同梱ファイルを読む（読めないファイルがあれば adm-zip の失敗を投げる） */
+function readChunks(zip: AdmZip, chunkFolders: ReadonlySet<string>): ParsedChunk[] {
+  const entries = zip.getEntries();
+  // フォルダの番号の順に読む
+  const sortedChunks = Array.from(chunkFolders).sort();
+  const chunks: ParsedChunk[] = [];
+
+  for (const chunkName of sortedChunks) {
+    // data.csv を読み込み
+    const csvEntry = zip.getEntry(`${chunkName}/data.csv`);
+    if (!csvEntry) {
+      console.warn(`[Import] ${chunkName}/data.csv not found, skipping chunk`);
+      continue;
+    }
+
+    const csvContent = csvEntry.getData().toString("utf-8");
+
+    // assets を読み込み
+    const assets = new Map<string, Buffer>();
+    const assetPrefix = `${chunkName}/assets/`;
+
+    for (const entry of entries) {
+      if (entry.entryName.startsWith(assetPrefix) && !entry.isDirectory) {
+        // assets/ 以降のパスをキーにする (e.g., "main_image/uuid.jpg")
+        const relativePath = entry.entryName.slice(assetPrefix.length);
+        if (relativePath) {
+          assets.set(relativePath, entry.getData());
+        }
+      }
+    }
+
+    chunks.push({
+      chunkName,
+      csvContent,
+      assets,
+    });
+  }
+
+  return chunks;
+}
+
 /**
  * ZIP ファイルを解析
  */
@@ -51,12 +98,11 @@ export function parseZip(
 
   try {
     zip = new AdmZip(zipBuffer);
-  } catch {
-    return {
-      success: false,
-      error: "ZIP ファイルを読めません（壊れているか、ZIP ではありません）",
-      code: "INVALID_ZIP",
-    };
+    // adm-zip は目録を最初に使う時に読む。途中で切れた ZIP をここで見つけるために、先に読ませる
+    zip.getEntries();
+  } catch (error) {
+    console.error("[Import] ZIP を開けません:", error);
+    return DAMAGED_ZIP;
   }
 
   // manifest.json を読み込み
@@ -127,39 +173,13 @@ export function parseZip(
     };
   }
 
-  // チャンクをソートして処理
-  const sortedChunks = Array.from(chunkFolders).sort();
-  const chunks: ParsedChunk[] = [];
-
-  for (const chunkName of sortedChunks) {
-    // data.csv を読み込み
-    const csvEntry = zip.getEntry(`${chunkName}/data.csv`);
-    if (!csvEntry) {
-      console.warn(`[Import] ${chunkName}/data.csv not found, skipping chunk`);
-      continue;
-    }
-
-    const csvContent = csvEntry.getData().toString("utf-8");
-
-    // assets を読み込み
-    const assets = new Map<string, Buffer>();
-    const assetPrefix = `${chunkName}/assets/`;
-
-    for (const entry of entries) {
-      if (entry.entryName.startsWith(assetPrefix) && !entry.isDirectory) {
-        // assets/ 以降のパスをキーにする (e.g., "main_image/uuid.jpg")
-        const relativePath = entry.entryName.slice(assetPrefix.length);
-        if (relativePath) {
-          assets.set(relativePath, entry.getData());
-        }
-      }
-    }
-
-    chunks.push({
-      chunkName,
-      csvContent,
-      assets,
-    });
+  let chunks: ParsedChunk[];
+  try {
+    chunks = readChunks(zip, chunkFolders);
+  } catch (error) {
+    // 中のファイルが壊れている（CRC の不一致・展開できない）。全部読んでから書くので、まだ 1 行も書いていない
+    console.error("[Import] ZIP の中のファイルを読めません:", error);
+    return DAMAGED_ZIP;
   }
 
   return {

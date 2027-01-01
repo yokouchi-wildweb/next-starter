@@ -15,6 +15,8 @@ using:
 editing:
 - dm_injected: the lib never imports domains or registries | services, junctionTables, domainConfigs come from src/wiring, media from the routes' _shared/mediaResolver.ts (the routes inject both)
 - dm_chunk_tx: one TX per chunk | stop at the first failed chunk, earlier chunks stay (never undone) | later domains never run without their parent chunks
+- dm_zip_first: the whole ZIP is checked before the first write (JSZip checkCRC32, every data.csv present) | a later read failure = the failed chunk, never a throw out of the run | a lost answer = maybeWritten, never shown as not written
+- dm_reimport: a row with an id never doubles when imported again, a row without one is inserted again → screen texts never promise an overwrite for all rows
 - dm_media_write: media columns never go through bulkUpsert | values resolve outside the TX, then a per-row update in the chunk TX | one unresolved value (external URL included) fails the whole chunk
 - dm_export_priv: private media is read only through storageObjectService.resolveRead as the executor (no implicit admin pass) | unreadable values stay as-is and are reported (mediaSkipped)
 - dm_field_types: type conversion reads importValue of src/lib/domain/fields/fieldTypes.mjs, never compares type names

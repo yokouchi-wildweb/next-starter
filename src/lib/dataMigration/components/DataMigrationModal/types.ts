@@ -14,6 +14,8 @@ export type ChunkResult = {
   success: boolean;
   recordCount: number;
   error?: string;
+  /** サーバーの返事が届かなかった失敗（書き込みは終わっていて、DB に入っているかもしれない） */
+  maybeWritten?: true;
 };
 
 /** ドメイン単位のインポート結果 */
@@ -109,7 +111,7 @@ export type DataMigrationModalProps = {
   domainLabel: string;
   /** 検索パラメータ（URL クエリ文字列形式） */
   searchParams?: string;
-  /** インポートで DB が変わったときのコールバック（途中で止まった場合も、入ったチャンクがあれば呼ぶ。一覧の再取得用） */
+  /** インポートで DB が変わったときのコールバック（途中で止まった場合も、入ったか入ったかもしれないチャンクがあれば呼ぶ。一覧の再取得用） */
   onImportSuccess?: () => void;
   /** リレーションが存在するか（エクスポート時に「リレーションを含める」オプションを表示） */
   hasRelations?: boolean;

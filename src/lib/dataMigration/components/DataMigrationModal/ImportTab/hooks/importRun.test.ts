@@ -89,6 +89,19 @@ describe("importRun", () => {
     );
   });
 
+  test("返事が届かなかったチャンク: 失敗として止め、maybeWritten を結果に残す", async () => {
+    const calls: string[] = [];
+    const base = fakeProcess("sample/chunk_002", calls);
+    const outcome = await runImportSteps(steps, async (step, chunkIndex) => {
+      const result = await base(step, chunkIndex);
+      return result.success ? result : { ...result, maybeWritten: true };
+    });
+    assert.equal(calls.length, 3);
+    assert.equal(outcome.stoppedAt?.maybeWritten, true);
+    assert.equal(outcome.chunkResults.at(-1)?.maybeWritten, true);
+    assert.equal(outcome.totalRecords, 20, "件数には数えない");
+  });
+
   test("最初のチャンクで失敗: 何も入らず、残りは全部流さない", async () => {
     const calls: string[] = [];
     const outcome = await runImportSteps(steps, fakeProcess("category/chunk_001", calls));

@@ -7,6 +7,7 @@ import { useCallback } from "react";
 import { Button } from "@/components/Button/Button";
 import { Flex } from "@/components/Layout/Flex";
 import { Block } from "@/components/Layout/Block";
+import { InlineLoader } from "@/components/Overlays/Loading";
 import { useFileDropzone, useImportHandler } from "./hooks";
 import { FileDropzone } from "./FileDropzone";
 import { ImportProgress } from "./ImportProgress";
@@ -53,6 +54,8 @@ export function ImportTab({
   const showDropzone = !dropzone.selectedFile && !importHandler.result && !importHandler.isImporting;
   const showSelectedFile = dropzone.selectedFile && !importHandler.result && !importHandler.isImporting;
   const showProgress = importHandler.isImporting && importHandler.progress;
+  // 送り始める前（進捗がまだ無い間）= ZIP を読んで確かめている。大きいファイルでは数秒かかる
+  const showChecking = importHandler.isImporting && !importHandler.progress;
   const showResult = importHandler.result;
 
   // エラー（dropzone と importHandler の両方をマージ）
@@ -89,6 +92,9 @@ export function ImportTab({
           onClearFile={dropzone.handleClearFile}
         />
       )}
+
+      {/* ZIP の確認中 */}
+      {showChecking && <InlineLoader message="ZIP を確かめています" />}
 
       {/* インポート進捗 */}
       {showProgress && <ImportProgress progress={importHandler.progress!} />}

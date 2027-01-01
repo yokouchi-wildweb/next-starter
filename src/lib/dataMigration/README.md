@@ -28,12 +28,14 @@
 
 ### インポート
 
-1. クライアントで ZIP を展開（JSZip）
+1. クライアントで ZIP を開き（JSZip）、全部のファイルと各チャンクの `data.csv` の有無を確かめる。壊れていれば 1 行も書かずに断る（下の「先に確かめる」）
 2. チャンクの同梱ファイル（`assets/<列>/…`）を `uploadToStorage`（用途 `<camelCase のドメイン>.<列>`、描き直しなし）でアップロードし、CSV の値を ref に置き換える。メイン以外のドメインも同じ
 3. チャンクごとに `/api/data-migration/import-chunk` へ送信（今回アップロードした ref を `uploadedRefs` に付ける）
 4. チャンク単位で結果を集計。失敗したチャンクで上げたファイルは取り消す（discard）。最初に失敗したチャンクで全体を止める（下の「失敗したとき」）
 
-- 失敗して途中で止まったら、原因を直して同じファイルを取り込み直す(チャンクは upsert なので、入ったチャンクは上書きされ残りが続けて入る)
+- 失敗して途中で止まったら、原因を直して取り込み直す。入ったチャンクももう一度流れるので、行の扱いは次のとおり:
+  - `id` のある行は上書きされ、二重には入らない(関連ドメインと中間テーブルは、既にある行を飛ばす)
+  - `id` の無い行(ID を外して書き出した CSV・手で作った CSV)はもう一度追加され、二重になることがある(一意の列があれば、そこで失敗する)
 - 関連ドメインの行は既にある行に反映されないので、関連のドメインを直すならそのドメインの画面で書き出し・取り込みする
 
 ### 取り込み中の未保存の守り
@@ -89,13 +91,32 @@ lib は登録表を import しない。API ルートが `src/wiring/domainRegist
 
 ## Internals
 
+### 先に確かめる
+
+- `useImportHandler` の `openZip` = `JSZip.loadAsync` の `checkCRC32: true`。中のファイルを全部ほどいて CRC を比べる。確かめないと、後ろのチャンクの傷が前のチャンクを書いた後で見つかり、無圧縮の所の傷は誤った値のまま入る
+- CRC は名前の傷を見ない。`data.csv` の名前は `assertEveryCsv` が送る前に確かめ、画像の名前の傷は CSV の値が解決できずにそのチャンクの失敗になる
+- サーバーで丸ごと受け取る経路は adm-zip が CRC を見る。`parseZip` が全部を読んでから書くので、同じく 1 行も書かない
+- 確かめている間は `ImportTab` が「ZIP を確かめています」を出す
+- 時間とメモリ(2027-01-01、Chromium、書き出しと同じ作りの ZIP。メモリは増えた分の最大):
+
+| ZIP | 確かめない | `checkCRC32`(今の形) | 1 件ずつ確かめる形 |
+|---|---|---|---|
+| 300MB・画像 600 枚 | 0.1 秒・309MB | 1.9 秒・429MB | 1.2 秒・402MB |
+| 600MB・画像 1,200 枚 | 0.3 秒・610MB | 3.7 秒・732MB | 2.5 秒・694MB |
+| 294MB・画像 6,000 枚 | 0.2 秒・313MB | 2.5 秒・754MB(画面が 1.9 秒止まる) | 1.5 秒・395MB |
+| 588MB・画像 12,000 枚 | 0.2 秒・622MB | 3.8 秒・1438MB(画面が 2.7 秒止まる) | 3.2 秒・685MB |
+
+- CPU を 4 分の 1 の速さにすると、300MB で約 10 秒
+- 小さいファイルが何千もあると重いのは、JSZip が全部を同時にほどくため。困る大きさの ZIP が出てきたら、`checkCRC32` を外して 1 件ずつ `async("uint8array")` で読み、CRC を比べる形に替える(保存された CRC は JSZip が公開していない `_data.crc32` にあるので、今は公開の設定を使う)
+
 ### 失敗したとき
 
 - 進め方は `components/DataMigrationModal/ImportTab/hooks/importRun.ts`（純関数 `runImportSteps`、テスト `importRun.test.ts`）
 - チャンクは 1 つずつ別の TX で書く。失敗したチャンクは丸ごと巻き戻るが、それより前のチャンクは DB に入ったまま（取り消さない）
 - 最初に失敗したチャンクで全体を止め、後のチャンク（同じドメインの残りと、後に続くドメイン）は流さない。後のドメイン（main・hasMany・中間テーブル）は前のドメインの行を前提にするため、親のチャンクが欠けたまま進めない
-- 結果画面は「インポート失敗（途中で停止）」として、DB に入ったもの（チャンク数・件数）と入っていないもの（失敗したチャンク + 流さなかったチャンク）を分けて出す（`ImportResultData` の `stoppedAt` / `notRunChunks`）
-- `onImportSuccess`（一覧の再取得）は DB が変わったとき（途中で止まった場合も、入ったチャンクがあれば）に呼ぶ。成否の表示は結果画面が持つ
+- 結果画面は「インポート失敗（途中で停止）」として、DB に入ったもの（チャンク数・件数）と入っていないもの（失敗したチャンク + 流さなかったチャンク）を分けて出す（`ImportResultData` の `stoppedAt` / `notRunChunks`）。入ったチャンクは名前も並べる
+- サーバーの返事が届かなかったチャンク（切断・時間切れ・中継の 502 / 504）は `maybeWritten` を付け、「入っているかもしれないもの」に出す。書き込みが終わっていることがあるため。`import-chunk` が `message` を付けて断ったチャンクは巻き戻っている
+- `onImportSuccess`（一覧の再取得）は DB が変わったとき（途中で止まった場合も、入ったか入ったかもしれないチャンクがあれば）に呼ぶ。成否の表示は結果画面が持つ
 
 ### 失敗の文
 
@@ -108,6 +129,7 @@ lib は登録表を import しない。API ルートが `src/wiring/domainRegist
   - それ以外(保存先の障害・不具合): `取り込みに失敗しました（原因はサーバーの記録にあります）`
 - 中間表は CRUD のサービスを通らないので、`handleConstraintError(error, "write")` を通してから文にする
 - 画面: サーバーの `message` があればそれ、無ければ画面の文(`@/lib/errors` の `err`)。自前の断り(ZIP・manifest.json・ドメインの不一致)は `createHttpError` で作る
+- 途中で ZIP の中のファイルを読めなくなったら、どのファイルかを添えてそのチャンクの失敗にする(`ZIP の中のファイルを読めません（壊れています）: chunk_002/data.csv`)
 - 書き出しは応答を Blob で受けるので、`components/exportErrorText.ts` が失敗の本文を JSON に読み直してから `err` に渡す(`ExportTab` と `ExportSettingsModal` の両方)
 
 ### 関連ドメイン（related）は無い行だけ足す
@@ -154,7 +176,7 @@ lib は登録表を import しない。API ルートが `src/wiring/domainRegist
 
 - `pnpm test src/lib/dataMigration src/domains/core/storageObject/dataMigrationResolver.test.ts`: 値の分類・解決、export のメディア取得、注入する resolver（DB なし）
 - `pnpm test --db src/domains/core/storageObject/dataMigrationImport.db.test.ts`: 実 DB の import（旧 URL の copy・同梱・外部 URL の失敗と巻き戻し・copy 失敗・同じ値の保持・bulkUpsert にメディア列が渡らない）
-- 失敗の文(偽の失敗、DB なし): `pnpm test src/lib/dataMigration/import/importFailure.test.ts src/lib/dataMigration/components`
+- 失敗の文・壊れた ZIP・結果の画面(偽の失敗、DB なし): `pnpm test src/lib/dataMigration/import/importFailure.test.ts src/lib/dataMigration/import/parseZip.test.ts src/lib/dataMigration/components`
 - 取り込み中の守りの判定: `pnpm test src/lib/`(`ImportTab/hooks/importGuard.ts`)
 
 ## Related
