@@ -39,7 +39,7 @@ shadcn / tweakcn 等のジェネレータが出力する `:root { ... } .dark { 
 ```
 
 - 変数名と既定値の一覧は `core/palette.css`
-- `data-area` は `<html>` に付く(root layout が SSR 付与)。値は `src/config/lib/siteTheme.config.ts` で決まるエリア key(既定: `user` / `admin`)
+- `data-area` は `<html>` に付く(`<head>` の bootstrap script が body の描画前に付け、以後は `SiteThemeSync` が更新する。SSR の HTML には付かない)。値は `src/config/lib/siteTheme.config.ts` で決まるエリア key(既定: `user` / `admin`)
 - Dialog / Toast / Popover は body 直下にポータル描画されるが、`<html>` 属性なので自動で継承される
 
 #### 意味色は 3 変数で 1 組(塗り / 塗りの上の文字 / 素の背景の文字)
