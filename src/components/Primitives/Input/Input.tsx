@@ -1,11 +1,17 @@
 // src/components/Primitives/Input/Input.tsx
 
+"use client";
+
 import * as React from "react";
 
 import { cn } from "@/lib/cn";
 
+import { useTypedBeforeReady } from "./useTypedBeforeReady";
+
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
+  ({ className, type, ...props }, outerRef) => {
+    const checkable = type === "checkbox";
+    const { ref, shown } = useTypedBeforeReady(outerRef, checkable ? props.checked : props.value, props.onChange);
     return (
       <input
         type={type}
@@ -17,6 +23,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         {...props}
+        {...(shown === undefined ? {} : checkable ? { checked: Boolean(shown) } : { value: shown as typeof props.value })}
         data-slot="input"
       />
     );

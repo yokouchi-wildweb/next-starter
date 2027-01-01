@@ -2,7 +2,8 @@
 
 "use client";
 
-import { useId, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useId, type ChangeEvent, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useTypedBeforeReady } from "@/components/Primitives/Input";
 import { cn } from "@/lib/cn";
 import { cva } from "class-variance-authority";
 import { variantOverrides, variantOverrideClasses, type CheckControlSize, type SwitchInputColor } from "@/lib/variantOverrides";
@@ -164,7 +165,13 @@ export function SwitchInput<T = boolean>(props: SwitchInputProps<T>) {
   const resolvedOffValue = (offValue ?? false) as T;
 
   // onValue/offValue が指定されている場合は厳密比較、そうでなければ Boolean 変換
-  const checked = onValue !== undefined ? value === resolvedOnValue : Boolean(value);
+  const current = onValue !== undefined ? value === resolvedOnValue : Boolean(value);
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    onChange(event.target.checked ? resolvedOnValue : resolvedOffValue);
+    onBlur?.();
+  };
+  const { ref, shown } = useTypedBeforeReady<HTMLInputElement, boolean>(undefined, current, handleChange);
+  const checked = Boolean(shown);
   const inputId = idFromProps ?? name ?? fallbackId;
   const inputName = name ?? undefined;
   const labelId = label ? `${inputId}-label` : undefined;
@@ -176,6 +183,7 @@ export function SwitchInput<T = boolean>(props: SwitchInputProps<T>) {
     <div className={cn("flex items-center gap-3", disabled && "opacity-70", className)}>
       <input
         {...rest}
+        ref={ref}
         id={inputId}
         name={inputName}
         type="checkbox"
@@ -184,10 +192,7 @@ export function SwitchInput<T = boolean>(props: SwitchInputProps<T>) {
         disabled={disabled}
         aria-labelledby={ariaLabelledby}
         aria-describedby={ariaDescribedby}
-        onChange={(event) => {
-          onChange(event.target.checked ? resolvedOnValue : resolvedOffValue);
-          onBlur?.();
-        }}
+        onChange={handleChange}
       />
 
       {/* トラック = 押す場所だけ(押すと input が切り替わる)。読み上げからは外す: input の名前は隣の見える文字

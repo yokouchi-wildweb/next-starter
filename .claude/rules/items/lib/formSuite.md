@@ -19,6 +19,7 @@ using:
 - group_notice: section notice → beforeGroup / afterGroup, not beforeField on its first field
 - default_values: defaults match the schema type (`""` to array / object fails) | required jsonb + formInput none → defaultValue
 - autosave_values: AutoSave onSave gets pre-Zod values → a hand-written one converts them
+- typed_before_ready: text typed before the script is ready is carried by the shelf's inputs → an own input part with a raw <input> uses useTypedBeforeReady (Primitives card)
 editing:
 - fs_direction: the shelf (src/components) never reads this lib | this lib reads the shelf (peers components) and the libs in its package.json, never src/domains (tests too: a test that needs a domain lives in that domain and reads the entry)
 - fs_no_client_entry: index.ts never starts with "use client" | the mark stays on the files that need it

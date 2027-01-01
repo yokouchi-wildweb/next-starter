@@ -332,6 +332,10 @@ export const formInput = {
 - 説明文(`helperText` / `description`)は枠(ControlledField)がラベルの下に描き、入力の `aria-describedby` が指す。組み込み・登録部品(`frame: true`)・メディア(`ConfiguredMediaField` / `ConfiguredMediaMultiField`)のどれも同じ
 - Field(ControlledField / ConfiguredField)の入力の `aria-describedby` は、実際に描いた説明文(`description`)とエラーだけを指す(`Field/FieldControl.tsx`)
 
+### 準備の前に打った値
+
+- script の準備が終わる前に打った値は棚の欄が引き継ぎ、`field.onChange` を 1 回呼ぶ(`src/components/Primitives/Input/README.md` Internals)。フォームの側の用意は要らない
+
 ### Controlled と Manual
 
 - Controlled の入力(`inputs/`、入口の名前は `Controlled` + 棚の部品の名前)は `src/components/Input` の部品を中でラップし、`field` を `value` / `onChange` へ変える

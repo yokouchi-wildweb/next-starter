@@ -16,6 +16,7 @@ using:
 - slot_caller: a caller's `data-slot` prop never replaces the part's mark (on Button too it is overwritten)
   - Button: any caller (a screen, a domain part, a fork) names its button through `slot`, any string
   - Badge, Label, Skeleton: only a wrapping upstream part renames the mark, through the typed `slot` value
+- typed_before_ready: a raw <input> / <textarea> you write with value or checked → useTypedBeforeReady (@/components/Primitives/Input), else what is typed before the script is ready is lost | the shelf's inputs have it
 editing:
 - slot_owner: a mark belongs to the part: put it after the caller's props spread so the caller cannot override it
 - slot_list: the README list `### data-slot の一覧` = the marks in the part's files (checked by src/components/Primitives/slots.test.mjs, /sluice runs it)

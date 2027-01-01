@@ -1,9 +1,11 @@
 // src/components/Input/ColorInput.tsx
 
+"use client";
+
 import * as React from "react";
 
 import { cn } from "@/lib/cn";
-import { Input as PrimitiveInput } from "@/components/Primitives/Input";
+import { Input as PrimitiveInput, useTypedBeforeReady } from "@/components/Primitives/Input";
 
 import { inputVariants, type InputSize } from "./Input";
 
@@ -64,11 +66,13 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
       onChange?.(e.target.value);
     };
 
+    const { ref: swatchRef, shown } = useTypedBeforeReady<HTMLInputElement, string>(compact ? ref : undefined, value || "#000000", handleColorChange);
+
     const swatch = (
       <input
-        ref={compact ? ref : undefined}
+        ref={swatchRef}
         type="color"
-        value={value || "#000000"}
+        value={String(shown)}
         onChange={handleColorChange}
         onBlur={onBlur}
         disabled={disabled || readOnly}

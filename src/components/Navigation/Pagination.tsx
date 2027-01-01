@@ -1,13 +1,14 @@
 // src/components/Navigation/Pagination.tsx
 "use client";
 
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useShelfRouter as useRouter } from "@/components/Navigation/NavigationPort";
 
 import { Button } from "@/components/Button/Button";
 import { LinkButton } from "@/components/Button/LinkButton";
+import { useTypedBeforeReady } from "@/components/Primitives/Input";
 
 type PaginationBaseProps = {
   page: number;
@@ -183,6 +184,8 @@ function PageJumpInput({
 }) {
   const router = useRouter();
   const [value, setValue] = useState(String(currentPage));
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => setValue(event.target.value);
+  const { ref, shown } = useTypedBeforeReady<HTMLInputElement, string>(undefined, value, handleChange);
 
   const handleJump = () => {
     const parsed = parseInt(value, 10);
@@ -204,11 +207,12 @@ function PageJumpInput({
   return (
     <span className="ml-2 flex items-center gap-1 text-muted-foreground">
       <input
+        ref={ref}
         type="number"
         min={1}
         max={totalPages}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
+        value={String(shown)}
+        onChange={handleChange}
         onKeyDown={handleKeyDown}
         onBlur={handleJump}
         className="h-7 w-12 rounded border border-input bg-background px-1.5 text-center text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"

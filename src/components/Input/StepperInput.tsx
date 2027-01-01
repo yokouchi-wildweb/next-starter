@@ -5,6 +5,7 @@
 import { useState, type ChangeEvent } from "react";
 import { Button } from "@/components/Button/Button";
 import { type ButtonStyleProps } from "@/components/Button/variants";
+import { useTypedBeforeReady } from "@/components/Primitives/Input";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import type { VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
@@ -163,6 +164,8 @@ export default function StepperInput({
     onBlur?.();
   };
 
+  const { ref: manualInputRef, shown } = useTypedBeforeReady<HTMLInputElement, string>(undefined, manualInputValue, handleManualInputChange);
+
   return (
     <div
       className={cn(containerVariants({ size }), className, disabled && "opacity-70")}
@@ -191,6 +194,7 @@ export default function StepperInput({
       >
         {manualInputEnabled ? (
           <input
+            ref={manualInputRef}
             id={id}
             aria-describedby={ariaDescribedby}
             aria-invalid={ariaInvalid}
@@ -198,7 +202,7 @@ export default function StepperInput({
             inputMode="decimal"
             min={min}
             max={max}
-            value={manualInputValue}
+            value={String(shown)}
             onChange={handleManualInputChange}
             onBlur={handleManualInputBlur}
             disabled={disabled}
