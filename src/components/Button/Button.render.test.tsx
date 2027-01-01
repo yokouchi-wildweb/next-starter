@@ -78,6 +78,6 @@ test("印の名前は slot で渡す: 好きな名前が data-slot に出る。d
 });
 
 test("吹き出しの引き金の Button でも slot の名前が出る", () => {
-  const out = html(createElement(Popover, { trigger: createElement(Button, { slot: "my-trigger" }, "開く"), children: "中身" }));
+  const out = html(createElement(Popover, { trigger: createElement(Button, { slot: "my-trigger" }, "開く") }, "中身"));
   assert.equal(out.match(/data-slot="my-trigger"/g)?.length, 1, out);
 });
