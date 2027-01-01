@@ -13,6 +13,7 @@ import { bindVerifiedIdentity } from "../identity";
 import { formerAccountOf } from "../identity/formerAccount";
 import { passwordAccountOf } from "../identity/passwordAccount";
 import { localCredentialOf } from "../identity/identityReads";
+import { noticeTime } from "../lockout/notice";
 import { establishSession } from "../session/establishSession";
 import { securityNoticeContact } from "../securityNoticeContact";
 import { setAccountPassword } from "../setAccountPassword";
@@ -42,7 +43,7 @@ export const { requestPasswordReset, completePasswordReset, accountStatusOf } = 
     messagingService
       .sendMessage(passwordChangedMessage, {
         recipient: { userId },
-        vars: { occurredAt: new Date().toLocaleString("ja-JP"), contactEmail: securityNoticeContact() },
+        vars: { occurredAt: noticeTime(new Date()), contactEmail: securityNoticeContact() },
       })
       .catch((error: unknown) => console.warn("[reset] failed to send the password-changed notice", error));
   },

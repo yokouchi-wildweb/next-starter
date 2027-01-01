@@ -7,7 +7,7 @@
 // - confirmEmailChange: 『続ける』の POST だけが呼ぶ(セッションは要らない: リンクが本人を運ぶ)。リンクを使い切る → もう一度ぶつかりを確かめる →
 //   user の書き手 userService.update(資格の操作の 3 段: 意図 → 提供元のログインの名前(パスワードを持つ人だけ)→ 本体の TX で users.email と意図を閉じる)。
 //   users.email が変わるのはここだけ。前にアドレスがあった時だけ、古いアドレスへ知らせ auth.emailChanged(コミットの後、送れなくても変更は止めない)
-// ぶつかりの最後の守りは 02-10 の DB の一意(それまで同時に 2 人が使い切ると重なりうる)
+// ぶつかりの最後の守りは DB の一意 users_email_uq(同時に 2 人が使い切っても片方は 409)
 
 import { DomainError } from "@/lib/errors";
 import { sanitizeRedirectPath } from "@/lib/url";

@@ -1,6 +1,6 @@
 // src/domains/core/user/services/server/creation/seedCreate.ts
 // シード(src/domains/core/user/seed.ts、pnpm ops db seed)の行を入れる入口。デモの利用者だけを作る。
-// ふつうの create は管理画面の作成(Firebase Auth にも作る)なので、シードからは使わない(ランナーは seedCreate があれば先に使う)。
+// ふつうの create は管理画面の作成(ログインできるアカウントも作る)なので、シードからは使わない(ランナーは seedCreate があれば先に使う)。
 // - 作るのは isDemo の利用者だけ(身元なし・パスワードなし・status active)。ログインできる利用者は作らない
 // - 状態の履歴は recordStatusTransition(demo_create)で残す(user_status_history の決まり)。節目 created(via seed)も同じ TX
 

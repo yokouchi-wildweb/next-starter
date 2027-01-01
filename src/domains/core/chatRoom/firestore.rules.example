@@ -7,8 +7,8 @@ rules_version = '2';
 // request.auth.uid について:
 //   participants / senderId / readAt のキーはアプリの users.id。このルールは request.auth.uid == users.id を前提にする。
 //   chatRoom のクライアントは、どのログイン方法でも chatRoom 専用の Firebase アプリをカスタムトークン（uid = users.id）で
-//   サインインさせてから読み書きする（services/client/chatFirebase.ts）。既定のアプリはメール+パスワード・OAuth だと
-//   プロバイダーの uid のままなので、既定の fstore で chat_rooms に書くとこのルールで拒否される。
+//   サインインさせてから読み書きする（services/client/chatFirebase.ts）。口 auth に firebase を選んだリポでは
+//   既定のアプリの uid が Firebase のアカウントの id なので、既定の fstore で chat_rooms に書くとこのルールで拒否される。
 //   独自フィールド・独自の type はこの例では通らない。使う fork はここに足す。
 //
 // 管理画面の操作（一覧・論理削除など）はサーバーの Admin SDK で行うのでルールを通らない。

@@ -3,7 +3,7 @@
 // 口 auth の local の store(credentialStore)の検査(DB なし。user の末端のファインダー・localCredentials・身元の表を偽物に差し替え)。
 // - 記録の写し: accountId = 自前の身元の subject、passwordHash = 資格のハッシュのまま、disabled = 論理削除
 // - メールで引く: 自前の身元の無い利用者は null / id で引く: 身元 → 利用者
-// - update: ハッシュは資格の行と users の古い列(D29)の両方へそのまま(二重にハッシュしない)、displayName・disabled は書かない、tx を渡す
+// - update: ハッシュは資格の行だけへそのまま(二重にハッシュしない)、displayName・disabled は書かない、tx を渡す
 // - create / delete は口から扱わない(AuthOperationUnsupportedError)
 // 実行: pnpm test src/domains/core/auth/services/server/credentialStore.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
