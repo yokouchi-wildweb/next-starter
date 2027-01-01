@@ -15,7 +15,7 @@
 import { and, asc, desc, eq, gt, isNull, ne, notInArray } from "drizzle-orm";
 
 import { UserTable } from "@/domains/core/user/entities/drizzle";
-import { DomainError } from "@/lib/errors";
+import { DomainError, domainErrorText } from "@/lib/errors";
 
 import type { UserGroupConfig } from "../../../config";
 import { UserGroupDefinitionTable, UserGroupTable, UserGroupVersionTable } from "../../../entities/drizzle";
@@ -64,9 +64,9 @@ export function isRecomputeDue(
   return latest.startedAt.getTime() + Math.max(0, minutes) * MINUTE <= now.getTime();
 }
 
-function errorText(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.slice(0, 1000);
+/** 版に残す(管理画面に出る)失敗の理由。DB などの生の文は入れない(サーバーの記録に残す) */
+export function recomputeFailureText(error: unknown): string {
+  return domainErrorText(error, "集計に失敗しました（原因はサーバーの記録にあります）").slice(0, 1000);
 }
 
 export function createUserGroupRecompute(deps: UserGroupRecomputeDeps) {
@@ -184,7 +184,8 @@ export function createUserGroupRecompute(deps: UserGroupRecomputeDeps) {
             result.incomplete += 1;
           }
         } catch (error) {
-          await fail(version, errorText(error));
+          console.error(`[userGroup] 定期計算に失敗しました(グループ ${group.id}、版 ${version.version}):`, error);
+          await fail(version, recomputeFailureText(error));
           result.failed += 1;
         }
       }

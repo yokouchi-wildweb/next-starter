@@ -3,7 +3,7 @@
 
 export { BackendNotConfiguredError, isBackendNotConfiguredError } from "./backendNotConfiguredError";
 export type { BackendNotConfiguredErrorOptions } from "./backendNotConfiguredError";
-export { DomainError, isDomainError, toDomainErrorBody } from "./domainError";
+export { DomainError, domainErrorText, isDomainError, toDomainErrorBody } from "./domainError";
 export type { DomainErrorOptions } from "./domainError";
 export {
   BACKEND_NOT_CONFIGURED_CODE,

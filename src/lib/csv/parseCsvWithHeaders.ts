@@ -52,9 +52,12 @@ export function parseCsvWithHeaders(
       trim: false,
     }) as Array<Record<string, string>>;
   } catch (error) {
+    console.error("[csv] CSV を読めません:", error);
+    // csv-parse の失敗は、止まった行の番号（1 始まり、見出しを含む）を lines に持つ
+    const line = (error as { lines?: unknown } | null)?.lines;
     return {
       ok: false,
-      error: `CSVのパースに失敗しました: ${error instanceof Error ? error.message : String(error)}`,
+      error: `CSV を読めません（CSV の形が正しくありません${typeof line === "number" ? `。${line} 行目の近く` : ""}）`,
     };
   }
 

@@ -173,5 +173,5 @@ test("描けない: どの段も無い・汎用が型を描けず要約も無い
     channel: { summaryRenderable: true, renderFromSummary: () => "s" },
     values,
   });
-  assert.ok("cannotRender" in throwing && /件名が無い/.test(throwing.cannotRender));
+  assert.deepEqual(throwing, { cannotRender: "レイアウト「" + layout.label + "」の要約を作れません" });
 });

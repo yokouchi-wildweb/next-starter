@@ -69,5 +69,5 @@ test("描けない: 宣言の無い送信チャンネル・要約が投げる", 
   assert.ok("cannotRender" in none && none.cannotRender.includes("送信方法 push"));
   const broken = { ...layout, summary: () => { throw new Error("壊れた"); } } as MessageLayout;
   const thrown = await buildChannelContent({ layout: broken, channelKey: "email", channel: {}, hasLayoutRenderer: true, values });
-  assert.ok("cannotRender" in thrown && thrown.cannotRender.includes("壊れた"));
+  assert.deepEqual(thrown, { cannotRender: "送信方法 email: レイアウト「カード」の要約を作れません" });
 });

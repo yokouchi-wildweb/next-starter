@@ -206,7 +206,7 @@ test("d1 削除: remove の失敗は failedChannels に残し、削除そのも�
   const world = setup({}, { removeFails: true });
   const result = await adminDeleteDispatch(world.deps, "d1");
   assert.deepEqual(result.removed, []);
-  assert.deepEqual(result.failedChannels, [{ channel: "inApp", message: "消せません" }]);
+  assert.deepEqual(result.failedChannels, [{ channel: "inApp", message: "この送信方法の分を消せませんでした" }]);
   assert.deepEqual(world.dispatch.deleted_at, NOW);
   assert.deepEqual(world.audits[0].metadata, { canceledDeliveries: 1, removed: {}, failedChannels: ["inApp"] });
 });

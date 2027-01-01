@@ -183,7 +183,11 @@ test("afterSend: 記録・送信の id と数・使う送信チャンネル・�
 
   const failing = setup({ item: item({ afterSend: async () => Promise.reject(new Error("memo failed")) }) });
   const failed = await adminDefinitionSend(failing.deps, { entry: RECORDS, vars: { note: "n" }, idempotencyKey: KEY });
-  assert.deepEqual(failed.afterSend, { ok: false, error: "memo failed" });
+  // 画面に返す文は生の文でない。監査には元の文が残る
+  assert.deepEqual(failed.afterSend, { ok: false, error: "原因はサーバーの記録にあります" });
+  const refused = setup({ item: item({ afterSend: async () => Promise.reject(new DomainError("記録がありません")) }) });
+  const told = await adminDefinitionSend(refused.deps, { entry: RECORDS, vars: { note: "n" }, idempotencyKey: KEY });
+  assert.deepEqual(told.afterSend, { ok: false, error: "記録がありません" });
   assert.equal(failing.sent.length, 1);
   assert.deepEqual((failing.audits[0]!.metadata as Record<string, unknown>).afterSend, { ok: false, error: "memo failed" });
 });

@@ -70,8 +70,9 @@ export function createVerificationLinks(deps: VerificationLinkDeps) {
       await deps.send({ kind: input.kind, email, url, context: input.context });
     } catch (error) {
       await deps.store.remove(record.tokenHash);
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new DomainError(`確認のメールの送信に失敗しました: ${reason}`, { status: 500 });
+      // 送る口の生の文は利用者に出さず、サーバーの記録と cause に残す
+      console.error(`[auth] 確認のメールを送れませんでした(${input.kind}):`, error);
+      throw new DomainError("確認のメールの送信に失敗しました", { status: 500, cause: error });
     }
     return { expiresAt: record.expiresAt };
   }

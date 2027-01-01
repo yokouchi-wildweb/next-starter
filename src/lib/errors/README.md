@@ -57,6 +57,9 @@ try {
 - `code`（機械可読な分類）・`details`（補足の値）は省略可。指定するとルートの応答 body に `code` / `details` として載る。body の組み立ては `toDomainErrorBody(error)`
 - `cause`（元の失敗）も省略可。サーバーの記録と上の層の見分けのためで、応答の body には載らない
 - 判定は `isDomainError(error)`
+- 失敗を 200 の応答の中身に入れる時(一括の処理の行ごとの結果・保存する失敗の理由)の文は `domainErrorText(error, fallback)`: `DomainError` の文、それ以外は `fallback`。クライアントの `err` の対
+  - 元の失敗は消えるので、呼び手が `console.error` でサーバーの記録に残す
+  - 実行時の読み込みは無く、server-only も読まない(入口 `@/lib/errors` を読むクライアントに何も足さない)
 
 ### `BackendNotConfiguredError`（`backendNotConfiguredError.ts`、client / server 共通）
 

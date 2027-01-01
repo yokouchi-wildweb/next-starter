@@ -41,6 +41,7 @@ import {
   type CsvImportRowResultBase,
   type CsvImportResponseBase,
 } from "@/lib/csv";
+import { domainErrorText } from "@/lib/errors";
 import { PurchaseRequestTable } from "@/domains/core/purchaseRequest/entities/drizzle";
 import type { PurchaseRequest } from "@/domains/core/purchaseRequest/entities/model";
 import { INHOUSE_BANK_TRANSFER_METHOD_ID } from "@/domains/purchaseRequest/services/server/payment/inhouse";
@@ -443,7 +444,8 @@ export async function bulkImportFromCsv(
       // 競合 (他管理者が同時に承認) や DB エラー等。当該行のみ error 化して続行。
       r.status = "error";
       r.decision = null;
-      r.message = e instanceof Error ? e.message : String(e);
+      console.error(`[bankTransferReview] CSV の取り込みの行を処理できませんでした(レビュー ${r.resolvedReviewId}):`, e);
+      r.message = domainErrorText(e, "この行を処理できませんでした。時間をおいてもう一度お試しください。");
     }
   }
 

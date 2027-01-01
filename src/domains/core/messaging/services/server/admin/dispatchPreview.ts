@@ -8,7 +8,7 @@
 // - どのレイアウトでも描く(テンプレートの adminSelectable の絞りは使わない)。service でも管理者を確かめる(D42)
 
 import { displayVarValues, varMap, type MessageVarEntry, type MessageLayout } from "@/lib/messaging";
-import { DomainError } from "@/lib/errors";
+import { DomainError, domainErrorText } from "@/lib/errors";
 import type { VariableMap } from "@/lib/templateVariables";
 
 import type { MessageDispatch } from "../../../entities/model";
@@ -49,8 +49,6 @@ const RESOLVE_ERRORS: Record<DispatchResolveError, string> = {
   layout_unreadable: "この送信のレイアウトの版を今の版へ読み替えられないため、表示できません",
 };
 
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /**
  * 送信 1 件のプレビュー。
  * @throws DomainError(404) 送信が無い / (403) 管理者でない
@@ -83,7 +81,8 @@ export async function adminDispatchPreview(deps: AdminDispatchPreviewDeps, id: s
       const drawn = await deps.channelPreview(key, { messageKey: resolved.key, content, ...(category ? { category } : {}) });
       channels.push({ key, label, html: drawn?.html ?? null, text: drawn?.text ?? null, ...view });
     } catch (error) {
-      channels.push({ key, label, html: null, text: null, ...view, cannotRender: reasonOf(error) });
+      console.error(`[messaging] 送信 ${row.id} の ${key} のプレビューを作れません:`, error);
+      channels.push({ key, label, html: null, text: null, ...view, cannotRender: domainErrorText(error, "この送信方法の表示を作れませんでした") });
     }
   }
   return { dispatchId: row.id, layout: layout.key, cannotRender: null, channels };

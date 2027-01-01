@@ -10,6 +10,7 @@ rules:
 using:
 - domain_error_place: → core/services.md domain_error
 - domain_error_message: the message is shown to the user as is (Japanese, says what to do next) | text the user must see goes in a DomainError (any other error becomes a generic 500)
+- row_result_text: a failure put inside a 200 answer (a row's result, a saved reason) → domainErrorText(error, \<Japanese fallback\>), and console.error the raw one | never error.message
 - error_code_branch: the client branches on `code` (getErrorCode), never on the message text
 - client_non_http: a client failure without HTTP (SDK, browser API, client validation) whose text the user must see → createHttpError
   - a plain Error's text is never shown: err gives the screen's fallback for it, as for axios, SDK and hosting texts (only a JSON `message` counts as the server's)

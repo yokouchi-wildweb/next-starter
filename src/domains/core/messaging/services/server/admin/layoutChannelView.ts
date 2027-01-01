@@ -23,7 +23,7 @@ export function layoutChannelView(layout: MessageLayout, values: Readonly<Record
   try {
     return { layout: layout.key, values: own, summary: layout.summary(own as never), cannotRender: null };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return { layout: layout.key, values: own, summary: null, cannotRender: `レイアウト「${layout.label}」の要約を作れません(${reason})` };
+    console.error(`[messaging] レイアウト「${layout.key}」の要約を作れません:`, error);
+    return { layout: layout.key, values: own, summary: null, cannotRender: `レイアウト「${layout.label}」の要約を作れません` };
   }
 }

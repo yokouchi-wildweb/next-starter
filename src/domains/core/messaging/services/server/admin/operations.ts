@@ -17,7 +17,7 @@
 import { z } from "zod";
 
 import type { AuditRecordInput } from "@/lib/audit";
-import { DomainError } from "@/lib/errors";
+import { DomainError, domainErrorText } from "@/lib/errors";
 import type { MessageChannel } from "@/lib/messaging";
 
 import type { MessageDispatch } from "../../../entities/model";
@@ -218,7 +218,7 @@ async function deleteOne<Tx>(deps: AdminOperationsDeps<Tx>, dispatchId: string):
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.warn(`[messaging] 削除した送信の ${channel.key} を消せませんでした(${dispatchId}): ${message}`);
-      failedChannels.push({ channel: channel.key, message });
+      failedChannels.push({ channel: channel.key, message: domainErrorText(error, "この送信方法の分を消せませんでした") });
     }
   }
   const result: AdminDeleteResult = { dispatchId, ...marked, removed, failedChannels };

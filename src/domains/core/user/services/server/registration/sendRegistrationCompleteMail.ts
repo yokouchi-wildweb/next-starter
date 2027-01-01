@@ -40,10 +40,8 @@ export async function sendRegistrationCompleteMail({
       throw new Error(delivery ? [delivery.status, delivery.reason].filter(Boolean).join(": ") : `dispatch ${result.status}`);
     }
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new DomainError(
-      `登録完了メールの送信に失敗しました: ${reason}`,
-      { status: 500 },
-    );
+    // 送る口の生の文は応答に出さず、サーバーの記録と cause に残す
+    console.error("[user] 登録完了メールを送れませんでした:", error);
+    throw new DomainError("登録完了メールの送信に失敗しました", { status: 500, cause: error });
   }
 }

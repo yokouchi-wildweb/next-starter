@@ -27,10 +27,6 @@ import type { MediaRef } from "../types";
 import type { MediaSource } from "./engine/types";
 import { ProbeEngineError } from "./engine/types";
 
-function errMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** 本体の読み取りをやめる。待たない（tee された本体の cancel は解決しないことがある）。 */
 function discard(stream: { cancel(): Promise<void> } | null | undefined): void {
   void stream?.cancel().catch(() => undefined);
@@ -49,7 +45,7 @@ async function rangeFetch(url: string, range: string, signal: AbortSignal | unde
     });
   } catch (e) {
     if (signal?.aborted) throw signal.reason;
-    throw new ProbeEngineError("fetch_failed", `メディアの取得に失敗しました: ${errMessage(e)}`);
+    throw new ProbeEngineError("fetch_failed", "メディアの取得に失敗しました", { cause: e });
   }
 }
 
@@ -216,7 +212,8 @@ async function resolve(
     if (e instanceof ProbeEngineError) throw e;
     throw new ProbeEngineError(
       "fetch_failed",
-      `メディア参照の解決に失敗しました: ${errMessage(e)}`,
+      "メディア参照の解決に失敗しました",
+      { cause: e },
     );
   }
 

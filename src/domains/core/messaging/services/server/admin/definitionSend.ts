@@ -24,7 +24,7 @@
 import { z } from "zod";
 
 import type { AuditRecordInput } from "@/lib/audit";
-import { DomainError } from "@/lib/errors";
+import { DomainError, domainErrorText } from "@/lib/errors";
 import {
   DEFAULT_DEFINITION_ADMIN_TARGETS,
   adminEditableFields,
@@ -447,6 +447,8 @@ export async function adminDefinitionSend(deps: AdminDefinitionSendDeps, rawInpu
   };
   const recordIds = "recordIds" in entry ? entry.recordIds : [];
   let afterSend: AdminDefinitionSendResult["afterSend"] = null;
+  // 監査には元の失敗の文を残す(画面に返す afterSend には生の文を入れない)
+  let afterSendAudit: AdminDefinitionSendResult["afterSend"] = null;
   if (item?.afterSend) {
     try {
       await item.afterSend({
@@ -458,8 +460,11 @@ export async function adminDefinitionSend(deps: AdminDefinitionSendDeps, rawInpu
         fields: { ...((resolved.values ?? {}) as Record<string, unknown>) },
       });
       afterSend = { ok: true };
+      afterSendAudit = afterSend;
     } catch (error) {
-      afterSend = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      console.error(`[messaging] 送信の後の処理に失敗しました(${item.key}、送信 ${result.dispatchId}):`, error);
+      afterSend = { ok: false, error: domainErrorText(error, "原因はサーバーの記録にあります") };
+      afterSendAudit = { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
 
@@ -472,7 +477,7 @@ export async function adminDefinitionSend(deps: AdminDefinitionSendDeps, rawInpu
       ...(recipients ? { recipientCount: recipients.length } : {}),
       ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
       status: result.status,
-      ...(item ? { afterSend } : {}),
+      ...(item ? { afterSend: afterSendAudit } : {}),
     },
     reason: input.reason ?? null,
   });

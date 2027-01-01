@@ -36,8 +36,9 @@ export interface ProbeEngine {
 /** エンジンが投げる、コード付きのエラー。オーケストレータが ProbeErrorCode へ伝播する。 */
 export class ProbeEngineError extends Error {
   readonly code: ProbeErrorCode;
-  constructor(code: ProbeErrorCode, message: string) {
-    super(message);
+  /** cause = 元の失敗。message は応答に載るので生の文を入れず、こちらに渡す(probeMedia がサーバーの記録に残す) */
+  constructor(code: ProbeErrorCode, message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = "ProbeEngineError";
     this.code = code;
   }

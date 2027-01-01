@@ -27,10 +27,6 @@ const DEFAULT_CHUNK_SIZE = 1 << 20; // 1MB（mediainfo.js 既定の 256KB より
 /** 同時に保持・実行する MediaInfo インスタンスの上限（=最大同時解析数）。 */
 const MAX_INSTANCES = 4;
 
-function errMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /**
  * バンドル環境でも WASM を解決できるよう、node_modules 上の絶対パスを返す。
  * 解決できなければ null（mediainfo.js の既定解決に委ねる）。
@@ -87,7 +83,8 @@ async function createInstance(): Promise<MediaInfo> {
   } catch (e) {
     throw new ProbeEngineError(
       "probe_failed",
-      `メディア解析エンジンの初期化に失敗しました: ${errMessage(e)}`,
+      "メディア解析エンジンの初期化に失敗しました",
+      { cause: e },
     );
   }
 }
@@ -192,7 +189,7 @@ export const mediainfoEngine: ProbeEngine = {
         );
       } catch (e) {
         if (e instanceof ProbeEngineError) throw e;
-        throw new ProbeEngineError("probe_failed", `メディアの解析に失敗しました: ${errMessage(e)}`);
+        throw new ProbeEngineError("probe_failed", "メディアの解析に失敗しました", { cause: e });
       }
     });
 

@@ -16,7 +16,7 @@ import {
   type ExportDomainInfo,
 } from "../relations";
 import { db } from "@/lib/drizzle";
-import { isDomainError } from "@/lib/errors";
+import { domainErrorText } from "@/lib/errors";
 import { toCamelCase } from "@/lib/stringCase/index.mjs";
 import type { CrudStorageField } from "@/lib/crud/server";
 import { withoutCollectionFields } from "../collectionFields";
@@ -120,7 +120,7 @@ export type ExportError = {
 
 /** 書き出しの失敗を管理者に見せる文にする（DomainError の文だけ。生の失敗はサーバーの記録に残す） */
 function exportFailureText(error: unknown): string {
-  return isDomainError(error) ? error.message : "エクスポートに失敗しました";
+  return domainErrorText(error, "エクスポートに失敗しました");
 }
 
 /**

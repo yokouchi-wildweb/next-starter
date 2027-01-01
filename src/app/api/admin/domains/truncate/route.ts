@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createApiRoute, enforceAccessRule } from "@/wiring/apiRoute";
 import { verifyCurrentUserPassword } from "@/domains/core/auth/services/server/verifyCurrentUserPassword";
 import { resolveAccessRule } from "@/lib/domain";
+import { domainErrorText } from "@/lib/errors";
 import { getDomainAccess, getInvalidDomainKeys, getServiceOrThrow } from "@/wiring/domainRegistry";
 
 const TruncatePayloadSchema = z.object({
@@ -96,10 +97,11 @@ export const POST = createApiRoute(
           truncatedTables,
         });
       } catch (error) {
+        console.error(`[truncate] ${domainKey} の全件削除に失敗しました:`, error);
         results.push({
           domain: domainKey,
           success: false,
-          error: error instanceof Error ? error.message : "削除に失敗しました",
+          error: domainErrorText(error, "削除に失敗しました"),
         });
       }
     }

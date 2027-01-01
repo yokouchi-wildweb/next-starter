@@ -46,6 +46,15 @@ export function isDomainError(error: unknown): error is DomainError {
 }
 
 /**
+ * 応答の中身として画面に渡す失敗の文(行ごとの結果・保存する失敗の理由など。クライアントの err のサーバー側の対)。
+ * DomainError ならその文、それ以外(DB・SDK・素の Error)は生の文を出さず fallback。
+ * 元の失敗は呼び手がサーバーの記録(console.error)に残す
+ */
+export function domainErrorText(error: unknown, fallback: string): string {
+  return isDomainError(error) ? error.message || fallback : fallback;
+}
+
+/**
  * DomainError を API 応答の body にする（message に加え、指定があれば code / details）。
  * ルートの Factory が共通で使う（応答の形を 1 か所に揃える）。
  */

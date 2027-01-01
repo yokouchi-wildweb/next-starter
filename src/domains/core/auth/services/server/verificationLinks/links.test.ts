@@ -103,7 +103,7 @@ test("宛先ごとの回数を超えたら 429 で書かない・送れなけれ
   const failing = setup({ failSend: true });
   await assert.rejects(
     () => failing.links.issueLink({ kind: "signup", email: "c@example.com", context: signupContext }),
-    (e: unknown) => e instanceof DomainError && e.status === 500,
+    (e: unknown) => e instanceof DomainError && e.status === 500 && e.message === "確認のメールの送信に失敗しました",
   );
   assert.equal(failing.rows.length, 0);
 });

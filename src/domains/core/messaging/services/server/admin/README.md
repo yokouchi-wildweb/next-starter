@@ -51,7 +51,7 @@
   - 記録 `{ recordTarget, recordIds, message }`: 項目（門番 `loadRecordTarget`、無い・閉じた = 400）の `messages` の中の連絡定義だけ（外は 400）、定義の `adminTargets` に `records`。宛先 = `resolveRecipients` の返す形（1 人 1 件、記録ごとかまとめるかは項目、D204。10,000 人まで）、受信者ごとの値 = 記録の値のうち定義の `recordVars` の鍵だけ（定義の zod で検査）。予約は無い（400）。送り元 `<項目の鍵>.bulk`
   - 全員・ロール・グループ `{ message, target: { type: "all" } | { type: "role", roles } | { type: "group", groupId } }`: 定義の `adminTargets` にその種類。予約は自由連絡と同じ決まり。送り元 `messaging.adminSend`
   - 連絡定義が無い・連絡のドメインが閉じた = 404、定義が止められている（上書きの enabled: false）= 400
-  - → `{ dispatchId, status, counts: { recipientCount, channelCounts, queuedCount }, afterSend: { ok: true } | { ok: false, error } | null }`（`afterSend` = 記録の入口で項目が持つ時だけ）
+  - → `{ dispatchId, status, counts: { recipientCount, channelCounts, queuedCount }, afterSend: { ok: true } | { ok: false, error } | null }`（`afterSend` = 記録の入口で項目が持つ時だけ。`error` は画面に出る文: 項目が投げた `DomainError` の文、それ以外は「原因はサーバーの記録にあります」。生の文は監査とサーバーの記録）
   - 送信の記録: `message_key` + テキストを編集した欄 `edited_fields`（無ければ null、編集の後の字は記録の段が残す時の `values`）。失敗の再送は同じ印を写す
   - 項目の `afterSend({ recordIds, dispatchId, counts, channels, message, fields })`（記録の入口の送信の受け付けの直後に 1 回。`channels` = 使うと決めた送信チャンネル、`message` = 連絡定義の鍵、`fields` = テキストの編集の後の欄の中身（差し込む前の字）。投げても送信は戻らず結果と監査に失敗を残す）
 - `POST /definitions/preview`: 送ると同じ検査。見本の受信者 = 操作した管理者、記録の入口は選んだ最初の記録の値で組む
@@ -100,7 +100,7 @@
 
 どの操作も送信の行を `FOR UPDATE` で持った 1 つの取引（`operationsStore.ts`。予約の直しだけは条件つきの UPDATE 1 回、下）。できない操作は 409 と理由の符号（DomainError の `code`）。符号と文は `constants/dispatchOperations.ts`（`DISPATCH_OPERATION_REASONS` / `DISPATCH_OPERATION_REASON_TEXT`）の 1 か所で、送信の 1 件の `operations`（`canDelete` / `canResend` / `canContinue` / `canEdit` ごとに `{ allowed, reason }`、canResend は `mode`・`failed`・`unknown` も、canEdit は `content`（文面・送信チャンネルも直せるか）も、判定 `operationFlags`）と 409 の文が同じ物を読む。
 
-- `DELETE /dispatches/[id]`（D88、予約の取り消し・取り下げを置き換えた）: どの状態の送信も消す。取引で `queued` の配達を `canceled`・送り直しの予定を止め、展開を終わりにして `deleted_at`（**status は変えない**。予約の送信も cron が拾わない）。commit の後に消せる送信チャンネルの `remove`（送信チャンネルの項目、上流は inApp = お知らせの行・共有の行・画像を外す）を呼ぶ。送ったメール・LINE は残る。削除済みにもう一度 = `remove` だけ呼び直す（`alreadyDeleted: true`、監査なし）。`remove` の失敗は `failedChannels` に残す（もう一度消せば呼び直す）→ `AdminDeleteResult { dispatchId, alreadyDeleted, canceledDeliveries, removed: [{ channel, removed }], failedChannels }`。戻す操作は無い。監査 `messaging.dispatch.deleted`
+- `DELETE /dispatches/[id]`（D88、予約の取り消し・取り下げを置き換えた）: どの状態の送信も消す。取引で `queued` の配達を `canceled`・送り直しの予定を止め、展開を終わりにして `deleted_at`（**status は変えない**。予約の送信も cron が拾わない）。commit の後に消せる送信チャンネルの `remove`（送信チャンネルの項目、上流は inApp = お知らせの行・共有の行・画像を外す）を呼ぶ。送ったメール・LINE は残る。削除済みにもう一度 = `remove` だけ呼び直す（`alreadyDeleted: true`、監査なし）。`remove` の失敗は `failedChannels` に残す（`message` は `DomainError` の文か決まった文。もう一度消せば呼び直す）→ `AdminDeleteResult { dispatchId, alreadyDeleted, canceledDeliveries, removed: [{ channel, removed }], failedChannels }`。戻す操作は無い。監査 `messaging.dispatch.deleted`
 - `POST /dispatches/bulk-delete` `{ ids }`（1〜100 件、`ADMIN_DELETE_MAX_IDS`）→ `{ results: [{ dispatchId, ok: true, result } | { dispatchId, ok: false, reason, message }] }`。送信ごとに 1 件の削除と同じ（送信ごとの取引・監査）
 - `POST /dispatches/delete-summary` `{ ids }`（同じ上限、書かない）→ `{ found, deleted, scheduled, unsent, channels: [{ key, label, removable, sent }], sharedInbox }`。`removable` = 送信チャンネルが `remove` を持つ（受け取った人から消える）/ false = 届いた物は残る。`sharedInbox` = 全員・ロール宛ての共有のお知らせの行を持つ送信の数（配達の行が無い分）
 - `POST /resend` `{ includeUnknown? }`: required でない送信の `failed` の配達だけ（`unknown` は `includeUnknown: true` の時だけ、送信の `metadata.possibleDuplicate` に残す）。履歴 `metadata.resends`

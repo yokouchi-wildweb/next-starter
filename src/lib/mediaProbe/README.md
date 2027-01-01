@@ -31,7 +31,7 @@ const legacy = await probeMedia({ storagePath: "uploads/xxx.mp4" });
 
 if (!result.ok) {
   // result.error.code: "fetch_failed" | "unsupported_container" | "probe_failed" | "timeout"
-  // → 消費側で 4xx/5xx へマップ
+  // → 消費側で 4xx/5xx へマップ。error.message は画面に出せる日本語の文（元の失敗はサーバーの記録にだけ出す）
 } else {
   result.hasAudioTrack; // ★ 主目的
   result.container;      // "mp4" | "webm" | "mp3" ...

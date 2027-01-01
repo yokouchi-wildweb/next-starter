@@ -67,9 +67,8 @@ export function resolveRendering(input: {
     try {
       return { from: "summary", summary: layout.summary(input.values) };
     } catch (error) {
-      return {
-        cannotRender: `レイアウト「${layout.label}」の要約を作れません(${error instanceof Error ? error.message : String(error)})`,
-      };
+      console.error(`[messaging] レイアウト「${layout.key}」の要約を作れません(${channelKey}):`, error);
+      return { cannotRender: `レイアウト「${layout.label}」の要約を作れません` };
     }
   }
 

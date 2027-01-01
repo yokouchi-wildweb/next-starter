@@ -71,9 +71,8 @@ export async function buildChannelContent(input: {
   try {
     summary = layout.summary(values);
   } catch (error) {
-    return {
-      cannotRender: `送信方法 ${channelKey}: レイアウト「${layout.label}」の要約を作れません(${error instanceof Error ? error.message : String(error)})`,
-    };
+    console.error(`[messaging] レイアウト「${layout.key}」の要約を作れません(${channelKey}):`, error);
+    return { cannotRender: `送信方法 ${channelKey}: レイアウト「${layout.label}」の要約を作れません` };
   }
   const resolution = resolveRendering({ layout, channelKey, hasLayoutRenderer: input.hasLayoutRenderer, channel, values });
   if ("cannotRender" in resolution) return { cannotRender: resolution.cannotRender };

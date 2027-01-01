@@ -68,10 +68,12 @@ function toFailure(e: unknown): ProbeResult {
     return { ok: false, error: { code: "timeout", message: e.message } };
   }
   if (e instanceof ProbeEngineError) {
+    // 応答の文には元の失敗を載せない。原因はここで記録に残す
+    if (e.cause !== undefined) console.error(`[mediaProbe] ${e.message}:`, e.cause);
     return { ok: false, error: { code: e.code, message: e.message } };
   }
-  const message = e instanceof Error ? e.message : String(e);
-  return { ok: false, error: { code: "probe_failed", message } };
+  console.error("[mediaProbe] メディアの解析に失敗しました:", e);
+  return { ok: false, error: { code: "probe_failed", message: "メディアの解析に失敗しました" } };
 }
 
 /**
