@@ -4,8 +4,6 @@
 
 import { useMemo } from "react";
 import { useRouter } from "@/lib/unsavedGuard";
-import useSWR from "swr";
-import axios from "axios";
 import { Tags, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/Button/Button";
@@ -21,7 +19,7 @@ import type { DomainDisplay } from "@/lib/domain";
 import { getBelongsToManyRelationsOf } from "@/lib/domain";
 import { toCamelCase } from "@/lib/stringCase/index.mjs";
 import { createApiClient } from "../../client";
-import type { RelationData } from "./relationData";
+import { RelationReloadButton, useRelationChoices } from "./relationChoices";
 import { useUpdateDomain } from "../../hooks";
 
 /** リレーション先データの型 */
@@ -161,16 +159,8 @@ export function BelongsToManyFieldButton({
   const targetApiPath = targetDomain ? `/api/${toCamelCase(targetDomain)}` : null;
 
   // リレーション先データを取得
-  const { data: relationData, isLoading: isLoadingRelation, mutate: mutateRelation } = useSWR<RelationData[]>(
-    optionsProp ? null : targetApiPath,
-    async (url: string) => {
-      const response = await axios.get<RelationData[]>(url);
-      return response.data;
-    },
-    {
-      revalidateOnFocus: false,
-    }
-  );
+  const choices = useRelationChoices(optionsProp ? null : targetApiPath);
+  const { data: relationData, isLoading: isLoadingRelation } = choices;
 
   // 選択肢を生成
   const resolvedOptions = useMemo<ChecklistOption[]>(() => {
@@ -223,7 +213,7 @@ export function BelongsToManyFieldButton({
   const handleCreateOption = onCreateOption
     ? async (name: string) => {
         const option = await onCreateOption(name);
-        if (!optionsProp) void mutateRelation();
+        if (!optionsProp) choices.refresh();
         return option;
       }
     : undefined;
@@ -241,6 +231,11 @@ export function BelongsToManyFieldButton({
         設定エラー
       </Button>
     );
+  }
+
+  // 選択肢が読めなかった: 空の選択肢で開かせず、読み直しのボタンにする
+  if (choices.error) {
+    return <RelationReloadButton choices={choices} label={displayLabel} size={size} variant={variant} disabled={disabled || isMutating} />;
   }
 
   return (

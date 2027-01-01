@@ -45,7 +45,7 @@ export type MediaValidationRule = FileValidationRule & {
  * - entity.json に書けるキーは DomainField のまま(キーを写し直さない)
  * - fieldType は省ける(画面で手で組む設定は型を書かないことがある。entity.json では必須)
  * - 狭める物: formInput(組み込み + 登録した入力部品の名前)・options(値の型が決まった選択肢)・mediaTypePreset・validationRule(メディアの形)
- * - 足す物(画面でだけ使う値): purpose・onMetadataChange・async*
+ * - 足す物(画面でだけ使う値): purpose・optionsFailure・onMetadataChange・async*
  * @see src/domains/README.md - Field（フィールド定義）
  */
 export type FieldConfig = Omit<DomainField, "fieldType" | "formInput" | "options" | "mediaTypePreset" | "validationRule"> & {
@@ -61,6 +61,15 @@ export type FieldConfig = Omit<DomainField, "fieldType" | "formInput" | "options
   validationRule?: MediaValidationRule;
   /** ファイルの用途 ID（`<domain>.<field>`。src/registry/storagePurposeRegistry.ts の登録名。生成 Fields コンポーネントが付ける） */
   purpose?: string;
+  /**
+   * 選択肢を読めなかった時の理由と読み直し（useRelationOptions が付ける）。options が無い時だけ、入力の代わりに出す。
+   * フォームの値は触らない（必須の欄は空のままなら保存できず、任意の欄と保存済みの値はそのまま保存できる）
+   */
+  optionsFailure?: {
+    error: unknown;
+    onReload: () => void;
+    isReloading: boolean;
+  };
   /** メタデータ変更時のコールバック（mediaUploader用） */
   onMetadataChange?: (metadata: SelectedMediaMetadata) => void;
 

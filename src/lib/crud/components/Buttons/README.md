@@ -149,6 +149,14 @@ const { data: items, mutate } = useSWR("items", fetcher);
 />
 ```
 
+#### 関連の選択肢を読めない間
+
+`options` を渡さない関連のボタン 4 つ（`BelongsTo*` / `BelongsToMany*` / `Bulk*`）共通。
+
+- 選択肢を読めるまでボタンは押せない（「読込中...」）
+- 読めなかった時は「〇〇を再読み込み」のボタンになる。押すと読み直し、また失敗したら理由をトーストで出す。空の選択肢では開かない（「なし」や「全部外す」を誤って確定させない）
+- 一度読めた後の読み直しの失敗では、読めている選択肢をそのまま使う
+
 #### BelongsToMany の選択肢をその場で作る・スクロールする Modal の中で使う
 
 `BelongsToManyFieldButton` / `BulkBelongsToManyFieldButton` 共通（既定はどちらもオフ）。

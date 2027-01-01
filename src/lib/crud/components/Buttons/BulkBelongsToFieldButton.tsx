@@ -4,8 +4,6 @@
 
 import { useMemo } from "react";
 import { useRouter } from "@/lib/unsavedGuard";
-import useSWR from "swr";
-import axios from "axios";
 import { Tag, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/Button/Button";
@@ -20,7 +18,7 @@ import type { DomainDisplay } from "@/lib/domain";
 import { getBelongsToRelationsOf } from "@/lib/domain";
 import { toCamelCase } from "@/lib/stringCase/index.mjs";
 import { createApiClient } from "../../client";
-import type { RelationData } from "./relationData";
+import { RelationReloadButton, useRelationChoices } from "./relationChoices";
 import { formatMessage } from "./bulkMessage";
 import { useBulkUpdateByIdsDomain } from "../../hooks";
 
@@ -143,18 +141,8 @@ export function BulkBelongsToFieldButton({
     : null;
 
   // リレーション先データを取得
-  const { data: relationData, isLoading: isLoadingRelation } = useSWR<
-    RelationData[]
-  >(
-    optionsProp ? null : targetApiPath,
-    async (url: string) => {
-      const response = await axios.get<RelationData[]>(url);
-      return response.data;
-    },
-    {
-      revalidateOnFocus: false,
-    }
-  );
+  const choices = useRelationChoices(optionsProp ? null : targetApiPath);
+  const { data: relationData, isLoading: isLoadingRelation } = choices;
 
   // 選択肢を生成
   const resolvedOptions = useMemo<SelectOption[]>(() => {
@@ -215,6 +203,11 @@ export function BulkBelongsToFieldButton({
         設定エラー
       </Button>
     );
+  }
+
+  // 選択肢が読めなかった: 空の選択肢で開かせず、読み直しのボタンにする
+  if (choices.error) {
+    return <RelationReloadButton choices={choices} label={displayLabel} size={size} variant={variant} disabled={disabled || isMutating || count === 0} />;
   }
 
   return (

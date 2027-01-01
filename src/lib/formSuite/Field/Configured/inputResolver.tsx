@@ -30,6 +30,7 @@ import type { RadioGroupDisplayType } from "@/components/Input/RadioGroupInput";
 import type { CheckGroupDisplayType } from "@/components/Input/CheckGroupInput";
 import { isCheckGroupFieldType } from "./checkGroupFieldTypes";
 import { Input } from "@/components/Input/Input";
+import { LoadPendingNotice } from "@/components/Overlays/Loading";
 
 /**
  * formInput タイプに応じた入力コンポーネントをレンダリングする
@@ -60,6 +61,20 @@ export function renderInputByFormType<
   inputClassName?: string
 ): ReactNode {
   const readOnly = fieldConfig.readonly ?? false;
+
+  // 選択肢を読めなかった欄: 空の選択肢を見せず、理由と読み直しを出す(画面が fieldPatches で options を渡した時は入力を出す)
+  const { optionsFailure } = fieldConfig;
+  if (optionsFailure && fieldConfig.options === undefined) {
+    return (
+      <LoadPendingNotice
+        size="sm"
+        isLoading={optionsFailure.isReloading}
+        error={optionsFailure.error}
+        fallbackMessage={`${fieldConfig.label ?? ""}の選択肢を取得できませんでした`}
+        onReload={optionsFailure.onReload}
+      />
+    );
+  }
 
   switch (formInput) {
     case "textInput":
