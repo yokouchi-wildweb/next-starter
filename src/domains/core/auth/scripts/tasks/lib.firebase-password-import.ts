@@ -1,6 +1,6 @@
 // src/domains/core/auth/scripts/tasks/lib.firebase-password-import.ts
 // タスク auth:firebase-password-import の引数・鍵の確かめ・結果。持ち込みの本体は services/server/identity/firebasePasswordImport。
-// 結果と記録に出すのは件数・コード・env と権限の名前だけ(メール・名前・uid・利用者の id・ハッシュ・塩・鍵は出さない)
+// 結果と記録に出すのは件数・コード・env と権限の名前だけ(メール・名前・uid・利用者の id・ハッシュ・塩・鍵は出さない)。画面に出す文は ./lib.firebase-password-import-report.ts
 
 import { TaskNotStartedError, TaskRerunnableError } from "@/lib/task";
 import { firebaseScryptKeysProblem, type FirebaseScryptKeys } from "@/lib/passwordHash/server";
@@ -8,18 +8,20 @@ import { firebaseScryptKeysProblem, type FirebaseScryptKeys } from "@/lib/passwo
 import { countsAddUp, type ImportOutcome } from "../../services/server/identity/firebasePasswordImport";
 
 export const USAGE =
-  "使い方: pnpm task auth:firebase-password-import(試し走り。件数だけ出す。--dry-run も同じ) | pnpm task auth:firebase-password-import -- --apply(本実行)";
+  "使い方: pnpm task auth:firebase-password-import(試し走り。件数だけ出す。--dry-run も同じ) | pnpm task auth:firebase-password-import -- --apply(本実行)。どちらも --show-ids を足すと、移さなかった人の利用者の id を理由ごとに画面に出す";
 
 /** 鍵を env に入れる道具 */
 export const KEYS_COMMAND = "pnpm ops setup firebase-password-keys --env <段階>";
 
-/** 書くのは --apply だけの時。知らない引数と、--apply と --dry-run の両方は始める前に止める(引数の値は文に出さない) */
-export function parseArgs(args: readonly string[]): { dryRun: boolean } {
+const FLAGS: readonly string[] = ["--apply", "--dry-run", "--show-ids"];
+
+/** 書くのは --apply だけの時。知らない引数と、--apply と --dry-run の両方は始める前に止める(引数の値は文に出さない)。showIds = 移さなかった人の id を画面に出す(既定は出さない) */
+export function parseArgs(args: readonly string[]): { dryRun: boolean; showIds: boolean } {
   const given = args.filter((arg) => arg !== "--");
-  if (given.some((arg) => arg !== "--apply" && arg !== "--dry-run")) throw new TaskNotStartedError(`知らない引数があります。${USAGE}`);
+  if (given.some((arg) => !FLAGS.includes(arg))) throw new TaskNotStartedError(`知らない引数があります。${USAGE}`);
   const apply = given.includes("--apply");
   if (apply && given.includes("--dry-run")) throw new TaskNotStartedError(`--apply と --dry-run は一緒に使えません。${USAGE}`);
-  return { dryRun: !apply };
+  return { dryRun: !apply, showIds: given.includes("--show-ids") };
 }
 
 /** ok = env の鍵がプロジェクトの物と同じ / unavailable = プロジェクトの鍵を読めない / ほか = env の鍵の誤り */

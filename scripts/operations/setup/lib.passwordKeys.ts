@@ -26,6 +26,14 @@ const NOTHING = "何も書いていません";
 /** 同じ名の行の数(writeEnvValue が置き換える行と同じ見分け方) */
 const linesOf = (text: string, name: string): number => text.split("\n").filter((line) => new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=`).test(line)).length;
 
+/** 終わりの案内(何も書かなかった時も): 値が効くまでに人がすること */
+const closingLines = (stage: string): string[] => [
+  "次に: 動いているサーバーは、立て直すまで新しい値を読みません",
+  stage === "production"
+    ? "次に: この道具が書くのは手元のファイルだけです。Vercel には pnpm live がデプロイの前に、まだ無い名前を足します(値を入れ替える時は pnpm ops vercel env-add)"
+    : `次に: 本番の env は別です。本番の値は --env production を付けてもう一度(今回は ${stage} だけ。Vercel にも書いていません)`,
+];
+
 export type PasswordKeysResult = { code: 0 | 1; lines: string[] };
 
 export async function writePasswordKeys({
@@ -65,5 +73,6 @@ export async function writePasswordKeys({
   const local = existsSync(path.resolve(root, localFile)) ? parseEnvFile(readFileSync(path.resolve(root, localFile), "utf8")) : new Map<string, string>();
   const shadowed = NAMES.filter((name) => local.has(name));
   if (shadowed.length > 0) lines.push(`注意: ${localFile} にも ${shadowed.join(", ")} があり、そちらが勝ちます(触っていません)`);
+  lines.push(...closingLines(stage));
   return { code: 0, lines };
 }

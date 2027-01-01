@@ -45,8 +45,8 @@ export type ImportDecision =
   | { kind: "unchanged" }
   /** 前に持ち込んだ値と比べる鍵が無い(試し走りだけ) */
   | { kind: "unchecked" }
-  /** brought = 前に持ち込んだ資格が在る(触らずに残す) */
-  | { kind: "notMoved"; reason: NotMovedReason; brought: boolean };
+  /** brought = 前に持ち込んだ資格が在る(触らずに残す)。userIds = そのアカウントの持ち主(notInDb は空、sharedUid は全員) */
+  | { kind: "notMoved"; reason: NotMovedReason; brought: boolean; userIds: string[] };
 
 /** Firebase の塩とハッシュ → 保存の値(読めなければ null)。鍵が無くて作れない時は関数ごと null */
 export type MakeHash = ((source: { salt: string; hash: string }) => string | null) | null;
@@ -83,6 +83,7 @@ export function decideImport(account: FirebasePasswordAccount, owners: readonly 
     kind: "notMoved",
     reason,
     brought: owners.some(({ own }) => own?.method === "firebase-scrypt"),
+    userIds: owners.map(({ userId }) => userId),
   });
   const reason = reasonOf(account, owners);
   if (reason) return notMoved(reason);

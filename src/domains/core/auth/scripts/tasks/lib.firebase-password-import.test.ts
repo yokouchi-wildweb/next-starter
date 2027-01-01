@@ -16,8 +16,11 @@ const check = (envKeys: Parameters<typeof checkKeys>[0]["envKeys"], read: () => 
   checkKeys({ readProjectKeys: read, envKeys });
 
 test("引数: 旗なしと --dry-run は試し走り。知らない引数・両方は始める前に止まり、値を文に出さない", () => {
-  for (const args of [[], ["--dry-run"], ["--", "--dry-run"]]) assert.deepEqual(parseArgs(args), { dryRun: true });
-  assert.deepEqual(parseArgs(["--", "--apply"]), { dryRun: false });
+  for (const args of [[], ["--dry-run"], ["--", "--dry-run"]]) assert.deepEqual(parseArgs(args), { dryRun: true, showIds: false });
+  assert.deepEqual(parseArgs(["--", "--apply"]), { dryRun: false, showIds: false });
+  assert.deepEqual(parseArgs(["--show-ids"]), { dryRun: true, showIds: true });
+  assert.deepEqual(parseArgs(["--apply", "--show-ids"]), { dryRun: false, showIds: true });
+  assert.throws(() => parseArgs(["--show-id"]), TaskNotStartedError);
   assert.throws(() => parseArgs(["--apply", "--dry-run"]), TaskNotStartedError);
   assert.throws(() => parseArgs(["person@example.com"]), (error) => error instanceof TaskNotStartedError && !error.message.includes("person@"));
 });

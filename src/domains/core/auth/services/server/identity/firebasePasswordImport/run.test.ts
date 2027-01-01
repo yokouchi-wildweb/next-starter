@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 import type { AccountOwnerRow } from "../../connections/store";
 import { decideAll, type FirebasePasswordAccount, type ImportDecision } from "./decide";
-import { BUNDLE_SIZE, countsAddUp, runPasswordImport, type ImportCounts, type ImportStep } from "./run";
+import { BUNDLE_SIZE, countsAddUp, runPasswordImport, type ImportCounts, type ImportStep, type NotMovedPeople } from "./run";
 
 const PAGE = 1000;
 const makeHash = ({ salt, hash }: { salt: string; hash: string }) => `${salt}.${hash}`;
@@ -37,6 +37,7 @@ function world(accounts: FirebasePasswordAccount[], owners: AccountOwnerRow[], o
   const table = new Map(owners.map((row) => [row.subject, row]));
   const calls = { list: 0, owners: 0, bundle: 0, one: 0, brought: 0 };
   const failures: ImportStep[] = [];
+  const notMoved: NotMovedPeople[] = [];
   /** この uid を書くと投げる */
   const broken = new Set<string>();
   const hooks = { listFailsAt: 0, ownersFailAt: 0, beforeWrite: () => {} };
@@ -89,8 +90,9 @@ function world(accounts: FirebasePasswordAccount[], owners: AccountOwnerRow[], o
           .slice(0, limit);
       },
       logFailure: (step) => failures.push(step),
+      onNotMoved: (people) => notMoved.push(people),
     });
-  return { run, table, calls, failures, broken, hooks, writes: () => writes };
+  return { run, table, calls, failures, notMoved, broken, hooks, writes: () => writes };
 }
 
 /** 0 でない件数だけ */
@@ -129,6 +131,13 @@ test("件数: 移す・凍結中・替える・そのまま・移さない・持
   assert.equal(first.counts.broughtKeptBy.emailMismatch, 1);
   assert.equal(w.table.get("own")?.own?.hash, "mine");
   assert.equal(w.writes(), 3);
+  // だれを移さなかったかは onNotMoved だけに渡り、結果には入らない
+  assert.deepEqual(w.notMoved, [
+    { reason: "notInDb", brought: false, userIds: [] },
+    { reason: "ownPassword", brought: false, userIds: ["user-own"] },
+    { reason: "emailMismatch", brought: true, userIds: ["user-left"] },
+  ]);
+  assert.ok(!JSON.stringify(first).includes("user-"));
 
   const second = await w.run();
   assert.deepEqual(short(second.counts), { ...common, unchanged: 4 });
@@ -183,6 +192,7 @@ test("読んだ後に変わった人は、書く所の判断で数える", async
   const { counts } = await w.run();
   assert.ok(countsAddUp(counts));
   assert.deepEqual(short(counts), { seen: 3, passwordAccounts: 3, moved: 1, refreshed: 1, withdrawn: 1 });
+  assert.deepEqual(w.notMoved, [{ reason: "withdrawn", brought: false, userIds: ["user-a"] }]);
 });
 
 test("12,000 人の呼び出しの数: 一覧 12・持ち主の読み 12・束 60。2 回目は書かない", async () => {

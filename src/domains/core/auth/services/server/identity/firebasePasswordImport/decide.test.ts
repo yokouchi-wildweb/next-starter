@@ -56,9 +56,10 @@ test("移さない理由を 1 つずつ。前に持ち込んだ資格が在れ�
   };
   for (const reason of NOT_MOVED_REASONS) {
     const [a, owners] = cases[reason];
-    assert.deepEqual(decide(a, owners), { kind: "notMoved", reason, brought: false }, reason);
+    const userIds = owners.map(({ userId }) => userId);
+    assert.deepEqual(decide(a, owners), { kind: "notMoved", reason, brought: false, userIds }, reason);
     if (reason === "notInDb" || reason === "ownPassword") continue;
-    assert.deepEqual(decide(a, owners.map((row) => ({ ...row, own: brought("S1.H1") }))), { kind: "notMoved", reason, brought: true }, reason);
+    assert.deepEqual(decide(a, owners.map((row) => ({ ...row, own: brought("S1.H1") }))), { kind: "notMoved", reason, brought: true, userIds }, reason);
   }
   // メールがどちらかに無い・塩だけ読めない・崩れたハッシュ
   assert.equal((decide(account(), [owner({ email: null })]) as { reason: string }).reason, "emailMismatch");

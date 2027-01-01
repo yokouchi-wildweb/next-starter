@@ -10,7 +10,8 @@ import type { MakeHash } from "./decide";
 import { runPasswordImport, type ImportDeps, type ImportOutcome } from "./run";
 import { createImportWriter } from "./write";
 
-export { countsAddUp, type ImportCounts, type ImportOutcome, type ImportStep } from "./run";
+export { NOT_MOVED_REASONS, type NotMovedReason } from "./decide";
+export { countsAddUp, type ImportCounts, type ImportOutcome, type ImportStep, type NotMovedPeople, type ReasonCounts } from "./run";
 
 /** 鍵で保存の値を作る関数。崩れた塩・ハッシュは null、鍵の誤りは投げる */
 function hashMakerOf(keys: FirebaseScryptKeys): NonNullable<MakeHash> {
@@ -24,7 +25,7 @@ function hashMakerOf(keys: FirebaseScryptKeys): NonNullable<MakeHash> {
   };
 }
 
-export type FirebasePasswordImportInput = Pick<ImportDeps, "listPage" | "logFailure"> & {
+export type FirebasePasswordImportInput = Pick<ImportDeps, "listPage" | "logFailure" | "onNotMoved"> & {
   /** このプロジェクトのアカウントの発行元(lib authBackend の firebaseAccountIssuer) */
   issuer: string;
   /** プロジェクトの鍵。null = 無い(試し走りだけ) */
@@ -33,7 +34,7 @@ export type FirebasePasswordImportInput = Pick<ImportDeps, "listPage" | "logFail
   dryRun: boolean;
 };
 
-export async function importFirebasePasswords({ issuer, keys, dryRun, listPage, logFailure }: FirebasePasswordImportInput): Promise<ImportOutcome> {
+export async function importFirebasePasswords({ issuer, keys, dryRun, listPage, logFailure, onNotMoved }: FirebasePasswordImportInput): Promise<ImportOutcome> {
   if (!dryRun && !keys) throw new Error("鍵が無いまま書けません");
   const makeHash = keys ? hashMakerOf(keys) : null;
   const notWriting = (): never => {
@@ -45,6 +46,7 @@ export async function importFirebasePasswords({ issuer, keys, dryRun, listPage, 
     makeHash,
     listPage,
     logFailure,
+    onNotMoved,
     readOwners: (uids) => listAccountOwners(issuer, uids),
     listBrought: (page) => listBroughtCredentials(issuer, page),
     ...writer,
