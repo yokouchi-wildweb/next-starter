@@ -13,12 +13,12 @@ change: counterpart = src/config/domains/auth.config.ts | screens: _components/ 
 rules:
 using:
 - one_account_per_provider: identity = (issuer, subject) in auth_identities, one external account → one user, never merge by email | admins and users share one users table
-  - one email = one account across every users row (users_email_uq) | the old users provider / password / lock columns are unused
+  - one email = one account over all users rows (users_email_uq) | the old users provider / password / lock columns are unused
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf / providerAccountOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind
-  - own password: lock = authConfig.authLockout per role category, services/server/lockout | login limit = failures only, services/server/loginLimit.ts, rateLimit rules loginFailure*
-  - one own credential per user: write it to an existing or returning user only via giveOwnCredential (locks the users row first), a hash import never overwrites it | former base (auth moved to local, no own password yet) = formerAccountOf, issuer test isFormerBaseIssuer
+  - own password: lock = authConfig.authLockout per role category, services/server/lockout | login limit = failures only, loginLimit.ts beside it, rateLimit rules loginFailure*
+  - one own credential per user, given to an existing or returning user only via giveOwnCredential(s) (locks the users row first) | Firebase passwords: task auth:firebase-password-import (keys: pnpm ops setup firebase-password-keys), never over an own one | former base (auth moved to local, no own password yet) = formerAccountOf, issuer test isFormerBaseIssuer
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (start / callback routes + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only)
-  - login screen entries = listLoginEntries (the live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in-app browser: InAppBrowserGuide over the providers whose inAppBrowserUsable is false (lib inAppBrowser)
+  - login screen entries = listLoginEntries (live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in-app browser: InAppBrowserGuide for providers with inAppBrowserUsable false (lib inAppBrowser)
   - one connection per provider: connect / login / signup ask all its open uses in one consent, granting only missing ones; disconnect removes all | start URL = connectionStartUrl only
   - login needs a login grant on the identity (none → no session, no_login_grant) | an added use = that provider auth itself, no re-auth | the last login means is never removed (count = loginIdentityIdsOfUser, no former base) | keys are revoked only via the outbox (auth.revokeProviderKey)
 - identity_work: work when an identity gets or loses a use = that use item's granted / removed (connectionUses, same TX) | provider-side events = a connectionEvents item | no identity milestone point
@@ -27,12 +27,12 @@ using:
   - a soft-deleted user's email / identity = 403 email_unavailable, never restored
   - form consents beyond terms = a signupConsents item in the record owner's domain (messaging marketingConsent) | terms consent rows = legal recordTermsConsents in the submit TX
 - issuers: callers pass issuer strings (verified iss as is / the item's declared string / "local"), never a short kind name
-- extra_reject: extra refusals → caller, before createWithIdentity (read the state with findByIdentity)
+- extra_reject: extra refusals → caller, before createWithIdentity (state: findByIdentity)
 - after_signup: post-registration work → a user_registered milestone, never edit signup/submit.ts
 - screen_hooks: rebuilt auth screens call the public hooks, render their form | never import hooks/registration, signup
   - signup screens = useSignupStart (/signup, /entry) → useSignupLinkContinue (/auth/continue, POST on press only) → useSignupRegistrationForm (/signup/register, ticket values) → useSignupComplete
   - account screens = useEmailChange → useEmailChangeLinkContinue (/auth/continue k=email_change) | useSetOwnPassword / useChangeOwnPassword
-  - screen wording = authConfig.*.texts, no string literal
+  - screen wording = authConfig.*.texts, no literal
   - connections screen = useMyConnections (/mypage/connections, one row per open provider, connectHref / disconnect) | log-in-and-link = /login already_registered → login → /mypage/connections/claim (useClaimTicket, POST on press only) | use names = the use item's label
   - reset screens = useForgotPassword (/forgot-password) → useResetPassword (/password/reset?t=, POST consumes the link) | login failures = useEmailPasswordLogin failure (locked = minutes + reset, never wrong_password)
 - ui_session: UI shows the user from useAuthSession only
@@ -55,12 +55,12 @@ using:
 - connection_uses: an external connection's use = an item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the concept's owner domain | a provider × use request is built by one side only | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only
 - connection_events: a provider webhook = the provider item's webhook part + auth's receiver /api/webhook/[provider] (always open, no fork route) | per-event work = an item <domain>/plugs/connectionEvents/<name>.ts {provider, kinds, handle(ctx, tx)} in the concept's owner domain
   - one event = one TX: external effects via enqueueOutbox only | a throw rolls back and the replay cron retries up to RECEIPT_MAX_ATTEMPTS | handlers also run with identity null (no subject, unknown account)
-- no_provider_image: never fetch or store a provider's profile image or its URL
+- no_provider_image: never fetch or store a provider's profile image or URL
 editing:
 - db_authority: JWT = identity only, status / role / name from the DB | re-issue signs DB values, never old claims
 - session_order: status branch → last login → token → cookie | a refusal writes nothing
 - invalidation_boundary: the comparison lives only in session/invalidationBoundary.ts
 - hook_contract: hook names, args, returns, form fields = contract, change → notice
-- no_consent_default: marketing consent = one unchecked checkbox apart from the terms, shown while messagingPromotionEmail is open (signupConsents item marketingConsent)
+- no_consent_default: marketing consent = one unchecked checkbox apart from the terms, shown while messagingPromotionEmail is open
 - referral_param: invite params in mails only while referral is open (route+service)
 read: accounts → Overview | flows, provider connections, new sign-in → Usage | endpoints, mails → API | hooks, means → src/domains/core/auth/API.md API | config → Extension | session, guards → src/domains/core/auth/Internals.md Internals

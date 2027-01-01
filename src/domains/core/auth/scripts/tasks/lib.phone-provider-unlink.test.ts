@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 
 import { TaskNotStartedError, TaskRerunnableError } from "@/lib/task";
 
-import { type FailureStep, type ProviderAccount, errorCodeOf, parseArgs, unlinkPhoneProviders } from "./lib.phone-provider-unlink";
+import { type FailureStep, type ProviderAccount, parseArgs, unlinkPhoneProviders } from "./lib.phone-provider-unlink";
+import { errorCodeOf } from "./lib.safeErrorCode";
 
 type Account = ProviderAccount & { email: string; disabled: boolean; phoneNumber?: string; providerData: Array<{ providerId: string }> };
 

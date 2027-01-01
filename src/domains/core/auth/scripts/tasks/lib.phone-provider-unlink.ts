@@ -5,6 +5,8 @@
 import { hasFirebaseErrorCode } from "@/lib/firebase";
 import { TaskNotStartedError, TaskRerunnableError } from "@/lib/task";
 
+import { errorCodeOf } from "./lib.safeErrorCode";
+
 export const USAGE =
   "使い方: pnpm task auth:phone-provider-unlink(試し走り。件数だけ出す。--dry-run も同じ) | pnpm task auth:phone-provider-unlink -- --apply(本実行)";
 
@@ -49,22 +51,6 @@ export type UnlinkDeps = {
   unlinkPhone(accountId: string): Promise<void>;
   logFailure(failure: { step: FailureStep; code: string }): void;
 };
-
-/** 出してよいコードの形: Firebase の名前・SQLSTATE・node の通信の誤り。ほかの形は出さない */
-const SAFE_CODE = /^(?:(?:auth|app)\/[a-z-]{1,60}|[0-9A-Z]{5}|E[A-Z_]{2,30})$/;
-
-/** 誤りのコードだけを取り出す(包まれた誤りは cause をたどる)。無い・形が違う = "unknown" */
-export function errorCodeOf(error: unknown): string {
-  let current = error;
-  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth += 1) {
-    const { code, errorInfo, cause } = current as { code?: unknown; errorInfo?: { code?: unknown }; cause?: unknown };
-    for (const candidate of [code, errorInfo?.code]) {
-      if (typeof candidate === "string" && SAFE_CODE.test(candidate)) return candidate;
-    }
-    current = cause;
-  }
-  return "unknown";
-}
 
 const hasPhone = (account: ProviderAccount): boolean =>
   Boolean(account.phoneNumber) || account.providerData.some((provider) => provider.providerId === "phone");

@@ -69,6 +69,7 @@ passwordRuleSchema.safeParse(" password123"); // 失敗: 先頭と末尾に空�
 | `passwordHashMethodOf(hash)` | `"argon2id"` \| `"scrypt"` \| `"firebase-scrypt"`、知らない形は null |
 | `needsRehash(hash)` | 古い形・Firebase の形、または今の値のどれかより弱ければ true。知らない形は false |
 | `makeFirebaseScryptHash({ salt, hash }, keys)` | Firebase の塩とハッシュから保存の値。崩れた値は投げる(文に値は入れない) |
+| `firebaseScryptKeysProblem(keys, project?)` | 鍵が使えて `project` と同じなら null、ほかは `FirebaseScryptKeysError` を返す(投げない。違う env の名前つき)。持ち込む道具が書く前に見る |
 | `FirebaseScryptKeysError` | 鍵の誤り。`problem` = `missing` \| `broken` \| `mismatch` |
 
 - Argon2id の照合で受ける上限(`hash.ts` の `LIMITS`): 記憶 65536 KiB・回数 4・並列 4・salt 8〜64 バイト・digest 16〜64 バイト。外の値は計算しない

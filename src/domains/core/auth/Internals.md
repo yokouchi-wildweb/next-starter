@@ -66,7 +66,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 ### 自前の資格は 1 人に 1 つ
 
-居る利用者に自前のパスワードを書く道(再設定・管理者の設定・本人の設定と変更・退会者と古い仮の行がメールの登録で戻る時)は、`identity/ownCredential.ts` の `giveOwnCredential` だけを通る
+居る利用者に自前のパスワードを書く道(再設定・管理者の設定・本人の設定と変更・退会者と古い仮の行がメールの登録で戻る時)は、`identity/ownCredential.ts` の `giveOwnCredential`(何人もまとめて持たせる時は、同じ決まりで書き換えない `giveOwnCredentials`)だけを通る
 
 - 守る物は利用者の行の鍵(user の finder `lockUserRow`、`FOR UPDATE`)。取ってから自前の身元を読み直し、在れば使い、無ければ作る。同時に来た 2 つ目は同じ資格を書き換える。本人が初めて決める道だけは 409 `password_exists`
 - 一意の制約では守れない: 身元の一意は `(issuer, subject)` で、自前の subject は作るたびに新しい UUID。資格の一意は身元ごと
@@ -75,6 +75,23 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - メールの登録で戻る人(`identity/createWithIdentity.ts`): 持つ身元(自前・以前の土台・外部ログインだけ)によらず同じ道。取引の外ではハッシュを作るだけで、同じメールの確かめはしない(当たるのは本人の行)
   - 本登録の取引の中で、行を戻す → 資格を書き換える → ロックを消す。失敗すれば前の資格とロックのまま。確定の後に、そのメールのログインの失敗の数を消す
   - 二重の送信: 同じ券は取引の初めに券を消すので 2 つ目が 400。別の券は利用者の行の鍵で並び、2 つ目は 409
+
+### Firebase のパスワードの持ち込み
+
+`pnpm task auth:firebase-password-import`(引数・鍵の確かめ・結果は `scripts/tasks/`、本体は `identity/firebasePasswordImport/`)。Firebase は読むだけ(アカウントの一覧とプロジェクトのハッシュの設定)で、選択表は読まない
+
+- 人は身元の表(このプロジェクトの発行元 × uid)だけで引く。メールは確かめにだけ使う(ログインと同じ `normalizeEmail` の後で比べ、どちらかに無ければ食い違い)
+- 移す = ロールの区分が admin でない人の全員で、自前のパスワードがまだ無い人。状態は変えない。凍結中の人(suspended・banned・security_locked)も移し、`movedFrozen` に分ける
+- 前に持ち込んだまま本人が使っていない値(`hash_method` = firebase-scrypt)は、Firebase の今の値に合わせる(`refreshed`)。ほかの自前のパスワードには触らない
+- 件数: `passwordAccounts` = `moved` + `movedFrozen` + `refreshed` + `unchanged` + `broughtUnchecked` + `notMoved` の和 + `broughtKept` + `failed`。合わなければ失敗で終わる
+  - `notMoved` の理由(上から先に当たる物): `sharedUid`(1 つの uid に 2 人)・`notInDb`・`softDeleted`・`admin`・`withdrawn`・`pending`・`ownPassword`・`disabledAtFirebase`(アプリでは開いているのに Firebase で無効)・`emailMismatch`・`noReadableHash`
+  - `broughtKept` = 前に持ち込んだ人が、今は移さない型。行は触らず、理由は `broughtKeptBy`。`broughtUnchecked` = 比べる鍵が無い(試し走りだけ)
+  - 和の外: `withoutPassword`(パスワードの無いアカウント)・`broughtGone`(前に持ち込んだ人のアカウントが Firebase に無い)・`broughtNoPassword`(同じく、パスワードが無くなった)
+- 書き方: 200 人の束を 1 つの取引で(`giveOwnCredentials`)。利用者の行の鍵を取ってから読み直し、判断し直して書く。束が失敗したら戻して 1 人ずつやり直すので、1 人の失敗はほかの人に及ばない
+- 途中で止まっても、打ち直せば済んだ人は `unchanged` になって続きから進む。失敗が残れば、件数つきの失敗で終わる
+- 厳しいメンテの中でも、`--apply` の資格を書く取引だけは書ける(`allowFrozenWrites("firebase-password-import")`)
+- 1 人ごとの監査の行とメールは無い(実行の記録 `task_runs` に、だれが・いつ・件数が残る)
+- 時間の目安: 束 1 つが約 3 秒(DB との往復が約 170 ms の所で測った)。12,000 人で約 4 分の見積もり
 
 ### 以前の土台の人(口 auth を local に移した後)
 

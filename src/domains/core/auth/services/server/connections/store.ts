@@ -9,8 +9,10 @@
 // - 封じた鍵(sealConnectionKeys / unsealConnectionKeys): 登録の券が本登録の送信まで運ぶ鍵(暗号にしたまま、D149)
 // 呼び手の tx を受ける(省略 = db)。書き込みは呼び手の取引の中で(用途の項目の granted / removed と同じ取引)
 
-import { and, asc, count, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
+import { UserTable } from "@/domains/core/user/entities/drizzle";
 import type { ConnectionKey } from "@/lib/authBackend/points";
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
@@ -471,6 +473,110 @@ export async function replacePasswordHash(
     .where(and(eq(AuthPasswordCredentialTable.identity_id, identityId), eq(AuthPasswordCredentialTable.hash, verifiedHash)))
     .returning({ id: AuthPasswordCredentialTable.id });
   return replaced.length > 0;
+}
+
+/** 利用者の束の自前の身元とハッシュ(資格が無ければ hash null)。身元が複数なら古い方、自前の身元の無い人は入らない */
+export async function listLocalCredentialsOfUsers(
+  userIds: readonly string[],
+  tx?: DbTransaction,
+): Promise<Map<string, { identityId: string; hash: string | null }>> {
+  const found = new Map<string, { identityId: string; hash: string | null }>();
+  if (userIds.length === 0) return found;
+  const rows = await executor(tx)
+    .select({ userId: AuthIdentityTable.user_id, identityId: AuthIdentityTable.id, hash: AuthPasswordCredentialTable.hash })
+    .from(AuthIdentityTable)
+    .leftJoin(AuthPasswordCredentialTable, eq(AuthPasswordCredentialTable.identity_id, AuthIdentityTable.id))
+    .where(and(inArray(AuthIdentityTable.user_id, [...userIds]), eq(AuthIdentityTable.issuer, LOCAL_AUTH_ISSUER)))
+    .orderBy(asc(AuthIdentityTable.created_at));
+  for (const { userId, identityId, hash } of rows) if (!found.has(userId)) found.set(userId, { identityId, hash });
+  return found;
+}
+
+/** 新しい身元と login の許可をまとめて書き、利用者の id → 身元の id を返す。subject が在れば投げる(呼び手が新しく作った値だけ) */
+export async function insertLoginIdentities(
+  rows: ReadonlyArray<IdentityKey & { userId: string }>,
+  tx: DbTransaction,
+): Promise<Map<string, string>> {
+  if (rows.length === 0) return new Map();
+  const inserted = await tx
+    .insert(AuthIdentityTable)
+    .values(rows.map(({ userId, issuer, subject }) => ({ user_id: userId, issuer, subject })))
+    .returning({ id: AuthIdentityTable.id, userId: AuthIdentityTable.user_id });
+  await tx.insert(AuthUseGrantTable).values(inserted.map(({ id }) => ({ identity_id: id, use: LOGIN_USE })));
+  return new Map(inserted.map(({ id, userId }) => [userId, id]));
+}
+
+/** パスワードの資格をまとめて足す(上書きしない: 在る身元が混ざれば投げる) */
+export async function insertPasswordCredentials(rows: ReadonlyArray<{ identityId: string; hash: string }>, tx: DbTransaction): Promise<void> {
+  if (rows.length === 0) return;
+  await tx
+    .insert(AuthPasswordCredentialTable)
+    .values(rows.map(({ identityId, hash }) => ({ identity_id: identityId, hash, hash_method: hashMethodOf(hash) })));
+}
+
+/** 提供元のアカウントの持ち主と、その人の自前の資格(Firebase のパスワードの持ち込みが読む列だけ) */
+export type AccountOwnerRow = {
+  subject: string;
+  userId: string;
+  role: string;
+  status: typeof UserTable.$inferSelect.status;
+  email: string | null;
+  deletedAt: Date | null;
+  own: { identityId: string; hash: string; method: PasswordCredentialRow["hash_method"] } | null;
+};
+
+/** 発行元 × subject の束の持ち主(論理削除済みも返す)。1 つの問い合わせ */
+export async function listAccountOwners(issuer: string, subjects: readonly string[], tx?: DbTransaction): Promise<AccountOwnerRow[]> {
+  if (subjects.length === 0) return [];
+  const own = alias(AuthIdentityTable, "own_identity");
+  const rows = await executor(tx)
+    .select({
+      subject: AuthIdentityTable.subject,
+      userId: UserTable.id,
+      role: UserTable.role,
+      status: UserTable.status,
+      email: UserTable.email,
+      deletedAt: UserTable.deletedAt,
+      identityId: own.id,
+      hash: AuthPasswordCredentialTable.hash,
+      method: AuthPasswordCredentialTable.hash_method,
+    })
+    .from(AuthIdentityTable)
+    .innerJoin(UserTable, eq(UserTable.id, AuthIdentityTable.user_id))
+    .leftJoin(own, and(eq(own.user_id, UserTable.id), eq(own.issuer, LOCAL_AUTH_ISSUER)))
+    .leftJoin(AuthPasswordCredentialTable, eq(AuthPasswordCredentialTable.identity_id, own.id))
+    .where(and(eq(AuthIdentityTable.issuer, issuer), inArray(AuthIdentityTable.subject, [...subjects])))
+    .orderBy(asc(own.created_at));
+  const owners = new Map<string, AccountOwnerRow>();
+  for (const { identityId, hash, method, ...owner } of rows) {
+    const key = JSON.stringify([owner.subject, owner.userId]);
+    // 自前の身元が複数なら古い方(findIdentityOfUser と同じ)
+    if (owners.has(key)) continue;
+    owners.set(key, { ...owner, own: identityId && hash && method ? { identityId, hash, method } : null });
+  }
+  return [...owners.values()];
+}
+
+/** Firebase から持ち込んだままの資格の 1 ページ(身元の id の順)と、その人がその発行元に持つ subject */
+export async function listBroughtCredentials(
+  issuer: string,
+  page: { after: string | null; limit: number },
+): Promise<Array<{ identityId: string; subjects: string[] }>> {
+  const rows = await db
+    .select({ identityId: AuthIdentityTable.id, userId: AuthIdentityTable.user_id })
+    .from(AuthPasswordCredentialTable)
+    .innerJoin(AuthIdentityTable, eq(AuthIdentityTable.id, AuthPasswordCredentialTable.identity_id))
+    .where(and(eq(AuthPasswordCredentialTable.hash_method, "firebase-scrypt"), page.after ? gt(AuthIdentityTable.id, page.after) : undefined))
+    .orderBy(asc(AuthIdentityTable.id))
+    .limit(page.limit);
+  if (rows.length === 0) return [];
+  const accounts = await db
+    .select({ userId: AuthIdentityTable.user_id, subject: AuthIdentityTable.subject })
+    .from(AuthIdentityTable)
+    .where(and(eq(AuthIdentityTable.issuer, issuer), inArray(AuthIdentityTable.user_id, rows.map(({ userId }) => userId))));
+  const subjects = new Map<string, string[]>();
+  for (const { userId, subject } of accounts) subjects.set(userId, [...(subjects.get(userId) ?? []), subject]);
+  return rows.map(({ identityId, userId }) => ({ identityId, subjects: subjects.get(userId) ?? [] }));
 }
 
 /** ロックの状態(失敗の数・一時のロックの期限・最後の失敗の時刻) */
