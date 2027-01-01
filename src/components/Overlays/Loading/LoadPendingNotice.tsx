@@ -21,7 +21,7 @@ export type LoadPendingNoticeProps = {
   error: unknown;
   /** サーバーの文が無い時に出す理由(例「残高を取得できませんでした」) */
   fallbackMessage: string;
-  /** 再読み込み(フックの mutate / refresh / retry) */
+  /** 再読み込み(フックの mutate / refresh / retry)。引数なしで呼ぶ: 押した時の event が SWR の mutate のデータとして入らない */
   onReload: () => void;
   /** ボタンの文 @default "再読み込み" */
   reloadLabel?: string;
@@ -55,7 +55,7 @@ export function LoadPendingNotice({
         <Para tone="destructive" size={isRow ? "sm" : "md"} align={isRow ? "left" : "center"} className={isRow ? "my-0" : undefined}>
           {err(error, fallbackMessage)}
         </Para>
-        <Button type="button" variant="outline" size="sm" loading={isLoading} onClick={onReload}>
+        <Button type="button" variant="outline" size="sm" loading={isLoading} onClick={() => onReload()}>
           {reloadLabel}
         </Button>
       </Flex>
