@@ -11,6 +11,8 @@ import { resolve } from "node:path";
 
 import { config as loadEnv } from "dotenv";
 
+import { isBeforeSessionInvalidation } from "@/domains/core/auth/services/server/session/invalidationBoundary";
+
 const envFile = resolve(process.cwd(), process.env.ENV_FILE ?? ".env.development");
 if (existsSync(envFile)) loadEnv({ path: envFile, quiet: true });
 
@@ -24,9 +26,8 @@ async function load() {
   const { AuditLogTable } = await import("@/domains/core/auditLog/entities/drizzle");
   const { runAsSystem } = await import("@/lib/audit/server");
   const { userService } = await import("@/domains/core/user/services/server/userService");
-  const { isBeforeSessionInvalidation } = await import("@/domains/core/auth/services/server/session/invalidationBoundary");
   const { withdraw } = await import("./withdraw");
-  return { db, withAfterCommit, and, eq, inArray, UserTable, AuditLogTable, runAsSystem, userService, isBeforeSessionInvalidation, withdraw };
+  return { db, withAfterCommit, and, eq, inArray, UserTable, AuditLogTable, runAsSystem, userService, withdraw };
 }
 let m: Awaited<ReturnType<typeof load>>;
 
@@ -93,7 +94,7 @@ describe("退会は全セッションを失効させる(実 DB)", { skip }, () =
     assert.equal(state.status, "active");
     assert.deepEqual(state.boundary, left);
     const second = Math.floor(left.getTime() / 1000);
-    assert.equal(m.isBeforeSessionInvalidation(second - 1, state.boundary), true);
-    assert.equal(m.isBeforeSessionInvalidation(second, state.boundary), false);
+    assert.equal(isBeforeSessionInvalidation(second - 1, state.boundary), true);
+    assert.equal(isBeforeSessionInvalidation(second, state.boundary), false);
   });
 });
