@@ -263,6 +263,36 @@ export function joinsOf(g, items, { base, tip, all = items }) {
   return out;
 }
 
+/**
+ * 本文の checkpoint_at: を採る時の区切り点(足した commit の子孫・次のお知らせの足しより前・先端の祖先の時だけ)。採らなければ null。
+ * adds = 先端の履歴の id → { commit }、pos = commit → 履歴の位置
+ */
+function checkpointPoint(g, at, add, { adds, pos, tip }) {
+  const cp = g.tryGit(["rev-parse", "--verify", "-q", `${at}^{commit}`])?.trim();
+  const nextAt = Math.min(...[...adds.values()].map((a) => pos.get(a.commit) ?? Number.MAX_SAFE_INTEGER).filter((p) => p > (pos.get(add.commit) ?? -1)), Number.MAX_SAFE_INTEGER);
+  return cp && g.isAncestor(add.commit, cp) && g.isAncestor(cp, tip) && (pos.get(cp) ?? Number.MAX_SAFE_INTEGER) < nextAt ? cp : null;
+}
+
+const positions = (g, tip) => new Map(g.git(["rev-list", "--reverse", "--topo-order", tip]).split("\n").filter(Boolean).map((sha, i) => [sha, i]));
+
+/**
+ * 出荷の前の検査(pnpm check notices): onto..HEAD で足した自分の notice のうち、checkpoint_at: を下の /flux が採らない物
+ * [{ id, checkpoint_at, add }]。onto に入った(push 済みの)notice と、上流から merge した notice は見ない
+ */
+export function untakenCheckpoints(repo, onto) {
+  const g = makeGit(repo);
+  const added = new Set(logNames(g, ["log", "-m", "--no-renames", "--diff-filter=A", "--name-only", "--format=@%H", `${onto}..HEAD`, "--", ".notices/"]).map(({ line }) => line.match(NOTICE_FILE)?.[1]).filter(Boolean));
+  if (!added.size) return [];
+  const own = forkIdOf(readOrNull(join(repo, "repo.json")), readOrNull(join(repo, ".claude/rules/project.md")));
+  const unpushed = new Set(g.git(["rev-list", `${onto}..HEAD`]).split("\n").filter(Boolean));
+  const rows = historyRows(g, "HEAD", { own, mid: "(upstream)", originUrl: remoteUrl(g, "origin"), upstreamUrl: null });
+  const at = (r) => r.row.fields.checkpoint_at;
+  const mine = rows.filter((r) => added.has(r.row.id) && unpushed.has(r.add.commit) && r.owner === own && at(r) && at(r) !== "-");
+  if (!mine.length) return [];
+  const world = { adds: new Map(rows.map((r) => [r.row.id, r.add])), pos: positions(g, "HEAD"), tip: "HEAD" };
+  return mine.filter((r) => !checkpointPoint(g, at(r), r.add, world)).map((r) => ({ id: r.row.id, checkpoint_at: at(r), add: r.add.commit }));
+}
+
 /** 本体: { tip, own, mid, source, segments, warnings } を返す。止まる時は Stop を投げる */
 export function incoming(repo, { upstream, own: ownArg }) {
   const g = makeGit(repo);
@@ -290,8 +320,7 @@ export function incoming(repo, { upstream, own: ownArg }) {
 
   const adds = new Map(rows.map((r) => [r.row.id, r.add]));
   const bodyOf = new Map(rows.map((r) => [r.row.id, r.body]));
-  const order = g.git(["rev-list", "--reverse", "--topo-order", tip]).split("\n").filter(Boolean);
-  const pos = new Map(order.map((sha, i) => [sha, i]));
+  const pos = positions(g, tip);
   const at = (id) => pos.get(adds.get(id)?.commit) ?? Number.MAX_SAFE_INTEGER;
   // covers 索引: covered id → covers 側 id(履歴上最も早い covers 側)
   const coverOf = new Map();
@@ -310,9 +339,8 @@ export function incoming(repo, { upstream, own: ownArg }) {
       else warnings.push(`${row.id}: 中間 Tier ${mid} が未適用: 足した commit で区切る`);
     } else if (row.fields.checkpoint_at && row.fields.checkpoint_at !== "-") {
       // 本文が足した後に直された区切り(D353): 足した commit の子孫・次のお知らせの足しより前・先端の祖先の時だけ採る
-      const cp = g.tryGit(["rev-parse", "--verify", "-q", `${row.fields.checkpoint_at}^{commit}`])?.trim();
-      const nextAt = Math.min(...[...adds.values()].map((a) => pos.get(a.commit) ?? Number.MAX_SAFE_INTEGER).filter((p) => p > (pos.get(add.commit) ?? -1)), Number.MAX_SAFE_INTEGER);
-      if (cp && g.isAncestor(add.commit, cp) && g.isAncestor(cp, tip) && (pos.get(cp) ?? Number.MAX_SAFE_INTEGER) < nextAt) point = cp;
+      const cp = checkpointPoint(g, row.fields.checkpoint_at, add, { adds, pos, tip });
+      if (cp) point = cp;
       else warnings.push(`${row.id}: checkpoint_at: ${row.fields.checkpoint_at} を採らない(足した commit の子孫・次のお知らせより前・先端の祖先でない): 足した commit で区切る`);
     }
     if (!g.isAncestor(point, tip)) throw new Stop(`${row.id}: 区切り点 ${point.slice(0, 8)} が ${upstream} の祖先でない(上流の履歴の書き換え)`);

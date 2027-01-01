@@ -10,6 +10,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cronTaskNames, scanTasks, taskNamesIn } from "../../runner/task/scan.mjs";
+import { untakenCheckpoints } from "../../../.claude/skills/flux/incoming.mjs";
+import { defaultOnto } from "./reorder.mjs";
 import { ledgerPickedIds } from "./hotfixApply.mjs";
 import { checkFields, fixesPointsBack, lastNoticeFields, noticeAddCommits } from "./noticeFields.mjs";
 
@@ -212,6 +214,17 @@ test("hotfix: の notice は本体と同じ 1 commit で、生成物を含まな
     }
   }
   assert.deepEqual(problems, [], problems.join("\n"));
+});
+
+test("まだ push していない notice の checkpoint_at: を下の /flux が採る(push 済みの notice は見ない)", () => {
+  // 未 commit の notice の checkpoint_at: は必ず足す commit より前を指すので採られない
+  const bad = active.filter((n) => pending.has(n.path) && n.fields.checkpoint_at && n.fields.checkpoint_at !== "-").map((n) => `${n.path}: checkpoint_at: ${n.fields.checkpoint_at} は、この notice を足す commit より前です`);
+  const onto = defaultOnto(repoRoot);
+  for (const r of onto ? untakenCheckpoints(repoRoot, onto) : []) {
+    bad.push(`${r.id}: checkpoint_at: ${r.checkpoint_at} は採られません(足した commit ${r.add.slice(0, 9)} の後・次の notice の足しより前・先端の線の上、の時だけ)。下の /flux は足した commit で区切ります`);
+  }
+  const fix = "直し方: checkpoint_at を消し、各 notice をその区間の最後の commit で足す。本文だけを後で直したのなら pnpm workflow notices reorder";
+  assert.deepEqual(bad, [], [...bad, fix].join("\n"));
 });
 
 test("出荷前の notice の moved: が作業ツリーと合う(移動先がある・移動元が無い)", () => {

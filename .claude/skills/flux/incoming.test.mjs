@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { forkIdOf, incoming, isBreak, normalizeUrl, ownerOf, rowFromBody, run, summary } from "./incoming.mjs";
+import { forkIdOf, incoming, isBreak, normalizeUrl, ownerOf, rowFromBody, run, summary, untakenCheckpoints } from "./incoming.mjs";
 import { forkIdOfTexts } from "../../../src/lib/forkOwnership/node.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -183,6 +183,29 @@ test("checkpoint_at: taken only after the adding commit, before the next notice'
   assert.equal(incoming(f.dir, { upstream: "upstream/main" }).segments[0].target, p1);
 });
 
+test("untakenCheckpoints (the ship's check): only notices added in the unpushed range, by the same condition /flux uses; a pushed or an upstream's notice never", (t) => {
+  const up = repo(t, "up", "up");
+  const before = up.commit({ "src/a.txt": "a" }, "a segment's last code commit");
+  up.ship(N(1), ["checkpoint: pushed", `checkpoint_at: ${before}`]);
+  const onto = up.g("rev-parse", "HEAD");
+  const ids = () => untakenCheckpoints(up.dir, onto).map((r) => r.id);
+  assert.deepEqual(ids(), [], "pushed with a bad checkpoint_at: not looked at");
+  // the form of 60f533fc9: notices added together, each pointing at a commit before the add
+  const code = up.commit({ "src/b.txt": "b" }, "code");
+  const add = up.ship(N(2), ["checkpoint: two", `checkpoint_at: ${code}`]);
+  assert.deepEqual(untakenCheckpoints(up.dir, onto), [{ id: N(2), checkpoint_at: code, add }]);
+  // taken: after the add, before the next notice
+  const fix = up.commit({ "src/c.txt": "c" }, "the code n2's body was later written for");
+  up.commit({ [`.notices/${N(2)}.md`]: notice(N(2), ["checkpoint: two", `checkpoint_at: ${fix}`]) }, "n2: checkpoint_at");
+  assert.deepEqual(ids(), []);
+  // past the next notice
+  const p3 = up.ship(N(3), ["checkpoint: three"]);
+  up.commit({ [`.notices/${N(2)}.md`]: notice(N(2), ["checkpoint: two", `checkpoint_at: ${p3}`]) }, "n2: past n3");
+  assert.deepEqual(ids(), [N(2)]);
+  // an upstream's notice merged into the range is the upstream's matter
+  up.commit({ [`.notices/${N(4)}.md`]: notice(N(4), ["checkpoint: four", `checkpoint_at: ${code}`], "https://example.com/elsewhere.git") }, "elsewhere's n4");
+  assert.deepEqual(ids(), [N(2)]);
+});
 
 test("3 tiers: a grandparent row's point is the commit the middle tier's ledger recorded it; covered ids ride with the covers side", (t) => {
   const t1 = repo(t, "t1", "t1");
