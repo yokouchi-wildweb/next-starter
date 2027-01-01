@@ -355,11 +355,11 @@ export { WalletBalanceScreen as default, generateMetadata } from "./_screen/Wall
 
 描画の中で時刻と乱数を読まない（公開の画面の "use client" の部品）:
 
-- 殻はビルドの時に先に描く。その途中で `Date.now()`・`new Date()`・`Math.random()`・`crypto.randomUUID()`・uuid を読むと、Next はそこで描画を打ち切る。React は打ち切った所の外側の要素を「もう出した」と記録するので、その開始タグが要求の時の HTML から抜け、画面で React #418（HTML）が出て全部描き直される（16.4.6 の本番のビルドで確かめた。`next dev` は殻を先に作らないので出ない）
-- `useState`・`useMemo` の最初の値も描画の中。最初の値は決まった値にする（並びの id = 位置から `initial-0` など）。時刻や乱数は押した時か effect で読む
-- サーバーの部品は `await io()` で要求の時まで待つ（`node_modules/next/dist/docs/01-app/03-api-reference/04-functions/io.md`）
+- ビルドの時に殻を描く途中で `Date.now()`・`new Date()`・`Math.random()`・`crypto.randomUUID()`・uuid を読むと、Next はそこで描画を打ち切る。外側の要素の開始タグが要求の時の HTML から抜け、React #418（HTML）が出て画面が全部描き直される（16.4.6 の本番のビルドで確認。`next dev` では出ない）
+- `useState`・`useMemo` の最初の値も描画の中。決まった値にし（並びの id は位置から `initial-0` など）、時刻や乱数は押した時か effect で読む
+- サーバーの部品は `await io()` で要求の時まで待つ（Next の docs の `03-api-reference/04-functions/io.md`）
 - ログインの内側と、DB を読む load の画面は殻に入らないので起きない
-- lint の `react-hooks/purity` が止めるのは `Date.now()`・`Math.random()` を直に読む形だけ。`useState(() => …)`・`new Date()`・`crypto.randomUUID()`・uuid・別の関数越しは通る
+- lint の `react-hooks/purity` が止めるのは `Date.now()`・`Math.random()` を直に読む形だけ（`useState(() => …)`・`new Date()`・UUID・別の関数越しは通る）
 
 使わない背景と理由:
 
