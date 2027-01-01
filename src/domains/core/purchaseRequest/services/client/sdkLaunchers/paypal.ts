@@ -222,21 +222,26 @@ export const paypalSdkLauncher: SdkLauncher = {
       throw new Error("[paypal sdk] window.paypal が未定義です（SDK 読み込み失敗）");
     }
 
-    return new Promise<SdkLaunchOutcome>((resolve) => {
+    return new Promise<SdkLaunchOutcome>((resolve, reject) => {
       let settled = false;
       let buttonsInstance: PayPalButtonsInstance | null = null;
 
-      const settle = (outcome: SdkLaunchOutcome) => {
-        if (settled) return;
-        settled = true;
+      const closeButtons = () => {
         try {
           buttonsInstance?.close?.();
         } catch {
           // close 失敗は無視（cleanup を優先）
         }
-        cleanup();
-        resolve(outcome);
       };
+      // どの終わり方でも必ずここを通り、覆いを片づける（残ると呼び元のエラー表示が隠れる）
+      const finish = (deliver: () => void) => {
+        if (settled) return;
+        settled = true;
+        closeButtons();
+        cleanup();
+        deliver();
+      };
+      const settle = (outcome: SdkLaunchOutcome) => finish(() => resolve(outcome));
 
       const { buttonsHost, cleanup } = buildOverlay({
         amountLabel: formatAmount(amount, currency),
@@ -244,38 +249,53 @@ export const paypalSdkLauncher: SdkLauncher = {
         onCloseRequest: () => settle({ status: "closed", rawResult: { reason: "user_closed_overlay" } }),
       });
 
-      buttonsInstance = window.paypal!.Buttons({
-        style: { layout: "vertical", label: "paypal" },
-        // 注文はサーバー側 createSession で作成済み。その order_id をそのまま返す。
-        createOrder: () => orderId,
-        onApprove: (data) => {
-          settle({
-            status: "authorized",
-            providerPaymentId: data.orderID ?? orderId,
-            rawResult: data,
-          });
-        },
-        // PayPal ポップアップでユーザーがキャンセル = 中断（closed）
-        onCancel: (data) => {
-          settle({ status: "closed", rawResult: data });
-        },
-        // SDK / ネットワークエラー = 拒否（rejected: 呼び元でエラー表示）
-        onError: (err) => {
+      const showButtons = () => {
+        buttonsInstance = window.paypal!.Buttons({
+          style: { layout: "vertical", label: "paypal" },
+          // 注文はサーバー側 createSession で作成済み。その order_id をそのまま返す。
+          createOrder: () => orderId,
+          onApprove: (data) => {
+            settle({
+              status: "authorized",
+              providerPaymentId: data.orderID ?? orderId,
+              rawResult: data,
+            });
+          },
+          // PayPal ポップアップでユーザーがキャンセル = 中断（closed）
+          onCancel: (data) => {
+            settle({ status: "closed", rawResult: data });
+          },
+          // SDK / ネットワークエラー = 拒否（rejected: 呼び元でエラー表示）
+          onError: (err) => {
+            settle({
+              status: "rejected",
+              reason: "PayPal でエラーが発生しました",
+              rawResult: err,
+            });
+          },
+        });
+
+        // 作る途中に終わっていたら（onError など）描かない
+        if (settled) {
+          closeButtons();
+          return;
+        }
+
+        buttonsInstance.render(buttonsHost).catch((err) => {
           settle({
             status: "rejected",
-            reason: "PayPal でエラーが発生しました",
+            reason: "PayPal ボタンの表示に失敗しました",
             rawResult: err,
           });
-        },
-      });
-
-      buttonsInstance.render(buttonsHost).catch((err) => {
-        settle({
-          status: "rejected",
-          reason: "PayPal ボタンの表示に失敗しました",
-          rawResult: err,
         });
-      });
+      };
+
+      // SDK がボタンを作る途中・描く途中に投げた = 起動の失敗（呼び元の failed）
+      try {
+        showButtons();
+      } catch (err) {
+        finish(() => reject(err));
+      }
     });
   },
 };

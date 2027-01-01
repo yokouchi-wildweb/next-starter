@@ -1,7 +1,7 @@
 // useCoinPurchase の失敗の文の検査(jsdom の上でフックを動かす。購入開始 API と決済の SDK は偽物で、実際の決済は呼ばない):
 // - どの起動方式のどの失敗も「購入処理の開始に失敗しました」。生の文は画面に出さず、executePaymentLaunch の error.cause に残る
 // - 購入開始 API のサーバーの文はそのまま出す
-// - 読み込み・起動に失敗しても、押し直せば読み直して買える
+// - 読み込み・起動に失敗しても、押し直せば読み直して買える。PayPal の覆いはどの失敗でも残らない
 // - 利用者が閉じた時は文を出さず、もう一度押せる。拒否は拒否の文
 // 実行: pnpm test src/domains/core/purchaseRequest/hooks/useCoinPurchase.render.test.tsx
 // (package.json に type: module が無いので tsx は CJS として読む = top-level await 不可 → before() で import)
@@ -152,6 +152,7 @@ for (const { name, raw, instruction, during, setup } of failures) {
     const { latest } = await press(during);
     assert.equal(latest.current.error, START_FAILED);
     assert.equal(latest.current.isLoading, false);
+    assert.equal(cover(), null, "覆いが残っている");
     const entry = logged.mock.calls.find((call) => String(call.arguments[0]).startsWith("[launch]"));
     assert.match(String((entry?.arguments[1] as Error)?.message), raw);
   });
@@ -249,6 +250,54 @@ for (const { name, instruction, fail, recover, confirm } of retries) {
       assert.equal(latest.current.error, null);
       assert.equal(cover(), null);
       assert.deepEqual(fetched.mock.calls.map((call) => call.arguments[0] as unknown), [confirm]);
+    } finally {
+      fetched.mock.restore();
+    }
+  });
+}
+
+const broken: { name: string; buttons: (actions: { onError: (e: unknown) => void }) => unknown; error: string }[] = [
+  {
+    name: "ボタンを作る途中に投げる",
+    buttons: () => {
+      throw new Error("zoid");
+    },
+    error: START_FAILED,
+  },
+  {
+    name: "描く時に投げる",
+    buttons: () => ({
+      render: () => {
+        throw new Error("zoid");
+      },
+    }),
+    error: START_FAILED,
+  },
+  { name: "描画が失敗で終わる", buttons: () => ({ render: () => Promise.reject(new Error("zoid")) }), error: "PayPal ボタンの表示に失敗しました" },
+  {
+    name: "作る途中に onError",
+    buttons: (actions) => {
+      actions.onError(new Error("zoid"));
+      return { render: () => assert.fail("終わった後に描いた") };
+    },
+    error: "PayPal でエラーが発生しました",
+  },
+];
+
+for (const { name, buttons, error } of broken) {
+  test(`paypal: ${name} → 覆いが消えて文が出て、押し直すと成功`, async () => {
+    const fetched = mock.method(globalThis, "fetch", async () => new Response("{}"));
+    try {
+      sdkWindow.paypal = { Buttons: buttons };
+      initiate = () => paypal(paypalConfig("broken"));
+      const { latest, again } = await press();
+      assert.equal(latest.current.error, error);
+      assert.equal(cover(), null);
+      approvingPayPal();
+      await again();
+      assert.equal(latest.current.error, null);
+      assert.equal(cover(), null);
+      assert.equal(fetched.mock.callCount(), 1);
     } finally {
       fetched.mock.restore();
     }
