@@ -304,7 +304,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 - `useForgotPassword`: form の項目 `email` → `POST /api/auth/password/forgot`。`result` = `{ kind: "sent", email }` \| `{ kind: "notFound", email }`(アカウントが無い、その場で文と新規登録への道、D79)。宛先ごとの上限(`emailLimited`)は `rootErrorMessage`
 - `useResetPassword`: form の項目 `password`・`passwordConfirmation`(パスワードの決まりは本登録と同じ)→ `POST /api/auth/password/reset` → `refreshSession` → 行き先へページの読み直し(休会中は `/reactivate`、行き先が無ければ `/`。完了の画面は無い)。`link_invalid`・`account_not_found` は `linkInvalid`
-- 部品: `ForgotPassword`(props `destination?`)・`ResetPassword`(props `token`)。どちらも hook を呼んで描くだけ
+- 部品: `ForgotPassword`(props `destination?`)・`ResetPassword`(props `token`)。どちらも hook を呼んで描くだけ。画面の題は部品が描かず、Screen が文言 `forgotTitle`・`resetTitle` をページの題に出す(自分の Screen で包む時も題は Screen に置く)
 
 - `Signup`(セクションコンテナ)も `loginEntries: LoginEntry[]` を必須で受ける(`/signup` の loader が作る。`/entry` の `EntrySignupSection` も同じ)。`destination?` = 登録の後の行き先(loader が `returnTo` を検めて渡す)
 - 並べ方を変える Screen は部品を並べ、見た目ごと作り直すなら hook を呼んで自分の form を描く

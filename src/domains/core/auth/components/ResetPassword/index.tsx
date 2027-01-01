@@ -1,7 +1,7 @@
 // src/domains/core/auth/components/ResetPassword/index.tsx
 // 再設定のリンクの着地(/password/reset?t=<値>)のセクションコンテナ(auth.reset、D80 D65)。処理は公開 hook useResetPassword、ここは描くだけ。
 // 新しいパスワードと確認を入れて『続ける』= リンクを使い切る POST(GET では使わない)。成功で今の端末にログインし、リンクが運んだ行き先へ移る(完了の画面は無い)。
-// 使えないリンクは案内と送り直しへの道(送り直しの /forgot-password は設定 userEmailPassword が true の時だけ、D141)。文言は authConfig.passwordReset.texts
+// 使えないリンクは案内と送り直しへの道(送り直しの /forgot-password は設定 userEmailPassword が true の時だけ、D141)。画面の題(resetTitle)は Screen が描く。文言は authConfig.passwordReset.texts
 
 "use client";
 
@@ -13,7 +13,6 @@ import { Section } from "@/components/Layout/Section";
 import { Stack } from "@/components/Layout/Stack";
 import { Link } from "@/components/Navigation/Link";
 import { Para } from "@/components/TextBlocks/Para";
-import { SecTitle } from "@/components/TextBlocks/SecTitle";
 import { Span } from "@/components/TextBlocks/Span";
 import { authConfig } from "@/domains/core/auth/config";
 import { useResetPassword } from "@/domains/core/auth/hooks/useResetPassword";
@@ -53,14 +52,9 @@ export function ResetPassword({ token }: ResetPasswordProps) {
   return (
     <Section id="reset-password" className="w-full">
       <Stack gap="lg">
-        <Stack gap="xs">
-          <SecTitle size="xl" weight="semiBold" align="inherit">
-            {texts.resetTitle}
-          </SecTitle>
-          <Para size="sm" tone="muted">
-            {texts.resetBody}
-          </Para>
-        </Stack>
+        <Para size="sm" tone="muted">
+          {texts.resetBody}
+        </Para>
 
         <AppForm methods={form} onSubmit={onSubmit} pending={isSubmitting} className="flex flex-col gap-6" noValidate>
           <ControlledField
