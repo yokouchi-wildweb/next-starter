@@ -152,6 +152,7 @@ test("システムの連絡: 上流の auth・user の連絡は生成の一覧�
     "auth.emailChange",
     "auth.emailChanged",
     "auth.loginAdded",
+    "auth.loginLocked",
     "auth.passwordChanged",
     "auth.passwordReset",
     "auth.verification",
