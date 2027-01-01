@@ -31,6 +31,8 @@ const spy = (name: string, value?: unknown) => async () => {
   return value;
 };
 
+// 退会者を戻す値はここで決める(fork が設定の上書きで refuse にしても同じ答え。断る側は ./target.test.ts)
+mock.module("@/config/domains/auth.config", { defaultExport: { withdrawn: "rejoin" } });
 mock.module("@/lib/drizzle", {
   namedExports: { db: {}, queueAfterCommit: () => {}, withAfterCommit: async (_tx: unknown, fn: (tx: unknown) => Promise<unknown>) => { calls.push("transaction"); return runTransaction(fn); } },
 });

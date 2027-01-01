@@ -18,12 +18,14 @@ const OLD =
   "00112233445566778899aabbccddeeff:e137f000ebad2f114d8060a4e3008c83dd99f29c703b7bed69bc1ab3ce7efca77535284432577a050588a2cea8d0eafe47d08e2c9fd125a4a09296977643776a";
 
 /** Firebase の公開の見本(https://github.com/firebase/scrypt の README.md)の鍵・パスワード・塩・ハッシュ */
-const FIREBASE_ENV = {
-  FIREBASE_PASSWORD_HASH_SIGNER_KEY: "jxspr8Ki0RYycVU8zykbdLGjFQ3McFUH0uiiTvC8pVMXAn210wjLNmdZJzxUECKbm0QsEmYUSDzZvpjeJ9WmXA==",
-  FIREBASE_PASSWORD_HASH_SALT_SEPARATOR: "Bw==",
-  FIREBASE_PASSWORD_HASH_ROUNDS: "8",
-  FIREBASE_PASSWORD_HASH_MEM_COST: "14",
+const FIREBASE_KEYS = {
+  signerKey: "jxspr8Ki0RYycVU8zykbdLGjFQ3McFUH0uiiTvC8pVMXAn210wjLNmdZJzxUECKbm0QsEmYUSDzZvpjeJ9WmXA==",
+  saltSeparator: "Bw==",
+  rounds: "8",
+  memCost: "14",
 };
+/** 設定の鍵の今の値(検査ごとに戻す) */
+const keys = { ...FIREBASE_KEYS };
 const FIREBASE_PASSWORD = "user1password";
 const FIREBASE_SAMPLE = {
   salt: "42xEC+ixf3L2lw==",
@@ -45,6 +47,12 @@ const state = {
   counted: 0,
 };
 
+// 鍵の読み方はここで決める(fork は設定の上書きに passwordHashKeys を書かなくてよい = 空のまま)
+mock.module("@lib-config/firebase", {
+  defaultExport: {
+    passwordHashKeys: { signerKey: () => keys.signerKey, saltSeparator: () => keys.saltSeparator, rounds: () => keys.rounds, memCost: () => keys.memCost },
+  },
+});
 mock.module("@/lib/firebase/server", { namedExports: { isFirebaseServerConfigured: () => false, getServerAuth: () => assert.fail() } });
 mock.module("./createFirebaseToken", { namedExports: { customTokenAccountsExist: () => false } });
 mock.module("./credentialStore", { namedExports: { findLocalUserByEmail: async () => ({ user }) } });
@@ -102,16 +110,11 @@ before(async () => {
   ({ localLogin } = await import("./localLogin"));
   const passwordHash = await import("@/lib/passwordHash/server");
   verifyPassword = passwordHash.verifyPassword;
-  imported = passwordHash.makeFirebaseScryptHash(FIREBASE_SAMPLE, {
-    signerKey: FIREBASE_ENV.FIREBASE_PASSWORD_HASH_SIGNER_KEY,
-    saltSeparator: FIREBASE_ENV.FIREBASE_PASSWORD_HASH_SALT_SEPARATOR,
-    rounds: FIREBASE_ENV.FIREBASE_PASSWORD_HASH_ROUNDS,
-    memCost: FIREBASE_ENV.FIREBASE_PASSWORD_HASH_MEM_COST,
-  });
+  imported = passwordHash.makeFirebaseScryptHash(FIREBASE_SAMPLE, FIREBASE_KEYS);
 });
 beforeEach(() => {
   Object.assign(state, { hash: OLD, changedMeanwhile: null, replaceError: null, bound: true, replaceCalls: 0, returned: 0, failures: 0, counted: 0 });
-  Object.assign(process.env, FIREBASE_ENV);
+  Object.assign(keys, FIREBASE_KEYS);
   user.status = "active";
 });
 
@@ -143,12 +146,12 @@ test("Firebase から持ち込んだ形はログインの成功の後に今の�
 // 一般の 500 の文だけになる(その検査は src/lib/routeFactory/unconfigured.test.mts)。ここではその枝に入る誤りであることを見る
 test("Firebase の鍵が無い・違う: 試しを戻し、失敗を数えず、想定外の失敗(応答は一般の 500)として投げる", async () => {
   const mistakes = [
-    { FIREBASE_PASSWORD_HASH_SIGNER_KEY: "" },
-    { FIREBASE_PASSWORD_HASH_SIGNER_KEY: Buffer.alloc(64, 7).toString("base64") },
+    { signerKey: "" },
+    { signerKey: Buffer.alloc(64, 7).toString("base64") },
   ];
   for (const [index, mistake] of mistakes.entries()) {
     state.hash = imported;
-    Object.assign(process.env, FIREBASE_ENV, mistake);
+    Object.assign(keys, FIREBASE_KEYS, mistake);
     await assert.rejects(login(FIREBASE_PASSWORD), (error: unknown) => {
       assert.match(String(error), /^FirebaseScryptKeysError: .*FIREBASE_PASSWORD_HASH_SIGNER_KEY/);
       assert.equal(isDomainError(error), false);
