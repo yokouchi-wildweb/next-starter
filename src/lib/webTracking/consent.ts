@@ -44,6 +44,11 @@ export function decideWebTrackingAllowed(rule: WebTrackingRule, consent: WebTrac
   return rule === "consent" && consent === "granted";
 }
 
+/** 同意を待つ区分で、まだ回答が無いか(断られた・送らない区分は false) */
+export function isWebTrackingPending(category: WebTrackingCategory): boolean {
+  return webTrackingConfig[category] === "consent" && current[category] === "unknown";
+}
+
 /** 今、その区分を送ってよいか */
 export function isWebTrackingAllowed(category: WebTrackingCategory): boolean {
   return decideWebTrackingAllowed(webTrackingConfig[category], current[category]);

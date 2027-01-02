@@ -23,6 +23,7 @@ trackEvent("button_click", { place: "hero" });
 ```
 
 - 許された `measurement` の送り先だけに届く。許されていない間の事件は捨て、後から送らない
+- 画面を移った直後の事件も、新しい画面の page_view の後に、新しい画面の URL で届く
 - 表示した直後(`useEffect`)に呼んでもよい。最初の画面の準備が済むまでの分は預かり、page_view の後に送る(50 件まで)
 
 ### 同意バナー / CMP をつなぐ(fork)
@@ -54,10 +55,12 @@ export function TrackingConsentBanner() {
 ## API
 
 - `trackEvent(eventName, eventParams?)`
+- `sendWhenAllowed(category, { send(page), drop? })` — 1 回だけの大事な物(広告の成果など)を、区分が許されたら送る。許されていれば今、最初の画面の準備の前と同意の回答待ちの間は預かり(50 件まで)、断られた・送らない区分なら `drop`。`page` = 頼んだ時の画面
 - `setWebTrackingConsent({ measurement?, ads?, recording? })` — 値は `"granted"` | `"denied"` | `"unknown"`。変わった時だけ購読者に 1 回知らせる
 - `getWebTrackingConsent(category)` — 今の同意(初めは `"unknown"` = 送らない側)
 - `subscribeWebTrackingConsent(listener)` — 変化の購読。戻り値で解除
 - `isWebTrackingAllowed(category)` — 今送ってよいか
+- `isWebTrackingPending(category)` — 同意を待つ区分で、まだ回答が無いか
 - `decideWebTrackingAllowed(rule, consent)` — 判定の純関数
 - `useWebTrackingConsent(category)` — `{ rule, consent, allowed }` を購読するフック
 - `<WebTrackingProvider webTrackers={[{ plug }]}>` — 根に 1 度だけ置く部品。DOM は出さない
@@ -92,6 +95,7 @@ export const tracker: WebTracker = {
 - `start` は許可と最初の画面が揃った後に 1 回だけ。多くの業者の script は読み込んだ時点で送り始めるため、許可まで読み込まない
 - 取り消し → `stop`、また許す → `resume`。止まっている間は page_view も事件も届かない
 - page_view は最初の表示と、パスか `?` の後が変わるごとに、動いている送り先へ 1 回ずつ
+  - 今の URL は `window.location` の 1 か所から読む。根の部品の知らせの時と、事件・`sendWhenAllowed` の時に確かめ、変わっていれば page_view を先に届ける(移動の直後は、移った先の部品の効果が根の部品の効果より先に走る)
   - 同じ URL の知らせは数えない(React の開発時の二重の実行で増えない)。`#` だけの変化も数えない
   - 後から許された送り先には、今の画面の分を 1 回だけ届ける。前の画面の分は送らない。参照元は最初に開いた時の `document.referrer`
 - 鍵の消し方(`secretParams.ts`): 名前が `secretParams` に在る引数と、値の中の URL(戻り先など)が鍵を持つ引数を丸ごと消す。`readsUrl` の送り先は、鍵の載った画面と、`document.referrer` に鍵が在る間は動かさない
@@ -102,4 +106,4 @@ export const tracker: WebTracker = {
 - `src/lib/webTracking/consent.test.ts`(判定の組み合わせ・購読・既定と上書き)
 - `src/lib/webTracking/hub.test.ts`(偽の送り先で、許可・取り消し・再開・page_view の回数・預かり・鍵の載った画面・誤り)
 - `src/lib/webTracking/secretParams.test.ts`(鍵の消し方)
-- `src/lib/webTracking/WebTrackingProvider.test.tsx`(根の部品が URL の変化ごとに 1 回知らせる)
+- `src/lib/webTracking/WebTrackingProvider.test.tsx`(URL の変化ごとに 1 回・移動の直後の事件の順・URL の字の形の違い)

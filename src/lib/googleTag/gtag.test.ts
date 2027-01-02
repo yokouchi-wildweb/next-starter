@@ -25,15 +25,15 @@ const ads = (value: string) => ({ ad_storage: value, ad_user_data: value, ad_per
 
 let ga4: typeof import("./plugs/webTrackers/ga4").tracker;
 let googleAds: typeof import("./plugs/webTrackers/googleAds").tracker;
-let trackGoogleAdsConversion: typeof import("./conversions").trackGoogleAdsConversion;
+let sendAdsConversion: typeof import("./gtag").sendAdsConversion;
 before(async () => {
   const { googleTagConfig } = await import("./config");
   Object.assign(googleTagConfig, { measurementId: "G-TEST", adsId: "AW-TEST" });
   ({ tracker: ga4 } = await import("./plugs/webTrackers/ga4"));
   ({ tracker: googleAds } = await import("./plugs/webTrackers/googleAds"));
-  ({ trackGoogleAdsConversion } = await import("./conversions"));
-  const { setGa4Params } = await import("./gtag");
-  setGa4Params({ ignore_referrer: true });
+  const gtag = await import("./gtag");
+  ({ sendAdsConversion } = gtag);
+  gtag.setGa4Params({ ignore_referrer: true });
 });
 after(() => dom.window.close());
 
@@ -58,27 +58,26 @@ test("GA4 だけ: 広告を断る印 → URL → script の順に置き、自動
 });
 
 test("広告が許されていない間、広告の成果は送られない", () => {
-  trackGoogleAdsConversion({ sendTo: "AW-TEST/signup" });
+  assert.equal(sendAdsConversion({ send_to: "AW-TEST/signup" }, page("/a")), false);
   assert.deepEqual(take(), []);
 });
 
-test("広告が許されたら印を granted にして広告の ID を登録する。script は増えず、page_view は広告の ID だけへ、GA4 の参照元は変えない", () => {
+test("広告が許されたら印を granted にして広告の ID を登録する。script は増えず、page_view は広告の ID だけへ。成果は起きた画面の URL で", () => {
   googleAds.start(page("/a", "https://other.test/"));
   googleAds.pageView?.(page("/a", "https://other.test/"));
-  trackGoogleAdsConversion({ sendTo: "AW-TEST/buy", value: 100, currency: "JPY", transactionId: "r1" });
-  const fields = { page_location: "https://a.test/a", page_referrer: "https://from.test/" };
+  assert.equal(sendAdsConversion({ send_to: "AW-TEST/buy", value: 100 }, page("/done", "https://a.test/a")), true);
   assert.deepEqual(take(), [
     ["consent", "update", ads("granted")],
     ["config", "AW-TEST", { send_page_view: false }],
     ["event", "page_view", { page_location: "https://a.test/a", page_referrer: "https://other.test/", page_title: "/a", send_to: "AW-TEST" }],
-    ["event", "conversion", { ...fields, send_to: "AW-TEST/buy", value: 100, currency: "JPY", transaction_id: "r1" }],
+    ["event", "conversion", { page_location: "https://a.test/done", page_referrer: "https://a.test/a", send_to: "AW-TEST/buy", value: 100 }],
   ]);
   assert.equal(scripts().length, 1);
 });
 
 test("広告の取り消しは印を denied に戻し、成果も止まる。再開で granted に戻り、登録し直さない", () => {
   googleAds.stop();
-  trackGoogleAdsConversion({ sendTo: "AW-TEST/signup" });
+  assert.equal(sendAdsConversion({ send_to: "AW-TEST/signup" }, page("/a")), false);
   googleAds.resume();
   assert.deepEqual(take(), [
     ["consent", "update", ads("denied")],

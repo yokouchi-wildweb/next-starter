@@ -9,15 +9,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { webTrackingHub } from "./hub";
 import type { WebTracker } from "./types";
 
-/** URL を読む葉。読むと描画が要求を待つので、子(children)を待たせないよう自分の Suspense の中に置く */
+/** URL の変化を中心へ知らせる葉。今の URL は中心が window.location から読む(事件の側から読む時と同じ字にするため)。読むと描画が要求を待つので、子(children)を待たせないよう自分の Suspense の中に置く */
 function PageViews() {
   const pathname = usePathname();
   const search = useSearchParams()?.toString() ?? "";
 
   useEffect(() => {
-    if (!pathname) return;
-    const path = search ? `${pathname}?${search}` : pathname;
-    webTrackingHub.showPage({ path, location: `${window.location.origin}${path}`, documentReferrer: document.referrer });
+    webTrackingHub.showPage();
   }, [pathname, search]);
 
   return null;

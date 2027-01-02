@@ -19,9 +19,13 @@ before(async () => {
 /** 中心と、許可を手で変える口 */
 function setup(allowed: WebTrackingCategory[] = []) {
   const open = new Set(allowed);
+  const pending = new Set<WebTrackingCategory>();
   let notify = () => {};
+  let current = { path: "/a", location: "https://a.test/a", documentReferrer: "https://from.test/" };
   const hub = createWebTrackingHub({
+    currentPage: () => current,
     isAllowed: (category) => open.has(category),
+    isPending: (category) => pending.has(category),
     subscribe: (listener) => {
       notify = listener;
     },
@@ -38,7 +42,21 @@ function setup(allowed: WebTrackingCategory[] = []) {
       open.delete(category);
       notify();
     },
-    show: (path: string) => hub.showPage({ path, location: `https://a.test${path}`, documentReferrer: "https://from.test/" }),
+    /** URL だけを変える(根の部品の効果がまだ走っていない時) */
+    move: (path: string, documentReferrer = "https://from.test/") => {
+      current = { path, location: `https://a.test${path}`, documentReferrer };
+    },
+    show: (path: string, documentReferrer = "https://from.test/") => {
+      current = { path, location: `https://a.test${path}`, documentReferrer };
+      hub.showPage();
+    },
+    /** 同意の回答待ちにする・回答する */
+    ask: (category: WebTrackingCategory) => void pending.add(category),
+    answer: (category: WebTrackingCategory, granted: boolean) => {
+      pending.delete(category);
+      if (granted) open.add(category);
+      notify();
+    },
   };
 }
 
@@ -160,7 +178,7 @@ test("URL の鍵は start と page_view のどちらにも渡らず、次の画�
   const pages: unknown[] = [];
   const keep = (page: { path: string; location: string; referrer: string }) => void pages.push([page.path, page.location, page.referrer]);
   hub.setTrackers([tracker("t", "measurement", { start: keep, pageView: keep })]);
-  hub.showPage({ path: "/password/reset?t=SECRET&a=1", location: "https://a.test/password/reset?t=SECRET&a=1", documentReferrer: "https://a.test/x?token=SECRET" });
+  show("/password/reset?t=SECRET&a=1", "https://a.test/x?token=SECRET");
   show("/b");
   assert.deepEqual(pages, [
     ["/password/reset?a=1", "https://a.test/password/reset?a=1", "https://a.test/x"],
@@ -182,10 +200,10 @@ test("自分で URL を読む送り先: 鍵の載った画面では始めず、�
 });
 
 test("自分で URL を読む送り先: document.referrer に鍵が在る間は始めない", () => {
-  const { hub } = setup(["recording"]);
+  const { hub, show } = setup(["recording"]);
   const rec = tracker("rec", "recording", { readsUrl: true });
   hub.setTrackers([rec]);
-  hub.showPage({ path: "/a", location: "https://a.test/a", documentReferrer: "https://a.test/password/reset?t=SECRET" });
+  show("/a", "https://a.test/password/reset?t=SECRET");
   assert.deepEqual(rec.calls, []);
 });
 
@@ -198,6 +216,76 @@ test("後から許された送り先に初めて届くページの参照元は�
   allow("measurement");
   show("/c");
   assert.deepEqual(seen, ["https://from.test/", "https://a.test/b"]);
+});
+
+test("移動の直後、根の部品より先に出た事件も、新しい画面の page_view の後に届く。後から来る知らせで page_view は増えない", () => {
+  const { hub, move, show } = setup(["measurement"]);
+  const t = tracker("t", "measurement");
+  hub.setTrackers([t]);
+  show("/a");
+  move("/b");
+  hub.event("view_b");
+  show("/b");
+  assert.deepEqual(t.calls, ["start", "page /a", "page /b", "event view_b"]);
+});
+
+test("whenAllowed: 許されていれば今送る。移動の直後なら page_view が先で、新しい画面を渡す", () => {
+  const { hub, move, show } = setup(["ads"]);
+  const t = tracker("ads", "ads");
+  hub.setTrackers([t]);
+  show("/a");
+  move("/b");
+  hub.whenAllowed("ads", { send: (page) => void t.calls.push(`send ${page.location} ${page.referrer}`) });
+  assert.deepEqual(t.calls, ["start", "page /a", "page /b", "send https://a.test/b https://a.test/a"]);
+});
+
+test("whenAllowed: 送り先の準備の前に頼んだ物は、準備の後に 1 回送る", () => {
+  const { hub, show } = setup(["ads"]);
+  const t = tracker("ads", "ads");
+  hub.whenAllowed("ads", { send: () => void t.calls.push("send") });
+  assert.deepEqual(t.calls, []);
+  hub.setTrackers([t]);
+  show("/a");
+  hub.setTrackers([t]);
+  assert.deepEqual(t.calls, ["start", "page /a", "send"]);
+});
+
+test("whenAllowed: 回答待ちの間は預かり、許されたら 1 回だけ、頼んだ時の画面(鍵は消した形)で送る", () => {
+  const { hub, show, ask, answer } = setup();
+  const t = tracker("ads", "ads");
+  ask("ads");
+  hub.setTrackers([t]);
+  show("/a");
+  show("/done?id=1&t=SECRET");
+  hub.whenAllowed("ads", { send: (page) => void t.calls.push(`send ${page.location} ${page.referrer}`), drop: () => void t.calls.push("drop") });
+  show("/c");
+  assert.deepEqual(t.calls, []);
+  answer("ads", true);
+  show("/d");
+  assert.deepEqual(t.calls, ["start", "page /c", "send https://a.test/done?id=1 https://a.test/a", "page /d"]);
+});
+
+test("whenAllowed: 断られた・送らない区分は捨て、後で許されても送らない。預かりは 50 件まで", () => {
+  const { hub, show, ask, answer, allow } = setup();
+  const calls: string[] = [];
+  const task = (name: string) => ({ send: () => void calls.push(`send ${name}`), drop: () => void calls.push(`drop ${name}`) });
+  hub.setTrackers([]);
+  show("/a");
+  hub.whenAllowed("ads", task("off"));
+  ask("ads");
+  hub.whenAllowed("ads", task("asked"));
+  assert.deepEqual(calls, ["drop off"]);
+  answer("ads", false);
+  allow("ads");
+  assert.deepEqual(calls, ["drop off", "drop asked"]);
+
+  const many = setup();
+  many.ask("ads");
+  many.hub.setTrackers([]);
+  many.show("/a");
+  let dropped = 0;
+  for (let i = 0; i < 52; i += 1) many.hub.whenAllowed("ads", { send: () => {}, drop: () => void (dropped += 1) });
+  assert.equal(dropped, 2);
 });
 
 test("設定の揃わない送り先は呼ばれず、一覧から消えた送り先は止まる", () => {

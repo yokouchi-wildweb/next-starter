@@ -6,11 +6,11 @@
 // - 送り先の誤りは画面へ出さない(console に 1 行)。始められなかった送り先は、以後呼ばない
 
 import { webTrackingConfig } from "./config";
-import { isWebTrackingAllowed, subscribeWebTrackingConsent } from "./consent";
+import { isWebTrackingAllowed, isWebTrackingPending, subscribeWebTrackingConsent } from "./consent";
 import { stripSecretParams } from "./secretParams";
 import type { WebTracker, WebTrackingCategory, WebTrackingPage } from "./types";
 
-/** 最初の画面の準備が済むまでに預かる trackEvent の上限(根の部品が描かれない画面でたまり続けないように) */
+/** 預かる上限。trackEvent(最初の画面の準備が済むまで)と、区分の答えを待つ物のそれぞれ */
 const MAX_WAITING = 50;
 
 type Slot = {
@@ -34,16 +34,31 @@ type Visit = {
   secret: boolean;
 };
 
+/** 今の画面。path は比べる形にそろえてある(同じ画面はいつも同じ字) */
+export type CurrentPage = { path: string; location: string; documentReferrer: string };
+
+/** 区分が許されたら送る物 */
+export type WhenAllowed = {
+  /** 送る。page = 頼んだ時の画面(預かっている間に画面が変わっても、起きた画面の URL で送れるように) */
+  send(page: WebTrackingPage): void;
+  /** 断られた・送らない区分・上限を超えた。この後 send は呼ばれない */
+  drop?(): void;
+};
+
 export type WebTrackingHub = {
   /** 送り先の一覧を置く(何度呼んでもよい。同じ名前は初めの 1 つを使い続け、消えた名前は止める) */
   setTrackers(trackers: readonly WebTracker[]): void;
-  /** 今の URL を知らせる。前と同じ path なら新しい表示と数えない(効果の二重の実行で増えない) */
-  showPage(page: { path: string; location: string; documentReferrer: string }): void;
+  /** URL が変わったかもしれない時に呼ぶ。今の画面を読み、前と同じ path なら新しい表示と数えない(効果の二重の実行で増えない) */
+  showPage(): void;
   event(name: string, params?: Record<string, unknown>): void;
+  /** 許されていれば今送り、準備の前と同意の回答待ちの間は預かる。どちらでもなければ捨てる */
+  whenAllowed(category: WebTrackingCategory, task: WhenAllowed): void;
 };
 
 export function createWebTrackingHub(deps: {
+  currentPage(): CurrentPage;
   isAllowed(category: WebTrackingCategory): boolean;
+  isPending(category: WebTrackingCategory): boolean;
   subscribe(listener: () => void): unknown;
   title(): string;
   secretParams(): readonly string[];
@@ -55,6 +70,7 @@ export function createWebTrackingHub(deps: {
   let landingReferrer = "";
   // 子の部品の効果は根の部品の効果より先に走るので、最初の画面の trackEvent は先に届く。一覧と最初の表示が揃うまで預かる
   let waiting: [string, Record<string, unknown> | undefined][] | null = [];
+  let held: { category: WebTrackingCategory; task: WhenAllowed; page: WebTrackingPage }[] = [];
 
   const attempt = (slot: Slot, what: string, run: () => void): boolean => {
     try {
@@ -108,13 +124,52 @@ export function createWebTrackingHub(deps: {
       attempt(slot, "pageView", () => slot.tracker.pageView?.(page));
     }
     if (waiting) {
-      const held = waiting;
+      const events = waiting;
       waiting = null;
-      for (const [name, params] of held) event(name, params);
+      for (const [name, params] of events) event(name, params);
+    }
+    const tasks = held;
+    held = [];
+    for (const entry of tasks) settle(entry);
+  };
+
+  /**
+   * 今の画面を確かめ、変わっていれば page_view を先に届ける。
+   * 移動の直後は、移った先の部品の効果が根の部品の効果より先に走る。送る側からも確かめないと、事件が前の画面の URL で送られる
+   */
+  const showPage = () => {
+    const { path, location, documentReferrer } = deps.currentPage();
+    if (visit?.rawPath === path) return;
+    const names = deps.secretParams();
+    const shownPath = stripSecretParams(path, names);
+    const from = stripSecretParams(documentReferrer, names);
+    if (!visit) landingReferrer = from.url;
+    visit = {
+      number: (visit?.number ?? 0) + 1,
+      rawPath: path,
+      path: shownPath.url,
+      location: stripSecretParams(location, names).url,
+      referrer: visit ? visit.location : landingReferrer,
+      secret: shownPath.found || from.found,
+    };
+    sync();
+  };
+
+  const settle = (entry: (typeof held)[number]) => {
+    const { category, task, page } = entry;
+    // waiting が null = 一覧と最初の画面が揃い、送り先の状態が合っている
+    const ready = waiting === null;
+    try {
+      if (ready && deps.isAllowed(category)) task.send(page);
+      else if ((!ready || deps.isPending(category)) && held.length < MAX_WAITING) held.push(entry);
+      else task.drop?.();
+    } catch (error) {
+      console.error(`[webTracking] ${category} の送信に失敗しました`, error);
     }
   };
 
   const event = (name: string, params?: Record<string, unknown>) => {
+    showPage();
     if (waiting) {
       if (waiting.length < MAX_WAITING) waiting.push([name, params]);
       return;
@@ -138,29 +193,28 @@ export function createWebTrackingHub(deps: {
       }
       sync();
     },
-    showPage({ path, location, documentReferrer }) {
-      if (visit?.rawPath === path) return;
-      const names = deps.secretParams();
-      const shownPath = stripSecretParams(path, names);
-      const from = stripSecretParams(documentReferrer, names);
-      if (!visit) landingReferrer = from.url;
-      visit = {
-        number: (visit?.number ?? 0) + 1,
-        rawPath: path,
-        path: shownPath.url,
-        location: stripSecretParams(location, names).url,
-        referrer: visit ? visit.location : landingReferrer,
-        secret: shownPath.found || from.found,
-      };
-      sync();
-    },
+    showPage,
     event,
+    whenAllowed(category, task) {
+      showPage();
+      if (!visit) return;
+      const { path, location, referrer } = visit;
+      settle({ category, task, page: { path, location, referrer, title: deps.title() } });
+    },
   };
 }
 
 /** このタブの中心(ブラウザだけで使う) */
 export const webTrackingHub = createWebTrackingHub({
+  currentPage() {
+    const { origin, pathname, search } = window.location;
+    // ? の後は 1 つの書き方にそろえる(空白の %20 と + の違いなどで、同じ画面を 2 回数えないように)。# の後は見ない
+    const query = new URLSearchParams(search).toString();
+    const path = query ? `${pathname}?${query}` : pathname;
+    return { path, location: `${origin}${path}`, documentReferrer: document.referrer };
+  },
   isAllowed: isWebTrackingAllowed,
+  isPending: isWebTrackingPending,
   subscribe: subscribeWebTrackingConsent,
   title: () => document.title,
   secretParams: () => webTrackingConfig.secretParams,
@@ -173,4 +227,13 @@ export const webTrackingHub = createWebTrackingHub({
 export function trackEvent(eventName: string, eventParams?: Record<string, unknown>): void {
   if (typeof window === "undefined") return;
   webTrackingHub.event(eventName, eventParams);
+}
+
+/**
+ * 1 回だけの大事な物(広告の成果など)を、区分が許されたら送る。許されていれば今送り、最初の画面の準備の前と、
+ * 同意の回答待ちの間はこのタブで預かる。断られた・送らない区分なら捨てて drop を呼ぶ。サーバーでは何もしない
+ */
+export function sendWhenAllowed(category: WebTrackingCategory, task: WhenAllowed): void {
+  if (typeof window === "undefined") return;
+  webTrackingHub.whenAllowed(category, task);
 }

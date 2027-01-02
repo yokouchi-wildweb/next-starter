@@ -37,7 +37,10 @@ mock.module("next/navigation", {
 mock.module("@/lib/googleTag/conversions", {
   namedExports: {
     GOOGLE_ADS_CONVERSIONS: { signup: "AW-TEST/signup" },
-    trackGoogleAdsConversion: ({ sendTo }: { sendTo: string }) => sent.push(sendTo),
+    trackGoogleAdsConversion: ({ sendTo }: { sendTo: string }, onSettled?: (sent: boolean) => void) => {
+      sent.push(sendTo);
+      onSettled?.(true);
+    },
   },
 });
 

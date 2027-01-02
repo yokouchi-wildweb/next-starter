@@ -26,13 +26,34 @@ env(上書き `src/config/lib/googleTag.config.ts` が読む):
 
 ## API
 
-- `useGoogleAdsConversion()` → `{ fire }` — 名前つきの成果を送るフック。`transactionId` があればその単位で、無ければ mount あたり 1 回
-- `trackGoogleAdsConversion({ sendTo, value?, currency?, transactionId? })` — 低い段の口。宛先が空・広告の区分が開いていない・広告の ID が無い時は何もしない
+- `useGoogleAdsConversion()` → `{ fire(名前, { value?, currency?, transactionId? }?) }` — 名前つきの成果を送るフック。`transactionId` があれば名前と取引の単位で、無ければ mount あたり名前ごとに 1 回
+  - 同意の回答待ちの間の成果はこのタブで預かり、許された時に、起きた画面の URL で送る。断られた・区分 `ads` が閉じている時は捨て、後で許されても送らない
+  - 宛先が空の名前は何もしない
+- `trackGoogleAdsConversion({ sendTo, value?, currency?, transactionId? }, onSettled?)` — 低い段の口(二重の防ぎは無い)。`onSettled(sent)` は決まった時に 1 回
+- 型 `GoogleAdsConversionKey` = 上流の `signup`・`coinPurchase` と、上書きの `conversions` に書いた名前
 - `GOOGLE_ADS_CONVERSIONS` — 設定の `conversions`(名前 → 宛先)
 - `resolveLinkCampaign(search, channels)` → `{ campaign_source, campaign_medium } | null` — 招待などの独自の流入の判定(userAcquisition のテストが同じ表で突き合わせる)
 - `GoogleTagChannelDefinition` = `{ param, kind: "clickId" | "link", channel: { source, medium } | null }`
 
 ## Extension
+
+### 自分の広告の成果を足す
+
+1. 上書き `src/config/lib/googleTag.config.ts` の `conversions` に名前と宛先を 1 行書く
+
+```ts
+conversions: {
+  // …上流の 2 行
+  reservation: process.env.NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_RESERVATION,
+},
+```
+
+2. 送る所で `fire("reservation")`。名前は上書きの字から型になり、補完が出て、無い名前は型で落ちる(型の宣言は要らない)
+
+- 宛先(`AW-XXXXXXX/label`)は公開の値なので字のまま書いてもよい。開発と本番で分けるなら env にする
+- 部品の中では、フックを読む所を container か hook に置く(lint core-ui-guards)
+
+### 設定と判別表
 
 - 設定: 既定 `src/lib/googleTag/config.ts`、上書き `src/config/lib/googleTag.config.ts`(= `@lib-config/googleTag`)。鍵 `measurementId`・`adsId`・`conversions`・`ignoreReferrerPaths`・`ignoreReferrerDomains`
   - `ignoreReferrerPaths` / `ignoreReferrerDomains`: 自分の決済・外部ログインの戻り先を書くと既定に足される。パスは前方一致で `*` = 1 区切り(例 `"/orders/*/return"`)、ドメインはサブドメインも当たる
@@ -77,4 +98,5 @@ GA4 は utm_* / クリック ID しか流入元判定に使わず、招待リン
 ## Verification
 
 - `src/lib/googleTag/gtag.test.ts`・`gtag.adsOnly.test.ts`(登録の順と中身・宛先・広告を断る印・取り消しと再開)
+- `src/lib/googleTag/useGoogleAdsConversion.test.tsx`(表示の直後・回答待ち・二重の防ぎ・断られた時)と `config.types.test.ts`(成果の名前の型。`pnpm typecheck` が見る)
 - `src/lib/googleTag/landing.test.ts`(参照元の無視・独自の流入元)

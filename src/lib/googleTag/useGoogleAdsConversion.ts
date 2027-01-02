@@ -4,63 +4,51 @@
 
 import { useCallback, useRef } from "react";
 
-import {
-  GOOGLE_ADS_CONVERSIONS,
-  trackGoogleAdsConversion,
-  type GoogleAdsConversionKey,
-} from "./conversions";
+import { GOOGLE_ADS_CONVERSIONS, trackGoogleAdsConversion, type GoogleAdsConversionKey } from "./conversions";
 
-/**
- * transaction_id ベースの dedup セット
- * - module スコープのため mount 跨ぎ・再レンダー跨ぎ・StrictMode 二重実行でも二重計上を防ぐ
- */
-const firedTransactions = new Set<string>();
+/** 1 件の成果の状態。holding = 同意の回答などを待って預かり中 / sent = 広告へ渡した / dropped = 許されず捨てた(後で許されても送らない) */
+type FireState = "holding" | "sent" | "dropped";
+
+/** 取引の id を持つ成果の状態。module に置くので、mount をまたいでも・再描画でも・StrictMode の二重の実行でも 1 回 */
+const transactions = new Map<string, FireState>();
 
 type FireOptions = {
   value?: number;
   currency?: string;
-  /** 指定時は transaction_id 単位で dedup（コイン購入等）。未指定時は mount あたり 1 回 */
+  /** 在れば成果の名前と取引の id の単位で 1 回(購入など)。無ければ mount あたり成果の名前ごとに 1 回 */
   transactionId?: string;
 };
 
 /**
- * named Google Ads コンバージョンを発火するフック
- * - 発火ロジック（env 解決・dedup・mount ガード）を一元化し、各発火サイトはキーを渡すだけ
- * - env 未設定（send_to undefined）なら no-op なので、未設定サイトでは安全に inert
+ * 名前つきの広告の成果を送るフック。宛先・二重の防ぎ・同意の待ちはここが持ち、送る所は名前を渡すだけ。
+ * 名前 = 上流の signup・coinPurchase と、上書き src/config/lib/googleTag.config.ts の conversions に書いた名前。
+ * 宛先が空の名前は何もしない
  *
- * @example signup（mount あたり 1 回）
+ * @example mount あたり 1 回
  * ```tsx
  * const { fire } = useGoogleAdsConversion();
  * useEffect(() => { if (isValidTransition) fire("signup"); }, [isValidTransition, fire]);
  * ```
  *
- * @example coinPurchase（transaction_id で dedup）
+ * @example 取引の id ごとに 1 回
  * ```tsx
  * fire("coinPurchase", { value: paymentAmount, currency: "JPY", transactionId: requestId });
  * ```
  */
 export function useGoogleAdsConversion() {
-  // transactionId を持たないコンバージョン用の mount あたり 1 回ガード
-  const firedOnceRef = useRef(false);
+  const mounted = useRef(new Map<string, FireState>());
 
-  const fire = useCallback(
-    (key: GoogleAdsConversionKey, options: FireOptions = {}): void => {
-      const sendTo = GOOGLE_ADS_CONVERSIONS[key];
-      if (!sendTo) return; // env 未設定 → no-op
+  const fire = useCallback((key: GoogleAdsConversionKey, options: FireOptions = {}): void => {
+    const sendTo = GOOGLE_ADS_CONVERSIONS[key];
+    if (!sendTo) return;
 
-      const { transactionId } = options;
-      if (transactionId) {
-        if (firedTransactions.has(transactionId)) return;
-        firedTransactions.add(transactionId);
-      } else {
-        if (firedOnceRef.current) return;
-        firedOnceRef.current = true;
-      }
-
-      trackGoogleAdsConversion({ sendTo, ...options });
-    },
-    []
-  );
+    const { transactionId } = options;
+    const states = transactionId ? transactions : mounted.current;
+    const id = transactionId ? `${key}:${transactionId}` : key;
+    if (states.has(id)) return;
+    states.set(id, "holding");
+    trackGoogleAdsConversion({ sendTo, ...options }, (sent) => states.set(id, sent ? "sent" : "dropped"));
+  }, []);
 
   return { fire };
 }

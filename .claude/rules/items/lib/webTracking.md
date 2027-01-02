@@ -13,9 +13,11 @@ using:
 - banner_owns_choice: a consent banner / CMP stores the choice itself and calls setWebTrackingConsent on load and on change
 - always_explicit: "always" (no consent asked) is the fork's explicit choice per category | recording = the visitor's screen and actions are sent
 - secret_params: a page that carries a secret in its URL (one-time link value, pairing code) → its parameter name is in secretParams (a fork adds its own)
+- once_only_sends: something that happens once and must not be lost to a pending consent (an ads conversion) → sendWhenAllowed, never trackEvent
 - single_page_view: page_view is sent only by the hub, never by trackEvent or a tracker's own automatic one
 editing:
 - clean_url: the hub removes secretParams before a tracker sees a URL | a vendor script that reads location itself and cannot be given a value → readsUrl: true
+- url_from_location: the hub reads the page from window.location in one place, also before every event, so an event never carries the previous page
 - hub_decides: only the hub reads the gate; a tracker never does | a tracker loads its script in start, never earlier
 - no_vendor: the lib names no vendor, script or env; that belongs to the tracker
 - never_throw: a tracker's failure never reaches the page or another tracker

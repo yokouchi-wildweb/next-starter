@@ -47,6 +47,13 @@ test("isWebTrackingAllowed は区分ごとに答える(ほかの区分の同意�
   assert.equal(consent.isWebTrackingAllowed("recording"), true);
 });
 
+test("isWebTrackingPending は、同意を待つ区分でまだ回答が無い時だけ true", () => {
+  Object.assign(config, { measurement: "consent", ads: "always", recording: "off" });
+  assert.deepEqual((["measurement", "ads", "recording"] as const).map(consent.isWebTrackingPending), [true, false, false]);
+  consent.setWebTrackingConsent({ measurement: "denied" });
+  assert.equal(consent.isWebTrackingPending("measurement"), false);
+});
+
 test("setWebTrackingConsent: 書いた区分だけ変わり、何区分変わっても知らせは 1 回、変わらなければ 0 回、解除後は来ない", () => {
   let calls = 0;
   const off = consent.subscribeWebTrackingConsent(() => {
