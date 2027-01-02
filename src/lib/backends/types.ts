@@ -47,7 +47,7 @@ export type BackendDeclaration = {
   requiresFeatures?: readonly FeatureName[];
 };
 
-/** 口に点が 2 つ以上あるとき、口と違う名前の点(authClient など)の項目の宣言。説明 about は口と同じ名前の点の項目だけが書く */
+/** 口に点が 2 つ以上あるとき、口と違う名前の点(phoneVerificationClient など)の項目の宣言。説明 about は口と同じ名前の点の項目だけが書く */
 export type BackendSideDeclaration = Omit<BackendDeclaration, "about"> & { about?: never };
 
 /** isConfigured の戻り値。missing = 足りない env・設定の名前(値は持たない) */

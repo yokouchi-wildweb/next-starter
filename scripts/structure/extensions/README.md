@@ -67,7 +67,7 @@ routeFactoryDevice: { change: "add", plugs: true, export: "plug", type: { from: 
 
 - 宣言: `change: "add"` の plugs の点に `select: { port, optional?, noneAbout?, words, compat }` を足すと選ぶ点になる(変え方の型は増設点のまま。fork が書く所は項目(型 3)と選択表(型 5 self))
   - `port` = 口の名前(選択表の鍵。口の全部の点が同じ名前の項目を選ぶ)、`optional: true` = 選択表に `"none"` を書ける口(口の点で揃える)、`noneAbout` = `none` を選ぶ人へ向けた説明(空でない 1 行。任意の口の、口と同じ名前の点だけが書き、そこでは必須)、`words` = 能力の語(能力の名前は `<口>.<語>`)、`compat` = 今の設定の読み方(`{ from: "env", name, map, default }` | `{ from: "fixed", value }`、移行の道具が読む)
-  - 口には、口と同じ名前の点を 1 つ置く(例: 口 `auth` の点 `auth`。画面の側は `authClient`)。選ぶ人へ向けた説明(項目の `about` と `noneAbout`)はその点だけが持つ(`carriesAbout`)。無い口は説明を出せない(検査は無い)
+  - 口には、口と同じ名前の点を 1 つ置く(例: 口 `phoneVerification` の点 `phoneVerification`。画面の側は `phoneVerificationClient`)。選ぶ人へ向けた説明(項目の `about` と `noneAbout`)はその点だけが持つ(`carriesAbout`)。無い口は説明を出せない(検査は無い)
   - `export` は `"adapter"`。書けるのは change・plugs・export・type・side・select・pureImports だけ(一覧の欄 target・load・key・shape・max・required などは書けない)
   - 持ち主は lib か常設のドメインだけ(D10)。項目を置けるのは、持ち主が lib なら lib だけ、常設のドメインならそのドメインか lib
 - 項目: `<持ち主か lib>/plugs/<点>/<名前>.ts`(か `<名前>/index.ts`)に字面だけの `export const declaration = { provides, requires, billing, env, about, requiresFeatures? }`(型 `BackendDeclaration`、`@/lib/backends`。`about` = 選ぶ人へ向けた説明の 1 行、口と同じ名前の点の項目だけが書く。ほかの点の項目は書かず、型は `BackendSideDeclaration`。`requiresFeatures` = 選んだときに開いていなければならない機能の名前の配列、任意)と本体 `export const adapter`。宣言は構文木で読み、実行しない(読み手 `readBackendDeclaration`、`src/lib/districtMap/declarations.mjs`)。名前 `none`・`fake` は予約(`src/lib/backends/reserved.ts` を字面で読む)

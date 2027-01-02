@@ -128,7 +128,7 @@ export default {
 - 本登録フォームに自分の API を呼ぶ欄を足した fork は、その API も足す
 - `useAppStatus` を呼ぶ画面は、足しても既定で `/maintenance` へ移る(`onMaintenance` を渡すか `enabled: false` にする)
 
-**ログインは外さない**: `/login`・`/admin/login` の画面か `POST /api/auth/local/login`・`/api/auth/firebase/login` を外すと、ログインしていない管理者は入れず、管理画面でメンテナンスを解けなくなる。解く道は `codeValues` の配備・`endAt` の時刻・外した設定を戻す配備だけになる。
+**ログインは外さない**: `/login`・`/admin/login` の画面か `POST /api/auth/local/login` を外すと、ログインしていない管理者は入れず、管理画面でメンテナンスを解けなくなる。解く道は `codeValues` の配備・`endAt` の時刻・外した設定を戻す配備だけになる。
 
 今何が通るか:
 

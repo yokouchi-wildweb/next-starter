@@ -71,7 +71,7 @@ const report = await mailContract.run(fakeMailAdapter);
 
 - `BackendDeclaration` = `{ provides: CapabilityName[], requires: CapabilityName[], billing: BillingScale[], env: { required: string[], optional?: string[] }, about: string, requiresFeatures?: FeatureName[] }`(字面だけ。`env` は名前だけで、手引きと報告用。`requiresFeatures` = この実装を選んだときに開いていなければならない機能の名前(門番の規則の名前)、省略 = 無い。閉・知らない名前・開閉が読めなければ選択表の検査が止める)
   - `about` = 選ぶ人へ向けた短い説明(必須、平易な日本語の空でない 1 行: できる事・できない事・ほかに要る物・ほかの口との組み合わせの注意)。口と同じ名前の点の項目だけが書く
-- `BackendSideDeclaration` = `BackendDeclaration` から `about` を除いた形。口に点が 2 つ以上あるとき、口と違う名前の点(`authClient`・`phoneVerificationClient` など)の項目が満たす(`about` を書けば型と読み手が止める)
+- `BackendSideDeclaration` = `BackendDeclaration` から `about` を除いた形。口に点が 2 つ以上あるとき、口と違う名前の点(`phoneVerificationClient` など)の項目が満たす(`about` を書けば型と読み手が止める)
 - `FeatureName` = 機能の名前の字面の型(`string`)。lib/backends は門番もドメインも読まない(照らすのは `scripts/structure/extensions/select.mjs`)
 - `CapabilityName` = `"<口>.<語>"`。語は口の持ち主の選ぶ点の宣言と増設点 `backendCapabilities` が持つ
 - `BillingScale` = `{ kind: "none" | "fixed" | "mau" | "perRecipient" | "egress" | "usage", unit?, priceKey? }`。`"usage"` は `unit` が必須(message・request・gbMonth・sms 等)、`priceKey` は単価の表の行の鍵。`"none"` は配列の中で単独だけ
