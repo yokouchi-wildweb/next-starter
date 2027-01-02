@@ -25,7 +25,7 @@ import { planFrames } from "./frames.mjs";
 import { planIntake } from "./intake.mjs";
 import { discoverPlugs } from "./plugs.mjs";
 import { STATUS_POINT, planSelection } from "./select.mjs";
-import { CONNECTION_PROVIDERS_OWNER, CONNECTION_PROVIDERS_POINT, SETUP_SERVICES_OWNER, SETUP_SERVICES_POINT, checkSetupServices, upstreamJudge } from "./setupServices.mjs";
+import { CONNECTION_PROVIDERS_OWNER, CONNECTION_PROVIDERS_POINT, MESSAGING_CHANNELS_OWNER, MESSAGING_CHANNELS_POINT, SETUP_SERVICES_OWNER, SETUP_SERVICES_POINT, checkSetupServices, upstreamJudge } from "./setupServices.mjs";
 import { checkSwitches } from "./switches.mjs";
 
 export const COMMAND = "pnpm generate extensions";
@@ -622,7 +622,10 @@ export function planExtensions(repoRoot) {
     // 外部の提供元(lib authBackend の点 connectionProviders)の項目の名前: need.connection を照らす
     const providersPoint = listPoints.find((p) => p.owner === CONNECTION_PROVIDERS_OWNER && p.name === CONNECTION_PROVIDERS_POINT && isPlugsPoint(p.spec));
     const providers = providersPoint ? (itemsByPoint.get(providersPoint) ?? []).map((item) => item.name) : undefined;
-    const serviceCheck = checkSetupServices({ implementations, services: itemsByPoint.get(servicesPoint) ?? [], isUpstream: upstreamJudge(repoRoot), providers });
+    // messaging の送信チャンネルの項目の名前: need.messagingChannel を照らす
+    const channelsPoint = listPoints.find((p) => p.owner === MESSAGING_CHANNELS_OWNER && p.name === MESSAGING_CHANNELS_POINT && isPlugsPoint(p.spec));
+    const channels = channelsPoint ? (itemsByPoint.get(channelsPoint) ?? []).map((item) => item.name) : undefined;
+    const serviceCheck = checkSetupServices({ implementations, services: itemsByPoint.get(servicesPoint) ?? [], isUpstream: upstreamJudge(repoRoot), providers, channels });
     problems.push(...serviceCheck.problems);
     setupWarnings.push(...serviceCheck.warnings);
   }

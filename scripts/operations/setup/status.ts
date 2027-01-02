@@ -6,6 +6,7 @@
 // 読めない時(CLI なし・未ログイン・ネット無し)は表の前に 1 行出して手元だけで判定、--offline = 読まない。名前を読んでいない時に本番のファイルに足りない物があれば末尾に Vercel の確かめ方 1 行。
 // 読む物: セットアップ定義(生成器と同じ探し方 planExtensions + セットアップ定義の読み手 readSetupService)・選択表 backend-selection.json・機能の開閉(@/featureGate/node)・
 //         外部の提供元の開いた用途(need.connection の事実: auth の設定 connections・用途の項目(auth の点 connectionUses、字面で名前・ドメイン・label)・門番の domainOpen → auth の openConnectionUses)・
+//         入っている送信チャンネル(need.messagingChannel の事実: messaging の送信チャンネルの一覧の enabled・provider・label)・
 //         .env.development と .env.production(無いファイル = どの名前も入っていない)・区分の語彙(@/lib/setup/node.mjs)・Vercel のリンクのファイルと本番の名前(lib.vercel.mjs の vercelLinkFiles・readVercelProductionNames)。判定の規則は ./lib.status.ts、説明は ./README.md
 // 終了コード: いつも 0(読むだけ。セットアップ定義が読めない時は警告の行を標準エラーに出す)
 
@@ -93,6 +94,18 @@ const openUses = openConnectionUses({
 });
 const connections: Record<string, string[]> = Object.fromEntries(Object.entries(openUses).map(([provider, uses]) => [provider, uses.map((use) => useLabels.get(use) ?? use)]));
 
+// 入っている送信チャンネル(need.messagingChannel): fork の項目も自分の設定から enabled を決めるので、字面でなく一覧を読み込む。読めなければ警告して、どれも入っていないとして数える
+async function openMessagingChannels(): Promise<Record<string, { provider: string | null; label: string }>> {
+  if (!services.some((service) => (service.need.messagingChannel ?? []).length > 0)) return {};
+  try {
+    const { channels } = await import("@/domains/messaging/services/server/lists");
+    return Object.fromEntries(Object.values(channels).filter((channel) => channel.enabled !== false).map((channel) => [channel.key, { provider: channel.provider ?? null, label: channel.label }]));
+  } catch (error) {
+    console.error(`警告: 送信チャンネルの一覧を読めない(${error instanceof Error ? error.message : String(error)})。need.messagingChannel は合わないとして数える`);
+    return {};
+  }
+}
+
 // env ファイル: 名前に値が入っているか・手元の URL を指すか・見本のままかだけを持つ(値はこの外へ出さない)
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
 const isLocalUrlValue = (value: string): boolean => {
@@ -131,18 +144,22 @@ const envFiles: EnvPresence[] = DEFAULT_ENV_FILES.map((file) => {
   return remoteNames && stageOf(file) === "production" ? { ...presence, remote: (name: string) => remoteNames.has(name) } : presence;
 });
 
-const facts = { selection, features, featureLabels, connections, ports };
-const statuses = serviceStatuses(services, facts, envFiles);
-if (json) {
-  const table = tableRows(statuses, SETUP_CATEGORIES, DEFAULT_ENV_FILES);
-  console.log(JSON.stringify({ missingPorts: missingPorts(facts), services: statuses, table, hosting }, null, 2));
-} else {
-  const head = [...vercelReadLines(hosting), ...selectionLines(facts)];
-  for (const line of head) console.log(line);
-  if (head.length > 0) console.log("");
-  for (const line of renderStatus(statuses, SETUP_CATEGORIES, hosting, DEFAULT_ENV_FILES)) console.log(line);
-  for (const line of vercelLines(statuses, hosting)) console.log(`\n${line}`);
-  const missing = DEFAULT_ENV_FILES.filter((file) => !existsSync(path.join(repoRoot, file)));
-  if (missing.length > 0) console.log(`\n無いファイル: ${missing.join(", ")}(pnpm ops setup env で作る)`);
-  console.log("\n手順: 未設定の内訳・注意の行の docs/setup/services/<定義>.md(after のセットアップ定義を先に)");
+async function main(): Promise<void> {
+  const facts = { selection, features, featureLabels, connections, messagingChannels: await openMessagingChannels(), ports };
+  const statuses = serviceStatuses(services, facts, envFiles);
+  if (json) {
+    const table = tableRows(statuses, SETUP_CATEGORIES, DEFAULT_ENV_FILES);
+    console.log(JSON.stringify({ missingPorts: missingPorts(facts), services: statuses, table, hosting }, null, 2));
+  } else {
+    const head = [...vercelReadLines(hosting), ...selectionLines(facts)];
+    for (const line of head) console.log(line);
+    if (head.length > 0) console.log("");
+    for (const line of renderStatus(statuses, SETUP_CATEGORIES, hosting, DEFAULT_ENV_FILES)) console.log(line);
+    for (const line of vercelLines(statuses, hosting)) console.log(`\n${line}`);
+    const missing = DEFAULT_ENV_FILES.filter((file) => !existsSync(path.join(repoRoot, file)));
+    if (missing.length > 0) console.log(`\n無いファイル: ${missing.join(", ")}(pnpm ops setup env で作る)`);
+    console.log("\n手順: 未設定の内訳・注意の行の docs/setup/services/<定義>.md(after のセットアップ定義を先に)");
+  }
 }
+
+void main();

@@ -89,7 +89,7 @@ routeFactoryDevice: { change: "add", plugs: true, export: "plug", type: { from: 
 
 - セットアップ定義(D20): 点 `setupServices`(`src/lib/setup`)が在れば、選ぶ点の実装ごとに宣言の `env.required` の名前を、出るセットアップ定義(`need.backend` に `"<select.port>.<項目の名前>"` を持つ定義か `need.always` の定義)の `env` のどれかが持つかを見る(`setupServices.mjs`)
   - 欠け: 上流の実装(`src/lib/CATALOG.md` の最初の節 = Tier1 の節の lib か `src/domains/core/` の項目)は止める、それ以外(fork の実装)は `warn:` だけ
-  - 定義の形も止める: 字面で読めない・`after` が在らない定義の名前・`guide` が `docs/setup/services/<定義の名前>.md`(`#見出し` 可)でない・`need.backend` が在る実装の名前でない
+  - 定義の形も止める: 字面で読めない・`after` が在らない定義の名前・`guide` が `docs/setup/services/<定義の名前>.md`(`#見出し` 可)でない・`need.backend` が在る実装の名前でない・`need.messagingChannel` の鍵が在る送信チャンネルの名前でない
 
 ### 項目
 

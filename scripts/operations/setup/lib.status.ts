@@ -16,8 +16,11 @@ export type StatusService = {
   label: string;
   /** 区分(lib setup の SETUP_CATEGORIES の id) */
   category: string;
-  /** connection = 用途が開いていれば出る外部の提供元の名前(lib setup の SetupNeed.connection) */
-  need: { backend: readonly string[]; feature: readonly string[]; always: boolean; connection?: readonly string[] };
+  /**
+   * connection = 用途が開いていれば出る外部の提供元の名前(lib setup の SetupNeed.connection)、
+   * messagingChannel = 入っていれば出る送信チャンネル "<鍵>" か "<鍵>.<業者>"(SetupNeed.messagingChannel)
+   */
+  need: { backend: readonly string[]; feature: readonly string[]; always: boolean; connection?: readonly string[]; messagingChannel?: readonly string[] };
   after: readonly string[];
   /** セットアップ定義の env の名前 */
   env: readonly string[];
@@ -42,6 +45,8 @@ export type StatusFacts = {
   featureLabels?: Readonly<Record<string, string>>;
   /** 外部の提供元の名前 → 開いた用途の人の言葉の名前(auth の openConnectionUses と用途の項目の label。開いた用途の無い提供元は無い) */
   connections?: Readonly<Record<string, readonly string[]>>;
+  /** 入っている送信チャンネルの鍵 → 業者の名前(項目が持たなければ null)と人の言葉の名前 */
+  messagingChannels?: Readonly<Record<string, { provider: string | null; label: string }>>;
 };
 
 /**
@@ -59,7 +64,7 @@ export type EnvPresence = {
   fallbackIsSample?: (name: string) => boolean;
 };
 
-/** セットアップ定義の要り方: always / backend・feature・connection が合った / 合わなかった / need.backend の口が選択表に無い / need が空(任意、guild D3) */
+/** セットアップ定義の要り方: always / backend・feature・connection・messagingChannel が合った / 合わなかった / need.backend の口が選択表に無い / need が空(任意、guild D3) */
 export type NeedKind = "always" | "matched" | "unmatched" | "unselected" | "optional";
 
 export type ServiceState = "done" | "missing" | "unused" | "unselected";
@@ -98,22 +103,31 @@ export function missingPorts(facts: StatusFacts): string[] {
   return [...new Set(facts.ports ?? [])].filter((port) => facts.selection[port] === undefined).sort();
 }
 
+/** need.messagingChannel の入っている送信チャンネル(業者まで書いた物は業者も同じ時だけ)の人の言葉の名前 */
+function openChannelLabels(service: StatusService, facts: StatusFacts): string[] {
+  return (service.need.messagingChannel ?? []).flatMap((name) => {
+    const dot = name.indexOf(".");
+    const channel = facts.messagingChannels?.[dot < 0 ? name : name.slice(0, dot)];
+    return channel && (dot < 0 || channel.provider === name.slice(dot + 1)) ? [channel.label] : [];
+  });
+}
+
 /**
  * セットアップ定義の要り方。always、need.backend の "<口>.<実装>" が選択表の選んだ実装、need.feature の規則が開いている、
- * need.connection の提供元に開いた用途がある、のどれか 1 つで出る(OR)
+ * need.connection の提供元に開いた用途がある、need.messagingChannel の送信チャンネルが入っている、のどれか 1 つで出る(OR)
  */
 export function needOf(service: StatusService, facts: StatusFacts): NeedKind {
   if (service.need.always) return "always";
   const { backend, feature } = service.need;
   const connection = service.need.connection ?? [];
-  if (backend.length === 0 && feature.length === 0 && connection.length === 0) return "optional";
+  if (backend.length === 0 && feature.length === 0 && connection.length === 0 && (service.need.messagingChannel ?? []).length === 0) return "optional";
   const backendHit = backend.some((key) => {
     const dot = key.indexOf(".");
     return dot > 0 && facts.selection[key.slice(0, dot)] === key.slice(dot + 1);
   });
   const featureHit = feature.some((name) => facts.features[name] === true);
   const connectionHit = connection.some((provider) => (facts.connections?.[provider] ?? []).length > 0);
-  if (backendHit || featureHit || connectionHit) return "matched";
+  if (backendHit || featureHit || connectionHit || openChannelLabels(service, facts).length > 0) return "matched";
   const unselected = new Set(missingPorts(facts));
   return backend.some((key) => unselected.has(key.slice(0, key.indexOf(".")))) ? "unselected" : "unmatched";
 }
@@ -229,7 +243,7 @@ export const FEATURE_WORD = { all: "全機能", optional: "任意", none: "-" } 
 const ITEM_JOIN = "・";
 
 /**
- * 利用機能の列: always か選んだ実装で出る = 全機能、need.feature = 規則の名前(閉じた物は「(無効)」)と need.connection の開いた用途の名前、need が空 = 任意、どれも無い = -
+ * 利用機能の列: always か選んだ実装で出る = 全機能、need.feature = 規則の名前(閉じた物は「(無効)」)と need.connection の開いた用途の名前と need.messagingChannel の入っている送信チャンネルの名前、need が空 = 任意、どれも無い = -
  */
 export function featuresOf(service: StatusService, facts: StatusFacts): string {
   if (service.need.always) return FEATURE_WORD.all;
@@ -242,9 +256,10 @@ export function featuresOf(service: StatusService, facts: StatusFacts): string {
   const named = [
     ...service.need.feature.map((name) => `${facts.featureLabels?.[name] ?? name}${facts.features[name] === true ? "" : "(無効)"}`),
     ...new Set(connection.flatMap((provider) => facts.connections?.[provider] ?? [])),
+    ...openChannelLabels(service, facts),
   ];
   if (named.length > 0) return named.join(ITEM_JOIN);
-  return service.need.backend.length === 0 && connection.length === 0 ? FEATURE_WORD.optional : FEATURE_WORD.none;
+  return service.need.backend.length === 0 && connection.length === 0 && (service.need.messagingChannel ?? []).length === 0 ? FEATURE_WORD.optional : FEATURE_WORD.none;
 }
 
 /** 1 つのファイルでの定義の状態 → 表の言葉(選択表に無い口の定義は未設定に数える。済で手元にだけある名前がある = 手元のみ（デプロイ時に反映）、でなく Vercel で満たした名前がある = 設定済み（Vercel）) */

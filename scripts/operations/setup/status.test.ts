@@ -239,6 +239,24 @@ test("need.connection: 提供元に開いた用途があれば出て(値なし =
   assert.deepEqual([g.files[".env.development"], l.files[".env.development"].state, xs.files[".env.development"].state], [{ state: "missing", missing: ["GOOGLE_ID"] }, "done", "unused"]);
 });
 
+test("need.messagingChannel: 送信チャンネルが入っていれば出る。業者まで書いた物は業者が同じ時だけ(切・替えたリポでは対象外)", () => {
+  const twilio = service("twilio", { need: { backend: ["phoneVerification.twilio"], feature: [], always: false, messagingChannel: ["sms.twilio"] }, env: ["TWILIO_SENDER"] });
+  const push = service("push", { need: { backend: [], feature: [], always: false, messagingChannel: ["push"] } });
+  const open = (provider: string | null) => ({ ...facts, messagingChannels: { sms: { provider, label: "SMS" }, push: { provider: null, label: "プッシュ" } } });
+  assert.equal(needOf(twilio, facts), "unmatched", "切");
+  assert.equal(featuresOf(twilio, facts), "-");
+  assert.equal(needOf(twilio, open("twilio")), "matched", "電話の確認が firebase でも出る");
+  assert.equal(featuresOf(twilio, open("twilio")), "SMS");
+  assert.equal(needOf(twilio, open("acme")), "unmatched", "業者を替えた");
+  assert.equal(needOf(push, open("acme")), "matched", "業者を書かなければ鍵だけを見る");
+  assert.equal(needOf(push, facts), "unmatched", "任意の定義とは読まない");
+  const selected = { ...facts, selection: { phoneVerification: "twilio" } };
+  assert.equal(needOf(twilio, selected), "matched");
+  assert.equal(featuresOf(twilio, selected), "全機能");
+  const [row] = serviceStatuses([twilio], open("twilio"), [env(".env.development", {})]);
+  assert.deepEqual(row.files[".env.development"], { state: "missing", missing: ["TWILIO_SENDER"] });
+});
+
 test("箱の表: 区分の順、rows one は使われている定義を 1 行に(自動生成は件数)、rows each は定義ごと。状態の言葉とホスティングの行", () => {
   const always = { backend: [], feature: [], always: true };
   const services = [

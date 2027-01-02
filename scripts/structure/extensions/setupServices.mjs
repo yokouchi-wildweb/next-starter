@@ -7,6 +7,7 @@
 // - env の項目の印: optionalIn・publicUrlIn は段(development | production)の配列、fallback は optionalIn がある時の 1 行
 // - label は空でない文字列(表の採用サービスの短い名前)
 // - need.connection は在る外部の提供元の名前(lib authBackend の増設点 connectionProviders の項目の名前)
+// - need.messagingChannel の "<鍵>" か "<鍵>.<業者>" の鍵は在る送信チャンネル(messaging の点 messagingChannels の項目の名前)。業者の名前は字面で読めないので照らさない
 // - category は区分の語彙(src/lib/setup/categories.mjs の SETUP_CATEGORIES)のどれか。無い・語彙に無いは失敗(fork も。要る区分は /order next-starter)
 
 import { readFileSync } from "node:fs";
@@ -22,6 +23,9 @@ export const SETUP_SERVICES_POINT = "setupServices";
 /** 外部の提供元の点(need.connection の名前の在りか) */
 export const CONNECTION_PROVIDERS_OWNER = "src/lib/authBackend";
 export const CONNECTION_PROVIDERS_POINT = "connectionProviders";
+/** 送信チャンネルの点(need.messagingChannel の鍵の在りか) */
+export const MESSAGING_CHANNELS_OWNER = "src/domains/core/messaging";
+export const MESSAGING_CHANNELS_POINT = "messagingChannels";
 const SERVICE_EXPORT = "service";
 /** セットアップ定義の手順の文書の置き場(セットアップ定義の名前 = ページ名、guild D7) */
 const GUIDE_DIR = "docs/setup/services";
@@ -46,7 +50,7 @@ export function upstreamJudge(repoRoot) {
 
 /**
  * @typedef {{ optionalIn: string[], publicUrlIn: string[], fallback: string }} SetupEnvMark
- * @typedef {{ title: string, label: string, category: string, need: { backend: string[], feature: string[], always: boolean, connection: string[] }, after: string[], env: string[], envMarks: Record<string, SetupEnvMark>, markProblems: string[], humanOnly: string[], guide: unknown }} SetupServiceRead
+ * @typedef {{ title: string, label: string, category: string, need: { backend: string[], feature: string[], always: boolean, connection: string[], messagingChannel: string[] }, after: string[], env: string[], envMarks: Record<string, SetupEnvMark>, markProblems: string[], humanOnly: string[], guide: unknown }} SetupServiceRead
  */
 
 /**
@@ -107,7 +111,7 @@ export function readSetupService(item) {
       title: typeof v.title === "string" ? v.title : "",
       label: typeof v.label === "string" ? v.label.trim() : "",
       category: typeof v.category === "string" ? v.category : "",
-      need: { backend: strings(need.backend), feature: strings(need.feature), always: need.always === true, connection: strings(need.connection) },
+      need: { backend: strings(need.backend), feature: strings(need.feature), always: need.always === true, connection: strings(need.connection), messagingChannel: strings(need.messagingChannel) },
       after: strings(v.after),
       env,
       envMarks,
@@ -125,10 +129,11 @@ export function readSetupService(item) {
  *   services: { name: string, path: string, text: string }[],
  *   isUpstream: (path: string) => boolean,
  *   providers?: readonly string[],
- * }} input implementations = 選ぶ点の項目(key = "<口>.<実装>")、services = 点 setupServices の項目、providers = 外部の提供元の項目の名前(点 connectionProviders。無い = need.connection を照らさない)
+ *   channels?: readonly string[],
+ * }} input implementations = 選ぶ点の項目(key = "<口>.<実装>")、services = 点 setupServices の項目、providers = 外部の提供元の項目の名前(点 connectionProviders。無い = need.connection を照らさない)、channels = 送信チャンネルの項目の名前(点 messagingChannels。無い = need.messagingChannel を照らさない)
  * @returns {{ problems: string[], warnings: string[] }}
  */
-export function checkSetupServices({ implementations, services, isUpstream, providers }) {
+export function checkSetupServices({ implementations, services, isUpstream, providers, channels }) {
   /** @type {string[]} */
   const problems = [];
   /** @type {string[]} */
@@ -149,6 +154,7 @@ export function checkSetupServices({ implementations, services, isUpstream, prov
     for (const after of service.after) if (!read.has(after)) problems.push(`${path}: after の ${after} は無いセットアップ定義(セットアップ定義の名前 = <持ち主>/plugs/setupServices/<名前>.ts のファイル名)`);
     if (typeof service.guide !== "string" || !guide(name).test(service.guide)) problems.push(`${path}: guide は ${GUIDE_DIR}/${name}.md(#見出し 可。セットアップ定義の名前 = ページ名)`);
     if (providers) for (const provider of service.need.connection) if (!providers.includes(provider)) problems.push(`${path}: need.connection の ${provider} は在る外部の提供元でない(lib authBackend の増設点 connectionProviders の項目の名前。在る提供元: ${[...providers].sort().join(", ")})`);
+    if (channels) for (const name of service.need.messagingChannel) if (!channels.includes(name.split(".")[0])) problems.push(`${path}: need.messagingChannel の ${name} は在る送信チャンネルでない("<鍵>" か "<鍵>.<業者>"。鍵 = messaging の増設点 messagingChannels の項目の名前。在る送信チャンネル: ${[...channels].sort().join(", ")})`);
     for (const key of service.need.backend) if (!keys.has(key)) problems.push(`${path}: need.backend の ${key} は在る実装でない("<口>.<実装>" = 選ぶ点の select.port と項目の名前。在る実装: ${[...keys].sort().join(", ")})`);
   }
   for (const impl of implementations) {

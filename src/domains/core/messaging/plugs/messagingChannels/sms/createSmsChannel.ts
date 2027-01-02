@@ -107,6 +107,7 @@ export function createSmsChannel(deps: SmsChannelDeps): MessageChannel {
     label: "SMS",
     addressing: "user",
     enabled: deps.enabled,
+    provider: sender.provider,
     // 宣伝は送らない(1 通ごとに費用が掛かり、SMS 用の同意と停止の案内も持たない、D27)
     refusesPromotion: true,
     get connectHref() {

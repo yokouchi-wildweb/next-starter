@@ -16,6 +16,11 @@ export type SetupNeed = {
    * 開いた用途の判定は auth の持ち物で、lib は名前だけ持つ(事実は pnpm ops setup status が集めて渡す)
    */
   connection?: readonly string[];
+  /**
+   * 入っていれば出す messaging の送信チャンネル(点 messagingChannels の項目の名前 = 鍵)。"<鍵>"(例 "push")か、送る業者まで絞る "<鍵>.<業者>"(例 "sms.twilio"。
+   * 業者 = 送信チャンネルの項目の provider。業者を替えたリポでは出ない)。入っているかは messaging の持ち物で、lib は名前だけ持つ(事実は pnpm ops setup status が集めて渡す)
+   */
+  messagingChannel?: readonly string[];
 };
 
 /** 環境変数の値の手に入れ方 */

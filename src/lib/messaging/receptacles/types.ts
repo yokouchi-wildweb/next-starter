@@ -120,6 +120,8 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
    * 値は項目が自分の設定から読む(例 line = messaging の config。fork は src/config の上書きで開ける)。門の機能ではない
    */
   enabled?: boolean;
+  /** 送る業者の名前(例 sms = "twilio")。セットアップ定義の need.messagingChannel の "<鍵>.<業者>" が照らす。業者を替えられる送信チャンネルが持つ */
+  provider?: string;
   /**
    * 宣伝(種別の性質 consentRequired)をこの経路で送るのに、宣伝のメールの門と利用者の同意が要るか(既定 false、D229)。
    * 上流は email だけ true(特定電子メール法の事前の同意)。fork の経路も同じ扱いにするなら true

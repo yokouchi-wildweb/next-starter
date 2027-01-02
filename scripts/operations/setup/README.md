@@ -35,12 +35,13 @@ pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.producti
 ### status
 
 - 引数: `--json`(下の形で出す)・`--offline`(Vercel の名前を読まない)
-- 読む物: セットアップ定義(生成器と同じ探し方 `planExtensions` とセットアップ定義の読み手 `readSetupService`、`scripts/structure/extensions/`)・区分の語彙(`@/lib/setup/node.mjs` の `SETUP_CATEGORIES`)・選ぶ点の口(`select.port`)・`backend-selection.json`・機能の開閉と名前(`@/featureGate/node` の規則の `enabled()`・`label`)・外部の提供元の開いた用途(auth の設定 `connections`・用途の項目(auth の点 `connectionUses`、字面で名前・ドメイン・`label`)・門番の `domainOpen` → auth の `openConnectionUses`)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)・Vercel のリンクのファイル(`.vercel/project.json` か `.vercel/repo.json`、`scripts/operations/vercel/lib.vercel.mjs` の `vercelLinkFiles`)・リンクがあり `--offline` でない時は Vercel の本番の環境変数の名前(`readVercelProductionNames`、名前だけ)
+- 読む物: セットアップ定義(生成器と同じ探し方 `planExtensions` とセットアップ定義の読み手 `readSetupService`、`scripts/structure/extensions/`)・区分の語彙(`@/lib/setup/node.mjs` の `SETUP_CATEGORIES`)・選ぶ点の口(`select.port`)・`backend-selection.json`・機能の開閉と名前(`@/featureGate/node` の規則の `enabled()`・`label`)・外部の提供元の開いた用途(auth の設定 `connections`・用途の項目(auth の点 `connectionUses`、字面で名前・ドメイン・`label`)・門番の `domainOpen` → auth の `openConnectionUses`)・入っている送信チャンネル(messaging の一覧の `enabled`・`provider`・`label`。読めなければ警告して、どれも入っていないとして数える)・`.env.development` と `.env.production`(無いファイル = どの名前も入っていない)・Vercel のリンクのファイル(`.vercel/project.json` か `.vercel/repo.json`、`scripts/operations/vercel/lib.vercel.mjs` の `vercelLinkFiles`)・リンクがあり `--offline` でない時は Vercel の本番の環境変数の名前(`readVercelProductionNames`、名前だけ)
 - セットアップ定義が出るか(どれか 1 つで出る):
   - `need.always`
   - `need.backend` の `"<口>.<実装>"` が `backend-selection.json` の選んだ実装
   - `need.feature` の機能が開いている
   - `need.connection` の提供元に開いた用途がある(設定 `connections` で enabled ∧ 用途の項目のドメインが開。提供元の鍵の有無は数えない)
+  - `need.messagingChannel` の送信チャンネルが入っている(`"<鍵>.<業者>"` と書いた物は業者も同じ時だけ)
 - 選択表に鍵の無い口: 一覧の前に口ごとに 1 行(`pnpm workflow backend-selection fill` で今の env から書く)。その口を `need.backend` に持つセットアップ定義は、使わないと数えず「選択表に無い」
 - ファイルごとの状態(入っている = 値が空でない):
   - 出るセットアップ定義: env が全部入っている = 済、欠け = 足りない(欠けた名前)
@@ -55,9 +56,9 @@ pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.producti
 - Vercel の名前を読んでいない時(リンクなし・`--offline`・読めない)に本番のファイルに足りない物が 1 つでもあれば末尾に 1 行: 本番の値を Vercel にだけ置くなら `pnpm ops vercel env-ls production` で確かめる
 - 出力 1 = 箱の表(列: 区分 / 採用サービス / 利用機能 / 開発環境(`.env.development`)/ 本番環境(`.env.production`))
   - 行 = 区分の語彙の順。`rows: "one"` = 区分で 1 行(採用サービス = 使われている定義の `label` を「・」で。`summary: "generated"` の区分は「自動生成(N 件)」、使われている定義が無ければ `-`)、`rows: "each"` = 定義ごとに 1 行
-  - 使われている = 出る(always / 選んだ実装 / 開いた機能 / 開いた用途)・口が選択表に無い・任意で値が 1 つでもある
+  - 使われている = 出る(always / 選んだ実装 / 開いた機能 / 開いた用途 / 入っている送信チャンネル)・口が選択表に無い・任意で値が 1 つでもある
   - 状態の言葉: 設定済み(定義が全部 済)/ 手元のみ（デプロイ時に反映）(済で、手元にだけあり Vercel に無い名前がある)/ 設定済み（Vercel）(済で、Vercel で満たした名前がある)/ 未設定(どれかが足りない、か口が選択表に無い)/ 対象外(使わない・任意で値が無い)
-  - 利用機能: always か選んだ実装で出る = 全機能、`need.feature` = 規則の `label`(閉じた機能は「(無効)」)と `need.connection` の開いた用途の `label`(例 ログイン・通知)、need が空 = 任意、ほか = `-`。1 行に複数の定義なら全機能が勝ち、機能の名前は重ねない。状態は 未設定 > 手元のみ（デプロイ時に反映）> 設定済み（Vercel）> 設定済み > 対象外
+  - 利用機能: always か選んだ実装で出る = 全機能、`need.feature` = 規則の `label`(閉じた機能は「(無効)」)と `need.connection` の開いた用途の `label`(例 ログイン・通知)と `need.messagingChannel` の送信チャンネルの `label`(例 SMS)、need が空 = 任意、ほか = `-`。1 行に複数の定義なら全機能が勝ち、機能の名前は重ねない。状態は 未設定 > 手元のみ（デプロイ時に反映）> 設定済み（Vercel）> 設定済み > 対象外
   - 最後の行 = ホスティング: Vercel・全機能・開発環境 `-`・本番環境 連携済み(リンクのファイルがある)/ 未連携(ネットは読まない)
 - 出力 2 = 表の下: 自動生成の区分の中身(`<区分>の自動生成(N 件): <label>・…`)と「未設定の内訳・注意」(未設定・注意・手元にだけある名前のある定義ごとに `- <区分> <label>(<名前>: <題>)  (after: … / 人: …)  <手順のページ>`、その下にファイルごとの `未設定 <名前>`・`未設定(選択表に口が無い)`・`注意: <fallback>`・`手元のみ <名前, …>(次の本番デプロイ pnpm live で Vercel に足される)`)
 - `--json`: `{ missingPorts: [口], services: [{ name, title, label, category, features, guide, after, humanOnly, need: "always" | "matched" | "unmatched" | "unselected" | "optional", files: { "<ファイル>": { state: "done" | "missing" | "unused" | "unselected", missing: [名前], localUrl?: [名前], fallback?: [注意], vercel?: [Vercel で満たした名前], localOnly?: [手元にだけあり Vercel に無い名前] } } }], table: [{ category, categoryLabel, service, services: [名前], features, cells: { "<ファイル>": 状態の言葉 } }], hosting: { service, linked, vercel?: "read" | "offline" | "unread", why?: 理由 } }`(`hosting.vercel` はリンクがある時だけ)

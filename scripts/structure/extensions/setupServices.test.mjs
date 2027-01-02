@@ -4,6 +4,7 @@
 // - セットアップ定義の形: after の無いセットアップ定義・guide の住所の違い・need.backend の在らない実装・字面でないセットアップ定義・env の項目の印(optionalIn・publicUrlIn・fallback)
 // - 区分: category が無い・語彙に無いは失敗(fork の定義も)。label が無い・空も失敗
 // - need.connection: 外部の提供元(点 connectionProviders)の名前でなければ失敗
+// - need.messagingChannel: 送信チャンネル(点 messagingChannels)の名前でなければ失敗(業者は照らさない)
 // - 上流の見分け: src/lib/CATALOG.md の最初の節の lib と src/domains/core/ が上流
 // 実行: pnpm test scripts/structure/extensions/setupServices.test.mjs
 
@@ -81,10 +82,22 @@ test("need.connection は在る外部の提供元の名前(providers を渡し�
   const typo = service("src/lib/x", "x", body({ need: `{ connection: ["twitter"] }`, guide: "docs/setup/services/x.md" }));
   const read = readSetupService(google);
   assert.ok(!("problem" in read));
-  assert.deepEqual(read.service.need, { backend: [], feature: [], always: false, connection: ["google"] });
+  assert.deepEqual(read.service.need, { backend: [], feature: [], always: false, connection: ["google"], messagingChannel: [] });
   const { problems } = checkSetupServices({ implementations: [], services: [google, typo], isUpstream: upstream, providers: ["google", "line", "x"] });
   assert.equal(problems.length, 1);
   assert.match(problems[0], /need\.connection の twitter は在る外部の提供元でない.*google, line, x/);
+  assert.deepEqual(checkSetupServices({ implementations: [], services: [typo], isUpstream: upstream }).problems, []);
+});
+
+test("need.messagingChannel の鍵は在る送信チャンネルの名前(channels を渡した時だけ照らす)。業者は照らさない", () => {
+  const sms = service("src/lib/acmeSms", "acmeSms", body({ need: `{ messagingChannel: ["sms.acme", "push"] }`, guide: "docs/setup/services/acmeSms.md" }));
+  const typo = service("src/lib/acmeTypo", "acmeTypo", body({ need: `{ messagingChannel: ["smss.acme"] }`, guide: "docs/setup/services/acmeTypo.md" }));
+  const read = readSetupService(sms);
+  assert.ok("service" in read);
+  assert.deepEqual(read.service.need.messagingChannel, ["sms.acme", "push"]);
+  const { problems } = checkSetupServices({ implementations: [], services: [sms, typo], isUpstream: upstream, channels: ["email", "push", "sms"] });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /acmeTypo\.ts: need\.messagingChannel の smss\.acme は在る送信チャンネルでない.*email, push, sms/);
   assert.deepEqual(checkSetupServices({ implementations: [], services: [typo], isUpstream: upstream }).problems, []);
 });
 
