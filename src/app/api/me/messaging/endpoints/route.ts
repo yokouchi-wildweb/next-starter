@@ -1,7 +1,7 @@
 // src/app/api/me/messaging/endpoints/route.ts
 //
 // 本人の端末の帳簿(プッシュの購読トークン・電話番号など)。利用者は user.userId に束ねる(client の id は信じない)。
-// GET 一覧 / POST 登録(body { channel, address, kind?, metadata? })/ DELETE ?id= 本人の行を消す
+// GET 一覧 / POST 登録(body { channel, address, kind?, metadata?, keys? })/ DELETE ?id= 本人の行を消す
 // 機能の門は持たない(送る口と同じく常に開)。受け付ける送信チャンネルは帳簿を読む送信チャンネルだけ(src/domains/core/messaging/services/server/endpoints/README.md)
 
 import { NextResponse } from "next/server";

@@ -15,7 +15,7 @@
 - `message_templates` / `message_template_versions`（`template.ts`）: テンプレートと版（カテゴリー・レイアウト `layout` / `layout_version`・欄の中身 `values`・専用の埋め込み情報の宣言 `vars`、送信チャンネルの列は無い。`UNIQUE(template_id, version)`、版は追記だけ）
 - `message_preferences`（`preference.ts`）: 止めた カテゴリー × 送信チャンネル × 種別（止めた時だけ行。`kind` は NOT NULL 既定 `"*"`）。`UNIQUE(user_id, category, channel, kind)`（素の列の uniqueIndex。NULL と NULLS NOT DISTINCT は drizzle-kit の push が往復しないので使わない。衝突の先も 4 列 = `MESSAGE_PREFERENCE_CONFLICT_TARGET`）。`source`・`source_message_key`・`source_dispatch_id`
 - `message_suppressions`（`preference.ts`）: 宛先の停止（`address_hash`）。`UNIQUE(channel, address_hash, scope)`、`scope` `"*"` = 全カテゴリー
-- `message_endpoints`（`endpoint.ts`）: 端末の帳簿。`UNIQUE(channel, address)`
+- `message_endpoints`（`endpoint.ts`）: 端末の帳簿。`UNIQUE(channel, address)`。`subscription_keys` jsonb（購読の鍵。秘密、DTO・記録に出さない）・`registered_at`（最後に登録した時刻。登録し直しのたびに今になる）
 - `message_idempotency_keys`（`idempotencyKey.ts`）: 保持の掃除が送信を消す時に冪等の鍵を移す先（FK なし）
 - `message_overrides`（`override.ts`）: テキストの編集（`field_path` = レイアウトの欄の鍵、`layout_version` = 保存した時のレイアウトの版）。`UNIQUE(message_key, field_path)`
 

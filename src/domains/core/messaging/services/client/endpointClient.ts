@@ -27,7 +27,7 @@ export async function listMessageEndpoints(): Promise<MessageEndpointDto[]> {
   }
 }
 
-/** 宛先を登録する(同じ宛先は更新して有効に戻す。他人の宛先は 409) */
+/** 宛先を登録する(同じ宛先は更新し、入切は変えない。他人の宛先は送信チャンネルの宣言があれば付け替え、無ければ 409) */
 export async function registerMessageEndpoint(input: RegisterMessageEndpointInput): Promise<MessageEndpointDto> {
   try {
     const res = await axios.post<{ endpoint: MessageEndpointDto }>(BASE, input);

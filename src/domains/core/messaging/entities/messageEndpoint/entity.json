@@ -40,6 +40,12 @@
       }
     },
     {
+      "name": "subscription_keys",
+      "column": {
+        "type": "jsonb"
+      }
+    },
+    {
       "name": "is_active",
       "column": {
         "type": "boolean",
@@ -51,6 +57,16 @@
       "name": "last_used_at",
       "column": {
         "type": "timestamp with time zone"
+      }
+    },
+    {
+      "name": "registered_at",
+      "column": {
+        "type": "timestamp with time zone",
+        "notNull": true,
+        "default": {
+          "sql": "now()"
+        }
       }
     },
     {

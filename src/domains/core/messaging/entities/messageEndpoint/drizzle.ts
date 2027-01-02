@@ -17,8 +17,14 @@ export const MessageEndpointTable = pgTable(
     kind: text("kind"),
     /** 付加情報（秘密は入れない） */
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    /** 購読の鍵（送信チャンネルが endpoint.keys を宣言した時だけ。秘密: DTO・誤りの文・記録に出さない） */
+    subscription_keys: jsonb("subscription_keys").$type<Record<string, string>>(),
     is_active: boolean("is_active").notNull().default(true),
     last_used_at: timestamp("last_used_at", { withTimezone: true }),
+    /** 最後に登録した時刻（登録し直し・付け替えのたびに今になる） */
+    registered_at: timestamp("registered_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

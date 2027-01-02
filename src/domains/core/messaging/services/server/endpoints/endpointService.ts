@@ -4,8 +4,11 @@
 // - 受け付ける送信チャンネル: 送信チャンネルの受け口に項目があり、enabled で、自前の宛先の引き方(resolveAddresses)を持たない送信チャンネル
 //   (= 帳簿を読む送信チャンネル。上流の email・inApp・line は自前の帳簿なので受け付けない。push・SMS などは fork が足す)
 // - 宛先の形: 送信チャンネルの項目の宣言(MessageChannel.endpoint.address の zod)があればそれで検査し、無ければ汎用の形だけ
-// - 登録: 本人の (channel, address) があれば更新して有効に戻す。他人の (channel, address) は付け替えない(409)
-// - 返すのは安全な DTO(宛先は末尾 6 文字、metadata は返さない)
+// - 購読の鍵: 送信チャンネルの項目が endpoint.keys を宣言した時だけ受け、その時は必須。値は誤りの文にも出さない
+// - 登録: 本人の (channel, address) があれば更新する(入切は変えない = 本人が切にした端末は登録し直しても切のまま)。
+//   他人の (channel, address) は、項目が endpoint.transfer を宣言した時だけ付け替える(鍵の宣言もあれば鍵の一致も見る)。ほかは 409
+// - 登録・登録し直し・付け替えのたびに registered_at が今になる
+// - 返すのは安全な DTO(宛先は末尾 6 文字、metadata と購読の鍵は返さない)
 
 import type { MessageChannel } from "@/lib/messaging";
 import { DomainError } from "@/lib/errors";
@@ -24,6 +27,8 @@ export type EndpointServiceDeps = {
 };
 
 const HINT_LENGTH = 6;
+/** 読んでから書くまでに行が変わった時(同時の登録)に、読み直しを含めて通す回数 */
+const REGISTER_ATTEMPTS = 2;
 
 export function toEndpointDto(row: MessageEndpoint): MessageEndpointDto {
   return {
@@ -57,44 +62,90 @@ function parseAddress(channel: MessageChannel, address: string): string {
   return parsed.data;
 }
 
+/**
+ * 送信チャンネルの項目が宣言した購読の鍵の形(MessageChannel.endpoint.keys)で検査する。宣言が無ければ null。
+ * 誤りの文に zod の文を載せない(届いた値を含みうる)
+ * @throws DomainError(400) 宣言が無いのに鍵がある・宣言があるのに鍵が無い・形に合わない
+ */
+function parseKeys(channel: MessageChannel, keys: Record<string, string> | undefined): Record<string, string> | null {
+  const shape = channel.endpoint?.keys;
+  if (!shape) {
+    if (keys) throw new DomainError(`送信方法 ${channel.key} は購読の鍵を受け付けません`, { status: 400 });
+    return null;
+  }
+  if (!keys) throw new DomainError(`送信方法 ${channel.key} の登録には購読の鍵が要ります`, { status: 400 });
+  const parsed = shape.safeParse(keys);
+  if (!parsed.success) throw new DomainError(`送信方法 ${channel.key} の購読の鍵の形が正しくありません`, { status: 400 });
+  return { ...parsed.data };
+}
+
+/** 購読の鍵が名前も値も全部一致するか(残した鍵が無い行は一致しない) */
+function sameKeys(stored: Record<string, string> | null, given: Record<string, string>): boolean {
+  if (!stored) return false;
+  const names = Object.keys(given);
+  return names.length === Object.keys(stored).length && names.every((name) => stored[name] === given[name]);
+}
+
+/** 他人の行を、届いた登録で付け替えてよいか */
+function canTransfer(channel: MessageChannel, row: MessageEndpoint, keys: Record<string, string> | null): boolean {
+  if (!channel.endpoint?.transfer) return false;
+  return keys === null || sameKeys(row.subscription_keys, keys);
+}
+
 export function createEndpointService(deps: EndpointServiceDeps) {
   return {
     /**
-     * 本人の宛先を登録する(同じ宛先の本人の行は更新して有効に戻す)。
-     * @throws DomainError(400) 入力の誤り・帳簿を読まない送信チャンネル / DomainError(409) 他人が登録した宛先
+     * 本人の宛先を登録する(同じ宛先の本人の行は更新し、入切は変えない。他人の行は送信チャンネルの宣言があれば付け替える)。
+     * @throws DomainError(400) 入力の誤り・帳簿を読まない送信チャンネル / DomainError(409) 付け替えられない他人の宛先
      */
     async registerEndpoint(userId: string, input: unknown): Promise<MessageEndpointDto> {
       const parsed = RegisterMessageEndpointInputSchema.safeParse(input);
       if (!parsed.success) {
         throw new DomainError("端末の登録の入力が正しくありません", { status: 400 });
       }
-      const { channel, kind, metadata } = parsed.data;
-      if (!isLedgerChannel(deps.channels, channel)) {
-        throw new DomainError(`送信方法 ${channel} は端末の登録を受け付けません(帳簿を読む送信方法だけ)`, { status: 400 });
+      const { kind, metadata } = parsed.data;
+      if (!isLedgerChannel(deps.channels, parsed.data.channel)) {
+        throw new DomainError(`送信方法 ${parsed.data.channel} は端末の登録を受け付けません(帳簿を読む送信方法だけ)`, { status: 400 });
       }
-      const address = parseAddress(deps.channels[channel], parsed.data.address);
-      const now = deps.now();
-      const existing = await deps.store.findByChannelAddress(channel, address);
-      if (existing && existing.user_id !== userId) {
-        // 他人の宛先を自分へ付け替えない(乗っ取りを防ぐ)
-        throw new DomainError("この宛先は別の利用者が登録しています", { status: 409 });
-      }
-      const row = existing
-        ? await deps.store.update(existing.id, {
+      const channel = deps.channels[parsed.data.channel];
+      const address = parseAddress(channel, parsed.data.address);
+      const keys = parseKeys(channel, parsed.data.keys);
+
+      for (let attempt = 0; attempt < REGISTER_ATTEMPTS; attempt += 1) {
+        const now = deps.now();
+        /** 新しい登録の中身(付け替えた行に前の人の物を残さないため、行を入れる時と同じ物で全部書き替える) */
+        const fresh = {
+          user_id: userId,
+          kind: kind ?? null,
+          metadata: metadata ?? null,
+          subscription_keys: keys,
+          is_active: true,
+          last_used_at: null,
+          registered_at: now,
+          createdAt: now,
+          updatedAt: now,
+        };
+        const existing = await deps.store.findByChannelAddress(channel.key, address);
+        let row: MessageEndpoint | null;
+        if (!existing) {
+          row = await deps.store.insert({ ...fresh, channel: channel.key, address });
+        } else if (existing.user_id === userId) {
+          row = await deps.store.updateOwned(existing.id, userId, {
             kind: kind ?? existing.kind,
             metadata: metadata ?? existing.metadata,
-            is_active: true,
+            subscription_keys: keys,
+            registered_at: now,
             updatedAt: now,
-          })
-        : await deps.store.insert({
-            user_id: userId,
-            channel,
-            address,
-            kind: kind ?? null,
-            metadata: metadata ?? null,
-            is_active: true,
           });
-      return toEndpointDto(row);
+        } else if (canTransfer(channel, existing, keys)) {
+          row = await deps.store.updateOwned(existing.id, existing.user_id, fresh);
+        } else {
+          // 宣言の無い・鍵の合わない他人の宛先は付け替えない(乗っ取りを防ぐ)
+          throw new DomainError("この宛先は別の利用者が登録しています", { status: 409 });
+        }
+        if (row) return toEndpointDto(row);
+      }
+      throw new DomainError("同じ宛先の登録が重なりました。もう一度お試しください", { status: 409 });
     },
 
     /**

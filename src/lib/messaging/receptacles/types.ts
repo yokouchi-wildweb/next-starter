@@ -107,7 +107,20 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
    * address の zod(例 push のトークン・E.164 の電話番号)。登録の口が検査し、通った値(trim などの変換後)を残す。
    * 無ければ汎用の形(1〜2048 文字)だけを見る
    */
-  endpoint?: { address: z.ZodType<string, z.ZodTypeDef, unknown> };
+  endpoint?: {
+    address: z.ZodType<string, z.ZodTypeDef, unknown>;
+    /**
+     * 購読の鍵の形(文字の値だけの平らな物。例 Web Push の p256dh と auth)。宣言すると登録に鍵が必須になり、通った値を残す。
+     * 宣言の無い送信チャンネルへ鍵を送ると 400。鍵は秘密: 本人へ返す形・誤りの文・記録に出さない
+     */
+    keys?: z.ZodType<Readonly<Record<string, string>>, z.ZodTypeDef, unknown>;
+    /**
+     * 別の人が同じ宛先を登録した時に、登録をその人へ付け替える(例 同じブラウザに別の人がログインした)。既定は付け替えず 409。
+     * keys も宣言していれば、残してある鍵と届いた鍵が全部一致した時だけ付け替える。
+     * 鍵の無い宣言では宛先を知っているだけで付け替わる → 宛先を他人が知りえない物(端末のトークン)の時だけ使う(電話番号では使わない)
+     */
+    transfer?: true;
+  };
   /**
    * 宛先の無い利用者を案内する先(サイト内のパスか URL。例 LINE の連携の入口)。好みの表で宛先の無い送信チャンネルに出す。
    * 連携の画面が無い送信チャンネルは持たない
