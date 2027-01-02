@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 import { expiryDeleteQuery, expiryRuleProblems } from "@/lib/cron";
+import { messagingConfig } from "@/domains/messaging/config";
 import { walletConfig } from "@/domains/wallet/config";
 import { getExpirationEnabledWalletTypes } from "@/domains/core/wallet/utils/expiration";
 import { readForkIdentity } from "@/lib/forkOwnership/node.mjs";
@@ -77,6 +78,15 @@ const TODAY: Record<string, { from: string; table: string; where: string; order:
     where: `"retain_until" < $1::timestamptz`,
     order: `"retain_until"`,
     pii: true,
+  },
+  // 新しい項目(長く登録し直されない端末の登録)
+  "messaging/messageEndpointsStale": {
+    from: "message_endpoints (registered_at + retention.endpointDays < now)",
+    table: "message_endpoints",
+    where: `"registered_at" < $1::timestamptz - make_interval(days => $2)`,
+    order: `"registered_at"`,
+    pii: true,
+    params: [NOW.toISOString(), messagingConfig.retention.endpointDays],
   },
   // 新しい項目(認証の基底の作り直し、指令 42): 本登録の札・メールのリンク(期限)・処理済みの提供元の出来事(30 日)
   "auth/registrationTicketsPrune": {
