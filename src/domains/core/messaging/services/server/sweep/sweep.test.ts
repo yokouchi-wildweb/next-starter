@@ -8,6 +8,7 @@
 // - グループ宛て(D58): 最初の 1 回で一員を送信の受信者の一覧へ書き(配達の行なし、送り始めの線より後の登録は外す)、その後は一覧だけから
 //   束ごとに配達の行。固定できない(門が閉・グループの誤り・時間の上限)送信は cancelled + cancelReason。お知らせは受信者ごと
 // - 送り始めの線(D58): 全員・ロール宛ては送信を作った時刻より後に登録した利用者を入れない
+// - 順番待ちの見張り(D10): 送る時刻を過ぎて残る行だけを数え、しきい値を超えた送信チャンネルを 1 行ずつ記録する。見張りの失敗は投げない
 // 実行: pnpm test src/domains/core/messaging/services/server/sweep
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,6 +22,7 @@ import { DomainError } from "@/lib/errors";
 import { MESSAGE_EXPAND_DONE } from "../../../constants/domain";
 import { createMessageSender } from "../sendMessage/sender";
 import { TEST_LAYOUTS, createTestChannel, testConfig } from "../sendMessage/testHelpers";
+import { MessageBacklogExceededError, backlogHits, reportBacklog } from "./backlog";
 import { pruneMessaging } from "./retention";
 import { continueDispatch, sweepMessages } from "./sweep";
 import { createMemoryWorld, createSweepDeps } from "./testHelpers";
@@ -614,4 +616,66 @@ test("送り始めの線(D58): 全員・ロール宛ては送信を作った時�
   const [all, role] = world.store.dispatches;
   assert.deepEqual(world.store.deliveries.filter((row) => row.dispatch_id === all.id).map((row) => row.user_id).sort(), ["u1", "u2", "u3"]);
   assert.deepEqual(world.store.deliveries.filter((row) => row.dispatch_id === role.id).map((row) => row.user_id).sort(), ["u2", "u3"]);
+});
+
+test("見張り(D10): しきい値は以上で当たり、0 は見ない。送信チャンネルごとに分ける", () => {
+  const backlog = [
+    { channel: "push", overdue: 2, oldestDueAt: later(-599) },
+    { channel: "email", overdue: 1, oldestDueAt: later(-600) },
+  ];
+  assert.deepEqual(backlogHits(backlog, { overdue: 2, oldestDelaySeconds: 600 }, T0), [
+    { channel: "push", metric: "overdue", value: 2, limit: 2 },
+    { channel: "email", metric: "oldestDelaySeconds", value: 600, limit: 600 },
+  ]);
+  assert.deepEqual(backlogHits(backlog, { overdue: 0, oldestDelaySeconds: 0 }, T0), []);
+});
+
+test("見張り(D10): 送る時刻を過ぎて残る行だけを数えて 1 行で記録し、宛先・利用者・本文を載せない", async () => {
+  const { world, deps, sender } = setup({ users: 5 });
+  const recipients = ["u1", "u2", "u3", "u4", "u5"].map((userId) => ({ userId }));
+  await sender.sendMessageToMany(notice, { recipients, vars: { item: "秘密の品" } });
+  const waiting = world.store.deliveries.filter((row) => row.status === "queued");
+  assert.equal(waiting.length, 3);
+  const reports: { error: Error; extra: Record<string, unknown> }[] = [];
+  const report = async (error: Error, extra: Record<string, unknown>) => void reports.push({ error, extra });
+
+  deps.setNow(later(600));
+  assert.equal(await reportBacklog(deps, report), 1);
+  assert.ok(reports[0].error instanceof MessageBacklogExceededError);
+  assert.deepEqual(reports[0].extra, { channel: "test", overdue: 3, oldestDelaySeconds: 600 });
+  assert.doesNotMatch(JSON.stringify([reports[0].error.message, reports[0].extra]), /addr-|u[1-5]|利用者|秘密/);
+
+  // 再送の待ち・先送り(送る時刻が先)と、送っている途中(lease)の行は数えない
+  waiting[0].next_attempt_at = later(601);
+  Object.assign(waiting[1], { status: "sending", locked_until: later(900) });
+  waiting[2].next_attempt_at = later(1);
+  assert.equal(await reportBacklog(deps, report), 0);
+  assert.equal(reports.length, 1);
+
+  // 送り切れば残りは無い
+  Object.assign(waiting[1], { status: "queued", locked_until: null });
+  deps.setNow(later(2000));
+  await sweep(deps);
+  assert.equal(await reportBacklog(deps, report), 0);
+});
+
+test("見張り(D10): 数える・記録するの失敗は投げない", async () => {
+  const { world, deps } = setup();
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    world.sweepStore.countOverdue = async () => {
+      throw new Error("db down");
+    };
+    assert.equal(await reportBacklog(deps, async () => {}), 0);
+    world.sweepStore.countOverdue = async () => [{ channel: "test", overdue: 99, oldestDueAt: T0 }];
+    assert.equal(
+      await reportBacklog(deps, async () => {
+        throw new Error("report down");
+      }),
+      0,
+    );
+  } finally {
+    console.warn = warn;
+  }
 });

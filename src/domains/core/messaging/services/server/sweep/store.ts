@@ -6,7 +6,7 @@
 // - グループ宛ての固定(D58): 同じ取引の savepoint で SET LOCAL statement_timeout の後に 1 文の INSERT … SELECT(時間の上限なら savepoint を戻し送信を止める)
 // - 消す: SKIP LOCKED の CTE で 1 文 = 最大 limit 行(auditLog の掃除と同じ形)。配達の重い列は同じ形の UPDATE で null にする
 
-import { and, asc, count, eq, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull, lt, lte, min, ne, notExists, or, sql } from "drizzle-orm";
 
 import { db, executeWrite, type TransactionClient } from "@/lib/drizzle";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
@@ -33,6 +33,15 @@ import {
 import type { ExpansionWrite, MessageRetentionStore, MessageSweepStore } from "./types";
 
 const IN_FLIGHT = ["queued", "sending"] as const;
+
+/** 送る時刻が来ていて、いま取れる配達の行(取る claimDue と、残りを数える countOverdue が使う) */
+function dueDeliveryWhere(now: Date) {
+  return and(
+    lte(MessageDeliveryTable.next_attempt_at, now),
+    inArray(MessageDeliveryTable.status, ["queued", "sent"]),
+    or(isNull(MessageDeliveryTable.locked_until), lt(MessageDeliveryTable.locked_until, now)),
+  );
+}
 
 /** db.execute の行(ドライバにより配列か { rows }) */
 function rowsOf<T>(result: unknown): T[] {
@@ -150,16 +159,10 @@ export function createDrizzleMessageSweepStore(executor: MessageStoreExecutor): 
     },
 
     async claimDue({ now, limit, leaseUntil, lockToken, dispatchId }) {
-      const conditions = [
-        lte(MessageDeliveryTable.next_attempt_at, now),
-        inArray(MessageDeliveryTable.status, ["queued", "sent"]),
-        or(isNull(MessageDeliveryTable.locked_until), lt(MessageDeliveryTable.locked_until, now)),
-      ];
-      if (dispatchId) conditions.push(eq(MessageDeliveryTable.dispatch_id, dispatchId));
       const due = executor
         .select({ id: MessageDeliveryTable.id })
         .from(MessageDeliveryTable)
-        .where(and(...conditions))
+        .where(and(dueDeliveryWhere(now), dispatchId ? eq(MessageDeliveryTable.dispatch_id, dispatchId) : undefined))
         .orderBy(asc(MessageDeliveryTable.next_attempt_at))
         .limit(limit)
         .for("update", { skipLocked: true });
@@ -168,6 +171,19 @@ export function createDrizzleMessageSweepStore(executor: MessageStoreExecutor): 
         .set({ status: "sending", locked_until: leaseUntil, lock_token: lockToken, updatedAt: now })
         .where(inArray(MessageDeliveryTable.id, due))
         .returning();
+    },
+
+    async countOverdue(now) {
+      const rows = await executor
+        .select({
+          channel: MessageDeliveryTable.channel,
+          overdue: count(),
+          oldestDueAt: min(MessageDeliveryTable.next_attempt_at),
+        })
+        .from(MessageDeliveryTable)
+        .where(dueDeliveryWhere(now))
+        .groupBy(MessageDeliveryTable.channel);
+      return rows.flatMap((row) => (row.oldestDueAt ? [{ ...row, oldestDueAt: row.oldestDueAt }] : []));
     },
 
     async updateClaimed(id, lockToken, patch, events) {

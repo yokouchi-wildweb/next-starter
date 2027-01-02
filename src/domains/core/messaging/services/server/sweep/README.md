@@ -15,6 +15,9 @@
 3. 大きな送信・全員・ロール・グループ宛ての送信を `expand_cursor` から 1 束ずつ展開（削除した送信は展開しない。`expandStep.ts`、`sweep.expandChunksPerRun` 束まで）。`expand_cursor` = null（まだ）/ keyset の印か `i:<番号>`（途中）/ `MESSAGE_EXPAND_DONE`（`"~done"`）
 4. `next_attempt_at <= now` の配達を lease で取り（`FOR UPDATE SKIP LOCKED` で `sending` + `locked_until` + `lock_token`）、送信に残したレイアウトと版・欄の中身・vars だけで描き直して送信チャンネルの send へ（`sendStep.ts`・`../sendMessage/dispatchResolved.ts`。定義・テンプレートは引き直さない、D128）。書き込みは `lock_token` が合う時だけ。`transient` は `transientRetry` の間で送り直し、尽きたら `failed`。複数の宛先は一時の失敗の宛先だけを送り直す
 5. 展開を終え `queued` / `sending` / 送り直し待ちの無い送信を閉じる（`complete.ts`）: `channel_counts` を数え直し `completed` / `completed_with_failures`、`record: "meta"` なら送るために置いた `vars` を消す
+6. 順番待ちの見張り（`backlog.ts`。cron だけ、「続きを送る」では動かない）: 送る時刻を過ぎて残っている配達を送信チャンネルごとに数え、件数か一番古い遅れが `sweep.thresholds`（既定 `overdue` 10000・`oldestDelaySeconds` 1800、0 = 見ない）以上の送信チャンネルを失敗の記録（`@/wiring/serverErrorReport`、name `messaging-send-sweep`）へ 1 行ずつ。載せるのは送信チャンネルの鍵と数と秒だけ
+   - 数えるのは 4 がいま取れる行だけ（再送の待ちの間・門が閉じて先送りした行・送っている途中の行は入らない）。送り切れば 0
+   - 超えている間は毎回記録する。展開を待つ送信（配達の行がまだ無い）は数えない。この cron そのものが止まると見張りも止まる
 
 - 定義が生成の一覧に無い・検査に落ちる送信の配達は `failed`（`definition_missing` / `definition_invalid`）。送信チャンネルの項目が無ければ `suppressed` + `channel_off`
 
@@ -38,6 +41,7 @@
 - 配達は 2 段: 重い列（`body`・`vars`）を `deliveryContentDays`（既定 90 日）で null にして行は残す（もう null の行は取らない。部分索引 `idx_message_deliveries_content_created`）→ 行を `deliveriesDays`（既定 730 日）で消す。どちらも `queued`・`sending` は残す
 - 送信 730 日: お知らせが参照する送信と `processing`・`scheduled` の送信は残す。消す前に `idempotency_key` を `message_idempotency_keys` へ移し、送信に結んだお知らせの画像を台帳から外す（同じ取引、結果の `detachedImages`。実物は commit の後に消す）
 - 移した鍵は `idempotencyKeyDays`（既定 null = 無期限）
+- 端末の登録はここでは消さない: `endpointDays`（既定 270 日）登録し直されない行を、期限削除の項目 `plugs/expiryRules/messageEndpointsStale.ts` が消す（cron `expiry-prune`）
 
 ## Verification
 

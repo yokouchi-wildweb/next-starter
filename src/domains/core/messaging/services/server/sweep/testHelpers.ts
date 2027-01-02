@@ -2,7 +2,7 @@
 //
 // 掃き出し・保持の単体テストの部品: 送る口のメモリの store に、掃き出しと保持の操作を足す(SQL と同じ規則)。テストだけが読む。
 
-import type { MessageDispatch, MessageDeliveryInsert, MessageInboxItemInsert } from "../../../entities/model";
+import type { MessageDelivery, MessageDispatch, MessageDeliveryInsert, MessageInboxItemInsert } from "../../../entities/model";
 import { MESSAGE_EXPAND_DONE } from "../../../constants/domain";
 import { createDeps, createMemoryStore, type MemoryStore } from "../sendMessage/testHelpers";
 import { boundInboxImageRefs } from "../inbox/imageBinding";
@@ -24,6 +24,13 @@ export type MemoryWorld = {
   /** true = 固定の 1 文が時間の上限を超えたことにする */
   freezeTimesOut: boolean;
 };
+
+/** 送る時刻が来ていて、いま取れる行(本物は store.ts の dueDeliveryWhere) */
+const isDue = (row: MessageDelivery, now: Date) =>
+  row.next_attempt_at !== null &&
+  row.next_attempt_at <= now &&
+  (row.status === "queued" || row.status === "sent") &&
+  (!row.locked_until || row.locked_until < now);
 
 const time = (value: Date | null | undefined) => (value ? value.getTime() : null);
 
@@ -76,16 +83,19 @@ export function createMemoryWorld(): MemoryWorld {
       Object.assign(target, write.patch);
       return true;
     },
+    async countOverdue(now) {
+      const byChannel = new Map<string, { channel: string; overdue: number; oldestDueAt: Date }>();
+      for (const row of store.deliveries.filter((item) => isDue(item, now))) {
+        const entry = byChannel.get(row.channel) ?? { channel: row.channel, overdue: 0, oldestDueAt: row.next_attempt_at! };
+        entry.overdue += 1;
+        if (row.next_attempt_at! < entry.oldestDueAt) entry.oldestDueAt = row.next_attempt_at!;
+        byChannel.set(row.channel, entry);
+      }
+      return [...byChannel.values()];
+    },
     async claimDue({ now, limit, leaseUntil, lockToken, dispatchId }) {
       const due = store.deliveries
-        .filter(
-          (row) =>
-            row.next_attempt_at &&
-            row.next_attempt_at <= now &&
-            (row.status === "queued" || row.status === "sent") &&
-            (!row.locked_until || row.locked_until < now) &&
-            (!dispatchId || row.dispatch_id === dispatchId),
-        )
+        .filter((row) => isDue(row, now) && (!dispatchId || row.dispatch_id === dispatchId))
         .sort((a, b) => time(a.next_attempt_at)! - time(b.next_attempt_at)!)
         .slice(0, limit);
       for (const row of due) Object.assign(row, { status: "sending", locked_until: leaseUntil, lock_token: lockToken });

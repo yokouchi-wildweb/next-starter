@@ -10,6 +10,7 @@ import { createDeadline } from "@/lib/cron";
 
 import { messagingConfig } from "../../../config";
 import { sendMessageDeps } from "../sendMessage";
+import { reportBacklog, type BacklogReport } from "./backlog";
 import { pruneMessaging, type RetentionResult } from "./retention";
 import { drizzleMessageRetentionStore, drizzleMessageSweepStore } from "./store";
 import { continueDispatch, sweepMessages, type ContinueSendingResult, type SendSweepResult } from "./sweep";
@@ -17,9 +18,13 @@ import type { MessageSweepDeps } from "./types";
 
 const deps: MessageSweepDeps = { ...sendMessageDeps, sweepStore: drizzleMessageSweepStore, newToken: () => randomUUID() };
 
-/** 送信の掃き出し(cron messaging-send-sweep) */
-export function runSendSweep(): Promise<SendSweepResult> {
-  return sweepMessages(deps, { deadline: createDeadline(messagingConfig.sweep.budgetMs) });
+/**
+ * 送信の掃き出し(cron messaging-send-sweep)と、その後の順番待ちの見張り(./backlog.ts)。
+ * alerts = しきい値を超えて記録した送信チャンネルの数
+ */
+export async function runSendSweep(report: BacklogReport): Promise<SendSweepResult & { alerts: number }> {
+  const result = await sweepMessages(deps, { deadline: createDeadline(messagingConfig.sweep.budgetMs) });
+  return { ...result, alerts: await reportBacklog(deps, report) };
 }
 
 /** 1 つの送信を 1 束だけ進める(管理の「続きを送る」が呼ぶ) */

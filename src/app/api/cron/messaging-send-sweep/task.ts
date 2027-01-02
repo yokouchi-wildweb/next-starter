@@ -7,10 +7,19 @@ import type { CronTaskDefinition } from "@/lib/cron";
 
 export const cronTask: CronTaskDefinition = {
   name: "messaging-send-sweep",
-  description: "連絡の配達の続き（予約・大きな送信の展開・送り直し・残りの束）を送り、終えた送信を閉じる",
+  description: "連絡の配達の続き（予約・大きな送信の展開・送り直し・残りの束）を送り、終えた送信を閉じ、最後に残りの数と遅れを監視のしきい値と比べる",
   schedule: "* * * * *", // 毎分（--plan hobby では 1 日 1 回になる: 遅れるだけで壊れない）
   run: async () => {
     const { runSendSweep } = await import("@/domains/core/messaging/services/server/sweep");
-    return await runSendSweep();
+    const { serverErrorReport } = await import("@/wiring/serverErrorReport");
+    return await runSendSweep((error, extra) =>
+      serverErrorReport.report(error, {
+        scope: "cron",
+        path: "/api/cron/messaging-send-sweep",
+        method: "GET",
+        name: "messaging-send-sweep",
+        extra,
+      }),
+    );
   },
 };

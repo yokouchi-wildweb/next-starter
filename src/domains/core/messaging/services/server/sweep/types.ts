@@ -38,6 +38,9 @@ export type ExpansionWrite = {
 /** 送信チャンネルごと・状態ごと・理由ごとの配達の行の数 */
 export type DeliveryAggregate = { channel: string; status: string; reason: string | null; count: number }[];
 
+/** 送る時刻を過ぎて残っている配達の行(送信チャンネルごと) */
+export type DeliveryBacklog = { channel: string; overdue: number; oldestDueAt: Date }[];
+
 export type MessageSweepStore = {
   /** 予約の時刻が来た送信を processing にする(返値 = 動かした数) */
   activateScheduled: (now: Date, limit: number) => Promise<number>;
@@ -60,6 +63,8 @@ export type MessageSweepStore = {
     lockToken: string;
     dispatchId?: string;
   }) => Promise<MessageDelivery[]>;
+  /** claimDue がいま取れる行の数と一番古い送る時刻(送信チャンネルごと。行の無い送信チャンネルは出ない) */
+  countOverdue: (now: Date) => Promise<DeliveryBacklog>;
   /** lock_token が合う時だけ行を書く(lease を失った処理の書き込みを捨てる) */
   /** lock_token が合う時だけ書く。events = その時だけ同じ取引で書く内部の事件 */
   updateClaimed: (

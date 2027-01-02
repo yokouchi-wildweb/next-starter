@@ -31,14 +31,25 @@ export type MessagingConfig = {
    * - deliveryChunkSize: 1 束で取る配達の行の数
    * - expandChunksPerRun: 1 回の実行で進める展開の束の上限(送信の時間を残す)
    * - leaseSeconds: 取った行を他の処理が取らない時間(過ぎて sending のままの行は unknown)
+   * - thresholds: 監視のしきい値(掃き出しの最後に送信チャンネルごとに比べ、超えた送信チャンネルを失敗の記録へ 1 行)。0 = 見ない
+   *   - overdue: 送る時刻を過ぎて残っている配達の行の数(1 回の掃き出しが送り切れば 0)
+   *   - oldestDelaySeconds: その中で一番古い行の、送る時刻からの遅れの秒
    */
-  sweep: { budgetMs: number; deliveryChunkSize: number; expandChunksPerRun: number; leaseSeconds: number };
+  sweep: {
+    budgetMs: number;
+    deliveryChunkSize: number;
+    expandChunksPerRun: number;
+    leaseSeconds: number;
+    thresholds: { overdue: number; oldestDelaySeconds: number };
+  };
   /**
    * 保持(cron messaging-retention)。日数を過ぎた行を消す
    * - deliveriesDays: 配達の行を消す日数(送っている途中の queued・sending は残す)
    * - deliveryContentDays: 配達の重い列(body・vars)を null にする日数。行は deliveriesDays まで残る(状態・時刻の記録は長く、中身は早く消す)
    * - dispatchesDays: お知らせ(message_inbox_items)が参照する送信は残す。消す時に冪等の鍵を message_idempotency_keys へ移す
    * - idempotencyKeyDays: 移した鍵の期限(null = 無期限)
+   * - endpointDays: 登録し直されない端末の登録を消す日数(消すのは期限削除の項目 plugs/expiryRules/messageEndpointsStale.ts)。
+   *   登録し直さない作りの宛先(電話番号など)を帳簿に置く送信チャンネルがあれば延ばす
    * - chunkSize: 1 文で消す行の数
    */
   retention: {
@@ -47,6 +58,7 @@ export type MessagingConfig = {
     deliveryContentDays: number;
     dispatchesDays: number;
     idempotencyKeyDays: number | null;
+    endpointDays: number;
     chunkSize: number;
     budgetMs: number;
   };
@@ -140,13 +152,14 @@ const defaults: MessagingConfig = {
   transientRetry: { maxAttempts: 5, baseDelaySeconds: 60, factor: 4 },
   expandChunkSize: 500,
   channels: { line: { enabled: false } },
-  sweep: { budgetMs: 240_000, deliveryChunkSize: 100, expandChunksPerRun: 20, leaseSeconds: 300 },
+  sweep: { budgetMs: 240_000, deliveryChunkSize: 100, expandChunksPerRun: 20, leaseSeconds: 300, thresholds: { overdue: 10_000, oldestDelaySeconds: 1800 } },
   retention: {
     eventsDays: 30,
     deliveriesDays: 730,
     deliveryContentDays: 90,
     dispatchesDays: 730,
     idempotencyKeyDays: null,
+    endpointDays: 270,
     chunkSize: 1000,
     budgetMs: 240_000,
   },
