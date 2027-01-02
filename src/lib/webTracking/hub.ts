@@ -2,7 +2,7 @@
 //
 // 解析の中心: 区分の許可に合わせて送り先を動かし、page_view と trackEvent を配る(React も業者も知らない)。
 // - 許可の判定はここ 1 か所。送り先は許可を読まない
-// - URL に載った鍵を消すのもここ 1 か所。自分で URL を読む送り先(readsUrl)は、鍵の載った画面では動かさない
+// - URL に載った鍵を消すのもここ 1 か所。自分で URL を読む送り先(readsUrl)は、鍵の載った画面では始めず、動いていれば止める(伏せる名前も start で渡す)
 // - 画面を移った直後は題名がまだ空なので、page_view は題名が入るまで短く待ち、事件と成果はその後ろに並べる
 // - 送り先の誤りは画面へ出さない(console に 1 行)。始められなかった送り先は、以後呼ばない
 
@@ -145,7 +145,7 @@ export function createWebTrackingHub(deps: {
       if ((slot.state !== "idle" && slot.state !== "stopped") || !isOpen(slot)) continue;
       const { tracker } = slot;
       if (slot.state === "idle") {
-        slot.state = attempt(slot, "start", () => tracker.start(pageFor(slot, now, deps.title()))) ? "running" : "failed";
+        slot.state = attempt(slot, "start", () => tracker.start(pageFor(slot, now, deps.title()), { secretParams: deps.secretParams() })) ? "running" : "failed";
       } else {
         slot.state = "running";
         attempt(slot, "resume", () => tracker.resume());

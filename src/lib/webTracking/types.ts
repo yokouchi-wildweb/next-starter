@@ -32,6 +32,12 @@ export type WebTrackingPage = {
   referrer: string;
 };
 
+/** 始める時に中心が渡す物(送り先は webTracking の設定を自分で読まない) */
+export type WebTrackerStartOptions = {
+  /** 値が鍵の引数の名前(上流の既定とフォークが足した分)。自分で URL を読む業者に、伏せる名前として教える */
+  secretParams: readonly string[];
+};
+
 /**
  * 送り先 1 つ。呼ぶのは中心(./hub.ts)だけで、許可の判定も中心がする(送り先は許可を読まない)。
  * 順: start は 1 回だけ → stop と resume を 0 回以上。pageView と event は動いている間だけ。start の後に同じページの pageView が来る(題名を待つ時は少し後)
@@ -42,7 +48,7 @@ export type WebTracker = {
   category: WebTrackingCategory;
   /**
    * 業者の script が自分で今の URL(location・document.referrer)を読み、渡す値を替えられない時に true。
-   * 鍵の載った画面では始めず、動いていれば止める
+   * 鍵の載った画面では始めず、動いていれば止める。アプリの中の移動では業者が先に URL を読みうるので、伏せる名前(start の secretParams)も業者に教える
    */
   readsUrl?: boolean;
   /** ID などの設定が揃っているか。false の間は何も呼ばれない */
@@ -51,7 +57,7 @@ export type WebTracker = {
    * 区分が初めて許された時。script はここで初めて読み込む。業者の側の自動の page_view は切る。
    * 渡されるページの URL を、script が自分で URL を読む前に業者へ教える
    */
-  start(page: WebTrackingPage): void;
+  start(page: WebTrackingPage, options: WebTrackerStartOptions): void;
   /** 許可が取り消された時(と、readsUrl の送り先が鍵の載った画面へ来た時)。以後、業者の script が自分で送る物も止める */
   stop(): void;
   /** 止めた後に、また送ってよくなった時 */

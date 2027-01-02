@@ -66,7 +66,7 @@ export function TrackingConsentBanner() {
 - `decideWebTrackingAllowed(rule, consent)` — 判定の純関数
 - `useWebTrackingConsent(category)` — `{ rule, consent, allowed }` を購読するフック
 - `<WebTrackingProvider webTrackers={[{ plug }]}>` — 根に 1 度だけ置く部品。DOM は出さない
-- `WebTracker` — 送り先の約束(`name`・`category`・`isConfigured`・`start(page)`・`stop`・`resume`・`pageView?`・`event?`・`readsUrl?`)。型だけの入口 `@/lib/webTracking/points`。`WebTrackingPage` = `{ path, location, title, referrer }`
+- `WebTracker` — 送り先の約束(`name`・`category`・`isConfigured`・`start(page, { secretParams })`・`stop`・`resume`・`pageView?`・`event?`・`readsUrl?`)。型だけの入口 `@/lib/webTracking/points`。`WebTrackingPage` = `{ path, location, title, referrer }`
 
 ## Extension
 
@@ -87,7 +87,7 @@ export const tracker: WebTracker = {
 };
 ```
 
-- 業者の script が自分で `location` を読み、渡す値を替えられないなら `readsUrl: true`
+- 業者の script が自分で `location` を読み、渡す値を替えられないなら `readsUrl: true`。`start(page, { secretParams })` の名前を、業者の側の値を伏せる設定へ渡す
 
 ## Internals
 
@@ -105,7 +105,8 @@ export const tracker: WebTracker = {
     - 送り先の `start`・`stop`・`resume` は待たせない
   - 同じ URL の知らせは数えない(React の開発時の二重の実行で増えない)。`#` だけの変化も数えない
   - 後から許された送り先には、今の画面の分を 1 回だけ届ける。前の画面の分は送らない。参照元は最初に開いた時の `document.referrer`
-- 鍵の消し方(`secretParams.ts`): 名前が `secretParams` に在る引数と、値の中の URL(戻り先など)が鍵を持つ引数を丸ごと消す。`readsUrl` の送り先は、鍵の載った画面と、`document.referrer` に鍵が在る間は動かさない
+- 鍵の消し方(`secretParams.ts`): 名前が `secretParams` に在る引数と、値の中の URL(戻り先など)が鍵を持つ引数を丸ごと消す。`readsUrl` の送り先は、鍵の載った画面と、`document.referrer` に鍵が在る間は始めず、動いていれば止める
+  - アプリの中の移動では、業者の script が止めるより先に新しい URL を読んで送りうる。中心は鍵の引数の名前を `start` の 2 つ目の引数で渡すので、`readsUrl` の送り先はそれを業者の伏せる設定へ渡す(送り先がこの lib の設定を自分で読まない)
 - 送り先が投げた誤りは console に 1 行出し、画面とほかの送り先は続ける。`start` で投げた送り先は以後呼ばない
 
 ## Verification

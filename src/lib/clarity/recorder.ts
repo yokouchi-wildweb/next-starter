@@ -4,6 +4,8 @@
 // stop と start は Clarity の公開のソースに在る命令で、公式の API の頁には無い。
 // 同意の命令(consentv2 の拒否)は使わない: cookie 無しで録画を続ける動きなので、止める事にならない
 
+import type { WebTrackerStartOptions, WebTrackingPage } from "@/lib/webTracking/points";
+
 import { clarityConfig } from "./config";
 
 type ClarityWindow = Window & { clarity?: ((...args: unknown[]) => void) & { q?: unknown[] } };
@@ -18,12 +20,24 @@ let again: ReturnType<typeof setTimeout> | undefined;
 
 const win = () => window as ClarityWindow;
 
-export function startRecording(): void {
+/**
+ * 業者の script は、自分の設定を clarity("start", 設定) で渡してくる。その設定の drop(値を伏せる引数の名前)に鍵の名前を足す。
+ * Clarity はアプリの中の移動を自分で先に見つけ、こちらが止めるより前に新しい URL を送るので、止めるだけでは足りない。
+ * 再開の start は設定を持たないので触らない(最初の設定が残る)。管理画面で伏せた名前が drop で来ても、消さずに足す
+ */
+function withDrop(args: unknown[], names: readonly string[]): unknown[] {
+  const [command, config, ...rest] = args;
+  if (command !== "start" || typeof config !== "object" || config === null) return args;
+  const { drop } = config as { drop?: unknown };
+  return [command, { ...config, drop: [...new Set([...(Array.isArray(drop) ? drop : []), ...names])] }, ...rest];
+}
+
+export function startRecording(_page: WebTrackingPage, { secretParams }: WebTrackerStartOptions): void {
   const w = win();
   w.clarity =
     w.clarity ??
     function (...args: unknown[]) {
-      (w.clarity!.q = w.clarity!.q ?? []).push(args);
+      (w.clarity!.q = w.clarity!.q ?? []).push(withDrop(args, secretParams));
     };
   const script = document.createElement("script");
   script.async = true;

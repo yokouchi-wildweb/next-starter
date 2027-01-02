@@ -16,7 +16,7 @@ using:
 - once_only_sends: something that happens once and must not be lost to a pending consent (an ads conversion) → sendWhenAllowed, never trackEvent
 - single_page_view: page_view is sent only by the hub, never by trackEvent or a tracker's own automatic one
 editing:
-- clean_url: the hub removes secretParams before a tracker sees a URL | a vendor script that reads location itself and cannot be given a value → readsUrl: true
+- clean_url: the hub removes secretParams before a tracker sees a URL | a vendor script that reads location itself and cannot be given a value → readsUrl: true, and it hands start's secretParams to the vendor's own masking (on an in-app move the vendor may send the URL before stop)
 - url_from_location: the hub reads the page from window.location in one place, also before every event, so an event never carries the previous page
 - title_wait: right after a move document.title is empty → the hub holds page_view until it is set (at most 2 s), later events and sendWhenAllowed queue behind it in order | a next move or pagehide sends at once | start / stop / resume never wait
 - hub_decides: only the hub reads the gate; a tracker never does | a tracker loads its script in start, never earlier

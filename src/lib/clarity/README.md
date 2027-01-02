@@ -18,10 +18,16 @@ Microsoft Clarity(画面の録画)。解析の入口 `@/lib/webTracking` の送�
 ## Internals
 
 - 画面の移動は Clarity が自分で見つけるので、page_view は渡さない
-- Clarity は URL を自分で読み、ページの側から値を消す口が無い。そのため鍵の載った画面では動かさない(`readsUrl`、`src/lib/webTracking/README.md` Internals)
-- アプリの中の移動で鍵の載った画面へ入った時は、Clarity が自分で始め直す(約 250 ミリ秒後)ので、少し後にもう 1 回止める。2027-01 の実ブラウザの確かめでは、この間に URL は出なかったが、守りを 2 重にする → Clarity の管理画面の設定で、同じ引数の名前を伏せる
+- Clarity は URL を自分で読む。鍵(webTracking の `secretParams`)の守りは 3 つ
+  1. 鍵の載った画面では始めず、動いていれば止める(`readsUrl`)。直に開いた時は script も読み込まない
+  2. 伏せる名前を Clarity の設定 `drop` に足す。アプリの中の移動では、Clarity が移動を自分で先に見つけ、止めるより前に新しい URL を 2 回送る(約 0.1 秒後と 0.3 秒後)。この分の値が `*na*` になる
+  3. Clarity の管理画面でも同じ名前を伏せる(手順書で必須)
+- `drop` は、業者の script が `clarity("start", 設定)` で渡してくる設定に足す。始め直しが要らず、業者の側で決めた名前も残る
+  - 確かめたのは公開の npm 版(clarity-js 0.8.78)と、業者の読み込みの形を真似た script だけ。本物の `clarity.ms/tag` が同じ渡し方をするかと、業者の側の設定に上書きされないかは未確認
+- 伏せられない物: 値の中に入った URL の鍵(`?next=/x?t=…`)と、画面に置いたリンクの行き先(`href`、録画の中身として送られる)
+- アプリの中の移動の後は Clarity が自分で始め直す(約 250 ミリ秒後)ので、少し後にもう 1 回止める
 - 止める・再開する命令 `stop` / `start` は Clarity の公開のソースに在り、公式の API の頁には無い
 
 ## Verification
 
-- `src/lib/clarity/recorder.test.ts`(読み込み・止める・再開)
+- `src/lib/clarity/recorder.test.ts`(読み込み・止める・再開・伏せる名前)

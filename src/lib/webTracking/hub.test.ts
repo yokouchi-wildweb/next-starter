@@ -217,6 +217,14 @@ test("自分で URL を読む送り先: 鍵の載った画面では始めず、�
   assert.deepEqual(rec.calls, ["start", "page /a", "stop", "resume", "page /b"]);
 });
 
+test("start に鍵の引数の名前(設定の全部)が渡る", () => {
+  const { hub, show } = setup(["recording"]);
+  const given: unknown[] = [];
+  hub.setTrackers([tracker("rec", "recording", { start: (_page, options) => void given.push(options) })]);
+  show("/a");
+  assert.deepEqual(given, [{ secretParams: ["t", "token", "code"] }]);
+});
+
 test("自分で URL を読む送り先: document.referrer に鍵が在る間は始めない", () => {
   const { hub, show } = setup(["recording"]);
   const rec = tracker("rec", "recording", { readsUrl: true });

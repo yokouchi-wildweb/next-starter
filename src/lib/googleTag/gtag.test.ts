@@ -38,7 +38,7 @@ before(async () => {
 after(() => dom.window.close());
 
 test("GA4 だけ: 広告を断る印 → URL → script の順に置き、自動の page_view を切って GA4 の ID だけを登録する", () => {
-  ga4.start(page("/a", "https://from.test/"));
+  ga4.start(page("/a", "https://from.test/"), { secretParams: [] });
   const calls = take();
   const fields = { page_location: "https://a.test/a", page_referrer: "https://from.test/" };
   assert.deepEqual(calls[0], ["consent", "default", ads("denied")]);
@@ -63,7 +63,7 @@ test("広告が許されていない間、広告の成果は送られない", ()
 });
 
 test("広告が許されたら印を granted にして広告の ID を登録する。script は増えず、page_view は広告の ID だけへ。成果は起きた画面の URL で", () => {
-  googleAds.start(page("/a", "https://other.test/"));
+  googleAds.start(page("/a", "https://other.test/"), { secretParams: [] });
   googleAds.pageView?.(page("/a", "https://other.test/"));
   assert.equal(sendAdsConversion({ send_to: "AW-TEST/buy", value: 100 }, page("/done", "https://a.test/a")), true);
   assert.deepEqual(take(), [

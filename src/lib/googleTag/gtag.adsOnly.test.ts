@@ -28,7 +28,7 @@ test("広告の ID が無ければ script を読み込まない。在れば広�
   const { tracker } = await import("./plugs/webTrackers/googleAds");
   Object.assign(googleTagConfig, { measurementId: "G-TEST", adsId: "" });
   assert.equal(tracker.isConfigured(), true, "GA4 のデータを広告に使ってよい印のために動く");
-  tracker.start(page("/a"));
+  tracker.start(page("/a"), { secretParams: [] });
   assert.deepEqual(take(), []);
   assert.deepEqual(scripts(), []);
 
