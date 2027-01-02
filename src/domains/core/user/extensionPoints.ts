@@ -40,14 +40,14 @@ export const extensionPoints = {
     side: "server",
     alwaysOn: true,
   },
-  // ログインのアカウント(0〜1 個、上流は auth が差す): <ドメイン>/plugs/userProviderAccount/<名前>.ts の export const item。
+  // ログインのアカウント(0〜1 個、上流は auth が差す): <ドメイン>/plugs/userLoginAccount/<名前>.ts の export const item。
   // 管理者・管理画面の一般利用者・デモの作成と復元が、自前の身元とパスワードの資格を書くのを頼む(user は auth を読まない、D3)。
-  // 常に読む(管理画面の作成は常設の道): 門番を掛けない。空ならログインできる利用者を作れない(500)。読み手 services/server/creation/console/providerAccount.ts
-  userProviderAccount: {
+  // 常に読む(管理画面の作成は常設の道): 門番を掛けない。空ならログインできる利用者を作れない(500)。読み手 services/server/creation/console/loginAccount.ts
+  userLoginAccount: {
     change: "add",
     plugs: true,
     export: "item",
-    type: { from: "@/domains/core/user/types", name: "UserProviderAccountItem" },
+    type: { from: "@/domains/core/user/types", name: "UserLoginAccountItem" },
     side: "server",
     max: 1,
     alwaysOn: true,

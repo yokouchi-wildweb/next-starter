@@ -36,7 +36,7 @@ export async function formerAccountOf(userId: string, tx?: DbTransaction): Promi
 }
 
 /**
- * 論理削除済みの人の以前の土台のアカウントの身元(管理画面の作り直し。受け口 userProviderAccount の formerAccountOf)。
+ * 論理削除済みの人の以前の土台のアカウントの身元(管理画面の作り直し。受け口 userLoginAccount の formerAccountOf)。
  * 状態は見ない: 自前の資格を持つ人の作り直しと同じ。論理削除されていなければ null
  */
 export async function deletedFormerAccountOf(userId: string, tx?: DbTransaction): Promise<CredentialAccount | null> {

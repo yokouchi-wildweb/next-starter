@@ -34,10 +34,10 @@ async function load() {
   const { createDemoUser } = await import("./createDemoUser");
   const { linkLoginIdentity } = await import("@/domains/core/auth/services/server/identity/linkLoginIdentity");
   const { createGeneralUser } = await import("./createGeneralUser");
-  const { providerAccountItem } = await import("./providerAccount");
+  const { loginAccountItem } = await import("./loginAccount");
   return {
     db, eq, inArray, UserTable, runAsSystem, hashPassword, verifyPassword, store, createAdmin, createDemoUser, createGeneralUser, linkLoginIdentity,
-    item: providerAccountItem(),
+    item: loginAccountItem(),
   };
 }
 let m: Awaited<ReturnType<typeof load>>;

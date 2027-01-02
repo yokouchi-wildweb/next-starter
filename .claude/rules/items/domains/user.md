@@ -2,7 +2,7 @@
 paths:
   - "src/domains/core/user/**"
   - "src/config/domains/user.config.ts"
-  - "src/**/plugs/{userAdminManageTabs,userLifecycle,userMypageMenu,userProviderAccount,userReservedNames}/**"
+  - "src/**/plugs/{userAdminManageTabs,userLifecycle,userMypageMenu,userLoginAccount,userReservedNames}/**"
 ---
 # domains/user
 what: users (admins too), roles, status history, display names, delete cleanup | userService
@@ -34,8 +34,8 @@ using:
 - provider_account: the session end on banned / security_locked / withdrawn and the delete of a person's Firebase accounts on hard delete (auth.* outbox jobs) = auth's userLifecycle items, never a user writer
   - email and phone live only in the users row, never written to a provider | a writer checks assertEmailFree / assertPhoneAvailability first
 - status_milestone: recordStatusTransition takes the tx and fires statusChanged itself | withdrawing a user → userService.withdrawUser (status, history, cleanup milestone)
-- account_kind: account kind, local account and login methods come from the userProviderAccount item (auth's identity tables), never a users column
-- identity_create: a creator of a login-capable user writes its identity in the same lifecycle TX through the userProviderAccount item: linkLocalAccount (own password: subject = a new random id, hash) | guest / seed demo users stay identity-less
+- account_kind: account kind, local account and login methods come from the userLoginAccount item (auth's identity tables), never a users column
+- identity_create: a creator of a login-capable user writes its identity in the same lifecycle TX through the userLoginAccount item: linkLocalAccount (own password: subject = a new random id, hash) | guest / seed demo users stay identity-less
   - console re-creation of a soft-deleted person with only a former base account (kind former): giveOwnAccount after the row is restored, same TX | never for demo creation
 - unique_check: lockUserName / isUserNameTaken only if name.unique.enabled
 - email_unique: emails are stored normalized (@/utils/normalizeEmail) and one email = one account across every row (users_email_uq, withdrawn and soft-deleted rows too; D73) | a writer checks with helpers/emailMatch assertEmailFree and wraps raw inserts / updates in withEmailUnique (same 409)

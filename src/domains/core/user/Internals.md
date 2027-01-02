@@ -152,7 +152,7 @@ user の書き手が節目を走らせる(項目の書き方は `Extension.md`�
 - `attributesChanged`: `update`(名前・メール・電話のうち値が変わった鍵)・`changeRole`(ロール)
 - `cleanup`: `withdrawUser`(退会済みにする user の入口。本人の退会 accountLifecycle の withdraw・管理のソフトデリートが呼ぶ)
 - `hardDeleting`: `hardDelete` が行の削除と同じ TX で、削除の直前に
-- 上流の項目(auth): `providerAccount`(hardDeleting = Firebase のアカウントの削除を tx の段で送り箱に積む)・`sessionInvalidation`(statusChanged で banned / security_locked / withdrawn = 境界時刻と監査 `auth.session.invalidated` を TX の中。`withdrawUser` では cleanup より先に走る)。どちらも required。この失効・削除を user の書き手は呼ばない
+- 上流の項目(auth): `firebaseAccounts`(hardDeleting = Firebase のアカウントの削除を tx の段で送り箱に積む)・`sessionInvalidation`(statusChanged で banned / security_locked / withdrawn = 境界時刻と監査 `auth.session.invalidated` を TX の中。`withdrawUser` では cleanup より先に走る)。どちらも required。この失効・削除を user の書き手は呼ばない
 - 上流の項目(cleanup の段): `wallet`(全ウォレットの balance / locked_balance を 0 にクリア + 履歴記録)・`messagingEndpoints`・`messagingPreferences`(required)・`purchaseRequest`(pending / processing を expired、required: false)
 
 ### ステータス遷移履歴(user_status_histories)

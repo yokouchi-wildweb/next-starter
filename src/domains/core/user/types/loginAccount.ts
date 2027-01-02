@@ -1,12 +1,12 @@
-// src/domains/core/user/types/providerAccount.ts
-// 受け口 userProviderAccount(ログインのアカウント、0〜1 個、上流は auth が差す)の項目の型。
+// src/domains/core/user/types/loginAccount.ts
+// 受け口 userLoginAccount(ログインのアカウント、0〜1 個、上流は auth が差す)の項目の型。
 // user の作成の道(管理者・管理画面の一般利用者・デモ・ソフトデリートからの復元)は身元と資格の表を直に書かず、この項目に頼む
 // (依存の向き auth → user を保つ: user は auth を読まない。D3・D15)
 
 import type { DbTransaction } from "@/lib/crud/server";
 
 /** 受け口の項目。書く操作(linkLocalAccount・giveOwnAccount)は行と同じ取引の中で呼ぶ */
-export type UserProviderAccountItem = {
+export type UserLoginAccountItem = {
   /**
    * 自前の資格の利用者(管理者・自前のパスワードの一般利用者・デモの一般利用者)の身元を、行と同じ取引で書く:
    * 自前の身元(発行元 local、subject = 作り手が決める値)・用途 login の許可・パスワードの資格(passwordHash = ハッシュ)。在れば揃える

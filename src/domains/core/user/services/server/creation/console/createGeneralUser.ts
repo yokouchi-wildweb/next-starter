@@ -19,7 +19,7 @@ import { assertRoleEnabled } from "@/domains/core/user/utils/roleHelpers";
 import { recordStatusTransition } from "@/domains/core/user/services/server/statusHistory";
 import { userBase } from "../../userBase";
 import { assertPasswordRule } from "./assertPasswordRule";
-import { providerAccountItem } from "./providerAccount";
+import { loginAccountItem } from "./loginAccount";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns } from "@/lib/crud/server";
 import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
@@ -104,8 +104,8 @@ export async function createGeneralUser(input: CreateGeneralUserInput): Promise<
       tx,
     });
     await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
-    // 自前の身元・用途 login の許可・パスワードの資格を同じ取引で(受け口 userProviderAccount、上流は auth)
-    await providerAccountItem().linkLocalAccount({ userId: created.id, subject, passwordHash }, tx);
+    // 自前の身元・用途 login の許可・パスワードの資格を同じ取引で(受け口 userLoginAccount、上流は auth)
+    await loginAccountItem().linkLocalAccount({ userId: created.id, subject, passwordHash }, tx);
 
     await auditLogger.record({
       targetType: "user",

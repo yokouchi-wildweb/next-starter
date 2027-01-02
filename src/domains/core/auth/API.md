@@ -78,7 +78,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 - `giveOwnCredential({ userId, hash, overwrite }, tx)`(`identity/ownCredential.ts`)→ `{ identity, written }`: 居る利用者に自前の身元・login の許可・パスワードを持たせるただ 1 つの道。利用者の行の鍵を取るので、取引の最初に呼ぶ([Internals.md](Internals.md) の「自前の資格は 1 人に 1 つ」)
 - 自前のログインのロック: 決まりと数えは auth(値 `authConfig.authLockout`、`services/server/lockout`)、数と一時のロックは資格の行、永久のロックは `users.status` security_locked(移すのは user の `userService.lockForSecurity`)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。仕組みは [Internals.md](Internals.md) の「自前のパスワードのロック」
 - メールで自前のアカウントを引く: `findLocalUserByEmail(email, tx?)`(`identity/findLocalUserByEmail.ts`)→ `{ user, identity }` \| null。user の `listActiveByEmail`(同じメールの論理削除されていない行)のうち、自前の身元を持つ最初の行。自前のログイン・メールの登録の確かめ・dev-admin が使う
-- user の受け口 userProviderAccount の auth の項目: 作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
+- user の受け口 userLoginAccount の auth の項目: 作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
   - 以前の土台のアカウントだけを持つ論理削除済みの人の作り直し: `formerAccountOf(userId, tx?)` → `{ subject }` \| null(`deletedFormerAccountOf`)で見つけ、行を戻した後に同じ取引で `giveOwnAccount({ userId, passwordHash }, tx)`(`giveOwnCredential` の上書きあり)を呼ぶ
 - 集計の口: `loginIssuersOf(userIds)`(利用者ごとのログインの発行元)・`countUsersByLoginIssuer(利用者の id の副問い合わせ)`(発行元ごとの数、身元の無い利用者は issuer null。analytics の登録の内訳が読む)
 

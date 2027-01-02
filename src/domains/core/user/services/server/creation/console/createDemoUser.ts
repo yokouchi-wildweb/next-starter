@@ -18,7 +18,7 @@ import { userProfileService } from "@/domains/core/userProfile/services/server/u
 import type { CreateDemoUserInput } from "../../../types";
 import { userBase } from "../../userBase";
 import { assertPasswordRule } from "./assertPasswordRule";
-import { providerAccountItem } from "./providerAccount";
+import { loginAccountItem } from "./loginAccount";
 import { restoreSoftDeletedUser } from "./restore";
 import { getPublicColumns, type DbTransaction } from "@/lib/crud/server";
 
@@ -79,8 +79,8 @@ async function createDemoAccount(data: CreateDemoUserInput): Promise<User> {
   const subject = randomUUID();
   const passwordHash = await hashPassword(data.password);
 
-  // 自前の身元・用途 login の許可・パスワードの資格を行と同じ取引で(受け口 userProviderAccount、上流は auth)
-  return insertDemoUser(values, (user, tx) => providerAccountItem().linkLocalAccount({ userId: user.id, subject, passwordHash }, tx));
+  // 自前の身元・用途 login の許可・パスワードの資格を行と同じ取引で(受け口 userLoginAccount、上流は auth)
+  return insertDemoUser(values, (user, tx) => loginAccountItem().linkLocalAccount({ userId: user.id, subject, passwordHash }, tx));
 }
 
 /** 行・状態の履歴(節目 statusChanged)・節目 created を 1 つの節目の TX で */

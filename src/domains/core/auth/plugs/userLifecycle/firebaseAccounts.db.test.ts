@@ -1,7 +1,7 @@
-// src/domains/core/auth/plugs/userLifecycle/providerAccount.db.test.ts
+// src/domains/core/auth/plugs/userLifecycle/firebaseAccounts.db.test.ts
 // 物理削除の節目が、以前の Firebase のアカウントの仕事を本物の身元の行から送り箱に積む実 DB テスト。DATABASE_URL が無ければ skip。
 // 全部を 1 つの取引の中で行い、必ず戻す: 利用者も仕事も一度も確定しない(確定すると、同じ DB の定期処理 outbox-dispatch が取りうる)。Firebase は偽物
-// 実行: pnpm test --db src/domains/core/auth/plugs/userLifecycle/providerAccount.db.test.ts
+// 実行: pnpm test --db src/domains/core/auth/plugs/userLifecycle/firebaseAccounts.db.test.ts
 
 import { after, before, describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,7 +37,7 @@ async function load() {
   const { OutboxJobTable } = await import("@/domains/core/outbox/entities/drizzle");
   const { firebaseAccountIssuer } = await import("@/lib/authBackend/server");
   const { linkLoginIdentity } = await import("../../services/server/identity/linkLoginIdentity");
-  const { item } = await import("./providerAccount");
+  const { item } = await import("./firebaseAccounts");
   return { db, and, eq, UserTable, OutboxJobTable, firebaseAccountIssuer, linkLoginIdentity, item };
 }
 let m: Awaited<ReturnType<typeof load>>;

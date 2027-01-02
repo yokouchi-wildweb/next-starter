@@ -6,7 +6,7 @@
 
 - 置き場: サーバーの処理 `services/server/`(セッション `session/`・ページの守りに渡す部品 `authorization.ts`・API の Factory に渡す部品 `apiAccess.ts`・強制失効・登録の流れ `signup/`(券・本登録の送信)・確かめのリンク `verificationLinks/`・ログイン・認証のメール)| `/api/auth/*` を呼ぶ ClientService `services/client/` | 公開 hook `hooks/` | 部品 `components/`(SMS 認証の部品は core/phoneVerification、デモのログインは core/demo)| 連絡の定義 `plugs/messages/` | API の Factory の利用者の束 `plugs/routeFactoryUser/session.ts`(点 routeFactoryUser の上流の項目、1 行スイッチ。既定 `session.default.ts`、fork は差替点 `authRouteFactoryUser` で替える)| ページの守りの利用者の束 `plugs/pageGuardUser/session.ts`(点 pageGuardUser の上流の項目、1 行スイッチ。既定 `session.default.ts`、fork は差替点 `authPageGuardUser` で替える)
 - 文書の分け方: 口の契約・形・誤りのコードは `API.md`、仕組み(セッション・クレーム・身元と用途の表・ページの認可・置き場所の検査)は `Internals.md`
-- Firebase のアカウントを消す副作用は、節目の tx の段で送り箱に積むだけ(取引の中で提供元を呼ばない): 項目 `plugs/userLifecycle/providerAccount.ts` が hardDeleting で次の 2 つを積む。処理の項目は `plugs/outboxHandlers/`(在らないアカウントは成功 = 何度届いても同じ)
+- Firebase のアカウントを消す副作用は、節目の tx の段で送り箱に積むだけ(取引の中で提供元を呼ばない): 項目 `plugs/userLifecycle/firebaseAccounts.ts` が hardDeleting で次の 2 つを積む。処理の項目は `plugs/outboxHandlers/`(在らないアカウントは成功 = 何度届いても同じ)
 - ban・ロック・退会・パスワードの変更で外へ積む物は無い: セッションの失効は自分の DB の境界時刻と監査だけ(`plugs/userLifecycle/sessionInvalidation.ts`・`services/server/sessionInvalidation.ts`)
   - カスタムトークンのアカウント(Firebase の uid = users.id。`createFirebaseToken`・`localLogin` が、チャットと既定の Firebase アプリのサインインの写しのために発行): 物理削除の hardDeleting で `auth.deleteCustomTokenAccount` を積む。条件は発行と同じ(Firebase の鍵がある = `customTokenAccountsExist`。uid は本人の id なので共有の守りは通さない)。在らなくても成功。送り箱が閉じている(開く条件は変えていない: 自前の認証で Firebase の鍵だけある fork)時は積まずに警告を 1 行残し、物理削除は止めない(アカウントは残る)
     - Firebase の鍵はあるが Firebase Auth を一度も用意していないプロジェクトでは、`auth/configuration-not-found` を「消す物が無い」として警告つきの済みにする(公式の説明は無く、実物の応答で見た)。この仕事だけの扱いで、ほかの仕事は誤りのまま
@@ -23,7 +23,7 @@
     - 持ち主は同じ段階の DB に聞くので段階ごとに 1 回打つ。`notOurs` が多い時は、同じ Firebase を使う別の段階のアカウントのことがある
 - 画面のログイン・ログアウト・パスワードの変更は、フックがアプリの API の client サービス(`services/client/localLogin.ts`・`logout.ts`・`account.ts`)を直に呼ぶ。提供元は読まない
   - 画面が Firebase を直に呼ぶ所: セッションの写しとしてのサインイン(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン)、デモの画面(Google のリダイレクト・ポップアップ)
-  - メールで自前のアカウントを引く = `identity/findLocalUserByEmail.ts`。自前のアカウントを作るのは利用者の行を書く取引: 同じメールを確かめ、ハッシュを取引の前に作り、行と同じ取引で自前の身元(subject = 新しい UUID)・用途 login の許可・パスワードの資格を書く(本登録の送信 = `giveOwnCredential`、管理画面とデモの作成・最初の管理者 `/admin/setup` = 受け口 userProviderAccount の `linkLocalAccount`)
+  - メールで自前のアカウントを引く = `identity/findLocalUserByEmail.ts`。自前のアカウントを作るのは利用者の行を書く取引: 同じメールを確かめ、ハッシュを取引の前に作り、行と同じ取引で自前の身元(subject = 新しい UUID)・用途 login の許可・パスワードの資格を書く(本登録の送信 = `giveOwnCredential`、管理画面とデモの作成・最初の管理者 `/admin/setup` = 受け口 userLoginAccount の `linkLocalAccount`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
 
 ### アカウントとプロバイダ
@@ -163,7 +163,7 @@ await establishSession({ cookies: response.cookies, identity, ip });
 return response;
 ```
 
-- 引く・絞る(`findByIdentity`・`listByIssuer`・`bindVerifiedIdentity`)は身元の表 `auth_identities` を読む。作り手は同じ取引で身元の行と用途 login の許可を書く(`createWithIdentity` = 本登録の送信・管理画面の作成の `userProviderAccount` の `linkLocalAccount`、`identity/linkLoginIdentity.ts`)
+- 引く・絞る(`findByIdentity`・`listByIssuer`・`bindVerifiedIdentity`)は身元の表 `auth_identities` を読む。作り手は同じ取引で身元の行と用途 login の許可を書く(`createWithIdentity` = 本登録の送信・管理画面の作成の `userLoginAccount` の `linkLocalAccount`、`identity/linkLoginIdentity.ts`)
 - 退会者(`withdrawn`)は 1 か所の判断(設定 `withdrawn`、`signup/withdrawn.ts`)の後、本登録の送信で `createWithIdentity`(`existingUserId`)が同じ users.id を `active` に戻す(監査 `user.rejoined`)。メールで戻る人のパスワードはフォームの値になる(自前の口の時の仕組みは [Internals.md](Internals.md) の「自前の資格は 1 人に 1 つ」)
 - 作成の監査は口の `user.registered` / `user.rejoined`
 - 招待コード・流入の記録・プロフィールは ② の後に fork の呼び手が行う
@@ -251,7 +251,7 @@ return response;
 ## Verification
 
 - サーバー(セッション・失効の境目・establishSession・Firebase なしの自前のログイン): `pnpm test src/domains/core/auth/services/server`(全体は `pnpm test src/domains/core/auth/`)
-- メールの登録・受け口 userProviderAccount の項目・パスワードの設定: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts`
+- メールの登録・受け口 userLoginAccount の項目・パスワードの設定: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts`
 - 提供元 × 用途の組(偽物と、上流の提供元・用途・設定の本物の一覧): `pnpm test src/domains/core/auth/services/server/connections/catalog.test.ts`
 - 提供元の流れ(開始・戻り・ログイン・用途を足す・外す・外部の id の持ち主)と鍵の取り消し: `pnpm test src/domains/core/auth/services/server/connections src/domains/core/auth/plugs/outboxHandlers`
 - 提供元の出来事(受け口・処理・後で流す・LINE の友だちの状態): `pnpm test src/domains/core/auth/services/server/connections/events`

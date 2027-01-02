@@ -2,7 +2,7 @@
 //
 // 身元の公開の口(auth.identityServices)の検査(DB なし。user の書き手と身元の表は偽物)。
 // - findByIdentity: 身元の表で引く / listByIssuer: 身元の表の user_id の絞りとページ
-// - user の受け口 userProviderAccount の auth の項目: 自前の身元・login の許可・資格を呼び手の TX で
+// - user の受け口 userLoginAccount の auth の項目: 自前の身元・login の許可・資格を呼び手の TX で
 // - createWithIdentity: identity → 書き手 createSignupUser へ、同じ TX で身元の行と login の許可 /
 //   account → prepareSignupAccount(取引の外: 同じメールは 409、ハッシュだけ)→ 行を書いた後の同じ TX で自前の身元・login の許可・資格
 //   戻る人は持つ身元によらず自前の身元・資格を 1 つに・ロックを消す。失敗の数は確定の後
@@ -200,8 +200,8 @@ test("prepareSignupAccount: 新しい人の同じメールは 409(何も書か�
   assert.deepEqual(calls, ["findLocal:a@example.com"]);
 });
 
-test("userProviderAccount の auth の項目: 自前の身元・login の許可・パスワードの資格を呼び手の TX で", async () => {
-  const { item } = await import("@/domains/core/auth/plugs/userProviderAccount/providerAccount");
+test("userLoginAccount の auth の項目: 自前の身元・login の許可・パスワードの資格を呼び手の TX で", async () => {
+  const { item } = await import("@/domains/core/auth/plugs/userLoginAccount/loginAccount");
   await item.linkLocalAccount({ userId: "u3", subject: "local-3", passwordHash: "hash-3" }, { label: "main-tx" } as never);
   assert.deepEqual(calls, ["link:u3:local:local-3:main-tx", "grant:login:idn-1", "credential:idn-1:hash-3:main-tx"]);
 });

@@ -40,9 +40,9 @@ users の行を書くのは `services/server` だけ(状態の履歴と節目 us
 - 状態: 管理者の変更 `changeStatus(input, tx?)` / 退会 `withdrawUser({ userId, fromStatus, trigger, tx })`(tx 必須)/ 休会 `pauseUser({ userId, fromStatus, tx? })`(inactive、trigger `self_pause`)/ 復帰 `reactivateUser({ userId, fromStatus, tx? })`(active、trigger `self_reactivate`)。どれも状態と履歴(節目 statusChanged)を 1 つの節目の TX で書く。tx を渡すなら一番外は `withAfterCommit`(`@/lib/drizzle`)。どの状態から休会・復帰できるかの判定と監査(`user.paused` 等)は呼び手(accountLifecycle)の業務の決まり
 - セッション失効の境界: `invalidateSessionBoundary(userId, tx?)` が `sessions_invalidated_at` を今にして時刻を返す(それより前の JWT が無効になる)。監査は auth の `invalidateSessionsForUser`(banned / security_locked / withdrawn への遷移では auth の userLifecycle の項目が TX の中でこれを呼ぶ)
 - 物理削除の時の Firebase のアカウントの削除は user が呼ばない: auth の userLifecycle の項目が節目の TX で送り箱に積む。メールと電話番号は利用者の行だけが持ち、提供元へ書かない
-- アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userProviderAccount の項目を通す): 自前の身元 `localAccountOf`・ログインの発行元 `loginIssuersOf`・ソフトデリート済みの人の以前の土台のアカウント `formerAccountOf`。ゲストのデモの条件は「is_demo かつメールなし かつ身元なし」(demo の `utils/guestDemoUser.ts`、身元の有無は auth の読み口)
+- アカウントの種類と身元は auth の身元の表(user は auth を読まず、受け口 userLoginAccount の項目を通す): 自前の身元 `localAccountOf`・ログインの発行元 `loginIssuersOf`・ソフトデリート済みの人の以前の土台のアカウント `formerAccountOf`。ゲストのデモの条件は「is_demo かつメールなし かつ身元なし」(demo の `utils/guestDemoUser.ts`、身元の有無は auth の読み口)
 - ログインできる利用者の作り手(管理者・管理画面の一般利用者・デモの管理者と一般利用者・復元)は行と同じ節目の TX で身元を書く: 自前のパスワード = `linkLocalAccount({ userId, subject, passwordHash }, tx)`(自前の身元・login の許可・パスワードの資格)。ゲスト・シードのデモ利用者は身元を持たない(D97)
-- 身元と資格の表を書くのも user ではない: 管理者・管理画面の一般利用者・デモの作成(`createAdmin`・`createGeneralUser`・`createDemoUser`)とソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userProviderAccount`(0〜1 個、上流は auth の `plugs/userProviderAccount/providerAccount.ts`)に頼む。同じメールは行を作る前に 409。項目が無い構成ではログインできる利用者を作れない(500)
+- 身元と資格の表を書くのも user ではない: 管理者・管理画面の一般利用者・デモの作成(`createAdmin`・`createGeneralUser`・`createDemoUser`)とソフトデリートからの復元(`restoreSoftDeletedUser`)は受け口 `userLoginAccount`(0〜1 個、上流は auth の `plugs/userLoginAccount/loginAccount.ts`)に頼む。同じメールは行を作る前に 409。項目が無い構成ではログインできる利用者を作れない(500)
   - ソフトデリートからの復元で拾う行(`findSoftDeletedUser`): 同じメール・作るロールと同じ区分で、自前の身元を持つ行だけ。区分が違う行には触れず、同じメールの 409 になる
     - 以前の土台(Firebase)のログインの身元だけを持つ人も、管理者と一般の作成は拾う(種類 `former`。自前の身元を持つ行が先)。復元の決まりは同じで、行を戻した後に同じ取引で `giveOwnAccount({ userId, passwordHash }, tx)` が自前の資格を持たせる。前の身元と許可はそのまま残る(ログインには使えない)。デモの作成は拾わず 409(実在の人をデモとして戻さない)。ログインのアカウントを 1 つも持たない行(ゲスト・シードのデモ)は 409
 - 身元つきの利用者は本登録フォームの送信で auth の `createWithIdentity` が作る(user の書き手 `createSignupUser` を auth だけが呼ぶ)。身元を持たない利用者(デモ・シミュレーター・管理の側の記録)は user の公開の `createIdentitylessUser`(API.md)。user の書き手はロールを必須で受け、登録の既定のロールは auth が決める
@@ -427,7 +427,7 @@ const SORT_OPTIONS = [...DEFAULT_USER_LIST_SORT_OPTIONS, { label: "保有コイ�
 ## Extension
 
 - マイページのアカウントの項目・マイページのメニュー・利用者の節目(拡張点 userLifecycle)・登録の完了のメール: `Extension.md`(この README の Extension を分けた文書)
-- ログインのアカウント(拡張点 userProviderAccount、0〜1 個、上流は auth): 項目の型 `UserProviderAccountItem`(`types/providerAccount.ts`: 書く = `linkLocalAccount` / `giveOwnAccount`、読む = `localAccountOf` / `formerAccountOf` / `loginIssuersOf`)。読み手 `services/server/creation/console/providerAccount.ts`(Overview「他のドメインから users を書く」)
+- ログインのアカウント(拡張点 userLoginAccount、0〜1 個、上流は auth): 項目の型 `UserLoginAccountItem`(`types/loginAccount.ts`: 書く = `linkLocalAccount` / `giveOwnAccount`、読む = `localAccountOf` / `formerAccountOf` / `loginIssuersOf`)。読み手 `services/server/creation/console/loginAccount.ts`(Overview「他のドメインから users を書く」)
 - 管理のユーザー管理モーダルのタブ: `Extension.md`「管理のユーザー管理モーダルのタブ(拡張点 userAdminManageTabs)」
 - 表示名の予約名: `Extension.md`「表示名の予約名プロバイダ(拡張点 userReservedNames)」
 - 管理一覧の一括操作: 受け口 `adminBulkActions/`(Usage「一括更新」)

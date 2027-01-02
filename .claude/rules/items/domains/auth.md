@@ -39,7 +39,7 @@ using:
 - firebase_copy: the default Firebase app's sign-in is only a copy of the session (uid = users.id), kept by useFirebaseAuthSync / useAdminLogin only | never the login state
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
 - credential_ops: a password, login name or account is never written to a provider | own account = identity + login grant + hash in the TX that writes the users row: giveOwnCredential (signup, setting a password) | hash before the TX
-  - user writers use the userProviderAccount item (linkLocalAccount for a new row, giveOwnAccount for a restored former one)
+  - user writers use the userLoginAccount item (linkLocalAccount for a new row, giveOwnAccount for a restored former one)
 - identity_tables: the auth_* tables | expired tickets / links → expiryRules items
   - runtime access to identities, grants, keys and infos only through services/server/connections/store.ts | tokens and link values stored as hashes, provider tokens only through @/lib/crypto
 - verification_links: a mail link (signup / reset / email_change) = verificationLinks issueLink / consumeLink only (single use, consumed only by the 『続ける』 POST) | no codes, no magic-link login | never a provider's email link
@@ -49,7 +49,7 @@ using:
 - account_connections: GET /api/me/connections lists open providers, DELETE /api/me/connections/[provider] removes every use | names only while connectionsDisplay.showNames | an already_registered identity joins the logged-in user via POST /api/me/connections/claim-ticket
 - connection_reads: other domains read connections only via services/server/connectionReads (listNotifyRecipients, readInfos, readKey; never the connections index) with their lib's provider item | never copy identities, keys or infos, never decrypt keys | readKey refresh → API
 - connection_withdraw: on withdrawal the userLifecycle item connections removes non-login grants, revokes their keys, deletes emptied identities; login grants stay
-- hard_delete: provider accounts go only via the outbox jobs of plugs/userLifecycle/providerAccount (one job per account, former Firebase ones too)
+- hard_delete: provider accounts go only via the outbox jobs of plugs/userLifecycle/firebaseAccounts (one job per account, former Firebase ones too)
 - registration_ticket: between a verified email / identity and the form submit = registrationTicket (auth_registration_tickets + httpOnly cookie reg_ticket) | no users row before the submit
 - email_normalize: every email compare and store = normalizeEmail (@/utils/normalizeEmail) | same-person check = duplicates findAccountsByEmail (Gmail dots ignored)
 - connection_uses: an external connection's use = an item <domain>/plugs/connectionUses/<name>.ts (name = file name) in the concept's owner domain | a provider × use request is built by one side only | on / off and asked info = config connections, secrets in env | granted / removed: external effects via enqueueOutbox only

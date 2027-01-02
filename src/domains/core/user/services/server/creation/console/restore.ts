@@ -10,7 +10,7 @@ import { recordStatusTransition } from "@/domains/core/user/services/server/stat
 import { hashPassword } from "@/lib/passwordHash/server";
 import type { UserAccountKind } from "@/domains/core/user/services/server/helpers/accountKind";
 import { userBase } from "../../userBase";
-import { providerAccountItem } from "./providerAccount";
+import { loginAccountItem } from "./loginAccount";
 
 export type RestoreSoftDeletedUserInput = {
   existingUser: User;
@@ -46,7 +46,7 @@ export async function restoreSoftDeletedUser(data: RestoreSoftDeletedUserInput):
     deletedAt: existingUser.deletedAt,
   };
 
-  const item = providerAccountItem();
+  const item = loginAccountItem();
   // 自前の行: 身元の subject(呼び手が自前の身元を持つ行を選んだ)とパスワードの資格のハッシュ。
   // 以前の土台のアカウントだけの行(former): 行を戻した後に、同じ取引で自前の資格を持たせる(前の身元と許可はそのまま)
   const localAccount = account === "local" ? await item.localAccountOf(existingUser.id) : null;

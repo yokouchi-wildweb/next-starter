@@ -1,4 +1,4 @@
-// src/domains/core/auth/plugs/userLifecycle/providerAccount.ts
+// src/domains/core/auth/plugs/userLifecycle/firebaseAccounts.ts
 // 物理削除の直前(hardDeleting の tx の段)に、その人の Firebase のアカウントの id を送り箱に積む(D58 (2)・D37)。
 // 行が消える前に id を読んで積み、Firebase から消すのはコミットの後の送り箱(取引の中で提供元を呼ばない、D58 (4))。積む物は 2 つ:
 // - カスタムトークンのアカウント(uid = users.id、createFirebaseToken・localLogin が発行)= auth.deleteCustomTokenAccount。

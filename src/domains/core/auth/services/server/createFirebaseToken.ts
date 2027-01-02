@@ -6,7 +6,7 @@ import { getRoleCategory } from "@/domains/core/user/constants";
 
 /**
  * カスタムトークンのアカウント(Firebase の uid = users.id)が作られうるか = Firebase のサーバーの鍵がある(選んだ認証の実装に依らない)。
- * 発行する道(この関数の route・localLogin)と物理削除で消す道(plugs/userLifecycle/providerAccount)が同じ答えを読む。鍵の有無だけ(SDK を初期化しない)
+ * 発行する道(この関数の route・localLogin)と物理削除で消す道(plugs/userLifecycle/firebaseAccounts)が同じ答えを読む。鍵の有無だけ(SDK を初期化しない)
  */
 export const customTokenAccountsExist = (): boolean => isFirebaseServerConfigured();
 

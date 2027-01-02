@@ -1,12 +1,12 @@
-// src/domains/core/auth/plugs/userLifecycle/providerAccount.test.ts
+// src/domains/core/auth/plugs/userLifecycle/firebaseAccounts.test.ts
 //
-// userLifecycle の auth の項目 providerAccount と sessionInvalidation の検査(DB・Firebase なし。user の欄の読み手・送り箱・監査は偽物)。
+// userLifecycle の auth の項目 firebaseAccounts と sessionInvalidation の検査(DB・Firebase なし。user の欄の読み手・送り箱・監査は偽物)。
 // - security_locked から戻すと自前の資格のロックの状態を同じ tx で消す
-// - providerAccount(hardDeleting): Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)の auth.deleteCustomTokenAccount。
+// - firebaseAccounts(hardDeleting): Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)の auth.deleteCustomTokenAccount。
 //   鍵が無い = 積まない、送り箱が閉 = 積まずに警告 1 行(物理削除は止めない)
 //   以前の Firebase のアカウントの auth.deleteFormerAccount も積む(このプロジェクトの発行元だけ、uid = users.id を除く)
 // - sessionInvalidation: banned / security_locked / withdrawn で境界・監査(同じ tx)、ほかの遷移は何もしない
-// 実行: pnpm test src/domains/core/auth/plugs/userLifecycle/providerAccount.test.ts
+// 実行: pnpm test src/domains/core/auth/plugs/userLifecycle/firebaseAccounts.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -62,10 +62,10 @@ mock.module("@/domains/core/auditLog/services/server", {
   },
 });
 
-let providerAccount: typeof import("./providerAccount").item;
+let firebaseAccounts: typeof import("./firebaseAccounts").item;
 let sessionInvalidation: typeof import("./sessionInvalidation").item;
 before(async () => {
-  ({ item: providerAccount } = await import("./providerAccount"));
+  ({ item: firebaseAccounts } = await import("./firebaseAccounts"));
   ({ item: sessionInvalidation } = await import("./sessionInvalidation"));
 });
 
@@ -80,10 +80,10 @@ const tx = {} as unknown as DbTransaction;
 const base = { userId: "u1", isDemo: false };
 const status = (from: string | null, to: string) => ({ ...base, from, to, trigger: "admin" });
 
-test("providerAccount: 鍵も以前の身元も無ければ積まない、メール・電話の写しの段を持たない", async () => {
-  await providerAccount.hardDeleting?.tx?.(base, tx);
+test("firebaseAccounts: 鍵も以前の身元も無ければ積まない、メール・電話の写しの段を持たない", async () => {
+  await firebaseAccounts.hardDeleting?.tx?.(base, tx);
   assert.deepEqual(calls, []);
-  assert.equal(providerAccount.attributesChanged, undefined);
+  assert.equal(firebaseAccounts.attributesChanged, undefined);
 });
 
 test("sessionInvalidation: banned / security_locked / withdrawn は境界と監査だけ(同じ tx)、afterCommit の段は無い", async () => {
@@ -105,12 +105,12 @@ test("sessionInvalidation: ロックの解除は資格のロックの状態を�
   assert.deepEqual(calls, []);
 });
 
-test("providerAccount: Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)を積む", async () => {
+test("firebaseAccounts: Firebase の鍵がある時はカスタムトークンのアカウント(uid = users.id)を積む", async () => {
   await hardDelete({ keys: true, open: true });
   assert.deepEqual(calls, ['enqueue:auth.deleteCustomTokenAccount:{"uid":"u1"}']);
 });
 
-test("providerAccount: 鍵があっても送り箱が閉なら積まずに警告 1 行、物理削除は止めない", async () => {
+test("firebaseAccounts: 鍵があっても送り箱が閉なら積まずに警告 1 行、物理削除は止めない", async () => {
   await hardDelete({ keys: true, open: false });
   assert.deepEqual(calls, []);
   assert.deepEqual(warns.map((line) => JSON.parse(line)), [
@@ -124,7 +124,7 @@ async function hardDelete({ keys, open }: { keys: boolean; open: boolean }) {
   outboxOpen = open;
   const warn = mock.method(console, "warn", (line: string) => void warns.push(line));
   try {
-    await providerAccount.hardDeleting?.tx?.(base, tx);
+    await firebaseAccounts.hardDeleting?.tx?.(base, tx);
   } finally {
     warn.mock.restore();
     firebaseKeys = false;

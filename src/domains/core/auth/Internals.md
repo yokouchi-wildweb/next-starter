@@ -98,7 +98,7 @@ Firebase のアカウントを持ち、自前のパスワードをまだ持た�
 
 ### 物理削除で消す Firebase のアカウント
 
-1 つのアカウントを消す仕事は 1 つだけ。積むのは `plugs/userLifecycle/providerAccount.ts`(節目 hardDeleting、行の削除と同じ取引)。
+1 つのアカウントを消す仕事は 1 つだけ。積むのは `plugs/userLifecycle/firebaseAccounts.ts`(節目 hardDeleting、行の削除と同じ取引)。
 
 | 仕事 | 相手 | 積む時 |
 |---|---|---|
