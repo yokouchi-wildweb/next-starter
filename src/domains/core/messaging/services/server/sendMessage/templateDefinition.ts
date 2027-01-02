@@ -156,6 +156,8 @@ export function resolveTemplateDefinition(
       { status: 400 },
     );
   }
+  // 宣伝のカテゴリーから宣伝を送れない送信チャンネルを外して、何も残らなかった時(選択肢には出ない)
+  if (category.channels.length === 0) throw new DomainError(`カテゴリー ${input.category} に送れる送信方法がありません`, { status: 400 });
   const narrowing = input.channels ? [...new Set(input.channels)] : null;
   if (narrowing) {
     const outside = narrowing.filter((channel) => !category.channels.includes(channel));

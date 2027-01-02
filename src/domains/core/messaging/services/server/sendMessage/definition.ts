@@ -138,6 +138,8 @@ export function resolveChannels(
   const allowed = [...resolved.channels] as string[];
   const { on, off } = definitionChannels(resolved);
   const usable = allowed.filter((key) => !off.includes(key));
+  // 宣伝のカテゴリーから宣伝を送れない送信チャンネルを外して、何も残らなかった時
+  if (allowed.length === 0) throw new DomainError(`カテゴリー ${resolved.category} に送れる送信方法がありません(${resolved.key})`, { status: 400 });
   if (requested !== undefined) {
     const list = [...new Set(requested)];
     if (list.length === 0) {

@@ -138,6 +138,7 @@ export {
 } from "./layout/types";
 export { applyLayoutRevisions, fieldBelongsTo, fieldRequiredIn, fieldsForChannel, layoutValuesSchema, normalizeLayoutValues, upgradeLayoutValues } from "./layout/values";
 export { SUMMARY_TITLE_MAX, summaryTitle } from "./layout/summary";
+export { isPromotionRefused, promotionRefusalProblems, withoutPromotionRefusals } from "./receptacles/promotionChannels";
 export { resolveRendering, type MessageChannelRendering, type MessageRenderingResolution } from "./layout/rendering";
 export {
   buildChannelContent,

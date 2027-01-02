@@ -122,9 +122,14 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
   enabled?: boolean;
   /**
    * 宣伝(種別の性質 consentRequired)をこの経路で送るのに、宣伝のメールの門と利用者の同意が要るか(既定 false、D229)。
-   * 上流は email だけ true(特定電子メール法の事前の同意)。fork の経路(SMS など)も同じ扱いにするなら true
+   * 上流は email だけ true(特定電子メール法の事前の同意)。fork の経路も同じ扱いにするなら true
    */
   promotionConsent?: boolean;
+  /**
+   * 宣伝(種別の性質 promotional)をこの経路では送らない(同意が在っても)。上流は sms だけ true。
+   * 宣伝のカテゴリーの channels に書いても外れ(./promotionChannels.ts)、外す前に書かれた配達も送る直前に止まる
+   */
+  refusesPromotion?: true;
   /** 宛先の解決(既定は端末の帳簿 message_endpoints。email・line・sms は自前の引き方) */
   resolveAddresses?: (userIds: readonly string[]) => Promise<ChannelAddress[]>;
   /**

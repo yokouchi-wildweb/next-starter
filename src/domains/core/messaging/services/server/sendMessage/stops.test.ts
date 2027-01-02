@@ -124,6 +124,22 @@ function promotionSetup(open: boolean, granted: string[]) {
   return { store, deps, asked };
 }
 
+test("宣伝 × 宣伝を送れない送信チャンネル: 同意が在っても required でも promotion_refused。宣伝でない種別は通る", async () => {
+  const { deps, asked } = promotionSetup(true, ["u1"]);
+  const withSms = { ...deps, channels: { ...deps.channels, sms: { ...createTestChannel("sms"), refusesPromotion: true as const, promotionConsent: true } } };
+  const sms = target("u1", ["+15005550006"], "sms");
+  for (const context of [marketing, { ...marketing, required: true }]) {
+    assert.deepEqual(await checkStops(withSms, context, [sms, target("u1", ["a@x"])]), [
+      { stopped: true, reason: "promotion_refused" },
+      { stopped: false, addresses: ["a@x"] },
+    ]);
+  }
+  assert.deepEqual(asked, [["u1"], ["u1"]], "止めた物の同意は読まない");
+  assert.deepEqual(await checkStops(withSms, { kind: "announcement", required: false, category: "news" }, [sms]), [
+    { stopped: false, addresses: ["+15005550006"] },
+  ]);
+});
+
 test("宣伝のメール: 門が閉ならメールの計画は全部 promotion_closed、お知らせは通る、同意は読まない", async () => {
   const { deps, asked } = promotionSetup(false, ["u1"]);
   const verdicts = await checkStops(deps, marketing, [target("u1", ["a@x"]), target("u1", ["in"], "inApp")]);

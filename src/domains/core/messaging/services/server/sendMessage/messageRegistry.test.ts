@@ -14,7 +14,7 @@ import { type MessageRegistry } from "@/lib/messaging";
 import { messageRegistry } from "@/registry/messageRegistry";
 
 import { messagingConfig } from "../../../config";
-import { categories, channels, enrichers, layoutEmails, layouts } from "../lists";
+import { categories, categoryChannelProblems, channels, enrichers, layoutEmails, layouts } from "../lists";
 import { checkMessageRegistry } from "./definition";
 import { TEST_CATEGORIES, TEST_LAYOUTS, createTestChannel, defineTestMessage } from "./testHelpers";
 
@@ -23,6 +23,10 @@ test("生成の一覧の全件: 鍵が合い、上書きを重ねた定義が検
     await checkMessageRegistry({ registry: messageRegistry, channels, enrichers, categories, layouts, layoutRenderers: { email: layoutEmails }, initialLayout: messagingConfig.initialLayout }),
     [],
   );
+});
+
+test("宣伝のカテゴリーに、宣伝を送れない送信チャンネル(sms)を書いていない", () => {
+  assert.deepEqual(categoryChannelProblems, []);
 });
 
 const testDeps = { enrichers: {}, categories: TEST_CATEGORIES, layouts: TEST_LAYOUTS, layoutRenderers: {}, initialLayout: "notice" };

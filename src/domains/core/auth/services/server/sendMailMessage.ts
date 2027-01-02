@@ -18,6 +18,7 @@ const REASON_WORDS: Record<string, string> = {
   suppression: "宛先が送信停止の一覧にあります",
   throttled: "送る間隔の制限に当たりました",
   channel_off: "メールの送信チャンネルが止まっています",
+  promotion_refused: "この送信チャンネルでは宣伝を送れません",
   promotion_closed: "宣伝のメールが閉じています",
   promotion_consent: "宣伝のメールの同意がありません",
 };

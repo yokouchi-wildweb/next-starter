@@ -24,6 +24,8 @@ export const MESSAGE_DELIVERY_REASONS = [
   "suppression",
   "throttled",
   "channel_off",
+  // 宣伝を送れない送信チャンネル(性質 refusesPromotion。上流は sms)
+  "promotion_refused",
   // 宣伝のメール(D229): 門 messagingPromotionEmail が閉 / 利用者の同意が無い
   "promotion_closed",
   "promotion_consent",

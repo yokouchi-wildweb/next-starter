@@ -55,6 +55,7 @@ test("上流の既定は切で、長さの上限は日本語 2 通分", () => {
   assert.throws(() => messagingConfigDef.compose({ channels: { sms: { validForSeconds: 99_999 } } }));
   assert.throws(() => messagingConfigDef.compose({ channels: { sms: { limits: { totalPartsPerDay: 0 } } } }), "0 で上限を外せない");
   assert.equal(setup({ enabled: false }).channel.enabled, false);
+  assert.equal(setup().channel.refusesPromotion, true);
 });
 
 test("確かめ済みの番号へ 1 通送り、業者の番号つきで sent にする", async () => {

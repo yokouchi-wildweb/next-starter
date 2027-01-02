@@ -9,6 +9,8 @@
 //   one_click は範囲(scope)が連絡のカテゴリーか '*' の時だけ従う。hardBounce の種別(functional・security)と required は hard_bounce だけ
 // 種別の値で分けない(lib/messaging の MESSAGE_KIND_TRAITS を引く)
 // - 宛先が複数なら止めた宛先だけを外す。残りが無ければ suppressed + reason suppression。好みで外した行は reason preference
+// - 宣伝 × 宣伝を送れない送信チャンネル(性質 refusesPromotion。上流は sms)の計画は、何より先に止める(reason promotion_refused)。
+//   カテゴリーの一覧からは外してあるので、ここに来るのは外す前に書かれた予約・配達の行だけ
 // - 宣伝のメール(D229): 種別の性質 consentRequired の連絡 × 送信チャンネルの性質 promotionConsent の計画は、好み・宛先の停止より先に
 //   独立に確かめる(required でも越えない、honoursPreferences と混ぜない)。門 messagingPromotionEmail が閉 → reason promotion_closed、
 //   開 → 同意(granted)でない利用者と利用者の無い宛先 → reason promotion_consent。展開・送る直前・見込みが同じ判定を通るので、
@@ -16,7 +18,7 @@
 
 import { createHash } from "node:crypto";
 
-import { kindTraits, type MessageKind } from "@/lib/messaging";
+import { isPromotionRefused, kindTraits, type MessageKind } from "@/lib/messaging";
 
 import { MESSAGE_ALL } from "../../../constants/domain";
 import { groupRowOfCategory } from "../preferences/groupRows";
@@ -39,7 +41,7 @@ export type StopVerdict =
   | { stopped: true; reason: StopReason };
 
 /** 止めた理由(message_deliveries.reason の一部) */
-export type StopReason = "preference" | "suppression" | "promotion_closed" | "promotion_consent";
+export type StopReason = "preference" | "suppression" | "promotion_refused" | "promotion_closed" | "promotion_consent";
 
 /** 宛先の正規化(前後の空白を外して小文字)の sha256。addr:<hash> の受信者の鍵と宛先の停止の address_hash に使う */
 export function hashAddress(address: string): string {
@@ -70,7 +72,12 @@ export async function checkStops(
 
   // 宣伝のメール(独立の確かめ。止めた計画は好み・宛先の停止を読まない)
   const promotionStops = new Map<StopTarget, StopVerdict>();
-  const promotionTargets = targets.filter((target) => isPromotionConsentChannel(deps.channels, context.kind, target.channel));
+  for (const target of targets) {
+    if (isPromotionRefused(deps.channels, context.kind, target.channel)) promotionStops.set(target, { stopped: true, reason: "promotion_refused" });
+  }
+  const promotionTargets = targets.filter(
+    (target) => !promotionStops.has(target) && isPromotionConsentChannel(deps.channels, context.kind, target.channel),
+  );
   if (promotionTargets.length > 0) {
     if (!deps.promotionEmail.open()) {
       for (const target of promotionTargets) promotionStops.set(target, { stopped: true, reason: "promotion_closed" });
