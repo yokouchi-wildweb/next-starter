@@ -49,6 +49,7 @@ function setup(
     push: channel("push", { connectHref: "/mypage/push?x=1" }),
     sms: channel("sms", {
       connectHref: "/mypage/sms",
+      connectTexts: { required: "要る", button: "確かめる", state: "まだ" },
       unreachable: { findUserIds: async (ids) => (options.smsUnreachable ? [...ids] : []), href: "/mypage/sms/fix" },
     }),
   };
@@ -110,6 +111,8 @@ test("形: 送信チャンネル > 種別の枠 > グループ(無いカテゴ�
       { key: "sms", label: "SMS", address: "missing", connectHref: null, reachHref: null },
     ],
   );
+  // 案内の文は持つ送信チャンネルだけに付く
+  assert.deepEqual(dto.channels.map((ch) => ch.connectTexts?.button ?? null), [null, null, null, "確かめる"]);
   const email = dto.channels[0];
   assert.deepEqual(email.kinds.map((frame) => frame.kind), ["activity", "promotion"]);
   assert.deepEqual(email.kinds[1].groups.map((g) => [g.key, g.label, g.categories.map((c) => c.key)]), [

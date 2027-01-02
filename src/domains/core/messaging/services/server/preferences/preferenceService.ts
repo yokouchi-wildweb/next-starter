@@ -206,6 +206,7 @@ export function createPreferenceService(deps: PreferenceServiceDeps) {
         label: channel.label,
         address: await addressOf(channel, userId),
         connectHref: openHref(channel.connectHref),
+        ...(channel.connectTexts ? { connectTexts: channel.connectTexts } : {}),
         reachHref: openHref(channel.unreachable?.href),
         optedOut: rows.some((row) => noKind(row) && row.category === MESSAGE_ALL && row.channel === channel.key),
         kinds: kinds.flatMap((kind) => {

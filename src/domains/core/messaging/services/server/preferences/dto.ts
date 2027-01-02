@@ -59,6 +59,8 @@ export type MessagePreferenceChannelDto = {
   address: MessagePreferenceAddress;
   /** 宛先の無い利用者を案内する先(送信チャンネルの項目の connectHref。門で閉じた住所は null) */
   connectHref: string | null;
+  /** connectHref の案内の文(送信チャンネルの項目の connectTexts。無ければ画面の共通の文) */
+  connectTexts?: { required: string; button: string; state: string };
   /** 届かない利用者を案内する先(送信チャンネルの項目の unreachable.href。無い・門で閉じた住所は null) */
   reachHref: string | null;
   /** 送信チャンネルまるごとの停止('*', この送信チャンネル の行)がある */

@@ -1,7 +1,7 @@
 // src/domains/core/messaging/extensionPoints.ts
 // messaging の拡張点の宣言(リテラルだけ。pnpm generate extensions が読み ./extensions/<点>.ts を生成する)。書式: scripts/structure/extensions/README.md
 // 項目の型は @/lib/messaging(src/lib/messaging/receptacles/types.ts)。読み手(送る口・購読の cron)は連絡のドメインの作り直しで作る。
-// 上流の項目は今 0(上流の送信チャンネル email・inApp・line も同じ受け口に入る予定)
+// 上流の項目は今 0(上流の送信チャンネル email・inApp・line・sms も同じ受け口に入る予定)
 
 export const extensionPoints = {
   // 送信チャンネル: channels/<名前>.ts の export const channel(鍵・表示名・宛先の決め方・欄の zod・送る関数・webhook の表)
@@ -93,6 +93,14 @@ export const extensionPoints = {
     type: { from: "@/lib/messaging", name: "MessageLayoutInAppRenderer" },
     side: "client",
     key: "layout",
+  },
+  // 差替点: 1 行スイッチ smsSender = お知らせの SMS を業者へ渡す送り手(既定 Twilio)。fork は隣に smsSender.replace を作りスイッチを向け替える。
+  // 替わるのは業者へ渡す所だけで、宛先の確かめ・上限・結果の写しは送信チャンネル sms に残る
+  smsSender: {
+    change: "replace",
+    default: "src/domains/core/messaging/plugs/messagingChannels/sms/smsSender.default.ts",
+    type: { from: "@/domains/core/messaging/plugs/messagingChannels/sms/types", name: "MessagingSmsSender" },
+    side: "server",
   },
   // 差替点: 1 行スイッチ NoticeEmail(fork は隣に <名前>.replace を作りスイッチを向け替える)
   noticeEmail: {

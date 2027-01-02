@@ -15,7 +15,7 @@ export type ChannelErrorKind = (typeof CHANNEL_ERROR_KINDS)[number];
  */
 export class ChannelError extends Error {
   readonly kind: ChannelErrorKind;
-  /** 送信チャンネルの鍵(email・inApp・line・fork の送信チャンネル) */
+  /** 送信チャンネルの鍵(email・inApp・line・sms・fork の送信チャンネル) */
   readonly channel: string;
   /** 機械が読む理由(例 invalid_address・rate_limited・provider_error) */
   readonly reason: string;

@@ -9,6 +9,7 @@ import { MESSAGE_KINDS } from "@/lib/messaging";
 
 import { createInAppChannel } from "@/domains/core/messaging/plugs/messagingChannels/inApp/createInAppChannel";
 import { createLineChannel } from "@/domains/core/messaging/plugs/messagingChannels/line/createLineChannel";
+import { createSmsChannel } from "@/domains/core/messaging/plugs/messagingChannels/sms/createSmsChannel";
 import { MESSAGE_CHANNEL_LABELS, messageChannelLabel } from "./channelLabels";
 import { messagingConfig, messagingConfigDef } from "../config";
 import { messageKindAdminLabel, messageKindAdminOptions, messageKindLabel } from "../presenters";
@@ -28,5 +29,6 @@ test("種別の表示名は MESSAGE_KINDS と同じ 7 つ・同じ順、管理�
 test("送信チャンネルの表示名は受け口の label と同じ、知らない送信チャンネルは鍵のまま", () => {
   assert.equal(MESSAGE_CHANNEL_LABELS.inApp, createInAppChannel({} as never).label);
   assert.equal(MESSAGE_CHANNEL_LABELS.line, createLineChannel({} as never).label);
+  assert.equal(MESSAGE_CHANNEL_LABELS.sms, createSmsChannel({} as never).label);
   assert.equal(messageChannelLabel("push"), "push");
 });

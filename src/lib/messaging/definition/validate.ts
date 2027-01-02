@@ -76,8 +76,8 @@ export type MessageDefinitionProblem = {
   message: string;
 };
 
-/** 送信チャンネルの受け口を渡さない時の既定(上流の 3 送信チャンネル) */
-const UPSTREAM_CHANNEL_KEYS: readonly string[] = ["email", "inApp", "line"];
+/** 送信チャンネルの受け口を渡さない時の既定(上流の 4 送信チャンネル) */
+const UPSTREAM_CHANNEL_KEYS: readonly string[] = ["email", "inApp", "line", "sms"];
 
 const KEY_PATTERN = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/;
 
@@ -151,7 +151,7 @@ function collectStrings(value: unknown, out: string[]): string[] {
  * 定義(と上書き)を検査し、問題の一覧を返す(空 = 通る)。
  * - categories: 点 messagingCategories(鍵 → 項目、fork のカテゴリーの override を重ねた後)。定義の category を照らし、種別と送信チャンネルを引く
  * - layouts: レイアウトの受け口(鍵 → レイアウト)。定義の layout を照らし、欄の中身を検査する
- * - channels: 登録された送信チャンネルの鍵(既定 = 上流の 3 送信チャンネル email・inApp・line。送る口は送信チャンネルの受け口の鍵を渡す)。送信チャンネルの有無だけに使う
+ * - channels: 登録された送信チャンネルの鍵(既定 = 上流の 4 送信チャンネル email・inApp・line・sms。送る口は送信チャンネルの受け口の鍵を渡す)。送信チャンネルの有無だけに使う
  * - variableKeys: vars と共通の文脈(鍵・別名)の他に {{名前}} で許す名前(送る口が当たる enrichers の provides の鍵と別名を渡す)
  * - sharedVarNames: 共通の他にこの連絡で見える埋め込み情報の鍵と別名の組(当たる enrichers と、enricher と同じ鍵の vars)。vars の別名の重なりを照らす
  */

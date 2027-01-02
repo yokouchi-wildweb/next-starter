@@ -6,9 +6,11 @@ import type { MessageChannel } from "@/lib/messaging";
 import { channel as messagingChannels_messaging_email } from "@/domains/core/messaging/plugs/messagingChannels/email";
 import { channel as messagingChannels_messaging_inApp } from "@/domains/core/messaging/plugs/messagingChannels/inApp";
 import { channel as messagingChannels_messaging_line } from "@/domains/core/messaging/plugs/messagingChannels/line";
+import { channel as messagingChannels_messaging_sms } from "@/domains/core/messaging/plugs/messagingChannels/sms";
 
 export const messagingChannels: { domain: string | null; name: string; requires: readonly string[]; plug: MessageChannel }[] = [
   { domain: "messaging", name: "email", requires: [], plug: messagingChannels_messaging_email },
   { domain: "messaging", name: "inApp", requires: [], plug: messagingChannels_messaging_inApp },
   { domain: "messaging", name: "line", requires: [], plug: messagingChannels_messaging_line },
+  { domain: "messaging", name: "sms", requires: [], plug: messagingChannels_messaging_sms },
 ];

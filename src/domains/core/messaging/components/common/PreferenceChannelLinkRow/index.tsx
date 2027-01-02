@@ -13,11 +13,11 @@ import type { MessagePreferenceChannelDto } from "@/domains/core/messaging/servi
 
 /** 1 段目の行に出す今の状態の文: 連携が必要 / 届かない / すべて止めている / 受け取らない / 受け取る */
 export function preferenceChannelStateText(
-  channel: Pick<MessagePreferenceChannelDto, "address" | "connectHref" | "optedOut">,
+  channel: Pick<MessagePreferenceChannelDto, "address" | "connectHref" | "connectTexts" | "optedOut">,
   allOptedOut: boolean,
 ): string {
   const { texts } = messagingConfig.preferences;
-  if (channel.address === "missing" && channel.connectHref) return texts.channelStateConnectRequired;
+  if (channel.address === "missing" && channel.connectHref) return channel.connectTexts?.state ?? texts.channelStateConnectRequired;
   if (channel.address === "unreachable") return texts.channelStateUnreachable;
   if (allOptedOut) return texts.channelStateStoppedByAll;
   return channel.optedOut ? texts.channelStateStopped : texts.channelStateReceiving;

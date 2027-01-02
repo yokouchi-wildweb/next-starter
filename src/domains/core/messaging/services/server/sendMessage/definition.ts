@@ -37,9 +37,9 @@ export type AnyMessageDefinition = MessageDefinition<z.AnyZodObject>;
 export type AnyResolvedMessageDefinition = ResolvedMessageDefinition<z.AnyZodObject>;
 
 /** 上流の送信チャンネルの鍵(受け口に項目が無くても登録済みとして扱う。定義の検査の送信チャンネルの有無) */
-const UPSTREAM_CHANNEL_KEYS = ["email", "inApp", "line"] as const;
+const UPSTREAM_CHANNEL_KEYS = ["email", "inApp", "line", "sms"] as const;
 
-/** 登録された送信チャンネルの鍵(上流の 3 送信チャンネル + 送信チャンネルの受け口の項目) */
+/** 登録された送信チャンネルの鍵(上流の 4 送信チャンネル + 送信チャンネルの受け口の項目) */
 export function registeredChannelKeys(channels: Readonly<Record<string, MessageChannel>>): string[] {
   return [...new Set<string>([...UPSTREAM_CHANNEL_KEYS, ...Object.values(channels).map((channel) => channel.key)])];
 }

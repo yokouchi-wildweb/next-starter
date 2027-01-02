@@ -186,6 +186,16 @@ test("届かない(友だちでない・ブロック): スイッチを出さず�
   await bare.unmount();
 });
 
+test("宛先が無く、送信チャンネルが自分の案内の文(connectTexts)を持つ: 共通の文の代わりに出す", async () => {
+  const connectTexts = { required: "電話番号の確認が必要です", button: "電話番号を確認する", state: "確認が必要です" };
+  Object.assign(lineChannel(), { address: "missing", connectHref: "/mypage/account/phone", connectTexts });
+  const view = await mount({ channelKey: "line" });
+  assert.match(text(view.container), /電話番号の確認が必要です/);
+  assert.equal(view.container.querySelector('a[href="/mypage/account/phone"]')?.textContent, "電話番号を確認する");
+  assert.doesNotMatch(text(view.container), /連携/);
+  await view.unmount();
+});
+
 test("連携中で届く: 今のスイッチ。宛先が無く入口も無い送信チャンネルは注記 + スイッチ", async () => {
   Object.assign(lineChannel(), { address: "ready" });
   const view = await mount({ channelKey: "line" });

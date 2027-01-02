@@ -219,7 +219,7 @@ test("400: 並びの外・宛先の範囲の外・記録の予約・送信チャ
   await bad({ scheduledAt: new Date(Date.now() + 3_600_000).toISOString() });
   // off の送信チャンネル・カテゴリーの外
   await bad({ channels: ["line"] });
-  await bad({ channels: ["sms"] });
+  await bad({ channels: ["push"] });
   // 管理者の値: 型が合わない・宣言に無い鍵(記録の値の鍵も)
   await bad({ vars: { note: "n", discount: "三百" } });
   await bad({ vars: { note: "n", orderNo: "X" } });

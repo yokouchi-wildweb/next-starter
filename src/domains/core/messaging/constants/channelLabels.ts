@@ -7,6 +7,7 @@ export const MESSAGE_CHANNEL_LABELS: Readonly<Record<string, string>> = {
   email: "メール",
   inApp: "サービス内通知",
   line: "LINE",
+  sms: "SMS",
 };
 
 /** 送信チャンネルの表示名(知らない送信チャンネルは鍵のまま) */

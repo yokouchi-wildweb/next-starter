@@ -179,6 +179,7 @@ edit src/domains/core/auth/plugs/pageGuardUser/session.ts  # 差替点 authPageG
 edit src/domains/core/auth/plugs/proxyUser/session.ts  # 差替点 authProxyUser(src/domains/core/auth/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/auth/plugs/routeFactoryUser/session.ts  # 差替点 authRouteFactoryUser(src/domains/core/auth/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/couponIssuerGrant/services/server/programConfig.ts  # 差替点 programConfig(src/domains/core/couponIssuerGrant/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
+edit src/domains/core/messaging/plugs/messagingChannels/sms/smsSender.ts  # 差替点 smsSender(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeEmail.tsx  # 差替点 noticeEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeInApp.tsx  # 差替点 noticeInApp(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
 edit src/domains/core/messaging/plugs/messagingLayouts/simple/SimpleEmail.tsx  # 差替点 simpleEmail(src/domains/core/messaging/extensionPoints.ts)の 1 行スイッチ(向け先を ./<名前>.replace に替える)
@@ -195,6 +196,7 @@ add src/domains/core/auth/plugs/pageGuardUser/session.replace.{ts,tsx}  # 差替
 add src/domains/core/auth/plugs/proxyUser/session.replace.{ts,tsx}  # 差替点 authProxyUser の丸ごと置き換え
 add src/domains/core/auth/plugs/routeFactoryUser/session.replace.{ts,tsx}  # 差替点 authRouteFactoryUser の丸ごと置き換え
 add src/domains/core/couponIssuerGrant/services/server/programConfig.replace.{ts,tsx}  # 差替点 programConfig の丸ごと置き換え
+add src/domains/core/messaging/plugs/messagingChannels/sms/smsSender.replace.{ts,tsx}  # 差替点 smsSender の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeEmail.replace.{ts,tsx}  # 差替点 noticeEmail の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/notice/NoticeInApp.replace.{ts,tsx}  # 差替点 noticeInApp の丸ごと置き換え
 add src/domains/core/messaging/plugs/messagingLayouts/simple/SimpleEmail.replace.{ts,tsx}  # 差替点 simpleEmail の丸ごと置き換え

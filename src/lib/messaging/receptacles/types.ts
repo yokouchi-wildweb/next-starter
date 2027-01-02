@@ -12,7 +12,7 @@ import type { MessageLayout, MessageLayoutSummary, MessageLayoutValues } from ".
 import type { MessageKey, MessageKind } from "../definition/types";
 
 // ---------------------------------------------------------------------------
-// channels: 送信チャンネル(上流の email・inApp・line も fork の送信チャンネルも同じ形)
+// channels: 送信チャンネル(上流の email・inApp・line・sms も fork の送信チャンネルも同じ形)
 // ---------------------------------------------------------------------------
 
 /** 送信チャンネルの宛先 1 つ */
@@ -125,7 +125,7 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
    * 上流は email だけ true(特定電子メール法の事前の同意)。fork の経路(SMS など)も同じ扱いにするなら true
    */
   promotionConsent?: boolean;
-  /** 宛先の解決(既定は端末の帳簿 message_endpoints。email・line は自前の帳簿) */
+  /** 宛先の解決(既定は端末の帳簿 message_endpoints。email・line・sms は自前の引き方) */
   resolveAddresses?: (userIds: readonly string[]) => Promise<ChannelAddress[]>;
   /**
    * 端末の帳簿(message_endpoints)に登録できる宛先の宣言(帳簿を読む送信チャンネル = resolveAddresses を持たない送信チャンネルだけが使う)。
@@ -138,6 +138,11 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
    * 連携の画面が無い送信チャンネルは持たない
    */
   connectHref?: string;
+  /**
+   * connectHref の案内の文({channel} = 表示名)。無ければ好みの表の共通の文(「連携が必要です」)。「連携」と言わない送信チャンネルが持つ(例 sms = 電話番号の確認)
+   * - required: 説明 / button: ボタン / state: 送信チャンネルの一覧の 1 行
+   */
+  connectTexts?: { required: string; button: string; state: string };
   /**
    * 宛先はあるのに今は届かない人と、届くようにする先(例 line = 公式アカウントの友だちでない・ブロック → 友だち追加の URL)。
    * findUserIds = 渡した利用者のうち届かない人。好みの表はその送信チャンネルを unreachable で出し、href があれば案内のボタンにする。

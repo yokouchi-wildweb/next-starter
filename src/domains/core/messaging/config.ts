@@ -2,6 +2,8 @@
 // 連絡(messaging)の処理の値(既定 + 上書き)。上書きは src/config/domains/messaging.config.ts(このファイルだけが読む)。
 // 置き方: src/config/README.md。合成: @/lib/defineConfig。入切のスイッチではなく、送る口の処理の数と画面の値(種別の表示名など)。
 
+import { z } from "zod";
+
 import override from "@/config/domains/messaging.config";
 import { defineConfig, type OverrideOf } from "@/lib/defineConfig";
 import type { MessageKind } from "@/lib/messaging";
@@ -21,8 +23,21 @@ export type MessagingConfig = {
   /**
    * 上流の送信チャンネルの項目の入切(送信チャンネルの項目の enabled が読む。門の機能ではない)
    * - line: LINE push(既定 切。開ける時は LINE の Messaging API の env・LINE の提供元の項目の設定・設定 connections の line の notify も要る)
+   * - sms: 大事なお知らせの SMS(既定 切。1 通ごとに費用が掛かる)。開ける時は業者の env と、確かめ済みの番号を集める機能 phoneVerification も要る。
+   *   どの連絡を SMS で出すかはカテゴリーの channels(上流のカテゴリーには入れていない)
+   *   - maxLength: 1 通の長さの上限(UTF-16 の単位。日本語は 70 字までが 1 通分、超えると 67 字ごとに 1 通分の費用)。既定 134 = 2 通分
+   *   - validForSeconds: 業者が届けるのを諦めるまでの秒数(36000 まで)
+   *   - connectTexts: 好みの表で、確かめ済みの番号の無い人に出す案内(required = 説明 / button = ボタン / state = 一覧の 1 行)
    */
-  channels: { line: { enabled: boolean } };
+  channels: {
+    line: { enabled: boolean };
+    sms: {
+      enabled: boolean;
+      maxLength: number;
+      validForSeconds: number;
+      connectTexts: { required: string; button: string; state: string };
+    };
+  };
   /** 全員・ロール・グループ宛ての展開の 1 束の人数(cron が使う) */
   expandChunkSize: number;
   /**
@@ -151,7 +166,19 @@ const defaults: MessagingConfig = {
   requiredRetry: { attempts: 3, delaysMs: [200, 1000] },
   transientRetry: { maxAttempts: 5, baseDelaySeconds: 60, factor: 4 },
   expandChunkSize: 500,
-  channels: { line: { enabled: false } },
+  channels: {
+    line: { enabled: false },
+    sms: {
+      enabled: false,
+      maxLength: 134,
+      validForSeconds: 14_400,
+      connectTexts: {
+        required: "SMSで受け取るには電話番号の確認が必要です",
+        button: "電話番号を確認する",
+        state: "電話番号の確認が必要です",
+      },
+    },
+  },
   sweep: { budgetMs: 240_000, deliveryChunkSize: 100, expandChunksPerRun: 20, leaseSeconds: 300, thresholds: { overdue: 10_000, oldestDelaySeconds: 1800 } },
   retention: {
     eventsDays: 30,
@@ -210,7 +237,20 @@ const defaults: MessagingConfig = {
   },
 };
 
-export const messagingConfigDef = defineConfig(defaults, { label: "messaging" });
+/** 合成した値の検査(読み込み時)。費用の掛かる sms の数だけを見る */
+const schema = z
+  .object({
+    channels: z
+      .object({
+        sms: z
+          .object({ maxLength: z.number().int().min(70).max(1_530), validForSeconds: z.number().int().min(60).max(36_000) })
+          .passthrough(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+
+export const messagingConfigDef = defineConfig(defaults, { label: "messaging", schema });
 
 /** 上書きのファイルの型(`export default { ... } satisfies MessagingOverride`) */
 export type MessagingOverride<E extends object = Record<never, never>> = OverrideOf<typeof messagingConfigDef, E>;
