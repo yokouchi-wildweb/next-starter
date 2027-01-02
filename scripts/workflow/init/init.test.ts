@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { InitError, TEMPLATE_FILE, applySteps, buildSteps, loadAnswers, planRows, type Runner } from "./lib";
+import { InitError, TEMPLATE_FILE, applySteps, buildSteps, loadAnswers, planRows, sampleLegalKinds, type Runner } from "./lib";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "init-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -21,6 +21,10 @@ const write = (root: string, file: string, text: string) => {
 };
 const read = (root: string, file: string) => readFileSync(path.join(root, file), "utf8");
 let counter = 0;
+const LEGAL_FILE = "src/config/domains/legal.config.ts";
+const legalText = (sources: Record<string, string>) =>
+  `export default { documents: { ${Object.entries(sources).map(([kind, source]) => `${kind}: { source: "${source}" }`).join(", ")} } } satisfies LegalOverride;\n`;
+const ALL_OWN = { terms: "own", privacy: "own", tradelaw: "own" };
 
 /** next-starter の形の最小の親を作り clone した直後のリポ(origin = 親) */
 function clonedFork() {
@@ -34,6 +38,7 @@ function clonedFork() {
   write(parent, ".claude/rules/project.md", "# project\n\n## ROLE\ntype: upstream template\n");
   write(parent, ".claude/rules/behavior.md", "# behavior\n- rule: parent\n");
   write(parent, "src/featureGate/rules/blog.ts", "export const rule = { defaultEnabled: true };\n");
+  write(parent, LEGAL_FILE, "export default {} satisfies LegalOverride;\n");
   write(parent, ".gitignore", ".env*\n");
   git(parent, "add", "-A");
   git(parent, "commit", "-q", "-m", "base");
@@ -42,12 +47,13 @@ function clonedFork() {
   return { parent, fork };
 }
 
-/** 子の処理の記録。setup env は .env.development を作る(本物と同じく 2 回目は書かない) */
+/** 子の処理の記録。setup env は .env.development を作り、legal from-example は 3 文書を own にする(本物と同じく 2 回目は書かない) */
 function recorder() {
   const calls: string[] = [];
   const runner: Runner = (command, args, cwd) => {
     calls.push([command, ...args].join(" "));
     if (args.join(" ") === "ops setup env") write(cwd, ".env.development", "APP_ENV=development\n");
+    if (args.join(" ") === "ops legal from-example") write(cwd, LEGAL_FILE, legalText(ALL_OWN));
   };
   return { calls, runner };
 }
@@ -73,7 +79,7 @@ test("apply: D154 の列を書き、behavior.md は親の版のまま、.env は
   const { fork } = clonedFork();
   const { calls, runner } = recorder();
   const { applied } = run(fork, ANSWERS, runner);
-  assert.deepEqual(applied, ["remotes", "repo-json", "ledger", "catalog", "package-json", "business", "feature:blog", "env", "vercel", "project-md", "commit"]);
+  assert.deepEqual(applied, ["remotes", "repo-json", "ledger", "catalog", "package-json", "business", "legal", "feature:blog", "env", "vercel", "project-md", "commit"]);
   assert.match(git(fork, "remote", "get-url", "upstream"), /parent-/);
   assert.equal(git(fork, "remote", "get-url", "origin"), ANSWERS.origin);
   const repoJson = JSON.parse(read(fork, "repo.json"));
@@ -82,7 +88,7 @@ test("apply: D154 の列を書き、behavior.md は親の版のまま、.env は
   assert.match(read(fork, "src/lib/CATALOG.md"), /## next-starter\n- src\/lib\/crud — CRUD\n\n## acme-shop\n$/);
   assert.equal(JSON.parse(read(fork, "package.json")).name, "acme-shop");
   assert.match(read(fork, "src/business/business.ts"), /source: "own"[\s\S]*serviceName: "Acme Shop"/);
-  assert.deepEqual(calls, ["node .claude/skills/order/mailbox.mjs name-check acme-shop", "pnpm ops features set blog off", "pnpm ops setup env", "pnpm generate cron -- --plan pro"]);
+  assert.deepEqual(calls, ["node .claude/skills/order/mailbox.mjs name-check acme-shop", "pnpm ops legal from-example", "pnpm ops features set blog off", "pnpm ops setup env", "pnpm generate cron -- --plan pro"]);
   const project = read(fork, ".claude/rules/project.md");
   assert.deepEqual(project.match(/^## .+$/gm), ["## overview", "## tier_only", "## maker"]);
   assert.match(project, /- name: acme-shop\n- type: A shop for acme goods\n/);
@@ -91,6 +97,24 @@ test("apply: D154 の列を書き、behavior.md は親の版のまま、.env は
   assert.equal(git(fork, "log", "-1", "--format=%s"), "chore: acme-shop フォーク初期設定");
   assert.equal(git(fork, "status", "--porcelain"), "");
   assert.doesNotMatch(git(fork, "show", "--name-only", "--format="), /\.env/);
+  assert.ok(git(fork, "show", "--name-only", "--format=").split("\n").includes(LEGAL_FILE), "法務の写しは初期設定の commit に入る");
+});
+
+test("法務の写し: 一部だけ own なら走らせ、3 つとも own なら済み(計画も済み)", () => {
+  for (const [sources, state] of [[{ terms: "own" }, "write"], [ALL_OWN, "done"]] as const) {
+    const { fork } = clonedFork();
+    write(fork, LEGAL_FILE, legalText(sources));
+    const { runner } = recorder();
+    const steps = buildSteps(fork, loadAnswers(fork, JSON.stringify(ANSWERS), runner), runner, { push: false });
+    assert.equal(planRows(fork, steps).find((row) => row.id === "legal")?.state, state);
+  }
+});
+
+test("sampleLegalKinds: own でない文書を字面から読み、字面で決まらない形は InitError", () => {
+  assert.deepEqual(sampleLegalKinds("export default {} satisfies LegalOverride;"), ["terms", "privacy", "tradelaw"]);
+  assert.deepEqual(sampleLegalKinds(legalText({ terms: "own", privacy: "sample" })), ["privacy", "tradelaw"]);
+  assert.deepEqual(sampleLegalKinds(legalText(ALL_OWN)), []);
+  for (const text of [null, "export const x = 1;", "export default value;", "export default { ...base };", "export default { documents: { terms: { source: mark } } };"]) assert.throws(() => sampleLegalKinds(text), InitError);
 });
 
 test("何度でも同じ: 2 回目は書く手順 0・commit なし(走らせる命令は同じ値で走るだけ)", () => {
@@ -106,7 +130,9 @@ test("何度でも同じ: 2 回目は書く手順 0・commit なし(走らせる
 
 test("途中で止まった後の 2 回目は残りだけ書く", () => {
   const { fork } = clonedFork();
-  const failing: Runner = (command, args) => {
+  const legal = recorder().runner;
+  const failing: Runner = (command, args, cwd) => {
+    legal(command, args, cwd);
     if (args[0] === "ops" && args[1] === "features") throw new Error("stopped");
   };
   assert.throws(() => run(fork, ANSWERS, failing), /stopped/);

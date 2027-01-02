@@ -65,6 +65,7 @@ pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>
 | catalog | `src/lib/CATALOG.md` の末尾に `## <名>` | 節がある |
 | package-json | `name` | 同じ |
 | business | `src/business/business.ts`(例の値 + 答え + 導いた値、`source: "own"`) | 既に own(後で直した値を消さない) |
+| legal | `src/config/domains/legal.config.ts`(`pnpm ops legal from-example`: 3 文書の例文を写して own、最終改定日 = 今日)。文面は公開の前に人が確かめる | 3 つとも own(字面で読む `sampleLegalKinds`)。own の文書は変えない。字面で読めない形なら理由を出して止まる |
 | feature:<名> | `pnpm ops features set <名> on|off` | 命令が同じ値なら書かない |
 | env | `.env.development`(`pnpm ops setup env`、コミットに入れない) | ファイルがある |
 | vercel | `pnpm generate cron -- --plan <plan>` | 命令が同じ中身なら書かない |
@@ -78,12 +79,12 @@ pnpm workflow init status [--stage=check|ask|plan|apply|report] [--asked=<k>/<N>
 ## Internals
 
 - 手順は `{ id, what, state, apply }` の表(`lib.ts` の buildSteps)。plan は state を並べ、apply は state が済みでない物だけ apply する
-- 今の命令(features・setup env・generate cron・mailbox name-check・git push)は子の処理で呼ぶ(Runner)。テストは記録だけの Runner に差し替える
+- 今の命令(legal from-example・features・setup env・generate cron・mailbox name-check・git push)は子の処理で呼ぶ(Runner)。テストは記録だけの Runner に差し替える
 - status(`lib.status.ts`)は集める所(collectFacts: git・gh・tmux・答え / collectAnswers: 答えのファイル → loadAnswers)と描く所(renderRoad、罫線の表は `lib.grid.ts` の renderGrid・displayWidth。pnpm ops setup status も読む)を分ける。gh・tmux・子の処理は Probes で差し替える
 
 ## Verification
 
-- `pnpm test scripts/workflow/init`(作り物の親を clone したリポで: 書く物・2 回目は書く物 0・途中で止めた後は残りだけ・自分の project.md を触らない・答えの誤り / status: 道のりの印・表の桁揃え・事実の行・表なし・答えの表の行と出どころ・誤りの理由)
+- `pnpm test scripts/workflow/init`(作り物の親を clone したリポで: 書く物・2 回目は書く物 0・途中で止めた後は残りだけ・自分の project.md を触らない・法務の写しの済みの判定・答えの誤り / status: 道のりの印・表の桁揃え・事実の行・表なし・答えの表の行と出どころ・誤りの理由)
 
 ## Related
 

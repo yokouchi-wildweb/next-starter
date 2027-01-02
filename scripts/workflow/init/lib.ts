@@ -9,11 +9,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import ts from "typescript";
+
+import { LEGAL_DOCUMENT_KINDS } from "@/domains/legal/constants";
 import { EXAMPLE_BUSINESS, type BusinessValues } from "@/lib/business";
 
 import { CATALOG_FILE, LEDGER_DIR, PROJECT_RULES_FILE, REPO_JSON_FILE, FORK_ID_PATTERN, catalogSectionNames, formatRepoJson, isKnownRepoKey, parseRepoIdentity } from "@/lib/forkOwnership/node.mjs";
 import { readValues, setValue } from "../repo-json/lib.mjs";
+import { literalOf } from "../../../src/lib/districtMap/index.mjs";
 import { BUSINESS_FILE, ownFileText } from "../../operations/business/lib";
+import { LEGAL_OVERRIDE_FILE } from "../../operations/legal/lib";
 
 export class InitError extends Error {
   constructor(message: string) {
@@ -195,6 +200,39 @@ export function loadAnswers(root: string, text: string, runner: Runner): LoadedA
   return { answers: raw, parent, business, derived };
 }
 
+const unwrap = (node: ts.Expression): ts.Expression =>
+  ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node;
+
+/** オブジェクトの鍵の値の式(鍵が無ければ null)。字面で決まらない形(spread・計算した鍵・オブジェクトでない)は InitError */
+function literalProperty(node: ts.Expression, key: string, at: string): ts.Expression | null {
+  const object = unwrap(node);
+  const unreadable = new InitError(`${LEGAL_OVERRIDE_FILE} の ${at} が字面で読めない(リテラルのオブジェクトで書く)。法務の文書が own か決められないので写さない`);
+  if (!ts.isObjectLiteralExpression(object)) throw unreadable;
+  for (const property of object.properties) {
+    if (!ts.isPropertyAssignment(property) || ts.isComputedPropertyName(property.name)) throw unreadable;
+    if (property.name.text === key) return property.initializer;
+  }
+  return null;
+}
+
+/** 法務の上書きの本文 → own でない(例文のままの)文書の種類。実行せず字面で読む(書いてない文書 = 例文のまま) */
+export function sampleLegalKinds(text: string | null): string[] {
+  if (text === null) throw new InitError(`${LEGAL_OVERRIDE_FILE} が無い`);
+  const source = ts.createSourceFile(LEGAL_OVERRIDE_FILE, text, ts.ScriptTarget.Latest, true);
+  const exported = source.statements.find((s): s is ts.ExportAssignment => ts.isExportAssignment(s) && !s.isExportEquals);
+  if (!exported) throw new InitError(`${LEGAL_OVERRIDE_FILE} に export default が無い。法務の文書が own か決められないので写さない`);
+  const documents = literalProperty(exported.expression, "documents", "export default");
+  if (!documents) return [...LEGAL_DOCUMENT_KINDS];
+  return LEGAL_DOCUMENT_KINDS.filter((kind) => {
+    const entry = literalProperty(documents, kind, "documents");
+    const mark = entry && literalProperty(entry, "source", `documents.${kind}`);
+    if (!mark) return true;
+    const read = literalOf(mark);
+    if (read.problem !== undefined) throw new InitError(`${LEGAL_OVERRIDE_FILE} の documents.${kind}.source が字面で読めない。own か決められないので写さない`);
+    return read.value !== "own";
+  });
+}
+
 /** project.md の雛形を埋める(埋まらない所は TBD のまま) */
 export function renderProject(template: string, values: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) => values[key] ?? whole);
@@ -220,7 +258,7 @@ export function buildSteps(root: string, input: LoadedAnswers, runner: Runner, o
   const pkgName = answers.package_name ?? id;
   const agentValues = Object.fromEntries(Object.entries(answers.agent ?? {}).map(([kind, value]) => [`agent.${kind}`, value]));
   const repoTarget: Record<string, string> = { repo_id: id, tier: answers.tier, ...agentValues };
-  const commitPaths = [REPO_JSON_FILE, ledgerFile(id), CATALOG_FILE, "package.json", BUSINESS_FILE, SWITCHES_FILE, "vercel.json", PROJECT_RULES_FILE];
+  const commitPaths = [REPO_JSON_FILE, ledgerFile(id), CATALOG_FILE, "package.json", BUSINESS_FILE, LEGAL_OVERRIDE_FILE, SWITCHES_FILE, "vercel.json", PROJECT_RULES_FILE];
 
   const steps: Step[] = [
     {
@@ -292,6 +330,13 @@ export function buildSteps(root: string, input: LoadedAnswers, runner: Runner, o
       apply: (r) => writeFile(r, BUSINESS_FILE, ownFileText(business)),
     });
   }
+  steps.push({
+    id: "legal",
+    what: `${LEGAL_OVERRIDE_FILE}(法務の 3 文書を例文から写して own にする。文面は公開の前に人が確かめる)`,
+    // own の文書は命令が触らない(--force を付けない)。3 つとも own なら済み
+    state: (r) => (sampleLegalKinds(read(r, LEGAL_OVERRIDE_FILE)).length === 0 ? "done" : "write"),
+    apply: (r) => runner("pnpm", ["ops", "legal", "from-example"], r),
+  });
   for (const [name, on] of Object.entries(answers.features ?? {})) {
     steps.push({
       id: `feature:${name}`,

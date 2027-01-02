@@ -64,8 +64,10 @@ STOP: one approval
 - then `pnpm ops setup status` → show it as printed (the box table of the external services by category, the hosting row last, `未設定の内訳・注意` below) | its rows `未設定` are what `/splice` takes next
 - the repo URL, the remotes, the commit sha the command made
 - the values in `.env.development` are secrets: say only that they are in the file
-- legal values left as the examples (if any): name them and the file `src/business/business.ts`
+- company and date values on the legal pages left as the examples (if any): name them and the file `src/business/business.ts`
 - next moves for the user, in order:
+  - before the service is public: read and fix the wording of the 3 legal documents (terms, privacy, tradelaw) in `src/config/domains/legal.config.ts`, and set each `lastUpdatedAt` to the day of the fix
+    - apply copied the examples there; a production build no longer stops on unread wording | the user may ask the agent to draft the changes, the user decides the text
   - open a new terminal and type `claude` again in the new repo (it opens inside tmux; the agent starts the dev server itself)
   - external services and env values: `/splice` (the table's `未設定` rows, one setup service at a time; the agent can do the console work, the user only logs in and agrees)
   - the first admin, once the DB is set up: the dev server's `/admin/setup` (open only while there is no admin) → the user types the admin's address and password → `/admin/login`

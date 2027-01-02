@@ -27,6 +27,7 @@ function clonedFork(name: string) {
   git(parent, "init", "-q", "-b", "main");
   write(parent, "repo.json", '{\n  "repo_id": "next-starter",\n  "tier": "root"\n}\n');
   write(parent, "src/lib/CATALOG.md", "# 目録\n\n## next-starter\n");
+  write(parent, "src/config/domains/legal.config.ts", "export default {} satisfies LegalOverride;\n");
   write(parent, "package.json", '{\n  "name": "nextjs-app-template"\n}\n');
   write(parent, ".claude/rules/project.md", "# project\n");
   git(parent, "add", "-A");

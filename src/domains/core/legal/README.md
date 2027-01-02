@@ -9,6 +9,7 @@
 
 初期化: `pnpm ops legal from-example [terms|privacy|tradelaw …] [--force]` = 例文を上書きへリテラルで写して own にする(種類を省くと 3 文書とも)。
 
+- 新しいフォークでは `/settle`(`pnpm workflow init apply`)が 3 文書の写しを作る。own になると本番の検査は文面を見ないので、公開の前に人が文面と `lastUpdatedAt` を確かめて直す
 - 既に own の文書は `--force` が無い限り変えない
 - 上書きのファイルは今の値から書き直す(他のキーは残る、ファイル冒頭のコメントは道具が決めた文に戻る)
 
