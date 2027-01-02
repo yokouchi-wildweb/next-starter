@@ -57,6 +57,6 @@
 - `SMTP_PORT` が番号でないと、足りない名前として `SMTP_PORT` が出る
 - 465 の port に 587 のつもりでつなぐ(逆も)と、時間切れで止まる。暗号化の始め方は port の番号で決まり、465 だけが最初から TLS
 - 送信元のアドレスがアカウントと違うと、断るか送信元を書き換える業者がある
-- 差出人の初めの値は例の `noreply@example.com`。`pnpm ops setup status` は env の有無だけを見るので、例のままでも「設定済み」と出る
+- 差出人の初めの値は例の `noreply@example.com`。例のままなら `pnpm ops setup status` は env が揃っていても「未設定」と出し、内訳に直す所を出す
 - 一斉送信で業者の上限を超えると、残りは断られる。一時の断り(4xx)は後で送り直し、恒久の断り(5xx)は送り直さない
 - env `MAIL_PROVIDER` が残っていると、送る前に `MailProviderMismatchError` で止まる

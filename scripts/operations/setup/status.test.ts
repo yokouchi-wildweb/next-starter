@@ -127,6 +127,29 @@ test("見本の値: 落ち先か値が見本のままなら足りない(見本�
   assert.match(text, /^ {2}\.env\.production: 未設定 APP_BASE_URL\(見本の値のまま\)$/m);
 });
 
+test("直していない設定(pendingSettings): その区分の使っている定義は鍵が揃っていても・Vercel にあっても未設定。内訳に 1 回だけ、足りない名前とは分ける", () => {
+  const line = "差出人が見本の値のまま → ここを直す";
+  const pending = { ...facts, pendingSettings: { mail: [line] } };
+  const mail = (name: string) => service(name, { category: "mail", need: { backend: [`mail.${name}`], feature: [], always: false }, env: ["KEY"] });
+  const services = [mail("resend"), mail("sendgrid"), service("neon", { need: { backend: [], feature: [], always: true } })];
+  const set = FILES.map((file) => env(file, { KEY: "v" }));
+  const [neon, resend, sendgrid] = serviceStatuses(services, pending, set);
+  assert.deepEqual(resend.files[".env.production"], { state: "missing", missing: [], settings: [line] });
+  assert.deepEqual([sendgrid.files[".env.production"], neon.files[".env.production"].state], [{ state: "unused", missing: [] }, "done"], "使っていない定義・ほかの区分はそのまま");
+  const row = tableRows([resend, sendgrid], CATEGORIES, FILES)[0];
+  assert.deepEqual([row.service, row.cells], ["RESEND", { ".env.development": "未設定", ".env.production": "未設定" }]);
+  const text = renderStatus([resend], CATEGORIES, linked, FILES).join("\n");
+  assert.equal(text.split(line).length, 2, "設定の行は 1 回だけ");
+  assert.doesNotMatch(text, /\.env\.\w+: 未設定/);
+  assert.deepEqual(vercelLines([resend], linked), [], "設定だけなら Vercel の確かめ方は出さない");
+  const [onVercel] = serviceStatuses([mail("resend")], pending, [{ ...env(".env.production", {}), remote: () => true }]);
+  assert.deepEqual(onVercel.files[".env.production"], { state: "missing", missing: [], vercel: ["KEY"], settings: [line] });
+  const noKey = serviceStatuses([mail("resend")], pending, [env(".env.production", {})]);
+  assert.deepEqual(noKey[0].files[".env.production"], { state: "missing", missing: ["KEY"], settings: [line] });
+  assert.match(renderStatus(noKey, CATEGORIES, linked, [".env.production"]).join("\n"), /: 未設定 KEY\n {2}設定: 未設定 差出人/);
+  assert.deepEqual(serviceStatuses([mail("resend")], facts, set)[0].files[".env.production"], { state: "done", missing: [] }, "直っていれば今のまま");
+});
+
 test("印 optionalIn: その段では無くても 済 で注意を持つ、他の段では足りない。印 publicUrlIn: その段で手元の URL は足りない(値は渡さない)", () => {
   const url = service("appBaseUrl", {
     need: { backend: [], feature: [], always: true },

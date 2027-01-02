@@ -47,6 +47,11 @@ export type StatusFacts = {
   connections?: Readonly<Record<string, readonly string[]>>;
   /** 入っている送信チャンネルの鍵 → 業者の名前(項目が持たなければ null)と人の言葉の名前 */
   messagingChannels?: Readonly<Record<string, { provider: string | null; label: string }>>;
+  /**
+   * 区分 → env でない設定で、まだ直していない物(人が読む 1 行「<何が> → <直す所>」)。その区分の使っている定義は、env が揃っていても未設定にする。
+   * 区分で結ぶので、定義の型は変えず、fork が足した定義にも効く
+   */
+  pendingSettings?: Readonly<Record<string, readonly string[]>>;
 };
 
 /**
@@ -72,9 +77,10 @@ export type ServiceState = "done" | "missing" | "unused" | "unselected";
 /**
  * missing = 足りない名前(手元の URL・見本の値の名前も含む)、localUrl = そのうち手元の URL を指す名前、sample = そのうち値か落ち先が見本のままの名前、fallback = 無くてよい段で無かった名前の注意、
  * vercel = 手元に無い(か手元の URL を指す)が Vercel にあるので満たした名前、
+ * settings = env でなく設定で直す物の 1 行(事実 pendingSettings。在れば env が揃っていても missing。missing の名前には入れない)、
  * localOnly = Vercel の名前を読めた段で、手元に値があり Vercel に無い名前(VERCEL_ で始まる名前は数えない。次の本番デプロイの揃えが Vercel に足す)
  */
-export type FileResult = { state: ServiceState; missing: string[]; localUrl?: string[]; sample?: string[]; fallback?: string[]; vercel?: string[]; localOnly?: string[] };
+export type FileResult = { state: ServiceState; missing: string[]; localUrl?: string[]; sample?: string[]; fallback?: string[]; vercel?: string[]; localOnly?: string[]; settings?: string[] };
 
 export type ServiceStatus = {
   name: string;
@@ -186,6 +192,12 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
   return { state: missing.length === 0 ? "done" : "missing", missing, ...extra };
 }
 
+/** 使っている定義(済・足りない)に、直していない設定を載せて足りないにする。使わない・選択表に無い定義はそのまま */
+export function withPendingSettings(result: FileResult, settings: readonly string[]): FileResult {
+  if (settings.length === 0 || (result.state !== "done" && result.state !== "missing")) return result;
+  return { ...result, state: "missing", settings: [...settings] };
+}
+
 /**
  * after の順(after の先を先に)。同じ段は名前の順。無いセットアップ定義を指す after は飛ばし、輪に残ったセットアップ定義は名前の順で最後に置く
  */
@@ -216,7 +228,7 @@ export function serviceStatuses(services: readonly StatusService[], facts: Statu
   return orderByAfter(services).map((service) => {
     const need = needOf(service, facts);
     const files: Record<string, FileResult> = {};
-    for (const env of envFiles) files[env.file] = judgeFile(service, need, env);
+    for (const env of envFiles) files[env.file] = withPendingSettings(judgeFile(service, need, env), facts.pendingSettings?.[service.category] ?? []);
     const { name, title, label, category, guide, after, humanOnly } = service;
     return { name, title, label, category, features: featuresOf(service, facts), guide, after, humanOnly, need, files };
   });
@@ -330,7 +342,7 @@ export function renderTable(rows: readonly TableRow[], hosting: HostingStatus, f
   return renderGrid(header, [...body, hostingRow(hosting, files)]);
 }
 
-/** 表の下の行: 自動生成の中身(summary generated の区分)と、未設定の内訳(足りない名前・手順のページ・注意・手元にだけある名前)。値は持っていないので出ようがない */
+/** 表の下の行: 自動生成の中身(summary generated の区分)と、未設定の内訳(足りない名前・設定で直す所・手順のページ・注意・手元にだけある名前)。値は持っていないので出ようがない */
 export function detailLines(statuses: readonly ServiceStatus[], categories: readonly StatusCategory[]): string[] {
   const lines: string[] = [];
   const labelOf = (id: string) => categories.find((c) => c.id === id)?.label ?? id;
@@ -347,11 +359,13 @@ export function detailLines(statuses: readonly ServiceStatus[], categories: read
     lines.push(`- ${labelOf(s.category)} ${s.label}(${s.name}: ${s.title})${hints.length > 0 ? `  (${hints.join(" / ")})` : ""}  ${s.guide}`);
     for (const [file, r] of Object.entries(s.files)) {
       const names = r.missing.map((name) => (r.localUrl?.includes(name) ? `${name}(手元の URL)` : r.sample?.includes(name) ? `${name}(見本の値のまま)` : name));
-      if (r.state === "missing") lines.push(`  ${file}: 未設定 ${names.join(", ")}`);
+      if (r.missing.length > 0) lines.push(`  ${file}: 未設定 ${names.join(", ")}`);
       else if (r.state === "unselected") lines.push(`  ${file}: 未設定(選択表に口が無い)`);
       for (const note of r.fallback ?? []) lines.push(`  ${file}: 注意: ${note}`);
       if ((r.localOnly ?? []).length > 0) lines.push(`  ${file}: 手元のみ ${(r.localOnly ?? []).join(", ")}(次の本番デプロイ pnpm live で Vercel に足される)`);
     }
+    // 設定は env ファイルの段によらず 1 つなので、定義ごとに 1 回だけ出す
+    for (const line of new Set(Object.values(s.files).flatMap((r) => r.settings ?? []))) lines.push(`  設定: 未設定 ${line}`);
   }
   return lines;
 }
@@ -372,9 +386,9 @@ export function vercelReadLines(hosting: HostingStatus): string[] {
   return hosting.vercel === "unread" ? [`Vercel の本番の名前を読めない(${hosting.why ?? "理由不明"})。手元の .env.production だけで判定`] : [];
 }
 
-/** 本番の env ファイルで足りない物があり、Vercel の名前を読んでいない時、Vercel に置くフォークの確かめ方 1 行(無ければ空) */
+/** 本番の env ファイルで足りない名前があり、Vercel の名前を読んでいない時、Vercel に置くフォークの確かめ方 1 行(無ければ空) */
 export function vercelLines(statuses: readonly ServiceStatus[], hosting?: HostingStatus): string[] {
   if (hosting?.vercel === "read") return [];
-  const short = statuses.some((s) => Object.entries(s.files).some(([file, r]) => stageOf(file) === "production" && r.state === "missing"));
+  const short = statuses.some((s) => Object.entries(s.files).some(([file, r]) => stageOf(file) === "production" && r.missing.length > 0));
   return short ? [`本番の値を Vercel にだけ置くなら、手元の .env.production に無い名前は ${VERCEL_CHECK} で確かめる(この実行は Vercel の名前を読んでいない)`] : [];
 }

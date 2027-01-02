@@ -7,6 +7,7 @@
 // 読む物: セットアップ定義(生成器と同じ探し方 planExtensions + セットアップ定義の読み手 readSetupService)・選択表 backend-selection.json・機能の開閉(@/featureGate/node)・
 //         外部の提供元の開いた用途(need.connection の事実: auth の設定 connections・用途の項目(auth の点 connectionUses、字面で名前・ドメイン・label)・門番の domainOpen → auth の openConnectionUses)・
 //         入っている送信チャンネル(need.messagingChannel の事実: messaging の送信チャンネルの一覧の enabled・provider・label)・
+//         メールの差出人が見本のままか(@/lib/mail/node。env でなく設定なので、メール配信の区分の使っている定義を未設定にする)・
 //         .env.development と .env.production(無いファイル = どの名前も入っていない)・区分の語彙(@/lib/setup/node.mjs)・Vercel のリンクのファイルと本番の名前(lib.vercel.mjs の vercelLinkFiles・readVercelProductionNames)。判定の規則は ./lib.status.ts、説明は ./README.md
 // 終了コード: いつも 0(読むだけ。セットアップ定義が読めない時は警告の行を標準エラーに出す)
 
@@ -18,6 +19,7 @@ import ts from "typescript";
 import { authConfig } from "@/domains/auth/config";
 import { openConnectionUses } from "@/domains/auth/services/server/connections/openUses";
 import { gate, rules } from "@/featureGate/node";
+import { isDefaultFromPlaceholder } from "@/lib/mail/node";
 import { SETUP_CATEGORIES } from "@/lib/setup/node.mjs";
 import { isFallbackBaseUrlPlaceholder, isPlaceholderBaseUrl } from "@/lib/url";
 
@@ -136,8 +138,13 @@ const envFiles: EnvPresence[] = DEFAULT_ENV_FILES.map((file) => {
   return remoteNames && stageOf(file) === "production" ? { ...presence, remote: (name: string) => remoteNames.has(name) } : presence;
 });
 
+// env でなく設定で直す物(区分 → 1 行)。メールの差出人が見本のままだと、鍵があっても送信会社が断るので届かない
+const pendingSettings: Record<string, string[]> = isDefaultFromPlaceholder()
+  ? { mail: ["差出人が見本の値のまま → src/business/business.ts の mail.defaultFrom を、送信会社で認証したドメインのアドレスにする"] }
+  : {};
+
 async function main(): Promise<void> {
-  const facts = { selection, features, featureLabels, connections, messagingChannels: await openMessagingChannels(), ports };
+  const facts = { selection, features, featureLabels, connections, messagingChannels: await openMessagingChannels(), pendingSettings, ports };
   const statuses = serviceStatuses(services, facts, envFiles);
   if (json) {
     const table = tableRows(statuses, SETUP_CATEGORIES, DEFAULT_ENV_FILES);

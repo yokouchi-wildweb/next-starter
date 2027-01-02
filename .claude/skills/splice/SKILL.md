@@ -37,7 +37,8 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 
 ## STEPS
 1. **files**: `.env.development` / `.env.production` missing (status prints `無いファイル`) → offer `pnpm ops setup env` (copies .env.example, fills the generated secrets) | STOP: wait for yes, run it once
-2. **status**: `pnpm ops setup status` → show its output first, as printed (the box table by category, then the generated line, then `未設定の内訳・注意`) | read `pnpm ops setup status --json` for yourself (missingPorts, then per service label, category, need, after, humanOnly, per file state and missing names) | a port missing from the selection table → `pnpm workflow backend-selection fill` first
+2. **status**: `pnpm ops setup status` → show its output first, as printed (the box table by category, then the generated line, then `未設定の内訳・注意`) | read `pnpm ops setup status --json` for yourself (missingPorts, then per service label, category, need, after, humanOnly, per file state, missing names and `settings`)
+   - a port missing from the selection table → `pnpm workflow backend-selection fill` first
    - a Vercel-linked checkout: the production column also reads Vercel's production env names (names only) | a name only on Vercel counts as set: the file's `vercel` list in `--json`, the cell `設定済み（Vercel）`
    - names read: a name set in `.env.production` but not on Vercel = the file's `localOnly` list in `--json`, the cell `手元のみ（デプロイ時に反映）` (set: the next production deploy `pnpm live` adds it to Vercel; `VERCEL_` names are not counted)
    - `hosting.vercel` `unread` (the line before the table: CLI missing, not logged in, offline) → the production column is local only: say so, and ask the user to fix it (`vercel login`) before any production step
@@ -73,12 +74,16 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
      - a name in the production file's `vercel` list (or the service's production cell `設定済み（Vercel）`) is set on Vercel → skip it: never create, regenerate or write it
      - a name in the production file's `localOnly` list (cell `手元のみ（デプロイ時に反映）`) → never rewrite it: the next `pnpm live` adds it | to send it now: /vercel `env-add <name>... production` (one permit for the run)
      - `hosting.vercel` `unread` → stop before the production part and say why (it may already be on Vercel)
+   - a file's `settings` list in `--json` (the line `設定: 未設定 …`) = a value in the code, not env: never ask for it as an env name, never write it to an env file
+     - `missing` empty, only `settings` left → skip the three ways of step 4: ask for the one value the line names (the mail sender: an address on the domain verified at the mail service) | STOP: wait
+     - write it where the line says (`src/business/business.ts` still `source: "sample"` → `pnpm ops business from-example` first) | committing it is the user's word
+     - keys missing too → do the keys first, then this
    - writing a value (ways 2 and 3): only after the user's yes for this service
      - `.env.development` → `pnpm workflow devcheck run env-add <name>` with the value on stdin (the command never prints it)
      - `.env.production` → only on the user's own `/allow evp` (or their words relayed): `pnpm workflow devcheck danger evp` → its `pnpm ops setup env-production <name>...`
      - a Vercel-linked checkout → /vercel `env-add <name>... production` instead (writes Vercel and the file)
      - production: all of this service's production names in one run (one permit is one run) | one name = the value on stdin | two or more = a scratchpad file of `NAME=value` lines passed by `--value-file`, deleted right after
-6. **re-check**: `pnpm ops setup status` → show it | the service's files it needed `state` `done` in `--json` (its row `設定済み`) → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `missing` (`未設定`) → name the missing names and ask again how to go on
+6. **re-check**: `pnpm ops setup status` → show it | the service's files it needed `state` `done` in `--json` (its row `設定済み`) → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `missing` (`未設定`) → name the missing names (and the `settings` line) and ask again how to go on
 7. **report** once at the end (or when the user stops):
    ```
    準備: 設定済み <a> / 未設定 <b> / 対象外 <c>（<ファイル>。設定済み（Vercel）は設定済みに数える）

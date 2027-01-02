@@ -35,7 +35,7 @@
 
 ## 落とし穴
 
-- 差出人の初めの値は例の `noreply@example.com`。直すのは `src/business/business.ts` の `mail.defaultFrom`(`/settle` の答えに `domain` があれば `noreply@<domain>` が入る)。`pnpm ops setup status` は API キーの有無だけを見るので、例のままでも「設定済み」と出る。そのまま送ると Resend が 403 で断り、会員登録とパスワード再設定のメールが届かず、画面には送れなかった誤りが出る
+- 差出人の初めの値は例の `noreply@example.com`。直すのは `src/business/business.ts` の `mail.defaultFrom`(`/settle` の答えに `domain` があれば `noreply@<domain>` が入る)。例のままなら `pnpm ops setup status` は鍵があっても「未設定」と出し、内訳に直す所を出す。そのまま送ると Resend が 403 で断り、会員登録とパスワード再設定のメールが届かず、画面には送れなかった誤りが出る
 - ドメインを認証する前は送信元を Resend の試しのアドレス `onboarding@resend.dev` にすれば送れる。ただし届くのは Resend のアカウントのアドレスだけ(他の宛先は断られる)。会員登録の試しもそのアドレスでしかできない
 - DNS の伝播に 24〜48 時間かかることがあり、直後は Verified と Pending を行き来する
 - 届かない時: ドメインが Verified か・迷惑メールのフォルダ・管理画面の Emails の誤りを見る
