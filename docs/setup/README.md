@@ -26,7 +26,7 @@
 - [gcpServiceAccount](services/gcpServiceAccount.md) — GCP のサービスアカウントの鍵
 - [gcs](services/gcs.md) — Google Cloud Storage(ファイルの置き場)
 
-選択表 `backend-selection.json` で選んだ実装で出る定義(firebase・resend・sendgrid・smtp・twilio。見る・選ぶ: `pnpm workflow backend-selection show` / `set`、[README](../../scripts/workflow/backend-selection/README.md))と、使うと決めた時の定義(google・line・x、外部ログイン):
+選択表 `backend-selection.json` で選んだ実装で出る定義(firebase・resend・sendgrid・smtp・twilio。見る・選ぶ: `pnpm workflow backend-selection show` / `set`、[README](../../scripts/workflow/backend-selection/README.md))と、使うと決めた時の定義(google・line・x、外部ログイン / googleTag・clarity、アクセス解析):
 
 - [firebase](services/firebase.md) — Firebase。口 `phoneVerification` で `firebase` を選んだ時に出る。チャットを開く時も要る。ログインには要らない
 - [firebasePasswordHash](services/firebasePasswordHash.md) — Firebase から持ち込んだパスワードの鍵(持ち込んだ人が残っているリポだけ)
@@ -37,6 +37,8 @@
 - [google](services/google.md) — Google のログイン(OAuth)
 - [line](services/line.md) — LINE のログイン
 - [x](services/x.md) — X のログイン(OAuth 2.0)
+- [googleTag](services/googleTag.md) — Google タグ(アクセス解析 GA4 と Google 広告の成果)。アクセス解析の全体の手順
+- [clarity](services/clarity.md) — Microsoft Clarity(画面の録画)
 
 ### サービスをまたぐ文書(上の段)
 

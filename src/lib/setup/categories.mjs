@@ -18,6 +18,7 @@ export const SETUP_CATEGORIES = /** @type {const} */ ([
   { id: "mail", label: "メール配信", rows: "one" },
   { id: "sms", label: "SMS 送信", rows: "one" },
   { id: "login", label: "ログイン", rows: "each" },
+  { id: "tracking", label: "アクセス解析", rows: "one" },
   { id: "url", label: "公開 URL", rows: "one" },
   { id: "secret", label: "秘密鍵", rows: "one", summary: "generated" },
 ]);

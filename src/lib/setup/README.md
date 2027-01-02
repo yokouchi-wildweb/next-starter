@@ -63,6 +63,7 @@ export const service: SetupService = {
 | `mail` | メール配信 | one | resend・sendgrid・smtp(採用は選択表で決まる 1 つ) |
 | `sms` | SMS 送信 | one | twilio |
 | `login` | ログイン | each | firebasePasswordHash・google・line・x |
+| `tracking` | アクセス解析 | one | googleTag・clarity(どちらも任意。ID を入れた物だけが採用サービスに出る) |
 | `url` | 公開 URL | one | appBaseUrl |
 | `secret` | 秘密鍵 | one(自動生成) | jwt・encryption・cron・unsubscribe(手元で作る値) |
 

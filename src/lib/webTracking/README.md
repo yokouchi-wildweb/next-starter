@@ -4,6 +4,8 @@
 
 ブラウザの解析の入口(`@/lib/webTracking`、client)。見られたページと任意の事件を、許された送り先へ配る。業者を知らない。
 
+- 使う物は、この入口と送り先の ID だけ。**要らない物**: Firebase のアナリティクス・Google タグ マネージャー・業者の画面が出す貼り付け用の script(足すと二重に数えられ、区分の許可も効かない)
+- 準備の手順(ID の取り方・業者の画面で切る物・独自の事件をレポートで見る登録): [docs/setup/services/googleTag.md](../../../docs/setup/services/googleTag.md)
 - 送る物の区分は 3 つ: `measurement`(計測 = 見られたページ・`trackEvent`)・`ads`(広告の成果)・`recording`(画面の録画)
 - 送り先は区分のどれか 1 つに属し、その区分が許されるまで script も読み込まない
 - 区分の関門の値は設定に 1 つずつ: `"off"`(既定、送らない)・`"consent"`(同意が出るまで送らない)・`"always"`(同意を待たずに送る)

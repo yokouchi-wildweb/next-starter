@@ -11,6 +11,8 @@
 
 ## Usage
 
+準備の手順: [docs/setup/services/googleTag.md](../../../docs/setup/services/googleTag.md)
+
 env(上書き `src/config/lib/googleTag.config.ts` が読む):
 
 - `NEXT_PUBLIC_GOOGLE_TAG_ID`(`G-XXXXXXX`): GA4 の測定 ID
@@ -65,7 +67,7 @@ conversions: {
 
 - script は 1 本。初めて許された区分の ID で読み込み、もう 1 つの ID は後から登録する
 - 自動の page_view はどちらの ID も切る。page_view を送るのは中心の知らせだけで、GA4 と広告は別の宛先(`send_to`)の 1 回ずつ
-- 鍵を消した URL を、script が自分の URL を読む前に `set` で教える。こちらが送る物には同じ値を直にも付ける。Google が自動で送る事件(スクロールなどの拡張計測)にも `set` が効くかは公式に書かれていない
+- 鍵を消した URL を、script が自分の URL を読む前に `set` で教える。こちらが送る物には同じ値を直にも付ける。gtag が自分で出す事件(`user_engagement`)にも `set` が効く(2027-01 に実ブラウザで見た)。スクロールなどの拡張計測の事件は、本物のプロパティが要るので見ていない
 - GA4 の取り消し = 公式の `window["ga-disable-<ID>"]`
 
 ### 広告を断る印
