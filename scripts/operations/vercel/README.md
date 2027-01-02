@@ -34,6 +34,8 @@ pnpm ops vercel env-pull <環境> <書く先>                  # env をファ�
 
 - env-add の本番: vercel に足せた名前ごとに、同じ値を checkout の根の `.env.production` に書く(同じ名の行は置き換え、無ければ末尾。空白・`#`・引用符を含む値は引用符で囲む。書き手は `scripts/operations/setup/lib.envFile.mjs`、Vercel につないでいない checkout の本番の値は `pnpm ops setup env-production`)。env-rm・env-pull は `.env.production` に触らない
 - 本番のデプロイの前(`syncProductionEnv`、`scripts/operations/deploy` の `syncEnv` が守りの後で呼ぶ): `.env.production` の空でない鍵のうち `vercel env ls production` に無い名(`VERCEL_` で始まる名を除く)をその値で足し、足した名を 1 行ずつ出す
+  - `APP_BASE_URL` が手元の URL(localhost など)か見本の値(`https://example.com`)なら送らず、理由を 1 行出す(デプロイの側の `notSentToVercel`。本番はほかに値が無ければ事業の素性の url に落ちる)
+  - 公開 URL がどこにも決まっていない(`.env.production` が空・手元の URL・見本、事業の素性の url も見本、Vercel に `APP_BASE_URL` の名前なし)本番のデプロイは、守りの前に止める(`checkPublicUrl`、許可は使わない)。Vercel の名前を読めない時は止めず 1 行出す
   - 名前の読みは `readVercelProductionNames` と共通。足すだけ(上書き・消しはしない)。デプロイの許可(dep)の中なので evp は見ない。足すのに失敗した・名前が読めない → デプロイせず止める
   - プレビューのデプロイでは何もしない
 

@@ -20,15 +20,17 @@
 // ※ vercel CLI に --preview フラグは存在しない。素のデプロイ (=プレビュー) は本コマンドでは
 //    --prod フォールバックに塞がれているため、プレビューは --target=preview を明示すること
 // 本番なら今セーフポイントの上かを 1 行出す(止めない、D317。scripts/runner/guard/README.md)
+// アプリを本番に出すのに公開 URL がどこにも決まっていなければ、確認の前に止める(checkPublicUrl、D56)
 // アプリを本番に出すなら、ルームより前に .env.production の鍵で Vercel の本番に無い名を足す(syncEnv、D462)
 
 import { guardDeploy } from "../../runner/guard";
-import { argsOf, checkCron, deployApp, deployRoom, isProductionVercel, reportSafePoint, roomWillDeploy, syncEnv } from "./lib";
+import { argsOf, checkCron, checkPublicUrl, deployApp, deployRoom, isProductionVercel, reportSafePoint, roomWillDeploy, syncEnv } from "./lib";
 
 console.log("=== live:all (room → app) ===\n");
 // 本番に出すなら(アプリが --prod か、ルームの Worker を出すなら)確認を 1 回。非対話は方針と人の 1 回分の許可 dep。何かを打つ前に止める
 const appProduction = isProductionVercel(argsOf(process.argv.slice(2)).filter((a) => !a.startsWith("--confirm=")));
 const production = roomWillDeploy() || appProduction;
+checkPublicUrl(appProduction);
 guardDeploy("pnpm live:all(ルームとアプリを本番に出す)", production);
 reportSafePoint(production);
 checkCron();

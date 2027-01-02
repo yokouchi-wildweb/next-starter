@@ -272,7 +272,7 @@ test("デプロイ(指令 45 の事故の形): 非対話の pnpm live:all は許
   const bin = mkdtempSync(path.join(tmpdir(), "fake-vercel-"));
   dirs.push(bin);
   const log = path.join(bin, "calls.log");
-  writeFileSync(path.join(bin, "vercel"), `#!/bin/sh\necho "$@" >> "${log}"\nexit 0\n`);
+  writeFileSync(path.join(bin, "vercel"), `#!/bin/sh\necho "$@" >> "${log}"\n[ "$1 $2" = "env ls" ] && echo " APP_BASE_URL  Encrypted  Production  1d ago"\nexit 0\n`);
   chmodSync(path.join(bin, "vercel"), 0o755);
   const run = (args: string[]) =>
     spawnSync("npx", ["tsx", "scripts/operations/deploy/all.ts", ...args], {
@@ -289,7 +289,9 @@ test("デプロイ(指令 45 の事故の形): 非対話の pnpm live:all は許
   assert.equal(refused.status, 1, refused.stdout + refused.stderr);
   assert.match(refused.stderr, /非対話の本番は/);
   assert.doesNotMatch(refused.stdout, /pnpm check cron|vercel --prod/);
-  assert.equal(existsSync(log), false, "vercel は一度も呼ばれない");
+  // 守りの前の公開 URL の確かめ(checkPublicUrl)は、business.url が見本のままなら Vercel の名前を見るだけ呼ぶ。ほかは呼ばれない
+  const before = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
+  assert.deepEqual(before.filter((c) => c !== "env ls production"), [], "見るだけの env ls のほか vercel は呼ばれない");
   if (roomWillDeploy()) {
     // ルームを有効にした fork では Worker のデプロイ(wrangler、偽物なし)が vercel より先に走り、本物の Cloudflare に触れる
     t.skip("許可で進む側（ルームの Worker のデプロイが先に走る設定では確かめない。拒否する側は確かめた）");

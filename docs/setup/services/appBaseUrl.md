@@ -21,7 +21,8 @@
 
 1. 開発: `pnpm ops setup env` が `.env.development` に `http://localhost:3000` を書く(`.env.example` の値。ポートを変えたら合わせる)
    - ngrok などで外から開く時は、その URL(`https://xxxxxxxx.ngrok-free.app`)に書き換える
-2. 本番: 人が正式な URL(独自ドメイン、例 `https://app.example.jp`)を書く。ホスティング側の環境変数に置く(Vercel なら `pnpm ops vercel env-add APP_BASE_URL production`)
+2. 本番: 人が正式な URL(独自ドメイン、例 `https://app.example.jp`)を書く。ホスティング側の環境変数に置く(Vercel なら `pnpm ops vercel env-add APP_BASE_URL production`)。手順 4 の url が正式な URL なら置かなくても動く
+   - どこにも決まっていない(`APP_BASE_URL` が無いか手元・見本の URL で、手順 4 の url も見本)と、`pnpm live` は出す前に止まる。ここか手順 4 のどちらか 1 つを決めれば通る
 3. preview: 何も置かない(`VERCEL_URL` で動く)。決まった staging があればその環境に `APP_BASE_URL` を置く
 4. 事業の素性の url(`src/business/business.ts`)も正式な URL にしておく(`APP_BASE_URL` が無い時の最後の頼り)
 
@@ -38,7 +39,7 @@
 
 ## 落とし穴
 
-- `.env.example` の `APP_BASE_URL=http://localhost:3000` は `pnpm ops setup env` が `.env.production` にも写す。本番の値に書き換えないと、本番のメールのリンクが localhost になる(`pnpm ops setup status` が本番の 足りない APP_BASE_URL(手元の URL)で知らせる)
-- `APP_BASE_URL` を置かず事業の素性の url も見本のままだと、メールのリンクや OAuth の戻り先を作る所で投げる(`pnpm ops setup status` が本番の 足りない APP_BASE_URL(見本の値のまま)で知らせる)
+- 前の `pnpm ops setup env` は `.env.production` にも `http://localhost:3000` を写し、`pnpm live` がそれを Vercel に足していた(今は写さず、送らない)。その頃に公開したリポは、Vercel の本番の `APP_BASE_URL` が localhost のままだと本番のメールのリンクが localhost になる。Vercel の画面で値を見て直す(道具は名前しか読まない)
+- `APP_BASE_URL` を置かず事業の素性の url も見本のままだと、メールのリンクや OAuth の戻り先を作る所で投げる(`pnpm ops setup status` が本番の 足りない APP_BASE_URL(見本の値のまま)で知らせ、`pnpm live` は出す前に止まる)
 - preview に本番の `APP_BASE_URL` を置くと、preview から本番の住所へリンクが飛ぶ(preview の環境には置かない)
 - 外部ログインの callback は提供元に登録した URL と完全一致が要る。URL を変えたら各提供元の登録も直す([google](google.md)・[line](line.md)・[x](x.md))

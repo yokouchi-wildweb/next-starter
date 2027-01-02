@@ -28,6 +28,7 @@ import { SETUP_SERVICES_OWNER, SETUP_SERVICES_POINT, readSetupService } from "..
 import { parseEnvFile } from "../../workflow/backend-selection/lib.mjs";
 import { readVercelProductionNames, vercelLinkFiles } from "../vercel/lib.vercel.mjs";
 import { DEFAULT_ENV_FILES } from "./lib.env";
+import { isLocalUrlValue } from "./lib.localUrl.mjs";
 import { missingPorts, renderStatus, selectionLines, serviceStatuses, stageOf, tableRows, vercelLines, vercelReadLines, type EnvPresence, type HostingStatus, type StatusService } from "./lib.status";
 
 const args = process.argv.slice(2);
@@ -107,15 +108,6 @@ async function openMessagingChannels(): Promise<Record<string, { provider: strin
 }
 
 // env ファイル: 名前に値が入っているか・手元の URL を指すか・見本のままかだけを持つ(値はこの外へ出さない)
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
-const isLocalUrlValue = (value: string): boolean => {
-  try {
-    const host = new URL(value.trim()).hostname;
-    return LOCAL_HOSTS.has(host) || host.endsWith(".localhost");
-  } catch {
-    return false;
-  }
-};
 // 見本のままなら使う側(@/lib/url の getAppBaseUrl)が投げる名前。見分けは lib/url の物を読む
 const SAMPLE_CHECKED = "APP_BASE_URL";
 // ホスティング: Vercel のリンクのファイル(.vercel/project.json か .vercel/repo.json)があれば連携済み。連携済みで --offline でなければ本番の名前を読む(値は読まない)

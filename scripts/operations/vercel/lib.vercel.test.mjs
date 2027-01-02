@@ -106,6 +106,13 @@ test("syncProductionEnv: .env.production の空でない鍵のうち Vercel の�
   assert.equal(syncProductionEnv({ root, run: run(true), print: quiet }).ok, false);
   assert.equal(syncProductionEnv({ root, run: () => ({ status: 1 }), print: quiet }).ok, false, "名前が読めなければ止める");
   assert.deepEqual([...vercelEnvNames(table)].sort(), ["APP_ENV", "ON_VERCEL"]);
+  // notSent が理由を返した名は送らず、理由だけ出す(値は出さない)。Vercel にある名には聞かない
+  calls.length = 0;
+  const lines = [];
+  const asked = [];
+  const notSent = (name) => (asked.push(name), "手元の URL");
+  assert.deepEqual(syncProductionEnv({ root, run: run(false), print: (l) => lines.push(l), notSent }), { ok: true, added: [] });
+  assert.deepEqual([calls.length, asked, lines], [1, ["MISSING"], ["env の揃え: MISSING は送りません(手元の URL)"]]);
   rmSync(path.join(root, ".env.production"));
   assert.deepEqual(syncProductionEnv({ root, run: run(false), print: quiet }), { ok: true, added: [] });
 });

@@ -25,7 +25,7 @@ pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.producti
 
 - `.env.example` を写し、段階の印 `APP_ENV` をファイル名から書く(`.env.production*` → production、`.env.staging*` → staging、ほか → development)
 - 手元で作る秘密(`lib.env.ts` の `GENERATED_SECRETS`、ファイルごとに別の乱数 32 バイト): `AUTH_JWT_SECRET`(base64)・`ENCRYPTION_KEY`(hex 64 文字)・`MESSAGING_UNSUBSCRIBE_SECRET`(base64url)・`CRON_SECRET`(base64url)
-- `APP_BASE_URL` は development のファイルだけ空なら `http://localhost:3000` を入れる(本番は人が書く)
+- `APP_BASE_URL` は development のファイルだけ空なら `http://localhost:3000` を入れる。ほかの段のファイルには `.env.example` の手元の URL(localhost)を写さず空にする(公開の URL なら残す。本番の URL は人が決める)
 - 既にあるファイル: 上書きしない。秘密の鍵のうち無いか空の物だけ足す(値の入った鍵・ほかの行は触らない)
 - 本番の段のファイル(`.env.production*`)で Vercel にリンクした checkout(`--offline` でない時):
   - Vercel の本番にある名前の秘密は作らない(空の行のまま、`<名前> Vercel の本番にあるので作らない` を出す)。本番に効くのは Vercel の値で、デプロイの揃えは空の鍵を Vercel に足さない
@@ -47,7 +47,7 @@ pnpm ops setup env-production <名前>... [--value-file=<道>]   # .env.producti
   - 出るセットアップ定義: env が全部入っている = 済、欠け = 足りない(欠けた名前)
   - 出ないセットアップ定義: 使わない
   - need が空のセットアップ定義(任意): どれも無い = 使わない、全部 = 済、一部 = 足りない
-  - env の項目の印(lib setup の `SetupEnvEntry`): `optionalIn` の段のファイルでは無くても足りないとせず、`fallback` の注意を 1 行出す / `publicUrlIn` の段のファイルで手元の URL(localhost・127.0.0.1・0.0.0.0・[::1]・*.localhost)を指す値は足りない(`(手元の URL)`)
+  - env の項目の印(lib setup の `SetupEnvEntry`): `optionalIn` の段のファイルでは無くても足りないとせず、`fallback` の注意を 1 行出す / `publicUrlIn` の段のファイルで手元の URL(localhost・127.0.0.1・0.0.0.0・[::1]・*.localhost。見分けは `lib.localUrl.mjs` の 1 か所)を指す値は足りない(`(手元の URL)`)
   - 見本の値(`APP_BASE_URL` だけ): 値が見本の `https://example.com` のまま、または `optionalIn` の段で値が無く落ち先(設定の baseUrl)が見本のままなら足りない(`(見本の値のまま)`)。見分けは `@/lib/url` の `isPlaceholderBaseUrl`・`isFallbackBaseUrlPlaceholder`(`getAppBaseUrl` が投げるのと同じ判定)
   - 段 = ファイル名の `.env.` の後(`.env.development` = development、`.env.production` = production)
   - Vercel の本番の名前(本番の段だけ、読めた時だけ): 手元に無い名前・手元の URL を指す名前・見本の値のままの名前でも Vercel にあれば満たす(`vercel` に記録)。デプロイの揃えは Vercel にある名前を上書きしないので、本番に効くのは Vercel の値

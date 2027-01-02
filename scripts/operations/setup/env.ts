@@ -8,7 +8,7 @@
 //   1. .env.example → .env.development と .env.production (引数で 1 つに絞れる) のコピー
 //   2. 段階の印 APP_ENV をファイル名に合わせて書く (.env.staging* → staging / .env.production* → production / ほか → development。@/lib/appEnv)
 //   3. 最小構成で dev サーバーを起動するのに必要な値を埋める
-//      - APP_BASE_URL     = http://localhost:3000 (開発だけ。本番は人が書く)
+//      - APP_BASE_URL     = http://localhost:3000 (開発だけ。ほかの段のファイルには手元の URL を写さず空にする。本番の URL は人が決める)
 //      - AUTH_JWT_SECRET  = ランダム 32 バイト (base64)
 //      - ENCRYPTION_KEY   = ランダム 32 バイト (hex 64 文字)
 //      - MESSAGING_UNSUBSCRIBE_SECRET = ランダム 32 バイト (base64url。ワンクリックの配信停止の署名)

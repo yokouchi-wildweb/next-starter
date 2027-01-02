@@ -49,6 +49,22 @@ test("作った秘密の鍵を置く(配信停止の鍵もファイルごとに�
   }
 });
 
+test("写した APP_BASE_URL の手元の URL は開発だけに残し、ほかの段では空にする。公開の URL は残す", () => {
+  for (const [value, kept] of [["http://localhost:3000", ""], ["https://app.example.jp", "https://app.example.jp"]]) {
+    const root = mkdtempSync(path.join(tmpdir(), "env-init-"));
+    try {
+      writeFileSync(path.join(root, ".env.example"), EXAMPLE.replace("APP_BASE_URL=", `APP_BASE_URL=${value}`));
+      const urlOf = (name: string) => {
+        createEnvFile(root, name);
+        return readFileSync(path.join(root, name), "utf8").match(/^APP_BASE_URL=(.*)$/m)?.[1];
+      };
+      assert.deepEqual([urlOf(".env.development"), urlOf(".env.staging"), urlOf(".env.production")], [value, kept, kept]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
 test("既にあるファイルは上書きせず、無いか空の秘密の鍵だけ足す(値の入った鍵・APP_BASE_URL・ほかの行は触らない)", () => {
   const root = mkdtempSync(path.join(tmpdir(), "env-init-"));
   try {

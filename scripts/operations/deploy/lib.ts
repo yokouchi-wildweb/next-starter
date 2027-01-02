@@ -1,6 +1,6 @@
 // scripts/operations/deploy/lib.ts — デプロイの動作(all・app・room)が共有する段
 //
-// 段: checkCron(事前検査) → syncEnv(アプリを本番に出す時だけ) → deployRoom(Worker) → deployApp(Vercel)。
+// 段: checkPublicUrl(アプリを本番に出す時だけ、守りの前) → 守り guardDeploy → checkCron(事前検査) → syncEnv(アプリを本番に出す時だけ) → deployRoom(Worker) → deployApp(Vercel)。
 // どの段も失敗したら理由を出して exit 1 で止める(次の段に進まない)。
 // 本番に出す前の確認は共通の守り(scripts/runner/guard の guardDeploy): 手で打つなら「production」と打たせ、
 // 非対話(TTY なし・CI・エージェント)は方針 agent.deploy と人の 1 回分の許可 dep がある時だけ通す(--confirm=production だけでは通さない、
@@ -12,12 +12,16 @@
 // 本番に出す時は確認の後に今セーフポイントの上かを 1 行出す(reportSafePoint。止めない、D317。仕様 = .notices/README.md「区切り(checkpoint)と区間適用」のセーフポイント)。
 
 import { execSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { realtimeRoomConfig } from "@/lib/realtimeRoom";
-import { syncProductionEnv, vercelLinkFiles } from "../vercel/lib.vercel.mjs";
+import { isFallbackBaseUrlPlaceholder, isPlaceholderBaseUrl } from "@/lib/url";
+import { ENV_PRODUCTION } from "../setup/lib.envFile.mjs";
+import { isLocalUrlValue } from "../setup/lib.localUrl.mjs";
+import { readVercelProductionNames, syncProductionEnv, vercelLinkFiles } from "../vercel/lib.vercel.mjs";
+import { parseEnvFile } from "../../workflow/backend-selection/lib.mjs";
 import { deployPosition } from "../../workflow/notices/safePoint.mjs";
 import { deployRoomWorker, roomDeployReady } from "../room/lib.deploy";
 
@@ -36,6 +40,54 @@ export function checkCron(): void {
   }
 }
 
+const PUBLIC_URL_NAME = "APP_BASE_URL";
+
+/** 本番の公開 URL に使えない APP_BASE_URL の理由(手元の URL・見本の値)。使える値・空は null */
+function unusablePublicUrl(value: string): string | null {
+  if (isLocalUrlValue(value)) return "手元の URL";
+  if (isPlaceholderBaseUrl(value)) return "見本の値のまま";
+  return null;
+}
+
+/** デプロイの前の揃えで Vercel に送らない理由(APP_BASE_URL の手元の URL・見本の値だけ。ほかの名前は全部送る) */
+export const notSentToVercel = (name: string, value: string): string | null => (name === PUBLIC_URL_NAME ? unusablePublicUrl(value) : null);
+
+/**
+ * 本番の公開 URL が決まっているか。決まっている = .env.production の値が公開の URL・設定の baseUrl(business.url)が見本でない・
+ * Vercel の本番に名前がある、のどれか(Vercel は値を読めないので名前だけ。前の 2 つで決まれば呼ばない)。
+ * unknown = 名前を読めない(理由つき)
+ */
+export function publicUrlState(deps: {
+  local: string;
+  fallbackIsSample: boolean;
+  readNames: () => { names: Set<string> } | { unread: string };
+}): { state: "decided" } | { state: "undecided" } | { state: "unknown"; why: string } {
+  if (deps.local.trim() !== "" && unusablePublicUrl(deps.local) === null) return { state: "decided" };
+  if (!deps.fallbackIsSample) return { state: "decided" };
+  const read = deps.readNames();
+  if ("unread" in read) return { state: "unknown", why: read.unread };
+  return { state: read.names.has(PUBLIC_URL_NAME) ? "decided" : "undecided" };
+}
+
+/**
+ * 本番の公開 URL がどこにも決まっていなければ、出す前に止める(D56: メールのリンクや外部ログインの戻り先を作る所が本番で投げるため)。
+ * 守り guardDeploy の前に呼ぶ: 止める時に人の 1 回分の許可を使わない。Vercel は見るだけ(env ls)。
+ * 名前を読めない時は止めず 1 行出す(.env.production があれば、後の揃え syncEnv が同じ理由で止める)
+ */
+export function checkPublicUrl(appProduction: boolean): void {
+  if (!appProduction) return;
+  const file = path.join(repoRoot, ENV_PRODUCTION);
+  const result = publicUrlState({
+    local: existsSync(file) ? (parseEnvFile(readFileSync(file, "utf8")).get(PUBLIC_URL_NAME) ?? "") : "",
+    fallbackIsSample: isFallbackBaseUrlPlaceholder(),
+    readNames: () => readVercelProductionNames({ root: repoRoot }),
+  });
+  if (result.state === "unknown") console.log(`注意: 本番の公開 URL が決まっているか確かめられません(${result.why})`);
+  if (result.state !== "undecided") return;
+  console.error("✗ 本番の公開 URL が決まっていないため、デプロイを中止します。src/business/business.ts の url を本番の URL にして commit するか、pnpm ops vercel env-add APP_BASE_URL production で Vercel に置いてください(docs/setup/services/appBaseUrl.md)");
+  process.exit(1);
+}
+
 /** ルームサーバー(servers/room)。中身は pnpm ops room deploy(enabled=false なら skip = exit 0) */
 export function deployRoom(): void {
   // 同じプロセスの中で出す(子の pnpm ops room deploy にしない: 確認と許可は呼び手の守りで済んでいる)
@@ -44,10 +96,10 @@ export function deployRoom(): void {
 
 /**
  * デプロイの前の env の揃え(アプリを本番に出す時だけ呼ぶ): .env.production の空でない鍵のうち Vercel の本番に無い名を足す。
- * 足すのに失敗したら(名前が読めない時も)デプロイせず止める
+ * APP_BASE_URL が手元の URL・見本の値なら送らない(notSentToVercel)。足すのに失敗したら(名前が読めない時も)デプロイせず止める
  */
 export function syncEnv(): void {
-  const r = syncProductionEnv({ root: repoRoot, run: (argv: string[], opts: object = {}) => spawnSync("vercel", argv, { cwd: repoRoot, shell: false, encoding: "utf8", ...opts }) });
+  const r = syncProductionEnv({ root: repoRoot, run: (argv: string[], opts: object = {}) => spawnSync("vercel", argv, { cwd: repoRoot, shell: false, encoding: "utf8", ...opts }), notSent: notSentToVercel });
   if (!r.ok) {
     console.error("\n✗ Vercel の本番の env を揃えられなかったため、デプロイを中止します(scripts/operations/vercel/README.md)");
     process.exit(1);

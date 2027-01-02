@@ -14,7 +14,7 @@
 //   env-add の本番は、足せた名前ごとに同じ値を checkout の .env.production にも書く(同じ名の行は置き換え、無ければ末尾。D462 (1))
 //   値の受け取り(readValuesInput)と env のファイルの書き手は ../setup/lib.envFile.mjs(pnpm ops setup env-production と 1 つ)
 // デプロイの前の揃え(syncProductionEnv、pnpm live が本番に出す時に守りの後で呼ぶ、D462 (2)): .env.production の空でない鍵のうち
-//   Vercel の本番に無い名を、その値で足す(足すだけ・上書きしない・足した名を画面に。VERCEL_ で始まる名は Vercel のもの)
+//   Vercel の本番に無い名を、その値で足す(足すだけ・上書きしない・足した名を画面に。VERCEL_ で始まる名は Vercel のもの。呼び手が notSent で断る値は送らず理由を画面に)
 // 終了コード: 0 = した / 1 = 使い方の誤り・守りが止めた(本番の方針 off・許可なし・確認なし)/ 3 = 前提なし(CLI・ログイン・リンク)/ 5 = vercel が失敗
 // 説明: scripts/operations/vercel/README.md
 
@@ -193,10 +193,11 @@ export function readVercelProductionNames({ root, run, env = process.env }) {
 
 /**
  * デプロイの前の揃え(D462 (2)): .env.production の空でない鍵のうち Vercel の本番に無い名をその値で足す。上書き・消しはしない。
+ * notSent(name, value) = 送らない理由 1 行 | null(既定は全部送る。Vercel に無い名にだけ聞き、理由を画面に出す。値は出さない)。
  * run(argv, opts) = vercel を呼ぶ関数(spawnSync の形を返す)。戻り { ok, added, why? }(足すのに失敗・名前が読めない = ok: false)
- * @param {{ root: string, run: (argv: string[], opts?: object) => { status: number | null, stdout?: string, stderr?: string }, print?: (s: string) => void }} o
+ * @param {{ root: string, run: (argv: string[], opts?: object) => { status: number | null, stdout?: string, stderr?: string }, print?: (s: string) => void, notSent?: (name: string, value: string) => string | null }} o
  */
-export function syncProductionEnv({ root, run, print = console.log }) {
+export function syncProductionEnv({ root, run, print = console.log, notSent = () => null }) {
   const file = path.join(root, ENV_PRODUCTION);
   if (!existsSync(file)) {
     print(`env の揃え: ${ENV_PRODUCTION} が無いので足す物なし`);
@@ -210,8 +211,15 @@ export function syncProductionEnv({ root, run, print = console.log }) {
   }
   const remote = read.names;
   const missing = local.filter(([name]) => !remote.has(name));
+  let held = 0;
   const added = [];
   for (const [name, value] of missing) {
+    const reason = notSent(name, value);
+    if (reason !== null) {
+      held += 1;
+      print(`env の揃え: ${name} は送りません(${reason})`);
+      continue;
+    }
     const r = run(["env", "add", name, "production"], { input: value, stdio: ["pipe", "inherit", "inherit"] });
     if (r.status !== 0) {
       print(`env の揃え: vercel env add ${name} production が失敗しました(exit ${r.status ?? "?"})。足した名: ${added.join(", ") || "なし"}`);
@@ -220,7 +228,7 @@ export function syncProductionEnv({ root, run, print = console.log }) {
     added.push(name);
     print(`env の揃え: Vercel の本番に ${name} を ${ENV_PRODUCTION} の値で足しました`);
   }
-  if (!added.length) print(`env の揃え: ${ENV_PRODUCTION} の鍵は全部 Vercel の本番にある(足す物なし)`);
+  if (!added.length && !held) print(`env の揃え: ${ENV_PRODUCTION} の鍵は全部 Vercel の本番にある(足す物なし)`);
   return { ok: true, added };
 }
 

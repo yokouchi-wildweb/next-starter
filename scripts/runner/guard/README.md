@@ -60,6 +60,7 @@
 
 `pnpm live` / `live:app` / `live:room` / `live:all`・`pnpm ops room deploy` / `secret`・`pnpm ops vercel env-add` / `env-rm` / `env-pull` は env ファイルを読まない(ホスティング側の env で動く)。本番に出す時だけ同じ確認(`guardDeploy`)を、何かを打つ前に通す。
 
+- アプリを本番に出す時(`pnpm live`・`live:all`)は、確認の前に公開 URL がどこかに決まっているかだけ確かめる(`scripts/operations/deploy/lib.ts` の `checkPublicUrl`。`.env.production` の `APP_BASE_URL` と Vercel の名前を見るだけ)。決まっていなければ許可を使わずに止める
 - プレビュー(`pnpm live -- --target=preview` など、`--prod` でない vercel)は確認なし
 - ルームの Worker は常に本番(realtimeRoom の設定 `enabled` が false なら出さないので確認も無い)
 - `pnpm ops vercel env-*`(ホスティング側の env を書く・取る)は向き先が production の時だけ確認(種類 `env_production`、非対話は evp の許可を守りが使って消す。`scripts/operations/vercel/README.md`)。何も出さないのでセーフポイントは見ない
