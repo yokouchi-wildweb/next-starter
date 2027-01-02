@@ -5,7 +5,7 @@
 import { DomainError } from "@/lib/errors";
 import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHash";
 
-/** 決まりに合わなければ 400。利用者を読む前・提供元を呼ぶ前に呼ぶ */
+/** 決まりに合わなければ 400。利用者を読む前に呼ぶ */
 export function assertPasswordRule(password: string | null | undefined): void {
   if (!password) throw new DomainError(PASSWORD_REQUIRED_MESSAGE, { status: 400 });
   const checked = passwordRuleSchema.safeParse(password);

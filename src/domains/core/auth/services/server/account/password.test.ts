@@ -33,7 +33,7 @@ const deps: OwnPasswordDeps<string> = {
   holderOfUser: async () => state.holder,
   passwordOpenFor: async () => state.open,
   emailOf: async () => state.email,
-  attachPassword: async ({ email, password }) => void state.calls.push(`attach:${email}:${password}`),
+  attachPassword: async ({ userId, password }) => void state.calls.push(`attach:${userId}:${password}`),
   verifyLocalPassword: async () => state.localOk,
   setPassword: async (_userId, password) => void state.calls.push(`set:${password}`),
   reissueSession: async ({ holder, cookies }) => void state.calls.push(`session:${holder.identity.subject}:${cookies}`),
@@ -46,14 +46,14 @@ const codeOf = (code: string) => (error: unknown) => error instanceof DomainErro
 
 test("足す: 外部ログインだけの人に足して loginAdded", async () => {
   await service.setOwnPassword({ userId: "u1", password: "password123" });
-  assert.deepEqual(state.calls, ["attach:a@example.com:password123", "loginAdded"]);
+  assert.deepEqual(state.calls, ["attach:u1:password123", "loginAdded"]);
 });
 
 test("以前の土台の人: 足すのは通り、変えるのは 400 no_password", async () => {
   state.holder = formerHolder;
   await assert.rejects(service.changeOwnPassword({ userId: "u1", currentPassword: "old-pass-1", newPassword: "new-pass-123", cookies: "c" }), codeOf("no_password"));
   await service.setOwnPassword({ userId: "u1", password: "password123" });
-  assert.deepEqual(state.calls, ["attach:a@example.com:password123", "loginAdded"]);
+  assert.deepEqual(state.calls, ["attach:u1:password123", "loginAdded"]);
 });
 
 test("足す: 持つ人 409 password_exists・メールが無い 400 email_required・決まりに合わない 400", async () => {

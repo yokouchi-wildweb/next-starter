@@ -121,7 +121,7 @@ export const UserTable = pgTable("users", {
 | 本人退会 | accountLifecycle の `services/server/withdraw.ts`（`active` のみ可） | status を `withdrawn` に変更 + クリーンアップ + 監査ログ `user.withdrew`（1 トランザクション）。行は残る。アバターなどのファイルも残す |
 | ソフトデリート（管理者） | `wrappers/softDelete.ts` / `POST /api/admin/user/[userId]/delete`（汎用 `DELETE /api/user/:id` = `wrappers/delete.ts` も同じ） | `deleted_at` 設定 + status を `withdrawn` に変更 + クリーンアップ + 監査ログ `user.soft_deleted`（1 トランザクション）。ファイルは残す（復元できるように） |
 | 復元 | `wrappers/restore.ts`（汎用 `/api/user/[id]/restore`） | `deleted_at` を戻す（表示名衝突時は自動サフィックス） |
-| 物理削除（管理者） | `wrappers/hardDelete.ts` / `DELETE /api/admin/user/[userId]/hard-delete` | 削除前のユーザー情報全体を `before` に入れた監査ログ `user.hard_deleted` を記録 → DB 行を物理削除（同じ TX の削除の直前の節目 hardDeleting で auth の項目が提供元のアカウントを消す。選んだ実装のアカウントの身元を持つ行だけ。アバターの実物も消える）→ その人の未使用のアップロードを取り消す |
+| 物理削除（管理者） | `wrappers/hardDelete.ts` / `DELETE /api/admin/user/[userId]/hard-delete` | 削除前のユーザー情報全体を `before` に入れた監査ログ `user.hard_deleted` を記録 → DB 行を物理削除（同じ TX の削除の直前の節目 hardDeleting で auth の項目が Firebase のアカウントの削除を送り箱に積む。アバターの実物も消える）→ その人の未使用のアップロードを取り消す |
 
 監査ログは 1 操作 1 行: ソフトデリートの `user.soft_deleted`・物理削除の `user.hard_deleted`(理由つき)は wrapper が書き、土台 `userBase` の監査は `wrapperRecorded: ["deleted", "hard_deleted"]` で同じ操作の `user.deleted` / `user.hard_deleted` を書かない(crud の 1 件の delete / hardDelete だけ。`src/lib/crud/README.md` のオプション)
 
@@ -152,7 +152,7 @@ user の書き手が節目を走らせる(項目の書き方は `Extension.md`�
 - `attributesChanged`: `update`(名前・メール・電話のうち値が変わった鍵)・`changeRole`(ロール)
 - `cleanup`: `withdrawUser`(退会済みにする user の入口。本人の退会 accountLifecycle の withdraw・管理のソフトデリートが呼ぶ)
 - `hardDeleting`: `hardDelete` が行の削除と同じ TX で、削除の直前に
-- 上流の項目(auth): `providerAccount`(hardDeleting = 提供元のアカウントの削除を tx の段で送り箱に積む)・`sessionInvalidation`(statusChanged で banned / security_locked / withdrawn = 境界時刻・監査 `auth.session.invalidated`・提供元の失効を送り箱に積む、を TX の中。`withdrawUser` では cleanup より先に走る)。どちらも required。この同期・失効・削除を user の書き手は呼ばない
+- 上流の項目(auth): `providerAccount`(hardDeleting = Firebase のアカウントの削除を tx の段で送り箱に積む)・`sessionInvalidation`(statusChanged で banned / security_locked / withdrawn = 境界時刻と監査 `auth.session.invalidated` を TX の中。`withdrawUser` では cleanup より先に走る)。どちらも required。この失効・削除を user の書き手は呼ばない
 - 上流の項目(cleanup の段): `wallet`(全ウォレットの balance / locked_balance を 0 にクリア + 履歴記録)・`messagingEndpoints`・`messagingPreferences`(required)・`purchaseRequest`(pending / processing を expired、required: false)
 
 ### ステータス遷移履歴(user_status_histories)

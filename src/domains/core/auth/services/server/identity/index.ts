@@ -15,7 +15,6 @@ export {
   countUsersByLoginIssuer,
   localCredentialOf,
   loginIssuersOf,
-  providerAccountOf,
   withoutIdentitySql,
   type CredentialAccount,
   type LocalCredential,

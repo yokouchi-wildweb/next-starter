@@ -9,7 +9,6 @@ export * from "@/domains/core/analytics/entities/userDailyActivity/drizzle";
 export * from "@/domains/core/auditLog/entities/auditLog/drizzle";
 export * from "@/domains/core/auditLog/entities/auditLogFailed/drizzle";
 export * from "@/domains/core/auth/entities/authIdentity/drizzle";
-export * from "@/domains/core/auth/entities/authIntent/drizzle";
 export * from "@/domains/core/auth/entities/authPasswordCredential/drizzle";
 export * from "@/domains/core/auth/entities/authProviderInfo/drizzle";
 export * from "@/domains/core/auth/entities/authProviderKey/drizzle";

@@ -1,14 +1,16 @@
 // src/domains/core/user/services/server/creation/console/createGeneralUser.ts
 
 import { withAfterCommit } from "@/lib/drizzle";
+import { randomUUID } from "crypto";
+
 import type { User } from "@/domains/core/user/entities";
 import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { UserCoreSchema } from "@/domains/core/user/entities/schema";
 import { auditLogger } from "@/domains/core/auditLog/services/server";
 import { DomainError } from "@/lib/errors";
+import { hashPassword } from "@/lib/passwordHash/server";
 import { normalizeEmail } from "@/utils/normalizeEmail";
 import { findSoftDeletedUser } from "@/domains/core/user/services/server/finders/findSoftDeletedUser";
-import { generalAccountKind } from "@/domains/core/user/services/server/helpers/accountKind";
 import {
   assertUserNameAvailable,
   withUserNameGuard,
@@ -52,13 +54,12 @@ export async function createGeneralUser(input: CreateGeneralUserInput): Promise<
   const role = data.role ?? "user";
   assertRoleEnabled(role);
 
-  // 提供元のアカウントを作る前に表示名の重複を先行チェックする
-  // (原子性は insert 時のガードで担保。insert が失敗したら作ったアカウントは消す)
+  // 表示名の重複を先行チェックする(原子性は insert 時のガードで担保)
   await assertUserNameAvailable(data.name);
 
-  // ソフトデリート済みユーザーを検索（提供元のアカウントを作る前に実行）。以前の土台のアカウントだけを持つ人も戻す
+  // ソフトデリート済みユーザーを検索。以前の土台のアカウントだけを持つ人も戻す
   const softDeleted = await findSoftDeletedUser({
-    accounts: [generalAccountKind(), "former"],
+    accounts: ["local", "former"],
     role,
     email: data.email,
   });
@@ -73,67 +74,54 @@ export async function createGeneralUser(input: CreateGeneralUserInput): Promise<
     });
   }
 
-  // 1 メール 1 アカウント(D73): 提供元のアカウントを作る前に確かめる
+  // 1 メール 1 アカウント(D73)
   await assertEmailAvailability({ email: data.email });
 
-  // 提供元のアカウントは受け口 userProviderAccount の項目(上流は auth)が作る(同じメールは 409・ほか 500)。
-  // 資格の操作の 3 段: 作成(①②)→ 行と同じ取引で settle(③)。表示名は提供元に写さない
-  const providerAccount = providerAccountItem();
-  const account = await providerAccount.create({
+  const values = await UserCoreSchema.parseAsync({
+    role,
+    status: "active",
     email: data.email,
-    password: data.password,
+    name: data.name,
   });
+  // 自前の身元の subject(行の id とは別の値)とパスワードの資格のハッシュ
+  const subject = randomUUID();
+  const passwordHash = await hashPassword(data.password);
 
   // 行・状態の履歴(節目 statusChanged)・節目 created・監査を 1 つの節目の TX で
-  const insert = async () => {
-    const values = await UserCoreSchema.parseAsync({
-      role,
-      status: "active",
-      email: data.email,
-      name: data.name,
+  return withAfterCommit(undefined, async (tx) => {
+    const [created] = await withEmailUnique(() =>
+      withUserNameGuard({ name: values.name, tx }, (guardTx) =>
+        (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
+      ),
+    );
+    userBase.invalidateRequestMemo();
+
+    await recordStatusTransition({
+      userId: created.id,
+      fromStatus: null,
+      toStatus: "active",
+      trigger: "admin_create",
+      tx,
     });
-    return withAfterCommit(undefined, async (tx) => {
-      const [created] = await withEmailUnique(() =>
-        withUserNameGuard({ name: values.name, tx }, (guardTx) =>
-          (guardTx ?? tx).insert(UserTable).values(values).returning(getPublicColumns(UserTable)),
-        ),
-      );
-      userBase.invalidateRequestMemo();
+    await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
+    // 自前の身元・用途 login の許可・パスワードの資格を同じ取引で(受け口 userProviderAccount、上流は auth)
+    await providerAccountItem().linkLocalAccount({ userId: created.id, subject, passwordHash }, tx);
 
-      await recordStatusTransition({
-        userId: created.id,
-        fromStatus: null,
-        toStatus: "active",
-        trigger: "admin_create",
-        tx,
-      });
-      await runUserLifecycle("created", { ...lifecycleBaseOf(created), via: "admin" }, tx);
-      await providerAccount.settle(account, created.id, tx);
-
-      await auditLogger.record({
-        targetType: "user",
-        targetId: created.id,
-        subjectUserId: created.id,
-        action: "user.created_by_admin",
-        before: null,
-        after: {
-          role: created.role,
-          status: created.status,
-          email: created.email,
-          name: created.name,
-        },
-        tx,
-      });
-
-      return created;
+    await auditLogger.record({
+      targetType: "user",
+      targetId: created.id,
+      subjectUserId: created.id,
+      action: "user.created_by_admin",
+      before: null,
+      after: {
+        role: created.role,
+        status: created.status,
+        email: created.email,
+        name: created.name,
+      },
+      tx,
     });
-  };
 
-  try {
-    return await insert();
-  } catch (error) {
-    // 行が無いアカウントを提供元に残さない(元の誤りを返す)
-    await providerAccount.remove(account);
-    throw error;
-  }
+    return created;
+  });
 }

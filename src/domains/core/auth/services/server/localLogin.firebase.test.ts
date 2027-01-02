@@ -70,7 +70,7 @@ mock.module("./connections/store", {
   },
 });
 mock.module("./identity/linkLoginIdentity", {
-  namedExports: { linkLoginIdentity: async () => ({}), linkLoginIdentityNow: async () => ({}), linkAccountIdentity: async () => null },
+  namedExports: { linkLoginIdentity: async () => ({}) },
 });
 mock.module("@/lib/passwordHash/server", { namedExports: { verifyPassword: async () => true, needsRehash: () => false, hashPassword: async () => "new-hash" } });
 mock.module("@/domains/core/auditLog/services/server", { namedExports: { auditLogger: { record: async () => {} } } });

@@ -16,8 +16,7 @@ import { resolveUserNameForGuard, withUserNameGuard } from "../helpers/nameAvail
 import { selfUpdateSchema } from "../helpers/selfUpdate";
 import { userFacingValidationMessage } from "../helpers/validationMessage";
 import { lifecycleBaseOf, runUserLifecycle } from "@/domains/core/user/services/server/lifecycle";
-import type { UserLifecycleAttribute, UserProviderAccountIntent } from "@/domains/core/user/types";
-import { providerAccountItem } from "../creation/console/providerAccount";
+import type { UserLifecycleAttribute } from "@/domains/core/user/types";
 import { userConfig } from "@/domains/user/config";
 import { normalizePhoneNumber } from "@/domains/core/user/utils/phoneNumber";
 import { normalizeEmail } from "@/utils/normalizeEmail";
@@ -97,13 +96,13 @@ async function applyUpdate(
   const phoneNumber = parsedData.phoneNumber as string | null | undefined;
 
   const updatePayload = omitUndefined(rest) as Partial<User>;
-  // メールは正規化した値で比べて書く(D91 (a))。1 メール 1 アカウント(D73): 提供元に書く前にほかの行(論理削除も)とのぶつかりを 409
+  // メールは正規化した値で比べて書く(D91 (a))。1 メール 1 アカウント(D73): ほかの行(論理削除も)とのぶつかりは 409
   if (typeof updatePayload.email === "string") {
     updatePayload.email = normalizeEmail(updatePayload.email);
     if (updatePayload.email !== current.email) await assertEmailFree(updatePayload.email, { exceptUserId: id });
   }
 
-  // 電話番号は利用者の行だけに書く(提供元へは書かない)。使われている番号は、提供元にメールを書く前に 409。変更時に phoneVerifiedAt も更新。
+  // 使われている番号は 409。変更時に phoneVerifiedAt も更新。
   // 前に +810… の形で保存した同じ番号は変更ではない(確認済みの印を動かさない)
   const sameNumber = Boolean(phoneNumber && current.phoneNumber && phoneNumber === normalizePhoneNumber(current.phoneNumber));
   if (sameNumber) {
@@ -120,9 +119,6 @@ async function applyUpdate(
   const changedAttributes = LIFECYCLE_ATTRIBUTES.filter(
     (key) => updatePayload[key] !== undefined && updatePayload[key] !== current[key],
   );
-  // ログインの名前(メール)を提供元に書く: 資格の操作の 3 段(D58 (1))。①② = 受け口 userProviderAccount の項目(取引の外、
-  // ぶつかり 409・ほか 500 はここで投げて行を書かない)→ ③ = 下の節目の TX で settle。提供元がアカウントを持たない行は項目が何もしない
-  const loginEmailIntent = await writeLoginEmail(current, updatePayload);
   // 行の更新と節目 attributesChanged を 1 つの節目の TX で
   const updatedUser =
     Object.keys(updatePayload).length === 0
@@ -134,7 +130,6 @@ async function applyUpdate(
           if (changedAttributes.length > 0) {
             await runUserLifecycle("attributesChanged", { ...lifecycleBaseOf(updated), changed: changedAttributes }, tx);
           }
-          if (loginEmailIntent) await providerAccountItem().settle(loginEmailIntent, id, tx);
           return updated;
         });
 
@@ -158,15 +153,4 @@ async function applyUpdate(
   }
 
   return updatedUser;
-}
-
-/**
- * 変わったログインの名前(メール)を提供元に書く(①②)。意図を返し、呼び手が本体の TX で settle する(③)。
- * 値がある時だけ(項目がメールとパスワードのアカウントに絞る)。変わらない値は呼ばない(null)。
- * 提供元のアカウントを持たない利用者は項目が何もしない(身元の表で決める)
- */
-async function writeLoginEmail(current: User, updatePayload: Partial<User>): Promise<UserProviderAccountIntent | null> {
-  const { email } = updatePayload;
-  if (typeof email !== "string" || email.length === 0 || email === current.email) return null;
-  return providerAccountItem().setLoginEmail({ userId: current.id, email });
 }

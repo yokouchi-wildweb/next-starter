@@ -5,7 +5,7 @@
 //   確かめのリンク(kind email_change、user_id = 本人、文脈 = 行き先)を新しいアドレスへ。古いアドレスは使う時まで触らない。
 //   メールの無い利用者も同じ道(『メールを登録』、D91 (f))
 // - confirmEmailChange: 『続ける』の POST だけが呼ぶ(セッションは要らない: リンクが本人を運ぶ)。リンクを使い切る → もう一度ぶつかりを確かめる →
-//   user の書き手 userService.update(資格の操作の 3 段: 意図 → 提供元のログインの名前(パスワードを持つ人だけ)→ 本体の TX で users.email と意図を閉じる)。
+//   user の書き手 userService.update(users.email を書く)。
 //   users.email が変わるのはここだけ。前にアドレスがあった時だけ、古いアドレスへ知らせ auth.emailChanged(コミットの後、送れなくても変更は止めない)
 // ぶつかりの最後の守りは DB の一意 users_email_uq(同時に 2 人が使い切っても片方は 409)
 

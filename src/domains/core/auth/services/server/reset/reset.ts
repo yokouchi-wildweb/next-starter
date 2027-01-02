@@ -5,7 +5,7 @@
 //   行き先をリンクの値に)を送る。居なければ 404 account_not_found『このメールアドレスのアカウントはありません』(D79: 画面でその場で出す。
 //   未登録・外部ログインだけの人も同じ、D78 D89)。回数の制限は新規登録と同じ(ルートの signupEmail + リンクの宛先ごと)
 // - completePasswordReset(POST /api/auth/password/reset、『続ける』の後の画面が新しいパスワードと送る): 形 → リンクを使い切る(POST だけ、
-//   GET では使わない D65)→ 今もパスワードを持つ人か → パスワードを設定(setAccountPassword: 自前の資格 / 資格の操作の 3 段 + ロックの数の
+//   GET では使わない D65)→ 今もパスワードを持つ人か → パスワードを設定(setAccountPassword: 自前の資格 + ロックの数の
 //   リセット + 全セッションの失効 = sessions_invalidated_at)→ 確かめた身元 → 利用者の 1 関数(bindVerifiedIdentity、認証時刻 = 今)→
 //   establishSession(今の端末にセッションを出し直す。退会・停止中の判断もここ)→『パスワードが変更されました』のメール(送りっぱなし)
 // - スイッチ userEmailPassword が切で一般の利用者(../emailPassword.ts)= パスワードを持つ人が居ないのと同じ答え(404 account_not_found、送らない。区分を明かさない)。管理者はいつも通る

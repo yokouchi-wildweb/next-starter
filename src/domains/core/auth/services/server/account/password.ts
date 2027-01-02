@@ -3,7 +3,7 @@
 // 本人のパスワードを決める・変える(auth.account、D89 D101 D111 (d) D112 D80)。依存は createOwnPassword に渡す(単体テストは偽物、本物の束は ./index.ts)。
 // - setOwnPassword: パスワードをまだ持たない人(外部ログインだけの人・以前の土台の人 = 持ち方 former)がパスワードを足す(本人確認のやり直しもメールの確かめのやり直しも無い、D89 D112)。
 //   決まり(passwordRuleSchema)→ もう持つ 409 password_exists(変えるのは changeOwnPassword)→ メールが無い 400 email_required(先に『メールを登録』、D91 (f))→
-//   資格の操作 1 つ(deps.attachPassword: 選んだ実装の保存先へ。持つアカウント / 同じメールのアカウント / 新しく作る、D111 (d))→
+//   自前の資格を持たせる(deps.attachPassword)→
 //   ログインの方法を足した知らせ auth.loginAdded(メールのある人へ、送りっぱなし)。セッションは触らない
 // - changeOwnPassword: 今のパスワード currentPassword をハッシュで確かめる → setAccountPassword(決まり・ロックの数を戻す・全セッションを失効)→
 //   今の端末へセッションを出し直す(bindVerifiedIdentity → establishSession)→ auth.passwordChanged(送りっぱなし)
@@ -37,8 +37,8 @@ export type OwnPasswordDeps<Cookies> = {
   /** この利用者がメール + パスワードを使えるか(管理者はいつも、一般の利用者はスイッチ userEmailPassword が入の時) */
   passwordOpenFor: (userId: string) => Promise<boolean>;
   emailOf: (userId: string) => Promise<string | null | undefined>;
-  /** 資格の操作 1 つでパスワードを足す(保存先は選んだ実装) */
-  attachPassword: (input: { userId: string; email: string; password: string }) => Promise<void>;
+  /** 自前の資格を持たせる(間に決まっていれば 409 password_exists) */
+  attachPassword: (input: { userId: string; password: string }) => Promise<void>;
   /** 自前のパスワードを照らす */
   verifyLocalPassword: (userId: string, password: string) => Promise<boolean>;
   setPassword: (userId: string, password: string) => Promise<unknown>;
@@ -75,7 +75,7 @@ export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
     if (!email) {
       throw new DomainError("パスワードを設定する前にメールアドレスを登録してください", { status: 400, code: "email_required" });
     }
-    await deps.attachPassword({ userId: input.userId, email, password });
+    await deps.attachPassword({ userId: input.userId, password });
     deps.notifyLoginAdded(input.userId);
   }
 

@@ -14,14 +14,8 @@ import * as realDrizzle from "@/lib/drizzle";
 
 import { userFacingValidationMessage } from "./validationMessage";
 
-// updateSelf は DB・提供元なしで通す(行の土台・節目・名前の規則は偽物)。
-// 受け口 userProviderAccount の項目は「だれもが自前の身元を持つ」(口 auth が local の一般の利用者)
+// updateSelf は DB なしで通す(行の土台・節目・名前の規則は偽物)。
 const written: Record<string, unknown>[] = [];
-mock.module("../creation/console/providerAccount", {
-  namedExports: {
-    providerAccountItem: () => ({ localAccountOf: async () => ({ subject: "s" }), providerAccountOf: async () => null }),
-  },
-});
 mock.module("@/lib/drizzle", {
   namedExports: { ...realDrizzle, withAfterCommit: async (_tx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ tx: true }) },
 });

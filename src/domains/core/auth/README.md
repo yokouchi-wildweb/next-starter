@@ -6,23 +6,24 @@
 
 - 置き場: サーバーの処理 `services/server/`(セッション `session/`・ページの守りに渡す部品 `authorization.ts`・API の Factory に渡す部品 `apiAccess.ts`・強制失効・登録の流れ `signup/`(券・本登録の送信)・確かめのリンク `verificationLinks/`・ログイン・認証のメール)| `/api/auth/*` を呼ぶ ClientService `services/client/` | 公開 hook `hooks/` | 部品 `components/`(SMS 認証の部品は core/phoneVerification、デモのログインは core/demo)| 連絡の定義 `plugs/messages/` | API の Factory の利用者の束 `plugs/routeFactoryUser/session.ts`(点 routeFactoryUser の上流の項目、1 行スイッチ。既定 `session.default.ts`、fork は差替点 `authRouteFactoryUser` で替える)| ページの守りの利用者の束 `plugs/pageGuardUser/session.ts`(点 pageGuardUser の上流の項目、1 行スイッチ。既定 `session.default.ts`、fork は差替点 `authPageGuardUser` で替える)
 - 文書の分け方: 口の契約・形・誤りのコードは `API.md`、仕組み(セッション・クレーム・身元と用途の表・ページの認可・置き場所の検査)は `Internals.md`
-- 提供元のアカウントへの副作用は節目の tx の段で送り箱に積むだけ(取引の中で提供元を呼ばない。どの場面の tx の段でも `getAuthOperations` を呼ぶと `ProviderCallInSceneTxError`、`authPort.ts`): 項目 `plugs/userLifecycle/providerAccount.ts` が hardDeleting で `auth.deleteAccount`(行が消える前に読んだ id)、`plugs/userLifecycle/sessionInvalidation.ts` が banned / security_locked / withdrawn で `auth.revokeSessions`、banned で `auth.disableAccount`(true)、banned → active で `auth.disableAccount`(false)。処理の項目は `plugs/outboxHandlers/`(在らないアカウントは成功 = 何度届いても同じ)。積むのは選んだ実装のアカウントを持つ利用者だけ(身元の表の `providerAccountOf`、API.md「利用者のアカウントの読み口」)。
-  - カスタムトークンのアカウント(Firebase の uid = users.id。`createFirebaseToken`・`localLogin` が、チャットと既定の Firebase アプリのサインインの写しのために発行): 物理削除の hardDeleting で同じ項目が `auth.deleteCustomTokenAccount` も積む。条件は発行と同じ(Firebase の鍵がある = `customTokenAccountsExist`、選んだ実装に依らない。uid は本人の id なので共有の守りは通さない)。在らなくても成功。送り箱が閉じている(開く条件は変えていない: 自前の認証で Firebase の鍵だけある fork)時は積まずに警告を 1 行残し、物理削除は止めない(アカウントは残る)
+- Firebase のアカウントを消す副作用は、節目の tx の段で送り箱に積むだけ(取引の中で提供元を呼ばない。どの場面の tx の段でも `getAuthOperations` を呼ぶと `ProviderCallInSceneTxError`、`authPort.ts`): 項目 `plugs/userLifecycle/providerAccount.ts` が hardDeleting で次の 2 つを積む。処理の項目は `plugs/outboxHandlers/`(在らないアカウントは成功 = 何度届いても同じ)
+- ban・ロック・退会・パスワードの変更で外へ積む物は無い: セッションの失効は自分の DB の境界時刻と監査だけ(`plugs/userLifecycle/sessionInvalidation.ts`・`services/server/sessionInvalidation.ts`)
+  - カスタムトークンのアカウント(Firebase の uid = users.id。`createFirebaseToken`・`localLogin` が、チャットと既定の Firebase アプリのサインインの写しのために発行): 物理削除の hardDeleting で `auth.deleteCustomTokenAccount` を積む。条件は発行と同じ(Firebase の鍵がある = `customTokenAccountsExist`。uid は本人の id なので共有の守りは通さない)。在らなくても成功。送り箱が閉じている(開く条件は変えていない: 自前の認証で Firebase の鍵だけある fork)時は積まずに警告を 1 行残し、物理削除は止めない(アカウントは残る)
     - Firebase の鍵はあるが Firebase Auth を一度も用意していないプロジェクトでは、`auth/configuration-not-found` を「消す物が無い」として警告つきの済みにする(公式の説明は無く、実物の応答で見た)。この仕事だけの扱いで、ほかの仕事は誤りのまま
-  - 以前の Firebase のアカウント(口 auth を firebase から local に移した人): 物理削除の hardDeleting で同じ項目が `auth.deleteFormerAccount` を積む。口が local で、前の Firebase の鍵と projectId が設定に残っている間だけ(鍵を先に外すと、消した人の古いアカウントは Firebase に残る)
+  - 以前の Firebase のアカウント(自前のパスワードに移る前の人): 物理削除の hardDeleting で `auth.deleteFormerAccount` を積む。前の Firebase の鍵と projectId が設定に残っている間だけ(鍵を先に外すと、消した人の古いアカウントは Firebase に残る)
     - uid は行が消える前に身元の行から読む。退会・論理削除の人も。物理削除の取引が戻れば仕事も残らない
     - 積まない物: ほかのプロジェクトの発行元の身元 | uid = users.id の身元(カスタムトークンの仕事が消す)
     - 走る時に、まだ誰かのアカウントか(`isAppAccount`)を見て、そうなら消さずに 1 行残して済み。在らなくても済み、ほかの誤りは再試行と隔離
-  - 後の 2 つを積めない時の警告は 1 つの形 `firebase accounts kept on hard delete`: `reason` = `outbox_closed`(送り箱が閉)か `firebase_not_configured`(以前の Firebase の身元を持つ人なのに鍵か projectId が無い)、`kinds` = 積めなかった仕事。誰の事かは書かない
-- ログインの名前(メール)の提供元への書き込みは節目に無い: 書き換える user の書き手(`userService.update` / `updateSelf`、`confirmEmailChange` もこれを通る)が受け口 userProviderAccount の `setLoginEmail`(資格の操作の 3 段)を呼び、節目の TX で settle する。電話番号は提供元へ書かない(利用者の行だけが持つ)
+  - 積めない時の警告は 1 つの形 `firebase accounts kept on hard delete`: `reason` = `outbox_closed`(送り箱が閉)か `firebase_not_configured`(以前の Firebase の身元を持つ人なのに鍵か projectId が無い)、`kinds` = 積めなかった仕事。誰の事かは書かない
+- ログインの名前(メール)・パスワード・電話番号は提供元へ写さない(利用者の行と自前の資格の行だけが持つ)
 - 送り箱は上流で既定の開(機能 outbox)。認証の口に firebase を選ぶと宣言の `requiresFeatures: ["outbox"]` で、閉じたままなら生成と検査が止まる。自前の local だけの fork は `src/config/featureGate/switches.config.ts` で閉じてよい
-  - auth が送り箱を読むのは `services/server/outboxScope.ts` だけ(門番で確かめる: auth は常設、送り箱は閉じうる): 開 = `withOutbox`・`enqueueOutbox`(押すのは withOutbox のコミットの後か入口の合図、手で押さない)、閉 = ふつうの取引で回し、積むと `OutboxClosedError`(開く条件 D58 (5) が破れた設定 = 鍵を保存する用途を閉じた送り箱で使った)。節目の項目・つながりの道・セッションの失効はここから積む。処理の項目は道具を `ctx.requireDep(name)` で取る(送り箱の値を import しない)
+  - auth が送り箱を読むのは `services/server/outboxScope.ts` だけ(門番で確かめる: auth は常設、送り箱は閉じうる): 開 = `withOutbox`・`enqueueOutbox`(押すのは withOutbox のコミットの後か入口の合図、手で押さない)、閉 = ふつうの取引で回し、積むと `OutboxClosedError`(開く条件 D58 (5) が破れた設定 = 鍵を保存する用途を閉じた送り箱で使った)。節目の項目・つながりの道はここから積む。処理の項目は道具を `ctx.requireDep(name)` で取る(送り箱の値を import しない)
 - 提供元(口 auth、[lib/authBackend](../../../lib/authBackend/README.md))はサーバーのサービスから `services/server/authPort.ts` の `getAuthOperations(tx?)` だけで呼ぶ(選んだ実装に local の store `credentialStore.ts` を束ねた操作)。サービスは Firebase Admin を直に呼ばない。例外はカスタムトークン(`createFirebaseToken`・`localLogin`。チャットと既定の Firebase アプリのサインインの写しのため、口の外)
   - 運用のタスク `pnpm task auth:phone-provider-unlink`(`scripts/tasks/`)も Admin を直に呼ぶ: アプリの利用者のアカウントから電話番号を外す(前の番号は提供元に要らない)。旗なし = 試し走り、`-- --apply` = 本実行。出すのは件数だけで、何度でも打てる
     - 持ち主は同じ段階の DB に聞くので段階ごとに 1 回打つ。`notOurs` が多い時は、同じ Firebase を使う別の段階のアカウントのことがある
 - 画面のログイン・ログアウト・パスワードの変更は、フックがアプリの API の client サービス(`services/client/localLogin.ts`・`logout.ts`・`account.ts`)を直に呼ぶ。提供元は読まない
   - 画面が Firebase を直に呼ぶ所: セッションの写しとしてのサインイン(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン)、デモの画面(Google のリダイレクト・ポップアップ)
-  - local の store = 自前の身元とパスワードの資格(`credentialStore.ts`、API.md「利用者のアカウントの読み口」)。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)。自前のアカウントを作るのは資格の操作 `credentialOps.createAccount`: 同じメールは 409、何も書かずに id(新しい UUID = 自前の身元の subject)とパスワードのハッシュを返し、呼び手(本登録の送信・管理画面の作成)が利用者の行と同じ取引で自前の身元・用途 login の許可・パスワードの資格を書く(`identity/linkLoginIdentity.ts` の `linkCreatedAccount`。最初の管理者 `/admin/setup` も同じ形)
+  - local の store = 自前の身元とパスワードの資格(`credentialStore.ts`、API.md「利用者のアカウントの読み口」)。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)。自前のアカウントを作るのは利用者の行を書く取引: 同じメールを確かめ、ハッシュを取引の前に作り、行と同じ取引で自前の身元(subject = 新しい UUID)・用途 login の許可・パスワードの資格を書く(本登録の送信 = `giveOwnCredential`、管理画面とデモの作成・最初の管理者 `/admin/setup` = 受け口 userProviderAccount の `linkLocalAccount`)
   - 口の誤りは各サービスが今までの DomainError(同じ文言・状態コード)に写す。未設定(`BackendNotConfiguredError` の子)は写さず素通し(`rethrowIfNotConfigured`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
 
@@ -163,7 +164,7 @@ await establishSession({ cookies: response.cookies, identity, ip });
 return response;
 ```
 
-- 引く・絞る(`findByIdentity`・`listByIssuer`・`bindVerifiedIdentity`)は身元の表 `auth_identities` を読む。作り手は同じ取引で身元の行と用途 login の許可を書く(`createWithIdentity` = 本登録の送信・管理画面の作成の `userProviderAccount` の settle、`identity/linkLoginIdentity.ts`)
+- 引く・絞る(`findByIdentity`・`listByIssuer`・`bindVerifiedIdentity`)は身元の表 `auth_identities` を読む。作り手は同じ取引で身元の行と用途 login の許可を書く(`createWithIdentity` = 本登録の送信・管理画面の作成の `userProviderAccount` の `linkLocalAccount`、`identity/linkLoginIdentity.ts`)
 - 退会者(`withdrawn`)は 1 か所の判断(設定 `withdrawn`、`signup/withdrawn.ts`)の後、本登録の送信で `createWithIdentity`(`existingUserId`)が同じ users.id を `active` に戻す(監査 `user.rejoined`)。メールで戻る人のパスワードはフォームの値になる(自前の口の時の仕組みは [Internals.md](Internals.md) の「自前の資格は 1 人に 1 つ」)
 - 作成の監査は口の `user.registered` / `user.rejoined`
 - 招待コード・流入の記録・プロフィールは ② の後に fork の呼び手が行う
@@ -251,7 +252,7 @@ return response;
 ## Verification
 
 - サーバー(セッション・失効の境目・establishSession・Firebase なしの自前のログイン): `pnpm test src/domains/core/auth/services/server`(全体は `pnpm test src/domains/core/auth/`)
-- 資格の操作の 3 段と受け口 userProviderAccount の項目: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts` | 照合: `pnpm test src/domains/core/auth/services/server/credentials/reconcile.test.ts`
+- メールの登録・受け口 userProviderAccount の項目・パスワードの設定: `pnpm test src/domains/core/auth/services/server/identity/identityServices.test.ts src/domains/core/auth/services/server/setAccountPassword.test.ts`
 - 提供元 × 用途の組(偽物と、上流の提供元・用途・設定の本物の一覧): `pnpm test src/domains/core/auth/services/server/connections/catalog.test.ts`
 - 提供元の流れ(開始・戻り・ログイン・用途を足す・外す・外部の id の持ち主)と鍵の取り消し: `pnpm test src/domains/core/auth/services/server/connections src/domains/core/auth/plugs/outboxHandlers`
 - 提供元の出来事(受け口・処理・後で流す・LINE の友だちの状態): `pnpm test src/domains/core/auth/services/server/connections/events`

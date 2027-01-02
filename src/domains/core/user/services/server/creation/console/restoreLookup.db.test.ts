@@ -2,7 +2,6 @@
 // 管理画面の作成が、ソフトデリート済みの同じメールの行を拾う決まりの実 DB テスト。DATABASE_URL が無ければ skip。
 // - 口 auth が local: 一般の人の作り直しは同じ users.id が戻り、新しいパスワードが自前の資格に入る
 // - 管理者の作成は一般の人の行を拾わない(409)、一般の作成は管理者の行を拾わない(409)、管理者の作り直しは同じ行が戻る
-// - 口 auth が local でない時は今まで通り: 一般 = 選んだ実装のアカウント(項目は偽物)、自前の身元だけの一般の行は 409
 // - 以前の土台(Firebase)の身元だけの行: 一般も管理者も同じ users.id が戻り、自前の資格が付き、前の身元と許可は残る。
 //   途中の失敗は全部が戻る。区分違い・居る人・アカウントの無い行・デモの作成・firebase を選んだ時は 409
 // 利用者を書いて試し、最後に消す(身元・資格・状態の履歴は利用者の行と一緒に消える。監査の行は残る)
@@ -162,21 +161,5 @@ describe("管理画面の作成が拾うソフトデリート済みの行(実 DB
     const admin = await makeFormer("admin");
     await assert.rejects(m.runAsSystem(() => m.createAdmin(inputOf(admin))), isConflict);
     assert.equal((await stateOf(admin)).deleted, true);
-  });
-
-  test("firebase: 一般は選んだ実装のアカウントを持つ行が戻り、自前の身元だけの行は 409", async (t) => {
-    m.status.selected = "firebase";
-    const held = await makeDeleted("user", false);
-    const own = await makeDeleted("user", true);
-    const passwords: string[] = [];
-    t.mock.method(m.item, "providerAccountOf", async (userId: string) => (userId === held ? { subject: "fb" } : null));
-    t.mock.method(m.item, "setPassword", async ({ userId }: { userId: string }) => {
-      passwords.push(userId);
-      return { intentId: null };
-    });
-    const user = await m.runAsSystem(() => m.createGeneralUser(inputOf(held)));
-    const now = await stateOf(held);
-    assert.deepEqual([user.id, now.status, now.own, passwords], [held, "active", 0, [held]]);
-    await assert.rejects(m.runAsSystem(() => m.createGeneralUser(inputOf(own))), isConflict);
   });
 });

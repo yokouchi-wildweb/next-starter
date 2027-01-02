@@ -13,7 +13,7 @@ import type { DbTransaction } from "@/lib/crud/server";
 
 import { normalizeEmail } from "@/utils/normalizeEmail";
 
-/** 身元の鍵(発行元の字面と subject = 提供元のアカウントの id) */
+/** 身元の鍵(発行元の字面と subject) */
 export type HolderIdentity = { issuer: string; subject: string };
 
 export type PasswordHolder = {

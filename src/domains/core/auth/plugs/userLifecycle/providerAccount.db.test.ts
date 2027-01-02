@@ -35,10 +35,10 @@ async function load() {
   const { and, eq } = await import("drizzle-orm");
   const { UserTable } = await import("@/domains/core/user/entities/drizzle");
   const { OutboxJobTable } = await import("@/domains/core/outbox/entities/drizzle");
-  const { authBackendStatus, firebaseAccountIssuer } = await import("@/lib/authBackend/server");
+  const { firebaseAccountIssuer } = await import("@/lib/authBackend/server");
   const { linkLoginIdentity } = await import("../../services/server/identity/linkLoginIdentity");
   const { item } = await import("./providerAccount");
-  return { db, and, eq, UserTable, OutboxJobTable, backend: authBackendStatus as { selected: string | null }, firebaseAccountIssuer, linkLoginIdentity, item };
+  return { db, and, eq, UserTable, OutboxJobTable, firebaseAccountIssuer, linkLoginIdentity, item };
 }
 let m: Awaited<ReturnType<typeof load>>;
 
@@ -52,14 +52,10 @@ const jobsOf = (userId: string, uid: string, tx?: DbTransaction) =>
     .where(m.and(m.eq(m.OutboxJobTable.kind, KIND), m.eq(m.OutboxJobTable.idempotency_key, `${userId}:${uid}`)));
 
 describe("物理削除で以前の Firebase のアカウントの仕事を積む(実 DB)", { skip }, () => {
-  let selected: string | null;
   before(async () => {
     m = await load();
-    selected = m.backend.selected;
-    m.backend.selected = "local";
   });
   after(async () => {
-    m.backend.selected = selected;
     await (m.db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();
   });
 

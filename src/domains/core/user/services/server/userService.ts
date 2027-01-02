@@ -6,7 +6,6 @@ import { listActiveByEmail } from "./finders/listActiveByEmail";
 import { listActiveByNormalizedEmail } from "./finders/listActiveByNormalizedEmail";
 import { listBySameMailbox } from "./finders/listBySameMailbox";
 import { findIdentityUser } from "./finders/findIdentityUser";
-import { findLoginNameValues } from "./finders/findLoginNameValues";
 import { findSignupSummariesByIds } from "./finders/findSignupSummariesByIds";
 import { grantBlockOf } from "./finders/grantBlockOf";
 import { localCredentials } from "./localCredentials";
@@ -36,7 +35,6 @@ import { searchWithProfile } from "./wrappers/searchWithProfile";
 import { bulkUpdate, bulkUpdateByIds } from "./wrappers/bulkUpdate";
 import { lockForSecurity } from "./wrappers/lockForSecurity";
 
-export type { UserLoginNameValues } from "./finders/findLoginNameValues";
 export type { GrantBlock } from "./finders/grantBlockOf";
 export { requireUserRecord } from "./resolvers/requireUserRecord";
 
@@ -71,15 +69,13 @@ export const userService = {
   // finders
   // 身元の表(auth_identities)の user_id から行を引く(auth の findByIdentity だけが呼ぶ)
   findIdentityUser,
-  // メールで引く(auth の自前のアカウント・資格の意図の照らし合わせ)
+  // メールで引く(auth の自前のアカウント)
   listActiveByEmail,
   // 正規化したメールで引く(auth の重複の確かめ。退会済みも返す)
   listActiveByNormalizedEmail,
   // 同じ受信箱の行を引く、論理削除の行も(auth の重複・メールの変更の確かめ。Gmail は点違いも、ほかはぴったり同じ行)
   listBySameMailbox,
   checkAdminUserExists,
-  // ログインの名前(メール)とロールだけ(auth の資格の意図の照合が読む。論理削除済みも返す)
-  findLoginNameValues,
   // 自前の資格の利用者の行のメール(auth の credentialStore だけが書く。TX を受ける)
   localCredentials,
   findSignupSummariesByIds,

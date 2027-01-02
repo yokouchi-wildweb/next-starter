@@ -6,7 +6,6 @@ import type { CronMaintenancePlug, ExpiryRule } from "@/lib/cron/points";
 
 import { plug as cronMaintenance_setting_maintenance } from "@/domains/core/setting/plugs/cronMaintenance/maintenance";
 import { rule as expiryRules_auditLog_auditLogPrune } from "@/domains/core/auditLog/plugs/expiryRules/auditLogPrune";
-import { rule as expiryRules_auth_authIntentsPrune } from "@/domains/core/auth/plugs/expiryRules/authIntentsPrune";
 import { rule as expiryRules_auth_registrationTicketsPrune } from "@/domains/core/auth/plugs/expiryRules/registrationTicketsPrune";
 import { rule as expiryRules_auth_verificationLinksPrune } from "@/domains/core/auth/plugs/expiryRules/verificationLinksPrune";
 import { rule as expiryRules_demo_guestDemoUsers } from "@/domains/core/demo/plugs/expiryRules/guestDemoUsers";
@@ -28,7 +27,6 @@ export const cronMaintenance: { domain: string | null; name: string; requires: r
 
 export const expiryRules: { domain: string | null; name: string; requires: readonly string[]; plug: ExpiryRule }[] = [
   { domain: "auditLog", name: "auditLogPrune", requires: [], plug: expiryRules_auditLog_auditLogPrune },
-  { domain: "auth", name: "authIntentsPrune", requires: [], plug: expiryRules_auth_authIntentsPrune },
   { domain: "auth", name: "registrationTicketsPrune", requires: [], plug: expiryRules_auth_registrationTicketsPrune },
   { domain: "auth", name: "verificationLinksPrune", requires: [], plug: expiryRules_auth_verificationLinksPrune },
   { domain: "demo", name: "guestDemoUsers", requires: [], plug: expiryRules_demo_guestDemoUsers },

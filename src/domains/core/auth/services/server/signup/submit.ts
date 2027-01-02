@@ -5,9 +5,9 @@
 // 1. 登録の券(Cookie)を読む(無い・期限切れ → 400 ticket_invalid)→ メールの券はスイッチ userEmailPassword(切 → 403 email_password_closed、
 //    ../emailPassword.ts。設定による断りなので監査の失敗に数えない)→ フォームの形(SignupSubmitSchema)→ ロール
 // 2. 相手をもう一度決める(./target.ts: 本登録済み → 409 already_registered / 退会者は 1 か所の判断 / 戻す・新規。
-//    戻す人の退会(失効の境目)より前に開いた券 → 400 ticket_invalid、何も書かず提供元も呼ばない)
-// 3. メールで登録する時だけパスワード(D89): 取引の外で提供元のアカウントを用意(資格の操作の ①②。自前で戻る人はハッシュだけ)
-// 4. 1 つの節目の取引: 券を消す(同じ券の 2 回目 → 400)→ Gmail は箱の錠を取って相手を決め直す(./mailboxLock.ts、変わっていれば 409)→ 利用者を作る・戻す + 身元 + login の許可(+ 意図を閉じる)→
+//    戻す人の退会(失効の境目)より前に開いた券 → 400 ticket_invalid、何も書かない)
+// 3. メールで登録する時だけパスワード(D89): 取引の外でハッシュを作る(新しい人は同じメールのアカウントが在れば 409)
+// 4. 1 つの節目の取引: 券を消す(同じ券の 2 回目 → 400)→ Gmail は箱の錠を取って相手を決め直す(./mailboxLock.ts、変わっていれば 409)→ 利用者を作る・戻す + 身元 + login の許可(メールの登録はパスワードの資格も)→
 //    外部の身元は登録の認証で頼んだ用途の全部(D149)の許可・鍵・情報の入れ物と新しい許可の granted(./externalGrants.ts) → 規約の同意の行(legal、D109)→ 同意の差し込み(増設点 signupConsents、D110)
 // 5. コミットの後(失敗しても登録は止めない): プロフィール・流入の記録・招待のコード・節目 user_registered・登録完了のメール
 // 6. 確かめた身元 → 利用者の 1 関数(bindVerifiedIdentity、認証時刻 = 券を開いた時刻)→ establishSession → 行き先
@@ -38,7 +38,7 @@ import { DomainError } from "@/lib/errors";
 import { findIdentity } from "../connections/store";
 import { EmailPasswordClosedError, emailSignupOpen } from "../emailPassword";
 import { bindVerifiedIdentity, createWithIdentity } from "../identity";
-import { discardSignupAccount, prepareSignupAccount, type PreparedSignupAccount } from "../identity/createWithIdentity";
+import { prepareSignupAccount, type PreparedSignupAccount } from "../identity/createWithIdentity";
 import { runPostRegistrationMilestones } from "../postRegistrationMilestones";
 import { closeTicket, readTicket, type RegistrationTicket } from "../registrationTicket";
 import { establishSession } from "../session/establishSession";
@@ -121,7 +121,7 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
   const existingUserId = target.kind === "return" ? target.userId : null;
   const signup = { entry: ticket.entry, method: methodOfTicket(ticket, input.providers) };
 
-  // 3. メールの登録のアカウント(取引の外: 提供元を呼ぶ)
+  // 3. メールの登録のパスワード(取引の外: 同じメールを確かめ、ハッシュを作る。何も書かない)
   let prepared: PreparedSignupAccount | null = null;
   if (!ticket.identity) {
     try {
@@ -153,7 +153,6 @@ export async function submitSignup(input: SubmitSignupInput): Promise<SubmitSign
       return result;
     });
   } catch (error) {
-    if (prepared) await discardSignupAccount(prepared);
     throw error instanceof AlreadyRegisteredError ? await fail("already_registered", error) : error;
   }
 

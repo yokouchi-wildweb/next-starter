@@ -52,7 +52,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 - 発行元(issuer)の字面: 照合したトークンの `iss` そのもの(Firebase = `https://securetoken.google.com/<projectId>`)、iss の範囲より subject の範囲が狭い提供元は項目が範囲を足した字面(LINE = `https://access.line.me#provider=<提供者の ID>`、`@/lib/line` の `lineIssuer()`)、iss の無い提供元は項目の宣言した字面(X = `https://x.com`)、自前 = `"local"`(`LOCAL_AUTH_ISSUER`)。`firebase:` `line:` のような短い名前は作らない
 - 引く(`findByIdentity`)・絞る(`listByIssuer`)は身元の表 `auth_identities`。作る・戻す(`createWithIdentity`、呼び手は本登録の送信だけ)は行と同じ取引で身元の行と用途 login の許可も書く
 - 利用者の行は身元を持たない(身元は `auth_identities` だけ。users の古い列は宣言だけで、読み手も書き手も無い)。メールの登録は `account` の枝、自前の身元は退会者の戻りだけ
-- `account`: メールで登録するパスワード。`prepareSignupAccount({ email, password, existingUserId? })` を取引の外で(意図 → 口 auth で提供元のアカウントを作る。戻る利用者が選んだ実装のアカウントを持てば作らずにパスワードを替える。口が自前なら、戻る利用者は持つ身元によらずハッシュを作るだけ)→ `createWithIdentity({ …, account: prepared })` が行・身元・意図を閉じるのを同じ取引で(自前で戻る利用者は `giveOwnCredential` で資格を書き換え、ロックを消し、確定の後にそのメールのログインの失敗の数も消す) → 失敗したら `discardSignupAccount(prepared)`(作ったアカウントを消す、消す失敗は記録だけ)
+- `account`: メールで登録するパスワード。`prepareSignupAccount({ email, password, existingUserId? })` → `{ hash }` を取引の外で(新しい人は同じメールの自前のアカウントが在れば 409。ハッシュを作るだけで何も書かない)→ `createWithIdentity({ …, account: prepared })` が行を書いた後の同じ取引で `giveOwnCredential`(自前の身元・login の許可・パスワードの資格)。戻る利用者は持つ身元によらず資格を書き換え、ロックを消し、確定の後にそのメールのログインの失敗の数も消す
 - 入力: `email`(正規化済み)・`name`(フォームの値)・`role?`・`existingUserId?`(戻す退会者・古い仮の行)・`signup: { entry, method }`(節目 `created`)・`ip?`・`tx?`。戻り値 `{ user, isNewUser, isRejoin, identity }`(identity = セッションを出す身元)
 - 行を書くのは user の書き手 `userService.createSignupUser`(auth だけが呼ぶ。新規 = 節目 `created` via signup、戻り = 同じ users.id を `active`・監査 `user.rejoined` は [user API](../user/API.md#本登録フォームの送信の書き手createsignupuser))
 - `trustSystemIdentity(user, { reason: "demo" })` → `BoundIdentity`: 身元の証しの無い道(運ぶ値は 今・手段 `token`・身元なし)。`isBoundIdentity(x)` = 作り手 2 つの物か
@@ -72,15 +72,13 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 | `isAppAccount` | `(accountId)` → 真偽 | 提供元のアカウントの id が利用者の物か(`users.id` と同じ = 論理削除の行も、またはどれかの身元の subject)。電話の確認が一時のアカウントを消してよいかに使う。引けない時は投げる |
 | `localCredentialOf` | `(userId, tx?)` → `{ identity, credential }` \| null | 自前の身元(発行元 `"local"`)とパスワードの資格(ハッシュ・失敗の数・一時のロック、無ければ null) |
 | `withoutIdentitySql` | `(users.id の SQL)` → SQL | 身元を 1 つも持たない利用者の条件(`NOT EXISTS`、他のドメインが users の行を絞る。例 demo のゲスト) |
-| `providerAccountOf` | `(userId, tx?)` → `{ issuer, subject }` \| null | 選んだ実装(Firebase など)のアカウント = その発行元の身元。自前の実装・身元の無い利用者(デモ・外部ログインだけ)は null。提供元を呼ばない(節目の tx の段でも読める) |
 
-- `passwordAccountOf(userId)`(`identity/passwordAccount.ts`): `providerAccountOf` のうち、提供元のアカウントがパスワードを持つ物(口の `AuthAccount.hasPassword`。Google などがつながっていても、足したパスワードは数える)。読むのは提供元へ書く所だけ(管理者の設定・ログインのメールの写し)。提供元を呼ぶ(取引の外で)
 - `formerAccountOf(userId, tx?)`(`identity/formerAccount.ts`)→ `{ issuer, subject }` \| null: 以前の土台の人 = 口 auth が local の時、前の実装(Firebase)の login の許可のある身元を持つ本登録済みの人。発行元の字面だけで決め、提供元も env も読まない。ほかの実装を選んでいれば何も読まずに null。自前の資格の有無は見ない(呼び手が先に見る)。メールで引くのは `findFormerUserByEmail(email)`
 - `deletedFormerAccountOf(userId, tx?)`(同じファイル)→ `{ issuer, subject }` \| null: 論理削除済みの人の以前の土台のアカウント。利用者の状態は見ず、論理削除されていなければ null。管理画面の作り直しだけが使う(受け口の項目の `formerAccountOf` を通す)
 - `giveOwnCredential({ userId, hash, overwrite }, tx)`(`identity/ownCredential.ts`)→ `{ identity, written }`: 居る利用者に自前の身元・login の許可・パスワードを持たせるただ 1 つの道。利用者の行の鍵を取るので、取引の最初に呼ぶ([Internals.md](Internals.md) の「自前の資格は 1 人に 1 つ」)
 - 自前のログインのロック: 決まりと数えは auth(値 `authConfig.authLockout`、`services/server/lockout`)、数と一時のロックは資格の行、永久のロックは `users.status` security_locked(移すのは user の `userService.lockForSecurity`)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。仕組みは [Internals.md](Internals.md) の「自前のパスワードのロック」
 - 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行。メールは自前の身元の利用者の行(user の `localCredentials`)
-- user の受け口 userProviderAccount の auth の項目: 相手は `providerAccountOf`、settle は作成の意図が作ったアカウントの身元を結ぶ(意図の無い settle は意図を閉じるだけ)。自前の作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`providerAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
+- user の受け口 userProviderAccount の auth の項目: 作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
   - 以前の土台のアカウントだけを持つ論理削除済みの人の作り直し: `formerAccountOf(userId, tx?)` → `{ subject }` \| null(`deletedFormerAccountOf`)で見つけ、行を戻した後に同じ取引で `giveOwnAccount({ userId, passwordHash }, tx)`(`giveOwnCredential` の上書きあり)を呼ぶ
 - 集計の口: `loginIssuersOf(userIds)`(利用者ごとのログインの発行元)・`countUsersByLoginIssuer(利用者の id の副問い合わせ)`(発行元ごとの数、身元の無い利用者は issuer null。analytics の登録の内訳が読む)
 
@@ -147,7 +145,7 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
 | `requestEmailChange` | `({ userId, email, destination? })` → `{ expiresAt }` | 正規化 → 今と同じ 400 `email_unchanged` → ほかの利用者(退会者・論理削除の行も = `users_email_uq` が数える行の全部、D91 (h) D73。Gmail は点違いの行も、D178)が持つ 409 `email_taken`(`EmailTakenError`)→ `issueLink`(kind email_change、`userId` = 本人、文脈 `{ destination }`)。今のアドレスは使い切るまで変わらない |
-| `confirmEmailChange` | `({ token })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が資格の操作の 3 段(意図 → 提供元のログインの名前 = パスワードを持つ人だけ → 本体の TX で `users.email` と意図を閉じる、D58 (1) D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
+| `confirmEmailChange` | `({ token })` → `{ email, destination }` | リンクを使い切る → ぶつかりをもう一度(409 `email_taken`)→ `userService.update` が `users.email` を書く(D90)→ 前のアドレスがある時だけ古いアドレスへ `auth.emailChanged`(送りっぱなし)。行き先の既定 `EMAIL_CHANGE_DEFAULT_DESTINATION`(`/mypage/account`) |
 
 - `POST /api/me/email/change` `{ email, destination? }`(createMeRoute、rateLimit `signupEmail` + 宛先ごと): 200 `{ status: "sent", expiresAt }` / 400 入力・`email_unchanged` / 409 `email_taken` / 429 `link_email_limited`
 - `POST /api/auth/links/email-change` `{ token }`(公開・門番なし、rateLimit `signupEmail`): 着地の画面 `/auth/continue?k=email_change` の『続ける』だけが送る。セッションは要らない(リンクが本人を運ぶ)、出し直さない → 200 `{ next, email }` / 400 `link_invalid` / 409 `email_taken`
@@ -165,7 +163,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 - `useEmailChange`: form の項目 `email` → `POST /api/me/email/change`。メールの無い人の『メールを登録』も同じ。`email_unchanged`・`email_taken`・送り直しの早さ・宛先ごとの上限は `rootErrorMessage`
 - `useEmailChangeLinkContinue`: 『続ける』を押した時だけ `POST /api/auth/links/email-change`(D65)。`outcome` = `done`(`email`・`next`、セッションは触らない)\| `invalid` \| `taken` \| `error`
-- `useSetOwnPassword`: `password`・`passwordConfirmation` → `POST /api/me/password/set`。`password_exists`・`email_required`・`account_taken` は `rootErrorMessage`
+- `useSetOwnPassword`: `password`・`passwordConfirmation` → `POST /api/me/password/set`。`password_exists`・`email_required` は `rootErrorMessage`
 - `useChangeOwnPassword`: `currentPassword`・`newPassword`・`newPasswordConfirmation` → `POST /api/me/password/change`。今のパスワードの誤りは項目 `currentPassword` の誤り。成功で `refreshSession` の後 `done`
 - `AccountDetails` のパスワードの項目: 持つ = 変更 / 持たずメールあり = 設定 / メールも無い = メールの画面へ(先に『メールを登録』)
 
@@ -178,7 +176,7 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | 口 | 形 | 何をするか |
 | --- | --- | --- |
-| `setOwnPassword` | `({ userId, password })` | パスワードをまだ持たない人(外部ログインだけの人・以前の土台の人)が足す(D89 D101)。決まり `passwordRuleSchema` → 持つ人 409 `password_exists` → メールが無い 400 `email_required`(先に『メールを登録』)→ 資格の操作 1 つ(`attachPassword`: 自前 = `giveOwnCredential`、間に再設定が決めていれば 409 `password_exists` / 提供元 = 持つアカウント・同じメールのアカウント(ほかの人の物は 409 `account_taken`、D111 (d))・新しく作る、の 3 段)→ `auth.loginAdded`(メールのある人)。セッションは触らない |
+| `setOwnPassword` | `({ userId, password })` | パスワードをまだ持たない人(外部ログインだけの人・以前の土台の人)が足す(D89 D101)。決まり `passwordRuleSchema` → 持つ人 409 `password_exists` → メールが無い 400 `email_required`(先に『メールを登録』)→ 自前の資格を持たせる(`attachPassword` = `giveOwnCredential`、間に再設定が決めていれば 409 `password_exists`)→ `auth.loginAdded`(メールのある人)。セッションは触らない |
 | `changeOwnPassword` | `({ userId, currentPassword?, newPassword, cookies, ip? })` | 今のパスワード `currentPassword` をハッシュで確かめる。無い・違えば 400 `wrong_password`、持たない(以前の土台の人も)400 `no_password` → `setAccountPassword`(全セッションを失効)→ 今の端末へ出し直す → `auth.passwordChanged` |
 | `accountConnectionsOf(providers).listConnections` | `(userId)` → `[{ provider, label, connected, displayName?, soleLogin, stops: [{ use, label }], missing, inAppBrowserUsable }]` | 開いた提供元を 1 行ずつ(設定 `connections` の順、閉じた提供元は出ない D150)。`connected` = 開いた用途が全部付いている、`missing` = 付いていない開いた用途、`stops` = 解除で止まる物(付いている用途と用途の項目の `label`)、`soleLogin` = この身元が最後のログインの方法。表示名 = 情報の入れ物の `name`、設定 `connectionsDisplay.showNames` が false なら出さない(D59、メール・日付は出さない D147) |
 | `accountConnectionsOf(providers).removeMyConnection` | `({ userId, provider })` | 本人のその提供元の身元を `removeConnection`(理由 user、許可を全部)で解く。無い 404・最後のログイン 409 |
@@ -224,30 +222,11 @@ client サービス `services/client/account.ts`。部品 `EditEmail`(props `cur
 
 | 口 | 置き場（import） | 引数 → 戻り値 | 失敗時 |
 |------|------|------|------|
-| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `{ issuer, subject }`(そのパスワードでログインする身元) | パスワードの決まり(`@/lib/passwordHash` の `passwordRuleSchema`: 8〜128 文字・先頭と末尾に空白なし、値は削らずに保存)に合わなければ 400(その文)・利用者が無ければ 404・パスワードを持たない人(外部ログインだけなど。以前の土台の人は通る)は 400・提供元の失敗は 500「パスワードの更新に失敗しました」(未設定は素通し) |
+| `setAccountPassword` | `@/domains/core/auth/services/server/setAccountPassword` | `(userId, password)` → `{ issuer, subject }`(そのパスワードでログインする身元) | パスワードの決まり(`@/lib/passwordHash` の `passwordRuleSchema`: 8〜128 文字・先頭と末尾に空白なし、値は削らずに保存)に合わなければ 400(その文)・利用者が無ければ 404・パスワードを持たない人(外部ログインだけなど。以前の土台の人は通る)は 400 |
 | `POST /api/admin/user/[userId]/password` | route(管理者のみ) | body `{ password }` → `{ ok: true }` | 上と同じ |
 
-- 保存先は身元の表で振り分ける: 自前の資格を持つ人と以前の土台の人 = 自前の資格(`giveOwnCredential`、無ければ身元から作る)+ 資格の行のロックアウトの数のリセットを 1 つの TX で | 選んだ実装のパスワードを持つアカウント = 資格の操作 `credentialOps.setPassword`(下の「資格の操作」の 3 段)| ほか 400。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
+- 保存先は自前の資格だけ: 自前の身元を持つ人と以前の土台の人に書く(`giveOwnCredential`、無ければ身元から作る)+ 資格の行のロックアウトの数のリセットを 1 つの TX で。ほかは 400。設定の後は `invalidateSessionsForUser`(reason `password_change`)で全セッションを失効
 - user の `update` はパスワードを書かない(`newPassword` / `password` は 400)
-
-### 資格の操作(credentialOps)
-
-提供元(口 auth の外部の実装)へ資格を書くのはここだけ(`@/domains/core/auth/services/server/credentials`)。3 段: ① 意図を積む(自分の短い書き込み)→ ② 取引の外で提供元を呼ぶ(断られたら意図を `failed` で閉じて投げる)→ ③ 呼び手が本体の取引で DB を書き `settle` で閉じる。
-
-| 口 | 引数 → 戻り値 | 提供元へ |
-|------|------|------|
-| `createAccount` | `({ email, password }, tx?)` → `{ accountId, intentId, localPasswordHash? }` | 選んだ実装のアカウントを作る(同じメールは `AuthAccountExistsError`)。作った id を意図に足す。自前(local)の実装は意図も書き込みも無く、id(新しい UUID)とハッシュ `localPasswordHash` を返す(③ の `linkCreatedAccount` が自前の身元・login の許可・資格を書く) |
-| `compensateAccount` | `({ issuer, subject, intentId }, tx?)` → `void` | 作ったアカウントを消し、意図を `compensated` で閉じる(消す失敗は記録だけ) |
-| `createdAccountOf` | `({ intentId }, tx?)` → `string \| null` | (提供元を呼ばない)作成の意図が作ったアカウントの id。③ の取引で身元を書く呼び手が読む |
-| `setPassword` | `({ userId, account, password })` → `{ intentId }` | パスワードにする |
-| `setLoginEmail` | `({ userId, account, email })` → `{ intentId }` | ログインの名前のメールにする |
-| `settle` | `({ intentId }, { userId?, tx? })` → `void` | ③ 意図を `done` で閉じる(`intentId` null は何もしない) |
-
-- `account` = `CredentialAccount` = 身元 `{ issuer, subject }`(subject = 提供元のアカウントの id)。意図の表の列 `provider_type` は発行元からの読み替え(意図の表の自分の列、照合は読まない)。照合の create_account は、その id の身元(選んだ実装の発行元)が在れば done
-- 提供元に写すのは資格だけ(メール・パスワード)。表示名と電話番号は写さない
-- 自前(local)の実装は意図を積まない(`intentId` null。資格は自分の DB に呼び手の取引の中で書く)
-- user の書き手は受け口 `userProviderAccount` の auth の項目ごしに使う(`create` / `remove` / `setPassword` / `setLoginEmail` / `settle`。user は auth を読まない)
-- 表 `auth_intents`(`entities/authIntent/`): 操作・利用者・提供元の id・目標の値(メール。秘密は書かない)・状態 `pending` | `done` | `failed` | `compensated`
 
 ### 公開 hook
 

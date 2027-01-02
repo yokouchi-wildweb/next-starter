@@ -4,8 +4,6 @@
 // - identitiesOf(userId): その利用者の身元の全部 / identityFor(userId, issuer): その発行元の身元
 // - localCredentialOf(userId): 自前の身元(発行元 "local")とパスワードの資格(ハッシュ・ロックの状態)
 // - loginIssuersOf(userIds): 利用者ごとのログインの発行元 / countUsersByLoginIssuer(副問い合わせ): 発行元ごとの数(集計)
-// - providerAccountOf(userId): 選んだ口 auth の実装(Firebase など)が持つアカウント = その実装の発行元の身元。
-//   自前(local)の実装・その身元が無い利用者(デモ・外部ログインだけ)は null(今までの NOT_PROVIDER_HELD {local, custom} の置き換え)
 // 読み書きの本体は ../connections/store.ts(身元の表のただ 1 か所)
 
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -16,7 +14,6 @@ import { db } from "@/lib/drizzle";
 
 import { AuthIdentityTable, AuthUseGrantTable } from "../../../entities/drizzle";
 
-import { selectedAccountIssuer } from "../authPort";
 import {
   findIdentityOfUser,
   findPasswordCredential,
@@ -26,7 +23,7 @@ import {
   type PasswordCredentialRow,
 } from "../connections/store";
 
-/** 身元の鍵(D4: 発行元の字面と subject)。提供元のアカウントの id = subject */
+/** 身元の鍵(D4: 発行元の字面と subject) */
 export type CredentialAccount = { issuer: string; subject: string };
 
 /** 自前の身元とパスワードの資格(資格の無い自前の身元は credential null) */
@@ -45,14 +42,6 @@ export async function localCredentialOf(userId: string, tx?: DbTransaction): Pro
   const identity = await findIdentityOfUser(userId, LOCAL_AUTH_ISSUER, tx);
   if (!identity) return null;
   return { identity, credential: await findPasswordCredential(identity.id, tx) };
-}
-
-/** 選んだ実装が持つアカウント(無い・自前の実装・未設定は null) */
-export async function providerAccountOf(userId: string, tx?: DbTransaction): Promise<CredentialAccount | null> {
-  const issuer = selectedAccountIssuer();
-  if (!issuer || issuer === LOCAL_AUTH_ISSUER) return null;
-  const identity = await findIdentityOfUser(userId, issuer, tx);
-  return identity ? { issuer: identity.issuer, subject: identity.subject } : null;
 }
 
 /** 利用者ごとのログインに使える身元の発行元(用途 login の許可のある身元、発行元の順)。身元の無い利用者は空の並び */

@@ -20,7 +20,7 @@ import { SetPasswordDefaultValues, SetPasswordFormSchema, type SetPasswordFormVa
 /** 誤りの code ごとの文(設定 authConfig.account.texts) */
 const errorMessages = (): Readonly<Record<string, string>> => {
   const { texts } = authConfig.account;
-  return { password_exists: texts.passwordExists, email_required: texts.passwordEmailRequired, account_taken: texts.passwordAccountTaken };
+  return { password_exists: texts.passwordExists, email_required: texts.passwordEmailRequired };
 };
 
 export function useSetOwnPassword() {

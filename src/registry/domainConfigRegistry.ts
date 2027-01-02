@@ -12,7 +12,6 @@ import userDailyActivityConfig from "@/domains/core/analytics/entities/userDaily
 import auditLogConfig from "@/domains/core/auditLog/entities/auditLog/entity.json";
 import auditLogFailedConfig from "@/domains/core/auditLog/entities/auditLogFailed/entity.json";
 import authIdentityConfig from "@/domains/core/auth/entities/authIdentity/entity.json";
-import authIntentConfig from "@/domains/core/auth/entities/authIntent/entity.json";
 import authPasswordCredentialConfig from "@/domains/core/auth/entities/authPasswordCredential/entity.json";
 import authProviderInfoConfig from "@/domains/core/auth/entities/authProviderInfo/entity.json";
 import authProviderKeyConfig from "@/domains/core/auth/entities/authProviderKey/entity.json";
@@ -97,7 +96,6 @@ export const domainConfigMap = {
   audit_log: { ...auditLogConfig, singular: "audit_log", label: "監査ログ", fields: [] },
   audit_log_failed: { ...auditLogFailedConfig, singular: "audit_log_failed", label: "auditLogFailed", fields: [] },
   auth_identity: { ...authIdentityConfig, singular: "auth_identity", label: "authIdentity", fields: [] },
-  auth_intent: { ...authIntentConfig, singular: "auth_intent", label: "authIntent", fields: [] },
   auth_password_credential: { ...authPasswordCredentialConfig, singular: "auth_password_credential", label: "authPasswordCredential", fields: [] },
   auth_provider_info: { ...authProviderInfoConfig, singular: "auth_provider_info", label: "authProviderInfo", fields: [] },
   auth_provider_key: { ...authProviderKeyConfig, singular: "auth_provider_key", label: "authProviderKey", fields: [] },
@@ -184,7 +182,6 @@ export const coreRegistrations: readonly string[] = [
   "auditLog",
   "auditLogFailed",
   "authIdentity",
-  "authIntent",
   "authPasswordCredential",
   "authProviderInfo",
   "authProviderKey",

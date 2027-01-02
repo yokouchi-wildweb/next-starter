@@ -78,15 +78,7 @@ const TODAY: Record<string, { from: string; table: string; where: string; order:
     order: `"retain_until"`,
     pii: true,
   },
-  // 新しい項目(認証の基底の作り直し、指令 42): 閉じた意図(30 日)・本登録の札・メールのリンク(期限)・処理済みの提供元の出来事(30 日)
-  "auth/authIntentsPrune": {
-    from: "auth_intents (closed, created_at + 30 days < now)",
-    table: "auth_intents",
-    where: `"created_at" < $1::timestamptz - make_interval(days => $2) AND (status <> 'pending')`,
-    order: `"created_at"`,
-    pii: true,
-    params: [NOW.toISOString(), 30],
-  },
+  // 新しい項目(認証の基底の作り直し、指令 42): 本登録の札・メールのリンク(期限)・処理済みの提供元の出来事(30 日)
   "auth/registrationTicketsPrune": {
     from: "auth_registration_tickets (expires_at < now)",
     table: "auth_registration_tickets",

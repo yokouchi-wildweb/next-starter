@@ -282,7 +282,6 @@ export type AuthConfig = {
       passwordBackLabel: string;
       passwordExists: string;
       passwordEmailRequired: string;
-      passwordAccountTaken: string;
       passwordWrongCurrent: string;
       passwordSetFailed: string;
       passwordChangeFailed: string;
@@ -503,7 +502,6 @@ const defaults: AuthConfig = {
       passwordBackLabel: "アカウント設定に戻る",
       passwordExists: "パスワードはもう設定されています。",
       passwordEmailRequired: "先にメールアドレスを登録してください。",
-      passwordAccountTaken: "このメールアドレスのアカウントはほかの方が使っています。",
       passwordWrongCurrent: "今のパスワードが違います。",
       passwordSetFailed: "パスワードの設定に失敗しました",
       passwordChangeFailed: "パスワードの変更に失敗しました",

@@ -20,7 +20,7 @@
  * - not_pre_registered: 登録の券が無い・期限切れ・使用済み(02-6 から。前は仮登録が無い)
  * - session_invalidated: 全セッション失効の境目より前の認証(退会より前に開いた登録の券の送信も)
  * - already_registered: すでに本登録済み(409)
- * - password_missing / password_set_failed: パスワードが無い / 提供元のアカウント・パスワードの用意に失敗
+ * - password_missing / password_set_failed: パスワードが無い / パスワードの用意に失敗(同じメールのアカウントが在る等)
  * - user_not_found: パスワード再設定でパスワードを持つ利用者が無い(404 account_not_found、D79)
  * - link_generation_failed / mail_send_failed: 02-6 までの Firebase の再設定のリンクの生成 / メールの送信の失敗(前の記録の値として残す)
  * - rate_limited_ip / rate_limited_subnet: ルートの回数制限(IP / サブネット)で断った(429。区切りごとに最初の 1 回だけ記録)

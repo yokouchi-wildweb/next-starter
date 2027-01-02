@@ -1,7 +1,7 @@
 // src/domains/core/auth/services/server/signup/submit.test.ts
-// 本登録の送信: 退会より前に開いた券は、何も書かず提供元も呼ばずに 400 ticket_invalid(監査の理由 session_invalidated)。
+// 本登録の送信: 退会より前に開いた券は、何も書かずに 400 ticket_invalid(監査の理由 session_invalidated)。
 // Gmail は取引の中で箱の錠を取って相手を決め直し、その間に点違いの登録が済んでいれば 409 で何も作らない。
-// 相手の判断(./target.ts)は本物、読み口と書き手は偽物(DB・提供元なし)
+// 相手の判断(./target.ts)は本物、読み口と書き手は偽物(DB なし)
 // 実行: pnpm test src/domains/core/auth/services/server/signup/submit.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -46,7 +46,7 @@ mock.module("../connections/store", { namedExports: { findIdentity: async () => 
 mock.module("../emailPassword", { namedExports: { EmailPasswordClosedError: class extends DomainError {}, emailSignupOpen: () => true } });
 mock.module("../identity", { namedExports: { bindVerifiedIdentity: spy("bind"), createWithIdentity: spy("create") } });
 mock.module("../identity/createWithIdentity", {
-  namedExports: { prepareSignupAccount: spy("prepare", { kind: "own", hash: "h" }), discardSignupAccount: spy("discard") },
+  namedExports: { prepareSignupAccount: spy("prepare", { hash: "h" }) },
 });
 mock.module("../postRegistrationMilestones", { namedExports: { runPostRegistrationMilestones: spy("milestones") } });
 mock.module("../registrationTicket", {
@@ -92,26 +92,26 @@ beforeEach(() => {
 const submit = () =>
   submitSignup({ token: "tkt", form: { name: "はなこ", password: "new-password-2", agreeToTerms: true }, providers: [], responseCookies: {} as never });
 
-test("退会より前に開いた券: 400 ticket_invalid、失敗の記録だけで、アカウントの用意も取引も無い", async () => {
+test("退会より前に開いた券: 400 ticket_invalid、失敗の記録だけで、パスワードの用意も取引も無い", async () => {
   openedAt = new Date(LEFT.getTime() - 1000);
   await assert.rejects(submit(), (error: unknown) => error instanceof DomainError && error.status === 400 && error.code === "ticket_invalid");
   assert.deepEqual(calls, ["failed:register:session_invalidated:a@example.com"]);
 });
 
-test("退会と同じ秒に開いた券: 断らずに、アカウントの用意と取引へ進む", async () => {
+test("退会と同じ秒に開いた券: 断らずに、パスワードの用意と取引へ進む", async () => {
   openedAt = LEFT;
   await assert.rejects(submit(), /stop/);
-  assert.deepEqual(calls, ["prepare", "transaction", "discard"]);
+  assert.deepEqual(calls, ["prepare", "transaction"]);
 });
 
-test("Gmail: 用意の間に点違いの登録が済んでいたら、錠の後の決め直しで 409。何も作らず用意したアカウントを片づける", async () => {
+test("Gmail: 用意の間に点違いの登録が済んでいたら、錠の後の決め直しで 409。何も作らない", async () => {
   email = "a.bc@gmail.com";
   runTransaction = (fn) => fn(tx);
   for (const inside of [{ ...NOBODY, registered: true, means: "password" as const, userId: "u2" }, RETURNING]) {
     calls.length = 0;
     hits = { outside: NOBODY, inside };
     await assert.rejects(submit(), (error: unknown) => error instanceof DomainError && error.status === 409 && error.code === "already_registered");
-    assert.deepEqual(calls, ["prepare", "transaction", "closeTicket", "lock", "resolve:tx", "discard", `failed:register:already_registered:${email}`]);
+    assert.deepEqual(calls, ["prepare", "transaction", "closeTicket", "lock", "resolve:tx", `failed:register:already_registered:${email}`]);
   }
 });
 

@@ -1,10 +1,9 @@
 // src/domains/core/user/services/server/wrappers/update.phone.test.ts
 //
-// 管理者の更新が電話番号を利用者の行だけに書くことの検査(DB・提供元なし。行の土台・節目・重複の確かめ・受け口の項目は偽物)。
-// - 番号の変更・消去は受け口 userProviderAccount の操作を 1 つも呼ばない。行を書き、節目 attributesChanged に phoneNumber を出す
-// - 使われている番号は、同じ保存でメールも変えていても、提供元に書く前に 409(行も書かない)
+// 管理者の更新が電話番号とメールを利用者の行だけに書くことの検査(DB なし。行の土台・節目・重複の確かめは偽物)。
+// - 行を書き、節目 attributesChanged に変わった鍵を出す
+// - 使われている番号は、同じ保存でメールも変えていても 409(行を書かない)
 // - ロールは書かない(今と違う値は 400、変えるのは changeRole だけ)
-// - メールの変更は今まで通り setLoginEmail → 節目の TX で settle
 // 実行: pnpm test src/domains/core/user/services/server/wrappers/update.phone.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -59,19 +58,6 @@ mock.module("../helpers/assertPhoneAvailability", {
     },
   },
 });
-// 項目の操作はどれを呼んでも記録に残る
-mock.module("../creation/console/providerAccount", {
-  namedExports: {
-    providerAccountItem: () =>
-      new Proxy({}, {
-        get: (_target, name) => async () => {
-          calls.push(`item.${String(name)}`);
-          return { intentId: "i1" };
-        },
-      }),
-  },
-});
-
 let update: typeof import("./update").update;
 before(async () => {
   ({ update } = await import("./update"));
@@ -81,7 +67,7 @@ beforeEach(() => {
   written.length = 0;
 });
 
-test("電話番号の変更は行だけに書く(項目の操作を呼ばない)", async () => {
+test("電話番号の変更は行だけに書く", async () => {
   await update("u1", { phoneNumber: FREE });
   assert.deepEqual(calls, [`check:${FREE}:u1`, "row", "attributesChanged:phoneNumber"]);
   assert.equal(written[0].phoneNumber, FREE);
@@ -95,14 +81,14 @@ test("電話番号を消す時は重複を確かめず、行だけに書く", as
   assert.equal(written[0].phoneVerifiedAt, null);
 });
 
-test("使われている番号は、メールも変える保存でも提供元に書く前に 409", async () => {
+test("使われている番号は、メールも変える保存でも行を書く前に 409", async () => {
   await assert.rejects(update("u1", { email: "b@example.com", phoneNumber: USED }), (e: { status?: number }) => e.status === 409);
   assert.deepEqual(calls, [`check:${USED}:u1`]);
 });
 
-test("メールの変更は提供元に書いてから行を書き、節目の TX で settle する", async () => {
+test("メールの変更は行だけに書く", async () => {
   await update("u1", { email: "b@example.com" });
-  assert.deepEqual(calls, ["item.setLoginEmail", "row", "attributesChanged:email", "item.settle"]);
+  assert.deepEqual(calls, ["row", "attributesChanged:email"]);
 });
 
 test("+810… は +81… にして書く。前に +810… で保存した同じ番号は変更ではなく、確認済みの印を動かさない", async () => {

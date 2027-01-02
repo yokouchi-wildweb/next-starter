@@ -42,12 +42,12 @@ beforeEach(() => {
   open = true;
 });
 
-const input = { kind: "auth.revokeSessions" as const, payload: { v: 1 }, idempotencyKey: "k" };
+const input = { kind: "auth.deleteCustomTokenAccount" as const, payload: { v: 1 }, idempotencyKey: "k" };
 
 test("開: 送り箱の withOutbox・enqueueOutbox を通す", async () => {
   await scope.runWithOutbox(async ({ enqueue }) => enqueue(input));
   await scope.enqueueInTx(TX as never, input);
-  assert.deepEqual(calls, ["withOutbox", "enqueue:auth.revokeSessions", "enqueueOutbox:auth.revokeSessions"]);
+  assert.deepEqual(calls, ["withOutbox", "enqueue:auth.deleteCustomTokenAccount", "enqueueOutbox:auth.deleteCustomTokenAccount"]);
 });
 
 test("閉: ふつうの取引で回し、積まない道はそのまま動く。積むと OutboxClosedError", async () => {

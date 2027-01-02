@@ -2,7 +2,7 @@
 
 ## Overview
 
-auth の README の Internals を分けた文書。セッション・クレーム・セッションを出す口・資格の操作の照合・身元と用途の表・宣伝の同意・ページの認可・置き場所の検査・クライアントのセッションの仕組み。
+auth の README の Internals を分けた文書。セッション・クレーム・セッションを出す口・身元と用途の表・宣伝の同意・ページの認可・置き場所の検査・クライアントのセッションの仕組み。
 
 ## Internals
 
@@ -12,9 +12,9 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 有効期限は既定 7 日(`lib/jwt` の設定)、デモユーザー 10 分(`demo` の設定の `session.maxAgeSeconds`、デモのログインの機能が開のとき)。`GET /api/auth/session` で再発行するローリングセッション。再発行も `resolveSessionUser`(DB 照合・強制失効チェック)を通し、新トークンは DB の現在値と旧トークンの運ぶ値(`getSessionCarried`)から `refreshSession` で署名する(変わるのは発行時刻と期限だけ)(失効済み / ユーザー不在 → 401 + Cookie 削除)
 - `resolveSessionUser`(`services/server/session/token.ts`)が JWT 検証後に DB から現在値を引いて `SessionUser` を組み立てる。管理画面でのステータス・ロール変更は次のリクエストで反映される。DB 障害時は null(安全側)
 - 強制失効: `invalidateSessionsForUser`(`services/server/sessionInvalidation.ts`)が user の `userService.invalidateSessionBoundary` で `users.sessions_invalidated_at` を更新し(users を書くのは user のサービスだけ)、それより前に発行された JWT(`iat < sessions_invalidated_at`)を `resolveSessionUser` が拒否する
-  - 身元を利用者に結ぶとき(`bindVerifiedIdentity`、デモのほかのどのログインも通る)も、照合の結果の `authTime`(その提供元のセッションの認証時刻)が境目より前なら 401(Firebase の取り消しが失敗していても止まる)。比較は `services/server/session/invalidationBoundary.ts`
-  - 境界時刻・監査ログ `auth.session.invalidated`・提供元の側のログインの失効(送り箱 `auth.revokeSessions`。Firebase = リフレッシュトークンの revoke)を 1 つの TX で書く。取引の中で提供元を呼ばず、積んだ行はコミットの後に押す(保証は定期処理 outbox-dispatch)。選んだ実装のアカウントを持たない利用者(自前の身元・外部ログインだけ)は積まない
-  - 発火元: パスワード変更(`setAccountPassword` → `invalidateSessionsForUser`、`withOutbox` の TX)と `banned` / `security_locked` / `withdrawn` への遷移(管理の変更・一括変更・ログインロックアウト・本人の退会・論理削除。auth の userLifecycle の項目 `plugs/userLifecycle/sessionInvalidation.ts` が遷移の TX の中で同じ 3 つを書く)。退会ではアカウントを無効にしない
+  - 身元を利用者に結ぶとき(`bindVerifiedIdentity`、デモのほかのどのログインも通る)も、照合の結果の `authTime`(その提供元のセッションの認証時刻)が境目より前なら 401。比較は `services/server/session/invalidationBoundary.ts`
+  - 境界時刻と監査ログ `auth.session.invalidated` を 1 つの TX で書く
+  - 発火元: パスワード変更(`setAccountPassword` → `invalidateSessionsForUser`)と `banned` / `security_locked` / `withdrawn` への遷移(管理の変更・一括変更・ログインロックアウト・本人の退会・論理削除。auth の userLifecycle の項目 `plugs/userLifecycle/sessionInvalidation.ts` が遷移の TX の中で同じ 2 つを書く)
   - 退会者が同じ users.id に戻っても境目は残る: 退会の前のセッションは切れたまま、戻った時に出すセッションは通る(認証時刻 = 登録の券を開いた時刻、退会と同じ秒でも通す)。退会より前に開いた登録の券は、フォームを見せる時も送る時も 400 `ticket_invalid`(`services/server/signup/target.ts`)
 - `getTokenOnlySession` は JWT クレームのみ(DB を引かない stale な値)。監査ログの actor 抽出やデモ判定など
 - 印(セッションの Cookie)がある時は、`getSessionUser`・`getTokenOnlySession` が確かめの前に `connection()`(next/server)を待つ = request の時だけ確かめる(JWT の期限は今の時刻、利用者は DB の現在値 = request のデータ)。`partialPrefetching` のセッションごとの殻の事前の描画ではそこで止まり、セッションの部分は穴になる(時刻を読むと Cache Components が事前の描画を落とす)。印の無い描画(未ログイン)は止めない = 公開のページの殻は変わらない。root の `AuthSessionProvider` も `getSessionUser` で読む(守り・loader と 1 回の引きを共有)
@@ -72,7 +72,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 鍵の順は users → 身元 → 許可 → 資格。登録・作成と復元・完全な削除・ロックの解除も users が先。ログインの試みは資格の行だけ、つながりの出し入れは提供元の身元だけを持つので、互いに待ち合わない
 - ハッシュは取引の前に作る(計算の間、利用者の行を止めない)
 - メールの登録で戻る人(`identity/createWithIdentity.ts`): 持つ身元(自前・以前の土台・外部ログインだけ)によらず同じ道。取引の外ではハッシュを作るだけで、同じメールの確かめはしない(当たるのは本人の行)
-  - Gmail の点違いで戻ると `users.email` は入力のアドレスになる。提供元(Firebase)のアカウントを持つ人は、パスワードの前に `credentialOps.setLoginEmail` でログインの名前も替え、意図は行と同じ取引で閉じる(D178)
+  - Gmail の点違いで戻ると `users.email` は入力のアドレスになる(D178)
   - 本登録の取引の中で、行を戻す → 資格を書き換える → ロックを消す。失敗すれば前の資格とロックのまま。確定の後に、そのメールのログインの失敗の数を消す
   - 二重の送信: 同じ券は取引の初めに券を消すので 2 つ目が 400。別の券は利用者の行の鍵で並び、2 つ目は 409
 
@@ -96,15 +96,14 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 退会者・仮登録・論理削除の人、LINE・X・Google の直接のログインだけの人は当てはまらない
 - スイッチ `userEmailPassword` が切の一般の利用者は、ログインも再設定も `account_not_found`
 
-### 物理削除で消す提供元のアカウント
+### 物理削除で消す Firebase のアカウント
 
 1 つのアカウントを消す仕事は 1 つだけ。積むのは `plugs/userLifecycle/providerAccount.ts`(節目 hardDeleting、行の削除と同じ取引)。
 
 | 仕事 | 相手 | 積む時 |
 |---|---|---|
-| `auth.deleteAccount` | 選んだ実装のアカウント(`providerAccountOf`) | 口 auth が local でない |
-| `auth.deleteFormerAccount` | 以前の Firebase のアカウント(身元の行の uid、users.id と同じ物を除く) | 口 auth が local で、前の Firebase の設定が残っている |
-| `auth.deleteCustomTokenAccount` | セッションの写し(uid = users.id) | Firebase の鍵がある(口に依らない) |
+| `auth.deleteFormerAccount` | 以前の Firebase のアカウント(身元の行の uid、users.id と同じ物を除く) | 前の Firebase の設定が残っている |
+| `auth.deleteCustomTokenAccount` | セッションの写し(uid = users.id) | Firebase の鍵がある |
 
 - 電話番号の確認で出来た一時のアカウントはここに無い(確認の口が自分で消す)
 - `auth.deleteFormerAccount` だけが走る時に持ち主を見る: 身元の行が消えた後に、同じ外部アカウントを別の人が持っていることがある。写しの uid は本人の id なので要らない
@@ -122,16 +121,6 @@ auth の README の Internals を分けた文書。セッション・クレー�
 - 数える・消すの失敗は warn だけで、ログインと再設定の答えを変えない
 - 鍵にメールと IP をそのまま残さない(lib jwt の `keyedHash`)。メールは `normalizeEmail`、サブネットは lib request の `subnetOf`(IPv4 /24・IPv6 /64)
 - IP が取れない時は IP もサブネットも `"unknown"` になり、取れない人の全員で 15 分に 20 回を分け合う(API の Factory の制限と同じ扱い)
-
-### 資格の操作の照合
-
-- 自前(local)の実装は意図を積まない: 作る時は ② で何も書かず(id とハッシュだけ)、③ の取引が自前の身元・login の許可・パスワードの資格を書く。② と ③ の間で止まっても何も残らないので照合の相手は無い
-
-- ②と③の間で止まった意図(`pending` のまま 15 分)は cron `auth-intent-reconcile`(15 分ごと、締切つきの束 `runBudgetedBatches`)が提供元と DB を見比べて閉じる。DB が正(`services/server/credentials/reconcile.ts`)
-- `create_account`: その id を持つ users の行が在れば `done`、無ければ提供元のアカウントを消して `compensated`(id を足す前に止まった意図は目標のメールで提供元を引く)
-- `set_login_email`: 提供元をその利用者の DB の値にして `done`(行が無ければ `failed`)| ログインの電話の意図(積む操作は無く、残った行だけ): 提供元も利用者の行も見ずに `done`| `set_password`: DB に見比べる値が無いので `failed`
-- 1 件の失敗は記録して次へ(その意図は `pending` のまま次の回に拾う)
-- 閉じた意図は作ってから 30 日で増設点 expiryRules の項目 `plugs/expiryRules/authIntentsPrune.ts`(`pii: true`、cron `expiry-prune`)が消す
 
 ### 身元と用途の表(02-4 で置き、02-5 からログインの道が読み書きする)
 

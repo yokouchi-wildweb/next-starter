@@ -4,7 +4,7 @@
 //   400 email_unchanged / 409 email_taken / 429 link_email_limited
 // - continueEmailChangeLink: リンクの着地の『続ける』(POST /api/auth/links/email-change。セッションは要らない)→ { next, email }。
 //   400 link_invalid / 409 email_taken
-// - setOwnPassword: パスワードを持たない人が足す(POST /api/me/password/set)。409 password_exists / 400 email_required・account_taken(409)
+// - setOwnPassword: パスワードを持たない人が足す(POST /api/me/password/set)。409 password_exists / 400 email_required(409)
 // - changeOwnPassword: 今のパスワード currentPassword で変える(POST /api/me/password/change)。
 //   400 wrong_password・no_password。成功でセッションの Cookie が出し直される
 // 誤りは normalizeHttpError を通した HttpError(本文の code は signupErrorOf で読む)
