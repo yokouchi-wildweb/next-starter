@@ -26,12 +26,12 @@ type SendMailBaseOptions = {
   headers?: Record<string, string>;
   /**
    * 冪等の鍵（送り直しで二重に送らないための鍵。配信の記録の id を渡す想定）。
-   * Resend だけが使う（Idempotency-Key、24 時間保持）。SendGrid には同じ仕組みが無いので捨てる。
+   * Resend だけが使う（Idempotency-Key、24 時間保持）。SendGrid と SMTP には同じ仕組みが無いので捨てる。
    */
   idempotencyKey?: string;
   /**
    * 送った後の webhook の事件で読み戻す値(例 { delivery_id: 配達の id })。Resend = tags([{ name, value }])、
-   * SendGrid = custom_args。名前と値は英数字・_・- にする(Resend の制約)
+   * SendGrid = custom_args、SMTP = 捨てる(webhook が無い)。名前と値は英数字・_・- にする(Resend の制約)
    */
   tags?: Record<string, string>;
 };
@@ -62,6 +62,7 @@ export type SendMailOptions = SendMailReactOptions | SendMailHtmlOptions;
  * プロバイダーは選択表 backend-selection.json の口 mail が選ぶ(選んだ実装の adapter は生成物 ./extensions/mail):
  * - "resend": RESEND_API_KEY が必要
  * - "sendgrid": SENDGRID_API_KEY が必要
+ * - "smtp": SMTP_HOST・SMTP_USER・SMTP_PASSWORD が必要(SMTP_PORT は省略 = 587)
  * 鍵が無ければ MailNotConfiguredError。env MAIL_PROVIDER は食い違いの守りだけで、在って(知らない値は compat の既定として読む)選択と違えば送る前に MailProviderMismatchError。
  *
  * 失敗は MailSendError（kind = transient | permanent | unknown）で投げます。

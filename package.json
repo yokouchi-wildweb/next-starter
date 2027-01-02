@@ -82,6 +82,7 @@
     "mailchecker": "^6.0.19",
     "mediainfo.js": "^0.3.7",
     "next": "^16.4.6",
+    "nodemailer": "^11.4.1",
     "pixi-live2d-display": "^0.4.0",
     "pixi.js": "^8.14.3",
     "postgres": "^3.4.7",

@@ -10,7 +10,7 @@ import type { MailProvider } from "./provider";
 /**
  * 送信の結果
  * - provider: 送ったプロバイダー
- * - providerMessageId: プロバイダーの id（Resend = email の id、SendGrid = 応答ヘッダ X-Message-Id）。得られないときは null
+ * - providerMessageId: プロバイダーの id（Resend = email の id、SendGrid = 応答ヘッダ X-Message-Id、SMTP = Message-ID）。得られないときは null
  */
 export type SendMailResult = {
   provider: MailProvider;

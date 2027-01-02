@@ -1,24 +1,24 @@
 // src/lib/mail/selectionErrors.ts
-// メールの口の選択にまつわる誤り(D38): 選んだ実装の鍵が無い / env MAIL_PROVIDER が選択表と食い違う
+// メールの口の選択にまつわる誤り(D38): 選んだ実装の必須の env が無い / env MAIL_PROVIDER が選択表と食い違う
 
 import { BackendNotConfiguredError } from "@/lib/errors";
 
 import type { MailProvider } from "./provider";
 
-/** 実装ごとの API キーの env の名前 */
-const API_KEY_ENV: Record<MailProvider, string> = {
-  resend: "RESEND_API_KEY",
-  sendgrid: "SENDGRID_API_KEY",
+/** 実装ごとの必須の env の名前 */
+const REQUIRED_ENV: Record<MailProvider, readonly string[]> = {
+  resend: ["RESEND_API_KEY"],
+  sendgrid: ["SENDGRID_API_KEY"],
+  smtp: ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"],
 };
 
-/** 選んだ実装の API キーが置かれていない(最初にクライアントを作る時)。未設定の共通の親の子(port "mail") */
+/** 選んだ実装の必須の env が置かれていない(送る時)。missing = 足りない名前(省略 = その実装の必須の全部)。未設定の共通の親の子(port "mail") */
 export class MailNotConfiguredError extends BackendNotConfiguredError {
-  constructor(provider: MailProvider) {
-    const envName = API_KEY_ENV[provider];
-    super(`${envName} が設定されていません。環境変数を確認してください。`, {
+  constructor(provider: MailProvider, missing: readonly string[] = REQUIRED_ENV[provider]) {
+    super(`${missing.join("・")} が設定されていません。環境変数を確認してください。`, {
       port: "mail",
       implementation: provider,
-      missing: [envName],
+      missing: [...missing],
       side: "server",
     });
     this.name = "MailNotConfiguredError";

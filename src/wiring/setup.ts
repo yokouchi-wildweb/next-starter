@@ -14,6 +14,7 @@ import { service as setupServices_jwt_jwt } from "@/lib/jwt/plugs/setupServices/
 import { service as setupServices_line_line } from "@/lib/line/plugs/setupServices/line";
 import { service as setupServices_mail_resend } from "@/lib/mail/plugs/setupServices/resend";
 import { service as setupServices_mail_sendgrid } from "@/lib/mail/plugs/setupServices/sendgrid";
+import { service as setupServices_mail_smtp } from "@/lib/mail/plugs/setupServices/smtp";
 import { service as setupServices_messaging_unsubscribe } from "@/domains/core/messaging/plugs/setupServices/unsubscribe";
 import { service as setupServices_phoneVerificationBackend_twilio } from "@/lib/phoneVerificationBackend/plugs/setupServices/twilio";
 import { service as setupServices_storage_gcs } from "@/lib/storage/plugs/setupServices/gcs";
@@ -32,6 +33,7 @@ export const setupServices: { domain: string | null; name: string; requires: rea
   { domain: null, name: "line", requires: [], plug: setupServices_line_line },
   { domain: null, name: "resend", requires: [], plug: setupServices_mail_resend },
   { domain: null, name: "sendgrid", requires: [], plug: setupServices_mail_sendgrid },
+  { domain: null, name: "smtp", requires: [], plug: setupServices_mail_smtp },
   { domain: "messaging", name: "unsubscribe", requires: [], plug: setupServices_messaging_unsubscribe },
   { domain: null, name: "twilio", requires: [], plug: setupServices_phoneVerificationBackend_twilio },
   { domain: null, name: "gcs", requires: [], plug: setupServices_storage_gcs },

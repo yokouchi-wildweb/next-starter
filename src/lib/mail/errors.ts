@@ -16,7 +16,7 @@ export type MailSendErrorKind = "transient" | "permanent" | "unknown";
 export class MailSendError extends Error {
   readonly kind: MailSendErrorKind;
   readonly provider: MailProvider;
-  /** provider の HTTP 状態(応答が無いときは null) */
+  /** provider の HTTP 状態(応答が無いとき・HTTP でない smtp は null) */
   readonly status: number | null;
 
   constructor(params: {
