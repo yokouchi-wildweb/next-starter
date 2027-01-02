@@ -1,6 +1,6 @@
 # Firebase（認証のクライアント）
 
-セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `phoneVerification` で `firebase` を選んだ時に出る（どちらもサーバーと画面の両方の実装）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
+セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `phoneVerification` で `firebase` を選んだ時に出る（サーバーと画面の両方の実装）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
 
 ## 仕組み
 
