@@ -23,7 +23,7 @@ export type WebTrackingPage = {
   path: string;
   /** 完全な URL(# の後は含まない) */
   location: string;
-  /** 届ける時点の題名 */
+  /** 届ける時点の題名。移った直後でまだ無ければ start には空で渡り、pageView は題名が入るまで待って渡る(2 秒で無ければ空) */
   title: string;
   /**
    * 前のページの完全な URL(無ければ空)。その送り先に初めて届くページでは document.referrer
@@ -34,7 +34,7 @@ export type WebTrackingPage = {
 
 /**
  * 送り先 1 つ。呼ぶのは中心(./hub.ts)だけで、許可の判定も中心がする(送り先は許可を読まない)。
- * 順: start は 1 回だけ → stop と resume を 0 回以上。pageView と event は動いている間だけ。start の直後に同じページの pageView が来る
+ * 順: start は 1 回だけ → stop と resume を 0 回以上。pageView と event は動いている間だけ。start の後に同じページの pageView が来る(題名を待つ時は少し後)
  */
 export type WebTracker = {
   /** 送り先の名前(全体で一意) */

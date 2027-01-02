@@ -3,6 +3,7 @@
 // 解析の中心: 区分の許可に合わせて送り先を動かし、page_view と trackEvent を配る(React も業者も知らない)。
 // - 許可の判定はここ 1 か所。送り先は許可を読まない
 // - URL に載った鍵を消すのもここ 1 か所。自分で URL を読む送り先(readsUrl)は、鍵の載った画面では動かさない
+// - 画面を移った直後は題名がまだ空なので、page_view は題名が入るまで短く待ち、事件と成果はその後ろに並べる
 // - 送り先の誤りは画面へ出さない(console に 1 行)。始められなかった送り先は、以後呼ばない
 
 import { webTrackingConfig } from "./config";
@@ -12,6 +13,9 @@ import type { WebTracker, WebTrackingCategory, WebTrackingPage } from "./types";
 
 /** 預かる上限。trackEvent(最初の画面の準備が済むまで)と、区分の答えを待つ物のそれぞれ */
 const MAX_WAITING = 50;
+
+/** 題名を待つ上限(ミリ秒)。過ぎたら空のまま送り、送り直さない */
+const TITLE_WAIT_MS = 2000;
 
 type Slot = {
   tracker: WebTracker;
@@ -32,7 +36,16 @@ type Visit = {
   referrer: string;
   /** 画面の URL か document.referrer に鍵が在る */
   secret: boolean;
+  /** 待って決まった題名(待たなかった画面と、空のまま送った画面は空) */
+  title: string;
 };
+
+type HeldTask = { category: WebTrackingCategory; task: WhenAllowed; page: WebTrackingPage; visit: Visit };
+
+/** 題名を待つ page_view の後ろに並ぶ物。事件は、起きた時に動いていた送り先だけへ届ける */
+type Queued = { kind: "event"; name: string; params?: Record<string, unknown>; slots: Slot[] } | ({ kind: "task" } & HeldTask);
+
+type TitleWait = { visit: Visit; line: Queued[]; end(): void };
 
 /** 今の画面。path は比べる形にそろえてある(同じ画面はいつも同じ字) */
 export type CurrentPage = { path: string; location: string; documentReferrer: string };
@@ -61,6 +74,10 @@ export function createWebTrackingHub(deps: {
   isPending(category: WebTrackingCategory): boolean;
   subscribe(listener: () => void): unknown;
   title(): string;
+  /** 題名が変わったかもしれない時に知らせる。戻り値で解除 */
+  watchTitle(listener: () => void): () => void;
+  /** 画面を閉じる・外へ移る時に知らせる */
+  onLeave(listener: () => void): unknown;
   secretParams(): readonly string[];
 }): WebTrackingHub {
   const slots = new Map<string, Slot>();
@@ -70,7 +87,9 @@ export function createWebTrackingHub(deps: {
   let landingReferrer = "";
   // 子の部品の効果は根の部品の効果より先に走るので、最初の画面の trackEvent は先に届く。一覧と最初の表示が揃うまで預かる
   let waiting: [string, Record<string, unknown> | undefined][] | null = [];
-  let held: { category: WebTrackingCategory; task: WhenAllowed; page: WebTrackingPage }[] = [];
+  let held: HeldTask[] = [];
+  /** 今の画面が題名を待っている間だけ在る */
+  let titleWait: TitleWait | null = null;
 
   const attempt = (slot: Slot, what: string, run: () => void): boolean => {
     try {
@@ -92,37 +111,48 @@ export function createWebTrackingHub(deps: {
     return configured;
   };
 
-  const pageFor = (slot: Slot, { path, location, referrer }: Visit): WebTrackingPage => ({
+  const pageFor = (slot: Slot, { path, location, referrer }: Visit, title: string): WebTrackingPage => ({
     path,
     location,
-    title: deps.title(),
+    title,
     referrer: slot.seen === 0 ? landingReferrer : referrer,
   });
 
-  /** 一覧・許可・今の画面のどれかが変わるたびに、送り先の状態を合わせてから今の画面を届ける */
+  const stopClosed = () => {
+    for (const slot of slots.values()) {
+      if (slot.state !== "running" || isOpen(slot)) continue;
+      slot.state = "stopped";
+      attempt(slot, "stop", () => slot.tracker.stop());
+    }
+  };
+
+  /** 画面 target をまだ受け取っていない、動いている送り先へ 1 回だけ届ける */
+  const deliver = (target: Visit, title: string) => {
+    for (const slot of slots.values()) {
+      if (slot.state !== "running" || slot.seen === target.number) continue;
+      const page = pageFor(slot, target, title);
+      slot.seen = target.number;
+      attempt(slot, "pageView", () => slot.tracker.pageView?.(page));
+    }
+  };
+
+  /** 一覧・許可・今の画面のどれかが変わるたびに、送り先の状態を合わせてから今の画面を届ける。題名を待つのは届ける所だけ */
   const sync = () => {
     const now = visit;
     if (!listed || !now) return;
+    stopClosed();
     for (const slot of slots.values()) {
+      if ((slot.state !== "idle" && slot.state !== "stopped") || !isOpen(slot)) continue;
       const { tracker } = slot;
-      const open = isOpen(slot);
-      if (slot.state === "idle" && open) {
-        slot.state = attempt(slot, "start", () => tracker.start(pageFor(slot, now))) ? "running" : "failed";
-      } else if (slot.state === "running" && !open) {
-        slot.state = "stopped";
-        attempt(slot, "stop", () => tracker.stop());
-      } else if (slot.state === "stopped" && open) {
+      if (slot.state === "idle") {
+        slot.state = attempt(slot, "start", () => tracker.start(pageFor(slot, now, deps.title()))) ? "running" : "failed";
+      } else {
         slot.state = "running";
         attempt(slot, "resume", () => tracker.resume());
       }
     }
-    // 今の画面をまだ受け取っていない、動いている送り先へ 1 回だけ届ける
-    for (const slot of slots.values()) {
-      if (slot.state !== "running" || slot.seen === now.number) continue;
-      const page = pageFor(slot, now);
-      slot.seen = now.number;
-      attempt(slot, "pageView", () => slot.tracker.pageView?.(page));
-    }
+    if (titleWait) recheck(titleWait);
+    else deliver(now, deps.title());
     if (waiting) {
       const events = waiting;
       waiting = null;
@@ -131,6 +161,56 @@ export function createWebTrackingHub(deps: {
     const tasks = held;
     held = [];
     for (const entry of tasks) settle(entry);
+  };
+
+  /** 並んでいる間に許可が変わった分を外す(事件は止まった送り先の分を捨て、成果は回答待ちか断りへ回す) */
+  const recheck = (wait: TitleWait) => {
+    const line = wait.line;
+    wait.line = [];
+    for (const entry of line) {
+      if (entry.kind === "task") {
+        settle(entry);
+        continue;
+      }
+      const slots = entry.slots.filter((slot) => slot.state === "running");
+      if (slots.length > 0) wait.line.push({ ...entry, slots });
+    }
+  };
+
+  /** 待ちを終え、待っていた画面の page_view → 並んだ物の順に送る */
+  const release = (title: string) => {
+    const wait = titleWait;
+    if (!wait) return;
+    titleWait = null;
+    wait.end();
+    wait.visit.title = title;
+    deliver(wait.visit, title);
+    for (const entry of wait.line) {
+      if (entry.kind === "task") send(entry);
+      else for (const slot of entry.slots) sendEvent(slot, entry.name, entry.params);
+    }
+  };
+
+  const waitForTitle = (target: Visit) => {
+    // 先に showPage で今の画面を確かめる: もう次の画面へ移っていれば、今の題名は次の画面の物
+    const unwatch = deps.watchTitle(() => {
+      showPage();
+      const title = deps.title();
+      if (title !== "") release(title);
+    });
+    const timer = setTimeout(() => {
+      showPage();
+      if (titleWait === wait) release(deps.title());
+    }, TITLE_WAIT_MS);
+    const wait: TitleWait = {
+      visit: target,
+      line: [],
+      end() {
+        unwatch();
+        clearTimeout(timer);
+      },
+    };
+    titleWait = wait;
   };
 
   /**
@@ -151,21 +231,43 @@ export function createWebTrackingHub(deps: {
       location: stripSecretParams(location, names).url,
       referrer: visit ? visit.location : landingReferrer,
       secret: shownPath.found || from.found,
+      title: "",
     };
+    // 前の画面がまだ題名を待っていたら、待たずに送る。今の document.title は新しい画面の物かもしれないので空で送る。
+    // 新しい画面で止める送り先は、その前に止める(鍵の載った画面で、自分で URL を読む送り先を呼ばない)
+    stopClosed();
+    release("");
+    if (deps.title() === "") waitForTitle(visit);
     sync();
   };
 
-  const settle = (entry: (typeof held)[number]) => {
-    const { category, task, page } = entry;
-    // waiting が null = 一覧と最初の画面が揃い、送り先の状態が合っている
-    const ready = waiting === null;
+  const count = (kind: Queued["kind"]) => titleWait?.line.filter((entry) => entry.kind === kind).length ?? 0;
+
+  const guard = (category: WebTrackingCategory, run: () => void) => {
     try {
-      if (ready && deps.isAllowed(category)) task.send(page);
-      else if ((!ready || deps.isPending(category)) && held.length < MAX_WAITING) held.push(entry);
-      else task.drop?.();
+      run();
     } catch (error) {
       console.error(`[webTracking] ${category} の送信に失敗しました`, error);
     }
+  };
+
+  const send = ({ category, task, page, visit: { title } }: HeldTask) =>
+    guard(category, () => task.send({ ...page, title: page.title || title }));
+
+  const settle = (entry: HeldTask) => {
+    const { category, task } = entry;
+    // waiting が null = 一覧と最初の画面が揃い、送り先の状態が合っている
+    const ready = waiting === null;
+    if (ready && deps.isAllowed(category)) {
+      if (!titleWait) send(entry);
+      else if (count("task") < MAX_WAITING) titleWait.line.push({ ...entry, kind: "task" });
+      else guard(category, () => task.drop?.());
+    } else if ((!ready || deps.isPending(category)) && held.length < MAX_WAITING) held.push(entry);
+    else guard(category, () => task.drop?.());
+  };
+
+  const sendEvent = (slot: Slot, name: string, params?: Record<string, unknown>) => {
+    if (slot.state === "running") attempt(slot, "event", () => slot.tracker.event?.(name, params));
   };
 
   const event = (name: string, params?: Record<string, unknown>) => {
@@ -174,13 +276,17 @@ export function createWebTrackingHub(deps: {
       if (waiting.length < MAX_WAITING) waiting.push([name, params]);
       return;
     }
-    for (const slot of slots.values()) {
-      if (slot.state !== "running" || slot.tracker.category !== "measurement") continue;
-      attempt(slot, "event", () => slot.tracker.event?.(name, params));
-    }
+    const targets = [...slots.values()].filter((slot) => slot.state === "running" && slot.tracker.category === "measurement");
+    if (!titleWait) for (const slot of targets) sendEvent(slot, name, params);
+    else if (targets.length > 0 && count("event") < MAX_WAITING) titleWait.line.push({ kind: "event", name, params, slots: targets });
   };
 
   deps.subscribe(sync);
+  deps.onLeave(() => {
+    if (!titleWait) return;
+    showPage();
+    release(deps.title());
+  });
 
   return {
     setTrackers(trackers) {
@@ -199,7 +305,7 @@ export function createWebTrackingHub(deps: {
       showPage();
       if (!visit) return;
       const { path, location, referrer } = visit;
-      settle({ category, task, page: { path, location, referrer, title: deps.title() } });
+      settle({ category, task, page: { path, location, referrer, title: deps.title() }, visit });
     },
   };
 }
@@ -217,6 +323,15 @@ export const webTrackingHub = createWebTrackingHub({
   isPending: isWebTrackingPending,
   subscribe: subscribeWebTrackingConsent,
   title: () => document.title,
+  watchTitle(listener) {
+    const observer = new MutationObserver(listener);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  },
+  onLeave(listener) {
+    // サーバーでもこの file は読まれる。capture = 業者の script が自分の溜めた分を送り切るより先に渡す
+    if (typeof window !== "undefined") window.addEventListener("pagehide", listener, { capture: true });
+  },
   secretParams: () => webTrackingConfig.secretParams,
 });
 

@@ -98,6 +98,11 @@ export const tracker: WebTracker = {
 - 取り消し → `stop`、また許す → `resume`。止まっている間は page_view も事件も届かない
 - page_view は最初の表示と、パスか `?` の後が変わるごとに、動いている送り先へ 1 回ずつ
   - 今の URL は `window.location` の 1 か所から読む。根の部品の知らせの時と、事件・`sendWhenAllowed` の時に確かめ、変わっていれば page_view を先に届ける(移動の直後は、移った先の部品の効果が根の部品の効果より先に走る)
+  - 題名は移動の直後に空になる(Next が後から入れる)。空の間だけ page_view を待たせ、事件と `sendWhenAllowed` の分は起きた順でその後ろに並べる(それぞれ 50 件まで)
+    - 題名が入ったら送る。2 秒で入らなければ空のまま送り、送り直さない
+    - 次の画面へ移る時と画面を閉じる時(`pagehide`)は待たずに、起きた画面の URL で送る
+    - 待つ間に許可が取り消されたら、その分は送らない
+    - 送り先の `start`・`stop`・`resume` は待たせない
   - 同じ URL の知らせは数えない(React の開発時の二重の実行で増えない)。`#` だけの変化も数えない
   - 後から許された送り先には、今の画面の分を 1 回だけ届ける。前の画面の分は送らない。参照元は最初に開いた時の `document.referrer`
 - 鍵の消し方(`secretParams.ts`): 名前が `secretParams` に在る引数と、値の中の URL(戻り先など)が鍵を持つ引数を丸ごと消す。`readsUrl` の送り先は、鍵の載った画面と、`document.referrer` に鍵が在る間は動かさない
@@ -106,6 +111,6 @@ export const tracker: WebTracker = {
 ## Verification
 
 - `src/lib/webTracking/consent.test.ts`(判定の組み合わせ・購読・既定と上書き)
-- `src/lib/webTracking/hub.test.ts`(偽の送り先で、許可・取り消し・再開・page_view の回数・預かり・鍵の載った画面・誤り)
+- `src/lib/webTracking/hub.test.ts`(偽の送り先で、許可・取り消し・再開・page_view の回数・預かり・題名の待ち・鍵の載った画面・誤り)
 - `src/lib/webTracking/secretParams.test.ts`(鍵の消し方)
 - `src/lib/webTracking/WebTrackingProvider.test.tsx`(URL の変化ごとに 1 回・移動の直後の事件の順・URL の字の形の違い)

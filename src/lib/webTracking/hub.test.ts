@@ -5,6 +5,7 @@
 // - page_view は URL の変化ごとに 1 回、後から許された送り先には今の画面の分が 1 回
 // - 最初の画面の trackEvent は預かって page_view の後に送る。許されていない間の事件は捨てる
 // - URL に載った鍵は送り先へ渡らず、自分で URL を読む送り先はその画面で止まる
+// - 題名が空の間は page_view を待たせ、後の物は起きた順に並ぶ。移動・画面を閉じる時・2 秒では待たない(偽の時計)
 // - 送り先が投げても止まらない
 import { before, mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,6 +22,9 @@ function setup(allowed: WebTrackingCategory[] = []) {
   const open = new Set(allowed);
   const pending = new Set<WebTrackingCategory>();
   let notify = () => {};
+  let leave = () => {};
+  let title = "題名";
+  const titleListeners = new Set<() => void>();
   let current = { path: "/a", location: "https://a.test/a", documentReferrer: "https://from.test/" };
   const hub = createWebTrackingHub({
     currentPage: () => current,
@@ -29,7 +33,14 @@ function setup(allowed: WebTrackingCategory[] = []) {
     subscribe: (listener) => {
       notify = listener;
     },
-    title: () => "題名",
+    title: () => title,
+    watchTitle: (listener) => {
+      titleListeners.add(listener);
+      return () => void titleListeners.delete(listener);
+    },
+    onLeave: (listener) => {
+      leave = listener;
+    },
     secretParams: () => ["t", "token", "code"],
   });
   return {
@@ -50,6 +61,13 @@ function setup(allowed: WebTrackingCategory[] = []) {
       current = { path, location: `https://a.test${path}`, documentReferrer };
       hub.showPage();
     },
+    /** 題名を変えて知らせる */
+    setTitle: (next: string) => {
+      title = next;
+      for (const listener of [...titleListeners]) listener();
+    },
+    watching: () => titleListeners.size,
+    leave: () => leave(),
     /** 同意の回答待ちにする・回答する */
     ask: (category: WebTrackingCategory) => void pending.add(category),
     answer: (category: WebTrackingCategory, granted: boolean) => {
@@ -286,6 +304,197 @@ test("whenAllowed: 断られた・送らない区分は捨て、後で許され�
   let dropped = 0;
   for (let i = 0; i < 52; i += 1) many.hub.whenAllowed("ads", { send: () => {}, drop: () => void (dropped += 1) });
   assert.equal(dropped, 2);
+});
+
+/** 題名と URL も字に残す計測の送り先 */
+function titled(name: string, category: WebTrackingCategory = "measurement") {
+  const t = tracker(name, category);
+  t.pageView = (page) => void t.calls.push(`page ${page.path} [${page.title}]`);
+  return t;
+}
+
+/** 題名の待ちの検査の初め: /a を見終わり、題名の無い /b へ移った所 */
+function movedWithoutTitle(t: ReturnType<typeof tracker>, allowed: WebTrackingCategory[] = ["measurement", "ads"]) {
+  const s = setup(allowed);
+  s.hub.setTrackers([t]);
+  s.show("/a");
+  t.calls.length = 0;
+  s.setTitle("");
+  s.show("/b");
+  const fire = (name: string) =>
+    s.hub.whenAllowed("ads", {
+      send: (page) => void t.calls.push(`send ${name} ${page.path} [${page.title}]`),
+      drop: () => void t.calls.push(`drop ${name}`),
+    });
+  return { ...s, fire };
+}
+
+test("題名の待ち: 空の間だけ page_view を待たせ、入ったら page_view → 事件と成果を起きた順に 1 回ずつ送る", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const t = titled("t");
+    const { hub, fire, setTitle, watching, show } = movedWithoutTitle(t);
+    hub.event("e1");
+    fire("c1");
+    hub.event("e2");
+    setTitle("");
+    assert.deepEqual(t.calls, []);
+    setTitle("B");
+    const sent = ["page /b [B]", "event e1", "send c1 /b [B]", "event e2"];
+    assert.deepEqual(t.calls, sent);
+    assert.equal(watching(), 0);
+    setTitle("B2");
+    mock.timers.tick(5000);
+    assert.deepEqual(t.calls, sent);
+    // 題名が在る画面は待たない
+    show("/c");
+    hub.event("e3");
+    assert.deepEqual(t.calls, [...sent, "page /c [B2]", "event e3"]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("題名の待ち: start・resume・stop は待たせない。鍵の載った画面では readsUrl の送り先をすぐ止める", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const { hub, show, allow, setTitle } = setup(["recording"]);
+    const rec = tracker("rec", "recording", { readsUrl: true });
+    const m = titled("m");
+    hub.setTrackers([rec, m]);
+    setTitle("");
+    show("/a");
+    allow("measurement");
+    assert.deepEqual(rec.calls, ["start"]);
+    assert.deepEqual(m.calls, ["start"]);
+    // 待っていた /a の分も、鍵の載った画面では readsUrl の送り先へ渡さない
+    show("/reset?t=SECRET");
+    assert.deepEqual(rec.calls, ["start", "stop"]);
+    assert.deepEqual(m.calls, ["start", "page /a []"]);
+    show("/b");
+    assert.deepEqual(rec.calls, ["start", "stop", "resume"]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("題名の待ち: 待つ間に取り消された分は送らない。許し直しても、取り消しの前の事件と成果は出ない", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const t = titled("t");
+    const { hub, fire, revoke, allow, setTitle } = movedWithoutTitle(t);
+    hub.event("lost");
+    fire("c1");
+    revoke("measurement");
+    revoke("ads");
+    assert.deepEqual(t.calls, ["stop", "drop c1"]);
+    allow("measurement");
+    hub.event("kept");
+    setTitle("B");
+    assert.deepEqual(t.calls, ["stop", "drop c1", "resume", "page /b [B]", "event kept"]);
+
+    const u = titled("u");
+    const closed = movedWithoutTitle(u);
+    closed.hub.event("lost");
+    closed.revoke("measurement");
+    closed.setTitle("B");
+    mock.timers.tick(5000);
+    assert.deepEqual(u.calls, ["stop"]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("題名の待ち: 画面を閉じる時は待たずに、起きた画面で送る。根の部品がまだ知らせていない移動も数える", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const t = titled("t");
+    const { hub, fire, leave } = movedWithoutTitle(t);
+    hub.event("e1");
+    fire("c1");
+    leave();
+    const sent = ["page /b []", "event e1", "send c1 /b []"];
+    assert.deepEqual(t.calls, sent);
+    leave();
+    mock.timers.tick(5000);
+    assert.deepEqual(t.calls, sent);
+
+    const u = titled("u");
+    const moved = movedWithoutTitle(u);
+    moved.fire("c1");
+    moved.move("/c");
+    moved.leave();
+    assert.deepEqual(u.calls, ["page /b []", "send c1 /b []", "page /c []"]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("題名の待ち: 待つ間に 2 回移っても page_view と事件の組は崩れず、次の画面の題名が前の画面に付かない", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const t = titled("t");
+    const { hub, fire, show, move, setTitle } = movedWithoutTitle(t);
+    hub.event("b1");
+    fire("b2");
+    show("/c");
+    hub.event("c1");
+    // /d への移動は、題名の変化の知らせが根の部品の知らせより先に来る
+    move("/d");
+    setTitle("D");
+    hub.event("d1");
+    show("/d");
+    mock.timers.tick(5000);
+    assert.deepEqual(t.calls, [
+      "page /b []",
+      "event b1",
+      "send b2 /b []",
+      "page /c []",
+      "event c1",
+      "page /d [D]",
+      "event d1",
+    ]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("題名の待ち: 2 秒で入らなければ空のまま 1 回送り、後から送り直さない。時計は画面ごとに数え直す", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const t = titled("t");
+    const { hub, show, setTitle } = movedWithoutTitle(t);
+    hub.event("e1");
+    mock.timers.tick(1999);
+    assert.deepEqual(t.calls, []);
+    mock.timers.tick(1);
+    assert.deepEqual(t.calls, ["page /b []", "event e1"]);
+    setTitle("遅い題名");
+    assert.deepEqual(t.calls, ["page /b []", "event e1"]);
+
+    t.calls.length = 0;
+    setTitle("");
+    show("/c");
+    mock.timers.tick(1500);
+    show("/d");
+    mock.timers.tick(1500);
+    assert.deepEqual(t.calls, ["page /c []"]);
+    mock.timers.tick(500);
+    assert.deepEqual(t.calls, ["page /c []", "page /d []"]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("題名の待ち: 同意の回答待ちで預けた成果にも、起きた画面の題名が付く", () => {
+  const t = titled("t", "ads");
+  const { ask, answer, fire, setTitle, show } = movedWithoutTitle(t, []);
+  ask("ads");
+  fire("c1");
+  setTitle("B");
+  show("/c");
+  answer("ads", true);
+  assert.deepEqual(t.calls, ["start", "page /c [B]", "send c1 /b [B]"]);
 });
 
 test("設定の揃わない送り先は呼ばれず、一覧から消えた送り先は止まる", () => {
