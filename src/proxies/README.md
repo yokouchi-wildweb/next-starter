@@ -93,7 +93,7 @@ export const handler: ProxyHandler = async (request, ctx) => {
 
 ### メンテナンスの判定を読む住所
 
-setting の項目 `plugs/proxyHandlers/maintenance.ts`(段 maintenance)は、許可パス(設定ドメインの config の `maintenance.allowedPaths`・`allowedPrefixes`。既定で `/api`・`/_next`・`/login` など)では期間の判定(`settingService.isMaintenanceActive`)を読まずに通す。判定を読むのは `/maintenance`(期間の外で終了後の行き先へ送る)と許可外のパスだけ。判定が読むキー `maintenance` を設定ドメインの config の `codeValues` で持てば、判定でも DB を読まない(設定ドメインの README Extension「コードで持つキー」)。
+setting の項目 `plugs/proxyHandlers/maintenance.ts`(段 maintenance)は、許可パス(上流の一覧 = `/api`・`/_next`・`/login` など + 設定ドメインの config の `maintenance.pages` の足す・外す)では期間の判定(`settingService.isMaintenanceActive`)を読まずに通す。判定を読むのは `/maintenance`(期間の外で終了後の行き先へ送る)と許可外のパスだけ。判定が読むキー `maintenance` を設定ドメインの config の `codeValues` で持てば、判定でも DB を読まない(設定ドメインの README Extension「コードで持つキー」)。
 
 ### 機能を閉じる規則(Feature Gate)
 

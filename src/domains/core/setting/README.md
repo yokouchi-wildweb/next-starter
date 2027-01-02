@@ -73,9 +73,69 @@ await saveSettingAsActor(user, { adminListPerPage: 50 }); // 主体のロール�
 
 | 経路 | 通常の段(`normal`) | 厳しい段(`strict`) | 通す宣言 |
 |---|---|---|---|
-| 画面の移動 | proxy の項目(`plugs/proxyHandlers/maintenance.ts`)が `/maintenance` へ送る。`/api` などの許可パスと管理者は通す | 通常と同じ(画面は段を区別しない) | config の `maintenance.allowedPaths` / `allowedPrefixes` |
-| API の書き込み(`POST`・`PUT`・`PATCH`・`DELETE`) | API ルートの Factory が 503 + `code: "maintenance"`。`"pass"` のルートと管理者は通る。`GET` は通る | `"always"` のルートの外は全部 503(`"pass"` のログイン・ログアウトも管理者も)。`GET` は通る | ルートの `maintenance: "pass"` / `"always"`(`src/lib/routeFactory/README.md`「メンテナンス中の書き込みの停止」) |
+| 画面の移動 | proxy の項目(`plugs/proxyHandlers/maintenance.ts`)が `/maintenance` へ送る。`/api` などの許可パスと管理者は通す | 通常と同じ(画面は段を区別しない) | 上流の一覧 + config の `maintenance.pages`(下の「メンテナンス中に通す画面と API」) |
+| API の書き込み(`POST`・`PUT`・`PATCH`・`DELETE`) | API ルートの Factory が 503 + `code: "maintenance"`。`"pass"` のルートと管理者は通る。`GET` は通る | `"always"` のルートの外は全部 503(`"pass"` のログイン・ログアウトも管理者も)。`GET` は通る | ルートの `maintenance: "pass"` / `"always"`(`src/lib/routeFactory/README.md`「メンテナンス中の書き込みの停止」)+ config の `maintenance.apis`(通常の段だけ) |
 | 定期タスク(Vercel Cron・`pnpm task --due`) | 本体を呼ばずに skipped(`reason: "maintenance"`)。`"pass"` のタスクは走る。名前指定の `pnpm task <name>` は走る | `"always"` のタスクだけ走る。名前指定は走る | `task.ts` の `maintenance: "pass"` / `"always"`(`src/lib/cron/README.md` Internals「メンテナンス」) |
+
+#### メンテナンス中に通す画面と API
+
+上流が初期値を持ち、fork は `src/config/domains/setting.config.ts` に**足す物**(`add`)と**外す物**(`remove`)だけを書く。画面も API も同じ書き方。上流が後から初期値に足した物は、書き換えなくても fork に届く。
+
+| | 画面 `maintenance.pages` | API `maintenance.apis` |
+|---|---|---|
+| 止める所 | proxy(`/maintenance` へ送る) | API ルートの Factory(503 + `code: "maintenance"`) |
+| 上流の初期値 | `utils/maintenancePass.ts` の `UPSTREAM_PAGES` | 各ルートの宣言 `maintenance`(`"pass"`・`{ write: "pass", … }`・`"always"`) |
+| 効く段 | 両方(画面は段を区別しない) | 通常の段だけ。厳しい段では足しても通らない |
+| 対象 | 画面の住所。`/api` と `/_next` は書けない(いつも proxy を通る) | 書く経路(`POST`・`PUT`・`PATCH`・`DELETE` と、書く宣言の `GET`)。自前のルートにも汎用 CRUD にも効く。読むだけの `GET` はいつも通る |
+| 変えられない物 | メンテナンスの画面(`redirectTo`)はいつも通る | `"always"`(決済の完了・webhook)は外せない |
+
+2 つは別々に効く。画面だけ足すと、開けるのに送信が 503 で断られる。**画面を足す時は、その画面が呼ぶ書き込みの API も足す**(外す時も両方)。
+
+住所の書き方は門番の規則と同じ(`src/lib/pathPattern/README.md`):
+
+- `"/signup"` = `/signup` とその下の全部 | `"=/signup"` = そこだけ | `"*"` = 区切り 1 つ(`[id]` の所に書く。`"/shop/*/info"`)
+- API は頭に方法を書ける: `"POST /api/contact"`・`"PUT,DELETE /api/item/*"`。方法なしは書く経路の全部
+- `add` と `remove` の両方に当たる住所は外れる。末尾の `/` や符号化(`%6C`)の違いは同じ住所と見る
+- 書き方の誤りは設定の読み込みで止まる(理由つき)
+
+例: 新規登録を開けたままにする(初期値では画面も API も閉じる)。この組が全部:
+
+```ts
+// src/config/domains/setting.config.ts
+export default {
+  maintenance: {
+    pages: {
+      add: [
+        "/signup", // 入口・/signup/register(本登録フォーム)・/signup/complete(ようこそ)
+        "/entry", // 事前登録の入口(signupMode が事前登録の時)
+        "/auth/continue", // メールのリンクの着地
+      ],
+    },
+    apis: {
+      add: [
+        "POST /api/auth/links/signup", // 確かめのメールを送る
+        "POST /api/auth/links/continue", // リンクの『続ける』(登録の券を置く)
+        "POST /api/auth/signup/submit", // 本登録
+        "POST /api/referral/validate-invite-code", // 招待コードの欄の確かめ
+      ],
+    },
+  },
+} satisfies SettingOverride;
+```
+
+- 書かなくてよい物(初期値か読むだけで通る): `GET /api/auth/signup/ticket`、外部のログインの `GET /api/auth/connections/*/start` と `…/callback`
+- 登録の後の行き先(`/` や `/mypage`)は閉じたままなので、『ようこそ』から先は `/maintenance` へ移る。見せたい画面があれば足す
+- 本登録フォームに自分の API を呼ぶ欄を足した fork は、その API も足す
+- `useAppStatus` を呼ぶ画面は、足しても既定で `/maintenance` へ移る(`onMaintenance` を渡すか `enabled: false` にする)
+
+**ログインは外さない**: `/login`・`/admin/login` の画面か `POST /api/auth/local/login`・`/api/auth/firebase/login` を外すと、ログインしていない管理者は入れず、管理画面でメンテナンスを解けなくなる。解く道は `codeValues` の配備・`endAt` の時刻・外した設定を戻す配備だけになる。
+
+今何が通るか:
+
+- 画面の初期値: `utils/maintenancePass.ts` の `UPSTREAM_PAGES` | API の初期値: `git grep -n -E 'maintenance: ("always"|"pass"|\{ write: "pass")' -- src/app/api` | 変えた分: `src/config/domains/setting.config.ts`
+- メンテナンスを入れた後(下の手順 1・2 の後)、ログアウトした状態で:
+  - 画面: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <origin>/signup` → 閉じていれば 307 と `/maintenance`、通れば 200
+  - API: `curl -s -X POST -H 'content-type: application/json' -d '{}' <origin>/api/auth/links/signup` → 止まれば `"code":"maintenance"`、通ればそのルート自身の断り(中身の誤りの 400、reCAPTCHA の無い 403 など。`code` は `maintenance` でない)
 
 #### メンテナンスの段
 

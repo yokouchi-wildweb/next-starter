@@ -23,6 +23,8 @@ using:
 - maintenance_window: the maintenance key's window and level are judged only by utils/maintenanceWindow.ts activeMaintenanceLevel (level inside the window, null outside) | servers read settingService.getActiveMaintenanceLevel; isMaintenanceActive = in the window, any level
 - maintenance_level: level normal (default) | strict = the switch freeze: API writes pass only on routes marked maintenance "always" ("pass" routes and bypassRoles get 503), cron runs only "always" tasks, pages are the same in both levels
   - level is never in the admin form (no ui part): strict blocks the admin's own save | strict is raised and lowered only by the switch command, codeValues or endAt | a switch that failed leaving strict → the manual unlock task setting:maintenance-unlock (lowers only)
+- maintenance_pass: what passes in maintenance = the upstream list + the fork's `add` / `remove` in config `maintenance.pages` and `maintenance.apis` (same notation as the feature gate; README has the sign-up example) | a page and the write APIs it calls are added and removed together
+  - upstream's own list: pages = UPSTREAM_PAGES in utils/maintenancePass.ts, APIs = each route's `maintenance` declaration | never remove the login pages or login APIs (admins cannot end the maintenance)
 - public_saved_only: public reads give saved values only | computed values → the owner domain's route and hook
 editing:
 - single_writer: save.ts is the only writer | defaults are never stored

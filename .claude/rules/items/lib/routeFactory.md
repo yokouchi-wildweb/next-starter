@@ -23,6 +23,7 @@ using:
 - maintenance_pass_only: during maintenance (the routeFactoryMaintenance item, upstream from setting; empty = never) write routes stop by declaration, not method | never as a convenience; the stop is the safe default
   - write route = POST / PUT / PATCH / DELETE, or a GET declaring `{ write: "pass" | "stop", display: "page" | "json" }` (a GET that writes the DB or sends out to a provider) | an undeclared GET is a read route
   - `maintenance: "pass"` (POST etc. only) only on a route whose stop locks admins out (login, logout) or hides why that login was refused (auth/password/account-status) | `maintenance: "always"` only on a route whose stop loses data even in the strict freeze (payment webhook / completion / provider return)
+  - the declaration is the upstream default: a repo adds / removes routes at the normal level in the setting config `maintenance.apis` (items/domains/setting.md maintenance_pass) | "always" cannot be removed, strict ignores it
   - display: "page" = 303 to the maintenance page (routes reached by navigation) | "json" = 503 code "maintenance" | method × declaration = lint route-http-export
   - strict level: only "always" passes ("pass", effect GETs and bypass users stop) | every passed request runs inside the DB freeze (runWithWriteFreeze) and a WriteFrozenError maps to the route's display
 - proxy_create_admin_entry: creating a record on behalf of another user goes through a separate admin entry, never the generic or the self route

@@ -22,7 +22,7 @@ const member: User = { userId: "u1", role: "user", status: "active", isDemo: fal
 
 type Level = "normal" | "strict" | null;
 
-function factories(opts: { level: Level; user: User | null; counter?: { activeLevel: number; resolveUser: number }; onServerError?: () => Promise<void> }) {
+function factories(opts: { level: Level; user: User | null; counter?: { activeLevel: number; resolveUser: number }; onServerError?: () => Promise<void>; routeSetting?: (request: { method: string; pathname: string }) => "pass" | "stop" | null }) {
   const counter = opts.counter ?? { activeLevel: 0, resolveUser: 0 };
   return createRouteFactories<Record<string, unknown>, any, any, any>({
     rateLimit: { checkRateLimit: async () => ({ allowed: true, resetAt: new Date() }) },
@@ -50,6 +50,7 @@ function factories(opts: { level: Level; user: User | null; counter?: { activeLe
       },
       canBypass: (user: User | null) => user?.role === "admin",
       pagePath: "/maintenance",
+      ...(opts.routeSetting ? { routeSetting: opts.routeSetting } : {}),
     },
     ...(opts.onServerError ? { serverError: { onServerError: opts.onServerError } } : {}),
   });
@@ -213,6 +214,48 @@ test("GET で書く宣言 { write, display }: 通常の段は write で決まり
   const stopped = await call(strict.createApiRoute({ operation: "x", operationType: "write", access: "public", maintenance: json }, ok), "GET");
   assert.equal(stopped.status, 503);
   assert.equal((await stopped.json()).code, MAINTENANCE_CODE);
+});
+
+test("住所ごとの設定(routeSetting): 通常の段の書く経路で、足した物は通り外した物は止まる。null は宣言のまま", async () => {
+  const asked: string[] = [];
+  const answer = (value: "pass" | "stop" | null) => (request: { method: string; pathname: string }) => {
+    asked.push(`${request.method} ${request.pathname}`);
+    return value;
+  };
+  const base = { operation: "x", operationType: "write", access: "public" } as const;
+  const at = (level: Level, value: "pass" | "stop" | null, user: User = member) => factories({ level, user, routeSetting: answer(value) });
+
+  assert.equal((await call(at("normal", "pass").createApiRoute(base, ok), "POST")).status, 200);
+  assert.deepEqual(asked, ["POST /api/x"]);
+  assert.equal((await call(at("normal", null).createApiRoute(base, ok), "POST")).status, 503);
+  assert.equal((await call(at("normal", null).createApiRoute({ ...base, maintenance: "pass" }, ok), "POST")).status, 200);
+  const removed = { ...base, maintenance: "pass" } as const;
+  assert.equal((await call(at("normal", "stop").createApiRoute(removed, ok), "POST")).status, 503);
+  assert.equal((await call(at("normal", "stop", admin).createApiRoute(removed, ok), "POST")).status, 200, "外した経路もバイパスできる利用者は通る");
+  // GET で書く宣言: 外すと宣言の見せ方で止まり、足すと通る
+  const page = { ...base, maintenance: { write: "pass", display: "page" } } as const;
+  assert.equal((await call(at("normal", "stop").createApiRoute(page, ok), "GET")).status, 303);
+  const stopGet = { ...base, maintenance: { write: "stop", display: "json" } } as const;
+  assert.equal((await call(at("normal", "pass").createApiRoute(stopGet, ok), "GET")).status, 200);
+  // 汎用 CRUD にも効く
+  const domain = at("normal", "pass").createDomainRoute({ operation: "d", operationType: "write", crudOp: "create" }, ok);
+  const res = await domain(new NextRequest("http://localhost/api/x", { method: "POST" }), { params: Promise.resolve({ domain: "x" }) });
+  assert.equal(res.status, 200);
+});
+
+test('住所ごとの設定: "always" は外せない、厳しい段は足しても止まる、読むだけの GET は聞かない', async () => {
+  let asked = 0;
+  const answer = (value: "pass" | "stop") => () => {
+    asked += 1;
+    return value;
+  };
+  const base = { operation: "x", operationType: "write", access: "public" } as const;
+  const always = { ...base, maintenance: "always" } as const;
+  assert.equal((await call(factories({ level: "normal", user: member, routeSetting: answer("stop") }).createApiRoute(always, ok), "POST")).status, 200);
+  assert.equal((await call(factories({ level: "strict", user: member, routeSetting: answer("stop") }).createApiRoute(always, ok), "POST")).status, 200);
+  assert.equal((await call(factories({ level: "strict", user: admin, routeSetting: answer("pass") }).createApiRoute(base, ok), "POST")).status, 503);
+  assert.equal((await call(factories({ level: "normal", user: member, routeSetting: answer("stop") }).createApiRoute(base, ok), "GET")).status, 200);
+  assert.equal(asked, 0);
 });
 
 test("DB の層が断った誤り(WriteFrozenError)は止めた時と同じ見せ方(503)に写る", async () => {

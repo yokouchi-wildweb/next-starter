@@ -10,6 +10,7 @@ import override from "@/config/domains/setting.config";
 import { defineConfig, type OverrideOf } from "@/lib/defineConfig";
 
 import type { SettingValues } from "./entities/model";
+import type { MaintenancePassRules } from "./utils/maintenancePass";
 
 /** コードに書く値の形: 日時は Date か ISO8601 の文字列、部分を持つキーは部分ごと(書かない部分はキーの既定値) */
 export type SettingCodeValue<T> = T extends Date
@@ -24,10 +25,17 @@ export type SettingCodeValue<T> = T extends Date
 export type SettingCodeValues = { readonly [K in keyof SettingValues]?: SettingCodeValue<SettingValues[K]> };
 
 export type SettingMaintenanceConfig = {
-  /** メンテナンス中もアクセスを許すパス(完全一致) */
-  allowedPaths: readonly string[];
-  /** 前方一致で許すパス */
-  allowedPrefixes: readonly string[];
+  /**
+   * メンテナンス中に通す画面に足す物・外す物。上流の初期値は ./utils/maintenancePass.ts の UPSTREAM_PAGES。
+   * 住所: "/x" = その下も全部、"=/x" = そこだけ、"*" = 区切り 1 つ
+   */
+  pages: MaintenancePassRules;
+  /**
+   * 通常の段のメンテナンス中に書き込みを通す API に足す物・外す物。上流の初期値は各ルートの宣言 maintenance。
+   * 住所は pages と同じ。頭に方法を書ける("POST /api/x"・"PUT,DELETE /api/x/*"、無ければ書く経路の全部)。
+   * 厳しい段では足しても通らず、"always" のルートは外せない
+   */
+  apis: MaintenancePassRules;
   /**
    * バイパスできるロール(これらのロールの利用者は制限を受けない)。
    * より細かい条件(特定 userId・IP・機能フラグ等)は ./utils/maintenanceBypass.ts の canBypassMaintenance で足す
@@ -56,21 +64,8 @@ export type SettingConfig = {
 
 const defaults: SettingConfig = {
   maintenance: {
-    allowedPaths: [
-      "/maintenance",
-      "/entry",
-      "/login",
-      "/logout",
-      "/admin/login",
-      "/signup",
-      "/auth/continue",
-      "/signup/register",
-      "/signup/complete",
-      "/privacy-policy",
-      "/terms",
-      "/tradelaw",
-    ],
-    allowedPrefixes: ["/_next", "/api", "/assets"],
+    pages: { add: [], remove: [] },
+    apis: { add: [], remove: [] },
     bypassRoles: ["admin", "debugger"],
     redirectTo: "/maintenance",
     redirectAfterEnd: "/",
@@ -81,7 +76,7 @@ const defaults: SettingConfig = {
 
 export const settingConfigDef = defineConfig(defaults, { label: "setting" });
 
-/** 上書きのファイルの型(`export default { ... } satisfies SettingOverride`)。配列は丸ごと置き換わる */
+/** 上書きのファイルの型(`export default { ... } satisfies SettingOverride`) */
 export type SettingOverride<E extends object = Record<never, never>> = OverrideOf<typeof settingConfigDef, E>;
 
 /** 合成済みの設定(読み込み時に 1 回作る) */

@@ -104,12 +104,13 @@ export const POST = createApiRoute(
 - 厳しい段の DB の凍結: 通した要求も、回数制限の記録からハンドラまでを `runWithWriteFreeze({ strict: true })`（`@/lib/drizzle`）の中で走らせる。中の書き込みは DB の層が SQL を送る前に `WriteFrozenError` で断り、土台はそれを止めた時と同じ見せ方（宣言の `display`、無ければ 503）に写す（失敗の記録の口へは渡さない）。ほかの失敗の記録の口も同じ凍結の範囲の中で呼ぶ（送り先の DB の書き込みは `runLossyWrite` で飛ぶ。`src/lib/serverErrorReport/README.md`）。失ってよい書き込み（既読・最終の利用・閲覧の記録・回数制限の記録）は `runLossyWrite`（`@/lib/drizzle`）で書けば、凍結の中では黙って飛ぶ
 - 通る人: `canBypassMaintenance`（`src/domains/core/setting/utils/maintenanceBypass.ts`、既定は設定の `maintenance.bypassRoles` = 管理者・debugger）が true の利用者（通常の段だけ。厳しい段ではバイパスを確かめない）。画面の proxy と同じ判定で、DB 同期・利用できる status の利用者だけ（停止中の管理者は止まる）
 - 通らない物: `user: "skip"` のルート（利用者を解かない）と端末の主体（利用者がいない）
-- 通す宣言: そのルート自身が設定に書く（中央の一覧は無い）
+- 通す物の初期値 = そのルート自身の宣言（中央の一覧は無い）。リポごとの足す・外すは設定の `maintenance.apis`（点の項目が `routeSetting` で答える。書き方と例: `src/domains/core/setting/README.md`「メンテナンス中に通す画面と API」）
+  - 効くのは通常の段の書く経路だけで、宣言より先に見る。`"always"` は外せず、厳しい段は足しても止まる。外したルートもバイパスできる利用者は通る
   - `"pass"`: 止めると困る経路: ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）と、ログインを断られた理由の問い合わせ（`auth/password/account-status`。止めると通したログインの失敗の理由を出せない）。厳しい段では止まる
   - `"always"`: 書き込みの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）と、購入の状態の問い合わせ。それ以外に書かない（凍結の意味がなくなる）
-- 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みはいつも止まる（通常の段では管理者は通る）
+- 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みは止まる（通常の段では管理者と、設定の `maintenance.apis` に足した住所は通る）
 - Tier1 で `"always"` を書いているルート: `git grep -n 'maintenance: "always"' -- src/app`。`"pass"` / `{ write, display }`: `git grep -n -E 'maintenance: ("pass"|\{)' -- src/app`
-- 既定で止まる例: `wallet/purchase/initiate`・`auth/links/signup`・`auth/signup/submit`・`webhook/messaging/**`（provider は 503 を受けて自分の方針で再送する）・端末のルート
+- 既定で止まる例: `wallet/purchase/initiate`・`auth/links/signup`・`auth/signup/submit`・端末のルート
 - クライアントは `isMaintenanceError(error)`（`@/lib/errors`）で見分け、文言は `err(error, fallback)` で出す
 - 期間の切り替わりは設定の読みのメモ（`readMemoMs`、既定 10 秒）だけ遅れる。止まったかの確かめ方は `src/domains/core/setting/README.md` の「メンテナンスで止まる物と確かめ方」
 

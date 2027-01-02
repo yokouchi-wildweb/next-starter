@@ -8,23 +8,11 @@ import { NextResponse } from "next/server";
 import { settingConfig } from "@/domains/setting/config";
 import { settingService } from "@/domains/core/setting/services/server/settingService";
 import { canBypassMaintenance } from "@/domains/core/setting/utils/maintenanceBypass";
+import { createPagePass } from "@/domains/core/setting/utils/maintenancePass";
 import type { ProxyHandler } from "@/proxies/points";
 
-
-/**
- * パスが許可リストに含まれるかチェック
- */
-const isAllowedPath = (pathname: string): boolean => {
-  // 完全一致チェック
-  if (settingConfig.maintenance.allowedPaths.includes(pathname)) {
-    return true;
-  }
-
-  // 前方一致チェック
-  return settingConfig.maintenance.allowedPrefixes.some((prefix) =>
-    pathname.startsWith(prefix)
-  );
-};
+/** 上流の一覧に設定 maintenance.pages の足す・外すを重ねた判定 */
+const isAllowedPath = createPagePass(settingConfig.maintenance.pages);
 
 /**
  * メンテナンスモード用Proxy
@@ -52,8 +40,8 @@ export const handler: ProxyHandler = async (request, ctx) => {
     return;
   }
 
-  // 許可されたパスならスキップ
-  if (isAllowedPath(pathname)) {
+  // メンテナンスの画面そのものはいつも通す(一覧で外しても回り続けない)
+  if (pathname === settingConfig.maintenance.redirectTo) {
     return;
   }
 

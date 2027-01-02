@@ -133,6 +133,12 @@ export type RouteMaintenanceDeps<TUser> = {
   canBypass: (user: TUser | null) => boolean;
   /** 宣言の display "page" で止める時に移す先(上流は setting の maintenance.redirectTo、画面の proxy と同じ所) */
   pagePath: string;
+  /**
+   * 住所ごとの設定の答え(省略可)。通常の段の書く経路だけに聞き、ルートの宣言より先に効く:
+   * "pass" = 通す・"stop" = 止める(バイパスできる利用者は通る)・null = ルートの宣言のまま。
+   * "always" のルート・厳しい段・読む経路には聞かない
+   */
+  routeSetting?: (request: { method: string; pathname: string }) => "pass" | "stop" | null;
 };
 
 /** createRouteFactories に渡す束 */

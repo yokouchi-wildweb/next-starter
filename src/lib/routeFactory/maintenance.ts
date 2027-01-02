@@ -7,7 +7,8 @@
 // - 読む経路 = 宣言の無い GET・HEAD・OPTIONS(どの段でも止めない。厳しい段では DB の層が書き込みを断る)
 // - "always" = どの段でも通す(厳しい段では DB の凍結の許し allowFrozenWrites("always-route") の中で走る)
 // 通す物は段で変わる:
-// - 通常(normal): "pass" / { write: "pass" } / "always" の宣言と、canBypass が true の利用者
+// - 通常(normal): "pass" / { write: "pass" } / "always" の宣言と、canBypass が true の利用者。
+//   住所ごとの設定(routeSetting)があれば宣言より先に効く("always" は設定で外せない)
 // - 厳しい(strict): "always" だけ。加えて要求の全体を runWithWriteFreeze({ strict: true }) の中で走らせる(@/lib/drizzle)
 // 止めた時の見せ方: 宣言 { display: "page" } の GET はメンテナンスの画面へ 303、ほかは 503 + code "maintenance"。
 // DB の層が断った誤り(WriteFrozenError)も同じ見せ方に写す(./createApiRoute.ts の catch)
@@ -31,6 +32,7 @@ export type RouteMaintenanceCheck = {
   activeLevel: () => Promise<RouteMaintenanceLevel | null>;
   canBypass: () => Promise<boolean>;
   pagePath: string;
+  routeSetting?: RouteMaintenanceDeps<never>["routeSetting"];
 };
 
 /** 段の判定の結果: 止めた応答か、通す時の走らせ方(厳しい段なら凍結、"always" なら凍結の許し) */
@@ -56,6 +58,7 @@ export function bindMaintenance<TUser extends RouteUserBase<TStatus>, TStatus ex
       return maintenance.canBypass(user);
     },
     pagePath: maintenance.pagePath,
+    routeSetting: maintenance.routeSetting,
   };
 }
 
@@ -91,8 +94,8 @@ export function maintenanceStopResponse(
  * - check 無し・期間の外: 通す(凍結なし)
  * - "always": 通す(厳しい段なら凍結の許しの中)
  * - 読む経路: 通す(厳しい段なら凍結の中。書けば DB の層が断る)
- * - 書く経路・厳しい段: 止める("pass" の宣言もバイパスも効かない)
- * - 書く経路・通常の段: "pass" / { write: "pass" } は通す。userResolution "skip" のルートは利用者を解かない（バイパス無し）
+ * - 書く経路・厳しい段: 止める("pass" の宣言も設定もバイパスも効かない)
+ * - 書く経路・通常の段: 設定(routeSetting)の答え、無ければ宣言("pass" / { write: "pass" } は通す)。userResolution "skip" のルートは利用者を解かない（バイパス無し）
  */
 export async function maintenanceOutcome(
   check: RouteMaintenanceCheck | undefined,
@@ -107,7 +110,8 @@ export async function maintenanceOutcome(
   const strict = level === "strict";
   if (always || !isWriteRoute(req, declaration)) return { stopped: null, strict, always };
   if (!strict) {
-    if (passesNormal(declaration)) return { stopped: null, strict, always };
+    const setting = check.routeSetting?.({ method: req.method, pathname: new URL(req.url).pathname }) ?? null;
+    if (setting === null ? passesNormal(declaration) : setting === "pass") return { stopped: null, strict, always };
     if (userResolution !== "skip" && (await check.canBypass())) return { stopped: null, strict, always };
   }
   return { stopped: maintenanceStopResponse(req, declaration, check.pagePath) };

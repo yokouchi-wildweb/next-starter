@@ -138,6 +138,7 @@ export type ApiRouteBaseConfig<TCategory extends string = string> = {
    * - "always": 厳しい段でも通す(DB の凍結の許しの中)。止めると取りこぼす決済の完了・支払いの webhook だけ
    * - { write: "pass" | "stop", display: "page" | "json" }(GET だけ): DB を書く・提供元へ送り出す GET。write = 通常の段で通すか、
    *   display = 止める時にメンテナンスの画面へ 303 か 503 か。厳しい段ではいつも止まる
+   * 通常の段ではリポの設定(deps の routeSetting)がこの宣言より先に効く("always" は外せない)。
    * 厳しい段では通した要求も DB の凍結の中で走り、書けば 503(display "page" なら画面へ)。詳細: src/lib/routeFactory/README.md
    */
   maintenance?: RouteMaintenanceDeclaration;

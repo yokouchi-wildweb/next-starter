@@ -66,6 +66,16 @@ test("maintenance: メンテ中は bypass ロールだけ通す(停止中の管�
   maintenanceActive = true;
 });
 
+test("maintenance: 新規登録の画面は既定で閉じ、ログインの画面は開いている", async () => {
+  maintenanceActive = true;
+  for (const path of ["/signup", "/signup/register", "/signup/complete", "/entry", "/auth/continue"]) {
+    assert.equal(location(await handler(req(path), ctxOf(null).ctx)), "/maintenance", path);
+  }
+  for (const path of ["/login", "/admin/login", "/logout", "/terms", "/privacy-policy", "/tradelaw", "/maintenance"]) {
+    assert.equal(location(await handler(req(path), ctxOf(null).ctx)), "pass", path);
+  }
+});
+
 test("maintenance: 許可パスは期間の判定(DB の読み)をしない。/maintenance と許可外のパスは判定する", async () => {
   for (const active of [true, false]) {
     maintenanceActive = active;
