@@ -30,6 +30,7 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 1. `pnpm ops setup status --json` → find the service by name or label (`services[].name` / `label`)
    - unknown name → list the service names from the output and stop
    - every file `state` `unused` (table `対象外`) → say why (its need: a backend not chosen, a feature closed, no condition) and offer `/splice select` or the feature's switch | stop
+   - `state` `idle` (table `未使用`) → the user named it, so set it up: its names are the service file's `env` (`missing` is empty) | go to 3
    - a file `state` `unselected` (a port missing from the selection table) → `pnpm workflow backend-selection fill` first | stop
    - an after-service still missing → name it and offer `/splice <it>` first | stop
 2. every file it needs `state` `done` (table `設定済み`) → say so | the service has `check` → offer to run it | STOP
@@ -42,12 +43,14 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
    - a Vercel-linked checkout: the production column also reads Vercel's production env names (names only) | a name only on Vercel counts as set: the file's `vercel` list in `--json`, the cell `設定済み（Vercel）`
    - names read: a name set in `.env.production` but not on Vercel = the file's `localOnly` list in `--json`, the cell `手元のみ（デプロイ時に反映）` (set: the next production deploy `pnpm live` adds it to Vercel; `VERCEL_` names are not counted)
    - `hosting.vercel` `unread` (the line before the table: CLI missing, not logged in, offline) → the production column is local only: say so, and ask the user to fix it (`vercel login`) before any production step
-   - no row `未設定` (every row `設定済み` or `対象外`) → report done (template in step 7) and stop
+   - `未使用` (`state` `idle`) = an external login open but with no key anywhere: never count it as `未設定`, never ask how to set it up on your own | name it once under the list of step 3 and in the report; the user wants it → `/splice <name>`
+   - no row `未設定` (every row `設定済み`, `未使用` or `対象外`) → report done (template in step 7) and stop
 3. **order**: the setup services with a file `state` `missing` (table `未設定`), in the printed order (after first; a service whose after-service is still missing waits for it)
    - show the list once, then one service per message:
    ```
    未設定のセットアップ定義: <n> 件（上から順に進めます）
    - <区分> <label>  未設定: <名前, …>（<ファイル>）
+   使うなら設定できる（未使用）: <label>, … | なし
    ```
 4. **per service**: read the service file (`<owner>/plugs/setupServices/<service>.ts`: run, check, console, humanOnly, env how) and its guide page, then ask once, every service anew (never carry the last answer over):
    ```
@@ -87,7 +90,7 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 6. **re-check**: `pnpm ops setup status` → show it | the service's files it needed `state` `done` in `--json` (its row `設定済み`) → its `check` when it has one (show the line, run it, report pass or what failed) → next service (step 4) | still `missing` (`未設定`) → name the missing names (and the `settings` line) and ask again how to go on
 7. **report** once at the end (or when the user stops):
    ```
-   準備: 設定済み <a> / 未設定 <b> / 対象外 <c>（<ファイル>。設定済み（Vercel）は設定済みに数える）
+   準備: 設定済み <a> / 未設定 <b> / 未使用 <d> / 対象外 <c>（<ファイル>。設定済み（Vercel）は設定済みに数える）
    - 手元のみ（次の pnpm live で Vercel に足される）: <区分> <label> — <名前, …> | なし（今送るなら /vercel env-add <名前>... production、許可 1 回）
    - 設定済みにしたセットアップ定義: <区分> <label>, …
    - 残り: <区分> <label> — 未設定の名前 | なし

@@ -247,7 +247,7 @@ test("利用機能: always・選んだ実装 = 全機能、need.feature = 規則
   assert.equal(featuresOf(service("sendgrid", { need: { backend: ["mail.sendgrid"], feature: [], always: false } }), facts), "-");
 });
 
-test("need.connection: 提供元に開いた用途があれば出て(値なし = 未設定)、利用機能は開いた用途の名前。どれも閉なら対象外", () => {
+test("need.connection: 提供元に開いた用途があれば出て(鍵が 1 つも無い = 未使用)、利用機能は開いた用途の名前。どれも閉なら対象外", () => {
   const withOpen = { ...facts, connections: { google: ["ログイン"], line: ["ログイン", "通知"] } };
   const google = service("google", { category: "login", need: { backend: [], feature: [], always: false, connection: ["google"] }, env: ["GOOGLE_ID"] });
   const line = service("line", { category: "login", need: { backend: [], feature: [], always: false, connection: ["line"] }, env: ["LINE_ID"] });
@@ -259,7 +259,30 @@ test("need.connection: 提供元に開いた用途があれば出て(値なし =
   assert.equal(featuresOf(line, withOpen), "ログイン・通知");
   assert.equal(featuresOf(x, withOpen), "-");
   const [g, l, xs] = serviceStatuses([google, line, x], withOpen, [env(".env.development", { LINE_ID: "l" })]);
-  assert.deepEqual([g.files[".env.development"], l.files[".env.development"].state, xs.files[".env.development"].state], [{ state: "missing", missing: ["GOOGLE_ID"] }, "done", "unused"]);
+  assert.deepEqual([g.files[".env.development"], l.files[".env.development"].state, xs.files[".env.development"].state], [{ state: "idle", missing: [] }, "done", "unused"]);
+});
+
+test("未使用(idle): 用途だけで出る定義で、どこにも鍵が無い時だけ。一部・片方のファイル・Vercel にだけあれば足りない方は未設定。ほかの条件で出る定義・用途が閉は今のまま", () => {
+  const open = { ...facts, connections: { google: ["ログイン"] } };
+  const need = { backend: [] as string[], feature: [] as string[], always: false, connection: ["google"] };
+  const google = service("google", { category: "login", need, env: ["ID", "SECRET"] });
+  const states = (target: StatusService, files: EnvPresence[], given: Parameters<typeof serviceStatuses>[1] = open) => serviceStatuses([target], given, files)[0].files;
+  const none = FILES.map((file) => env(file, {}));
+  const idle = { state: "idle", missing: [] };
+  assert.deepEqual(states(google, none), { ".env.development": idle, ".env.production": idle });
+  assert.deepEqual(states(google, [env(FILES[0], { ID: "v" }), none[1]]), { ".env.development": { state: "missing", missing: ["SECRET"] }, ".env.production": { state: "missing", missing: ["ID", "SECRET"] } });
+  const onVercel = states(google, [none[0], { ...none[1], remote: () => true }]);
+  assert.deepEqual([onVercel[FILES[0]], onVercel[FILES[1]].state], [{ state: "missing", missing: ["ID", "SECRET"] }, "done"], "本番で使っていれば開発の入れ忘れを隠さない");
+  assert.equal(states(service("both", { need: { ...need, feature: ["mypageConnections"] }, env: ["ID"] }), none)[FILES[0]].state, "missing");
+  assert.equal(states(google, none, facts)[FILES[0]].state, "unused");
+
+  const statuses = serviceStatuses([google], open, none);
+  assert.deepEqual(tableRows(statuses, CATEGORIES, FILES)[0].cells, { ".env.development": "未使用", ".env.production": "未使用" });
+  const text = (hosting: Parameters<typeof renderStatus>[2]) => renderStatus(statuses, CATEGORIES, hosting, FILES).join("\n");
+  assert.match(text({ ...linked, vercel: "read" }), /使うなら設定できる\(今は未使用。未設定に数えない\):\n- GOOGLE\(ログイン\) {2}docs\/setup\/services\/google\.md/);
+  assert.doesNotMatch(text(linked), /未設定の内訳|未設定 ID/);
+  assert.match(text({ ...linked, vercel: "unread" }), /Vercel の本番は見ていない/);
+  assert.deepEqual(vercelLines(statuses, linked), [], "足りない名前に数えない");
 });
 
 test("need.messagingChannel: 送信チャンネルが入っていれば出る。業者まで書いた物は業者が同じ時だけ(切・替えたリポでは対象外)", () => {

@@ -72,7 +72,8 @@ export type EnvPresence = {
 /** セットアップ定義の要り方: always / backend・feature・connection・messagingChannel が合った / 合わなかった / need.backend の口が選択表に無い / need が空(任意、guild D3) */
 export type NeedKind = "always" | "matched" | "unmatched" | "unselected" | "optional";
 
-export type ServiceState = "done" | "missing" | "unused" | "unselected";
+/** idle = 未使用: 用途は開いているが、どの env ファイルにも Vercel にも鍵が 1 つも無い外部ログイン(D54)。unused = 出る条件に当たらない(表では 対象外) */
+export type ServiceState = "done" | "missing" | "unused" | "unselected" | "idle";
 
 /**
  * missing = 足りない名前(手元の URL・見本の値の名前も含む)、localUrl = そのうち手元の URL を指す名前、sample = そのうち値か落ち先が見本のままの名前、fallback = 無くてよい段で無かった名前の注意、
@@ -192,6 +193,16 @@ export function judgeFile(service: StatusService, need: NeedKind, env: EnvPresen
   return { state: missing.length === 0 ? "done" : "missing", missing, ...extra };
 }
 
+/**
+ * 未使用か: 外部の提供元の開いた用途(need.connection)だけで出る定義で、どの env ファイルにも、読めた Vercel の本番にも、名前が 1 つも入っていない。
+ * 列ごとでなく定義ごとに決める: 片方のファイルか Vercel にだけ鍵があれば、足りない方は入れ忘れなので未設定のまま
+ */
+export function isIdle(service: StatusService, facts: StatusFacts, envFiles: readonly EnvPresence[]): boolean {
+  if (needOf(service, facts) !== "matched") return false;
+  if (needOf({ ...service, need: { ...service.need, connection: [] } }, facts) === "matched") return false;
+  return envFiles.every((env) => service.env.every((name) => !env.isSet(name) && env.remote?.(name) !== true));
+}
+
 /** 使っている定義(済・足りない)に、直していない設定を載せて足りないにする。使わない・選択表に無い定義はそのまま */
 export function withPendingSettings(result: FileResult, settings: readonly string[]): FileResult {
   if (settings.length === 0 || (result.state !== "done" && result.state !== "missing")) return result;
@@ -227,8 +238,9 @@ export function orderByAfter<T extends { name: string; after: readonly string[] 
 export function serviceStatuses(services: readonly StatusService[], facts: StatusFacts, envFiles: readonly EnvPresence[]): ServiceStatus[] {
   return orderByAfter(services).map((service) => {
     const need = needOf(service, facts);
+    const idle = isIdle(service, facts, envFiles);
     const files: Record<string, FileResult> = {};
-    for (const env of envFiles) files[env.file] = withPendingSettings(judgeFile(service, need, env), facts.pendingSettings?.[service.category] ?? []);
+    for (const env of envFiles) files[env.file] = idle ? { state: "idle", missing: [] } : withPendingSettings(judgeFile(service, need, env), facts.pendingSettings?.[service.category] ?? []);
     const { name, title, label, category, guide, after, humanOnly } = service;
     return { name, title, label, category, features: featuresOf(service, facts), guide, after, humanOnly, need, files };
   });
@@ -247,7 +259,7 @@ export type TableRow = { category: string; categoryLabel: string; service: strin
 export type HostingStatus = { service: string; linked: boolean; vercel?: "read" | "offline" | "unread"; why?: string };
 
 /** 表の状態の言葉 */
-export const CELL_WORD = { done: "設定済み", vercel: "設定済み（Vercel）", localOnly: "手元のみ（デプロイ時に反映）", missing: "未設定", outside: "対象外" } as const;
+export const CELL_WORD = { done: "設定済み", vercel: "設定済み（Vercel）", localOnly: "手元のみ（デプロイ時に反映）", missing: "未設定", idle: "未使用", outside: "対象外" } as const;
 /** env ファイルの段 → 表の列の見出し(無い段はファイル名) */
 const STAGE_COLUMN: Record<string, string> = { development: "開発環境", production: "本番環境" };
 /** 利用機能の列の言葉 */
@@ -277,6 +289,7 @@ export function featuresOf(service: StatusService, facts: StatusFacts): string {
 /** 1 つのファイルでの定義の状態 → 表の言葉(選択表に無い口の定義は未設定に数える。済で手元にだけある名前がある = 手元のみ（デプロイ時に反映）、でなく Vercel で満たした名前がある = 設定済み（Vercel）) */
 const cellOf = (r: FileResult | undefined): string => {
   if (r === undefined || r.state === "unused") return CELL_WORD.outside;
+  if (r.state === "idle") return CELL_WORD.idle;
   if (r.state !== "done") return CELL_WORD.missing;
   if ((r.localOnly ?? []).length > 0) return CELL_WORD.localOnly;
   return (r.vercel ?? []).length > 0 ? CELL_WORD.vercel : CELL_WORD.done;
@@ -285,9 +298,9 @@ const cellOf = (r: FileResult | undefined): string => {
 /** 定義が今のリポで使われているか(出る / 口が選択表に無い / 任意で値が 1 つでもある) */
 const inUse = (s: ServiceStatus): boolean => s.need === "always" || s.need === "matched" || s.need === "unselected" || Object.values(s.files).some((r) => r.state !== "unused");
 
-/** 複数の定義の 1 つのファイルの言葉: 未設定 > 手元のみ（デプロイ時に反映）> 設定済み（Vercel）> 設定済み の最初にあるもの、どれも無い = 対象外 */
+/** 複数の定義の 1 つのファイルの言葉: 未設定 > 手元のみ（デプロイ時に反映）> 設定済み（Vercel）> 設定済み > 未使用 の最初にあるもの、どれも無い = 対象外 */
 function mergeCell(words: string[]): string {
-  for (const word of [CELL_WORD.missing, CELL_WORD.localOnly, CELL_WORD.vercel, CELL_WORD.done]) if (words.includes(word)) return word;
+  for (const word of [CELL_WORD.missing, CELL_WORD.localOnly, CELL_WORD.vercel, CELL_WORD.done, CELL_WORD.idle]) if (words.includes(word)) return word;
   return CELL_WORD.outside;
 }
 
@@ -370,9 +383,19 @@ export function detailLines(statuses: readonly ServiceStatus[], categories: read
   return lines;
 }
 
+/** 未使用の外部ログインの案内(足りない物には数えない)。Vercel につないでいて本番の名前を読んでいない時は、その旨を添える */
+export function idleLines(statuses: readonly ServiceStatus[], hosting: HostingStatus): string[] {
+  const idle = statuses.filter((s) => Object.values(s.files).some((r) => r.state === "idle"));
+  if (idle.length === 0) return [];
+  const unseen = hosting.linked && (hosting.vercel === "offline" || hosting.vercel === "unread") ? "。Vercel の本番は見ていない" : "";
+  return [`使うなら設定できる(今は未使用。未設定に数えない${unseen}):`, ...idle.map((s) => `- ${s.label}(${s.features})  ${s.guide}`)];
+}
+
 /** 人が読む出力: 箱の表 + 表の下の行 */
 export function renderStatus(statuses: readonly ServiceStatus[], categories: readonly StatusCategory[], hosting: HostingStatus, files: readonly string[]): string[] {
-  const below = detailLines(statuses, categories);
+  const detail = detailLines(statuses, categories);
+  const idle = idleLines(statuses, hosting);
+  const below = [...detail, ...(detail.length > 0 && idle.length > 0 ? [""] : []), ...idle];
   return [renderTable(tableRows(statuses, categories, files), hosting, files), ...(below.length > 0 ? ["", ...below] : [])];
 }
 
