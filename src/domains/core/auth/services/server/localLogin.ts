@@ -8,7 +8,7 @@ import { hashPassword, needsRehash } from "@/lib/passwordHash/server";
 import { userService } from "@/domains/core/user/services/server/userService";
 import { message as accountLockedMessage } from "@/domains/core/auth/plugs/messages/accountLocked";
 import { messagingService } from "@/domains/core/messaging/services/server";
-import { findLocalUserByEmail } from "./credentialStore";
+import { findLocalUserByEmail } from "./identity/findLocalUserByEmail";
 import {
   LOGIN_LOCKED_CODE,
   type LoginFailureCode,
@@ -22,7 +22,7 @@ import type { User } from "@/domains/core/user/entities";
 import { getRoleCategory } from "@/domains/core/user/constants";
 import { authConfig } from "@/domains/auth/config";
 import { customTokenAccountsExist } from "./createFirebaseToken";
-import { ownPasswordOpenFor } from "./emailPassword";
+import { emailPasswordOpenFor } from "./emailPassword";
 import { bindVerifiedIdentity } from "./identity";
 import { replacePasswordHash } from "./connections/store";
 import { findFormerUserByEmail } from "./identity/formerAccount";
@@ -82,7 +82,7 @@ const LocalLoginSchema = z.object({
 
 export type LocalLoginResult = {
   user: SessionUser;
-  /** 自前の身元の subject(口 auth のアカウントの id。身元の表 auth_identities の issuer "local" の行) */
+  /** 自前の身元の subject(身元の表 auth_identities の issuer "local" の行) */
   accountId: string;
   session: {
     token: string;
@@ -97,10 +97,10 @@ export type LocalLoginResult = {
   firebaseCustomToken: string | null;
 };
 
-// 自前のパスワードで入れる人か(./emailPassword.ts: 管理者はいつも、一般の利用者は口 auth が local でスイッチ userEmailPassword が入の時)を確かめ、
+// 自前のパスワードで入れる人か(./emailPassword.ts: 管理者はいつも、一般の利用者はスイッチ userEmailPassword が入の時)を確かめ、
 // ほかはログインを遮断する。違反時は監査ログを残してから throw する(理由の語は監査の語彙のため not_admin_role のまま)。
 async function assertOwnPasswordRole(user: User, source: LoginAttemptSource): Promise<void> {
-  if (!ownPasswordOpenFor(user.role)) {
+  if (!emailPasswordOpenFor(user.role)) {
     await recordCountedFailure(source, { user, reason: "not_admin_role" });
     throw new DomainError("このアカウントではログインできません", { status: 403 });
   }
@@ -167,12 +167,12 @@ async function rejectWrongPassword(user: User, source: LoginAttemptSource, attem
   throw loginFailure("wrong_password");
 }
 
-// 自前のパスワードが無い: ふつうはアカウントが無いのと同じ 401。以前の土台の人(口を自前に移した後、まだ決めていない人)は
+// 自前のパスワードが無い: ふつうはアカウントが無いのと同じ 401。以前の土台の人(自前のパスワードをまだ決めていない人)は
 // パスワード違いと答え、画面が再設定へ案内する。資格の行が無いのでロックには触れない。
 // メール + パスワードを使えない人(スイッチが切)は、再設定も断るので、アカウントが無いのと同じ答えのまま
 async function rejectWithoutOwnPassword(source: LoginAttemptSource, user: User | null): Promise<never> {
   const former = await findFormerUserByEmail(source.email);
-  if (former && ownPasswordOpenFor(former.role)) {
+  if (former && emailPasswordOpenFor(former.role)) {
     await recordCountedFailure(source, { user: former, reason: "own_password_unset" });
     throw loginFailure("wrong_password");
   }

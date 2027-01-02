@@ -20,9 +20,9 @@ import { DomainError } from "@/lib/errors";
 import { hashPassword } from "@/lib/passwordHash/server";
 
 import { clearPasswordLockStateOfUser } from "../connections/store";
-import { findLocalUserByEmail } from "../credentialStore";
 import { clearLoginFailures } from "../loginLimit";
 import type { IdentityKey } from "./findByIdentity";
+import { findLocalUserByEmail } from "./findLocalUserByEmail";
 import { linkLoginIdentity } from "./linkLoginIdentity";
 import { giveOwnCredential } from "./ownCredential";
 

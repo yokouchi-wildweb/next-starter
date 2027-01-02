@@ -1,5 +1,5 @@
 // src/domains/core/auth/services/server/identity/createWithIdentity.db.test.ts
-// 口 auth が自前(local)の時に、退会者・古い仮の行がメールの登録で戻る道の実 DB テスト。DATABASE_URL が無ければ skip。
+// 退会者・古い仮の行がメールの登録で戻る道の実 DB テスト。DATABASE_URL が無ければ skip。
 // 同じ users.id が active に戻り、自前の身元と資格が 1 つ・新しいハッシュ・ロックなし。取引が失敗したら前の資格のまま。
 // 最後のログインの方法の数え(loginIdentityIdsOfUser)が以前の土台の身元を除くことも、同じ人たちで確かめる。
 // 利用者を書いて試し、最後に消す(身元・許可・資格・状態の履歴は利用者の行と一緒に消える)
@@ -31,7 +31,6 @@ async function load() {
   const { eq, inArray } = await import("drizzle-orm");
   const { UserTable } = await import("@/domains/core/user/entities/drizzle");
   const { runAsSystem } = await import("@/lib/audit/server");
-  const { authBackendStatus } = await import("@/lib/authBackend/server");
   const { hashPassword, verifyPassword } = await import("@/lib/passwordHash/server");
   const store = await import("../connections/store");
   const { removeConnection } = await import("../connections/removeUse");
@@ -41,7 +40,6 @@ async function load() {
   return {
     db, withAfterCommit, eq, inArray, UserTable, runAsSystem, hashPassword, verifyPassword, store, removeConnection,
     createWithIdentity, prepareSignupAccount, giveOwnCredential, linkLoginIdentity,
-    status: authBackendStatus as { selected: string | null },
   };
 }
 let m: Awaited<ReturnType<typeof load>>;
@@ -88,15 +86,11 @@ async function stateOf(userId: string) {
   return { status: user.status, own, credential: own[0] ? await m.store.findPasswordCredential(own[0].id) : null };
 }
 
-describe("自前の口で戻る人(実 DB)", { skip }, () => {
-  let selected: string | null = null;
+describe("戻る人(実 DB)", { skip }, () => {
   before(async () => {
     m = await load();
-    selected = m.status.selected;
-    m.status.selected = "local";
   });
   after(async () => {
-    m.status.selected = selected;
     if (userIds.length > 0) await m.db.delete(m.UserTable).where(m.inArray(m.UserTable.id, userIds));
     await (m.db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();
   });
@@ -148,7 +142,7 @@ describe("自前の口で戻る人(実 DB)", { skip }, () => {
     assert.equal((await stateOf(userId)).own.length, 1);
   });
 
-  test("最後のログインの方法: 自前では以前の土台の身元を数えず LINE は外せない(409)。firebase を選べば今まで通り 2 つ", async () => {
+  test("最後のログインの方法: 以前の土台の身元を数えず LINE は外せない(409)", async () => {
     const userId = await makeUser(["former", "external"], "active");
     const line = await m.store.findIdentityOfUser(userId, LINE);
     assert.deepEqual(await m.store.loginIdentityIdsOfUser(userId), [line!.id]);
@@ -157,11 +151,5 @@ describe("自前の口で戻る人(実 DB)", { skip }, () => {
       m.runAsSystem(() => m.removeConnection({ userId, identityId: line!.id, reason: "user", providers })),
       (error: { status?: number }) => error.status === 409,
     );
-    m.status.selected = "firebase";
-    try {
-      assert.equal((await m.store.loginIdentityIdsOfUser(userId)).length, 2);
-    } finally {
-      m.status.selected = "local";
-    }
   });
 });

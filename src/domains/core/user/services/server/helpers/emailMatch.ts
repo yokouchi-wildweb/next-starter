@@ -1,5 +1,5 @@
 // src/domains/core/user/services/server/helpers/emailMatch.ts
-// users.email の比べと一意(D73 D91 (a))。保存する形は normalizeEmail(書き手は全部この形で書く: スキーマの email と localCredentials)。
+// users.email の比べと一意(D73 D91 (a))。保存する形は normalizeEmail(書き手は全部この形で書く: スキーマの email)。
 // 1 メール 1 アカウント = 部分一意 users_email_uq(メールの在る行の全部、退会・論理削除の行も)。ぶつかった書き込みは同じ 409 の文に替える
 // 呼び手は @/utils/normalizeEmail で正規化した値を渡す
 

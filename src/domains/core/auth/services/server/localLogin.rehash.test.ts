@@ -53,8 +53,8 @@ mock.module("@lib-config/firebase", {
 });
 mock.module("@/lib/firebase/server", { namedExports: { isFirebaseServerConfigured: () => false, getServerAuth: () => assert.fail() } });
 mock.module("./createFirebaseToken", { namedExports: { customTokenAccountsExist: () => false } });
-mock.module("./credentialStore", { namedExports: { findLocalUserByEmail: async () => ({ user }) } });
-mock.module("./emailPassword", { namedExports: { ownPasswordOpenFor: () => true } });
+mock.module("./identity/findLocalUserByEmail", { namedExports: { findLocalUserByEmail: async () => ({ user }) } });
+mock.module("./emailPassword", { namedExports: { emailPasswordOpenFor: () => true } });
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {

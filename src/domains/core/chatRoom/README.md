@@ -249,7 +249,7 @@ const scoutUnread = useUnreadCount(uid, { type: "scout" as any });
 Firestore はスキーマレスのため、コアファイルの変更なしに独自フィールドを追加できる。
 
 - ルール例（`firestore.rules.example`）はこの独自フィールドを通さない
-- 書き込みは chatRoom のクライアントだけが使える。既定の `fstore` で書くと、口 `auth` に firebase を選んだリポでは `request.auth.uid` が `users.id` にならないことがある（Internals「chatRoom 専用の Firebase アプリ」）。独自フィールドを書くクライアント関数は今は無い
+- 書き込みは chatRoom のクライアントだけが使える。既定の `fstore` で書くと、`request.auth.uid` が前の人の `users.id` のことがある（Internals「chatRoom 専用の Firebase アプリ」）。独自フィールドを書くクライアント関数は今は無い
 
 ```ts
 // 読み取り（型拡張）
@@ -509,7 +509,7 @@ function CustomChatScreen({ roomId, uid }: { roomId: string; uid: string }) {
 
 - chatRoom のクライアント（`services/client/firestoreClient.ts` / `messageClient.ts`）は、既定のアプリではなく chatRoom 専用のアプリ（名前 `"chatRoom"`、`services/client/chatFirebase.ts`）の Firestore を使う
 - 専用のアプリはカスタムトークン（`/api/auth/firebase-token`。uid = `users.id`）でサインインし、読み書き・購読の前にそれを待つ。認証の状態はメモリにだけ持つ（ページの読み込みごとにトークンを 1 回取る）
-- 理由: 口 `auth` に firebase を選んだリポでは、メールとパスワードでログインした人の既定のアプリの uid は Firebase のアカウントの id（`users.id` と違う）で、ルールで chatRoom の読み書きがすべて拒否される。既定のアプリはログインとパスワードの変更に使うので入れ替えない。local ではどちらも `users.id` だが、同じ専用のアプリを通す
+- 理由: 既定のアプリのサインインもセッションの写し（uid = `users.id`）だが、ブラウザに残り、セッションに合わせ直されるまでは前の人のことがある。専用のアプリは読み書きの前に今の人のトークンでサインインし、ページを閉じれば残らない
 - 専用のアプリは chatRoom の内側だけの部品で、公開の入口ではない
 
 ### ファイル添付

@@ -4,7 +4,7 @@
  * ログイン失敗理由 (audit_logs の metadata.reason に格納される値の集合)。
  *
  * - wrong_password: パスワード不一致 (既知ユーザー)
- * - own_password_unset: 以前の土台の人(口 auth を自前に移した後、自前のパスワードをまだ決めていない)
+ * - own_password_unset: 以前の土台の人(自前のパスワードをまだ決めていない)
  * - user_not_found: 該当メールアドレスのユーザーが存在しない
  * - not_admin_role: 管理者ロール以外のユーザー
  * - status_pending: 仮登録状態

@@ -115,8 +115,7 @@ export type AuthConfig = {
   /**
    * 一般の利用者(ロールの区分が admin でない人)がメール + パスワードを使えるか(既定 true)。使う所: メール + パスワードのログイン・
    * メールでの新規登録(/signup・/entry)・パスワードを忘れた / 再設定・マイページのパスワードの設定 / 変更。false = どれもサーバーが断る。
-   * 管理者(区分 admin)はいつも使える。local と firebase で同じ意味。パスワードの置き場は選んだ口 auth の実装
-   * (local = 全ての区分が自前、firebase = 管理者だけ自前・一般の利用者は Firebase)。判断: services/server/emailPassword.ts
+   * 管理者(区分 admin)はいつも使える。パスワードは全ての区分が自前。判断: services/server/emailPassword.ts
    */
   userEmailPassword: boolean;
   /** 退会した人が戻った時の扱い(全入口: メールのリンク・外部ログイン・パスワードのログイン) */

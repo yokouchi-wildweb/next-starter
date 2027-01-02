@@ -4,8 +4,7 @@
 // - Firebase のサーバー側が未設定: カスタムトークンを作らず firebaseCustomToken: null、セッションは出る
 // - 設定済み: 今まで通りカスタムトークンを作る(uid = セッションの userId、claims { admin: true })
 // - 退会者: 403 account_unavailable(券もセッションも出さない、D124)
-// - 一般の利用者: 口 auth が firebase なら自前のパスワードでは入れない 403、local なら管理者と同じに入れる(./emailPassword.ts の ownPasswordOpenFor。区分の表は emailPassword.test.ts)
-//   選択表の値に依らないよう、口の状態 authBackendStatus.selected を検査の間だけ書き換える
+// - 一般の利用者: 管理者と同じに入れる(区分とスイッチの表は emailPassword.test.ts)
 // 実行: pnpm test src/domains/core/auth/services/server/localLogin.firebase.test.ts
 // (package.json に type: module が無いので tsx は CJS として読む → before() で import)
 import { before, beforeEach, mock, test } from "node:test";
@@ -36,7 +35,7 @@ const admin = {
 };
 /** 自前の身元の subject */
 const LOCAL_SUBJECT = "loc-admin";
-// メールで引く(credentialStore の findLocalUserByEmail が同じメールの行から自前の身元を持つ行を選ぶ)
+// メールで引く(identity の findLocalUserByEmail が同じメールの行から自前の身元を持つ行を選ぶ)
 mock.module("@/domains/core/user/services/server/finders/listActiveByEmail", {
   namedExports: { listActiveByEmail: async () => [admin] },
 });
@@ -91,24 +90,10 @@ mock.module("./session/establishSession", {
 mock.module("@/lib/jwt", { namedExports: { SESSION_DEFAULT_MAX_AGE_SECONDS: 1000 } });
 
 let localLogin: typeof import("./localLogin").localLogin;
-let backend: { selected: string | null };
 before(async () => {
   ({ localLogin } = await import("./localLogin"));
-  backend = (await import("@/lib/authBackend/server")).authBackendStatus as { selected: string | null };
 });
 
-/** 口 auth の選んだ実装を差し替え、一般の利用者として fn を回す */
-async function asGeneralUser(selected: "firebase" | "local", fn: () => Promise<void>): Promise<void> {
-  const original = backend.selected;
-  backend.selected = selected;
-  admin.role = "user";
-  try {
-    await fn();
-  } finally {
-    backend.selected = original;
-    admin.role = "admin";
-  }
-}
 beforeEach(() => {
   customTokenCalls.length = 0;
 });
@@ -147,23 +132,15 @@ test("退会者のログインは 403 account_unavailable『このアカウン�
   }
 });
 
-test("一般の利用者: 口 auth が firebase なら自前のパスワードのログインは 403『このアカウントではログインできません』、セッションを出さない", async () => {
+test("一般の利用者: 自前のパスワードで入れ、カスタムトークンは claims { admin: false }", async () => {
   firebaseConfigured = true;
-  await asGeneralUser("firebase", async () => {
-    await assert.rejects(
-      localLogin({ email: "a@example.test", password: "pw" }),
-      (error: unknown) => error instanceof Error && (error as { status?: number }).status === 403 && error.message === "このアカウントではログインできません",
-    );
-    assert.deepEqual(customTokenCalls, []);
-  });
-});
-
-test("一般の利用者: 口 auth が local なら自前のパスワードで入れ、カスタムトークンは claims { admin: false }", async () => {
-  firebaseConfigured = true;
-  await asGeneralUser("local", async () => {
+  admin.role = "user";
+  try {
     const result = await localLogin({ email: "a@example.test", password: "pw" });
     assert.equal(result.session.token, "jwt");
     assert.equal(result.firebaseCustomToken, "custom-u-admin");
     assert.deepEqual(customTokenCalls, [{ uid: "u-admin", claims: { admin: false } }]);
-  });
+  } finally {
+    admin.role = "admin";
+  }
 });

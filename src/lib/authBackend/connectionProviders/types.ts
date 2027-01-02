@@ -1,7 +1,7 @@
 // src/lib/authBackend/connectionProviders/types.ts
 // 提供元の項目の増設点 connectionProviders の型(D106・D54 (1))。
 // 項目 = <lib>/plugs/connectionProviders/<名前>.ts の export const provider(名前 = ファイル名)。
-// 口 auth の選ぶ点とは別の物: どの実装を選んでも並べられる。項目は提供元と話すだけで DB を持たない(身元・用途の許可・鍵の書き込みはドメイン認証)。
+// 項目は提供元と話すだけで DB を持たない(身元・用途の許可・鍵の書き込みはドメイン認証)。
 // - 証し(proof): oidc = ID トークンの検証 / oauth2 = サーバーでのコードの交換 + PKCE + state + 利用者の API で subject / null = 証しが無い
 // - 証しの無い項目は用途 login を並べられない(結び目 ./registry.ts が読み込みで止める)
 // - 用途(uses)ごとの要求(範囲・提供元の値)は buildRequest。1 回の許可で用途を幾つも頼む時は、呼び手(ドメイン認証)が用途ごとの要求を

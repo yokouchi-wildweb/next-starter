@@ -32,7 +32,7 @@ export type IssuedSessionToken = {
   maxAge: number;
 };
 
-/** 口 auth で照合した資格から運ぶ値を作る(時刻・手段・身元 = その資格の発行者 iss と id。資格が時刻を持たなければ照合した今) */
+/** 確かめた資格から運ぶ値を作る(時刻・手段・身元 = その資格の発行者 iss と id。資格が時刻を持たなければ照合した今) */
 export function carriedOfVerifiedCredential(verified: VerifiedCredential, nowSeconds: number = Math.floor(Date.now() / 1000)): SessionCarried {
   return {
     authTime: verified.authTime ?? nowSeconds,

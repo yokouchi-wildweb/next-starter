@@ -1,5 +1,4 @@
 {
-  "auth": "local",
   "mail": "resend",
   "phoneVerification": "firebase"
 }

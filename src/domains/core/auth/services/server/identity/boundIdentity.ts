@@ -2,7 +2,7 @@
 //
 // 「確かめた身元 → 利用者」の結果の型 BoundIdentity(auth.bindIdentity、D13)。セッションを出す口 establishSession はこれしか受けない。
 // 作れるのはこのフォルダの作り手 2 つだけ:
-//   - bindVerifiedIdentity: 口 auth で照合した資格から(利用者を引き、失効の境目と認証時刻を比べた後)
+//   - bindVerifiedIdentity: 確かめた資格から(利用者を引き、失効の境目と認証時刻を比べた後)
 //   - trustSystemIdentity: 身元の証しの無い道(デモ)をシステムが信頼して(運ぶ値は強さ不明)
 // 型の印(モジュールの外から見えない unique symbol)と、実行の時の印(モジュールの中の WeakSet)の 2 重: 形を真似た物・型の
 // キャストで作った物は isBoundIdentity が false になり、establishSession が断る
@@ -19,7 +19,7 @@ export type BoundUser = User;
 export type BoundIdentity = {
   readonly user: BoundUser;
   readonly carried: SessionCarried;
-  /** verified = 口 auth で照合した資格から / system = システムが信頼した(身元の証しなし) */
+  /** verified = 確かめた資格から / system = システムが信頼した(身元の証しなし) */
   readonly trust: "verified" | "system";
   readonly [boundIdentityBrand]: true;
 };

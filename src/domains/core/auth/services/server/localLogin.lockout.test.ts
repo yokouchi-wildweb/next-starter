@@ -31,8 +31,8 @@ const write = (next: PasswordLockState) => {
 
 mock.module("@/lib/firebase/server", { namedExports: { isFirebaseServerConfigured: () => false, getServerAuth: () => assert.fail() } });
 mock.module("./createFirebaseToken", { namedExports: { customTokenAccountsExist: () => false } });
-mock.module("./credentialStore", { namedExports: { findLocalUserByEmail: async () => { seen.lookups += 1; return found ? { user } : null; } } });
-mock.module("./emailPassword", { namedExports: { ownPasswordOpenFor: (role: string) => role !== "closed" } });
+mock.module("./identity/findLocalUserByEmail", { namedExports: { findLocalUserByEmail: async () => { seen.lookups += 1; return found ? { user } : null; } } });
+mock.module("./emailPassword", { namedExports: { emailPasswordOpenFor: (role: string) => role !== "closed" } });
 mock.module("@/domains/core/user/services/server/userService", {
   namedExports: {
     userService: {

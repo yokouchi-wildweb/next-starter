@@ -23,12 +23,12 @@ const body = ({ need = "{}", env = "{}", after, guide, category = `"database"`, 
 const mailService = service("src/lib/mail", "resend", body({ need: `{ backend: ["mail.resend"] }`, env: `{ RESEND_API_KEY: { how: "console", secret: true } }`, guide: "docs/setup/services/resend.md" }));
 const keyService = service("src/lib/firebase", "gcpKey", body({ need: "{ always: true }", env: `{ SA_KEY: { how: "console", secret: true } }`, guide: "docs/setup/services/gcpKey.md#鍵" }));
 const resend = { key: "mail.resend", path: "src/lib/mail/plugs/mail/resend.ts", envRequired: ["RESEND_API_KEY"] };
-const upstream = (path) => path.startsWith("src/lib/mail/") || path.startsWith("src/lib/firebase/") || path.startsWith("src/lib/authBackend/");
+const upstream = (path) => path.startsWith("src/lib/mail/") || path.startsWith("src/lib/firebase/") || path.startsWith("src/lib/phoneVerificationBackend/");
 
 test("need.backend のセットアップ定義と need.always のセットアップ定義が env.required を持てば通る", () => {
-  const auth = { key: "auth.firebase", path: "src/lib/authBackend/plugs/auth/firebase.ts", envRequired: ["SA_KEY"] };
-  const local = { key: "auth.local", path: "src/lib/authBackend/plugs/auth/local.ts", envRequired: [] };
-  assert.deepEqual(checkSetupServices({ implementations: [resend, auth, local], services: [mailService, keyService], isUpstream: upstream }), { problems: [], warnings: [] });
+  const phone = { key: "phoneVerification.firebase", path: "src/lib/phoneVerificationBackend/plugs/phoneVerification/firebase.ts", envRequired: ["SA_KEY"] };
+  const bare = { key: "phoneVerification.bare", path: "src/lib/phoneVerificationBackend/plugs/phoneVerification/bare.ts", envRequired: [] };
+  assert.deepEqual(checkSetupServices({ implementations: [resend, phone, bare], services: [mailService, keyService], isUpstream: upstream }), { problems: [], warnings: [] });
 });
 
 test("上流の実装の env.required を持つセットアップ定義が無ければ失敗", () => {
@@ -70,10 +70,10 @@ test("guide が docs/setup/services/<セットアップ定義の名前>.md で�
 });
 
 test("need.backend が在る実装を指さなければ失敗", () => {
-  const bad = service("src/lib/firebase", "firebase", body({ need: `{ backend: ["authClient.firebase"] }`, guide: "docs/setup/services/firebase.md" }));
+  const bad = service("src/lib/firebase", "firebase", body({ need: `{ backend: ["phoneVerificationClient.firebase"] }`, guide: "docs/setup/services/firebase.md" }));
   const { problems } = checkSetupServices({ implementations: [resend], services: [mailService, bad], isUpstream: upstream });
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /need\.backend の authClient\.firebase は在る実装でない/);
+  assert.match(problems[0], /need\.backend の phoneVerificationClient\.firebase は在る実装でない/);
 });
 
 test("need.connection は在る外部の提供元の名前(providers を渡した時だけ照らす)。readSetupService は connection を読む", () => {

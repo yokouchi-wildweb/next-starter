@@ -7,6 +7,7 @@ import { service as setupServices_cron_cron } from "@/lib/cron/plugs/setupServic
 import { service as setupServices_crypto_encryption } from "@/lib/crypto/plugs/setupServices/encryption";
 import { service as setupServices_drizzle_neon } from "@/lib/drizzle/plugs/setupServices/neon";
 import { service as setupServices_firebase_firebase } from "@/lib/firebase/plugs/setupServices/firebase";
+import { service as setupServices_firebase_firebasePasswordHash } from "@/lib/firebase/plugs/setupServices/firebasePasswordHash";
 import { service as setupServices_firebase_gcpServiceAccount } from "@/lib/firebase/plugs/setupServices/gcpServiceAccount";
 import { service as setupServices_google_google } from "@/lib/google/plugs/setupServices/google";
 import { service as setupServices_jwt_jwt } from "@/lib/jwt/plugs/setupServices/jwt";
@@ -24,6 +25,7 @@ export const setupServices: { domain: string | null; name: string; requires: rea
   { domain: null, name: "encryption", requires: [], plug: setupServices_crypto_encryption },
   { domain: null, name: "neon", requires: [], plug: setupServices_drizzle_neon },
   { domain: null, name: "firebase", requires: [], plug: setupServices_firebase_firebase },
+  { domain: null, name: "firebasePasswordHash", requires: [], plug: setupServices_firebase_firebasePasswordHash },
   { domain: null, name: "gcpServiceAccount", requires: [], plug: setupServices_firebase_gcpServiceAccount },
   { domain: null, name: "google", requires: [], plug: setupServices_google_google },
   { domain: null, name: "jwt", requires: [], plug: setupServices_jwt_jwt },

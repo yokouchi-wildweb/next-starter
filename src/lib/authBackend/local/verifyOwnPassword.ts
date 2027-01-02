@@ -1,6 +1,6 @@
 // src/lib/authBackend/local/verifyOwnPassword.ts
 // 自前のパスワードの照合。Firebase から持ち込んだハッシュが要るプロジェクトの鍵を、設定(@/lib/firebase)から読んで渡すただ 1 か所。
-// 一般の利用者の保存の値に会う所(ログイン・今のパスワードの確認・口 auth の local)はここを通る(lib passwordHash は設定を読まない)
+// 一般の利用者の保存の値に会う所(ログイン・今のパスワードの確認)はここを通る(lib passwordHash は設定を読まない)
 
 import { firebasePasswordHashKeys } from "@/lib/firebase";
 import { verifyPassword } from "@/lib/passwordHash/server";

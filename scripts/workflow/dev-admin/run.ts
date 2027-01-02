@@ -17,7 +17,7 @@ async function checkDevAdmin(): Promise<Record<string, unknown>> {
   const reason = notDevelopmentReason(process.env);
   if (reason) throw new Error(`dev-admin: ${reason}`);
   await requireDatabase("dev-admin");
-  const { findLocalUserByEmail } = await import("@/domains/core/auth/services/server/credentialStore");
+  const { findLocalUserByEmail } = await import("@/domains/core/auth/services/server/identity/findLocalUserByEmail");
   return checkResult((await findLocalUserByEmail(DEV_ADMIN_EMAIL))?.user ?? null);
 }
 
@@ -29,7 +29,7 @@ async function ensureDevAdmin(): Promise<Record<string, unknown>> {
   const { userService } = await import("@/domains/core/user/services/server/userService");
   const { verifyPassword } = await import("@/lib/passwordHash/server");
   const { setAccountPassword } = await import("@/domains/core/auth/services/server/setAccountPassword");
-  const { findLocalUserByEmail } = await import("@/domains/core/auth/services/server/credentialStore");
+  const { findLocalUserByEmail } = await import("@/domains/core/auth/services/server/identity/findLocalUserByEmail");
   const { localCredentialOf } = await import("@/domains/core/auth/services/server/identity/identityReads");
   const { clearPasswordLockStateOfUser } = await import("@/domains/core/auth/services/server/connections/store");
 

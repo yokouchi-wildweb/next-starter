@@ -1,5 +1,5 @@
 // src/domains/core/auth/plugs/outboxHandlers/deleteFormerAccount.ts
-// 送り箱の処理 auth.deleteFormerAccount: 口 auth を自前(local)に移した後の物理削除で、その人の以前の Firebase のアカウントをコミットの後に消す。
+// 送り箱の処理 auth.deleteFormerAccount: 物理削除で、その人が自前のパスワードに移る前の Firebase のアカウントをコミットの後に消す。
 // 積むのは plugs/userLifecycle/providerAccount.ts(選んだ口が local の時だけ)。uid = users.id の写しは auth.deleteCustomTokenAccount の仕事で、ここには来ない
 // - 走る時に見る: まだ誰かのアカウントなら(users.id か、どれかの身元の subject)消さずに 1 行残して済み。引けない時は投げる(誰の物でもないと取り違えない)
 // - 在らなくても成功 = 何度届いても同じ。鍵が未設定なら投げたまま(送り箱が数えずに保留する)

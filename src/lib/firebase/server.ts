@@ -7,4 +7,4 @@ export {
   getServerStorage,
   isFirebaseServerConfigured,
 } from "./server/app";
-export { deleteAuthUser, disableAuthUser, enableAuthUser, firebaseProjectId, getAuthUser, revokeAuthTokens } from "./server/authAdmin";
+export { deleteAuthUser, firebaseProjectId } from "./server/authAdmin";

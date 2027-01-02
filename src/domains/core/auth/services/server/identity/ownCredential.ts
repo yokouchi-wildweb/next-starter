@@ -2,11 +2,11 @@
 //
 // 居る利用者に自前の資格(自前の身元・用途 login の許可・パスワードのハッシュ)を持たせるただ 1 つの道。呼び手の取引の中で。
 // 使い手 = ../setAccountPassword.ts(再設定・管理者の設定・本人の変更)・../account/attachPassword.ts(本人が初めて決める)・
-// ./createWithIdentity.ts(退会者・古い仮の行がメールの登録で戻る)・受け口 userProviderAccount の giveOwnAccount
+// ./createWithIdentity.ts(メールの登録: 新しい人も、戻る退会者・古い仮の行も)・受け口 userProviderAccount の giveOwnAccount
 // (以前の土台のアカウントだけを持つ論理削除済みの人の、管理画面の作り直し)。
 // 自前の身元とパスワードは利用者 1 人に 1 つ。守るのは users の行の鍵: 取ってから自前の身元を読み直し、在れば使い、無ければ作る。
 // 一意の制約では守れない: 身元の一意は (issuer, subject) で、subject は作るたびに新しい UUID。資格の一意は身元ごと。
-// 行を作る道(新しい人の登録・管理画面の作成)と、自前の身元を持つ人の復元は、利用者の行を同じ取引で先に書くのでここを通らない
+// 管理画面とデモの作成と、自前の身元を持つ人の復元は、利用者の行を同じ取引で先に書くのでここを通らない(受け口の linkLocalAccount)
 
 import { randomUUID } from "node:crypto";
 

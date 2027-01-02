@@ -16,7 +16,7 @@ using:
   - one email = one account over all users rows (users_email_uq)
 - identity_reads: a user's account = identitiesOf / identityFor / localCredentialOf (services/server/identity) | CredentialAccount = {issuer, subject} | never a switch on a stored kind
   - own password: lock = authConfig.authLockout per role category, services/server/lockout | login limit = failures only, loginLimit.ts beside it, rateLimit rules loginFailure*
-  - one own credential per user, given to an existing or returning user only via giveOwnCredential (locks the users row first) | former base (auth moved to local, no own password yet) = formerAccountOf, issuer test isFormerBaseIssuer
+  - one own credential per user, given at signup, return or a password set only via giveOwnCredential (locks the users row first) | former base (a Firebase account, no own password yet) = formerAccountOf, issuer test isFormerBaseIssuer
 - connection_flows: a provider login or an added use = a lib connectionProviders item + config connections only (start / callback routes + services/server/connections are auth's) | never a fork route or a popup flow for it (redirect only)
   - login screen entries = listLoginEntries (live login pairs, order authConfig.loginEntries) rendered by LoginEntries | in-app browser: InAppBrowserGuide for providers with inAppBrowserUsable false (lib inAppBrowser)
   - one connection per provider: connect / login / signup ask all its open uses in one consent, granting only missing ones; disconnect removes all | start URL = connectionStartUrl only
@@ -36,7 +36,7 @@ using:
   - connections screen = useMyConnections (/mypage/connections, one row per open provider, connectHref / disconnect) | log-in-and-link = /login already_registered → login → /mypage/connections/claim (useClaimTicket, POST on press only) | use names = the use item's label
   - reset screens = useForgotPassword (/forgot-password) → useResetPassword (/password/reset?t=, POST consumes the link) | login failures = useEmailPasswordLogin failure (locked = minutes + reset, never wrong_password)
 - ui_session: UI shows the user from useAuthSession only
-- firebase_copy: under auth local the default Firebase app's sign-in is only a copy of the session (uid = users.id), kept by useFirebaseAuthSync / useAdminLogin only | never the login state
+- firebase_copy: the default Firebase app's sign-in is only a copy of the session (uid = users.id), kept by useFirebaseAuthSync / useAdminLogin only | never the login state
 - token_only: getTokenOnlySession (stale claims) never decides authz (audit actor, demo)
 - credential_ops: a password, login name or account is never written to a provider | own account = identity + login grant + hash in the TX that writes the users row: giveOwnCredential (signup, setting a password) | hash before the TX
   - user writers use the userProviderAccount item (linkLocalAccount for a new row, giveOwnAccount for a restored former one)
@@ -45,7 +45,7 @@ using:
 - verification_links: a mail link (signup / reset / email_change) = verificationLinks issueLink / consumeLink only (single use, consumed only by the 『続ける』 POST) | no codes, no magic-link login | never a provider's email link
 - email_change: users.email changes only via account requestEmailChange (link to the new address) → confirmEmailChange (userService.update writes users.email, auth.emailChanged to the old address) | never a provider's email change
 - own_password: only through account setOwnPassword / changeOwnPassword (POST /api/me/password/set|change) | change checks the current password on the server (own hash), never a client-only provider password change
-- email_password: config userEmailPassword = general users (category not admin) may use email + password; off → server refuses | admins always | own password: local auth = all, firebase = admins | judge: emailPassword.ts
+- email_password: config userEmailPassword = general users (category not admin) may use email + password; off → server refuses | admins always | judge: emailPassword.ts
 - account_connections: GET /api/me/connections lists open providers, DELETE /api/me/connections/[provider] removes every use | names only while connectionsDisplay.showNames | an already_registered identity joins the logged-in user via POST /api/me/connections/claim-ticket
 - connection_reads: other domains read connections only via services/server/connectionReads (listNotifyRecipients, readInfos, readKey; never the connections index) with their lib's provider item | never copy identities, keys or infos, never decrypt keys | readKey refresh → API
 - connection_withdraw: on withdrawal the userLifecycle item connections removes non-login grants, revokes their keys, deletes emptied identities; login grants stay

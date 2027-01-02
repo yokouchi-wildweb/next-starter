@@ -37,7 +37,7 @@ const service = (name: string, over: Partial<StatusService> = {}): StatusService
   ...over,
 });
 const env = (file: string, values: Record<string, string>): EnvPresence => ({ file, isSet: (name) => (values[name] ?? "").trim() !== "" });
-const facts = { selection: { auth: "firebase", mail: "resend" }, features: { mypageConnections: true, payment: false }, featureLabels: { mypageConnections: "マイページ: 外部アカウント連携", payment: "決済" } };
+const facts = { selection: { phoneVerification: "firebase", mail: "resend" }, features: { mypageConnections: true, payment: false }, featureLabels: { mypageConnections: "マイページ: 外部アカウント連携", payment: "決済" } };
 const CATEGORIES: StatusCategory[] = [
   { id: "database", label: "データベース", rows: "one" },
   { id: "mail", label: "メール配信", rows: "one" },
@@ -92,15 +92,15 @@ test("ファイルごとの行と --json の形。値は出ない(受け取っ�
 });
 
 test("選択表に鍵の無い口: その口の need.backend の定義は「選択表に無い」(使わないと数えない)、口ごとに fill の 1 行", () => {
-  const partial = { selection: { mail: "sendgrid" }, features: {}, ports: ["auth", "authClient", "mail"] };
-  assert.deepEqual(missingPorts(partial), ["auth", "authClient"]);
-  const firebase = service("firebase", { need: { backend: ["auth.firebase"], feature: [], always: false }, env: ["NEXT_PUBLIC_FIREBASE_API_KEY"] });
+  const partial = { selection: { mail: "sendgrid" }, features: {}, ports: ["phoneVerification", "phoneVerificationClient", "mail"] };
+  assert.deepEqual(missingPorts(partial), ["phoneVerification", "phoneVerificationClient"]);
+  const firebase = service("firebase", { need: { backend: ["phoneVerification.firebase"], feature: [], always: false }, env: ["NEXT_PUBLIC_FIREBASE_API_KEY"] });
   assert.equal(needOf(firebase, partial), "unselected");
   assert.equal(needOf(service("resend", { need: { backend: ["mail.resend"], feature: [], always: false } }), partial), "unmatched");
   assert.deepEqual(judgeFile(firebase, "unselected", env(".env.development", { NEXT_PUBLIC_FIREBASE_API_KEY: "k" })), { state: "unselected", missing: [] });
   const lines = selectionLines(partial);
   assert.equal(lines.length, 2);
-  assert.match(lines[0], /^選択表に口 auth が無い → pnpm workflow backend-selection fill/);
+  assert.match(lines[0], /^選択表に口 phoneVerification が無い → pnpm workflow backend-selection fill/);
   assert.match(renderStatus(serviceStatuses([firebase], partial, [env(".env.development", {})]), CATEGORIES, linked, [".env.development"]).join("\n"), /^ {2}\.env\.development: 未設定\(選択表に口が無い\)$/m);
   assert.deepEqual(selectionLines(facts), []);
 });

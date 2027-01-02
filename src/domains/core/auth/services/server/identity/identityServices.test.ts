@@ -67,7 +67,7 @@ mock.module("@/domains/core/user/services/server/finders/lockUserRow", {
     },
   },
 });
-mock.module("../credentialStore", {
+mock.module("./findLocalUserByEmail", {
   namedExports: {
     findLocalUserByEmail: async (email: string) => {
       calls.push(`findLocal:${email}`);

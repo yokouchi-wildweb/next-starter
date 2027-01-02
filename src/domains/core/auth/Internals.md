@@ -76,9 +76,9 @@ auth の README の Internals を分けた文書。セッション・クレー�
   - 本登録の取引の中で、行を戻す → 資格を書き換える → ロックを消す。失敗すれば前の資格とロックのまま。確定の後に、そのメールのログインの失敗の数を消す
   - 二重の送信: 同じ券は取引の初めに券を消すので 2 つ目が 400。別の券は利用者の行の鍵で並び、2 つ目は 409
 
-### 以前の土台の人(口 auth を local に移した後)
+### 以前の土台の人(自前のパスワードに移る前の Firebase のアカウントだけの人)
 
-前の実装(Firebase)のアカウントを持ち、自前のパスワードをまだ持たない人。判断は `identity/formerAccount.ts` の 1 か所で、Firebase を呼ばず、鍵も要らない
+Firebase のアカウントを持ち、自前のパスワードをまだ持たない人。判断は `identity/formerAccount.ts` の 1 か所で、Firebase を呼ばず、鍵も要らない
 
 | 入口 | 答え |
 | --- | --- |
@@ -89,7 +89,7 @@ auth の README の Internals を分けた文書。セッション・クレー�
 | 新規登録の重複の確かめ | 手段 `password`(パスワードでログイン) |
 | 退会した後のメールの登録 | 普通の本登録と同じ画面。同じ利用者に戻り、自前の身元と資格ができる |
 | 最後のログインの方法の数え | 前の身元は数えない。LINE などが残る 1 つなら解除できない(409・`soleLogin`) |
-| Firebase の ID トークン | 401(口の local は受けない)。前のパスワードでは、再設定の前も後も入れない |
+| Firebase の ID トークン | 受ける口が無い。前のパスワードでは、再設定の前も後も入れない |
 
 - 前の実装の身元の行は残す。前のアカウントにパスワードが在ったか(中の Google だけだったか)は Firebase に聞かないと分からないので、どちらも同じに扱う
 - 発行元が前の土台の物かは `identity/formerBase.ts` の `isFormerBaseIssuer` だけが決める(人の判断と、最後のログインの数えが読む)
@@ -144,8 +144,8 @@ auth の README の Internals を分けた文書。セッション・クレー�
 
 ### メール + パスワードの入切(D141 D142)
 
-- 判断は `services/server/emailPassword.ts` の 1 か所: `emailPasswordOpenFor(role)` = 区分 admin か、スイッチ `authConfig.userEmailPassword` が入 / `ownPasswordOpenFor(role)` = 区分 admin か、口 auth が local でスイッチが入 / `emailSignupOpen()` = スイッチだけ(新規登録は一般の利用者を作る)
-- パスワードの置き場は選んだ口 auth の実装(`authBackendStatus.selected`): local = 全ての区分が自前の資格(`POST /api/auth/local/login`)、ほかの実装 = 管理者だけ自前
+- 判断は `services/server/emailPassword.ts` の 1 か所: `emailPasswordOpenFor(role)` = 区分 admin か、スイッチ `authConfig.userEmailPassword` が入 / `emailSignupOpen()` = スイッチだけ(新規登録は一般の利用者を作る)
+- パスワードは全ての区分が自前の資格(`POST /api/auth/local/login`)
 - 切の時に断る所: 自前のログイン(今までの 403、監査の理由 `not_admin_role`)・`POST /api/auth/links/signup` と券の見せ方・送信のメールの券(403 `email_password_closed`、設定の断りなので登録の失敗の監査に数えない)・忘れた / 再設定(持たない人と同じ 404 `account_not_found`、送らない。区分を明かさない)・本人のパスワードの設定 / 変更(403 `email_password_closed`)
 - 変えない所: 管理者が利用者のパスワードを決める `setAccountPassword`
 - 利用者の引きは user の末端の finder `findUserById`(集約 userService を読むと reset から auth ↔ user の値の輪になる)
@@ -184,9 +184,8 @@ URL ルール              ロール + ステータス + 行き先(親子 AND)  
 
 - root layout の Provider の束 `src/wiring/AppProviders.tsx` が描く `AuthSessionProvider`(server)が Cookie を `resolveSessionUser` で解決し、`AuthSessionClientProvider` に初期値として渡す
 - `AuthSessionClientProvider` は `useFirebaseAuthSync`(JWT はあるのに Firebase Auth が未サインインのとき `/api/auth/firebase-token` のカスタムトークンで再サインイン)と DAU 記録も担う
-  - 口 auth が `firebase` でない時、既定の Firebase アプリのサインインはセッションの写しだけになる。口のログアウトは Firebase に触れず、サインインはブラウザに残る
+  - 既定の Firebase アプリのサインインはセッションの写しだけ。アプリのログアウトは Firebase に触れず、サインインはブラウザに残る
   - そこで同じフックが合わせる: uid がセッションの `userId` と違えば外して入り直し、セッションが無ければ外す(前の人の身元、管理者なら `admin` のクレームを次の人に渡さない)
   - 違うかを見るのは、そのタブのセッションが決まった時(開いた時・利用者が替わった時)の 1 回だけ。サインインは同じブラウザの全部のタブが共有し(indexedDB)、開いたままのタブのセッションはほかのタブのログインに付いて来ないので、後から来たサインインを外すと、外すタブと入り直すタブが終わりなく争う
   - サインインが消えた時の入り直しは、セッションのあるタブがいつでも行う(失敗したら次に状態が変わるまで繰り返さない)
   - 同期の途中で利用者が替わったら(ログアウトなど)、前の人では入らない。入った後なら外す。次の人の確かめは前の同期を待たない
-  - 口 auth が `firebase` の時は触らない(提供元のログインの uid は `users.id` と違い、ログアウトは口が行う)

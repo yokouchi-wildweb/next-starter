@@ -19,7 +19,7 @@ fork が上流に無いログインの方法を足すときに呼ぶ口。呼ぶ
 | 名前の部品（`sanitizeUserName`・`lockUserName`・`isUserNameTaken`・`findAvailableSuffixedUserName`・`withUserNameGuard`） | `@/domains/core/user/entities/userName`・`@/domains/core/user/services/server/helpers/nameAvailability` | 名前の整形・ロック・使用中の判定・空き名 | `lockUserName` は tx の中で（終わりまで保持） | `withUserNameGuard` は使用中で 409。普通は `createWithIdentity` に任せる（[user README](../user/README.md#名前の公開の部品)） |
 
 - 口に入れない物: 招待コード・流入の記録・プロフィール・登録の後の milestone(`user_registered`)。要るなら呼び手が `isNewUser` のときに行う(milestone は `runPostRegistrationMilestones`、`services/server/postRegistrationMilestones.ts`)
-- `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(口 auth の照合の結果 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
+- `establishSession` の部品: `assertSessionStatus(user)`(`session/sessionToken.ts`)・`issueBoundSessionToken(identity: BoundIdentity, { maxAge? })`(`session/establishSession.ts`: route が自分で Cookie を書く道のトークン。状態の分岐と最終ログインは呼び手)・`carriedOfVerifiedCredential(verified)`(確かめた資格 → 運ぶ値)。署名の部品 `issueSessionToken` は口に出さない(呼ぶのは establishSession.ts と refreshSession だけ)
 - `bindVerifiedIdentity(verified)` → `BoundIdentity | null`(`@/domains/core/auth/services/server/identity`): 照合した資格(`VerifiedCredential`)を利用者に結ぶ。身元(`verified.issuer` と `accountId`)で身元の表を `findByIdentity` と同じに引く。居なければ null、用途 login の許可が無ければ `LoginGrantMissingError`(403、`identity/bindVerifiedIdentity.ts`)、失効の境目より前・認証時刻なし(境目があるとき)は 401。状態の分岐はしない
 
 ### 外部の提供元の流れ(startConnection・completeConnection・removeConnection)
@@ -73,11 +73,11 @@ auth は利用者のアカウントを身元の表から読む(パスワード�
 | `localCredentialOf` | `(userId, tx?)` → `{ identity, credential }` \| null | 自前の身元(発行元 `"local"`)とパスワードの資格(ハッシュ・失敗の数・一時のロック、無ければ null) |
 | `withoutIdentitySql` | `(users.id の SQL)` → SQL | 身元を 1 つも持たない利用者の条件(`NOT EXISTS`、他のドメインが users の行を絞る。例 demo のゲスト) |
 
-- `formerAccountOf(userId, tx?)`(`identity/formerAccount.ts`)→ `{ issuer, subject }` \| null: 以前の土台の人 = 口 auth が local の時、前の実装(Firebase)の login の許可のある身元を持つ本登録済みの人。発行元の字面だけで決め、提供元も env も読まない。ほかの実装を選んでいれば何も読まずに null。自前の資格の有無は見ない(呼び手が先に見る)。メールで引くのは `findFormerUserByEmail(email)`
+- `formerAccountOf(userId, tx?)`(`identity/formerAccount.ts`)→ `{ issuer, subject }` \| null: 以前の土台の人 = 自前のパスワードに移る前の Firebase の、login の許可のある身元を持つ本登録済みの人。発行元の字面だけで決め、提供元も env も読まない。自前の資格の有無は見ない(呼び手が先に見る)。メールで引くのは `findFormerUserByEmail(email)`
 - `deletedFormerAccountOf(userId, tx?)`(同じファイル)→ `{ issuer, subject }` \| null: 論理削除済みの人の以前の土台のアカウント。利用者の状態は見ず、論理削除されていなければ null。管理画面の作り直しだけが使う(受け口の項目の `formerAccountOf` を通す)
 - `giveOwnCredential({ userId, hash, overwrite }, tx)`(`identity/ownCredential.ts`)→ `{ identity, written }`: 居る利用者に自前の身元・login の許可・パスワードを持たせるただ 1 つの道。利用者の行の鍵を取るので、取引の最初に呼ぶ([Internals.md](Internals.md) の「自前の資格は 1 人に 1 つ」)
 - 自前のログインのロック: 決まりと数えは auth(値 `authConfig.authLockout`、`services/server/lockout`)、数と一時のロックは資格の行、永久のロックは `users.status` security_locked(移すのは user の `userService.lockForSecurity`)。管理者のロックの解除(security_locked から戻す)は userLifecycle の項目 `sessionInvalidation` が資格の行も消す。仕組みは [Internals.md](Internals.md) の「自前のパスワードのロック」
-- 自前の store(`credentialStore.ts`): accountId = 自前の身元の subject、ハッシュは資格の行。メールで引く = `findLocalUserByEmail`(user の `listActiveByEmail` = 同じメールの論理削除されていない行のうち、自前の身元を持つ最初の行。自前のログインと dev-admin も使う)で、自前の身元が在る時だけ。ハッシュを書く = 資格の行。メールは自前の身元の利用者の行(user の `localCredentials`)
+- メールで自前のアカウントを引く: `findLocalUserByEmail(email, tx?)`(`identity/findLocalUserByEmail.ts`)→ `{ user, identity }` \| null。user の `listActiveByEmail`(同じメールの論理削除されていない行)のうち、自前の身元を持つ最初の行。自前のログイン・メールの登録の確かめ・dev-admin が使う
 - user の受け口 userProviderAccount の auth の項目: 作り手は `linkLocalAccount`(自前の身元・login の許可・パスワードの資格を呼び手の TX で)。読み `localAccountOf`・`loginIssuersOf`(user は auth を読まないので、アカウントの種類と身元はこの項目から)
   - 以前の土台のアカウントだけを持つ論理削除済みの人の作り直し: `formerAccountOf(userId, tx?)` → `{ subject }` \| null(`deletedFormerAccountOf`)で見つけ、行を戻した後に同じ取引で `giveOwnAccount({ userId, passwordHash }, tx)`(`giveOwnCredential` の上書きあり)を呼ぶ
 - 集計の口: `loginIssuersOf(userIds)`(利用者ごとのログインの発行元)・`countUsersByLoginIssuer(利用者の id の副問い合わせ)`(発行元ごとの数、身元の無い利用者は issuer null。analytics の登録の内訳が読む)

@@ -6,7 +6,7 @@
 
 - 置き場: サーバーの処理 `services/server/`(セッション `session/`・ページの守りに渡す部品 `authorization.ts`・API の Factory に渡す部品 `apiAccess.ts`・強制失効・登録の流れ `signup/`(券・本登録の送信)・確かめのリンク `verificationLinks/`・ログイン・認証のメール)| `/api/auth/*` を呼ぶ ClientService `services/client/` | 公開 hook `hooks/` | 部品 `components/`(SMS 認証の部品は core/phoneVerification、デモのログインは core/demo)| 連絡の定義 `plugs/messages/` | API の Factory の利用者の束 `plugs/routeFactoryUser/session.ts`(点 routeFactoryUser の上流の項目、1 行スイッチ。既定 `session.default.ts`、fork は差替点 `authRouteFactoryUser` で替える)| ページの守りの利用者の束 `plugs/pageGuardUser/session.ts`(点 pageGuardUser の上流の項目、1 行スイッチ。既定 `session.default.ts`、fork は差替点 `authPageGuardUser` で替える)
 - 文書の分け方: 口の契約・形・誤りのコードは `API.md`、仕組み(セッション・クレーム・身元と用途の表・ページの認可・置き場所の検査)は `Internals.md`
-- Firebase のアカウントを消す副作用は、節目の tx の段で送り箱に積むだけ(取引の中で提供元を呼ばない。どの場面の tx の段でも `getAuthOperations` を呼ぶと `ProviderCallInSceneTxError`、`authPort.ts`): 項目 `plugs/userLifecycle/providerAccount.ts` が hardDeleting で次の 2 つを積む。処理の項目は `plugs/outboxHandlers/`(在らないアカウントは成功 = 何度届いても同じ)
+- Firebase のアカウントを消す副作用は、節目の tx の段で送り箱に積むだけ(取引の中で提供元を呼ばない): 項目 `plugs/userLifecycle/providerAccount.ts` が hardDeleting で次の 2 つを積む。処理の項目は `plugs/outboxHandlers/`(在らないアカウントは成功 = 何度届いても同じ)
 - ban・ロック・退会・パスワードの変更で外へ積む物は無い: セッションの失効は自分の DB の境界時刻と監査だけ(`plugs/userLifecycle/sessionInvalidation.ts`・`services/server/sessionInvalidation.ts`)
   - カスタムトークンのアカウント(Firebase の uid = users.id。`createFirebaseToken`・`localLogin` が、チャットと既定の Firebase アプリのサインインの写しのために発行): 物理削除の hardDeleting で `auth.deleteCustomTokenAccount` を積む。条件は発行と同じ(Firebase の鍵がある = `customTokenAccountsExist`。uid は本人の id なので共有の守りは通さない)。在らなくても成功。送り箱が閉じている(開く条件は変えていない: 自前の認証で Firebase の鍵だけある fork)時は積まずに警告を 1 行残し、物理削除は止めない(アカウントは残る)
     - Firebase の鍵はあるが Firebase Auth を一度も用意していないプロジェクトでは、`auth/configuration-not-found` を「消す物が無い」として警告つきの済みにする(公式の説明は無く、実物の応答で見た)。この仕事だけの扱いで、ほかの仕事は誤りのまま
@@ -16,15 +16,14 @@
     - 走る時に、まだ誰かのアカウントか(`isAppAccount`)を見て、そうなら消さずに 1 行残して済み。在らなくても済み、ほかの誤りは再試行と隔離
   - 積めない時の警告は 1 つの形 `firebase accounts kept on hard delete`: `reason` = `outbox_closed`(送り箱が閉)か `firebase_not_configured`(以前の Firebase の身元を持つ人なのに鍵か projectId が無い)、`kinds` = 積めなかった仕事。誰の事かは書かない
 - ログインの名前(メール)・パスワード・電話番号は提供元へ写さない(利用者の行と自前の資格の行だけが持つ)
-- 送り箱は上流で既定の開(機能 outbox)。認証の口に firebase を選ぶと宣言の `requiresFeatures: ["outbox"]` で、閉じたままなら生成と検査が止まる。自前の local だけの fork は `src/config/featureGate/switches.config.ts` で閉じてよい
+- 送り箱は上流で既定の開(機能 outbox)。鍵を保存する用途も Firebase の鍵も使わない fork は `src/config/featureGate/switches.config.ts` で閉じてよい
   - auth が送り箱を読むのは `services/server/outboxScope.ts` だけ(門番で確かめる: auth は常設、送り箱は閉じうる): 開 = `withOutbox`・`enqueueOutbox`(押すのは withOutbox のコミットの後か入口の合図、手で押さない)、閉 = ふつうの取引で回し、積むと `OutboxClosedError`(開く条件 D58 (5) が破れた設定 = 鍵を保存する用途を閉じた送り箱で使った)。節目の項目・つながりの道はここから積む。処理の項目は道具を `ctx.requireDep(name)` で取る(送り箱の値を import しない)
-- 提供元(口 auth、[lib/authBackend](../../../lib/authBackend/README.md))はサーバーのサービスから `services/server/authPort.ts` の `getAuthOperations(tx?)` だけで呼ぶ(選んだ実装に local の store `credentialStore.ts` を束ねた操作)。サービスは Firebase Admin を直に呼ばない。例外はカスタムトークン(`createFirebaseToken`・`localLogin`。チャットと既定の Firebase アプリのサインインの写しのため、口の外)
+- 利用者のパスワードは自前だけ(持ち主を選ぶ口は無い)。サービスが Firebase Admin を直に呼ぶのはカスタムトークン(`createFirebaseToken`・`localLogin`。チャットと既定の Firebase アプリのサインインの写しのため)と、物理削除の送り箱の処理だけ
   - 運用のタスク `pnpm task auth:phone-provider-unlink`(`scripts/tasks/`)も Admin を直に呼ぶ: アプリの利用者のアカウントから電話番号を外す(前の番号は提供元に要らない)。旗なし = 試し走り、`-- --apply` = 本実行。出すのは件数だけで、何度でも打てる
     - 持ち主は同じ段階の DB に聞くので段階ごとに 1 回打つ。`notOurs` が多い時は、同じ Firebase を使う別の段階のアカウントのことがある
 - 画面のログイン・ログアウト・パスワードの変更は、フックがアプリの API の client サービス(`services/client/localLogin.ts`・`logout.ts`・`account.ts`)を直に呼ぶ。提供元は読まない
   - 画面が Firebase を直に呼ぶ所: セッションの写しとしてのサインイン(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン)、デモの画面(Google のリダイレクト・ポップアップ)
-  - local の store = 自前の身元とパスワードの資格(`credentialStore.ts`、API.md「利用者のアカウントの読み口」)。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)。自前のアカウントを作るのは利用者の行を書く取引: 同じメールを確かめ、ハッシュを取引の前に作り、行と同じ取引で自前の身元(subject = 新しい UUID)・用途 login の許可・パスワードの資格を書く(本登録の送信 = `giveOwnCredential`、管理画面とデモの作成・最初の管理者 `/admin/setup` = 受け口 userProviderAccount の `linkLocalAccount`)
-  - 口の誤りは各サービスが今までの DomainError(同じ文言・状態コード)に写す。未設定(`BackendNotConfiguredError` の子)は写さず素通し(`rethrowIfNotConfigured`)
+  - メールで自前のアカウントを引く = `identity/findLocalUserByEmail.ts`。自前のアカウントを作るのは利用者の行を書く取引: 同じメールを確かめ、ハッシュを取引の前に作り、行と同じ取引で自前の身元(subject = 新しい UUID)・用途 login の許可・パスワードの資格を書く(本登録の送信 = `giveOwnCredential`、管理画面とデモの作成・最初の管理者 `/admin/setup` = 受け口 userProviderAccount の `linkLocalAccount`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
 
 ### アカウントとプロバイダ
@@ -32,8 +31,8 @@
 - 1 メール 1 アカウント(D73): 同じメールアドレスの `users` 行は 1 つだけ(正規化した形の部分一意 `users_email_uq`、退会・論理削除の行も)。別の登録経路は同じ利用者に身元を足す
   - Gmail(gmail.com = googlemail.com)は点だけが違うアドレスも同じ人と見る(D178): 新規登録は「登録済み」、メールの変更はほかの人の物なら 409 `email_taken`(自分の点違いへは変えられる)。保存するアドレスと送り先は入力のまま。ログインと再設定は登録したアドレスとぴったり同じ入力だけ。前からある点違いの組はそのまま使える
 - 利用者の識別キーは身元 `(issuer, subject)`(身元の表 `auth_identities`、Internals「身元と用途の表」。ログインの道は 02-5 からここを引く)。メールアドレスは識別キーではない
-- 身元の種類(発行元): 選んだ口の実装のアカウント(Firebase = `https://securetoken.google.com/<projectId>`、subject = Firebase UID)・自前 `"local"`(自前のパスワードの人。口 auth が local なら新規登録・再設定・マイページの設定・管理画面の作成のどれでもでき、firebase なら管理者だけ。Firebase に依存せず、身元 "local" のパスワードの資格 `auth_password_credentials` で認証。ロックの数も資格の行、D97)
-  - 自前の身元とパスワードは 1 人に 1 つ。口 auth を firebase から local に移すと、一般の利用者は再設定(か管理者の設定)で自前のパスワードを決めるまでメールとパスワードで入れない。答えの一覧は [Internals.md](Internals.md) の「以前の土台の人」
+- 身元の種類(発行元): 自前 `"local"`(自前のパスワードの人。新規登録・再設定・マイページの設定・管理画面の作成のどれでもできる。Firebase に依存せず、身元 "local" のパスワードの資格 `auth_password_credentials` で認証。ロックの数も資格の行、D97)・以前の Firebase のアカウント(`https://securetoken.google.com/<projectId>`、subject = Firebase UID。ログインには使えない)
+  - 自前の身元とパスワードは 1 人に 1 つ。以前の Firebase のアカウントだけを持つ人は、再設定(か管理者の設定)で自前のパスワードを決めるまでメールとパスワードで入れない。答えの一覧は [Internals.md](Internals.md) の「以前の土台の人」
   - 外部の提供元(LINE・Google・X): 提供元の項目(lib authBackend の connectionProviders)の入口 `/api/auth/connections/<提供元>/start` から画面を移して入る(身元は `auth_identities`、Usage「外部の提供元のつながり」)。出すかと順は `authConfig.loginEntries`(Usage「ログインの入口」)
 - 管理者と一般ユーザーは単一の `users` テーブル。区別は `role`(ロールカテゴリ admin / user)で、身元の種類とは独立
 - スキーマの分担: user ドメインがユーザー属性のスキーマを持ち、auth はそれを拡張して認証文脈の検証(パスワード確認・認証情報の整合性など)を加える(`entities/schema.ts`)
@@ -111,7 +110,7 @@ if (!identity) throw new DomainError("ユーザー情報が見つかりません
   - 身元の行・用途ごとの許可(提供元が許した範囲・最後の認証の時刻)・鍵(用途の `keyStorage` の枠だけ、暗号にして)・情報の入れ物(用途の頼む項目の和)。新しい許可ごとに用途の項目の `granted` と監査 `auth.connection.granted`
   - 用途 login を新しく足したら、取引の後に知らせ `auth.loginAdded`(メールのある利用者だけ)
 - 解除(`connections/removeUse.ts` の `removeConnection`、ルート `DELETE /api/me/connections/[provider]`): ログイン中のセッションだけで足りる。1 つの取引で、その提供元の身元の許可を全部外す
-  - その身元が最後のログインの方法(ログインに使えるほかの身元が無い)なら外させない(409)。数えるのは login の許可を持つ身元で、自前のパスワードの身元も入る。口 auth を自前に移した後は、以前の土台(Firebase)の身元を数えない(もうログインできない)
+  - その身元が最後のログインの方法(ログインに使えるほかの身元が無い)なら外させない(409)。数えるのは login の許可を持つ身元で、自前のパスワードの身元も入る。以前の土台(Firebase)の身元は数えない(もうログインできない)
   - 許可ごとに: 許可を消し、用途の項目の `removed`(理由 user | admin | provider | withdrawn)と監査 `auth.connection.removed`
   - 残る許可のどれも頼まない情報を消す。どれも指さない鍵は使えない印を付けて送り箱 `auth.revokeProviderKey` で提供元の側で取り消してから消す(取り消しの処理は入口の道具 `connectionProviders` を cron の outbox-dispatch から受ける。押す時は保留)
   - 許可も鍵も残らない身元の行を消す(本体 `removeGrantInTx` は退会の節目と共有)
@@ -184,7 +183,7 @@ return response;
 - 管理者が見る利用者の資格の要約: `useAdminCredentialSummary(userId)` → `services/client/adminCredentialSummary.ts` → `GET /api/admin/user/[userId]/credentials`(管理のユーザー管理モーダルの認証のタブがパスワードの欄を `canSetPassword` で出し分ける)
 - 新規登録(`/signup`・`/entry` → メールの `/auth/continue` の『続ける』か外部の提供元 → `/signup/register` → `/signup/complete` のようこそ): Firebase のメールリンクは使わない(D8 D67)。hook・部品・同意の差し込みの欄は `API.md`「新規登録の画面」
 - 利用者のログイン(`/login`): セクションコンテナ `UserLogin` = 外部ログインの失敗の知らせ `LoginErrorMessage`(`?login_error=<code>` を loader が検めて渡す、コードごとの決まった文言)+ メールのフォームの部品 `UserLoginEmailForm` + 外部のログインの入口 `LoginEntries` + 新規登録へのリンク。入口は loader が `listLoginEntries(connectionProviderRegistry, { redirectTo })` で作り props `loginEntries` で渡す(`/signup`・`/entry` も同じで、そこでは `LoginEntries` に `intent="signup"`。使える組が無ければ何も出ない)。`email_unavailable` の知らせは問い合わせの道も出す。手段を替える fork は自分の Screen(`_components/`)で `UserLoginEmailForm`(入口 `@/domains/core/auth/components/UserLogin`)と自分の手段を並べる(フォームを写さない。部品の中身は `API.md`「ログイン form」)
-- 管理者ログイン: `AdminLogin` + `useAdminLogin` → `POST /api/auth/local/login`(自前のパスワードで入れる人だけ: 管理者の区分はいつも、一般の利用者は口 auth が local でスイッチ `userEmailPassword` が入の時。ほかは 403。失敗は `loginAudit` で記録)
+- 管理者ログイン: `AdminLogin` + `useAdminLogin` → `POST /api/auth/local/login`(自前のパスワードで入れる人だけ: 管理者の区分はいつも、一般の利用者はスイッチ `userEmailPassword` が入の時。ほかは 403。失敗は `loginAudit` で記録)
 - 自前のパスワードの続けての失敗のロック: 値は `authConfig.authLockout`(ロールの区分ごと、上書き `src/config/domains/auth.config.ts`)。上流の値 = 管理者は 5 回から毎回 30 分・15 回で永久(管理者が解く)、一般の利用者は 5 回から 1・5・15・30・60 分(60 を繰り返す)で永久にはしない。抜け道はパスワードの再設定。仕組みは [Internals.md](Internals.md) の「自前のパスワードのロック」
   - 一般の利用者には、続くロックの最初の 1 回だけメール `auth.loginLocked` で知らせる(数が 0 に戻った後のロックでまた 1 回)。退会者・メールの無い人・管理者には送らない
   - 送り箱(機能 `outbox`)から送る。送り箱を閉じた fork では応答の後に 1 回だけ試し、失敗は warn だけ(届かないことがある)
@@ -226,7 +225,7 @@ return response;
 
 ## Extension
 
-- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `loginEntries`(ログインの入口の並び = 提供元の項目の名前、既定 `[]` = 使える組の全部。Usage「ログインの入口」)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`userEmailPassword`(一般の利用者 = 区分が admin でない人がメール + パスワードを使えるか、既定 `true`。ログイン・メールでの新規登録(/signup・/entry)・パスワードを忘れた / 再設定・マイページのパスワードの設定 / 変更。`false` = どれもサーバーが断る(403 `email_password_closed`、忘れた / 再設定は持たない人と同じ 404 `account_not_found`)。画面も読む: ログインのメールのフォーム・/signup と /entry のメールの form・『パスワードを忘れた方』を出さず、/forgot-password とマイページのパスワードの画面は notFound(マイページのパスワードは `emailPasswordOpenFor` で管理者は開)、/password/reset は開けたまま(リンクごとにサーバーが断る)。管理者はいつも使える。判断 `services/server/emailPassword.ts`。パスワードの置き場は選んだ口 auth の実装: local = 全ての区分が自前、firebase = 管理者だけ自前・一般の利用者は Firebase)・`withdrawn`(退会した人が戻った時、全入口: `rejoin` | `refuse`、既定 `rejoin`)・`withdrawnRefusal`(断る時の文言 `message` と問い合わせの道 `contactPath`)・`links`(確かめのリンクの寿命・宛先ごとの回数)・`registrationTicket`(登録の券の寿命)・`connections`(外部の提供元 × 用途の入切と求める情報 `{ [提供元]: { [用途]: { enabled, info? } } }`、書いていない組は閉。既定 line の login・notify と google の login と x の api が開、x の login は閉。鍵の揃わない提供元は項目の isConfigured が隠す。鍵・秘密は env)・`rateLimitWarning`(重複登録の警告の文言)
+- 設定: 持ち主 `config.ts`(既定・型 `AuthOverride`・合成 `authConfig`)、上書き `src/config/domains/auth.config.ts`(値はリテラル、fork 独自の鍵は上書きの `export type Extra`)。鍵: `loginEntries`(ログインの入口の並び = 提供元の項目の名前、既定 `[]` = 使える組の全部。Usage「ログインの入口」)・`signup`(遷移先・進捗の表示・パスワード入力のモード・ロール選択・メール認証後の動作・Hide My Email の扱い)・`userEmailPassword`(一般の利用者 = 区分が admin でない人がメール + パスワードを使えるか、既定 `true`。ログイン・メールでの新規登録(/signup・/entry)・パスワードを忘れた / 再設定・マイページのパスワードの設定 / 変更。`false` = どれもサーバーが断る(403 `email_password_closed`、忘れた / 再設定は持たない人と同じ 404 `account_not_found`)。画面も読む: ログインのメールのフォーム・/signup と /entry のメールの form・『パスワードを忘れた方』を出さず、/forgot-password とマイページのパスワードの画面は notFound(マイページのパスワードは `emailPasswordOpenFor` で管理者は開)、/password/reset は開けたまま(リンクごとにサーバーが断る)。管理者はいつも使える。判断 `services/server/emailPassword.ts`。パスワードは全ての区分が自前)・`withdrawn`(退会した人が戻った時、全入口: `rejoin` | `refuse`、既定 `rejoin`)・`withdrawnRefusal`(断る時の文言 `message` と問い合わせの道 `contactPath`)・`links`(確かめのリンクの寿命・宛先ごとの回数)・`registrationTicket`(登録の券の寿命)・`connections`(外部の提供元 × 用途の入切と求める情報 `{ [提供元]: { [用途]: { enabled, info? } } }`、書いていない組は閉。既定 line の login・notify と google の login と x の api が開、x の login は閉。鍵の揃わない提供元は項目の isConfigured が隠す。鍵・秘密は env)・`rateLimitWarning`(重複登録の警告の文言)
 - ほかの置き場: サインアップの入切 = 門番の規則 `signup`・mode = `user/config.ts` の `signupMode`・セッション Cookie = `lib/jwt`・メールチェック = `lib/spamGuard`
 - メールの見た目を替える fork はレイアウトの描き方の `.replace`、文言は上書きの `values`
 - 登録の後の処理は milestone の定義(`user_registered`)を置く(Usage「登録の流れ」)
@@ -268,6 +267,6 @@ return response;
 - [lib/routeFactory](../../../lib/routeFactory/README.md) — API ルートの認可
 - [lib/screens](../../../lib/screens/README.md) — page / Screen / loader 構造
 - [referral](../referral/README.md) / [userAcquisition](../userAcquisition/README.md) — 招待コード・流入経路
-- [lib/authBackend](../../../lib/authBackend/README.md) — 認証の口(提供元の操作、選ぶ点 auth)
+- [lib/authBackend](../../../lib/authBackend/README.md) — 提供元の項目の増設点・自前のパスワードの照合・身元の言葉
 - [lib/firebase](../../../lib/firebase/README.md) — Firebase 設定・未設定モード
 - [phoneVerification](../phoneVerification/README.md) — SMS 認証(電話番号の認証)(部品・hook・API `/api/phone-verification/*`)

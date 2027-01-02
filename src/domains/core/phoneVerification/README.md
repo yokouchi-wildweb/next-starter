@@ -4,7 +4,7 @@
 
 - SMS 認証(電話番号の認証)。利用者の電話番号を確かめ、認証済みの印を user の列(`phoneNumber`・`phoneVerifiedAt`)に書く core ドメイン
 - 表は `phone_verification_codes` の 1 つ。サーバーがコードを作って照合する実装を選んだ時だけ使い、firebase・`none` では読み書きしない
-- コードを送って照合するのは口 `phoneVerification`(lib [phoneVerificationBackend](../../../lib/phoneVerificationBackend/README.md)、上流の実装は firebase と twilio)。パスワードの持ち方(口 `auth`)とは独立で、番号をログインのアカウントに結ばない
+- コードを送って照合するのは口 `phoneVerification`(lib [phoneVerificationBackend](../../../lib/phoneVerificationBackend/README.md)、上流の実装は firebase と twilio)。パスワードとは独立で、番号をログインのアカウントに結ばない
 - 業者の側の準備: firebase は [SMS認証（電話番号認証）のセットアップ方法](../../../../docs/setup/SMS認証（電話番号認証）のセットアップ方法.md)、twilio は [Twilio(SMS の送信)](../../../../docs/setup/services/twilio.md)
 - 使う時・直す時の決まりは札 .claude/rules/items/domains/phoneVerification.md にある
 

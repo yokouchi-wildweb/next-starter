@@ -1,13 +1,13 @@
 // src/domains/core/user/services/server/creation/console/restoreLookup.db.test.ts
 // 管理画面の作成が、ソフトデリート済みの同じメールの行を拾う決まりの実 DB テスト。DATABASE_URL が無ければ skip。
-// - 口 auth が local: 一般の人の作り直しは同じ users.id が戻り、新しいパスワードが自前の資格に入る
+// - 一般の人の作り直しは同じ users.id が戻り、新しいパスワードが自前の資格に入る
 // - 管理者の作成は一般の人の行を拾わない(409)、一般の作成は管理者の行を拾わない(409)、管理者の作り直しは同じ行が戻る
 // - 以前の土台(Firebase)の身元だけの行: 一般も管理者も同じ users.id が戻り、自前の資格が付き、前の身元と許可は残る。
-//   途中の失敗は全部が戻る。区分違い・居る人・アカウントの無い行・デモの作成・firebase を選んだ時は 409
+//   途中の失敗は全部が戻る。区分違い・居る人・アカウントの無い行・デモの作成は 409
 // 利用者を書いて試し、最後に消す(身元・資格・状態の履歴は利用者の行と一緒に消える。監査の行は残る)
 // 実行: pnpm test --db src/domains/core/user/services/server/creation/console/restoreLookup.db.test.ts
 
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -28,7 +28,6 @@ async function load() {
   const { eq, inArray } = await import("drizzle-orm");
   const { UserTable } = await import("@/domains/core/user/entities/drizzle");
   const { runAsSystem } = await import("@/lib/audit/server");
-  const { authBackendStatus } = await import("@/lib/authBackend/server");
   const { hashPassword, verifyPassword } = await import("@/lib/passwordHash/server");
   const store = await import("@/domains/core/auth/services/server/connections/store");
   const { createAdmin } = await import("./createAdmin");
@@ -39,7 +38,6 @@ async function load() {
   return {
     db, eq, inArray, UserTable, runAsSystem, hashPassword, verifyPassword, store, createAdmin, createDemoUser, createGeneralUser, linkLoginIdentity,
     item: providerAccountItem(),
-    status: authBackendStatus as { selected: string | null },
   };
 }
 let m: Awaited<ReturnType<typeof load>>;
@@ -79,22 +77,16 @@ async function stateOf(id: string) {
 }
 
 describe("管理画面の作成が拾うソフトデリート済みの行(実 DB)", { skip }, () => {
-  let selected: string | null = null;
   before(async () => {
     m = await load();
-    selected = m.status.selected;
-  });
-  beforeEach(() => {
-    m.status.selected = "local";
   });
   after(async () => {
-    m.status.selected = selected;
     if (userIds.length > 0) await m.db.delete(m.UserTable).where(m.inArray(m.UserTable.id, userIds));
     await (m.db as unknown as { $client?: { end: () => Promise<void> } }).$client?.end();
   });
 
   for (const role of ["user", "admin"] as const) {
-    test(`local: ${role} の作り直しは同じ users.id が戻り、新しいパスワードが入る`, async () => {
+    test(`${role} の作り直しは同じ users.id が戻り、新しいパスワードが入る`, async () => {
       const id = await makeDeleted(role, true);
       const create = role === "admin" ? m.createAdmin : m.createGeneralUser;
       const user = await m.runAsSystem(() => create({ ...inputOf(id), role }));
@@ -104,7 +96,7 @@ describe("管理画面の作成が拾うソフトデリート済みの行(実 DB
     });
   }
 
-  test("local: 管理者の作成は一般の人の行を拾わず 409、一般の作成は管理者の行を拾わず 409(行はそのまま)", async () => {
+  test("管理者の作成は一般の人の行を拾わず 409、一般の作成は管理者の行を拾わず 409(行はそのまま)", async () => {
     const general = await makeDeleted("user", true);
     const admin = await makeDeleted("admin", true);
     const before = [await stateOf(general), await stateOf(admin)];
@@ -114,7 +106,7 @@ describe("管理画面の作成が拾うソフトデリート済みの行(実 DB
   });
 
   for (const role of ["user", "admin"] as const) {
-    test(`local: 以前の土台の身元だけの ${role} も同じ users.id が戻り、自前の資格が付き、前の身元と許可は残る`, async () => {
+    test(`以前の土台の身元だけの ${role} も同じ users.id が戻り、自前の資格が付き、前の身元と許可は残る`, async () => {
       const id = await makeFormer(role);
       const create = role === "admin" ? m.createAdmin : m.createGeneralUser;
       const user = await m.runAsSystem(() => create({ ...inputOf(id), role }));
@@ -125,7 +117,7 @@ describe("管理画面の作成が拾うソフトデリート済みの行(実 DB
     });
   }
 
-  test("local: 以前の土台の人の作り直しが資格を書いた後で失敗したら、行はソフトデリートのまま何も残らない", async (t) => {
+  test("以前の土台の人の作り直しが資格を書いた後で失敗したら、行はソフトデリートのまま何も残らない", async (t) => {
     const id = await makeFormer("user");
     const before = await stateOf(id);
     const give = m.item.giveOwnAccount;
@@ -141,7 +133,7 @@ describe("管理画面の作成が拾うソフトデリート済みの行(実 DB
     assert.deepEqual(await grantsOf(id), [`login:former-${id}`]);
   });
 
-  test("local: 以前の土台の人でも、区分違い・居る人・デモの作成は 409、アカウントの無い行も 409(行はそのまま)", async () => {
+  test("以前の土台の人でも、区分違い・居る人・デモの作成は 409、アカウントの無い行も 409(行はそのまま)", async () => {
     const general = await makeFormer("user");
     const admin = await makeFormer("admin");
     const live = await makeFormer("user", false);
@@ -154,12 +146,5 @@ describe("管理画面の作成が拾うソフトデリート済みの行(実 DB
     await assert.rejects(m.runAsSystem(() => m.createGeneralUser(inputOf(bare))), isConflict);
     await assert.rejects(m.runAsSystem(() => m.createDemoUser({ ...inputOf(general), role: "user" } as never)), isConflict);
     assert.deepEqual(await Promise.all(ids.map(stateOf)), before);
-  });
-
-  test("firebase: 以前の土台の判断は働かず、Firebase の身元だけの管理者の行は 409", async () => {
-    m.status.selected = "firebase";
-    const admin = await makeFormer("admin");
-    await assert.rejects(m.runAsSystem(() => m.createAdmin(inputOf(admin))), isConflict);
-    assert.equal((await stateOf(admin)).deleted, true);
   });
 });

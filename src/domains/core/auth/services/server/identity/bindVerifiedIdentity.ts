@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/identity/bindVerifiedIdentity.ts
 //
-// 口 auth で照合した資格(VerifiedCredential)を利用者に結び付ける 1 つの関数(auth.bindIdentity、D13 D100)。
+// 確かめた資格(VerifiedCredential)を利用者に結び付ける 1 つの関数(auth.bindIdentity、D13 D100)。
 // ログイン・本登録・仮登録・提供元の項目でのログインが全部ここを通る(付け替えは発行する所の側)。
 // - 利用者を引く: 身元(iss = issuer、accountId = subject)で身元の表 auth_identities(./findByIdentity.ts)。
 //   居なければ null(404・400・作るは呼び手が決める)

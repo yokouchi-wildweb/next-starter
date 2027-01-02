@@ -3,7 +3,7 @@
 // トークンが運ぶ値(auth.sessionClaims)の読み書きの検査(DB・秘密鍵なし)。
 // - 運ぶ値のクレーム(auth_time・amr・デモ以外の idn)の無いトークンは受けない(D105: 1 回ログインし直す)。旧 2 クレームは読まない
 // - 書いたクレームを読むと同じ値に戻る。身元の無い道(デモ)は idn を書かない
-// - 口 auth の照合の結果から作る値(時刻・手段・身元 = iss と id)
+// - 確かめた資格から作る値(時刻・手段・身元 = iss と id)
 // 実行: pnpm test src/domains/core/auth/services/server/session/carried.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";

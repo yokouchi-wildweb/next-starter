@@ -80,13 +80,7 @@ passwordRuleSchema.safeParse(" password123"); // 失敗: 先頭と末尾に空�
 - 受ける範囲: memCost 1〜14・rounds 1〜8(Firebase が受け付ける範囲)・塩 1〜64 バイト・digest 16〜128 バイト。外の値は知らない形で、計算しない。digest の長さは署名鍵と同じ(Firebase の鍵は 64 バイト)
 - 鍵が空・読めない・保存の値を作った鍵と違う時は `FirebaseScryptKeysError` を投げる。こちらの設定の誤りなので、パスワード違いと数えない。文は env の名前だけで、値は入れない。`DomainError` ではないので、画面に出るのは一般の障害の文
 - 新しく持ち込む道具は無い。在るのは、前に持ち込んだ人が次にログインするまでの照合だけ
-- 鍵の入れ方(持ち込んだ人の居る段階ごとに、手で): Firebase コンソール > Authentication > Users > 右上の ⋮ > パスワード ハッシュのパラメータ の 4 つを、env の `FIREBASE_PASSWORD_HASH_SIGNER_KEY`・`_SALT_SEPARATOR`・`_ROUNDS`・`_MEM_COST` に写す
-  - 持ち込んだ時と同じプロジェクトの物だけが使える。本番は `pnpm ops setup env-production`(`.env.production`)か `pnpm ops vercel env-add`(Vercel)で書く。秘密の値なので画面や記録に出さない
-- 鍵を env から消してよいのは、その段階の DB で次の数が 0 になった後。残っている人は、鍵が無いと正しいパスワードでもログインできない
-
-```bash
-pnpm ops db inspect query "SELECT count(*) FROM auth_password_credentials WHERE hash_method = 'firebase-scrypt'" --env production
-```
+- 鍵の入れ方と、env から消してよい時: [docs/setup/services/firebasePasswordHash.md](../../../docs/setup/services/firebasePasswordHash.md)
 
 ### パスワードの決まり
 

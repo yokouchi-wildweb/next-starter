@@ -1,9 +1,8 @@
 // useFirebaseAuthSync の検査(jsdom の上でフックを動かす。Firebase・HTTP は偽物)。
-// - セッションがあり Firebase が未サインイン: カスタムトークンでサインインする(どの実装でも)
-// - 口 auth が firebase でない時: 前の人のサインインが残っていれば外して今の人で入り直す / 未ログインなら外すだけ / 同じ人なら触らない / 取り直しに失敗しても前の人は残らない
+// - セッションがあり Firebase が未サインイン: カスタムトークンでサインインする
+// - 前の人のサインインが残っていれば外して今の人で入り直す / 未ログインなら外すだけ / 同じ人なら触らない / 取り直しに失敗しても前の人は残らない
 // - ほかのタブが後から入れたサインインは触らない(未ログインのタブでも、別の人のタブでも)/ 外されたら 1 回だけ入り直す
 // - 同期の途中のログアウト: 前の人を入れない(トークンの途中・サインインの途中)。次の人の確かめも飛ばさない
-// - 口 auth が firebase の時: 提供元の uid は users.id と違うので触らない
 // 実行: pnpm test src/domains/core/auth/hooks/useFirebaseAuthSync.test.tsx
 // (package.json に type: module が無いので tsx は CJS として読む = top-level await 不可 → before() で import)
 import { after, before, beforeEach, mock, test } from "node:test";
@@ -68,8 +67,6 @@ mock.module(pathToFileURL(require.resolve("firebase/auth")).href, {
   },
 });
 mock.module("@/lib/firebase/client", { namedExports: { auth: { get currentUser() { return current; } }, isFirebaseClientConfigured: () => true } });
-const backend = { selected: "local" };
-mock.module("@/lib/authBackend/client", { namedExports: { authClientBackendStatus: backend } });
 
 let session: SessionUser | null = null;
 mock.module("@/domains/core/auth/services/client/firebaseToken", {
@@ -100,7 +97,6 @@ beforeEach(() => {
   tokenGate = null;
   signInGate = null;
   tokenRequests = 0;
-  backend.selected = "local";
   calls.length = 0;
 });
 
@@ -125,30 +121,25 @@ async function open(userId: string | null): Promise<void> {
   await tab.close();
 }
 
-test("セッションがあり Firebase が未サインイン: カスタムトークンでサインインする(どの実装でも)", async () => {
-  for (const selected of ["local", "firebase"]) {
-    Object.assign(backend, { selected });
-    current = null;
-    calls.length = 0;
-    await open("u1");
-    assert.deepEqual([calls, current], [["signIn:u1"], { uid: "u1" }], selected);
-  }
+test("セッションがあり Firebase が未サインイン: カスタムトークンでサインインする", async () => {
+  await open("u1");
+  assert.deepEqual([calls, current], [["signIn:u1"], { uid: "u1" }]);
 });
 
-test("local: 前の人(管理者)のサインインが残っていれば、外して今の人で入り直す", async () => {
+test("前の人(管理者)のサインインが残っていれば、外して今の人で入り直す", async () => {
   current = { uid: "admin-1" };
   await open("u1");
   assert.deepEqual([calls, current], [["signOut", "signIn:u1"], { uid: "u1" }]);
 });
 
-test("local: 取り直しに失敗しても、前の人のサインインは残らない", async () => {
+test("取り直しに失敗しても、前の人のサインインは残らない", async () => {
   current = { uid: "admin-1" };
   tokenFails = true;
   await open("u1");
   assert.deepEqual([calls, current], [["signOut"], null]);
 });
 
-test("local: 未ログイン(ログアウト・失効の後)ならサインアウトするだけ。同じ人なら触らない", async () => {
+test("未ログイン(ログアウト・失効の後)ならサインアウトするだけ。同じ人なら触らない", async () => {
   current = { uid: "u1" };
   await open("u1");
   assert.deepEqual(calls, []);
@@ -156,7 +147,7 @@ test("local: 未ログイン(ログアウト・失効の後)ならサインア�
   assert.deepEqual([calls, current], [["signOut"], null]);
 });
 
-test("local: 開いた後にほかのタブが入れたサインインは触らない(未ログインのタブ・別の人のタブ・同じ人の取り直しの後)", async () => {
+test("開いた後にほかのタブが入れたサインインは触らない(未ログインのタブ・別の人のタブ・同じ人の取り直しの後)", async () => {
   for (const userId of [null, "u1"]) {
     current = userId ? { uid: userId } : null;
     calls.length = 0;
@@ -168,7 +159,7 @@ test("local: 開いた後にほかのタブが入れたサインインは触ら�
   }
 });
 
-test("local: ほかのタブが外したら 1 回だけ入り直す。取り直しに失敗したら繰り返さない", async () => {
+test("ほかのタブが外したら 1 回だけ入り直す。取り直しに失敗したら繰り返さない", async () => {
   current = { uid: "u1" };
   const tab = await openTab("u1");
   await act(async () => change(null));
@@ -179,7 +170,7 @@ test("local: ほかのタブが外したら 1 回だけ入り直す。取り直�
   await tab.close();
 });
 
-test("local: トークンを待つ間にログアウトしたら、前の人でサインインしない", async () => {
+test("トークンを待つ間にログアウトしたら、前の人でサインインしない", async () => {
   const [wait, release] = gate();
   tokenGate = wait;
   const tab = await openTab("u1");
@@ -189,7 +180,7 @@ test("local: トークンを待つ間にログアウトしたら、前の人で�
   await tab.close();
 });
 
-test("local: サインインの途中でログアウトしたら、入った前の人を外す", async () => {
+test("サインインの途中でログアウトしたら、入った前の人を外す", async () => {
   const [wait, release] = gate();
   signInGate = wait;
   const tab = await openTab("u1");
@@ -199,7 +190,7 @@ test("local: サインインの途中でログアウトしたら、入った前�
   await tab.close();
 });
 
-test("local: 前の人の同期が途中でも、次の人の確かめを飛ばさない", async () => {
+test("前の人の同期が途中でも、次の人の確かめを飛ばさない", async () => {
   const [wait, release] = gate();
   tokenGate = wait;
   const tab = await openTab("u1");
@@ -209,12 +200,4 @@ test("local: 前の人の同期が途中でも、次の人の確かめを飛ば�
   await act(async () => release());
   assert.deepEqual([calls, current], [["signIn:u2"], { uid: "u2" }]);
   await tab.close();
-});
-
-test("firebase: 提供元のログインの uid は users.id と違うので触らない(未ログインでも)", async () => {
-  backend.selected = "firebase";
-  current = { uid: "provider-uid" };
-  await open("u1");
-  await open(null);
-  assert.deepEqual([calls, current], [[], { uid: "provider-uid" }]);
 });

@@ -31,7 +31,7 @@ export type EstablishSessionParams = {
   /** 応答の cookie(NextResponse の response.cookies) */
   cookies: ResponseCookies;
   /**
-   * 確かめた身元に結んだ利用者と運ぶ値(必須)。bindVerifiedIdentity(口 auth で照合した資格)か trustSystemIdentity(デモ)の戻り値だけ。
+   * 確かめた身元に結んだ利用者と運ぶ値(必須)。bindVerifiedIdentity(確かめた資格)か trustSystemIdentity(デモ)の戻り値だけ。
    * 形を真似た物は 500 で断る
    */
   identity: BoundIdentity;

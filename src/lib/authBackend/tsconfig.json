@@ -14,12 +14,6 @@
       "@/lib/appEnv/*": [
         "../appEnv/*"
       ],
-      "@/lib/backends": [
-        "../backends"
-      ],
-      "@/lib/backends/*": [
-        "../backends/*"
-      ],
       "@/lib/defineConfig": [
         "../defineConfig"
       ],
@@ -55,12 +49,6 @@
       ],
       "@/lib/setup/*": [
         "../setup/*"
-      ],
-      "@/lib/sharedLoad": [
-        "../sharedLoad"
-      ],
-      "@/lib/sharedLoad/*": [
-        "../sharedLoad/*"
       ]
     }
   },

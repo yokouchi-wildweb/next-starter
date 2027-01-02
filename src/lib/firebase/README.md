@@ -4,7 +4,7 @@
 
 Firebase SDK のクライアント・サーバーの初期化と、各種のユーティリティ。閉じた lib(`package.json` の exports)で、外からは 3 つの入口だけで読む。
 
-- `@/lib/firebase`(入口 `.`、client でも server でも読める): client の設定済みの判定 `isFirebaseClientConfigured`(純粋、SDK を読まず初期化しない。サーバーの起動時の知らせの読み手 `@/lib/authBackend` も読む)・誤り `FirebaseNotConfiguredError`・`hasFirebaseErrorCode`、鍵の正規化 `normalizeJsonString`(firebase-admin を読まない純粋な関数。`scripts/operations/storage/iam/iamGrant.ts` も読む)、設定の型 `FirebaseOverride` など
+- `@/lib/firebase`(入口 `.`、client でも server でも読める): client の設定済みの判定 `isFirebaseClientConfigured`(純粋、SDK を読まず初期化しない)・誤り `FirebaseNotConfiguredError`・`hasFirebaseErrorCode`、鍵の正規化 `normalizeJsonString`(firebase-admin を読まない純粋な関数。`scripts/operations/storage/iam/iamGrant.ts` も読む)、設定の型 `FirebaseOverride` など
 - `@/lib/firebase/client`(入口 `./client`、読み込むとブラウザの SDK の app を初期化する): `app`・`auth`・`fstore`・`isFirebaseClientConfigured`(`.` と同じ物)・Analytics(根の layout が手で描く常駐の部品 `FirebaseAnalytics` も)
 - `@/lib/firebase/server`(入口 `./server`、Admin SDK): `isFirebaseServerConfigured`・`getServerApp` / `Auth` / `Firestore` / `Storage`・Firebase Auth のユーザー操作
 - 設定: `config.ts`(既定 + 上書き `src/config/lib/firebase.config.ts`)。lib の中は env を読まない(Usage「設定」)
@@ -36,7 +36,7 @@ export default {
 - サーバーだけの値(`FirebaseServerConfig`: `serviceAccountKey`): 呼んだ時に読む関数。`./server` の中でだけ、Admin を使う時に毎回呼ぶ(読み込み時には読まない)。関数の本体は client にも載るが、値は載らない(埋め込まれるのは `NEXT_PUBLIC_*` だけ)
 - パスワードのハッシュの鍵(`passwordHashKeys`、サーバーだけの値): Firebase から持ち込んだパスワードを自前のログインで照らす時だけ要る 4 つ。1 つずつ、呼んだ時に読む関数。入口 `.` の `firebasePasswordHashKeys()` が 4 つの今の値を返す(空の物も字面のまま)
   - 読み手は `@/lib/authBackend` の自前の照合だけ。Admin SDK を読まずに済むように `./server` ではなく `.` に置く。client で呼んでも env が無いので値は出ない
-  - 埋め方と、消してよい時: [passwordHash の README](../passwordHash/README.md)「Firebase のハッシュ」。持ち込んだ人の居ないリポは空のまま(ほかの動きは変わらない)
+  - 埋め方と、消してよい時: [firebasePasswordHash](../../../docs/setup/services/firebasePasswordHash.md)。持ち込んだ人の居ないリポは空のまま(ほかの動きは変わらない)
 - 別の env の名前で読みたい fork は自分の上書きの右辺を変える
 
 ### Firebase Analytics を使う
@@ -169,8 +169,7 @@ useEffect(() => {
 `@/lib/firebase/server`（`server/authAdmin.ts`。Firebase Auth ユーザー操作。`uid` は Firebase のアカウントの id = その身元の subject）
 
 - `firebaseProjectId()` — 設定の projectId（空なら null）。Admin SDK を起こさないので、鍵の誤りで投げない
-- `getAuthUser(uid)` — 存在しなければ null
-- `deleteAuthUser(uid)` / `disableAuthUser(uid)` / `enableAuthUser(uid)` / `revokeAuthTokens(uid)` — 対象ユーザーが既に存在しない場合は警告ログのみで正常終了
+- `deleteAuthUser(uid)` — 対象ユーザーが既に存在しない場合は警告ログのみで正常終了
   - 正常終了にする誤りは `auth/user-not-found` だけ。権限の不足・API の停止・通信の失敗などは投げたまま
   - Firebase Auth を一度も用意していないプロジェクトの誤り `auth/configuration-not-found` も投げたまま。公式の説明は無く（SDK の説明は「指定した ID の設定が無い」だけ）、実物の応答で見た。「消す物が無い」と受け取るかは呼び手が決める（受け取るのは auth の送り箱の処理 `auth.deleteCustomTokenAccount` だけ）
 
