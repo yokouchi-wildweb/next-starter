@@ -1,4 +1,35 @@
 {
   "extends": "../../../tsconfig.json",
-  "include": ["**/*.ts", "**/*.tsx"]
+  "compilerOptions": {
+    "paths": {
+      "@/lib/defineConfig": [
+        "../defineConfig"
+      ],
+      "@/lib/defineConfig/*": [
+        "../defineConfig/*"
+      ],
+      "@/lib/plainObject": [
+        "../plainObject"
+      ],
+      "@/lib/plainObject/*": [
+        "../plainObject/*"
+      ],
+      "@/lib/webTracking": [
+        "../webTracking"
+      ],
+      "@/lib/webTracking/*": [
+        "../webTracking/*"
+      ],
+      "@lib-config/googleTag": [
+        "../../config/lib/googleTag.config.ts"
+      ],
+      "@lib-config/webTracking": [
+        "../../config/lib/webTracking.config.ts"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ]
 }

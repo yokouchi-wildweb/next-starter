@@ -40,7 +40,7 @@ export const extensionPoints = {
   },
   // 根に 1 度だけ描く、子を包まない常駐の部品(D362): 差す側の <ドメイン>/plugs/rootMounts/<名前>.tsx の export const mount(props なしの client の部品)。
   // 段は無い(並びは <差す側>/<名前>)。閉じたドメインの部品は門番が外す(enabled は持たない)。描くのは ./RootMounts.tsx(根の layout の 1 行)。
-  // 上流の lib の常駐(SiteThemeSync・GlobalToast・MicrosoftClarity など)は lib なので根の layout が手で描く。子を包む物は rootProviders
+  // 上流の lib の常駐(SiteThemeSync・GlobalToast・WebTrackingRoot など)は lib なので根の layout が手で描く。子を包む物は rootProviders
   rootMounts: {
     change: "add",
     plugs: true,

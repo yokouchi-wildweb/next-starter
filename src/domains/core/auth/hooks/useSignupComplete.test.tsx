@@ -34,7 +34,7 @@ mock.module("@/lib/transitionGuard", {
 mock.module("next/navigation", {
   namedExports: { useSearchParams: () => new URLSearchParams(search) },
 });
-mock.module("@/lib/googleTag/googleTag", {
+mock.module("@/lib/googleTag/conversions", {
   namedExports: {
     GOOGLE_ADS_CONVERSIONS: { signup: "AW-TEST/signup" },
     trackGoogleAdsConversion: ({ sendTo }: { sendTo: string }) => sent.push(sendTo),

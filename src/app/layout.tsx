@@ -7,9 +7,8 @@ import { buildSiteThemeBootstrapScript, siteThemeConfig, SiteThemeSync } from "@
 import { GlobalScreenLoader } from "@/lib/globalLoader";
 import { GlobalToast, RedirectToastProvider } from "@/lib/toast";
 import { ViewportHeightWatcher } from "@/lib/viewport";
-import { MicrosoftClarity } from "@/lib/clarity";
-import { FirebaseAnalytics } from "@/lib/firebase/client";
 import { GoogleTag } from "@/wiring/googleTag";
+import { WebTrackingRoot } from "@/wiring/webTracking";
 import { business } from "@/business";
 import { AppProviders } from "@/wiring/AppProviders";
 import { clientGateState } from "@/featureGate";
@@ -83,13 +82,6 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <SiteThemeSync />
         </Suspense>
-        <Suspense fallback={null}>
-          <FirebaseAnalytics />
-        </Suspense>
-        <Suspense fallback={null}>
-          <MicrosoftClarity />
-        </Suspense>
-        <GoogleTag />
         <ViewportHeightWatcher />
         <GlobalScreenLoader />
         <GlobalToast />
@@ -103,6 +95,11 @@ export default function RootLayout({
             {children}
             {/* 根の常駐の部品(点 rootMounts: <ドメイン>/plugs/rootMounts/、門番で絞る。lib の常駐は上で手で描く、D362) */}
             <RootMounts />
+            {/* ブラウザの解析の入口 1 つ(送り先は点 webTrackers、送ってよいかは src/config/lib/webTracking.config.ts)。門番の client の口を読むので内側に置く */}
+            <WebTrackingRoot>
+              {/* 最初の画面から決まる GA4 の値。子に置く = 送り先が始まる前に届く */}
+              <GoogleTag />
+            </WebTrackingRoot>
           </AppProviders>
         </Suspense>
         <Suspense fallback={null}>

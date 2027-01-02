@@ -1,21 +1,23 @@
 ---
 paths:
   - "src/lib/googleTag/**"
+  - "src/config/lib/googleTag.config.ts"
   - "src/**/plugs/googleTagChannels/**"
 ---
 # lib/googleTag
-what: Google tag (gtag.js) and Google Ads conversion tracking, driven only by NEXT_PUBLIC_* env (unset = no-op); entry @/lib/googleTag (initGoogleTag, GoogleTag, useGoogleAdsConversion), root layout renders @/wiring/googleTag
-use: always
-change: add = channel rows as items of googleTagChannels in your own domain's plugs/ | else none → /order <direct parent> (values come from env; extra ignore-referrer paths / domains are props of @/wiring/googleTag)
+what: Google tag (gtag.js) for GA4 and Google Ads: two trackers of @/lib/webTracking (ga4 = category measurement, googleAds = category ads) and the ads conversions (@/lib/googleTag: useGoogleAdsConversion, trackGoogleAdsConversion)
+use: always (sends nothing until the ids are set and webTracking opens the category)
+change: counterpart = src/config/lib/googleTag.config.ts (measurementId, adsId, conversions, ignoreReferrerPaths, ignoreReferrerDomains) | add = channel rows as items of googleTagChannels in your own domain's plugs/
 rules:
 using:
-- ids_in_env: tag ids and conversion labels live only in env, never in source
-- render_wired: the root layout renders @/wiring/googleTag (the googleTagChannels list, narrowed by the gate: closed userAcquisition = no channel rows), never the lib's GoogleTag directly
+- ids_in_env: tag ids and conversion labels live only in env, read by the config values file as literal process.env.NEXT_PUBLIC_*, never in source
+- one_ga_path: this tag is the only path to GA4; never add a second one (Firebase Analytics, GTM, a pasted snippet) with the same id
+- render_wired: the root layout renders @/wiring/googleTag as a child of WebTrackingRoot (the googleTagChannels list, narrowed by the gate: closed userAcquisition = no channel rows)
 - fire_named: named conversions fire through useGoogleAdsConversion (dedup by transaction_id when given, else once per mount); a one-off fork conversion may call trackGoogleAdsConversion with its own env
+- ga_ads_features: GA4's ads features (remarketing, signals for ads) need the category ads open; while it is closed the tag tells Google to refuse them
 - ga_admin_too: (recommended) also list the ignored referrer domains in GA4's referral exclusion settings (the code side covers only this lib's tag)
 editing:
-- keep_existing_gtag: reuse an existing window.gtag / dataLayer (Firebase Analytics), never overwrite it
-- client_only: the lib does nothing on the server
-- no_domains_config: the lib reads neither domains nor src/config; the channel table is passed in
-- new_conversion: a new named conversion = one env + one GOOGLE_ADS_CONVERSIONS key + fire at its site
-read: env and setup → Usage | functions → API | add a conversion → Extension | referrer and invite handling → Internals
+- send_to_always: every event names its one destination in send_to (without it gtag sends to every registered id)
+- url_before_script: the cleaned page_location and page_referrer are set before the script loads, and put on every event sent here
+- no_domains: the lib reads no domain; the channel table is passed in
+read: env and where conversions fire → Usage | functions → API | config, channel rows → Extension | registration order, ads refusal, referrer and invite handling → Internals

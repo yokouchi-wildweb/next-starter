@@ -15,5 +15,5 @@ export const extensionPoints = {
   },
 };
 
-// 結び目: src/wiring/googleTag.ts の GoogleTag = wireGoogleTag({ googleTagChannels: 門番で絞った一覧 })
+// 結び目: src/wiring/googleTag.ts の GoogleTag = wireGoogleTag({ googleTagChannels: 門番で絞った一覧 })。根の layout が WebTrackingRoot(src/wiring/webTracking.ts)の子に描く
 export const wire = { name: "wireGoogleTag", export: "GoogleTag", side: "server" };

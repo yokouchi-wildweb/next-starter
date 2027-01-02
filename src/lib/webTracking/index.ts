@@ -4,5 +4,5 @@ export { decideWebTrackingAllowed, getWebTrackingConsent, isWebTrackingAllowed, 
 export { useWebTrackingConsent } from "./useWebTrackingConsent";
 export { trackEvent } from "./hub";
 export { WebTrackingProvider } from "./WebTrackingProvider";
-export type { WebTracker, WebTrackingCategory, WebTrackingConsent, WebTrackingPage, WebTrackingRule, WebTrackingRules } from "./types";
+export type { WebTracker, WebTrackingCategory, WebTrackingConfig, WebTrackingConsent, WebTrackingPage, WebTrackingRule, WebTrackingRules } from "./types";
 export type { WebTrackingOverride } from "./config";

@@ -7,6 +7,9 @@
 - 送る物の区分は 3 つ: `measurement`(計測 = 見られたページ・`trackEvent`)・`ads`(広告の成果)・`recording`(画面の録画)
 - 送り先は区分のどれか 1 つに属し、その区分が許されるまで script も読み込まない
 - 区分の関門の値は設定に 1 つずつ: `"off"`(既定、送らない)・`"consent"`(同意が出るまで送らない)・`"always"`(同意を待たずに送る)
+- 送り先は増設点 `webTrackers` の項目。上流は GA4 と Google 広告(`src/lib/googleTag`)・Microsoft Clarity(`src/lib/clarity`)。ID はそれぞれの設定で、ID が無い送り先は動かない
+- 根の layout が生成物 `src/wiring/webTracking.ts` の `WebTrackingRoot` を 1 度だけ描く
+- URL に載った鍵(使い捨てのリンクの値など)は、送り先へ渡す前に消す
 - 管理画面の DAU などサーバー側の集計(`domains/core/analytics`)は別物で、この関門の対象外
 
 ## Usage
@@ -58,26 +61,45 @@ export function TrackingConsentBanner() {
 - `decideWebTrackingAllowed(rule, consent)` — 判定の純関数
 - `useWebTrackingConsent(category)` — `{ rule, consent, allowed }` を購読するフック
 - `<WebTrackingProvider webTrackers={[{ plug }]}>` — 根に 1 度だけ置く部品。DOM は出さない
-- `WebTracker` — 送り先の約束(`name`・`category`・`isConfigured`・`start`・`stop`・`resume`・`pageView?`・`event?`)。`WebTrackingPage` = `{ path, location, title, referrer }`
+- `WebTracker` — 送り先の約束(`name`・`category`・`isConfigured`・`start(page)`・`stop`・`resume`・`pageView?`・`event?`・`readsUrl?`)。型だけの入口 `@/lib/webTracking/points`。`WebTrackingPage` = `{ path, location, title, referrer }`
 
 ## Extension
 
-- 設定: 既定 `src/lib/webTracking/config.ts`、上書き `src/config/lib/webTracking.config.ts`(= `@lib-config/webTracking`)。鍵 `measurement`・`ads`・`recording`
+- 設定: 既定 `src/lib/webTracking/config.ts`、上書き `src/config/lib/webTracking.config.ts`(= `@lib-config/webTracking`)。鍵 `measurement`・`ads`・`recording`・`secretParams`
+  - `secretParams`: 値が鍵の引数の名前。既定 `t`・`token`・`code` に足される。URL に鍵を載せる画面を足したら、その引数の名前を書く
+- 送り先を足す: 自分のドメインか lib の `plugs/webTrackers/<名前>.ts` に `export const tracker: WebTracker`(型は `@/lib/webTracking/points`)→ `pnpm generate extensions`
+
+```ts
+export const tracker: WebTracker = {
+  name: "acme",
+  category: "measurement", // 区分は 1 つ。違う区分の物も送る業者は、項目を分ける
+  isConfigured: () => acmeConfig.id !== "",
+  start: (page) => { /* script を読み込む。自動の page_view は切り、URL は page.location を教える */ },
+  stop: () => { /* 業者が自分で送る物も止める */ },
+  resume: () => {},
+  pageView: (page) => {},
+  event: (name, params) => {},
+};
+```
+
+- 業者の script が自分で `location` を読み、渡す値を替えられないなら `readsUrl: true`
 
 ## Internals
 
 中心は `hub.ts`(React を知らない)。
 
 - 許可の判定は中心だけがする。送り先は呼ばれたら送る
-- `start` は許可の後に 1 回だけ。多くの業者の script は読み込んだ時点で送り始めるため、許可まで読み込まない
+- `start` は許可と最初の画面が揃った後に 1 回だけ。多くの業者の script は読み込んだ時点で送り始めるため、許可まで読み込まない
 - 取り消し → `stop`、また許す → `resume`。止まっている間は page_view も事件も届かない
 - page_view は最初の表示と、パスか `?` の後が変わるごとに、動いている送り先へ 1 回ずつ
   - 同じ URL の知らせは数えない(React の開発時の二重の実行で増えない)。`#` だけの変化も数えない
-  - 後から許された送り先には、今の画面の分を 1 回だけ届ける。前の画面の分は送らない
+  - 後から許された送り先には、今の画面の分を 1 回だけ届ける。前の画面の分は送らない。参照元は最初に開いた時の `document.referrer`
+- 鍵の消し方(`secretParams.ts`): 名前が `secretParams` に在る引数と、値の中の URL(戻り先など)が鍵を持つ引数を丸ごと消す。`readsUrl` の送り先は、鍵の載った画面と、`document.referrer` に鍵が在る間は動かさない
 - 送り先が投げた誤りは console に 1 行出し、画面とほかの送り先は続ける。`start` で投げた送り先は以後呼ばない
 
 ## Verification
 
 - `src/lib/webTracking/consent.test.ts`(判定の組み合わせ・購読・既定と上書き)
-- `src/lib/webTracking/hub.test.ts`(偽の送り先で、許可・取り消し・再開・page_view の回数・預かり・誤り)
+- `src/lib/webTracking/hub.test.ts`(偽の送り先で、許可・取り消し・再開・page_view の回数・預かり・鍵の載った画面・誤り)
+- `src/lib/webTracking/secretParams.test.ts`(鍵の消し方)
 - `src/lib/webTracking/WebTrackingProvider.test.tsx`(根の部品が URL の変化ごとに 1 回知らせる)

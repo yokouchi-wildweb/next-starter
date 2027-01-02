@@ -67,6 +67,8 @@
     - 子を包まない常駐の部品は Provider でなく根の枠の点 `rootMounts` の項目(`<ドメイン>/plugs/rootMounts/<名前>.tsx` の `export const mount`。根の layout の `<RootMounts />` が AppProviders の内側で門番で絞って描く、D362)
 - `googleTag.ts`（生成物）: データに届くか = 届かない
   - 流入経路の判別表の一覧 `googleTagChannels`（上流は `domains/core/userAcquisition` の項目 = `getChannelDefinitions`。招待などの独自のリンクの印を GA4 の `campaign_source` / `campaign_medium` にする）+ `lib/googleTag` の `wireGoogleTag` → `GoogleTag`（server。root の `src/app/layout.tsx` が描き、表はシリアライズできる値として prop で渡る。宣言 `src/lib/googleTag/extensionPoints.ts`）
+- `webTracking.ts`（生成物）: データに届くか = いいえ
+  - ブラウザの解析の送り先の一覧 `webTrackers` → `@/lib/webTracking` の `WebTrackingProvider`（結び目 `WebTrackingRoot`、client。root の `src/app/layout.tsx` が AppProviders の内側で 1 度だけ描き、子に `googleTag.ts` の `GoogleTag` を置く。宣言 `src/lib/webTracking/extensionPoints.ts`）
 - `formSuite.ts`（生成物）: データに届くか = いいえ
   - 独自の入力部品の一覧 `formInputs` → `@/lib/formSuite` の `FormInputsProvider`（結び目 `FormInputsRoot`、client。宣言 `src/lib/formSuite/extensionPoints.ts`、書き方は `src/lib/formSuite/README.md`）
 - `serverErrorReport.ts`（生成物）: データに届くか = いいえ（上流の項目は 0。fork の項目がデータに届くなら届く wiring になる）

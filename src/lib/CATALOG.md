@@ -19,7 +19,7 @@
 - src/lib/business — 事業の素性(サービス名・会社・ロゴ・メールの差出人)の型・例の値(examples/)・受付係の判定 resolveBusiness・本番の検査(sample のまま本番のビルドを止める)。読み手は @/business(src/wiring/business.ts が src/business/business.ts と結ぶ)
 - src/lib/browserStorage — localStorage / sessionStorage のクライアントと React フック
 - src/lib/cacheTags — 共有の読みの芯(defineCachedRead、"use cache: remote" はここだけ)と、書き込みの要求で捨てるキャッシュタグ(登録・登録:行 id・登録:*)を集め要求の終わりに宣言の表の invalidated の物だけ revalidateTag(expire 0)。決まりの表の置き場・表 → 登録・外部キーの連鎖の子の印。入口 "."(キャッシュタグの名前・表の型)・"./server"(markCacheTags・runWithCacheTags・defineCachedRead・provideCacheRules)・"./node"(上限の値、Next の外の道具)
-- src/lib/clarity — Microsoft Clarity 解析タグ
+- src/lib/clarity — Microsoft Clarity(画面の録画)。解析の入口 webTracking の送り先の項目(区分 recording、@lib-config/clarity)
 - src/lib/cn — Tailwind className 結合(clsx + tailwind-merge、独自トークンのクラス群登録)
 - src/lib/cron — /api/cron/* 定期タスク基盤(1 タスク 1 フォルダの task.ts から vercel.json を生成・検査)と CLI 実行、時間予算付きの再開可能ループ runBudgetedBatches、期限の削除(増設点 expiryRules の項目を 1 本の定期処理 expiry-prune で順に消す runExpiryRules、一覧は生成物 src/wiring/expiryPrune.ts)。入口 "."(作り手・期限の削除の実行と型)・"./server"(DB の保存 drizzleExpiryStore)・"./node"(task の探索、生成・検査と pnpm task が読む)・"./points"(項目の型)
 - src/lib/crud — 汎用 CRUD: createCrudService(Drizzle)・createFirestoreCrudService(凍結)・汎用 hooks・HTTP の client・CRUD ボタンと一括操作の作成関数・一覧の列・クエリ構築。閉じた lib: 入口 "."(画面側。client でも server でも、server からは型だけ)・"./server"(保存側: サービス・集まり・ストレージ連動・秘匿カラム・SQL の部品)、peers components
@@ -44,7 +44,7 @@
 - src/lib/frameDims — body 直下へ portal する部品に外枠の寸法変数(ヘッダー・バナー・下のナビの高さ)を写す useFrameDimsStyle(変数の名前と外枠の印は @lib-config で上書き)
 - src/lib/globalLoader — 画面全体のローダー(root layout の GlobalScreenLoader・出し入れの useGlobalLoader)。描画は棚の ScreenLoader fullscreen(peers で components を読む)
 - src/lib/google — Google の connectionProviders の項目(OIDC の Google ログイン、plugs/connectionProviders/google.ts、用途 login)。閉じた lib(入口 ".")、クライアントの値は上書き src/config/lib/google.config.ts の env の関数
-- src/lib/googleTag — Google tag(gtag.js)と Google Ads コンバージョン計測(env 駆動、未設定なら no-op)
+- src/lib/googleTag — Google タグ(gtag.js)1 本で GA4 と Google 広告へ送る。解析の入口 webTracking の送り先の項目 2 つ(@lib-config/googleTag)と広告の成果
 - src/lib/gradient — グラデーションのデザイントークン(TS と CSS の単一ソース)とカラー値モデル
 - src/lib/httpDefaults — client の HTTP の既定。既定の axios に、自分のタイムアウトを持たない呼び出しだけへ既定のタイムアウトを付ける interceptor(設定 @lib-config/httpDefaults の timeoutMs、既定 null = 付けない。外す印 defaultTimeout: false)
 - src/lib/isClient — クライアントで描画できる状態か(ハイドレーション後に true)を返す useIsClient
@@ -97,6 +97,6 @@
 - src/lib/variantOverrides — cva 互換のバリアント上書き(下流が形状だけを上書きする defineVariantOverrides)
 - src/lib/viewport — ビューポートの実寸(useViewportSize)・向きと高さ不足(useViewportOrientation)・メディアクエリ(useMediaQuery)、実寸と --viewport-height を書く唯一の ViewportHeightWatcher(root layout)
 - src/lib/webAudio — Web Audio の共有エンジン(効果音・ループ SE・BGM・デコードキャッシュ)
-- src/lib/webTracking — ブラウザの解析の入口(区分 計測・広告・録画ごとの関門(@lib-config/webTracking)+ 同意の状態、page_view と trackEvent を許された送り先へ配る中心。業者を知らない)
+- src/lib/webTracking — ブラウザの解析の入口(区分 計測・広告・録画ごとの関門(@lib-config/webTracking)+ 同意の状態、page_view と trackEvent を許された送り先へ配る中心。送り先は点 webTrackers、URL の鍵は消して渡す。業者を知らない)
 - src/lib/x — X(Twitter)API(クライアント・投稿・メディア・Webhook 検証)と X の connectionProviders の項目(plugs/connectionProviders/x.ts、用途 login・api)
 - src/lib/zLayer — 重なりの層の名(Z_LAYER_NAMES・型 ZLayerName・class を引く zLayerClass)。値と class は src/styles/core/z-layer.css、部品の layer の指定と fork の演出は名をここから選ぶ

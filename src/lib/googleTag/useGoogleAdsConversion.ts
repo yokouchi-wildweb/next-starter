@@ -8,7 +8,7 @@ import {
   GOOGLE_ADS_CONVERSIONS,
   trackGoogleAdsConversion,
   type GoogleAdsConversionKey,
-} from "./googleTag";
+} from "./conversions";
 
 /**
  * transaction_id ベースの dedup セット

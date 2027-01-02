@@ -27,10 +27,16 @@ test("decideWebTrackingAllowed: off は同意があっても送らない、alway
 });
 
 // 上流の既定は compose({}) で見る(読み込んだ設定は fork の上書きで変わる)
-test("既定は 3 区分とも off、上書きは書いた区分だけ変わる", async () => {
+test("既定は 3 区分とも off、上書きは書いた区分だけ変わり、鍵の引数の名前は足される", async () => {
   const { webTrackingConfigDef } = await import("./config");
-  assert.deepEqual(webTrackingConfigDef.compose({}), { measurement: "off", ads: "off", recording: "off" });
-  assert.deepEqual(webTrackingConfigDef.compose({ measurement: "consent" }), { measurement: "consent", ads: "off", recording: "off" });
+  const secretParams = ["t", "token", "code"];
+  assert.deepEqual(webTrackingConfigDef.compose({}), { measurement: "off", ads: "off", recording: "off", secretParams });
+  assert.deepEqual(webTrackingConfigDef.compose({ measurement: "consent", secretParams: ["pin"] }), {
+    measurement: "consent",
+    ads: "off",
+    recording: "off",
+    secretParams: [...secretParams, "pin"],
+  });
 });
 
 test("isWebTrackingAllowed は区分ごとに答える(ほかの区分の同意で開かない)", () => {
