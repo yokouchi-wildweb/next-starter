@@ -1,4 +1,4 @@
 {
   "mail": "resend",
-  "phoneVerification": "firebase"
+  "phoneVerification": "none"
 }

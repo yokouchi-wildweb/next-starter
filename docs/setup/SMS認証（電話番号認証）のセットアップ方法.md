@@ -1,10 +1,10 @@
 # SMS認証（電話番号認証）のセットアップ方法
 
-SMS 認証の準備は、選択表 `backend-selection.json` の `phoneVerification` で選んだ実装で変わります。
+SMS 認証の準備は、選択表 `backend-selection.json` の `phoneVerification` で選んだ実装で変わります。上流の版は `none`（使わない）なので、先に実装を選びます（`pnpm workflow backend-selection set phoneVerification <firebase | twilio>`）。`none` のまま機能 `phoneVerification` を開けると、番号の確認を始める所でエラーになります。
 
 | 実装 | コードを作って照合する側 | 手順 |
 | --- | --- | --- |
-| `firebase`（上流の既定） | Firebase | このドキュメント |
+| `firebase` | Firebase | このドキュメント |
 | `twilio` | このアプリ（Twilio は送るだけ） | [Twilio（SMS の送信）](services/twilio.md) |
 
 お知らせを SMS で送る機能（messaging の送信チャンネル `sms`）は、どちらの実装を選んでも Twilio の値を使います。`firebase` を選んだリポも、開ける時は [Twilio の手順](services/twilio.md) が要ります。

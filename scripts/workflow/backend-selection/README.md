@@ -2,7 +2,8 @@
 
 ## Overview
 
-- 根の `backend-selection.json`(口 → 実装の名前、型 5 self、どのリポも必ず持つ)を書く唯一の入口。Tier1 の版は全部の口を埋めてある(`mail: resend`・`phoneVerification: firebase`)。新しい fork はその写しから始まり、`set` で選び直す
+- 根の `backend-selection.json`(口 → 実装の名前、型 5 self、どのリポも必ず持つ)を書く唯一の入口。Tier1 の版は全部の口を埋めてある(`mail: resend`・`phoneVerification: none`)。新しい fork はその写しから始まり、`set` で選び直す
+  - 電話番号の確認(SMS 認証)を試す時は、機能を開ける前に `set phoneVerification firebase`(か `twilio`)。機能の開閉を env `FEATURE_GATE_OPEN` で変えているリポ(開発で `all` にしている Tier1 を含む)も同じで、`none` のままだと確認を始める所でエラーになる。試すだけなら終わったら `none` に戻す
 - 口・選べる名前・任意か(`none` を選べるか)・今の設定の読み方(`compat`)は選ぶ点の宣言から読む(`scripts/structure/extensions/README.md`「選ぶ点」)
 - 止める判定は持たない: 表を書いてから生成器の検査(`planExtensions`)を回し、書く前に無かった問題が出たら表を元に戻して止める。書く前からある問題は警告として出す(命令のせいにしない)
 - env は手元の `.env`・`.env.development`・`.env.production` だけを読み、Vercel は読まない。env の値はどこにも出さない(名前だけ)

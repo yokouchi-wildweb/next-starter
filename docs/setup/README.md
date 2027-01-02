@@ -28,7 +28,7 @@
 
 選択表 `backend-selection.json` で選んだ実装で出る定義(firebase・resend・sendgrid・smtp・twilio。見る・選ぶ: `pnpm workflow backend-selection show` / `set`、[README](../../scripts/workflow/backend-selection/README.md))と、使うと決めた時の定義(google・line・x、外部ログイン / googleTag・clarity、アクセス解析):
 
-- [firebase](services/firebase.md) — Firebase。口 `phoneVerification` で `firebase` を選んだ時に出る。チャットを開く時も要る。ログインには要らない
+- [firebase](services/firebase.md) — Firebase。口 `phoneVerification` で `firebase` を選んだ時か、チャットを開いた時に出る。ログインには要らない
 - [firebasePasswordHash](services/firebasePasswordHash.md) — Firebase から持ち込んだパスワードの鍵(持ち込んだ人が残っているリポだけ)
 - [resend](services/resend.md) — Resend(メールの送信)。会員登録とパスワード再設定の前に、送り元のドメインの認証が要る
 - [sendgrid](services/sendgrid.md) — SendGrid(メールの送信)。同上

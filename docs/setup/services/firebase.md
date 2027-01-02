@@ -1,13 +1,13 @@
 # Firebase（認証のクライアント）
 
-セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `phoneVerification` で `firebase` を選んだ時に出る（サーバーと画面の両方の実装）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
+セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `phoneVerification` で `firebase` を選んだ時（サーバーと画面の両方の実装）か、機能 `chatRoom`（チャット）を開いた時に出る。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
 
 ## 仕組み
 
 - 要る時（どれか 1 つ）。どれも使わないリポは、このページの手順を飛ばしてよい（既に旧バケットがあるプロジェクトの手順 5 は別）
-  - 口 `phoneVerification` が `firebase`（上流の版）で、機能 `phoneVerification`（SMS 認証、上流の既定は閉）を開く: SMS の送信と照合。手順は [SMS 認証](../SMS認証（電話番号認証）のセットアップ方法.md)
-  - Firebase をブラウザで使う機能（チャット chatRoom、上流の既定は閉）を開く。セットアップ定義はこの機能を見ないので、`phoneVerification` が `firebase` でないと `pnpm ops setup status` には「対象外」と出る
-- 定義が出るかは選択表だけで決まる。SMS 認証を閉じたままでも、`phoneVerification` が `firebase` の間は出る
+  - 口 `phoneVerification` で `firebase` を選び（上流の版は `none`。`pnpm workflow backend-selection set phoneVerification firebase`）、機能 `phoneVerification`（SMS 認証、上流の既定は閉）を開く: SMS の送信と照合。手順は [SMS 認証](../SMS認証（電話番号認証）のセットアップ方法.md)
+  - Firebase をブラウザで使う機能（チャット chatRoom、上流の既定は閉）を開く。電話番号の確認が `none` のままでも出る
+- 選択表で `firebase` を選んでいる間は、SMS 認証を閉じたままでも出る
 - ログインには要らない: パスワードはアプリの DB が持つ（前に Firebase から持ち込んだパスワードの鍵は [firebasePasswordHash](firebasePasswordHash.md)）
 - Firebase のプロジェクト = 同じ ID の GCP プロジェクト。Firebase を足すと GCP プロジェクトに Firebase の機能が付く。サービスアカウントの鍵（[gcpServiceAccount](gcpServiceAccount.md)）とファイルのバケット（[gcs](gcs.md)）も同じプロジェクトに置く
 - 箱の関係
