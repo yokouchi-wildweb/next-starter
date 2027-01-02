@@ -11,7 +11,7 @@ paths:
 > **ROLE**: loaded when writing standalone servers, realtimeRoom, the DB / Firebase backends or the backend selection table | holds the BACKENDS rules (selection, unconfigured, doctrine, servers)
 > Tier1-owned: forks never edit (gap → /order next-starter)
 
-doctrine: new domains default dbEngine "Neon" | Firestore = realtime delivery channel only, chosen only when realtime UX is the essential requirement | no business data in Firestore, no logic in Firebase Functions (Firebase = auth / delivery; files = GCS via lib/storage, Firebase Storage rules = shipped deny-all) | ref: docs/!must-read/バックエンド構成ドクトリン.md
+doctrine: new domains default dbEngine "Neon" | Firestore = realtime delivery channel only, chosen only when realtime UX is the essential requirement | no business data in Firestore, no logic in Firebase Functions (Firebase = phone verification / delivery; files = GCS via lib/storage, Firebase Storage rules = shipped deny-all) | ref: docs/!must-read/バックエンド構成ドクトリン.md
 - the crud Firestore adapter is frozen (no additions) | limits: no `or`, single orderBy, no belongsToMany
 - auth ↔ users sync paths = core asset → verify both sides on any change
 - hot-path realtime (sustained ~1 write/sec+ shared state, 100s+ subscribers, single-TX threshold semantics) → realtimeRoom, not Firestore

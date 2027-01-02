@@ -19,7 +19,7 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 
 ## SELECT (`select`: choose the backends again, then set up)
 1. `pnpm workflow backend-selection show` → show each port: chosen implementation, the names it may take (`none` on an optional port) and the text it prints under the port for each name (what the choice can do, cannot do and also needs)
-2. say once: choosing again changes which setup services show | `pnpm ops setup status --json` names the services each choice needs (e.g. auth firebase → firebase after gcpServiceAccount)
+2. say once: choosing again changes which setup services show | `pnpm ops setup status --json` names the services each choice needs (e.g. phoneVerification firebase → firebase after gcpServiceAccount)
 3. one port per message, the current choice as the default | STOP: wait
    - first line `(<k>/<n>) 口 <口>: 今 <名前>`, then one line per name it may take (the current one and `none` too) `- <名前>: <説明>`, last line `このまま / <名前>`
    - the text as show prints it, never shortened or left out: a name alone does not tell what the choice costs the user

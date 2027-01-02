@@ -10,7 +10,7 @@
   - サービスアカウント: プロジェクトの中の「サーバー用の利用者」。人ではなくアプリが名乗る。IAM のロールを付けて、できることを決める
   - 鍵: サービスアカウントとして名乗るための JSON（`project_id`・`client_email`・`private_key` など）。これが持ち帰る値
 - 値の読み手: lib `src/lib/firebase` のサーバー側だけ（上書き `src/config/lib/firebase.config.ts` の `serviceAccountKey`、Admin を使う時に毎回読む）。Firebase Admin SDK の初期化に使い、ストレージ（GCS）の読み書きも Admin SDK を通る
-- 選択表で `auth` に `local` を選び、Firebase を使う機能（チャット・Firebase の SMS 認証）を閉じたリポでも、ストレージにこの鍵が要る。その場合、Firebase を足していない素の GCP プロジェクトのサービスアカウントで動く（2026-12 の試しのフォークで、アップロード・確定・読み取り・削除まで鍵 1 つで通った）
+- Firebase を使う機能（チャット・Firebase の SMS 認証）を閉じたリポでも、ストレージにこの鍵が要る。その場合、Firebase を足していない素の GCP プロジェクトのサービスアカウントで動く（2026-12 の試しのフォークで、アップロード・確定・読み取り・削除まで鍵 1 つで通った）
 - 未設定なら Admin を使う所で `FirebaseNotConfiguredError("server")`、ストレージの経路は 500（`backend_not_configured`）。起動はする
 
 ## 持ち帰る値
@@ -50,7 +50,7 @@
 |---|---|---|
 | Service Usage ユーザー（`roles/serviceusage.serviceUsageConsumer`） | いつも | プロジェクトの Google API（Identity Toolkit など）を呼ぶ前提の権限 |
 | Storage 管理者（`roles/storage.admin`） | いつも | `pnpm ops storage setup` のバケットの作成・IAM・公開アクセス防止・CORS の設定と、アプリのオブジェクトの読み書き（[gcs](gcs.md)） |
-| Firebase Authentication 管理者（`roles/firebaseauth.admin`） | Firebase を足したプロジェクトなら、選択表の `auth` の実装に依らず（`local` でも） | Admin SDK の認証ユーザーの操作。サーバーの鍵があると、どの `auth` でもカスタムトークンのアカウント（uid = `users.id`）が作られ、利用者の物理削除で消す（`firebase` から `local` に移した後は、前のアカウントも）。無いとその後始末（outbox の `auth.deleteCustomTokenAccount`・`auth.deleteFormerAccount`）が insufficient permission で落ちる。請求先つきのプロジェクトでも自動では付かない |
+| Firebase Authentication 管理者（`roles/firebaseauth.admin`） | Firebase を足したプロジェクトならいつも | Admin SDK の認証ユーザーの操作。サーバーの鍵があるとカスタムトークンのアカウント（uid = `users.id`）が作られ、利用者の物理削除で消す（Firebase のパスワードから移って来た人は、前のアカウントも）。無いとその後始末（outbox の `auth.deleteCustomTokenAccount`・`auth.deleteFormerAccount`）が insufficient permission で落ちる。請求先つきのプロジェクトでも自動では付かない |
 
 - Firestore・Firebase のルールを使う機能を開くリポは、下の表のロールも足す（広く 1 つで済ませるなら Firebase 管理者 `roles/firebase.admin`）
 

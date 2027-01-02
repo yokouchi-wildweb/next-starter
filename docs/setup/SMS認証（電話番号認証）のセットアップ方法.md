@@ -7,7 +7,7 @@ SMS 認証の準備は、選択表 `backend-selection.json` の `phoneVerificati
 | `firebase`（上流の既定） | Firebase | このドキュメント |
 | `twilio` | このアプリ（Twilio は送るだけ） | [Twilio（SMS の送信）](services/twilio.md) |
 
-ここから下は `firebase` を選んだ時の手順です。Firebase Phone Authentication を使い、Firebase Console と Google Cloud Console の両方で設定します。パスワードの持ち方（`auth`）は `firebase` でも `local` でもかまいません。
+ここから下は `firebase` を選んだ時の手順です。Firebase Phone Authentication を使い、Firebase Console と Google Cloud Console の両方で設定します。アプリのログインとパスワードには関わりません。
 
 ## 仕組み
 
@@ -108,7 +108,7 @@ Firebase Phone Authentication では reCAPTCHA Enterprise を使用して不正�
 
 ### 4.1 環境変数の確認
 
-画面の側は Firebase の公開の設定、サーバーの側はサービスアカウントの鍵を使います。`auth` に `local` を選んだリポでも、この 7 つが要ります。
+画面の側は Firebase の公開の設定、サーバーの側はサービスアカウントの鍵を使います。この 7 つが要ります。
 
 確認すべき環境変数：
 ```

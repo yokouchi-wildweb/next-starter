@@ -1,15 +1,14 @@
 # Firebase（認証のクライアント）
 
-セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `auth` か `phoneVerification` で `firebase` を選んだ時に出る（どちらもサーバーと画面の両方の実装）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
+セットアップ定義: `src/lib/firebase/plugs/setupServices/firebase.ts`。選択表（`backend-selection.json`）の口 `phoneVerification` で `firebase` を選んだ時に出る（どちらもサーバーと画面の両方の実装）。先に済ませる定義: [gcpServiceAccount](gcpServiceAccount.md)。
 
 ## 仕組み
 
 - 要る時（どれか 1 つ）。どれも使わないリポは、このページの手順を飛ばしてよい（既に旧バケットがあるプロジェクトの手順 5 は別）
-  - 口 `auth` が `firebase`: 一般の利用者のメールとパスワードを Firebase が持つ。上流の版は `local`（自前のパスワード）で、この用では要らない
   - 口 `phoneVerification` が `firebase`（上流の版）で、機能 `phoneVerification`（SMS 認証、上流の既定は閉）を開く: SMS の送信と照合。手順は [SMS 認証](../SMS認証（電話番号認証）のセットアップ方法.md)
-  - Firebase をブラウザで使う機能（チャット chatRoom、上流の既定は閉）を開く: `auth` が `local` でも要る。セットアップ定義はこの機能を見ないので、上の 2 つを選んでいないと `pnpm ops setup status` には「対象外」と出る
+  - Firebase をブラウザで使う機能（チャット chatRoom、上流の既定は閉）を開く。セットアップ定義はこの機能を見ないので、`phoneVerification` が `firebase` でないと `pnpm ops setup status` には「対象外」と出る
 - 定義が出るかは選択表だけで決まる。SMS 認証を閉じたままでも、`phoneVerification` が `firebase` の間は出る
-- 手順のうち **auth: firebase だけ** と書いた所は、口 `auth` が `firebase` のリポだけが行う
+- ログインには要らない: パスワードはアプリの DB が持つ（前に Firebase から持ち込んだパスワードの鍵は [firebasePasswordHash](firebasePasswordHash.md)）
 - Firebase のプロジェクト = 同じ ID の GCP プロジェクト。Firebase を足すと GCP プロジェクトに Firebase の機能が付く。サービスアカウントの鍵（[gcpServiceAccount](gcpServiceAccount.md)）とファイルのバケット（[gcs](gcs.md)）も同じプロジェクトに置く
 - 箱の関係
   - プロジェクト: Authentication・Firestore・旧バケット（Firebase の既定バケット）を持つ
@@ -17,7 +16,7 @@
 - 値の読み手: 上書き `src/config/lib/firebase.config.ts` が `process.env.NEXT_PUBLIC_FIREBASE_*` を読み、lib `src/lib/firebase` に渡す（[README](../../../src/lib/firebase/README.md)）
   - `NEXT_PUBLIC_` の値はビルド時にブラウザのコードへ埋め込まれる。秘密ではない（守りは Firebase のルールと承認済みドメイン）。変えたら再ビルド / 開発サーバーの再起動が要る
   - 6 つのどれかが空なら、画面側の Firebase は「未設定」として動く（`isFirebaseClientConfigured()`。`auth` と `fstore` に触れると `FirebaseNotConfiguredError`）。全部空でもアプリは起動する
-- このテンプレートが Firebase で使うのは、認証（`auth` が `local` でも、ブラウザのログインをアプリのセッションに合わせるカスタムトークンに使う）・電話番号の確認・Firestore（リアルタイム配信だけ）・旧バケットの読み取りだけ。Hosting は使わない（ホスティングは Vercel）。Cloud Functions も使わない
+- このテンプレートが Firebase で使うのは、セッションの写し（ブラウザの Firebase のログインをアプリのセッションに合わせるカスタムトークン。ログインの判断には使わない）・電話番号の確認・Firestore（リアルタイム配信だけ）・旧バケットの読み取りだけ。Hosting は使わない（ホスティングは Vercel）。Cloud Functions も使わない
 - 旧バケット（`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`）: 新しいファイルは置かず、過去の URL の読み取りと、サーバー内部の旧位置（import・複製のコピー元など）にだけ使う。新しいファイルの置き場は [gcs](gcs.md) の 2 バケット
 
 ## 持ち帰る値
@@ -54,14 +53,13 @@
 ### 3. Authentication
 
 1. 「Authentication」の Get started で開始する。「ログイン方法」（Sign-in method）で有効にするプロバイダは次のとおり
-   - メール / パスワード（**auth: firebase だけ**）: Email/Password → Enable → Save。テンプレートメールの送信者名・返信先は「テンプレート」で決める（要確認: 画面の名前）
+   - メール / パスワード: 有効にしない（アプリは Firebase のパスワードでログインしない）
    - 電話番号: [SMS 認証](../SMS認証（電話番号認証）のセットアップ方法.md)の手順に従う
    - Google・LINE・X のログインは Firebase のプロバイダを使わない（アプリが直につなぐ）。各サービスのページ（[google](google.md)・[line](line.md)・[x](x.md)）に従う
 2. 「設定」→「承認済みドメイン」に、アプリを開くドメイン（本番の独自ドメイン、プレビューのドメイン）を足す。既定で `localhost`・`<project-id>.firebaseapp.com`・`<project-id>.web.app` が入っている
 3. 独自ドメインに切り替えたら、2 に独自ドメインを足す。ドメインの追加そのものは Vercel（[新規プロジェクトの立ち上げ](../新規プロジェクトの立ち上げ_フォークからデプロイまで.md)「Vercel へのデプロイ」）
 4. 本番の前にテストのユーザーで 1 度ログインし、「Users」に想定どおり出ることを見る
-   - **auth: firebase だけ**: メールで登録した人はメールの行で出る
-   - どの `auth` でも: アプリのセッションがあると、アプリが `/api/auth/firebase-token` でカスタムトークンのアカウントを作るので、識別子が `-` の行が増える（uid = アプリの `users.id`）。この行は利用者の物理削除の後始末（outbox）で消える。退会では消えない
+   - アプリのセッションがあると、アプリが `/api/auth/firebase-token` でカスタムトークンのアカウントを作るので、識別子が `-` の行が増える（uid = アプリの `users.id`）。この行は利用者の物理削除の後始末（outbox）で消える。退会では消えない
 
 `/__/*` は `next.config` が `https://<NEXT_PUBLIC_FIREBASE_PROJECT_ID>.web.app/__/*` へ流す（プロジェクト ID が空なら流さない）。
 
@@ -108,8 +106,7 @@ firebase deploy --only storage --project <project-id>
 
 ## 確かめ方
 
-- どの `auth` でも: env の 6 つを入れて開発サーバーを起動し直し、ログインすると「Users」に識別子が `-` の行（uid = `users.id`）が出る
-- **auth: firebase だけ**: ログイン画面からメール / パスワードでログインできる（6 つのどれかが空なら `FirebaseNotConfiguredError`）
+- env の 6 つを入れて開発サーバーを起動し直し、ログインすると「Users」に識別子が `-` の行（uid = `users.id`）が出る
 - `firebase deploy --only firestore:rules` / `--only storage` が成功を表示する
 - 管理画面のチャットルーム一覧がエラーにならない（複合インデックス）
 
@@ -117,5 +114,5 @@ firebase deploy --only storage --project <project-id>
 
 - 「ログインしていれば全部読み書きできる」ルール（`allow read, write: if request.auth != null;`）は使わない。ログインした誰もが他人のデータを読み書きできる
 - 旧バケットのルールを、アプリの配備より先に既存のプロジェクトへ配備すると、旧アプリのアップロードがその場で止まる（手順 5 の順序）
-- 料金: 無料の Spark でメール / パスワードの認証と Firestore の無料枠が使える。Firebase の Cloud Storage（既定バケット）と電話番号認証の SMS は Blaze（従量課金）が要る（要確認: 公式の料金表で）
+- 料金: 無料の Spark でカスタムトークンのログインと Firestore の無料枠が使える。Firebase の Cloud Storage（既定バケット）と電話番号認証の SMS は Blaze（従量課金）が要る（要確認: 公式の料金表で）
 - `NEXT_PUBLIC_*` を変えても再ビルドしないと古い値のまま
