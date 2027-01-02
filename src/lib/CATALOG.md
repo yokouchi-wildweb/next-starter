@@ -97,5 +97,6 @@
 - src/lib/variantOverrides — cva 互換のバリアント上書き(下流が形状だけを上書きする defineVariantOverrides)
 - src/lib/viewport — ビューポートの実寸(useViewportSize)・向きと高さ不足(useViewportOrientation)・メディアクエリ(useMediaQuery)、実寸と --viewport-height を書く唯一の ViewportHeightWatcher(root layout)
 - src/lib/webAudio — Web Audio の共有エンジン(効果音・ループ SE・BGM・デコードキャッシュ)
+- src/lib/webTracking — ブラウザの解析の入口(区分 計測・広告・録画ごとの関門(@lib-config/webTracking)+ 同意の状態、page_view と trackEvent を許された送り先へ配る中心。業者を知らない)
 - src/lib/x — X(Twitter)API(クライアント・投稿・メディア・Webhook 検証)と X の connectionProviders の項目(plugs/connectionProviders/x.ts、用途 login・api)
 - src/lib/zLayer — 重なりの層の名(Z_LAYER_NAMES・型 ZLayerName・class を引く zLayerClass)。値と class は src/styles/core/z-layer.css、部品の layer の指定と fork の演出は名をここから選ぶ
