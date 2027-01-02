@@ -78,9 +78,14 @@ await messagingService.sendFreeMessage({
 
 ### 宛先の引き方
 
-- 利用者の宛先は送信チャンネルの `resolveAddresses`、無ければ端末の帳簿（`message_endpoints` の有効な行）。宛先が複数なら 1 行の `targets` にまとめ、1 つでも送れたら `sent`
+- 利用者の宛先は送信チャンネルの `resolveAddresses`、無ければ端末の帳簿（`message_endpoints` の送れる行 = 入で、最後の登録がセッションの失効の境目 `users.sessions_invalidated_at` 以後）。宛先が複数なら 1 行の `targets` にまとめ、1 つでも送れたら `sent`
 - 選んだ宛先で宛先の無い受信者は `suppressed` + `no_address` の行。全員・ロール・グループは行を作らず `channel_counts.<送信チャンネル>.skipped_no_address` に数える
 - 送信チャンネルの項目が無い・`enabled: false` は `channel_off`。受信者の鍵は `user:<id>` か `addr:<正規化した宛先の sha256>`
+- 送る直前の確かめ（帳簿を読む送信チャンネルで利用者へ送る時だけ。要求の中の再送の周回と cron の送り直しも毎回）: 帳簿を読み直し、今もその人の物で送れる宛先だけへ、行の種類と購読の鍵（`ChannelSendTarget.endpoint`）を付けて送る
+  - 外れた宛先は `suppressed`、全部外れた行は `suppressed` + `no_address` で送り直さない（`channel_counts` の `skipped_no_address` は展開の時の数なので増えない）
+  - 帳簿を読めない時は送らず一時の失敗（`last_error` = `endpoint_check_failed`）
+  - 鍵は配達の行・送信・事件・警告に書かない
+- 宛先の失効の返事（`addressInvalid`）: 帳簿のその行を消す（確かめの後に登録し直された行・持ち主の替わった行は残す。消せなくても結果は変えない）
 - 帳簿を読む送信チャンネルで送れた宛先の `last_used_at` を送信チャンネルごとに 1 回の UPDATE で記録（失敗しても結果は変えない）
 
 ### 配信停止の確かめ（stops.ts）

@@ -2,7 +2,7 @@
 //
 // 送る口の DB の読み書き(drizzle)。送る口の処理は MessageSendStore の形だけを見る(テストは偽物を渡す)。
 
-import { and, asc, count, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
 
 import { db, type TransactionClient } from "@/lib/drizzle";
 
@@ -23,6 +23,25 @@ import type { MessageSendStore } from "./types";
 
 /** store が読み書きする先: 大域の db か取引 */
 export type MessageStoreExecutor = typeof db | TransactionClient;
+
+/**
+ * 端末の帳簿の行が今も送れるか(users と結んだ問い合わせに付ける): 入で、最後の登録がセッションの失効の境目以後。
+ * 秒に切り捨てない(セッションの比べは JWT が秒なので切り捨てるが、登録の時刻はミリ秒まであり、切り捨てると同じ秒の中で失効の前に登録した端末が通る)
+ */
+function liveEndpointWhere() {
+  return and(
+    eq(MessageEndpointTable.is_active, true),
+    or(isNull(UserTable.sessionsInvalidatedAt), gte(MessageEndpointTable.registered_at, UserTable.sessionsInvalidatedAt)),
+  );
+}
+
+/** (利用者・宛先)の組に当たる行(組で絞る: 宛先と利用者を別々に絞ると、束の中の別の人へ付け替わった行にも当たる)。entries は 1 つ以上 */
+function endpointsOf(channel: string, entries: readonly { userId: string; address: string }[]) {
+  return and(
+    eq(MessageEndpointTable.channel, channel),
+    or(...entries.map((entry) => and(eq(MessageEndpointTable.address, entry.address), eq(MessageEndpointTable.user_id, entry.userId)))),
+  );
+}
 
 /**
  * PostgreSQL の UNIQUE 制約違反 (SQLSTATE 23505) か。code はエラー本体か cause に乗る
@@ -243,13 +262,28 @@ export function createDrizzleMessageSendStore(executor: MessageStoreExecutor): M
       await executor
         .update(MessageEndpointTable)
         .set({ last_used_at: at })
-        .where(
-          and(
-            eq(MessageEndpointTable.channel, channel),
-            inArray(MessageEndpointTable.address, [...new Set(entries.map((entry) => entry.address))]),
-            inArray(MessageEndpointTable.user_id, [...new Set(entries.map((entry) => entry.userId))]),
-          ),
-        );
+        .where(endpointsOf(channel, entries));
+    },
+
+    async findLiveEndpoints(channel, entries) {
+      if (entries.length === 0) return [];
+      return executor
+        .select({
+          userId: MessageEndpointTable.user_id,
+          address: MessageEndpointTable.address,
+          kind: MessageEndpointTable.kind,
+          keys: MessageEndpointTable.subscription_keys,
+        })
+        .from(MessageEndpointTable)
+        .innerJoin(UserTable, eq(UserTable.id, MessageEndpointTable.user_id))
+        .where(and(endpointsOf(channel, entries), liveEndpointWhere()));
+    },
+
+    async removeInvalidEndpoints(channel, entries, checkedAt) {
+      if (entries.length === 0) return;
+      await executor
+        .delete(MessageEndpointTable)
+        .where(and(endpointsOf(channel, entries), lte(MessageEndpointTable.registered_at, checkedAt)));
     },
 
     async findActiveEndpoints(channel, userIds) {
@@ -257,10 +291,11 @@ export function createDrizzleMessageSendStore(executor: MessageStoreExecutor): M
       const rows = await executor
         .select({ userId: MessageEndpointTable.user_id, address: MessageEndpointTable.address })
         .from(MessageEndpointTable)
+        .innerJoin(UserTable, eq(UserTable.id, MessageEndpointTable.user_id))
         .where(
           and(
             eq(MessageEndpointTable.channel, channel),
-            eq(MessageEndpointTable.is_active, true),
+            liveEndpointWhere(),
             inArray(MessageEndpointTable.user_id, [...userIds]),
           ),
         );

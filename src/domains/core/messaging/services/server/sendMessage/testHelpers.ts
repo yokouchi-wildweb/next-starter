@@ -48,7 +48,22 @@ export type MemoryStore = MessageSendStore & {
   users: (MessageUserRow & { role?: string; createdAt?: Date })[];
   /** 送信の受信者の一覧(グループ宛て、本物は message_dispatch_recipients) */
   recipients: { dispatch_id: string; user_id: string }[];
-  endpoints: { userId: string; channel: string; address: string }[];
+  /**
+   * 端末の帳簿。lapsed = 宛先を引いた後・送る直前に送れなくなった行(切・失効の境目。findActiveEndpoints は返し、findLiveEndpoints は返さない)。
+   * 持ち主が替わった行は userId を書き替える
+   */
+  endpoints: {
+    userId: string;
+    channel: string;
+    address: string;
+    kind?: string;
+    keys?: Record<string, string>;
+    lapsed?: boolean;
+  }[];
+  /** findLiveEndpoints の呼び出し(送信チャンネルと宛先) */
+  endpointChecks: { channel: string; addresses: string[] }[];
+  /** removeInvalidEndpoints の呼び出し */
+  endpointRemovals: { channel: string; entries: { userId: string; address: string }[]; checkedAt: Date }[];
   /** touchEndpoints の呼び出し(送信チャンネル・宛先・時刻) */
   endpointTouches: { channel: string; entries: { userId: string; address: string }[]; at: Date }[];
   /** kind のある行 = 種別まるごとの停止(category・channel は '*')。省略・null・'*' = 種別まるごとではない */
@@ -68,6 +83,8 @@ export function createMemoryStore(): MemoryStore {
     users: [],
     recipients: [],
     endpoints: [],
+    endpointChecks: [],
+    endpointRemovals: [],
     endpointTouches: [],
     preferences: [],
     suppressions: [],
@@ -185,6 +202,23 @@ export function createMemoryStore(): MemoryStore {
     },
     async touchEndpoints(channel, entries, at) {
       store.endpointTouches.push({ channel, entries: [...entries], at });
+    },
+    async findLiveEndpoints(channel, entries) {
+      store.endpointChecks.push({ channel, addresses: entries.map((entry) => entry.address) });
+      return store.endpoints
+        .filter(
+          (row) =>
+            row.channel === channel &&
+            !row.lapsed &&
+            entries.some((entry) => entry.userId === row.userId && entry.address === row.address),
+        )
+        .map(({ userId, address, kind, keys }) => ({ userId, address, kind: kind ?? null, keys: keys ?? null }));
+    },
+    async removeInvalidEndpoints(channel, entries, checkedAt) {
+      store.endpointRemovals.push({ channel, entries: [...entries], checkedAt });
+      store.endpoints = store.endpoints.filter(
+        (row) => row.channel !== channel || !entries.some((entry) => entry.userId === row.userId && entry.address === row.address),
+      );
     },
     async findActiveEndpoints(channel, userIds) {
       return store.endpoints

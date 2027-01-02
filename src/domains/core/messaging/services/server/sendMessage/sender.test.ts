@@ -7,6 +7,8 @@
 // - 小さな送信は最初の束だけ要求の中、残りは queued。大きな送信・target は送信の行だけ
 // - グループ宛て(D58): 送り始めに門・しまった・壊れた・人数の上限を確かめ(DomainError、送信を作らない)、定期計算の版を送信に固定する。見込みは数と上限
 // - 帳簿を読む送信チャンネルで送れた宛先は端末の帳簿の last_used_at を送信チャンネルごとに 1 回記録する(自前の引き方の送信チャンネル・送れなかった宛先は記録しない、記録の失敗は送信を変えない)
+// - 帳簿を読む送信チャンネルの送る直前の確かめ(D17): 送れなくなった宛先へは送らず suppressed + no_address、読めなければ送らず一時の失敗、
+//   種類と購読の鍵は send にだけ渡り行・送信・事件に残らない、失効の返事(addressInvalid)の宛先は帳簿の行を消す。自前の引き方の送信チャンネルは帳簿に触らない
 // - 管理の定義の送信(sendResolved の options): 記録から埋める vars の鍵は受信者ごとに定義の zod で検査して差し込み、送信の vars はその鍵を除いて検査。
 //   編集した欄は送信の edited_fields(D202)。コードの送信は recipientVarKeys で名指した鍵だけを受信者ごとの値で渡せる
 // - tx の道(D250): 取引の store に書き口の中では送らない(queued・processing)、sendInEntry・required・秘密は 400、storeFor が無ければ投げる
@@ -630,6 +632,138 @@ test("d4: 自前の宛先の引き方を持つ送信チャンネルは帳簿に�
     console.warn = warn;
   }
   assert.equal(broken.store.deliveries[0].status, "sent");
+});
+
+/** 警告を黙らせて集める */
+async function collectWarnings(run: () => Promise<unknown>): Promise<string[]> {
+  const lines: string[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+  try {
+    await run();
+  } finally {
+    console.warn = warn;
+  }
+  return lines;
+}
+
+test("送る直前の確かめ: 種類と購読の鍵は send に渡り、行・送信・事件には残らない", async () => {
+  const { sender, store, channel, deps } = setup();
+  deps.eventTypes = new Set(["delivery.sent", "dispatch.completed"]);
+  Object.assign(store.endpoints[1], { kind: "web", keys: { p256dh: "secret-p", auth: "secret-a" } });
+  await sender.sendMessageToMany({ ...notice, record: "full" }, { recipients: [{ userId: "u1" }, { userId: "u2" }], vars: { item: "x" } });
+  const sent = channel.calls[0];
+  assert.deepEqual(sent.find((target) => target.userId === "u1")!.endpoint, { kind: null, keys: null });
+  assert.deepEqual(sent.find((target) => target.userId === "u2")!.endpoint, { kind: "web", keys: { p256dh: "secret-p", auth: "secret-a" } });
+  // 送信チャンネルごとに 1 回で読む
+  assert.deepEqual(store.endpointChecks.map((check) => check.addresses.sort()), [["addr-u1", "addr-u2"]]);
+  assert.ok(store.events.length > 0);
+  assert.ok(!JSON.stringify([store.dispatches, store.deliveries, store.events]).includes("secret-"));
+});
+
+test("送る直前の確かめ: 送れなくなった・持ち主の替わった宛先へは送らず suppressed + no_address、事件の理由も同じ", async () => {
+  const { sender, store, channel, deps } = setup();
+  deps.eventTypes = new Set(["delivery.suppressed"]);
+  store.endpoints[1].lapsed = true;
+  // u3 の行は、宛先を引いた後に u1 へ付け替わる
+  const find = store.findActiveEndpoints;
+  store.findActiveEndpoints = async (key, ids) => {
+    const found = await find(key, ids);
+    store.endpoints[2].userId = "u1";
+    return found;
+  };
+  const result = await sender.sendMessageToMany(notice, { recipients: [{ userId: "u2" }, { userId: "u3" }], vars: { item: "x" } });
+  assert.equal(channel.calls.length, 0);
+  for (const row of store.deliveries) {
+    assert.equal(row.status, "suppressed");
+    assert.equal(row.reason, "no_address");
+    assert.equal(row.next_attempt_at, null);
+    assert.equal(row.attempts, 0);
+  }
+  assert.deepEqual(result.deliveries.map((row) => row.reason), ["no_address", "no_address"]);
+  assert.equal(result.status, "completed");
+  assert.deepEqual(store.events.map((event) => event.payload), [{ reason: "no_address" }, { reason: "no_address" }]);
+});
+
+test("送る直前の確かめ: 宛先の 1 つだけ外れた行は、ほかの宛先の結果で決まる", async () => {
+  const { sender, store, channel } = setup();
+  store.endpoints.push({ userId: "u2", channel: "test", address: "addr-u2-old", lapsed: true });
+  await sender.sendMessage(notice, { recipient: { userId: "u2" }, vars: { item: "x" } });
+  assert.deepEqual(channel.calls[0].map((target) => target.address), ["addr-u2"]);
+  assert.equal(store.deliveries[0].status, "sent");
+  assert.equal(store.deliveries[0].reason ?? null, null);
+  assert.deepEqual((store.deliveries[0].targets ?? []).map((target) => [target.address, target.status]), [
+    ["addr-u2", "sent"],
+    ["addr-u2-old", "suppressed"],
+  ]);
+});
+
+test("送る直前の確かめ: 帳簿を読めなければ送らず一時の失敗、警告に誤りの本体を出さない", async () => {
+  const { sender, store, channel } = setup();
+  store.findLiveEndpoints = async () => {
+    throw Object.assign(new Error("Failed query params: addr-u2"), { cause: { code: "57P01" } });
+  };
+  const warnings = await collectWarnings(() => sender.sendMessage(notice, { recipient: { userId: "u2" }, vars: { item: "x" } }));
+  assert.equal(channel.calls.length, 0);
+  assert.equal(store.deliveries[0].status, "queued");
+  assert.equal(store.deliveries[0].attempts, 1);
+  assert.equal(store.deliveries[0].last_error, "endpoint_check_failed");
+  assert.ok(store.deliveries[0].next_attempt_at);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /57P01/);
+  assert.doesNotMatch(warnings[0], /addr-u2/);
+});
+
+test("送る直前の確かめ: 要求の中の短い再送の周回でも読み直す", async () => {
+  const required = defineTestMessage({ ...notice, key: "auth.verify", label: "テストの連絡", category: "accountEmail", required: true });
+  const store = createMemoryStore();
+  store.users.push({ id: "u2", name: "利用者2", email: null });
+  store.endpoints.push({ userId: "u2", channel: "email", address: "addr-u2" });
+  const channel = createTestChannel("email", (target) => {
+    store.endpoints[0].lapsed = true; // 1 回目の送信の間に送れなくなる
+    return { address: target.address, kind: "transient", reason: "rate_limited" };
+  });
+  await createMessageSender(createDeps({ store, channels: { email: channel } })).sendMessage(required, {
+    recipient: { userId: "u2" },
+    vars: { item: "x" },
+  });
+  assert.equal(channel.calls.length, 1);
+  assert.equal(store.endpointChecks.length, 2);
+  assert.equal(store.deliveries[0].status, "suppressed");
+  assert.equal(store.deliveries[0].reason, "no_address");
+});
+
+test("失効の返事: その宛先の行だけを消し、消せなくても結果は変わらない。印の無い恒久の失敗では消さない", async () => {
+  const behave = (target: { address: string }) =>
+    ({ address: target.address, kind: "permanent", reason: "gone", ...(target.address === "addr-u1" ? { addressInvalid: true } : {}) }) as const;
+  const { sender, store } = setup({ channel: createTestChannel("test", behave) });
+  await sender.sendMessageToMany(notice, { recipients: [{ userId: "u1" }, { userId: "u2" }], vars: { item: "x" } });
+  assert.deepEqual(store.endpointRemovals, [{ channel: "test", entries: [{ userId: "u1", address: "addr-u1" }], checkedAt: FIXED_NOW }]);
+  assert.deepEqual(store.endpoints.map((row) => row.address), ["addr-u2", "addr-u3"]);
+  assert.ok(store.deliveries.every((row) => row.status === "failed"));
+
+  const broken = setup({ channel: createTestChannel("test", behave) });
+  broken.store.removeInvalidEndpoints = async () => {
+    throw new Error("Failed query params: addr-u1");
+  };
+  const warnings = await collectWarnings(() => broken.sender.sendMessage(notice, { recipient: { userId: "u1" }, vars: { item: "x" } }));
+  assert.equal(broken.store.deliveries[0].status, "failed");
+  assert.equal(warnings.length, 1);
+  assert.doesNotMatch(warnings[0], /addr-u1/);
+});
+
+test("自前の宛先の引き方を持つ送信チャンネルは、帳簿の確かめも失効の消しもせず、種類と鍵も付かない", async () => {
+  const own = {
+    ...createTestChannel("test", (target) => ({ address: target.address, kind: "permanent", reason: "gone", addressInvalid: true })),
+    resolveAddresses: async (ids: readonly string[]) => ids.map((userId) => ({ userId, address: `own-${userId}` })),
+  };
+  const store = createMemoryStore();
+  store.users.push({ id: "u2", name: "利用者2", email: null });
+  await createMessageSender(createDeps({ store, channels: { test: own } })).sendMessage(notice, { recipient: { userId: "u2" }, vars: { item: "x" } });
+  assert.equal(own.calls.length, 1);
+  assert.equal("endpoint" in own.calls[0][0], false);
+  assert.equal(store.endpointChecks.length, 0);
+  assert.equal(store.endpointRemovals.length, 0);
 });
 
 test("送信チャンネルはカテゴリーから(D86): channels はその送信の絞りだけ、カテゴリーの外と空は 400、送信に使った送信チャンネルが残る", async () => {

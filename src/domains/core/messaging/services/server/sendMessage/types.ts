@@ -244,11 +244,25 @@ export type MessageSendStore = {
     channel: string,
     addressHashes: readonly string[],
   ) => Promise<{ addressHash: string; reason: string; scope: string }[]>;
-  /** 端末の帳簿の有効な宛先(送信チャンネルが resolveAddresses を持たない時) */
+  /** 端末の帳簿の送れる宛先(送信チャンネルが resolveAddresses を持たない時)。条件は findLiveEndpoints と同じ */
   findActiveEndpoints: (
     channel: string,
     userIds: readonly string[],
   ) => Promise<{ userId: string; address: string }[]>;
+  /**
+   * 送る直前の確かめ: 渡した(利用者・宛先)のうち、今もその人の物・有効・最後の登録がその人のセッションの失効の境目
+   * (users.sessions_invalidated_at)以後、の行だけを返す。keys は秘密(送信チャンネルへ渡す以外に使わない)
+   */
+  findLiveEndpoints: (
+    channel: string,
+    entries: readonly { userId: string; address: string }[],
+  ) => Promise<{ userId: string; address: string; kind: string | null; keys: Record<string, string> | null }[]>;
+  /** 失効した宛先の行を消す。checkedAt(送る直前の確かめの時刻)より後に登録し直された行・持ち主の替わった行は残す */
+  removeInvalidEndpoints: (
+    channel: string,
+    entries: readonly { userId: string; address: string }[],
+    checkedAt: Date,
+  ) => Promise<void>;
   /**
    * 送れた宛先の端末の帳簿の last_used_at を at にする(送信チャンネルごとに 1 回。帳簿に無い宛先は何もしない)。
    * 送る口は失敗しても送信の結果を変えない

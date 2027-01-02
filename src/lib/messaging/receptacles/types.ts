@@ -41,6 +41,11 @@ export type ChannelSendTarget = ChannelAddress & {
   category?: string;
   /** 送る側が付ける追加のヘッダ(例 List-Unsubscribe・List-Unsubscribe-Post)。使うかは送信チャンネルが決める */
   headers?: Readonly<Record<string, string>>;
+  /**
+   * 端末の帳簿の行の種類(登録の kind)と購読の鍵。帳簿を読む送信チャンネル(resolveAddresses を持たない)で利用者へ送る時だけ、送る直前に読んだ値が入る。
+   * 鍵は秘密: 送信チャンネルは結果の reason・message・投げる誤りの文に含めない(配達の行と記録に残る)
+   */
+  endpoint?: { kind: string | null; keys: Readonly<Record<string, string>> | null };
 };
 
 /** 宛先ごとの送信の結果。kind は sent か失敗の分類(ChannelErrorKind と同じ語彙) */
@@ -51,7 +56,10 @@ export type ChannelSendResult =
       kind: ChannelErrorKind;
       reason: string;
       message?: string;
-      /** 宛先の失効が確定した(この宛先を無効にする)。資格情報・設定・本文の恒久の誤りでは立てない */
+      /**
+       * 宛先の失効が確定した。帳簿を読む送信チャンネルなら、送る側が端末の帳簿のその行を消す(自前の帳簿を持つ送信チャンネルは自分で片付ける)。
+       * 資格情報・設定・本文の恒久の誤りでは立てない
+       */
       addressInvalid?: boolean;
       provider?: string;
     };

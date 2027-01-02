@@ -173,6 +173,26 @@ test("d2: 複数の宛先は一時の失敗の宛先だけ送り直し、行は 
   assert.equal(world.store.dispatches[0].status, "completed");
 });
 
+test("送り直しの前にも端末の帳簿を確かめ、送れなくなった宛先は suppressed + no_address で終える(D17)", async () => {
+  const { world, deps, sender, channel } = setup({
+    behave: (target) => ({ address: target.address, kind: "transient", reason: "rate_limited" }),
+  });
+  deps.eventTypes = new Set(["delivery.suppressed"]);
+  await sender.sendMessage(notice, { recipient: { userId: "u2" }, vars: { item: "x" } });
+  assert.equal(channel.calls.length, 1);
+  world.store.endpoints[1].lapsed = true;
+  deps.setNow(later(60));
+  await sweep(deps);
+  const row = world.store.deliveries[0];
+  assert.equal(channel.calls.length, 1);
+  assert.equal(row.status, "suppressed");
+  assert.equal(row.reason, "no_address");
+  assert.equal(row.next_attempt_at, null);
+  assert.equal(row.lock_token, null);
+  assert.equal(world.store.dispatches[0].status, "completed");
+  assert.deepEqual(world.store.events.map((event) => event.payload), [{ reason: "no_address" }]);
+});
+
 test("組み直し(D128): 送った後に定義を直しても・一覧から消えても、送信のレイアウトと欄の中身で描く", async () => {
   const { world, deps, sender, channel } = setup({ users: 3 });
   await sender.sendMessageToMany(notice, { recipients: ["u1", "u2", "u3"].map((userId) => ({ userId })), vars: { item: "x" } });

@@ -7,6 +7,7 @@
 // - 送信チャンネルの項目が無い・enabled: false → suppressed + channel_off
 // - 連絡のドメインが門で閉じている → 送らずに lease を外し、状態を戻して DOMAIN_CLOSED_RETRY_MS 先送り(開けば送る、D77)
 // - 送る直前に配信停止を確かめ直す(好み・宛先の停止 → suppressed + reason。宛先の 1 つにもう送れた行は sent のまま)
+// - 帳簿を読む送信チャンネルは、送る直前に端末の帳簿も確かめ直す(sendMessage/deliver.ts。全部の宛先が外れた行は suppressed + no_address)
 // - 送った後の行の受信者ごとの値は送信の record に従う(meta なら消す)。full なら描いた本文を残す
 // - throttle のある連絡は送信チャンネルの send の前に間引きを当てる(sendMessage/throttle.ts)
 // required・秘密の連絡はキューに置かれない(送る口が要求の中で送り切る)ので、ここには来ない
@@ -239,7 +240,7 @@ export async function sendClaimed(
       if (sent.status !== "queued" && !policy.keepVars) patch.vars = null;
       const row = rowsById.get(sent.deliveryId)!;
       // 宛先が複数で前の実行で sent になった行は、もう一度 delivery.sent を書かない
-      const events = sent.status === "sent" && sentBefore(row) ? [] : eventsOf(row, sent.status, null, messageKey);
+      const events = sent.status === "sent" && sentBefore(row) ? [] : eventsOf(row, sent.status, sent.reason, messageKey);
       await deps.sweepStore.updateClaimed(sent.deliveryId, lockToken, patch, events);
       count(sent.status);
     }

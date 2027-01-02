@@ -548,9 +548,11 @@ export function createMessageSender(deps: MessageSendDeps, mode: SenderMode = {}
       await deps.store.updateDelivery(
         result.deliveryId,
         patch,
-        deliveryEvents(types, [{ ...row, status: result.status }], recordKey, deps.now()),
+        deliveryEvents(types, [{ ...row, status: result.status, reason: result.reason }], recordKey, deps.now()),
       );
       statusById.set(result.deliveryId, result.status);
+      // 送る直前の確かめで宛先が全部外れた行
+      if (result.reason) reasonById.set(result.deliveryId, result.reason);
     }
 
     const finalRows = rows.map((row) => ({

@@ -6,7 +6,11 @@
 // - transient: inRequestOnly(required・秘密)は要求の中で短く再送し、尽きたら failed。
 //   それ以外は queued のまま next_attempt_at を広げて cron に任せ、回数が尽きたら failed
 // - 行の状態は宛先の 1 つでも sent なら sent
-// - 帳簿を読む送信チャンネル(resolveAddresses を持たない)で送れた宛先は、端末の帳簿の last_used_at を記録する(送信チャンネルごとに 1 回、失敗しても結果は変えない)
+// - 帳簿を読む送信チャンネル(resolveAddresses を持たない)で利用者へ送る時は、send の直前に毎回(要求の中の再送の周回も cron の送り直しも)
+//   端末の帳簿を読み直し、今もその人の物・有効・失効の境目以後に登録された宛先だけへ、種類と購読の鍵を付けて送る(D17)。
+//   外れた宛先は suppressed(全部外れた行は suppressed + no_address、送り直さない)。読めなければ送らず一時の失敗にする
+// - send の返事 addressInvalid の宛先は、帳簿の行を消す(失敗しても結果は変えない)
+// - 帳簿を読む送信チャンネルで送れた宛先は、端末の帳簿の last_used_at を記録する(送信チャンネルごとに 1 回、失敗しても結果は変えない)
 
 import { ChannelError, type ChannelSendResult, type ChannelSendTarget, type MessageKey } from "@/lib/messaging";
 
@@ -39,10 +43,15 @@ export type DeliveryResult = {
   deliveryId: string;
   channel: string;
   status: MessageDeliveryStatus;
+  /** 送らなかった理由(status が suppressed の時だけ) */
+  reason: "no_address" | null;
   patch: Partial<MessageDeliveryInsert>;
 };
 
 type AddressState = MessageDeliveryTarget;
+
+/** 送る直前に端末の帳簿を読めなかった宛先の last_error */
+const ENDPOINT_CHECK_FAILED = "endpoint_check_failed";
 
 function targetKey(job: DeliveryJob, index: number): string {
   return job.addresses.length > 1 ? `${job.deliveryId}:${index}` : job.deliveryId;
@@ -98,7 +107,58 @@ function rowStatus(states: readonly AddressState[]): MessageDeliveryStatus | "tr
   if (states.some((state) => state.status === "sent")) return "sent";
   if (states.some((state) => state.status === "unknown")) return "unknown";
   if (states.some((state) => state.status === "queued")) return "transient";
+  // 送る直前の確かめで全部の宛先が外れた行
+  if (states.length > 0 && states.every((state) => state.status === "suppressed")) return "suppressed";
   return "failed";
+}
+
+/** 端末の帳簿の読み書きの失敗を警告に書く。誤りの本体は出さない(drizzle の誤りは SQL の引数 = 宛先を文に含む) */
+function warnLedger(what: string, channelKey: string, error: unknown): void {
+  const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+  const code = typeof cause?.code === "string" ? cause.code : "不明";
+  console.warn(`[messaging] 端末の帳簿${what}(送信チャンネル ${channelKey}、DB ${code})`);
+}
+
+type LedgerEntry = { userId: string; address: string };
+type LiveEndpoint = Awaited<ReturnType<MessageSendDeps["store"]["findLiveEndpoints"]>>[number];
+
+/** 帳簿を読む送信チャンネルか(自前の宛先の引き方を持つ送信チャンネルは、宛先の管理も自前) */
+function readsLedger(deps: MessageSendDeps, channelKey: string): boolean {
+  const channel = activeChannel(deps.channels, channelKey);
+  return Boolean(channel && !channel.resolveAddresses);
+}
+
+const ledgerKey = (entry: LedgerEntry) => `${entry.userId}|${entry.address}`;
+
+/** 送る直前の確かめ。今も送れる行を (利用者・宛先) で引ける形で返す。読めなければ null(呼び手は送らない) */
+async function readLiveEndpoints(
+  deps: MessageSendDeps,
+  channelKey: string,
+  entries: readonly LedgerEntry[],
+): Promise<Map<string, LiveEndpoint> | null> {
+  if (entries.length === 0) return new Map();
+  try {
+    const rows = await deps.store.findLiveEndpoints(channelKey, entries);
+    return new Map(rows.map((row) => [ledgerKey(row), row]));
+  } catch (error) {
+    warnLedger("を送る直前に確かめられませんでした", channelKey, error);
+    return null;
+  }
+}
+
+/** 失効した宛先の行を消す(失敗は警告だけ。次に送る時にまた失効の返事が来る) */
+async function removeInvalid(
+  deps: MessageSendDeps,
+  channelKey: string,
+  entries: readonly LedgerEntry[],
+  checkedAt: Date,
+): Promise<void> {
+  if (entries.length === 0) return;
+  try {
+    await deps.store.removeInvalidEndpoints(channelKey, entries, checkedAt);
+  } catch (error) {
+    warnLedger("の失効した行を消せませんでした", channelKey, error);
+  }
 }
 
 /** 帳簿を読む送信チャンネルで送れた宛先の last_used_at を記録する(送信チャンネルごとに 1 回。失敗は警告だけ) */
@@ -107,12 +167,11 @@ async function touchLedgerEndpoints(
   sentNow: ReadonlyMap<string, readonly { userId: string; address: string }[]>,
 ): Promise<void> {
   for (const [channelKey, entries] of sentNow) {
-    const channel = activeChannel(deps.channels, channelKey);
-    if (!channel || channel.resolveAddresses || entries.length === 0) continue;
+    if (!readsLedger(deps, channelKey) || entries.length === 0) continue;
     try {
       await deps.store.touchEndpoints(channelKey, entries, deps.now());
     } catch (error) {
-      console.warn(`[messaging] 端末の帳簿の last_used_at を記録できませんでした(送信チャンネル ${channelKey})`, error);
+      warnLedger("の last_used_at を記録できませんでした", channelKey, error);
     }
   }
 }
@@ -170,30 +229,64 @@ export async function sendDeliveries(
     const pending = jobs.filter((job) => states.get(job.deliveryId)!.some((state) => state.status === "queued"));
     if (pending.length === 0) break;
 
-    const byChannel = new Map<string, { target: ChannelSendTarget; job: DeliveryJob; index: number }[]>();
-    for (const job of pending) {
-      attempts.set(job.deliveryId, (attempts.get(job.deliveryId) ?? 0) + 1);
-      states.get(job.deliveryId)!.forEach((state, index) => {
-        if (state.status !== "queued") return;
-        state.attempts += 1;
-        const list = byChannel.get(job.channel) ?? [];
-        list.push({
-          job,
-          index,
-          target: {
-            userId: job.userId,
-            address: state.address,
-            messageKey,
-            idempotencyKey: targetKey(job, index),
-            content: job.content,
-            ...stopOf(job, state.address),
-          },
-        });
-        byChannel.set(job.channel, list);
-      });
-    }
+    const jobsByChannel = new Map<string, DeliveryJob[]>();
+    for (const job of pending) jobsByChannel.set(job.channel, [...(jobsByChannel.get(job.channel) ?? []), job]);
 
-    for (const [channelKey, entries] of byChannel) {
+    for (const [channelKey, channelJobs] of jobsByChannel) {
+      const ledger = readsLedger(deps, channelKey);
+      const checkedAt = now();
+      const live = ledger
+        ? await readLiveEndpoints(
+            deps,
+            channelKey,
+            channelJobs.flatMap(({ deliveryId, userId }) =>
+              userId
+                ? states.get(deliveryId)!.flatMap((state) => (state.status === "queued" ? [{ userId, address: state.address }] : []))
+                : [],
+            ),
+          )
+        : null;
+
+      const entries: { target: ChannelSendTarget; job: DeliveryJob; index: number }[] = [];
+      for (const job of channelJobs) {
+        // 利用者の居ない宛先(直に渡した宛先)は帳簿の持ち主が無いので確かめない
+        const checked = ledger && job.userId !== null;
+        let tried = false;
+        states.get(job.deliveryId)!.forEach((state, index) => {
+          if (state.status !== "queued") return;
+          const endpoint = checked && live ? live.get(ledgerKey({ userId: job.userId!, address: state.address })) : undefined;
+          if (checked && live && !endpoint) {
+            state.status = "suppressed";
+            state.next_attempt_at = null;
+            return;
+          }
+          tried = true;
+          state.attempts += 1;
+          if (checked && !live) {
+            // 確かめられない間は送らない。queued のまま(次の周回か cron)
+            state.last_error = ENDPOINT_CHECK_FAILED;
+            errors.set(job.deliveryId, ENDPOINT_CHECK_FAILED);
+            return;
+          }
+          entries.push({
+            job,
+            index,
+            target: {
+              userId: job.userId,
+              address: state.address,
+              messageKey,
+              idempotencyKey: targetKey(job, index),
+              content: job.content,
+              ...stopOf(job, state.address),
+              ...(endpoint ? { endpoint: { kind: endpoint.kind, keys: endpoint.keys } } : {}),
+            },
+          });
+        });
+        if (tried) attempts.set(job.deliveryId, (attempts.get(job.deliveryId) ?? 0) + 1);
+      }
+
+      /** 失効の返事が来た宛先(帳簿の行を消す) */
+      const invalid: LedgerEntry[] = [];
       const results = await callSend(deps, channelKey, entries.map((entry) => entry.target));
       entries.forEach((entry, position) => {
         // 結果は宛先で照らす(並びがずれても合う)。返らなかった宛先は unknown
@@ -221,6 +314,9 @@ export async function sendDeliveries(
           });
           return;
         }
+        if (result.addressInvalid && ledger && entry.job.userId) {
+          invalid.push({ userId: entry.job.userId, address: entry.target.address });
+        }
         const text = errorText(policy, result.reason, result.message);
         state.last_error = text;
         errors.set(entry.job.deliveryId, text);
@@ -231,6 +327,7 @@ export async function sendDeliveries(
         else if (result.kind === "unknown") state.status = "unknown";
         // transient は queued のまま(次の周回か cron)
       });
+      await removeInvalid(deps, channelKey, invalid, checkedAt);
     }
   }
 
@@ -255,8 +352,10 @@ export async function sendDeliveries(
     const finalStatus: MessageDeliveryStatus = status === "transient" ? "queued" : status;
     const provider = providers.get(job.deliveryId);
     const at = now();
+    const reason = finalStatus === "suppressed" ? ("no_address" as const) : null;
     const patch: Partial<MessageDeliveryInsert> = {
       status: finalStatus,
+      ...(reason ? { reason } : {}),
       attempts: count,
       next_attempt_at: nextAttemptAt,
       last_error: finalStatus === "sent" ? null : (errors.get(job.deliveryId) ?? null),
@@ -270,6 +369,6 @@ export async function sendDeliveries(
     };
     if (finalStatus === "sent") patch.sent_at = at;
     if (finalStatus === "failed") patch.failed_at = at;
-    return { deliveryId: job.deliveryId, channel: job.channel, status: finalStatus, patch };
+    return { deliveryId: job.deliveryId, channel: job.channel, status: finalStatus, reason, patch };
   });
 }
