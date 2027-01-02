@@ -20,12 +20,6 @@
       "@/lib/authBackend/*": [
         "../authBackend/*"
       ],
-      "@/lib/backends": [
-        "../backends"
-      ],
-      "@/lib/backends/*": [
-        "../backends/*"
-      ],
       "@/lib/defineConfig": [
         "../defineConfig"
       ],
@@ -61,12 +55,6 @@
       ],
       "@/lib/setup/*": [
         "../setup/*"
-      ],
-      "@/lib/sharedLoad": [
-        "../sharedLoad"
-      ],
-      "@/lib/sharedLoad/*": [
-        "../sharedLoad/*"
       ],
       "@lib-config/x": [
         "../../config/lib/x.config.ts"
