@@ -30,7 +30,7 @@ export function readReverseHistoryArgs(args: readonly string[]): ReverseHistoryA
   const batch = valueOf(args, "--batch");
   const reason = valueOf(args, "--reason")?.trim();
   if ((history === undefined) === (batch === undefined)) fail("--history か --batch のどちらか一方を指定してください");
-  if (!reason || reason.startsWith("--")) fail("--reason \"<理由>\" は必須です(履歴と監査に残る)");
+  if (!reason || reason.startsWith("--")) fail("--reason \"<理由>\" は必須です(履歴と監査に残り、ユーザーにも表示される)");
   const dryRun = args.includes("--dry-run");
   if (history !== undefined) {
     const ids = history.split(",").map((id) => id.trim()).filter(Boolean);

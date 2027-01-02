@@ -49,7 +49,7 @@ export function readBulkGrantArgs(args: readonly string[], readFile: (path: stri
   const kind = valueOf(args, "--kind");
   if (kind !== "grant" && kind !== "compensation") fail(`--kind は grant か compensation です: ${kind ?? "(なし)"}`);
   const reason = valueOf(args, "--reason")?.trim();
-  if (!reason || reason.startsWith("--")) fail('--reason "<理由>" は必須です(履歴と監査に残る)');
+  if (!reason || reason.startsWith("--")) fail('--reason "<理由>" は必須です(履歴と監査に残り、ユーザーにも表示される)');
   const defaultAmountText = valueOf(args, "--amount");
   const defaultAmount = amountOf(defaultAmountText);
   if (defaultAmountText !== undefined && defaultAmount === null) fail(`--amount は正の整数です: ${defaultAmountText}`);

@@ -110,13 +110,16 @@ async function playGacha(userId: string, cost: number) {
 
 ### 管理者操作時のユーザー通知
 
-管理画面からの残高変更（`POST /api/admin/wallet/[userId]/adjust`）・一括付与は、利用者に知らせを送らない（残高の変更の知らせは廃止、D249）。知らせるなら管理者が送信の画面（messaging の送る画面）から都度送る。
+管理画面からの残高変更（`POST /api/admin/wallet/[userId]/adjust`）・一括付与は、利用者に知らせを送らない（上流に残高の変更の知らせは無い）。知らせるなら、管理者が送信の画面（messaging の送る画面）から都度送るか、fork が受け口 `walletBalanceChanged` の項目で送る（[Extension.md](./Extension.md)「残高の変更の場面」）。
+
+知らせを送らなくても、管理者が書いた理由（`reason`）はそのままユーザーの履歴画面に表示される。fork の知らせの本文にも入りうるので、内輪の覚え書きを書かない。
 
 ### 取引の取り消し
 
 間違えて入れた取引(付与の誤り・一括調整の誤り・交換の巻き戻しなど)を、逆向きの調整で打ち消す。行は消さず、取り消しの行を足す。
 
 - コマンド(運用者): `pnpm task wallet:reverse-history -- --history <行の id>[,<行の id>...] --reason "<理由>"` か `-- --batch <request_batch_id> --reason "<理由>"`(一括操作の 1 回分の全部の行)
+  - `--reason` は履歴と監査に残り、ユーザーにも表示される
   - 先に `--dry-run` で計画(ユーザー・通貨・増減・残高の前後)を確かめてから、外して打つ
   - 本番は `--env production --confirm=production`(書く入口の守り: `scripts/runner/guard/README.md`)
   - 実行は `task_runs` に記録され、取り消す行ごとの止める鍵 `wallet-reverse:<行の id>` で同じ行を二度取り消さない
@@ -136,6 +139,7 @@ async function playGacha(userId: string, cost: number) {
 
 - コマンド(運用者): `pnpm task wallet:bulk-grant -- --wallet-type <通貨> --kind grant|compensation (--users <id>[,<id>...] --amount <n> | --file <path> [--amount <既定の額>]) --reason "<理由>" [--dry-run]`
   - `--file`: 1 行 `id` か `id,額`(額の無い行は `--amount`)。空行と `#` の行は飛ばす
+  - `--reason`(サービス・API の `reason` も同じ)は履歴と監査に残り、ユーザーにも表示される
   - 先に `--dry-run` で人数・合計・飛ばす人を確かめてから、外して打つ。本番は `--env production --confirm=production`
   - 止める鍵: 中身(通貨・種類・理由・ユーザーと額の組)から 1 つ `wallet-grant:<hash>`。同じ付与を二度打つと拒否する(意図して同じ物をもう一度付けるなら理由を変える)
   - 間違えた付与は束ごと取り消す: `pnpm task wallet:reverse-history -- --batch <結果の requestBatchId> --reason "<理由>"`(上の「取引の取り消し」)

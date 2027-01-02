@@ -161,7 +161,7 @@ function GrantSelection({ selection, onDone, label }: BulkActionProps<unknown> &
           </Stack>
           <Stack gap="2xs">
             <Label htmlFor="bulk-wallet-grant-reason" className="text-sm">
-              理由(履歴と監査に残ります)
+              理由(履歴に残り、ユーザーにも表示されます)
             </Label>
             <Textarea id="bulk-wallet-grant-reason" value={draft.reason} rows={2} maxLength={200} disabled={isMutating} onChange={(e) => edit({ reason: e.target.value })} />
           </Stack>

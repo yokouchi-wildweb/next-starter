@@ -245,7 +245,7 @@ export type BulkGrantParams = {
   walletType: WalletTypeValue;
   grants: Array<{ userId: string; amount: number }>;
   kind: BulkGrantKind;
-  /** 履歴の reason と監査に残る理由(必須) */
+  /** 理由(必須)。履歴と監査に残り、ユーザーにも表示される */
   reason: string;
   dryRun?: boolean;
 };

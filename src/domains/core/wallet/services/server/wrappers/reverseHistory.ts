@@ -32,7 +32,7 @@ export type ReverseHistoryParams = {
   historyIds?: string[];
   /** 一括操作の 1 回分(どちらか一方) */
   requestBatchId?: string;
-  /** 取り消しの理由(履歴の reason と監査に残る。必須) */
+  /** 取り消しの理由(必須)。履歴と監査に残り、ユーザーにも表示される */
   reason: string;
   /** 確かめと計画だけ(何も書かない) */
   dryRun?: boolean;

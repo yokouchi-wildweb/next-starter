@@ -2,6 +2,7 @@
 // 一括付与と補填(運用コマンド)。中身は walletService.bulkGrant(README「一括付与と補填」)
 // 使い方: pnpm task wallet:bulk-grant -- --wallet-type <通貨> --kind grant|compensation
 //   (--users <id>[,...] --amount <n> | --file <1 行 "id" か "id,額"> [--amount <既定の額>]) --reason "<理由>" [--dry-run]
+//   理由は履歴に残り、ユーザーにも表示される(内輪の覚え書きを書かない)
 //   まず --dry-run で人数・合計・飛ばす人を確かめ、--dry-run を外して実行する
 // 止める鍵: 中身(通貨・種類・理由・ユーザーと額)から 1 つ = wallet-grant:<hash>。同じ付与を二度打たない
 // 間違えた付与の取り消し: pnpm task wallet:reverse-history -- --batch <結果の requestBatchId> --reason "<理由>"

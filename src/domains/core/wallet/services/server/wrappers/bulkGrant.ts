@@ -6,9 +6,10 @@
 // - 種類(kind): grant = 付与の種類 admin_adjustment、compensation = compensation(お詫び・補填)。区分はどちらも admin_adjustment
 //   (発行には数えない。AMENDMENT 1 = c)、reason_key で見分ける
 // - 飛ばす(書かない): 知らない id・削除済みのユーザー。先に止める: 額が正の整数でない・重なり・空・上限 MAX_BULK_GRANT_USERS 超え・知らない通貨・理由なし
-// - 付けた人への知らせは送らない(残高の変更の知らせは廃止、D249。送るなら管理者が送信の画面から)
+// - 付けた人への知らせは上流自身は送らない。fork は受け口 walletBalanceChanged の項目で送れる(Extension.md「残高の変更の場面」)
+// - 理由(reason)は書いたままユーザーに見える: ユーザーの履歴画面に出る。fork の知らせの本文にも入りうる
 // - 取り消し: walletService.reverseHistory({ requestBatchId })(pnpm task wallet:reverse-history -- --batch <requestBatchId>)
-// 呼び手: 運用コマンド pnpm task wallet:bulk-grant。後で管理画面からも同じ関数を呼ぶ(L1.34)
+// 呼び手: 運用コマンド pnpm task wallet:bulk-grant と管理の API POST /api/admin/wallet/bulk/grant(画面の部品 AdminWalletBulkGrantAction)
 
 import { randomUUID } from "node:crypto";
 
