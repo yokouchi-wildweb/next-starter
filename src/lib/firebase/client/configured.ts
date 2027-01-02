@@ -9,7 +9,7 @@ import { isClientConfigComplete, missingClientConfig, type FirebaseClientRequire
  *
  * `pnpm ops setup env` 直後は NEXT_PUBLIC_FIREBASE_* が全て空で、その状態でも dev サーバーが
  * 起動しトップページが表示できることを手順書で約束している。root layout に常時マウントされる
- * 経路（useFirebaseAuthSync / analytics）はこの判定で Firebase への接触をスキップする。
+ * 経路（useFirebaseAuthSync）はこの判定で Firebase への接触をスキップする。
  *
  * 値は上書き src/config/lib/firebase.config.ts の NEXT_PUBLIC_* から(ビルド時に埋め込まれる)。
  */

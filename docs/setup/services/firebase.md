@@ -31,18 +31,20 @@
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | console | いいえ | `appId` |
 
 - 置き場: `.env.development`・`.env.production`（雛形 `.env.example`）と、Vercel の環境変数
-- 任意: `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`（Analytics。無ければ Analytics は無効のまま動く。手順は [src/lib/firebase/README.md](../../../src/lib/firebase/README.md)「Firebase Analytics を使う」）
+- `measurementId` は写さない。入れる欄も無い（下の「アナリティクスは有効にしない」）
 
 ## 手順
 
 ### 1. プロジェクトと Web アプリ
 
-1. [Firebase コンソール](https://console.firebase.google.com) でプロジェクトを作る。既にある GCP プロジェクト（[gcpServiceAccount](gcpServiceAccount.md) で作った物）には「Add Firebase to Google Cloud project」で足す（2026-12 実地。新しく作る時の Google アナリティクスの選択肢は 要確認、後から有効にできる）
+1. [Firebase コンソール](https://console.firebase.google.com) でプロジェクトを作る。既にある GCP プロジェクト（[gcpServiceAccount](gcpServiceAccount.md) で作った物）には「Add Firebase to Google Cloud project」で足す（2026-12 実地。新しく作る時に Google アナリティクスを勧められたら、有効にしない）
+   - **アナリティクスは有効にしない**: このテンプレートのアクセス解析は Google タグの 1 本で行い、Firebase のアナリティクスは読まない。両方を動かすと同じ GA4 に二重に数えられる。解析を使う時は [src/lib/webTracking](../../../src/lib/webTracking/README.md)
+   - 既に有効になっているプロジェクトはそのままでよい（コードが読まないので送られない）。その GA4 のプロパティは、測定 ID を Google タグの `NEXT_PUBLIC_GOOGLE_TAG_ID` に入れれば続けて使える
    - 請求先つきのプロジェクトに足すと「Confirm Firebase pricing plan」で Blaze（従量）の確認が出る（人の手 payment）。この流れでは Analytics の画面は出なかった
    - サービスアカウントに `roles/firebaseauth.admin` を足す（[gcpServiceAccount](gcpServiceAccount.md) 手順 3。Firebase を足しても自動では付かない）
 2. プロジェクトの概要から「アプリを追加」→ Web（`</>`）を選ぶ
 3. アプリのニックネームを入れる。「Firebase Hosting も設定する」は付けない
-4. 「アプリを登録」で SDK の設定（`const firebaseConfig = { ... }`）がそのまま出る。ここで写してもよい（後からは次の 2 で見られる）
+4. 「アプリを登録」で SDK の設定（`const firebaseConfig = { ... }`）がそのまま出る。ここで写してもよい（後からは次の 2 で見られる）。`measurementId` の行が出ても写さない
 
 ### 2. 6 つの値を写す
 
@@ -112,6 +114,7 @@ firebase deploy --only storage --project <project-id>
 
 ## 落とし穴
 
+- コンソールが後からアナリティクスの有効化を勧めてきても、応じない（手順 1）
 - 「ログインしていれば全部読み書きできる」ルール（`allow read, write: if request.auth != null;`）は使わない。ログインした誰もが他人のデータを読み書きできる
 - 旧バケットのルールを、アプリの配備より先に既存のプロジェクトへ配備すると、旧アプリのアップロードがその場で止まる（手順 5 の順序）
 - 料金: 無料の Spark でカスタムトークンのログインと Firestore の無料枠が使える。Firebase の Cloud Storage（既定バケット）と電話番号認証の SMS は Blaze（従量課金）が要る（要確認: 公式の料金表で）

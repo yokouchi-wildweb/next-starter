@@ -2,12 +2,6 @@
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
     "paths": {
-      "@/lib/analyticsConsent": [
-        "../analyticsConsent"
-      ],
-      "@/lib/analyticsConsent/*": [
-        "../analyticsConsent/*"
-      ],
       "@/lib/appEnv": [
         "../appEnv"
       ],

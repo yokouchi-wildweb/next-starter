@@ -5,7 +5,7 @@ import type { FirebaseOptions } from "firebase/app";
 
 import type { FirebasePublicConfig } from "../config";
 
-/** 公開の設定から SDK の initializeApp に渡す形を作る(測定 ID が空なら渡さない) */
+/** 公開の設定から SDK の initializeApp に渡す形を作る */
 export function firebaseClientOptions(config: FirebasePublicConfig): FirebaseOptions {
   return {
     apiKey: config.apiKey,
@@ -14,11 +14,10 @@ export function firebaseClientOptions(config: FirebasePublicConfig): FirebaseOpt
     storageBucket: config.storageBucket,
     messagingSenderId: config.messagingSenderId,
     appId: config.appId,
-    measurementId: config.measurementId || undefined,
   };
 }
 
-/** client の「設定済み」に要る公開の値の鍵(SDK の設定の 6 つ。測定 ID は任意なので入れない) */
+/** client の「設定済み」に要る公開の値の鍵(SDK の設定の 6 つ) */
 export const FIREBASE_CLIENT_REQUIRED_KEYS = [
   "apiKey",
   "authDomain",

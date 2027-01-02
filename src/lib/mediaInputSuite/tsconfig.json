@@ -5,12 +5,6 @@
       "@/components/*": [
         "../../components/*"
       ],
-      "@/lib/analyticsConsent": [
-        "../analyticsConsent"
-      ],
-      "@/lib/analyticsConsent/*": [
-        "../analyticsConsent/*"
-      ],
       "@/lib/appEnv": [
         "../appEnv"
       ],

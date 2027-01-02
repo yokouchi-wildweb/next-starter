@@ -4,6 +4,7 @@
 // 置き方: src/lib/README.md「設定の届け方」。合成: @/lib/defineConfig
 // - 公開してよい値(FirebasePublicConfig): 上書きに env の NEXT_PUBLIC_FIREBASE_* をその字面で書く(client ではビルド時に埋め込まれる)
 // - サーバーだけの値(FirebaseServerConfig): 呼んだ時に読む関数で受ける(読み込み時には読まない)。呼ぶのは serviceAccountKey が ./server の中だけ、passwordHashKeys が firebasePasswordHashKeys だけ
+// アナリティクスの測定 ID(measurementId)の欄は持たない: アクセス解析は Google タグの 1 本(@/lib/webTracking、docs/setup/services/firebase.md)
 // lib の中では env を読まない(読むのは上書きのファイルだけ)。空の値 = 未設定(isFirebaseClientConfigured / isFirebaseServerConfigured が false)
 
 import { defineConfig, type OverrideOf } from "@/lib/defineConfig";
@@ -17,8 +18,6 @@ export type FirebasePublicConfig = {
   storageBucket: string;
   messagingSenderId: string;
   appId: string;
-  /** Analytics の測定 ID。空 = Analytics を使わない */
-  measurementId: string;
 };
 
 /** サーバーだけの値。関数は使う時に呼ぶ */
@@ -46,7 +45,6 @@ const defaults: FirebaseConfig = {
   storageBucket: "",
   messagingSenderId: "",
   appId: "",
-  measurementId: "",
   serviceAccountKey: () => undefined,
   passwordHashKeys: {
     signerKey: () => undefined,

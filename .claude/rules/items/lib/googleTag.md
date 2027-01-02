@@ -12,6 +12,7 @@ rules:
 using:
 - ids_in_config: tag ids and conversion labels are given only in the config values file: env as the literal process.env.NEXT_PUBLIC_* (values differ per stage), a conversion label may also be a plain string (it is public)
 - one_ga_path: this tag is the only path to GA4; never add a second one (Firebase Analytics, GTM, a pasted snippet) with the same id
+- ga4_history: keep GA4's enhanced measurement "page changes based on browser history events" off (it double-counts page_view)
 - render_wired: the root layout renders @/wiring/googleTag as a child of WebTrackingRoot (the googleTagChannels list, narrowed by the gate: closed userAcquisition = no channel rows)
 - fire_named: conversions fire through useGoogleAdsConversion (dedup by name + transactionId when given, else once per mount and name) | your own conversion = one line in the config's conversions, its name then types fire | trackGoogleAdsConversion has no dedup
 - ga_ads_features: GA4's ads features (remarketing, signals for ads) need the category ads open; while it is closed the tag tells Google to refuse them

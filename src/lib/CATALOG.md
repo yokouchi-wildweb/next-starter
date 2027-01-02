@@ -11,7 +11,6 @@
 - src/lib/ai — Claude API を使う汎用エージェント基盤(runAgent のツール実行ループ、型付きイベント、SSE)
 - src/lib/aiVision — Claude Vision による画像の事前判定ユーティリティ
 - src/lib/appEnv — 段階(APP_ENV: development / staging / production、無い・知らない値は production)の唯一の読み手。NODE_ENV は読まない(lint app-env/single-reader)
-- src/lib/analyticsConsent — アクセス解析の送信の門(設定 enabled・consent(@lib-config/analyticsConsent)+ 同意の状態。計測サービスに依存しない、同意バナー / CMP の差し込み口)
 - src/lib/appStatus — メンテナンス・新しいデプロイを見張る useAppStatus(/api/health を定期的に読む。既定でメンテナンスの道へ移り・読み直す。道と間隔は @lib-config で上書き)と応答の型
 - src/lib/audit — 監査ログ基盤(ALS コンテキスト・diff・denylist)
 - src/lib/authBackend — ログインの土台(DB なし): 外部の提供元の項目の増設点 connectionProviders と結び目・自前のパスワードの照合 verifyOwnPassword・身元の言葉(発行者・手段・VerifiedCredential)。閉じた lib: 入口 "."(結び目)・"./server"・"./points"(型)

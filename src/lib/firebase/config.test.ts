@@ -15,7 +15,6 @@ const PUBLIC = {
   storageBucket: "demo.appspot.com",
   messagingSenderId: "123",
   appId: "1:123:web:abc",
-  measurementId: "G-TEST",
 };
 
 // 上流の既定は compose({}) で見る(読み込んだ firebaseConfig は src/config/lib/firebase.config.ts と env で変わる)
@@ -24,7 +23,6 @@ test("空の上書きでは client も server も未設定(今と同じ)", () =>
   assert.equal(isClientConfigComplete(config), false);
   assert.equal(readServiceAccountKey(config), "");
   assert.deepEqual(firebaseAdminOptions(config), {});
-  assert.equal(firebaseClientOptions(config).measurementId, undefined, "空の測定 ID は渡さない");
 });
 
 test("env が無い(undefined)キーは既定の空のまま = 未設定", () => {

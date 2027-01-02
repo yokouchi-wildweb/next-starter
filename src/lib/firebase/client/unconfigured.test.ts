@@ -20,7 +20,6 @@ mock.module("../config", {
       storageBucket: "",
       messagingSenderId: "",
       appId: "",
-      measurementId: "",
       serviceAccountKey: () => undefined,
     },
   },
