@@ -3,6 +3,7 @@
 // 口 mail の契約(./contract.ts)を、上流の 3 つの実装と fake に流す(外部通信なし)。
 // - Resend・SendGrid: SDK を偽物に差し替え、SDK へ渡った物を届いた物として読む
 // - SMTP: 手元の SMTP サーバー(./smtp/testServer.ts)と本当に話し、届いた生のメールを読む
+// - フォークの実装: 上流に無い名前でも、型どおりに書けて契約を通る
 // - 契約そのもの: 分類を間違える実装を落とす
 // - 差し替え口: setMailAdapterOverride で send() の先に fake が入り、null で選んだ実装に戻る
 // 実行: pnpm test src/lib/mail/contract.test.ts
@@ -240,6 +241,24 @@ function fakeSubject(kinds: Partial<Record<ContractFailure, "transient" | "perma
 
 test("fake は契約を満たす", async () => {
   await expectPass(fakeSubject());
+});
+
+test("上流に無い名前の実装(フォークの実装)も契約を満たす", async () => {
+  const provider = "acme-mail";
+  const subject = fakeSubject();
+  const { MailSendError } = await import("./errors");
+  await expectPass({
+    ...subject,
+    provider,
+    async send(params) {
+      try {
+        return { ...(await subject.send(params)), provider };
+      } catch (error) {
+        if (!(error instanceof MailSendError)) throw error;
+        throw new MailSendError({ message: error.message, kind: error.kind, provider, status: error.status });
+      }
+    },
+  });
 });
 
 test("契約は分類を間違える実装を落とす(返事が無いのに transient = 二重に送る実装)", async () => {

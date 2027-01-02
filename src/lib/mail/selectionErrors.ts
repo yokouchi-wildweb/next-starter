@@ -3,19 +3,24 @@
 
 import { BackendNotConfiguredError } from "@/lib/errors";
 
-import type { MailProvider } from "./provider";
+import type { BuiltinMailProvider, MailProvider } from "./provider";
 
-/** 実装ごとの必須の env の名前 */
-const REQUIRED_ENV: Record<MailProvider, readonly string[]> = {
+/** 上流の実装ごとの必須の env の名前 */
+const REQUIRED_ENV: Record<BuiltinMailProvider, readonly string[]> = {
   resend: ["RESEND_API_KEY"],
   sendgrid: ["SENDGRID_API_KEY"],
   smtp: ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"],
   fake: [],
 };
 
-/** 選んだ実装の必須の env が置かれていない(送る時)。missing = 足りない名前(省略 = その実装の必須の全部)。未設定の共通の親の子(port "mail") */
+/**
+ * 選んだ実装の必須の env が置かれていない(送る時)。未設定の共通の親の子(port "mail")
+ * - missing = 足りない名前。省けるのは上流の実装だけ(その実装の必須の全部)。フォークの実装は自分で渡す
+ */
 export class MailNotConfiguredError extends BackendNotConfiguredError {
-  constructor(provider: MailProvider, missing: readonly string[] = REQUIRED_ENV[provider]) {
+  constructor(provider: BuiltinMailProvider);
+  constructor(provider: MailProvider, missing: readonly string[]);
+  constructor(provider: MailProvider, missing: readonly string[] = REQUIRED_ENV[provider as BuiltinMailProvider]) {
     super(`${missing.join("・")} が設定されていません。環境変数を確認してください。`, {
       port: "mail",
       implementation: provider,

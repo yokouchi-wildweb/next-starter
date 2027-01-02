@@ -171,8 +171,9 @@ async function selectedProvider(): Promise<string> {
     console.error(`エラー: ${error.message}`);
     process.exit(1);
   }
-  if (!mailBackendStatus.isConfigured) {
-    console.error(`エラー: 選んだ実装 ${mailBackendStatus.selected} の鍵(env)が設定されていません(src/lib/mail/README.md「プロバイダーの切り替え」)`);
+  const status = mailBackendStatus.isConfigured();
+  if (!status.configured) {
+    console.error(`エラー: 選んだ実装 ${mailBackendStatus.selected} の env が足りません: ${status.missing.join("・")}(src/lib/mail/README.md「プロバイダーの切り替え」)`);
     process.exit(1);
   }
   return mailBackendStatus.selected;

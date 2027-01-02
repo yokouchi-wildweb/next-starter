@@ -13,7 +13,7 @@ export const declaration = {
   billing: [{ kind: "fixed" }, { kind: "usage", unit: "message" }],
   env: { required: ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"], optional: ["SMTP_PORT"] },
   about:
-    "SMTP に対応する業者やサーバーなら、どこからでも送れる。届かなかった・開かれた等の知らせは受け取れない。自前のサーバーからは届きにくくなる事がある。迷ったら Resend か SendGrid",
+    "SMTP に対応する業者やサーバーなら、どこからでも送れる。届かなかった・開かれた等の知らせは受け取れない。1 通ごとにつなぎ直すので、大量の一斉送信は Resend や SendGrid より遅い。自前のサーバーからは届きにくくなる事がある。迷ったら Resend か SendGrid",
 } as const satisfies BackendDeclaration;
 
 export const adapter: MailAdapter = createSmtpAdapter({ env: () => process.env });
