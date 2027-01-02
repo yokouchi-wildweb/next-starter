@@ -16,6 +16,8 @@ const RequestSchema = z.object({ email: z.string().trim().email("有効なメー
 export const POST = createApiRoute(
   {
     operation: "POST /api/auth/password/account-status",
+    // ログインは通常のメンテナンス中も通るので、断られた理由の問い合わせも通す（止めると理由でなく一般の失敗の文になる）
+    maintenance: "pass",
     operationType: "read",
     access: "public",
     skipForDemo: true,

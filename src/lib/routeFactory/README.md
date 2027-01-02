@@ -105,7 +105,7 @@ export const POST = createApiRoute(
 - 通る人: `canBypassMaintenance`（`src/domains/core/setting/utils/maintenanceBypass.ts`、既定は設定の `maintenance.bypassRoles` = 管理者・debugger）が true の利用者（通常の段だけ。厳しい段ではバイパスを確かめない）。画面の proxy と同じ判定で、DB 同期・利用できる status の利用者だけ（停止中の管理者は止まる）
 - 通らない物: `user: "skip"` のルート（利用者を解かない）と端末の主体（利用者がいない）
 - 通す宣言: そのルート自身が設定に書く（中央の一覧は無い）
-  - `"pass"`: 止めると困る経路: ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）。厳しい段では止まる
+  - `"pass"`: 止めると困る経路: ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）と、ログインを断られた理由の問い合わせ（`auth/password/account-status`。止めると通したログインの失敗の理由を出せない）。厳しい段では止まる
   - `"always"`: 書き込みの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）と、購入の状態の問い合わせ。それ以外に書かない（凍結の意味がなくなる）
 - 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みはいつも止まる（通常の段では管理者は通る）
 - Tier1 で `"always"` を書いているルート: `git grep -n 'maintenance: "always"' -- src/app`。`"pass"` / `{ write, display }`: `git grep -n -E 'maintenance: ("pass"|\{)' -- src/app`
