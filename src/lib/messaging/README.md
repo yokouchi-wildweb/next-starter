@@ -186,7 +186,7 @@ export const messageOverride = {
   - `addressing`(`user` = 利用者から引く / `address` = 宛先を直に)
   - `enabled?`(送信チャンネルの入切、既定 true。false は項目が無い送信チャンネルと同じ扱い = 配達の行は `channel_off`。値は項目が自分の設定から読む。featureGate の機能ではない)
   - `resolveAddresses?`(既定は端末の登録の表)
-  - `endpoint?`(端末の登録の表を読む送信チャンネルの宣言 `{ address: zod, keys?: zod, transfer?: true }`。`address` = 宛先の形。端末の登録の口が検査し、変換後の値を残す。無ければ汎用の形 / `keys` = 購読の鍵の形、宣言すると必須 / `transfer` = 別の人の登録で付け替える、`keys` もあれば鍵の一致も見る。使い方 → `src/domains/core/messaging/services/server/endpoints/README.md` API)
+  - `endpoint?`(端末の登録の表を読む送信チャンネルの宣言 `{ address: zod, keys?: zod, transfer?: true }`、宛先の種類(登録の `kind`)で形が違うなら `{ kinds: { <kind>: 同じ形 } }`(`kind` が必須になる)。`address` = 宛先の形。端末の登録の口が検査し、変換後の値を残す。無ければ汎用の形 / `keys` = 購読の鍵の形、宣言すると必須 / `transfer` = 別の人の登録で付け替える、`kind` と鍵が一致した時だけ。使い方 → `src/domains/core/messaging/services/server/endpoints/README.md` API)
   - `preview?`(管理の送信のプレビュー。送る時と同じ組み立ての中身を送る時と同じ描き方で描く。email = HTML。無い送信チャンネルは中身をそのまま見せる)
   - `remove?`(届けた物の取り下げ `({ dispatchId }) => { removed }`。管理の削除が呼ぶ。持つ送信チャンネル = 消せる送信チャンネル。何度呼んでも同じ結果に書く)
   - `connectHref?`(宛先の無い利用者を案内する先 = サイト内のパスか URL。好みの表が宛先の無い送信チャンネルに出す。連携の画面が無い送信チャンネルは持たない)

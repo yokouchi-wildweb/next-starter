@@ -14,15 +14,25 @@
   - 返す DTO: `id`・`channel`・`kind`・`addressHint`（宛先の末尾 6 文字）・`isActive`・`lastUsedAt`・`createdAt`。宛先の全体・`metadata`・購読の鍵は返さない
   - 汎用の形: `address` 2048 文字まで、`kind` 32 文字まで、`metadata` は平らな値で 2KB まで（秘密は入れない）、`keys` は文字の値だけで 8 個・1 つ 512 文字まで
 - 送信チャンネルごとの宛先の形: 送信チャンネルの項目が `endpoint: { address: <zod> }` を宣言すると登録の口がそれで検査し（誤りは 400）、変換の後の値を残す。例（fork の SMS）: `endpoint: { address: z.string().transform((v) => v.replace(/-/g, "")).pipe(z.string().regex(/^\+[1-9]\d{6,14}$/)) }`
-- 購読の鍵: 項目が `endpoint.keys`（zod）を宣言した送信チャンネルだけが受け、その時は必須。宣言が無いのに送る・宣言があるのに無い・形が違うは 400（誤りの文に値を出さない）。例（fork の Web Push）: `endpoint: { address: z.string().url(), keys: z.object({ p256dh: z.string(), auth: z.string() }), transfer: true }`
-- 付け替え（同じ端末に別の人がログインした時）: 項目が `endpoint.transfer: true` を宣言した送信チャンネルだけ。`keys` も宣言していれば、残してある鍵と届いた鍵が全部一致した時だけ付け替え、違えば 409
+- 宛先の種類ごとの宣言: 1 つの送信チャンネルが形の違う宛先を受けるなら `endpoint: { kinds: { <kind>: { address, keys?, transfer? } } }`。登録に `kind` が必須になり、宣言に無い `kind` は 400。種類を分けないなら `{ address, keys?, transfer? }` をそのまま書く（`kind` は任意の印）。例（fork のプッシュ = ブラウザの購読とアプリのトークン）:
+
+  ```ts
+  endpoint: {
+    kinds: {
+      web: { address: z.string().url(), keys: z.object({ p256dh: z.string(), auth: z.string() }), transfer: true },
+      app: { address: z.string(), transfer: true },
+    },
+  }
+  ```
+- 購読の鍵 `keys`（zod）: 宣言した宛先だけが受け、その時は必須。宣言が無いのに送る・宣言があるのに無い・形が違うは 400（誤りの文に値を出さない）
+- 付け替え `transfer: true`（同じ端末に別の人がログインした時）: 宣言した宛先だけ。残してある行と届いた登録の `kind` と鍵が全部一致した時だけ付け替え、違えば 409（鍵の無い種類を名乗って、鍵の要る行を付け替えられない）
   - 鍵の無い宣言は宛先を知っているだけで付け替わる → 他人が知りえない宛先（端末のトークン）だけで使う。電話番号では使わない
 - client `services/client/endpointClient.ts`、hook `useMessageEndpoints()`（`{ endpoints, isLoaded, register, remove, … }`）
 
 ## Internals
 
 - 登録の時刻 `registered_at`: 登録・登録し直し・付け替えのたびに今になる（`created_at` は今の持ち主の最初の登録）
-- 付け替えた行: id だけ同じで、前の人の種類・`metadata`・鍵・使った時刻・切の印・登録の時刻は残らない（新しい登録と同じ中身で書き替える）。UPDATE は前の持ち主の `user_id` を条件に持つ
+- 付け替えた行: id だけ同じで、前の人の `metadata`・使った時刻・切の印・登録の時刻は残らない（新しい登録と同じ中身で書き替える）。UPDATE は前の持ち主の `user_id` を条件に持つ
 - 同時の登録: 読んでから書くまでに行が増えた・持ち主が替わった時は、読み直して 1 回だけやり直す。それでも重なれば 409
 - 書き込みの失敗は値を持たない誤りに替えて投げる（drizzle の誤りの文は SQL の引数 = 鍵と宛先を含み、サーバーの記録に出るため）
 - 最後に使った時刻: 送る口が送れた宛先の `last_used_at` を送信チャンネルごとに 1 回の UPDATE で記録（送れなかった宛先は記録しない。記録の失敗は警告だけ）

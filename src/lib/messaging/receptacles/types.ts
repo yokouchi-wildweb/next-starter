@@ -79,6 +79,23 @@ export type ChannelWebhook = {
 /** 送信チャンネルが描いた物(email = HTML、inApp = お知らせの行の中身、line = 本文の文) */
 export type ChannelRendered = { html?: string; text?: string; content?: Record<string, unknown> };
 
+/** 端末の帳簿に登録できる宛先 1 種類の形(MessageChannel.endpoint) */
+export type ChannelEndpointShape = {
+  /** 宛先の形(例 push のトークン・E.164 の電話番号)。登録の口が検査し、通った値(trim などの変換後)を残す */
+  address: z.ZodType<string, z.ZodTypeDef, unknown>;
+  /**
+   * 購読の鍵の形(文字の値だけの平らな物。例 Web Push の p256dh と auth)。宣言すると登録に鍵が必須になり、通った値を残す。
+   * 宣言が無い所へ鍵を送ると 400。鍵は秘密: 本人へ返す形・誤りの文・記録に出さない
+   */
+  keys?: z.ZodType<Readonly<Record<string, string>>, z.ZodTypeDef, unknown>;
+  /**
+   * 別の人が同じ宛先を登録した時に、登録をその人へ付け替える(例 同じブラウザに別の人がログインした)。既定は付け替えず 409。
+   * 残してある行と届いた登録の種類(kind)と鍵が全部一致した時だけ付け替える。
+   * 鍵の無い宣言では宛先を知っているだけで付け替わる → 宛先を他人が知りえない物(端末のトークン)の時だけ使う(電話番号では使わない)
+   */
+  transfer?: true;
+};
+
 /**
  * 送信チャンネルの項目(<ドメイン>/plugs/messagingChannels/<名前>.ts の export const channel)。
  * レイアウトの描き方の 3 段(D124)の宣言 MessageChannelRendering を任意で持つ: renderGeneric(欄の型とブロックを宣言の順に描く)・
@@ -103,24 +120,11 @@ export type MessageChannel = MessageChannelRendering<ChannelRendered> & {
   /** 宛先の解決(既定は端末の帳簿 message_endpoints。email・line は自前の帳簿) */
   resolveAddresses?: (userIds: readonly string[]) => Promise<ChannelAddress[]>;
   /**
-   * 端末の帳簿(message_endpoints)に登録できる宛先の形(帳簿を読む送信チャンネル = resolveAddresses を持たない送信チャンネルだけが使う)。
-   * address の zod(例 push のトークン・E.164 の電話番号)。登録の口が検査し、通った値(trim などの変換後)を残す。
-   * 無ければ汎用の形(1〜2048 文字)だけを見る
+   * 端末の帳簿(message_endpoints)に登録できる宛先の宣言(帳簿を読む送信チャンネル = resolveAddresses を持たない送信チャンネルだけが使う)。
+   * 宛先が 1 種類なら形をそのまま、種類(登録の kind)で形が違うなら { kinds: { <種類>: 形 } }(例 push = ブラウザの購読とアプリのトークン)。
+   * kinds を宣言すると、登録に kind が必須になり、宣言した種類だけを受ける。宣言が無ければ汎用の形(1〜2048 文字)だけを見る
    */
-  endpoint?: {
-    address: z.ZodType<string, z.ZodTypeDef, unknown>;
-    /**
-     * 購読の鍵の形(文字の値だけの平らな物。例 Web Push の p256dh と auth)。宣言すると登録に鍵が必須になり、通った値を残す。
-     * 宣言の無い送信チャンネルへ鍵を送ると 400。鍵は秘密: 本人へ返す形・誤りの文・記録に出さない
-     */
-    keys?: z.ZodType<Readonly<Record<string, string>>, z.ZodTypeDef, unknown>;
-    /**
-     * 別の人が同じ宛先を登録した時に、登録をその人へ付け替える(例 同じブラウザに別の人がログインした)。既定は付け替えず 409。
-     * keys も宣言していれば、残してある鍵と届いた鍵が全部一致した時だけ付け替える。
-     * 鍵の無い宣言では宛先を知っているだけで付け替わる → 宛先を他人が知りえない物(端末のトークン)の時だけ使う(電話番号では使わない)
-     */
-    transfer?: true;
-  };
+  endpoint?: ChannelEndpointShape | { kinds: Readonly<Record<string, ChannelEndpointShape>> };
   /**
    * 宛先の無い利用者を案内する先(サイト内のパスか URL。例 LINE の連携の入口)。好みの表で宛先の無い送信チャンネルに出す。
    * 連携の画面が無い送信チャンネルは持たない

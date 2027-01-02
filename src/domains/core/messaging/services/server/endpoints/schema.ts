@@ -14,7 +14,7 @@ export const RegisterMessageEndpointInputSchema = z
   .object({
     channel: z.string().trim().min(1).max(64),
     address: z.string().trim().min(1).max(2048),
-    /** 宛先の種類(web / ios / android など、送信チャンネルが決める) */
+    /** 宛先の種類(web / ios / android など、送信チャンネルが決める。種類ごとの宣言 endpoint.kinds があれば必須) */
     kind: z.string().trim().min(1).max(32).optional(),
     /** 付加情報(平らな値だけ。秘密は入れない) */
     metadata: z
@@ -23,7 +23,7 @@ export const RegisterMessageEndpointInputSchema = z
       .refine((value) => !value || JSON.stringify(value).length <= METADATA_MAX_BYTES, {
         message: `metadata は ${METADATA_MAX_BYTES} バイトまで`,
       }),
-    /** 購読の鍵(送信チャンネルが endpoint.keys を宣言した時だけ。例 Web Push の p256dh と auth) */
+    /** 購読の鍵(送信チャンネルが宛先の形に keys を宣言した時だけ。例 Web Push の p256dh と auth) */
     keys: z
       .record(z.string().max(64), z.string().min(1).max(512))
       .optional()

@@ -1,7 +1,8 @@
 // 端末の帳簿の service の検査(DB は偽物)
 // - 受け付ける送信チャンネル: 項目があり enabled で、自前の宛先の引き方を持たない送信チャンネルだけ(上流の email・inApp・line は 400)
 // - 本人の同じ宛先は更新し、入切は変えない(切のまま)。registered_at は登録のたびに今になる
-// - 他人の宛先: 宣言(endpoint.transfer)が無ければ 409、あれば付け替えて前の人の物を残さない。鍵の宣言もあれば鍵の一致も見る
+// - 他人の宛先: 宣言(endpoint.transfer)が無ければ 409、あれば kind と鍵が一致した時だけ付け替えて前の人の物を残さない
+// - 種類ごとの宣言(endpoint.kinds): 種類ごとに宛先・鍵・付け替えの決まりを使う。宣言に無い kind・kind なしは 400、種類の違う付け替えは 409
 // - 購読の鍵: 宣言の無い送信チャンネルへ送ると 400、宣言があるのに無い・形が違うと 400。DTO と誤りの文に出ない
 // - 同時の登録: 読んでから書くまでに行が変わったら読み直して 1 回だけやり直す
 // - 宛先の形: 送信チャンネルの宣言(endpoint.address)があればそれで検査して変換後の値を残す、無ければ汎用の形だけ
@@ -91,6 +92,16 @@ function setup() {
     webpush: channel("webpush", {
       endpoint: { address: z.string(), keys: z.object({ p256dh: z.string(), auth: z.string().min(4) }).strict(), transfer: true },
     }),
+    // 種類ごとに宣言した送信チャンネル(ブラウザの購読 = 鍵あり、アプリのトークン = 鍵なし、付け替えない種類)
+    mixed: channel("mixed", {
+      endpoint: {
+        kinds: {
+          web: { address: z.string(), keys: z.object({ p256dh: z.string(), auth: z.string() }).strict(), transfer: true },
+          app: { address: z.string().regex(/^[\w-]+$/), transfer: true },
+          fixed: { address: z.string() },
+        },
+      },
+    }),
     // 鍵だけを宣言した送信チャンネル(付け替えない)
     keyed: channel("keyed", { endpoint: { address: z.string(), keys: z.object({ auth: z.string() }) } }),
   };
@@ -152,7 +163,11 @@ test("付け替えの宣言があれば他人の宛先を付け替え、前の�
   rows[0].is_active = false;
   rows[0].last_used_at = NOW;
   clock.now = LATER;
-  const moved = await service.registerEndpoint("u2", { channel: "device", address: "t" });
+  // 種類が違う(省いた時も)なら付け替えない
+  await rejects(service.registerEndpoint("u2", { channel: "device", address: "t" }), 409);
+  await rejects(service.registerEndpoint("u2", { channel: "device", address: "t", kind: "android" }), 409);
+  assert.equal(rows[0].user_id, "u1");
+  const moved = await service.registerEndpoint("u2", { channel: "device", address: "t", kind: "ios" });
   assert.equal(rows.length, 1);
   assert.equal(moved.id, first.id);
   assert.deepEqual(rows[0], {
@@ -160,7 +175,7 @@ test("付け替えの宣言があれば他人の宛先を付け替え、前の�
     user_id: "u2",
     channel: "device",
     address: "t",
-    kind: null,
+    kind: "ios",
     metadata: null,
     subscription_keys: null,
     is_active: true,
@@ -186,6 +201,41 @@ test("鍵の宣言もあれば、鍵が全部一致した時だけ付け替え�
   // 本人の登録し直しは新しい鍵を残す
   await service.registerEndpoint("u2", { channel: "webpush", address: "https://push/1", keys: { ...KEYS, auth: "renewed" } });
   assert.deepEqual(rows[0].subscription_keys, { ...KEYS, auth: "renewed" });
+});
+
+test("種類ごとの宣言: 鍵の要る種類と無い種類を 1 つの送信チャンネルで受け、知らない種類・鍵の過不足は 400", async () => {
+  const { service, rows } = setup();
+  await service.registerEndpoint("u1", { channel: "mixed", kind: "web", address: "https://push/1", keys: KEYS });
+  await service.registerEndpoint("u1", { channel: "mixed", kind: "app", address: "token-1" });
+  assert.deepEqual(rows.map((row) => [row.kind, row.subscription_keys]), [["web", KEYS], ["app", null]]);
+  for (const kind of [undefined, "ios", "toString"]) {
+    await rejects(service.registerEndpoint("u1", { channel: "mixed", kind, address: "token-2" }), 400);
+  }
+  await rejects(service.registerEndpoint("u1", { channel: "mixed", kind: "web", address: "https://push/2" }), 400);
+  await rejects(service.registerEndpoint("u1", { channel: "mixed", kind: "app", address: "token-2", keys: KEYS }), 400);
+  // 宛先の形も種類ごと
+  await rejects(service.registerEndpoint("u1", { channel: "mixed", kind: "app", address: "https://push/2" }), 400);
+  assert.equal(rows.length, 2);
+});
+
+test("種類ごとの宣言: 付け替えは同じ種類だけ、本人の登録し直しは種類と鍵が揃って替わる", async () => {
+  const { service, rows } = setup();
+  await service.registerEndpoint("u1", { channel: "mixed", kind: "web", address: "same", keys: KEYS });
+  // 鍵の無い種類を名乗っても、鍵の要る行は付け替えられない
+  await rejects(service.registerEndpoint("u2", { channel: "mixed", kind: "app", address: "same" }), 409);
+  assert.equal(rows[0].user_id, "u1");
+  await service.registerEndpoint("u2", { channel: "mixed", kind: "web", address: "same", keys: KEYS });
+  assert.equal(rows[0].user_id, "u2");
+  // 本人が別の種類で登録し直すと、前の種類の鍵は残らない(種類を省くと 400)
+  await rejects(service.registerEndpoint("u2", { channel: "mixed", address: "same" }), 400);
+  await service.registerEndpoint("u2", { channel: "mixed", kind: "app", address: "same" });
+  assert.equal(rows[0].kind, "app");
+  assert.equal(rows[0].subscription_keys, null);
+  await service.registerEndpoint("u1", { channel: "mixed", kind: "app", address: "same" });
+  assert.equal(rows[0].user_id, "u1");
+  // 付け替えの宣言も種類ごと
+  await service.registerEndpoint("u1", { channel: "mixed", kind: "fixed", address: "f" });
+  await rejects(service.registerEndpoint("u2", { channel: "mixed", kind: "fixed", address: "f" }), 409);
 });
 
 test("購読の鍵: 宣言の無い送信チャンネル・鍵が無い・形が違うは 400、DTO と誤りの文に値が出ない", async () => {

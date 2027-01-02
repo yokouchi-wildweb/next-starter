@@ -81,6 +81,7 @@ export {
 } from "./definition/adminFields";
 export type {
   ChannelAddress,
+  ChannelEndpointShape,
   ChannelRendered,
   ChannelSendResult,
   ChannelSendTarget,
