@@ -11,6 +11,7 @@ import { createFakeSmsSender } from "@/lib/sms/node";
 import { SmsNotConfiguredError, type SmsMessage, type SmsOutcome } from "@/lib/sms/server";
 
 import { messagingConfigDef } from "@/domains/core/messaging/config";
+import { DELIVERY_ERROR_FALLBACK, deliveryErrorText } from "@/domains/core/messaging/constants/deliveryErrors";
 import { createSmsChannel, smsFailureOf, type SmsChannelDeps } from "./createSmsChannel";
 
 const NUMBER = "+15005550006";
@@ -19,16 +20,24 @@ const BODY = "秘密の本文";
 function setup(overrides: Partial<SmsChannelDeps> = {}) {
   const fake = createFakeSmsSender();
   const numbers = new Map([["u1", NUMBER]]);
+  /** 守りが数えた回数と、間隔を戻した回数 */
+  const guard = { reserved: 0, released: 0 };
   const channel = createSmsChannel({
     enabled: true,
     sender: { provider: "fake", ...fake },
     findVerifiedNumbers: async (ids) => ids.flatMap((userId) => (numbers.has(userId) ? [{ userId, address: numbers.get(userId)! }] : [])),
+    guards: {
+      async reserve() {
+        guard.reserved += 1;
+        return { allowed: true, releaseInterval: async () => void (guard.released += 1) };
+      },
+    },
     serviceName: "テスト店",
     maxLength: 70,
     validForSeconds: 600,
     ...overrides,
   });
-  return { fake, numbers, channel };
+  return { fake, numbers, channel, guard };
 }
 
 const target = (overrides: Partial<ChannelSendTarget> = {}): ChannelSendTarget => ({
@@ -44,6 +53,7 @@ test("上流の既定は切で、長さの上限は日本語 2 通分", () => {
   assert.equal(messagingConfigDef.defaults.channels.sms.enabled, false);
   assert.equal(messagingConfigDef.defaults.channels.sms.maxLength, 134);
   assert.throws(() => messagingConfigDef.compose({ channels: { sms: { validForSeconds: 99_999 } } }));
+  assert.throws(() => messagingConfigDef.compose({ channels: { sms: { limits: { totalPartsPerDay: 0 } } } }), "0 で上限を外せない");
   assert.equal(setup({ enabled: false }).channel.enabled, false);
 });
 
@@ -55,7 +65,7 @@ test("確かめ済みの番号へ 1 通送り、業者の番号つきで sent �
 });
 
 test("送る直前に番号が変わった・消えた利用者と、番号を直に渡した送信は送らない", async () => {
-  const { fake, numbers, channel } = setup();
+  const { fake, numbers, channel, guard } = setup();
   numbers.set("u1", "+15005550001");
   const changed = await channel.send([target(), target({ userId: "gone" }), target({ userId: null })]);
   assert.deepEqual(changed.map((r) => [r.kind, "reason" in r && r.reason]), [
@@ -63,6 +73,7 @@ test("送る直前に番号が変わった・消えた利用者と、番号を�
     ["permanent", "sms_number_changed"],
     ["permanent", "sms_user_required"],
   ]);
+  assert.equal(guard.reserved, 0, "送らない物は数えない");
   assert.equal(fake.sent.length, 0);
 });
 
@@ -93,21 +104,51 @@ test("空の文と、上限を超えた文は送らない", async () => {
 test("結果の写し: 分からない時は unknown、断りは理由と業者の番号で分ける", async () => {
   const cases: [Exclude<SmsOutcome, { outcome: "accepted" }>, string, string][] = [
     [{ outcome: "unknown", reason: "timeout" }, "unknown", "sms_timeout"],
-    [{ outcome: "unknown", reason: "serverError" }, "unknown", "sms_serverError"],
-    [{ outcome: "refused", reason: "invalidNumber", code: 21211 }, "permanent", "sms_invalidNumber_21211"],
-    [{ outcome: "refused", reason: "rateLimited", code: 20429 }, "transient", "sms_rateLimited_20429"],
+    [{ outcome: "unknown", reason: "serverError" }, "unknown", "sms_server_error"],
+    [{ outcome: "refused", reason: "invalidNumber", code: 21211 }, "permanent", "sms_invalid_number_21211"],
+    [{ outcome: "refused", reason: "rateLimited", code: 20429 }, "transient", "sms_rate_limited_20429"],
     [{ outcome: "refused", reason: "unavailable", code: 21408 }, "permanent", "sms_unavailable_21408"],
     [{ outcome: "refused", reason: "unavailable", code: null }, "transient", "sms_unavailable"],
   ];
   for (const [outcome, kind, reason] of cases) {
     assert.deepEqual(smsFailureOf(outcome), { kind, reason });
-    const { fake, channel } = setup();
+    const { fake, channel, guard } = setup();
     fake.answerWith(outcome);
     const [result] = await channel.send([target()]);
     assert.deepEqual(result, { address: NUMBER, kind, reason, provider: "fake" });
     assert.ok(!reason.includes(NUMBER) && !reason.includes(BODY));
     assert.equal(fake.sent.length, 1, "自分では送り直さない");
+    // 管理の画面が符号として読める形で、文が在る
+    assert.match(reason, /^[a-z][a-z0-9_]{0,63}$/);
+    assert.notEqual(deliveryErrorText(reason), DELIVERY_ERROR_FALLBACK);
+    assert.deepEqual(guard, { reserved: 1, released: outcome.outcome === "refused" ? 1 : 0 });
   }
+});
+
+test("守りに断られたら送らず、その分類と理由を返す。全体の上限は 1 束で 1 行だけ警告する", async () => {
+  const warn = mock.method(console, "warn", () => {});
+  try {
+    const { fake, channel } = setup({ guards: { reserve: async () => ({ allowed: false, kind: "permanent", reason: "sms_limit_total" }) } });
+    const results = await channel.send([target(), target({ idempotencyKey: "d2" })]);
+    assert.deepEqual(results[0], { address: NUMBER, kind: "permanent", reason: "sms_limit_total", provider: "fake" });
+    assert.equal(fake.sent.length, 0);
+    assert.equal(warn.mock.callCount(), 1);
+    assert.ok(!String(warn.mock.calls[0].arguments[0]).includes(NUMBER));
+  } finally {
+    warn.mock.restore();
+  }
+});
+
+test("業者の鍵が無ければ、数えも送りもしない", async () => {
+  const fake = createFakeSmsSender();
+  const { channel, guard } = setup({ sender: { ...fake, provider: "fake", isConfigured: () => ({ configured: false, missing: ["X"] }) } });
+  assert.deepEqual(await channel.send([target()]), [{ address: NUMBER, kind: "permanent", reason: "sms_not_configured", provider: "fake" }]);
+  assert.equal(fake.sent.length + guard.reserved, 0);
+});
+
+test("失敗の符号の文: 業者の番号は文に添え、知らない符号は共通の文", () => {
+  assert.equal(deliveryErrorText("sms_unavailable_21408"), `${deliveryErrorText("sms_unavailable")}(エラー番号 21408)`);
+  assert.equal(deliveryErrorText("unknown_1"), DELIVERY_ERROR_FALLBACK);
 });
 
 test("送り手が投げた時: 鍵が無い → permanent、ほか → unknown。例外の文は残さない", async () => {

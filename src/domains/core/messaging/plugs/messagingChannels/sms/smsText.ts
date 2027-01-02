@@ -10,6 +10,11 @@ const MAX_NAME = 20;
 /** 縮めた本文に残す最低の長さ。これより短いと何の知らせか分からない */
 const MIN_BODY = 10;
 
+/** 何通分の費用になるか。日本語の SMS は 70 字まで 1 通、超えると 67 字ごとに 1 通(英数字だけの文も同じに数える = 多めの側) */
+export function smsPartsOf(text: string): number {
+  return text.length <= 70 ? 1 : Math.ceil(text.length / 67);
+}
+
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** 絵文字や結合文字の途中で切らずに縮める */

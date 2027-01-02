@@ -27,6 +27,10 @@ export type MessagingConfig = {
    *   どの連絡を SMS で出すかはカテゴリーの channels(上流のカテゴリーには入れていない)
    *   - maxLength: 1 通の長さの上限(UTF-16 の単位。日本語は 70 字までが 1 通分、超えると 67 字ごとに 1 通分の費用)。既定 134 = 2 通分
    *   - validForSeconds: 業者が届けるのを諦めるまでの秒数(36000 まで)
+   *   - resendIntervalSeconds: 同じ番号へ同じ文をもう一度送れるまでの秒数(当たった分は後で送る)
+   *   - limits: 1 日(最初の 1 通から 24 時間)の上限。当たった分は送らず失敗にし、理由を残す。perNumberPerDay・perUserPerDay は通、
+   *     totalPartsPerDay は全体の通分(70 字まで 1、超えると 67 字ごとに 1)= 費用の歯止め。一斉の知らせも必須の知らせもこの枠を分け合う
+   *   - 送ってよい国は電話の確認の設定 allowedCallingCodes(src/config/domains/phoneVerification.config.ts)
    *   - connectTexts: 好みの表で、確かめ済みの番号の無い人に出す案内(required = 説明 / button = ボタン / state = 一覧の 1 行)
    */
   channels: {
@@ -35,6 +39,8 @@ export type MessagingConfig = {
       enabled: boolean;
       maxLength: number;
       validForSeconds: number;
+      resendIntervalSeconds: number;
+      limits: { perNumberPerDay: number; perUserPerDay: number; totalPartsPerDay: number };
       connectTexts: { required: string; button: string; state: string };
     };
   };
@@ -172,6 +178,8 @@ const defaults: MessagingConfig = {
       enabled: false,
       maxLength: 134,
       validForSeconds: 14_400,
+      resendIntervalSeconds: 30,
+      limits: { perNumberPerDay: 10, perUserPerDay: 10, totalPartsPerDay: 500 },
       connectTexts: {
         required: "SMSで受け取るには電話番号の確認が必要です",
         button: "電話番号を確認する",
@@ -237,13 +245,22 @@ const defaults: MessagingConfig = {
   },
 };
 
-/** 合成した値の検査(読み込み時)。費用の掛かる sms の数だけを見る */
+const positiveInteger = z.number().int().min(1);
+
+/** 合成した値の検査(読み込み時)。費用の掛かる sms の数だけを見る(誤った値で上限が黙って外れないように止める) */
 const schema = z
   .object({
     channels: z
       .object({
         sms: z
-          .object({ maxLength: z.number().int().min(70).max(1_530), validForSeconds: z.number().int().min(60).max(36_000) })
+          .object({
+            maxLength: z.number().int().min(70).max(1_530),
+            validForSeconds: z.number().int().min(60).max(36_000),
+            resendIntervalSeconds: positiveInteger,
+            limits: z
+              .object({ perNumberPerDay: positiveInteger, perUserPerDay: positiveInteger, totalPartsPerDay: positiveInteger })
+              .passthrough(),
+          })
           .passthrough(),
       })
       .passthrough(),

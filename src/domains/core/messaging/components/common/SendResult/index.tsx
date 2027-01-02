@@ -17,9 +17,8 @@ import type {
   AdminSendResults,
 } from "@/domains/core/messaging/services/client/sendResultsClient";
 
-import { DELIVERY_ERROR_TEXT } from "@/domains/core/messaging/constants/deliveryErrors";
+import { deliveryErrorText } from "@/domains/core/messaging/constants/deliveryErrors";
 import { messageChannelLabel } from "@/domains/core/messaging/constants/channelLabels";
-import { DELIVERY_ERROR_FALLBACK } from "../DeliveryRow";
 import { DELIVERY_REASON_LABELS, DELIVERY_STATUS_DISPLAY, DeliveryStatusBadge } from "../DeliveryStatusBadge";
 
 /** 届かなかった人のページ送り(useSendResults の failed = useInfiniteScrollQuery の戻り値の、この部品が読む所) */
@@ -46,7 +45,7 @@ export type SendResultProps = {
 export function sendFailureReasonText(failure: Pick<AdminSendResultFailure, "status" | "reason">): string | null {
   if (!failure.reason) return null;
   if (failure.status === "suppressed") return DELIVERY_REASON_LABELS[failure.reason] ?? "その他";
-  return DELIVERY_ERROR_TEXT[failure.reason] ?? DELIVERY_ERROR_FALLBACK;
+  return deliveryErrorText(failure.reason);
 }
 
 /** 送信チャンネル 1 つの数の文 */

@@ -11,7 +11,7 @@ import { Span } from "@/components/TextBlocks/Span";
 
 import type { AdminDeliveryRow } from "@/domains/core/messaging/services/client/adminMessagingClient";
 
-import { DELIVERY_ERROR_TEXT } from "@/domains/core/messaging/constants/deliveryErrors";
+import { deliveryErrorText } from "@/domains/core/messaging/constants/deliveryErrors";
 import { DELIVERY_REASON_LABELS, DeliveryStatusBadge } from "../DeliveryStatusBadge";
 import { messageChannelLabel } from "@/domains/core/messaging/constants/channelLabels";
 
@@ -26,9 +26,6 @@ export type DeliveryRowProps = {
 function lastEventAt(delivery: AdminDeliveryRow): string | null {
   return delivery.failedAt ?? delivery.deliveredAt ?? delivery.sentAt ?? delivery.createdAt;
 }
-
-/** 表に無い失敗の符号の文(符号は記録に残り、画面には出さない) */
-export const DELIVERY_ERROR_FALLBACK = "送信できませんでした";
 
 export function DeliveryRow({ delivery }: DeliveryRowProps) {
   // 宛先: メール・LINE などの宛先だけ。お知らせの宛先は利用者の id なので出さない(利用者は名前で出す)。受信者の鍵にも落とさない
@@ -57,7 +54,7 @@ export function DeliveryRow({ delivery }: DeliveryRowProps) {
         ) : null}
         {delivery.errorCode ? (
           <Span size="xs" tone="muted">
-            エラー: {DELIVERY_ERROR_TEXT[delivery.errorCode] ?? DELIVERY_ERROR_FALLBACK}
+            エラー: {deliveryErrorText(delivery.errorCode)}
           </Span>
         ) : null}
         <Span size="xs" tone="muted">

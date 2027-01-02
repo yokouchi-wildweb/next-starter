@@ -4,17 +4,19 @@
 // - 入切: enabled(messaging の config channels.sms.enabled、既定 切)。切の時は送る口が channel_off にする
 // - 宛先: 利用者の確かめ済みの電話番号だけ。送る直前に同じ引き方でもう 1 度引き、今のその人の番号と違えば送らない。引けなければ送らず一時の失敗
 //   (予約や送り直しの間に番号を変えた・退会した人の、前の番号へ送らないため)。番号を直に渡した送信は、確かめようが無いので送らない
-// - 送り手が替わっても(点 smsSender)、ここの確かめと結果の写しは全部同じく掛かる
+// - 守り(国・間隔・1 日の上限)は送る直前に ./smsGuards.ts が数える。断られた(refused)時は間隔だけを戻す(その場の送り直しと次の送り直しを止めない)
+// - 送り手が替わっても(点 smsSender)、ここの確かめ・守り・結果の写しは全部同じく掛かる
 // - 結果の写し:
 //   accepted → sent(業者が受け付けた、まで。届いたかは分からない)/ unknown → unknown(届いたかもしれないので自動で送り直さない)
 //   refused: invalidNumber → permanent / rateLimited → transient / unavailable は業者の番号(code)が在れば permanent(鍵・残高・国の許可など、
 //   待っても直らない)、無ければ transient(つながらない)。refused は届いていないので、送り直しても二重にならない
-// - 番号と本文を理由・誤りの文・ログに入れない(理由は固定の語と業者の誤りの番号だけ)
+// - 番号と本文を理由・誤りの文・ログに入れない(理由は固定の語と業者の誤りの番号だけ。英小文字と _ で書く: 管理の画面が符号として読む形。文は constants/deliveryErrors.ts)
 
 import type { ChannelAddress, ChannelSendResult, ChannelSendTarget, MessageChannel } from "@/lib/messaging";
 import { SmsNotConfiguredError, type SmsOutcome } from "@/lib/sms/server";
 
-import { composeSmsText } from "./smsText";
+import type { SmsGuards } from "./smsGuards";
+import { composeSmsText, smsPartsOf } from "./smsText";
 import type { MessagingSmsSender } from "./types";
 
 /** 1 度に並べて送る数。1 通が最長 15 秒なので、1 通ずつだと束の全部が cron の行を押さえる時間(300 秒)に収まらない */
@@ -25,6 +27,7 @@ export type SmsChannelDeps = {
   sender: MessagingSmsSender;
   /** 確かめ済みの番号(E.164、1 人 1 つ)。確かめていない・番号の無い・消した利用者は返さない */
   findVerifiedNumbers: (userIds: readonly string[]) => Promise<ChannelAddress[]>;
+  guards: SmsGuards;
   /** 文の頭に付けるサービス名 */
   serviceName: string;
   maxLength: number;
@@ -36,10 +39,19 @@ export type SmsChannelDeps = {
 
 type Failure = { kind: "transient" | "permanent" | "unknown"; reason: string };
 
+const REASON_WORDS = {
+  timeout: "timeout",
+  connectionLost: "connection_lost",
+  serverError: "server_error",
+  invalidNumber: "invalid_number",
+  rateLimited: "rate_limited",
+  unavailable: "unavailable",
+} as const;
+
 /** 送り手の断り・分からない結果を、失敗の分類と理由に直す */
 export function smsFailureOf(outcome: Exclude<SmsOutcome, { outcome: "accepted" }>): Failure {
-  if (outcome.outcome === "unknown") return { kind: "unknown", reason: `sms_${outcome.reason}` };
-  const reason = `sms_${outcome.reason}${outcome.code === null ? "" : `_${outcome.code}`}`;
+  if (outcome.outcome === "unknown") return { kind: "unknown", reason: `sms_${REASON_WORDS[outcome.reason]}` };
+  const reason = `sms_${REASON_WORDS[outcome.reason]}${outcome.code === null ? "" : `_${outcome.code}`}`;
   if (outcome.reason === "rateLimited") return { kind: "transient", reason };
   if (outcome.reason === "unavailable" && outcome.code === null) return { kind: "transient", reason };
   return { kind: "permanent", reason };
@@ -70,16 +82,23 @@ export function createSmsChannel(deps: SmsChannelDeps): MessageChannel {
     const text = String((target.content as { text?: unknown }).text ?? "");
     if (text.trim() === "") return fail("permanent", "sms_empty_text");
     if (text.length > maxLength) return fail("permanent", "sms_text_too_long");
+    // 鍵が無ければ 1 日の数えを使わない
+    if (!sender.isConfigured().configured) return fail("permanent", "sms_not_configured");
+    const reserved = await deps.guards.reserve({ userId: target.userId, phoneNumber: target.address, text, parts: smsPartsOf(text) });
+    if (!reserved.allowed) return fail(reserved.kind, reserved.reason);
     try {
       const outcome = await sender.send({ to: target.address, body: text, validForSeconds });
       if (outcome.outcome === "accepted") {
         return { address: target.address, kind: "sent", provider: sender.provider, providerMessageId: outcome.messageId };
       }
+      if (outcome.outcome === "refused") await reserved.releaseInterval();
       const { kind, reason } = smsFailureOf(outcome);
       return fail(kind, reason);
     } catch (error) {
       // 鍵が無い時は送る前に投げる約束。ほかの例外は送ったか分からない
-      return error instanceof SmsNotConfiguredError ? fail("permanent", "sms_not_configured") : fail("unknown", "send_threw");
+      if (!(error instanceof SmsNotConfiguredError)) return fail("unknown", "send_threw");
+      await reserved.releaseInterval();
+      return fail("permanent", "sms_not_configured");
     }
   }
 
@@ -102,6 +121,8 @@ export function createSmsChannel(deps: SmsChannelDeps): MessageChannel {
       for (let start = 0; start < targets.length; start += PARALLEL) {
         results.push(...(await Promise.all(targets.slice(start, start + PARALLEL).map((target) => sendOne(target, current)))));
       }
+      const stopped = results.filter((result) => result.kind !== "sent" && result.reason === "sms_limit_total").length;
+      if (stopped > 0) console.warn(`[messaging] SMS の全体の 1 日の上限に届いたため ${stopped} 件を送りませんでした(設定 channels.sms.limits.totalPartsPerDay)`);
       return results;
     },
   };
