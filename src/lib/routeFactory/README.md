@@ -106,7 +106,7 @@ export const POST = createApiRoute(
 - 通らない物: `user: "skip"` のルート（利用者を解かない）と端末の主体（利用者がいない）
 - 通す物の初期値 = そのルート自身の宣言（中央の一覧は無い）。リポごとの足す・外すは設定の `maintenance.apis`（点の項目が `routeSetting` で答える。書き方と例: `src/domains/core/setting/README.md`「メンテナンス中に通す画面と API」）
   - 効くのは通常の段の書く経路だけで、宣言より先に見る。`"always"` は外せず、厳しい段は足しても止まる。外したルートもバイパスできる利用者は通る
-  - `"pass"`: 止めると困る経路: ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）と、ログインを断られた理由の問い合わせ（`auth/password/account-status`。止めると通したログインの失敗の理由を出せない）。厳しい段では止まる
+  - `"pass"`: 止めると困る経路: ログイン・ログアウト（ログインを止めると管理者がメンテナンスを解けない）。厳しい段では止まる
   - `"always"`: 書き込みの凍結の間も止めてはいけない経路だけ: 決済の完了と支払いの webhook（止めると進行中の支払いを取りこぼす）と、購入の状態の問い合わせ。それ以外に書かない（凍結の意味がなくなる）
 - 汎用 CRUD（`createDomainRoute` / `createDomainIdRoute`）には宣言の鍵が無く、期間中の書き込みは止まる（通常の段では管理者と、設定の `maintenance.apis` に足した住所は通る）
 - Tier1 で `"always"` を書いているルート: `git grep -n 'maintenance: "always"' -- src/app`。`"pass"` / `{ write, display }`: `git grep -n -E 'maintenance: ("pass"|\{)' -- src/app`

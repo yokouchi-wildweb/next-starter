@@ -10,7 +10,7 @@
 // - assertSessionStatus: 状態の分岐(上流の既定)。security_locked・pending は 403、withdrawn は 403 account_unavailable(D124)、inactive は復帰の印
 //   (退会者が戻るのは登録の道だけ。さらに拒否を足すのは fork の呼び手)
 // - issueBoundSessionToken: BoundIdentity からトークンを署名する(cookie は書かない。route が自分で cookie を書く上流の道
-//   firebaseSession・registration・localLogin・demoLogin が使う。状態の分岐・最終ログインは呼び手が持つ)。
+//   localLogin・demoLogin が使う。状態の分岐・最終ログインは呼び手が持つ)。
 //   署名の部品 issueSessionToken を呼ぶのはここと出し直しの refreshSession(./token.ts)だけ
 // 詳細: src/domains/core/auth/Internals.md「セッション」
 
@@ -55,7 +55,7 @@ function assertBound(identity: unknown): asserts identity is BoundIdentity {
 
 /**
  * BoundIdentity からトークンを署名する(cookie は書かない。書くのは呼び手の route)。状態の分岐と最終ログインの更新はしない
- * (呼び手の流れが持つ: firebaseSession は assertSessionStatus、localLogin は自分の失敗の記録つきの分岐)。
+ * (呼び手の流れが持つ: localLogin は自分の失敗の記録つきの分岐)。
  * maxAge の既定: isDemo ならデモの短い時間、他は通常
  */
 export async function issueBoundSessionToken(

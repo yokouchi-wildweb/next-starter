@@ -5,8 +5,7 @@
 //   決まり(passwordRuleSchema)→ もう持つ 409 password_exists(変えるのは changeOwnPassword)→ メールが無い 400 email_required(先に『メールを登録』、D91 (f))→
 //   資格の操作 1 つ(deps.attachPassword: 選んだ実装の保存先へ。持つアカウント / 同じメールのアカウント / 新しく作る、D111 (d))→
 //   ログインの方法を足した知らせ auth.loginAdded(メールのある人へ、送りっぱなし)。セッションは触らない
-// - changeOwnPassword: 今のパスワードを確かめる(自前 = currentPassword をハッシュで / 提供元 = 画面が今のパスワードでログインし直したトークン currentIdToken を
-//   ../passwordIdToken.ts で = パスワードで入った証明だけ、アカウントが持つ物と同じ・認証が 5 分以内)→ setAccountPassword(決まり・ロックの数を戻す・全セッションを失効)→
+// - changeOwnPassword: 今のパスワード currentPassword をハッシュで確かめる → setAccountPassword(決まり・ロックの数を戻す・全セッションを失効)→
 //   今の端末へセッションを出し直す(bindVerifiedIdentity → establishSession)→ auth.passwordChanged(送りっぱなし)
 // - どちらも先にスイッチ userEmailPassword(../emailPassword.ts): 切で一般の利用者なら 403 email_password_closed。管理者はいつも通る
 
@@ -15,9 +14,6 @@ import { PASSWORD_REQUIRED_MESSAGE, passwordRuleSchema } from "@/lib/passwordHas
 
 import { EmailPasswordClosedError } from "../emailPassword";
 import type { PasswordHolder } from "../reset/holder";
-
-/** 提供元のトークンの認証が新しいとみなす秒(画面がログインし直した直後だけ通す) */
-export const CURRENT_TOKEN_MAX_AGE_SECONDS = 5 * 60;
 
 export const WRONG_CURRENT_PASSWORD_MESSAGE = "現在のパスワードが違います";
 
@@ -31,10 +27,8 @@ export class PasswordExistsError extends DomainError {
 
 export type ChangeOwnPasswordInput = {
   userId: string;
-  /** 自前のパスワードの人の今のパスワード */
+  /** 今のパスワード */
   currentPassword?: string | null;
-  /** 選んだ実装のパスワードの人: 画面が今のパスワードでログインし直したトークン */
-  currentIdToken?: string | null;
   newPassword: string;
 };
 
@@ -47,14 +41,11 @@ export type OwnPasswordDeps<Cookies> = {
   attachPassword: (input: { userId: string; email: string; password: string }) => Promise<void>;
   /** 自前のパスワードを照らす */
   verifyLocalPassword: (userId: string, password: string) => Promise<boolean>;
-  /** 提供元のトークンをパスワードで入った証明として照らす(通らない・手段が pwd でなければ null) */
-  verifyIdToken: (token: string) => Promise<{ accountId: string; issuer: string; authTime: number | null } | null>;
   setPassword: (userId: string, password: string) => Promise<unknown>;
   /** 今の端末へセッションを出し直す */
   reissueSession: (input: { holder: PasswordHolder; email: string | null; cookies: Cookies; ip?: string }) => Promise<void>;
   notifyLoginAdded: (userId: string) => void;
   notifyPasswordChanged: (userId: string) => void;
-  now?: () => Date;
 };
 
 function checkRule(password: unknown): string {
@@ -68,8 +59,6 @@ function wrongCurrent(): DomainError {
 }
 
 export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
-  const now = deps.now ?? (() => new Date());
-
   /** 今のパスワードを持つ人。以前の土台の人は、決めるまで持たない人 */
   async function currentHolderOf(userId: string): Promise<PasswordHolder | null> {
     const holder = await deps.holderOfUser(userId);
@@ -97,15 +86,7 @@ export function createOwnPassword<Cookies>(deps: OwnPasswordDeps<Cookies>) {
     const holder = await currentHolderOf(input.userId);
     if (!holder) throw new DomainError("パスワードが設定されていません", { status: 400, code: "no_password" });
 
-    if (holder.kind === "local") {
-      if (!input.currentPassword || !(await deps.verifyLocalPassword(input.userId, input.currentPassword))) throw wrongCurrent();
-    } else {
-      const verified = input.currentIdToken ? await deps.verifyIdToken(input.currentIdToken) : null;
-      const fresh = verified?.authTime != null && now().getTime() / 1000 - verified.authTime <= CURRENT_TOKEN_MAX_AGE_SECONDS;
-      if (!verified || !fresh || verified.accountId !== holder.identity.subject || verified.issuer !== holder.identity.issuer) {
-        throw wrongCurrent();
-      }
-    }
+    if (!input.currentPassword || !(await deps.verifyLocalPassword(input.userId, input.currentPassword))) throw wrongCurrent();
 
     await deps.setPassword(input.userId, newPassword);
     await deps.reissueSession({ holder, email: (await deps.emailOf(input.userId)) ?? null, cookies: input.cookies, ip: input.ip });

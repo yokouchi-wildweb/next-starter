@@ -22,7 +22,6 @@ import { findIdentityOfUser, listGrantsOfUser, listIdentitiesOfUser, listInfosOf
 import { emailPasswordOpenForUser } from "../emailPassword";
 import { bindVerifiedIdentity } from "../identity";
 import { noticeTime } from "../lockout/notice";
-import { passwordIdTokenOrNull } from "../passwordIdToken";
 import { holderOfUser } from "../reset";
 import { establishSession } from "../session/establishSession";
 import { securityNoticeContact } from "../securityNoticeContact";
@@ -70,8 +69,6 @@ export const { setOwnPassword, changeOwnPassword } = createOwnPassword<ResponseC
   },
   attachPassword,
   verifyLocalPassword: (userId, password) => verifyCurrentUserPassword(userId, password),
-  // パスワードで入った証明(手段 pwd)だけ。ほかの手段は今のパスワードの確かめにならない
-  verifyIdToken: passwordIdTokenOrNull,
   setPassword: setAccountPassword,
   reissueSession: async ({ holder, email, cookies, ip }) => {
     // 失効の境目(今)と同じ秒の認証は通る(invalidationBoundary)。停止中などの判断は 1 関数と establishSession

@@ -6,7 +6,7 @@
 // パスワードの置き場は選んだ口 auth の実装(backend-selection.json の auth)で決まる:
 // - local: 全ての区分が自前のパスワード(POST /api/auth/local/login)
 // - firebase など: 管理者だけ自前のパスワード、一般の利用者のパスワードは選んだ実装の物(Firebase のパスワードのログイン)
-// 読み手: localLogin(ownPasswordOpenFor)・firebaseSession(手段 pwd)・reset・account の本人のパスワード(emailPasswordOpenForUser)・
+// 読み手: localLogin(ownPasswordOpenFor)・reset・account の本人のパスワード(emailPasswordOpenForUser)・
 // signup の view / submit と POST /api/auth/links/signup(emailSignupOpen: 新規登録は一般の利用者を作るのでスイッチだけ)
 
 import { getRoleCategory } from "@/domains/core/user/constants";

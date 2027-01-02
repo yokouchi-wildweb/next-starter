@@ -31,8 +31,7 @@ export type LoginFailureReason = (typeof LOGIN_FAILURE_REASONS)[number];
  * メール + パスワードのログインの失敗を利用者へ伝える理由(D82: 分けて出す)。応答の code(鍵だけ。文は authConfig.login.texts.failures)。
  * - account_not_found: そのメールでパスワードを持つアカウントが無い(未登録・外部ログインだけの人も同じ、D78 D89)
  * - wrong_password: アカウントはあるがパスワードが違う(自前のパスワードをまだ決めていない以前の土台の人も: 再設定で入れる)
- * 読み手: services/server/localLogin.ts(自前のパスワード)・POST /api/auth/password/account-status(選んだ実装のパスワードを
- * クライアントで確かめて断られた後に、どちらかを聞く)・パスワードの再設定(POST /api/auth/password/forgot の account_not_found)
+ * 読み手: services/server/localLogin.ts(自前のパスワード)・パスワードの再設定(POST /api/auth/password/forgot の account_not_found)
  */
 export const LOGIN_FAILURE_CODES = ["account_not_found", "wrong_password"] as const;
 

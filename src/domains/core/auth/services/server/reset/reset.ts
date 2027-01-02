@@ -9,7 +9,6 @@
 //   リセット + 全セッションの失効 = sessions_invalidated_at)→ 確かめた身元 → 利用者の 1 関数(bindVerifiedIdentity、認証時刻 = 今)→
 //   establishSession(今の端末にセッションを出し直す。退会・停止中の判断もここ)→『パスワードが変更されました』のメール(送りっぱなし)
 // - スイッチ userEmailPassword が切で一般の利用者(../emailPassword.ts)= パスワードを持つ人が居ないのと同じ答え(404 account_not_found、送らない。区分を明かさない)。管理者はいつも通る
-// - accountStatusOf(POST /api/auth/password/account-status): 選んだ実装のパスワードをクライアントで確かめて断られた後、理由を分ける(D82)
 
 import type { ResponseCookies } from "next/dist/compiled/@edge-runtime/cookies";
 
@@ -123,10 +122,5 @@ export function createPasswordReset<Bound, Established extends { requiresReactiv
     return { destination: toDestination(link.context?.destination), requiresReactivation };
   }
 
-  /** パスワードのログインを断られた理由(パスワードを持つ人が居れば wrong_password) */
-  async function accountStatusOf(email: string): Promise<LoginFailureCode> {
-    return (await deps.passwordHolderOf(email)) ? "wrong_password" : "account_not_found";
-  }
-
-  return { requestPasswordReset, completePasswordReset, accountStatusOf };
+  return { requestPasswordReset, completePasswordReset };
 }

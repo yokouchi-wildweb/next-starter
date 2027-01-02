@@ -13,7 +13,7 @@ export const findAccountsByEmail = createFindAccountsByEmail({
   // 論理削除の行も読む(users_email_uq が数える行の全部)。Gmail は点違いの行も
   listUsers: (normalizedEmail, tx) => listBySameMailbox(normalizedEmail, tx),
   isRegistered: (status) => (USER_REGISTERED_STATUSES as readonly string[]).includes(status),
-  // パスワードを持つ人 = 自前の資格 または 選んだ実装のメールとパスワードのアカウント、または以前の土台の人(再設定で決められる)。reset の holderOfUser、提供元を読む
+  // パスワードを持つ人 = 自前の資格を持つ人か、以前の土台の人(再設定で決められる)。reset の holderOfUser
   hasPassword: async (userId, tx) => Boolean(await holderOfUser(userId, tx)),
   issuersOf: async (userId, tx) => (await identitiesOf(userId, tx)).map((identity) => identity.issuer),
 });

@@ -2,9 +2,8 @@
 //
 // 全セッション失効の境目(users.sessions_invalidated_at)との比較を 1 か所に置く(D18: 失効はすぐ効き、プロバイダーの協力に頼らない)。
 // - アプリの JWT: iat が境目より前なら失効(resolveSessionUser、./token.ts)
-// - Firebase の ID トークンをセッションに替えるとき: auth_time(その Firebase のセッションの認証時刻)が境目より前なら拒む
-//   (firebaseSession・registration)。Firebase のリフレッシュトークンの取り消しは境目を書いた取引のコミットの後に送り箱
-//   (auth.revokeSessions)が届けるので、届くまで(または届かなければ)verifyIdToken(checkRevoked) が通ってしまう。それでも境目で止める
+// - 確かめた身元を利用者に結ぶとき(../identity/bindVerifiedIdentity.ts): 認証時刻が境目より前・無いなら拒む(登録の券・外部の提供元など、
+//   前に済ませた認証でセッションを出す道のため。提供元の側の失効が届いていなくても境目で止める)
 // 秒に切り捨てて比べる(JWT の iat / auth_time は秒)。境目と同じ秒に出たものは通す(今までの JWT の決まりと同じ)
 
 import { DomainError } from "@/lib/errors";
@@ -16,8 +15,8 @@ export function isBeforeSessionInvalidation(epochSeconds: number, sessionsInvali
 }
 
 /**
- * ID トークンの認証時刻が失効の境目より後であることを確かめる。前・auth_time が無い(境目があるとき)なら 401
- * (verifyIdToken の失敗と同じエラー = 再ログインが要る)
+ * 認証時刻が失効の境目より後であることを確かめる。前・auth_time が無い(境目があるとき)なら 401
+ * (再ログインが要る)
  */
 export function assertAuthenticatedAfterInvalidation(
   decodedToken: { auth_time?: unknown },

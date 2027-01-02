@@ -4,10 +4,7 @@
 // 画面は資格の置き場で分けずにこれを読む(useCredentialSummary / useAdminCredentialSummary、GET /api/me/credentials・
 // GET /api/admin/user/[userId]/credentials)。身元と資格の表から読む(02-6):
 // - 自前の身元にハッシュのある資格 → pwd
-// - 選んだ実装のメールとパスワードのアカウント(./identity/passwordAccount.ts)→ pwd・link
-// - passwordHolder = パスワードの持ち方(パスワードを持つ人の 1 つの判断 reset/holder.ts holderOfUser と同じ順: 自前の資格が先)。
-//   own = 自前の資格(変える時は今のパスワード)/ provider = 選んだ実装のアカウント(変える時は画面が口 authClient でログインし直したトークン)/ null = 持たない
-// - selfPasswordChange = 本人がマイページで変えられるか = パスワードを持つ(POST /api/me/password/change が両方の持ち方を扱う、02-7)
+// - selfPasswordChange = 本人がマイページで変えられるか = パスワードを持つ(POST /api/me/password/change)
 // - ほかの身元の login の許可(外部の提供元・Firebase の外部ログインのアカウント)→ oauth
 // - デモの利用者(身元を持たない、サーバーの発行するトークン)→ token
 // - loginIssuers = login の許可のある身元の発行元(重なりなし・字面の順)。管理画面の認証の方法の表示に使う
@@ -21,21 +18,15 @@ import { LOCAL_AUTH_ISSUER, type AuthMethod } from "@/lib/authBackend/server";
 
 import { LOGIN_USE, listGrantsOfUser } from "./connections/store";
 import { formerAccountOf } from "./identity/formerAccount";
-import { passwordAccountOf } from "./identity/passwordAccount";
 import { localCredentialOf } from "./identity/identityReads";
 
-/** パスワードの持ち方(変更の画面が今のパスワードの確かめ方を選ぶ) */
-export type PasswordHolderKind = "own" | "provider";
-
 export type CredentialSummary = {
-  /** パスワードの資格を持つか(提供元のメールとパスワード、またはハッシュのある自前の資格) */
+  /** パスワードの資格を持つか(ハッシュのある自前の資格) */
   hasPassword: boolean;
   /** 使える方法(短い名前、セッションのクレーム amr と同じ語。重なりなし) */
   methods: AuthMethod[];
   /** 本人がマイページの手順でパスワードを変えられるか(パスワードを持つ人。持たない人は『パスワードを設定』) */
   selfPasswordChange: boolean;
-  /** パスワードの持ち方: own = 自前の資格 / provider = 選んだ実装(Firebase など)のアカウント / null = 持たない */
-  passwordHolder: PasswordHolderKind | null;
   /** ログインに使える身元の発行元(login の許可のある身元、重なりなし・字面の順)。身元を持たない利用者は空 */
   loginIssuers: string[];
 };
@@ -45,39 +36,27 @@ export function summarizeCredentials(facts: {
   isDemo: boolean;
   /** 自前の資格にハッシュがある */
   ownPassword: boolean;
-  /** 選んだ実装のメールとパスワードのアカウントがある */
-  passwordAccount: boolean;
-  /** 自前・メールとパスワードのアカウント以外の身元に login の許可がある */
+  /** 自前以外の身元に login の許可がある */
   otherLogin: boolean;
 }): Omit<CredentialSummary, "loginIssuers"> {
   const methods: AuthMethod[] = [];
-  if (facts.ownPassword || facts.passwordAccount) methods.push("pwd");
-  if (facts.passwordAccount) methods.push("link");
+  if (facts.ownPassword) methods.push("pwd");
   if (facts.otherLogin) methods.push("oauth");
   if (facts.isDemo) methods.push("token");
-  const hasPassword = facts.ownPassword || facts.passwordAccount;
-  // 持ち方の順は holderOfUser と同じ(自前の資格があれば提供元は見ない)
-  const passwordHolder: PasswordHolderKind | null = facts.ownPassword ? "own" : facts.passwordAccount ? "provider" : null;
-  return { hasPassword, methods, selfPasswordChange: hasPassword, passwordHolder };
+  return { hasPassword: facts.ownPassword, methods, selfPasswordChange: facts.ownPassword };
 }
 
 /** 利用者の資格の要約。居なければ null */
 export async function getCredentialSummary(userId: string): Promise<CredentialSummary | null> {
   const user = await userService.get(userId);
   if (!user) return null;
-  const [local, passwordAccount, grants] = await Promise.all([localCredentialOf(userId), passwordAccountOf(userId), listGrantsOfUser(userId)]);
-  const otherLogin = grants.some(
-    (grant) =>
-      grant.use === LOGIN_USE &&
-      grant.issuer !== LOCAL_AUTH_ISSUER &&
-      !(passwordAccount && grant.issuer === passwordAccount.issuer && grant.subject === passwordAccount.subject),
-  );
+  const [local, grants] = await Promise.all([localCredentialOf(userId), listGrantsOfUser(userId)]);
+  const otherLogin = grants.some((grant) => grant.use === LOGIN_USE && grant.issuer !== LOCAL_AUTH_ISSUER);
   const loginIssuers = [...new Set(grants.filter((grant) => grant.use === LOGIN_USE).map((grant) => grant.issuer))].sort();
   return {
     ...summarizeCredentials({
       isDemo: user.isDemo === true,
       ownPassword: Boolean(local?.credential?.hash),
-      passwordAccount: passwordAccount !== null,
       otherLogin,
     }),
     loginIssuers,

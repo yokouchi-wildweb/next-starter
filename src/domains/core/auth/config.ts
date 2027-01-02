@@ -198,15 +198,15 @@ export type AuthConfig = {
     bodyLines: readonly string[];
   };
   /**
-   * 自前のパスワードの続けての失敗のロック(ロールの区分ごと。知らないロールは admin の値)。Firebase のパスワードのロックは Firebase の物
+   * 自前のパスワードの続けての失敗のロック(ロールの区分ごと。知らないロールは admin の値)
    * - 数えとロックの期限は資格の行 auth_password_credentials。ロック中の試みは照らさず、数えず、期限も延ばさない
    * - 数が 0 に戻る時: 正しいパスワード・パスワードの再設定 / 設定・管理者の security_locked の解除・countResetWindowSeconds
    */
   authLockout: { admin: AuthLockoutPolicy; user: AuthLockoutPolicy };
   /**
    * メール + パスワードのログインの文言(D82 D87、fork の値)。応答の code(constants/loginFailure.ts)ごとの文
-   * - failures: account_not_found / wrong_password(自前のログインの 401・account-status・再設定の 404 もこの文を返す)
-   * - locked: 一時のロック中({minutes} = 残りの分、切り上げ)/ lockedNoTime: 残りの分が分からないロック(選んだ実装の提供元のロック)/
+   * - failures: account_not_found / wrong_password(自前のログインの 401・再設定の 404 もこの文を返す)
+   * - locked: 一時のロック中({minutes} = 残りの分、切り上げ)/ lockedNoTime: 残りの分が分からないロック/
    *   lockedPermanent: 永続のロック(security_locked、再設定では戻らない)。ロック中は wrong_password を出さない
    * - limited: 失敗の回数の上限に届いた断り(429 login_limited、{minutes} = 待つ分)。どの上限(IP・サブネット・メール)かは書かない
    * - failed: 理由の分からない失敗 / forgotLabel: 再設定への道 / otherMeansHint: ほかの方法(外部のログインの入口)への案内

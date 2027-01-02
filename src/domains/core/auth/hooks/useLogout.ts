@@ -5,7 +5,6 @@
 import { useCallback, useRef, useState } from "react";
 
 import { useAuthSession } from "@/domains/core/auth/hooks/useAuthSession";
-import { getAuthClientOperations } from "@/domains/core/auth/services/client/authClientPort";
 import { logout as logoutService } from "@/domains/core/auth/services/client/logout";
 import type { HttpError } from "@/lib/errors";
 import { isHttpError } from "@/lib/errors";
@@ -36,13 +35,6 @@ export function useLogout({
 
     try {
       await logoutService();
-
-      // 認証の口(提供元)からもサインアウトする。local ではアプリのログアウトをもう一度送る(何度送っても同じ結果)。
-      try {
-        await getAuthClientOperations().signOut();
-      } catch {
-        // 提供元のサインアウトに失敗しても、ローカルセッションは削除済みのため握り潰す。
-      }
 
       try {
         await refreshSession();

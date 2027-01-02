@@ -111,7 +111,6 @@ test("以前の土台の人: 本物のパスワードを持つ人の判断を通
     listUsers: async () => [],
     isRegistered: () => true,
     localCredentialOf: async () => null,
-    passwordAccountOf: async () => null,
     formerAccountOf: async (id) => (id === "u-former" ? { issuer: FIREBASE, subject: "f1" } : null),
   });
   const find = createFindAccountsByEmail({

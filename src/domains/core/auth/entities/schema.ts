@@ -16,12 +16,6 @@ const EmailSchema = z
 
 const OptionalEmailSchema = EmailSchema.optional();
 
-// Firebase の ID トークンでのログインの要求(POST /api/auth/firebase/login)。身元は照合したトークンの iss と uid だけで決める
-// (身元は ID トークンから決める。クライアントの申告は受けない、D105)
-export const FirebaseSessionRequestSchema = z.object({
-  idToken: IdTokenSchema,
-});
-
 // 古い本登録の形(サーバーの道は 02-6 で退役。画面の部品が名前の規則 .shape.name を読む)
 // 本登録用のスキーマ
 export const RegistrationSchema = z.object({

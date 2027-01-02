@@ -20,10 +20,8 @@
 - 提供元(口 auth、[lib/authBackend](../../../lib/authBackend/README.md))はサーバーのサービスから `services/server/authPort.ts` の `getAuthOperations(tx?)` だけで呼ぶ(選んだ実装に local の store `credentialStore.ts` を束ねた操作)。サービスは Firebase Admin を直に呼ばない。例外はカスタムトークン(`createFirebaseToken`・`localLogin`。チャットと既定の Firebase アプリのサインインの写しのため、口の外)
   - 運用のタスク `pnpm task auth:phone-provider-unlink`(`scripts/tasks/`)も Admin を直に呼ぶ: アプリの利用者のアカウントから電話番号を外す(前の番号は提供元に要らない)。旗なし = 試し走り、`-- --apply` = 本実行。出すのは件数だけで、何度でも打てる
     - 持ち主は同じ段階の DB に聞くので段階ごとに 1 回打つ。`notOurs` が多い時は、同じ Firebase を使う別の段階のアカウントのことがある
-- 画面の側の提供元(口 auth の点 authClient、`@/lib/authBackend/client`)はフックから `services/client/authClientPort.ts` の `getAuthClientOperations()` だけで呼ぶ(選んだ実装に local の時のアプリのセッションの操作 = 自前のログイン `localLogin`・`logout` を束ねた操作。local のログインの応答は `AuthClientSignIn.app` で戻り、`requiresReactivation` をそこから読む)
-  - 載せたフック: `useEmailPasswordLogin`・`useLogout`・`useChangeOwnPassword`(提供元が持つパスワードの確かめ直し)
-  - 文言の表は提供元の誤りの名前で引く: 口の誤りは元の誤りを `cause` に持つので `providerErrorCode(error)` で読む。画面に出す HttpError は `toAuthHttpError`(cause のサーバーの文言を優先)
-  - 直に呼ぶまま残す所(口の外): セッションの写しとしての Firebase のサインイン(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン、口の外)、デモの画面(Google のリダイレクト・ポップアップ)
+- 画面のログイン・ログアウト・パスワードの変更は、フックがアプリの API の client サービス(`services/client/localLogin.ts`・`logout.ts`・`account.ts`)を直に呼ぶ。提供元は読まない
+  - 画面が Firebase を直に呼ぶ所: セッションの写しとしてのサインイン(`useAdminLogin`・`useFirebaseAuthSync`・chatRoom の `chatFirebase`。カスタムトークン)、デモの画面(Google のリダイレクト・ポップアップ)
   - local の store = 自前の身元とパスワードの資格(`credentialStore.ts`、API.md「利用者のアカウントの読み口」)。行を作る・消すのは口から扱わない(`AuthOperationUnsupportedError`)。自前のアカウントを作るのは資格の操作 `credentialOps.createAccount`: 同じメールは 409、何も書かずに id(新しい UUID = 自前の身元の subject)とパスワードのハッシュを返し、呼び手(本登録の送信・管理画面の作成)が利用者の行と同じ取引で自前の身元・用途 login の許可・パスワードの資格を書く(`identity/linkLoginIdentity.ts` の `linkCreatedAccount`。最初の管理者 `/admin/setup` も同じ形)
   - 口の誤りは各サービスが今までの DomainError(同じ文言・状態コード)に写す。未設定(`BackendNotConfiguredError` の子)は写さず素通し(`rethrowIfNotConfigured`)
 - API ルートは `src/app/api/auth/**`、画面は `src/app/(user)/(auth)/**`(login / signup / logout / reactivate / restricted / password / email 等)と `src/app/admin/login/`
@@ -75,14 +73,13 @@ const { sessionUser, requiresReactivation, expiresAt } = await establishSession(
 
 ```ts
 import { bindVerifiedIdentity } from "@/domains/core/auth/services/server/identity";
-import { verifyPasswordIdToken } from "@/domains/core/auth/services/server/passwordIdToken";
 
-const verified = await verifyPasswordIdToken(idToken); // 照合 + パスワードで入った証明(手段 pwd)だけ(401 は呼び手)
+// verified = 呼び手が本人を確かめた結果: { accountId, issuer, email, authTime, method }(自前のログインなら今・手段 pwd・発行元 "local")
 const identity = await bindVerifiedIdentity(verified);
 if (!identity) throw new DomainError("ユーザー情報が見つかりません", { status: 404 }); // 居ない時の扱いは呼び手(404・400・作る)
 ```
 
-- `bindVerifiedIdentity` は手段を見ない(運ぶだけ)。ログインに使ってよい手段かは呼び手が結ぶ前に確かめる。口の `verifyCredential` はどの手段のトークンも通すので、その結果をそのまま渡さない(選んだ実装の ID トークンは `verifyPasswordIdToken`)
+- `bindVerifiedIdentity` は手段を見ない(運ぶだけ)。ログインに使ってよい手段かは呼び手が結ぶ前に確かめる
 - 利用者を引く(身元 = 照合した iss と accountId を `findByIdentity` で)→ 居なければ null → 居れば認証時刻 `authTime` と `sessions_invalidated_at` を比べる(境目があって前・無いなら 401「認証情報の検証に失敗しました」)→ `BoundIdentity { user, carried, trust: "verified" }`(user は users の行、carried は照合の資格の時刻・手段・身元)
 - 状態の分岐はしない。セッションの分岐は `establishSession` の `assertSessionStatus`
 - 本登録の送信は作った後に 1 回結ぶ(認証時刻 = 登録の券を開いた時刻 = 本人を確かめた時)
@@ -180,7 +177,7 @@ return response;
   - Context(`AuthSessionContext`)を直に組むのはテストの道具だけ: 値は `{ userPromise, override: { user }, refreshSession }`(override で読ませると止まらない)
 - ログアウト: `useLogout` → `services/client/logout.ts` → `POST /api/auth/logout`(Cookie 削除)
 - 利用者が替わる所(ログアウト・ログインの成功・登録の完了・外部ログインの登録済みのログイン・デモのログイン)の移りはページの読み直し(`reloadTo`、`@/lib/url`。D139): SWR・隠れた画面・全体の store・上書きを 1 回で捨て、前の人の値を残さない。client の遷移(router)では残る。`useLogout` の `skipRedirect` を使う呼び手は自分で読み直す
-  - 移る前のトーストは読み直しで消える: ログインの後の知らせは session を作る要求に名前(`announce`、`constants/loginAnnouncement.ts`)を送り、route が `src/lib/toast` の redirect の cookie を積んで読み直しの後に出す(上流: 外部ログインの登録済みの `alreadyRegistered`)
+  - 移る前のトーストは読み直しで消える。移った先で知らせを出すなら、route が `src/lib/toast` の redirect の cookie(`setRedirectToastCookie`)を積む
 - パスワードの再設定: `useForgotPassword` / `useResetPassword` → `services/client/passwordReset.ts` → `POST /api/auth/password/forgot`・`/reset`(D79 D80)。本体 = `services/server/reset`、画面 = API.md「パスワードの再設定」
 - 管理者による利用者のパスワード設定: `useSetAccountPassword` → `services/client/setAccountPassword.ts` → `POST /api/admin/user/[userId]/password`(サーバーは `services/server/setAccountPassword.ts`: 保存先の振り分けとセッション失効)。user の更新(`update`)はパスワードを受けない
 - 管理者が見る利用者の資格の要約: `useAdminCredentialSummary(userId)` → `services/client/adminCredentialSummary.ts` → `GET /api/admin/user/[userId]/credentials`(管理のユーザー管理モーダルの認証のタブがパスワードの欄を `canSetPassword` で出し分ける)
@@ -201,7 +198,7 @@ return response;
 - 公開の口(新しい認証手段)と公開 hook の契約: `API.md`(この README の API を分けた文書)
 - 外部の提供元: `GET /api/auth/connections/[provider]/start`・`GET /api/auth/connections/[provider]/callback`(Usage「外部の提供元のつながり」)
 - 登録: `POST /api/auth/links/signup`・`/links/continue`・`/signup/submit`、`GET /api/auth/signup/ticket`(API.md「登録の流れ」)
-- `POST /api/auth/password/forgot`・`/password/reset`・`/password/account-status`・`/firebase/login`・`/local/login`・`/logout`・`/firebase-token`・`/verify-password`、`GET /api/auth/session`(確認と再発行)
+- `POST /api/auth/password/forgot`・`/password/reset`・`/local/login`・`/logout`・`/firebase-token`・`/verify-password`、`GET /api/auth/session`(確認と再発行)
 
 ### システムの連絡(メール)
 

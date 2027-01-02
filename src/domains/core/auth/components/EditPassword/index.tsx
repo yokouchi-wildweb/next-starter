@@ -1,7 +1,7 @@
 // src/domains/core/auth/components/EditPassword/index.tsx
 // マイページのパスワードの設定・変更のセクションコンテナ(auth.account、02-7)。処理は公開 hook、ここは描くだけ。
 // - mode set: パスワードを持たない人が足す(useSetOwnPassword)
-// - mode change: 今のパスワードで変える(useChangeOwnPassword。持ち方 holder で確かめ方が変わる、本人の画面は同じ)
+// - mode change: 今のパスワードで変える(useChangeOwnPassword)
 // パスワードの決まりは本登録・再設定と同じ。済んだら同じ画面に完了の表示とアカウントへの道。
 // 見出しと戻る(user の AccountPageHeader)は画面が置く。文言は設定 authConfig.account.texts
 
@@ -19,18 +19,9 @@ import { Span } from "@/components/TextBlocks/Span";
 import { authConfig } from "@/domains/core/auth/config";
 import { useChangeOwnPassword } from "@/domains/core/auth/hooks/useChangeOwnPassword";
 import { useSetOwnPassword } from "@/domains/core/auth/hooks/useSetOwnPassword";
-import type { PasswordHolderKind } from "@/domains/core/auth/services/client/credentialSummary";
 import { AppForm, ControlledField, ControlledPasswordInput } from "@/lib/formSuite";
 
-export type EditPasswordProps =
-  | { mode: "set" }
-  | {
-      mode: "change";
-      /** パスワードの持ち方(資格の要約の passwordHolder) */
-      holder: PasswordHolderKind;
-      /** 本人のメールアドレス */
-      email: string;
-    };
+export type EditPasswordProps = { mode: "set" | "change" };
 
 const ACCOUNT_PATH = "/mypage/account";
 
@@ -90,8 +81,8 @@ function SetPasswordForm() {
   );
 }
 
-function ChangePasswordForm({ holder, email }: { holder: PasswordHolderKind; email: string }) {
-  const { form, onSubmit, isSubmitting, done, rootErrorMessage } = useChangeOwnPassword({ holder, email });
+function ChangePasswordForm() {
+  const { form, onSubmit, isSubmitting, done, rootErrorMessage } = useChangeOwnPassword();
   const { texts } = authConfig.account;
   if (done) return <Done message={texts.passwordChangeDone} />;
   return (
@@ -124,10 +115,10 @@ function ChangePasswordForm({ holder, email }: { holder: PasswordHolderKind; ema
   );
 }
 
-export function EditPassword(props: EditPasswordProps) {
+export function EditPassword({ mode }: EditPasswordProps) {
   return (
     <Block className="rounded-xl border border-border bg-card p-5 shadow-sm">
-      {props.mode === "set" ? <SetPasswordForm /> : <ChangePasswordForm holder={props.holder} email={props.email} />}
+      {mode === "set" ? <SetPasswordForm /> : <ChangePasswordForm />}
     </Block>
   );
 }

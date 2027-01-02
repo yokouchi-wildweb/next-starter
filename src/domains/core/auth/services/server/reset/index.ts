@@ -1,6 +1,6 @@
 // src/domains/core/auth/services/server/reset/index.ts
 // パスワードの再設定とパスワードを持つ人の入口(auth.reset、D79 D80 D82)。本物の束: user の正規化したメールで引く口・身元と資格の表・
-// 選んだ実装のメールのアカウント(提供元を読む)・確かめのリンク・setAccountPassword・1 関数とセッション・連絡 auth.passwordChanged
+// 確かめのリンク・setAccountPassword・1 関数とセッション・連絡 auth.passwordChanged
 
 import { messagingService } from "@/domains/core/messaging/services/server";
 // user の集約 userService は読まない: 節目の生成リスト経由で auth ↔ user の値の輪になる(末端のモジュールから読む)
@@ -11,7 +11,6 @@ import { message as passwordChangedMessage } from "../../../plugs/messages/passw
 import { emailPasswordOpenForUser } from "../emailPassword";
 import { bindVerifiedIdentity } from "../identity";
 import { formerAccountOf } from "../identity/formerAccount";
-import { passwordAccountOf } from "../identity/passwordAccount";
 import { localCredentialOf } from "../identity/identityReads";
 import { noticeTime } from "../lockout/notice";
 import { establishSession } from "../session/establishSession";
@@ -26,11 +25,10 @@ export const { holderOfUser, passwordHolderOf } = createPasswordHolders({
   listUsers: (normalizedEmail, tx) => listActiveByNormalizedEmail(normalizedEmail, tx),
   isRegistered: (status) => (USER_REGISTERED_STATUSES as readonly string[]).includes(status),
   localCredentialOf: (userId, tx) => localCredentialOf(userId, tx),
-  passwordAccountOf: (userId) => passwordAccountOf(userId),
   formerAccountOf: (userId, tx) => formerAccountOf(userId, tx),
 });
 
-export const { requestPasswordReset, completePasswordReset, accountStatusOf } = createPasswordReset({
+export const { requestPasswordReset, completePasswordReset } = createPasswordReset({
   passwordHolderOf: (email) => passwordHolderOf(email),
   holderOfUser: (userId) => holderOfUser(userId),
   passwordOpenFor: emailPasswordOpenForUser,
