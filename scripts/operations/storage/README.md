@@ -3,7 +3,7 @@
 ## Overview
 
 - ファイル保存の新基盤（[src/lib/storage/README.md](../../../src/lib/storage/README.md)）が使うバケットを用意するスクリプト。
-- `setup.ts`（`pnpm ops storage setup`）: 新しい公開バケット（pub）と非公開バケット（priv）を冪等に用意する
+- `setup.ts`（`pnpm ops storage setup`）: 新しい公開バケット（pub）と非公開バケット（priv）を冪等に用意し、名前 2 つと公開 URL を env へ届ける（部品 `lib.envNames.ts`、テスト `envNames.test.ts`）
 - `setup-cors.ts`（`pnpm ops storage setup-cors`）: 旧バケット（Firebase の既定バケット）の CORS 設定。新しい 2 バケットには使わない（`pnpm ops storage setup` が CORS まで設定する）
 
 ## Usage
@@ -41,15 +41,18 @@ pnpm ops storage setup -- --pub <公開バケット> --priv <非公開バケッ�
 ```
 
 - `--origin` はアプリの Origin（scheme + host、末尾の `/` なし）。1 つ以上必須で、本番・プレビュー・ローカルなど、ブラウザから直接アップロードする Origin をすべて並べる。`*` は受け付けない
-- `--pub` / `--priv` を省略すると env の `STORAGE_PUBLIC_BUCKET` / `STORAGE_PRIVATE_BUCKET` を使う。env ファイルは書き換えない。`ENV_FILE` で読む env ファイルを変えられる（既定 `.env.development`）
+- `--pub` / `--priv` を省略すると env の `STORAGE_PUBLIC_BUCKET` / `STORAGE_PRIVATE_BUCKET` を使う。`ENV_FILE` で読む env ファイルを変えられる（既定 `.env.development`）
 - 旧バケット（`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`）の名前と、pub / priv に同じ名前は指定できない
 
 ### 用意した後
 
-- env を設定する（ローカルの env ファイルと、Vercel などの環境変数）
-  - `STORAGE_PUBLIC_BUCKET` / `STORAGE_PRIVATE_BUCKET`（必須）
-  - `STORAGE_PUBLIC_PREFIX` / `STORAGE_PRIVATE_PREFIX`（任意。バケット内の置き場所の接頭辞）
-  - `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL`（公開ファイルの配信元。例 `https://storage.googleapis.com/<公開バケット>`、`STORAGE_PUBLIC_PREFIX` を使うならそれも含める）
+- env の名前（2 つのバケットが揃った後に命令が届ける。途中で止まった時は何も書かない）
+  - 書く名前: `STORAGE_PUBLIC_BUCKET` / `STORAGE_PRIVATE_BUCKET` / `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL`（`https://storage.googleapis.com/<公開バケット>`、`STORAGE_PUBLIC_PREFIX` があればその後ろまで）
+  - 開発（向き先のファイル、既定 `.env.development`）: 無いか空の行だけに書く。値の入った行は触らない。今の公開バケットが `--pub` と違えば公開 URL も書かず、食い違いを 1 行出す
+  - 本番: 命令は書かない（本番の env を書く許可 `evp` は今ある入口が取る）。足りない名前と値、渡す命令の 1 行を出す: Vercel につないだリポ = `pnpm ops vercel env-add … production`、つないでいないリポ = `pnpm ops setup env-production …`
+    - Vercel の本番にある名前は出さない。名前を読めない時は理由だけ出す。公開バケットか接頭辞が Vercel にだけある時は、値を読めないので公開 URL を出さない
+  - `--dry-run` は書く予定を出すだけ。3 つとも入っていれば「変更なし」
+  - `STORAGE_PUBLIC_PREFIX` / `STORAGE_PRIVATE_PREFIX`（任意。バケット内の置き場所の接頭辞）は人が先に置く
 - `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL` はビルド時に埋め込まれ、`next.config.ts` の画像の許可リスト（remotePatterns）でも読むので、設定・変更したら再ビルド / 開発サーバーの再起動が必要
 - GCP プロジェクトに Firebase の既定バケットが無い fork（Firebase の Storage を一度も始めていない。バケットが 0 個）は、旧バケットの全拒否ルールの反映（notice `.notices/20261023-174826-storage-cutover.md` の manual_steps ③ `firebase deploy --only storage`）が不要。守る旧バケットが無い
 - env が未設定のままでも起動はする。アップロードなどファイルの経路を使った時点で `StorageNotConfiguredError` になる（旧バケットへの読み替えはしない）

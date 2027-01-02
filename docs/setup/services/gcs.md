@@ -19,8 +19,11 @@
 |---|---|---|
 | `STORAGE_PUBLIC_BUCKET` | run | いいえ |
 | `STORAGE_PRIVATE_BUCKET` | run | いいえ |
+| `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL` | run | いいえ |
 
-- 値はバケットの名前（`gs://` は付けない）。既定は `<project-id>-pub` / `<project-id>-priv`（手順 2）。手順 3 の命令はバケットを作るだけで env は書かない: 作った名前を env に入れる
+- バケットの 2 つはバケットの名前（`gs://` は付けない）。既定は `<project-id>-pub` / `<project-id>-priv`（手順 2）
+- `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL` は公開ファイルの配信元（`https://storage.googleapis.com/<公開バケット>`、接頭辞を使うならその後ろまで）。無いと公開の画像が表示されない
+- 手順 3 の命令が 3 つとも開発の env の空の行に書く（値の入った行は触らない）
 - 置き場: `.env.development`・`.env.production` と、Vercel の環境変数
 
 ## 手順
@@ -39,9 +42,10 @@
    - 初回の出力: 公開側は作成・UBLA・allUsers の読み取り（legacyObjectReader）・CORS、非公開側は作成・UBLA・公開アクセス防止の強制・CORS
 
    前提（サービスアカウントに Storage 管理者）・location の選び方・止まった時の読み方は [scripts/operations/storage/README.md](../../../scripts/operations/storage/README.md)
-4. env を置く: 持ち帰る 2 つに加えて、次も置く
-   - `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL`: 公開ファイルの配信元（例 `https://storage.googleapis.com/<公開バケット>`、接頭辞を使うならそれも含める）。ビルド時に埋め込まれ、`next.config` の画像の許可リストでも読むので、変えたら再ビルド / 開発サーバーの再起動
-   - 任意: `STORAGE_PUBLIC_PREFIX` / `STORAGE_PRIVATE_PREFIX`（バケットの中の置き場の接頭辞）
+4. env: 開発は手順 3 が書いた。本番は手順 3 の出力の最後に、足りない名前と、渡す命令の 1 行が出る（Vercel につないだリポは `pnpm ops vercel env-add`、つないでいないリポは `pnpm ops setup env-production`）。その行のとおりに 1 回で渡す
+   - 本番で別のバケットを使うなら、その名前で `--env production` を付けて手順 3 をもう一度（出た行を渡す。本番のファイルには命令は書かない）
+   - 公開 URL を独自の配信元にするなら `NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL` を手で書き換える。ビルド時に埋め込まれ、`next.config` の画像の許可リストでも読むので、変えたら再ビルド / 開発サーバーの再起動
+   - 任意: `STORAGE_PUBLIC_PREFIX` / `STORAGE_PRIVATE_PREFIX`（バケットの中の置き場の接頭辞）。使うなら手順 3 の前に置く（公開 URL に入る）
 5. CORS: 新しい 2 バケットは手順 3 が設定する（追加の作業なし）。旧バケットの CORS が要るかの判定は [Storage の CORS 設定](../StorageのCORS設定（リモートメディア読み取りの基盤前提）.md)
 6. 旧バケットの全拒否ルールの配備は Firebase のプロジェクトの作業: [firebase](firebase.md) 手順 5
 

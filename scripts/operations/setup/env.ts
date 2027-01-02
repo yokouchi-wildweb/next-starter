@@ -99,7 +99,7 @@ console.log(`env の規則: .env.development と .env.production を必ず置き
   - NEXT_PUBLIC_FIREBASE_*       Firebase Auth / Firestore
   - MY_SERVICE_ACCOUNT_KEY       Firebase Admin SDK
   - STORAGE_PUBLIC_BUCKET / STORAGE_PRIVATE_BUCKET
-                                 ファイル保存のバケット → pnpm ops storage setup (scripts/operations/storage/README.md)
+                                 ファイル保存のバケットと公開 URL → pnpm ops storage setup が書く (scripts/operations/storage/README.md)
   - .env.production の APP_BASE_URL と秘密の値(CRON_SECRET を含む。ホスティング側に置くのを推奨)
 手順: docs/setup/services/ (セットアップ定義ごとのページ: firebase.md / gcpServiceAccount.md / gcs.md / neon.md ほか)
 `);

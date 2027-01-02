@@ -7,25 +7,34 @@
 // 実行:
 //   pnpm ops storage setup -- --pub <公開バケット> --priv <非公開バケット> --origin https://app.example.com [--origin ...]
 //                        [--location asia-northeast1] [--dry-run]
-//   --pub / --priv を省略すると env の STORAGE_PUBLIC_BUCKET / STORAGE_PRIVATE_BUCKET を使う（env ファイルは書き換えない）
+//   --pub / --priv を省略すると env の STORAGE_PUBLIC_BUCKET / STORAGE_PRIVATE_BUCKET を使う
 //   向き先は共通の守り(既定は開発、本番は --env production と確認。scripts/runner/guard)
 //
 // 用意する状態:
 // - 共通: UBLA（均一なバケットレベルのアクセス）有効、CORS（--origin、GET / HEAD / PUT、署名 PUT と再開可能アップロードのヘッダー）
 // - pub: allUsers に roles/storage.legacyObjectReader（オブジェクトの get のみ。一覧は不可）、公開アクセス防止は inherited
 // - priv: 公開アクセス防止を enforced、allUsers / allAuthenticatedUsers の権限なし
+// 2 つが揃った後、向き先の env ファイルの空の行に STORAGE_PUBLIC_BUCKET・STORAGE_PRIVATE_BUCKET・NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL を書く（値の入った行は触らない）。
+// 本番のファイルには書かず、本番に足りない名前を今ある本番の入口へ渡す形で出す（./lib.envNames.ts）。
 // 旧バケット（Firebase の既定バケット）には触れない。新しい 2 バケットは Firebase に登録しない。
 // 必要な権限: サービスアカウント（MY_SERVICE_ACCOUNT_KEY）に「Storage 管理者」。
 // 足りず HTTP 403 で止まったときは、値を埋めた付与の 1 行（gcloud）を表示する（実行はしない）。詳細: scripts/operations/storage/README.md
 
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { guardEntry } from "../../runner/guard";
 
 // 共通の守り: バケットの設定を書くので書く入口
-guardEntry({ write: true, what: "pnpm ops storage setup" });
+const target = guardEntry({ write: true, what: "pnpm ops storage setup" });
 
 import { getServerStorage } from "@/lib/firebase/server";
 
+import { parseEnvFile } from "../../workflow/backend-selection/lib.mjs";
+import { ENV_PRODUCTION, writeEnvValue } from "../setup/lib.envFile.mjs";
+import { readVercelProductionNames, vercelLinkFiles } from "../vercel/lib.vercel.mjs";
 import { formatIamGrantGuide, resolveIamGrantTarget } from "./iam/iamGrant";
+import { planStorageEnv, productionLines, type Buckets } from "./lib.envNames";
 
 const PUBLIC_READER_ROLE = "roles/storage.legacyObjectReader";
 const PUBLIC_MEMBERS = ["allUsers", "allAuthenticatedUsers"];
@@ -209,12 +218,33 @@ async function ensureBucket(kind: Kind, name: string, options: Options): Promise
   }
 }
 
+/** 用意した保存先を env へ届ける: 向き先のファイルの空の行に書き、本番は足りない名前を渡す形で出すだけ */
+function deliverEnv(buckets: Buckets, dryRun: boolean): void {
+  const root = process.cwd();
+  if (target.stage !== "production" && !target.envFile.startsWith("(")) {
+    console.log(`\nenv: ${target.envFile}`);
+    const { write, notes } = planStorageEnv(target.values, buckets);
+    for (const note of notes) console.log(`  ${note}`);
+    for (const [name, value] of write) {
+      if (!dryRun) writeEnvValue(path.resolve(root, target.envFile), name, value);
+      console.log(`  ${name}: ${dryRun ? "書く予定" : "書いた"}（${value}）`);
+    }
+    if (write.length === 0) console.log("  変更なし");
+    else if (!dryRun) console.log("  公開 URL はビルドの時に埋め込まれる。開発サーバーは起動し直す");
+  }
+  const file = path.join(root, ENV_PRODUCTION);
+  const values = existsSync(file) ? Object.fromEntries(parseEnvFile(readFileSync(file, "utf8"))) : {};
+  const lines = productionLines({ values, buckets, vercel: vercelLinkFiles(root).length > 0 ? readVercelProductionNames({ root }) : null });
+  if (lines.length > 0) console.log(`\n${lines.join("\n")}`);
+}
+
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   console.log(options.dryRun ? "pnpm ops storage setup（dry run: 読み取りだけで、何も変えません）" : "pnpm ops storage setup");
   for (const kind of ["pub", "priv"] as const) {
     await ensureBucket(kind, options.buckets[kind], options);
   }
+  deliverEnv(options.buckets, options.dryRun);
   console.log(options.dryRun ? "\n予定の表示が終わりました。" : "\n完了しました。");
 }
 

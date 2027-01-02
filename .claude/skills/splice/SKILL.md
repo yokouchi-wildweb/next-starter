@@ -65,6 +65,7 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
    - 1 guide only: give the guide page's `## 手順` as short bullets and the env names to bring back | STOP: wait for the user's `済`
    - 2 agent does it, in this order:
      - the service's `run` (and the guide's commands that need no human scene): fill its `<…>` from status and the env names, show the full line, then run it | one command at a time
+       - a `run` that writes the development env itself (gcs) → never write those names again | the production lines it prints → pass them as printed (the value rules below), names a later status still misses only
      - a console screen: the agent works it in its own browser (Playwright), following the guide page | ask the user to log in there first (`console` of the service)
      - a humanOnly scene (login, identity, payment, consent), a choice that bills, or a decision the guide gives to an admin → stop at it, say in one line what to do on the open screen and what comes back | STOP: wait for the user's `済`, then go on
      - a value shown once (an API key, a client secret, a service account key file) → take it into a file at that moment (RULES)
