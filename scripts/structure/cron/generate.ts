@@ -105,7 +105,7 @@ async function main() {
   if (kept.length > 0) {
     console.log(`  /api/cron/ 以外のエントリ ${kept.length} 件はそのまま残しています`);
   }
-  console.log("  Vercel の環境変数に CRON_SECRET が登録されていることを確認してください");
+  console.log("  CRON_SECRET は .env.production にあれば、次の pnpm live が Vercel の本番に足します(まだ無ければ pnpm ops setup env)");
 }
 
 main().catch((error) => {

@@ -21,7 +21,8 @@
 1. `pnpm ops setup env` を打つ。`.env.development` と `.env.production` に、ファイルごとに別の乱数(32 バイトの base64url)を書く
    - 既にファイルがあれば上書きしない。この鍵が無いか空の時だけ足す(前に作った env ファイルにも、打てば足りない鍵が入る)
    - 作った値は画面に出さない
-2. 本番: `.env.production` の値をホスティング側の環境変数に置く。Vercel なら `pnpm ops vercel env-add CRON_SECRET production`(値は標準入力)。preview でも cron を動かすなら preview にも置く
+2. 本番: Vercel なら何もしない。次の `pnpm live` が `.env.production` の値を Vercel の本番に足す(既に Vercel にある値は変えない)。Vercel 以外のホスティングでは、その環境変数に同じ値を置く
+   - preview でも cron を動かすなら、preview には `pnpm ops vercel env-add CRON_SECRET preview` で置く(デプロイは足さない)
 3. 次のデプロイから効く(置いただけでは今動いているデプロイは変わらない)
 4. `vercel.json` の `crons` を生成してコミットする: `pnpm generate cron -- --plan hobby` か `--plan pro`(プランを省けば repo.json の `vercel.plan`。新しい fork は `/settle` が済ませる)
 
@@ -37,7 +38,7 @@
 
 ## 落とし穴
 
-- 置き忘れても画面には何も出ない: 定期処理が全部 401 で黙って止まる(送り箱が配達されない、期限の行が消えない)。本番のログの `[cron] CRON_SECRET が未設定のためリクエストを拒否します` で気づける
+- `.env.production` が無いか空のまま公開しても画面には何も出ない: 定期処理が全部 401 で黙って止まる(送り箱が配達されない、期限の行が消えない)。本番のログの `[cron] CRON_SECRET が未設定のためリクエストを拒否します` で気づける
 - 手元(development)では確かめを飛ばすので、手元で動いても本番で通る保証にならない
 - Vercel Hobby の cron は 1 日 1 回まで。より細かい式はデプロイで失敗する(`--plan hobby` は 1 日 1 回に寄せて生成する。困るなら Pro)
 - 値を変えたら次のデプロイまで新旧が食い違う。入れ替えは環境変数を変えてすぐデプロイし直す

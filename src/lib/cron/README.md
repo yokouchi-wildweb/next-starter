@@ -143,8 +143,8 @@ pnpm generate cron -- --plan hobby   # Vercel Hobby: 全タスクを 1 日 1 回
 pnpm generate cron -- --plan pro     # Vercel Pro:   task.ts の schedule どおり
 ```
 
-`vercel.json` の `crons` だけを書き換える（他のキーと `/api/cron/` の外のエントリは残す）。生成した `vercel.json` をコミットし、
-Vercel の環境変数に `CRON_SECRET` を登録する（Vercel Cron は `Authorization: Bearer ${CRON_SECRET}` を自動で付ける）。
+`vercel.json` の `crons` だけを書き換える（他のキーと `/api/cron/` の外のエントリは残す）。生成した `vercel.json` をコミットする。
+`CRON_SECRET` は `pnpm ops setup env` が `.env.production` に作り、`pnpm live` が Vercel の本番に足す（Vercel Cron は `Authorization: Bearer ${CRON_SECRET}` を自動で付ける）。
 新規 fork は `/settle` がこれを済ませる。`vercel.json` は各リポジトリが自分のもの（型 5 self）を自分のフォルダから生成してコミットする（upstream も同じ）。
 プランは `--plan` を省けば repo.json の `vercel.plan`（上の「3. vercel.json を再生成」）。
 

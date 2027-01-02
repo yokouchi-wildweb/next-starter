@@ -50,7 +50,7 @@
 
 1. 歯車 →「プロジェクトの設定」→「全般」→「マイアプリ」で Web アプリを選ぶ
 2. SDK の設定（「構成」/ `const firebaseConfig = { ... }`）の各キーを、持ち帰る値の表のとおり env に写す
-3. Vercel の Settings → Environment Variables にも同じ値を置く（本番・プレビュー）
+3. 本番の値も `.env.production` に置く（Vercel の本番には次の `pnpm live` が足す）。プレビューで使うなら `pnpm ops vercel env-add <名前> preview`
 
 ### 3. Authentication
 

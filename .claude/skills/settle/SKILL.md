@@ -71,7 +71,7 @@ STOP: one approval
   - open a new terminal and type `claude` again in the new repo (it opens inside tmux; the agent starts the dev server itself)
   - external services and env values: `/splice` (the table's `未設定` rows, one setup service at a time; the agent can do the console work, the user only logs in and agrees)
   - the first admin, once the DB is set up: the dev server's `/admin/setup` (open only while there is no admin) → the user types the admin's address and password → `/admin/login`
-  - register `CRON_SECRET` before deploying to Vercel (unset → every scheduled task stops with 401): a required next task
+  - going public, after `/splice`: `vercel link` once, then `pnpm live` (it adds the `.env.production` names Vercel lacks, `CRON_SECRET` included: nothing to register on the Vercel screen; it stops first when no public URL is set) | what to look at before it: the guide's section `6. Vercel へのデプロイ`
   - project.md has TBD lines (phase, direction, backend_status, domains, maker): fill them when decided
   - tmux not installed → `! sudo apt install tmux` / `! brew install tmux`, then `pnpm workflow tmux-launch setup`
 - backends later: `docs/setup/新規プロジェクトの立ち上げ_フォークからデプロイまで.md` section `機能別に必要なバックエンド` and `docs/setup/services/` (one page per setup service)

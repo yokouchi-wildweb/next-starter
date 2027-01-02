@@ -12,7 +12,7 @@
 //      - AUTH_JWT_SECRET  = ランダム 32 バイト (base64)
 //      - ENCRYPTION_KEY   = ランダム 32 バイト (hex 64 文字)
 //      - MESSAGING_UNSUBSCRIBE_SECRET = ランダム 32 バイト (base64url。ワンクリックの配信停止の署名)
-//      - CRON_SECRET      = ランダム 32 バイト (base64url。定期処理の呼び出しの Bearer。本番はホスティング側の環境変数にも置く)
+//      - CRON_SECRET      = ランダム 32 バイト (base64url。定期処理の呼び出しの Bearer。本番の値は pnpm live が Vercel に足す)
 //      .env.example 側で既に値が入っている行は触らない (空の行だけ埋める)
 //   4. 残りの設定の案内 (足りない物の一覧は pnpm ops setup status)
 //
@@ -100,6 +100,6 @@ console.log(`env の規則: .env.development と .env.production を必ず置き
   - MY_SERVICE_ACCOUNT_KEY       Firebase Admin SDK
   - STORAGE_PUBLIC_BUCKET / STORAGE_PRIVATE_BUCKET
                                  ファイル保存のバケットと公開 URL → pnpm ops storage setup が書く (scripts/operations/storage/README.md)
-  - .env.production の APP_BASE_URL と秘密の値(CRON_SECRET を含む。ホスティング側に置くのを推奨)
+  - .env.production の APP_BASE_URL と、/splice で埋める本番の値(Vercel に無い名前は pnpm live が足す)
 手順: docs/setup/services/ (セットアップ定義ごとのページ: firebase.md / gcpServiceAccount.md / gcs.md / neon.md ほか)
 `);
