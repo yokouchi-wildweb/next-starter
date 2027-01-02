@@ -4,7 +4,8 @@ import type { ReactElement } from "react";
 
 import type { ProviderBody, ProviderSendParams, SendMailResult } from "./adapter";
 import { mailConfig } from "./config";
-import { adapter, compat, selected } from "./extensions/mail";
+import { compat, selected } from "./extensions/mail";
+import { getMailAdapter } from "./override";
 import { MailProviderMismatchError } from "./selectionErrors";
 
 export type { MailProvider } from "./provider";
@@ -59,7 +60,7 @@ export type SendMailOptions = SendMailReactOptions | SendMailHtmlOptions;
 /**
  * メールを送信します。
  *
- * プロバイダーは選択表 backend-selection.json の口 mail が選ぶ(選んだ実装の adapter は生成物 ./extensions/mail):
+ * プロバイダーは選択表 backend-selection.json の口 mail が選ぶ(選んだ実装の adapter は生成物 ./extensions/mail。テストの差し替えは ./override):
  * - "resend": RESEND_API_KEY が必要
  * - "sendgrid": SENDGRID_API_KEY が必要
  * - "smtp": SMTP_HOST・SMTP_USER・SMTP_PASSWORD が必要(SMTP_PORT は省略 = 587)
@@ -103,7 +104,7 @@ export async function send(options: SendMailOptions): Promise<SendMailResult> {
     tags,
   };
 
-  return adapter.send(params);
+  return getMailAdapter().send(params);
 }
 
 /**

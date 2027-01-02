@@ -12,6 +12,8 @@ export {
 export { MailSendError, type MailSendErrorKind } from "./errors";
 // 口 mail の状態(選んだ名前と isConfigured だけ。起動時の知らせと道具が読む、D49)
 export { mailBackendStatus } from "./backendStatus";
+// テスト用: send() の先を偽物(@/lib/mail/node の createFakeMail)に差し替える。送れる adapter は出さない
+export { setMailAdapterOverride } from "./override";
 export { MailNotConfiguredError, MailProviderMismatchError } from "./selectionErrors";
 export * from "./webhooks";
 export * from "./frame";

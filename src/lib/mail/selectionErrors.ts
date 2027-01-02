@@ -10,6 +10,7 @@ const REQUIRED_ENV: Record<MailProvider, readonly string[]> = {
   resend: ["RESEND_API_KEY"],
   sendgrid: ["SENDGRID_API_KEY"],
   smtp: ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"],
+  fake: [],
 };
 
 /** 選んだ実装の必須の env が置かれていない(送る時)。missing = 足りない名前(省略 = その実装の必須の全部)。未設定の共通の親の子(port "mail") */
