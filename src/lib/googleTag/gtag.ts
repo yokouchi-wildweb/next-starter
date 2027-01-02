@@ -121,6 +121,6 @@ export function sendAdsPageView(page: WebTrackingPage): void {
 /** 広告の成果を、起きた画面 page の URL で送る。広告が動いていなければ送らず false */
 export function sendAdsConversion(params: Record<string, unknown> & { send_to: string }, page: WebTrackingPage): boolean {
   if (!adsRunning || !googleTagConfig.adsId) return false;
-  gtag("event", "conversion", { ...fieldsOf(page), ...params });
+  gtag("event", "conversion", { ...fieldsOf(page), page_title: page.title, ...params });
   return true;
 }

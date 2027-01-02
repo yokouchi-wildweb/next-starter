@@ -17,7 +17,7 @@ export type GoogleTagChannelSource = {
   definitions: () => GoogleTagChannelDefinition[];
 };
 
-/** パスの型("/wallet/*/purchase/complete"、* = 1 区切り分)に前方一致するか */
+// パスの型("/wallet/*/purchase/complete"、* = 1 区切り分)に前方一致するか(型の字が comment の終わりの印になるので、行の comment で書く)
 function matchesPath(pathname: string, pattern: string): boolean {
   const parts = pathname.split("/");
   return pattern.split("/").every((part, i) => (part === "*" ? Boolean(parts[i]) : part === parts[i]));

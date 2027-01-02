@@ -70,7 +70,7 @@ test("広告が許されたら印を granted にして広告の ID を登録す�
     ["consent", "update", ads("granted")],
     ["config", "AW-TEST", { send_page_view: false }],
     ["event", "page_view", { page_location: "https://a.test/a", page_referrer: "https://other.test/", page_title: "/a", send_to: "AW-TEST" }],
-    ["event", "conversion", { page_location: "https://a.test/done", page_referrer: "https://a.test/a", send_to: "AW-TEST/buy", value: 100 }],
+    ["event", "conversion", { page_location: "https://a.test/done", page_referrer: "https://a.test/a", page_title: "/done", send_to: "AW-TEST/buy", value: 100 }],
   ]);
   assert.equal(scripts().length, 1);
 });
