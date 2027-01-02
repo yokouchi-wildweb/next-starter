@@ -18,9 +18,11 @@ out_of_scope: deploy (pnpm live) | a production value without the user's evp per
 - login and two-step verification: the user types them, the agent never does
 
 ## SELECT (`select`: choose the backends again, then set up)
-1. `pnpm workflow backend-selection show` → show each port: chosen implementation and the names it may take (`none` on an optional port)
+1. `pnpm workflow backend-selection show` → show each port: chosen implementation, the names it may take (`none` on an optional port) and the text it prints under the port for each name (what the choice can do, cannot do and also needs)
 2. say once: choosing again changes which setup services show | `pnpm ops setup status --json` names the services each choice needs (e.g. auth firebase → firebase after gcpServiceAccount)
-3. one port per message, the current choice as the default: `(<k>/<n>) 口 <口>: 今 <名前> | 選べる: <名前, …> — このまま / <名前>` | STOP: wait
+3. one port per message, the current choice as the default | STOP: wait
+   - first line `(<k>/<n>) 口 <口>: 今 <名前>`, then one line per name it may take (the current one and `none` too) `- <名前>: <説明>`, last line `このまま / <名前>`
+   - the text as show prints it, never shortened or left out: a name alone does not tell what the choice costs the user
 4. each changed port → `pnpm workflow backend-selection set <口> <名前>` (it writes the table and regenerates; a refusal is printed — show it and ask again)
 5. nothing changed → say so | then STEPS from step 1 (the newly shown services come up as missing)
 

@@ -180,7 +180,7 @@ const clientReport = await authClientContract.run(myAuthClientAdapter);
 
 ## Extension
 
-- 実装を足す: 自分の lib の `plugs/auth/<名前>.ts`・`plugs/authClient/<名前>.ts`(口の点のすべてに同じ名前で)に字面の `declaration`(provides = 扱う語だけ)と `adapter` を書き、`authContract`・`authClientContract` をテストから流す。扱わない操作・資格は `AuthOperationUnsupportedError` を投げる
+- 実装を足す: 自分の lib の `plugs/auth/<名前>.ts`・`plugs/authClient/<名前>.ts`(口の点のすべてに同じ名前で)に字面の `declaration`(provides = 扱う語だけ。選ぶ人へ向けた説明 `about` は `plugs/auth/` の側だけが書き、`plugs/authClient/` の側の型は `BackendSideDeclaration`)と `adapter` を書き、`authContract`・`authClientContract` をテストから流す。扱わない操作・資格は `AuthOperationUnsupportedError` を投げる
 - 画面の側の項目は読んだだけでブラウザの SDK を初期化しない(起動時の知らせが `./server` から項目を読む): `isConfigured` は SDK を読まずに判定し、SDK は操作の中で遅い import で読む
 - 選ぶ点の宣言は `extensionPoints.ts`(`select.port: "auth"`、任意でない口)
 - 提供元を足す: 自分の lib の `plugs/connectionProviders/<名前>.ts` に `export const provider: ConnectionProviderItem`(型は `@/lib/authBackend/points`)を置き `pnpm generate extensions`

@@ -12,7 +12,7 @@
 ```bash
 pnpm workflow backend-selection fill            # 足りない鍵だけ今の設定から書いて生成する(何度流しても同じ)
 pnpm workflow backend-selection set <口> <名前>  # 1 つの口の実装を選んで書き、生成する
-pnpm workflow backend-selection show            # 表・口ごとの選べる名前・選んだ実装の足りない env の名前
+pnpm workflow backend-selection show            # 表・口ごとの選べる名前とその説明・選んだ実装の足りない env の名前
 ```
 
 - 取り込みの notice が `fill` を求めたら、その区切りを取った後に 1 回流す。決められない口が残ったら、出た文を人に聞いて `set` で選ぶ
@@ -38,7 +38,7 @@ pnpm workflow backend-selection show            # 表・口ごとの選べる名
 
 ### show
 
-- 表(無ければ `fill` で作る旨)、口ごとの選んだ実装と選べる名前(任意の口は `none` も)、選んだ実装の宣言の `env.required` のうち手元の 3 つのファイルのどれでも空の名前。`adapter.isConfigured` は呼ばない
+- 表(無ければ `fill` で作る旨)、口ごとの選んだ実装と選べる名前(任意の口は `none` も)、選べる名前ごとの説明の 1 行(項目の宣言の `about`、`none` は選ぶ点の `select.noneAbout`。宣言が読めない項目はそう出す)、選んだ実装の宣言の `env.required` のうち手元の 3 つのファイルのどれでも空の名前。`adapter.isConfigured` は呼ばない
 
 ### 終了コード
 

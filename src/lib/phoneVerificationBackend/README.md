@@ -159,6 +159,7 @@ export const declaration = {
   requires: [],
   billing: [{ kind: "usage", unit: "sms" }],
   env: { required: ["MY_SMS_KEY"] },
+  about: "コードの作成と照合はアプリ、送信は mySms。mySms との契約が要る", // 選ぶ人へ向けた説明(backend-selection show が出す)
 } as const satisfies BackendDeclaration;
 
 export const adapter = createCodeSenderAdapter({
@@ -172,7 +173,7 @@ export const adapter = createCodeSenderAdapter({
   },
 });
 
-// <自分の lib>/plugs/phoneVerificationClient/mySms.ts(declaration は env.required を空にして同じ形)
+// <自分の lib>/plugs/phoneVerificationClient/mySms.ts(declaration は env.required を空にし、about を書かない。型は BackendSideDeclaration)
 export const adapter = createCodeSenderClientAdapter({ implementation: "mySms" });
 ```
 
@@ -184,7 +185,7 @@ export const adapter = createCodeSenderClientAdapter({ implementation: "mySms" }
 
 ### ほかの形の実装を足す
 
-- 実装を足す: 自分の lib の `plugs/phoneVerification/<名前>.ts` と `plugs/phoneVerificationClient/<名前>.ts` に、同じ名前で字面の `export const declaration` と `export const adapter` を置き、`pnpm workflow backend-selection set phoneVerification <名前>` で選ぶ
+- 実装を足す: 自分の lib の `plugs/phoneVerification/<名前>.ts` と `plugs/phoneVerificationClient/<名前>.ts` に、同じ名前で字面の `export const declaration`(選ぶ人へ向けた説明 `about` は `phoneVerification` の側だけ)と `export const adapter` を置き、`pnpm workflow backend-selection set phoneVerification <名前>` で選ぶ
 - 組を `phoneVerificationContract` に流す
 - 扱わない種類の証しと、サーバーの `start` の合わない結果は `PhoneVerificationUnsupportedError`
 - 画面の側の項目は、読んだだけでブラウザの SDK を読まない(起動時の知らせが `./server` から読む)

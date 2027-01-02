@@ -12,6 +12,10 @@ using:
 - select_point: a port is chosen through a selecting point (`select` on a plugs point, owner = a lib or an always-open domain) | the owner imports `adapter` from its generated <owner>/extensions/<point>.ts, never an item directly
 - requires_features: an implementation that works only while a feature is open lists it in its declaration's optional `requiresFeatures: ["<feature>", …]` (gate rule names, literal) | selecting it while that feature is closed, unknown or unreadable stops pnpm generate extensions and the check (fix: pnpm ops features set <feature> on, or select another implementation)
   - never expressed as a capability name or a gate dependsOn | lib/backends holds only the name's type and reads neither the gate nor a domain
+- about: an implementation's declaration says what the person choosing must know in `about` (required, one line of plain Japanese: what it can do, what it cannot, what else it needs, cautions on combinations) | pnpm workflow backend-selection show and /splice select print it
+  - written only on the item of the point named after the port (point name = select.port) | an item of the port's other points (the client side) has none and satisfies BackendSideDeclaration
+  - none has no item: its text is `noneAbout` in that point's select, required when the port is optional | a missing or misplaced text stops pnpm generate extensions and the check
+  - a combination caution is a sentence in about, never a new check
 - literal_only: a declaration, a compat and a capabilities item are literals only (generators read them by AST, never run them)
 - is_configured_pure: adapter.isConfigured is sync, no network, no SDK init | it returns env / setting names, never values
 - reserved_names: none and fake are never an item's name | fake is never written in the selection table | tests put fake in through the port owner's override slot (createBackendOverride)
