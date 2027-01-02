@@ -83,6 +83,7 @@ test("1 行スイッチの既定: 何も足さない状態で今までと同じ(
   // NoticeEmail.default・NoticeInApp.default は上流のレイアウト「汎用」の見た目(messaging/plugs/messagingLayouts/notice、指令 54 d5)
   // SimpleEmail.default・SimpleInApp.default は上流のレイアウト「シンプル」の見た目(messaging/plugs/messagingLayouts/simple、D119)
   // ScreenWait.default は画面の本文の読みを待つ間の既定(src/app/_layout/ScreenWait、区切り cc-screen-maker: fork は ScreenWait.replace で丸ごと替える)
+  // smsSender.default はお知らせの SMS の業者へ渡す所(messaging/plugs/messagingChannels/sms、差替点 smsSender: fork は smsSender.replace で自分の業者に替える)
   // backup.default はタスクのバックアップの段の既定(src/lib/task、差替点 taskBackup: pg_dump。移行 messaging:overrides-to-simple の --backup-to が使う)
   const targets = plan.switches.map((s: { target: string }) => s.target).sort();
   assert.deepEqual(targets, [
@@ -102,6 +103,7 @@ test("1 行スイッチの既定: 何も足さない状態で今までと同じ(
     "session.default",
     "session.default",
     "sessionEnricher.default",
+    "smsSender.default",
   ]);
 });
 

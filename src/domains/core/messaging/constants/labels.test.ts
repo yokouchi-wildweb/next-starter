@@ -29,6 +29,6 @@ test("種別の表示名は MESSAGE_KINDS と同じ 7 つ・同じ順、管理�
 test("送信チャンネルの表示名は受け口の label と同じ、知らない送信チャンネルは鍵のまま", () => {
   assert.equal(MESSAGE_CHANNEL_LABELS.inApp, createInAppChannel({} as never).label);
   assert.equal(MESSAGE_CHANNEL_LABELS.line, createLineChannel({} as never).label);
-  assert.equal(MESSAGE_CHANNEL_LABELS.sms, createSmsChannel({} as never).label);
+  assert.equal(MESSAGE_CHANNEL_LABELS.sms, createSmsChannel({ sender: {} } as never).label);
   assert.equal(messageChannelLabel("push"), "push");
 });
