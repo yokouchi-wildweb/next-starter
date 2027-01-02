@@ -2,12 +2,13 @@
 
 ## Overview
 
-送信チャンネルの点（`extensionPoints.ts` の `messagingChannels`、差す側の `<ドメイン>/plugs/messagingChannels/`）に上流が出す 3 本 email・inApp・line。fork の送信チャンネル（push・SMS など）も同じ形で自分のドメインの `plugs/messagingChannels/<名前>.ts` に足す（上流の 3 本はフォルダ `<名前>/index.ts`）。項目の形は src/lib/messaging/README.md「受け口の項目」。
+送信チャンネルの点（`extensionPoints.ts` の `messagingChannels`、差す側の `<ドメイン>/plugs/messagingChannels/`）に上流が出す 4 本 email・inApp・line・sms。fork の送信チャンネル（push など）も同じ形で自分のドメインの `plugs/messagingChannels/<名前>.ts` に足す（上流の 4 本はフォルダ `<名前>/index.ts`）。項目の形は src/lib/messaging/README.md「受け口の項目」。
 
 - 送信チャンネルの入切: 項目の `enabled: false` は項目が無い送信チャンネルと同じ（配達は `suppressed` + `channel_off`）。門の機能ではない
 - 送信チャンネルは自分の欄を持たない: 中身はレイアウト + 欄の中身（D122）で、管理画面の入力とプレビューはレイアウトの欄の宣言とレイアウトの描き方から
-- 届けた物の取り下げ `remove({ dispatchId })`（任意、D89）: 管理の削除が呼ぶ。持つ送信チャンネル = 消せる送信チャンネル（削除の見込みの `removable`）。上流は inApp だけ（お知らせの行・共有の行を消し、送信の画像を外す。何度呼んでも同じ）。email・line は持たない（送った物は残る）。fork の送信チャンネルも消せるなら持つ
-- レイアウトの描き方の宣言（D124、`MessageChannelRendering`。描き方の 3 段は `../messagingLayouts/README.md`）: email = 汎用の描き方 `renderGeneric`（欄の型とブロックを宣言の順に lib/mail の部品で、全部の型、`email/genericView.tsx`）と要約から（題・画像・本文・行き先のボタン）/ inApp = 要約から（お知らせの行の中身 `{ title, body, image?, link? }`）/ line = 要約から（`shortBody ?? body` と行き先の URL）。fork の送信チャンネルも描けるものを宣言する（汎用か `summaryRenderable: true` + `renderFromSummary`）
+- 届けた物の取り下げ `remove({ dispatchId })`（任意、D89）: 管理の削除が呼ぶ。持つ送信チャンネル = 消せる送信チャンネル（削除の見込みの `removable`）。上流は inApp だけ（お知らせの行・共有の行を消し、送信の画像を外す。何度呼んでも同じ）。email・line・sms は持たない（送った物は残る）。fork の送信チャンネルも消せるなら持つ
+- レイアウトの描き方の宣言（D124、`MessageChannelRendering`。描き方の 3 段は `../messagingLayouts/README.md`）: email = 汎用の描き方 `renderGeneric`（欄の型とブロックを宣言の順に lib/mail の部品で、全部の型、`email/genericView.tsx`）と要約から（題・画像・本文・行き先のボタン）/ inApp = 要約から（お知らせの行の中身 `{ title, body, image?, link? }`）/ line = 要約から（`shortBody ?? body` と行き先の URL）/ sms = 要約から（下の sms）。fork の送信チャンネルも描けるものを宣言する（汎用か `summaryRenderable: true` + `renderFromSummary`）
+- 宣伝を送れない送信チャンネルは `refusesPromotion: true` を持つ（上流は sms だけ）: 宣伝のカテゴリーの `channels` に書いても外れ（`services/server/lists.ts` の 1 か所）、外す前に書かれた配達も理由 `promotion_refused` で止まる。書いた誤りは `messageRegistry.test.ts` が出す
 - 表示名は項目の `label`（inApp = お知らせ）。選択肢を持たない所は `constants/channelLabels.ts` の `MESSAGE_CHANNEL_LABELS`（同じ値、テストで照合）
 
 ## Internals
@@ -36,6 +37,18 @@
 - 宛先 = 通知の許可(用途 `notify`、`plugs/connectionUses/notify.ts`)が生きている LINE の身元の subject(auth の公開の読み口 `listNotifyRecipients` に lib line の `lineConnectionProvider` を渡す)。友だちでないと分かっている宛先(許可の提供元の状態 `friend: false`)は外し、分からない宛先は送る(届かなければ連絡の停止に記録)。友だちの状態の種は用途の項目の `granted`(つなぐ時に LINE が返した状態)、後の変化は auth の `lineFriendStatus`(webhook)。好みのページのつなぐ入口 `connectHref` = auth の `connectionStartUrl("line", { redirectAfter: <好みのページ> })`(LINE の開いた用途を 1 回の許可で全部頼む、notify が開いていれば `bot_prompt`)。届かない人 `unreachable` = 友だちでないと分かっている利用者、案内先 `href` = lib line の `friendAddUrl`(公式アカウントの友だち追加の URL、未設定なら案内の文だけ)
 - `lib/line` の push（テキスト）に `X-Line-Retry-Key`（`lineRetryKey(冪等の鍵)`、宛先ごとに違い送り直しで同じ。受付済みの 409 = 成功）。`LineApiError` の `retryable` で分ける（429・5xx・応答なし → transient / ほかの 4xx → permanent / それ以外の例外 → unknown）。LINE が鍵を覚えるのは 24 時間で、`transientRetry` はその内に収まる
 
+### sms（sms/）
+
+- 既定は**切**（`channels.sms.enabled`）。開ける順・費用・上限・送れない時の見方 → [Twilio の手順](../../../../../../docs/setup/services/twilio.md)
+- 宛先 = `users` の確かめ済みの番号（`phone_verified_at` があり、削除済みでない。E.164 に揃える）。端末の帳簿は使わない。送る直前に同じ引き方でもう 1 度引き、番号が替わっていれば permanent、読めなければ送らず transient。番号を直に渡した送信（利用者なし）は送らない
+- 文（`smsText.ts`）= `【サービス名】` + `shortBody ?? body` + 改行 + 行き先の URL。`maxLength` に入るよう本文だけを縮め、URL は切らない。入らない文は `sms_text_too_long` で送らない
+- 守り（`smsGuards.ts`）: 国（電話の確認の設定 `allowedCallingCodes`）→ 間隔（番号 + 文）→ 1 日の上限（番号・利用者・全体の通分）。数えは rateLimit の固定の窓で、先に全部を読んでから数える。数えを読めない時と書き込みの凍結中は送らない（transient）。番号と文は秘密つきの hash だけを鍵にする
+- 結果の写し: accepted → sent（業者が受け付けた、まで）/ unknown → unknown（自動で送り直さない）/ refused → 番号の誤り・業者の番号（code）のある断りは permanent、速さの上限・つながらないは transient。鍵が無い = permanent（数えを使わない）
+- 理由は固定の語（`sms_…`、英小文字と `_`）と業者の番号だけで、番号・本文・元の例外は残さない。語の文は `constants/deliveryErrors.ts`（`deliveryErrorText`）
+- 好みの表で番号の無い人に出す案内 = `connectHref`（電話番号の画面。機能 `phoneVerification` と項目 phone が開いている時だけ）と `connectTexts`
+- 差替点 `smsSender`（CHANGE_TYPES 1）: 1 行スイッチ `smsSender.ts` → `smsSender.default.ts`（lib sms の Twilio）。fork は `smsSender.replace.ts` に `MessagingSmsSender`（`SmsSender` + `provider`）を作って向ける。確かめ・守り・結果の写しは `createSmsChannel.ts` が持つので替えても掛かる
+
 ## Verification
 
 - `pnpm test src/domains/core/messaging/channels`（`email.test.tsx` / `inApp.test.ts` / `line.test.ts`）
+- `pnpm test src/domains/core/messaging/plugs/messagingChannels/sms`（偽の送り手と偽の数え。本物の業者への送信はまだ確かめていない）

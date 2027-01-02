@@ -7,6 +7,8 @@ SMS 認証の準備は、選択表 `backend-selection.json` の `phoneVerificati
 | `firebase`（上流の既定） | Firebase | このドキュメント |
 | `twilio` | このアプリ（Twilio は送るだけ） | [Twilio（SMS の送信）](services/twilio.md) |
 
+お知らせを SMS で送る機能（messaging の送信チャンネル `sms`）は、どちらの実装を選んでも Twilio の値を使います。`firebase` を選んだリポも、開ける時は [Twilio の手順](services/twilio.md) が要ります。
+
 ここから下は `firebase` を選んだ時の手順です。Firebase Phone Authentication を使い、Firebase Console と Google Cloud Console の両方で設定します。アプリのログインとパスワードには関わりません。
 
 ## 仕組み

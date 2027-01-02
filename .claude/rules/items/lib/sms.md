@@ -5,8 +5,8 @@ paths:
 ---
 # lib/sms
 what: sends one text message to one number: the sender type SmsSender, the Twilio implementation (createTwilioSmsSender), a fake for tests | entries @/lib/sms/server, @/lib/sms/node (fake)
-use: when a server part sends an SMS itself | the confirmation of a phone number → lib/phoneVerificationBackend, messages to users → messaging
-change: values → src/config/lib/sms.config.ts | another provider → your own lib building an SmsSender
+use: when a server part sends an SMS itself | the confirmation of a phone number → lib/phoneVerificationBackend, messages to users → messaging (its channel sms sends through this lib)
+change: values → src/config/lib/sms.config.ts | another provider → your own lib building an SmsSender (for messages: messaging's replace point smsSender)
 rules:
 using:
 - three_outcomes: send returns accepted | unknown | refused, handle all three | unknown = it may still arrive: never resend by yourself without accepting a double, never report it as a sure failure

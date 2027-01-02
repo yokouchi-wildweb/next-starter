@@ -33,7 +33,7 @@
 - [resend](services/resend.md) — Resend(メールの送信)。会員登録とパスワード再設定の前に、送り元のドメインの認証が要る
 - [sendgrid](services/sendgrid.md) — SendGrid(メールの送信)。同上
 - [smtp](services/smtp.md) — SMTP(メールの送信)。業者やレンタルサーバーのメールから送る。届かなかった・開かれた等の知らせは受け取れない
-- [twilio](services/twilio.md) — Twilio(SMS の送信)
+- [twilio](services/twilio.md) — Twilio(SMS の送信)。電話番号の確認で `twilio` を選んだ時か、お知らせの SMS(messaging の設定 `channels.sms`)を開けた時に出る
 - [google](services/google.md) — Google のログイン(OAuth)
 - [line](services/line.md) — LINE のログイン
 - [x](services/x.md) — X のログイン(OAuth 2.0)

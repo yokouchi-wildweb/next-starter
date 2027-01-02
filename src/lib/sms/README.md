@@ -3,6 +3,7 @@
 ## Overview
 
 - 1 つの番号へ SMS を 1 通送る。送り手の型 `SmsSender` と、Twilio の実装、テスト用の fake
+- 呼び手は 2 つ: 電話番号の確認(lib phoneVerificationBackend の実装 twilio)とお知らせの SMS(messaging の送信チャンネル `sms`)
 - 何のための文かは知らない。文・宛先の国・回数の上限・結果が分からない時の扱いは呼び手が決める
 - サーバーだけで使う(鍵を持つ)。入口は `./server` と、テスト用の `./node`
 - 使う時の決まりは札 .claude/rules/items/lib/sms.md にある

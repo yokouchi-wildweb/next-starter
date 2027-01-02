@@ -1,7 +1,7 @@
 // src/domains/core/messaging/extensionPoints.ts
 // messaging の拡張点の宣言(リテラルだけ。pnpm generate extensions が読み ./extensions/<点>.ts を生成する)。書式: scripts/structure/extensions/README.md
 // 項目の型は @/lib/messaging(src/lib/messaging/receptacles/types.ts)。読み手(送る口・購読の cron)は連絡のドメインの作り直しで作る。
-// 上流の項目は今 0(上流の送信チャンネル email・inApp・line・sms も同じ受け口に入る予定)
+// 上流の送信チャンネルは email・inApp・line・sms(plugs/messagingChannels/)
 
 export const extensionPoints = {
   // 送信チャンネル: channels/<名前>.ts の export const channel(鍵・表示名・宛先の決め方・欄の zod・送る関数・webhook の表)

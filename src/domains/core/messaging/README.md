@@ -103,7 +103,7 @@ await messagingService.sendMessage(orderShipped, {
 - カテゴリーと種別: 連絡はカテゴリー 1 つに属し、カテゴリーが種別（7 つ）と送信チャンネルを持つ。配信停止・好みの単位 → 下の「連絡を足す」・lib/messaging README Internals「定義で間違えやすい線」
 - レイアウト: 見た目と欄の宣言（`plugs/messagingLayouts/<名前>/layout.ts`）。上流は simple（シンプル）・notice（汎用）の 2 つ（D241）→ plugs/messagingLayouts/README.md
 - 描き方の部品と 3 段: レイアウトの送信チャンネルごとの部品（`email.tsx`・`inApp.tsx` が 1 行スイッチの部品を読む）> 送信チャンネルの汎用の描き方 > 要約。全メールの枠は `src/lib/mail/frame/MailFrame.tsx` → plugs/messagingLayouts/README.md Extension・Internals
-- 送信チャンネル: email・inApp・line（`plugs/messagingChannels/<名前>/`）。宛先の決め方と送る関数 → plugs/messagingChannels/README.md
+- 送信チャンネル: email・inApp・line・sms（line と sms は既定 切。`plugs/messagingChannels/<名前>/`）。宛先の決め方と送る関数 → plugs/messagingChannels/README.md
 - 埋め込み情報: 文面の `{{鍵}}`。定義の vars（送る時に渡す）・共通の文脈（`recipientName`・`recipientEmail`・`serviceName`・`serviceNameShort`・`appBaseUrl`）・enrichers（送る口が足す値、`plugs/messagingEnrichers/<名前>.ts`）→ lib/messaging README API「埋め込み情報」・下の Extension
 - 文面の持ち主（重なる順）: 管理者のテキストの編集（`message_overrides`、門 `messagingOverrides`）> fork の上書き（`plugs/messages/<名前>.override.ts`）> 上流の定義 → services/server/overrides/README.md・lib/messaging README Usage「上書き」
 - 送る口と記録: `sendMessage` / `sendMessageToMany` / `sendFreeMessage` → 送信・配達・事件の表、冪等の鍵、予約、間引き → services/server/sendMessage/README.md
@@ -118,6 +118,7 @@ await messagingService.sendMessage(orderShipped, {
 - **新しい連絡を足して送る**: 上の「はじめての連絡を送る」。管理者が一覧から記録を選んで送る連絡は、持ち主のドメインの `plugs/recordTargets/<名前>.ts`（Extension「記録の宛先」）
 - **大勢に送る**: `sendMessageToMany(message, { target })`。`target` = `{ type: "all" }` / `{ type: "role", roles }` / `{ type: "group", groupId }`、選んだ人なら `recipients: [{ userId }, …]`（下の「送る」「宛先」）。条件で集めるならユーザーグループを作って group 宛て
 - **送信チャンネルを選ぶ（メールだけ・お知らせだけ）**: 送信チャンネルはカテゴリーが持つ。自分の連絡 = カテゴリーの `channels` / 上流のカテゴリー = その項目の隣に上書き `<名前>.override.ts`（例 `src/domains/core/wallet/plugs/messagingCategories/walletExpired.override.ts`）の `channels` / 1 本だけ別にしたい = 別のカテゴリーを足してその連絡を属させる（連絡の上書きの `category`）。送るたびに足すことはできない（下の「運用で間違えやすい線」）
+- **大事なお知らせを SMS でも送る**: 送信チャンネル `sms` を開けてカテゴリーの `channels` に足す。確かめ済みの電話番号だけへ送り、宣伝は送れない。1 通ごとに費用が掛かる → [Twilio の手順](../../../../docs/setup/services/twilio.md)「B. お知らせの SMS を使い始める順」。別の業者で送る = 差替点 `smsSender`（plugs/messagingChannels/README.md の sms）
 - **試す・プレビューする**: 定義連絡 = 管理画面のシステム通知（テキストの編集、門 `messagingOverrides`）のプレビューで送信チャンネルごとの見た目、管理者が送る定義連絡は送るモーダルの「自分にテスト送信」/ 自由連絡・テンプレート = 送るモーダルのプレビューとテスト送信・`POST /api/admin/messaging/layouts/preview`（services/server/templates/README.md）/ 実際の届き方 = `/devcheck`
 - **機能を開ける**: 受け取り箱 `messagingInbox`・好み `messagingPreferences`・管理の送信 `messagingBroadcast`・テンプレート `messagingTemplates`・テキストの編集 `messagingOverrides`・開封の記録 `messagingTracking` → `pnpm ops features set <名前> on`（`src/config/featureGate/switches.config.ts` に書かれる）。送るだけなら門は要らない
 - **上流のメールの見た目を変えたい**: 変えたい範囲で 3 通り
@@ -252,7 +253,7 @@ HTTP の口と返す形は口のフォルダの README:
 
 - 送る画面・テンプレートの編集: `initialLayout` `"simple"`（最初に開くレイアウト。管理画面で選べる使えるレイアウトであること = 連絡の一覧の検査）
 - 送る口: `smallSendMaxRecipients` 100（これ以下の選んだ宛先は要求の中で展開）/ `inRequestBatchSize` 50（要求の中で送る最初の束）/ `requiredRetry` { attempts 3, delaysMs [200, 1000] } / `transientRetry` { maxAttempts 5, baseDelaySeconds 60, factor 4 } / `expandChunkSize` 500 / `schedule.maxDaysAhead` 90
-- 送信チャンネル: `channels.line.enabled` false（開ける fork は `channels: { line: { enabled: true } }` と LINE の env・LINE の提供元の項目の設定・設定 `connections` の `line.notify`）
+- 送信チャンネル: `channels.line.enabled` false（開ける fork は `channels: { line: { enabled: true } }` と LINE の env・LINE の提供元の項目の設定・設定 `connections` の `line.notify`）/ `channels.sms` { enabled false, maxLength 134, validForSeconds 14400, resendIntervalSeconds 30, limits { perNumberPerDay 10, perUserPerDay 10, totalPartsPerDay 500 }, connectTexts }（開ける順・費用・上限の見直し → [Twilio の手順](../../../../docs/setup/services/twilio.md)）
 - cron: `sweep` { budgetMs 240000, deliveryChunkSize 100, expandChunksPerRun 20, leaseSeconds 300, thresholds { overdue 10000, oldestDelaySeconds 1800 } } / `retention` { eventsDays 30, deliveriesDays 730, deliveryContentDays 90, dispatchesDays 730, idempotencyKeyDays null, endpointDays 270, chunkSize 1000, budgetMs 240000 } / `subscribers` { lagSeconds 120, maxAttempts 5, batchSize 100, budgetMs 240000 }
 - 受け取り箱: `inbox.showUnreadModal` true（門 `messagingInbox` が開の間に未読のモーダルを出すか）/ `inbox.unreadModalPaths` `["/"]`（完全一致、末尾 `*` で前方一致） / `inbox.showBell` true（門 `messagingInbox` が開の間に利用者のヘッダーの通知のベルを出すか。未読のモーダルとは別の値）
 - 門の入切は `src/config/featureGate/switches.config.ts`（`pnpm ops features set <name> on|off`）
@@ -261,7 +262,7 @@ HTTP の口と返す形は口のフォルダの README:
 
 項目は `<ドメイン>/plugs/<点>/<名前>.ts` に `export const <単数> = { … }` で置き、`pnpm generate extensions` が `src/domains/core/messaging/extensions/<点>.ts` にする（置くだけで載る）。項目の型は `@/lib/messaging`（src/lib/messaging/README.md「受け口の項目」）。fork は自分のドメインの同じ名前のフォルダに置く。
 
-- `plugs/messagingChannels/<名前>/`（点 messagingChannels、`channel`: `MessageChannel`）: 送信チャンネル（プッシュ・SMS など。宛先の決め方・描き方の 3 段の宣言・送る関数・webhook・端末の帳簿の宛先の形。送信チャンネルは自分の欄を持たない）。上流は email・inApp・line（plugs/messagingChannels/README.md）
+- `plugs/messagingChannels/<名前>/`（点 messagingChannels、`channel`: `MessageChannel`）: 送信チャンネル（プッシュなど。宛先の決め方・描き方の 3 段の宣言・送る関数・webhook・端末の帳簿の宛先の形。送信チャンネルは自分の欄を持たない）。上流は email・inApp・line・sms（plugs/messagingChannels/README.md）
 - `plugs/messagingLayouts/<名前>/`（点 messagingLayouts、`layout`: `MessageLayoutItem`、フォルダ 1 つ = レイアウト 1 つ。メールの描き方 `email.tsx` と お知らせの描き方 `inApp.tsx` は別の生成の一覧 `layoutEmails`（server）・`layoutInApps`（client））: 見た目。上流は simple・notice。上流の物は隣の `layout.override.ts` で `disabled`（無効）・`adminSelectable` を変えられる（plugs/messagingLayouts/README.md）
 - `plugs/messagingEnrichers/<名前>.ts`（点 messagingEnrichers、`enricher`: `MessageEnricher`）: 連絡に足す値（当て先 = 連絡の鍵・カテゴリー・種別・全部、provides の zod と日本語の別名、値を返す関数）。上流は `displayName`（管理者の連絡の宛名、名前が無ければ「お客様」）
 - `plugs/messagingCategories/<名前>.ts`（点 messagingCategories、`category`: `MessageCategory`）: カテゴリー（種別・送信チャンネル・グループ・表示名・説明）。上流のカテゴリーは隣の `<名前>.override.ts` で `label`・`description`・`channels`・`defaultChannels`（送る画面で最初に入っている送信チャンネル）・`group`・`adminLabel`（管理画面の名前）を変えられる（`key`・`kind` は不可、functional・security の email は外せない = `pnpm check extensions`）

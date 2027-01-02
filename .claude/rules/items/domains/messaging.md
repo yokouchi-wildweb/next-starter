@@ -5,9 +5,9 @@ paths:
   - "src/**/plugs/{messagingCategories,messagingCategoryGroups,messagingChannels,messagingEnrichers,messagingLayoutEmails,messagingLayoutInApps,messagingLayouts,messagingSources,messagingSubscribers}/**"
 ---
 # domains/messaging
-what: messages to users (email, inbox, LINE, fork channels): definitions plugs/messages/<name>.ts sent by messagingService (@/domains/messaging/services/server), recorded as dispatches and deliveries
+what: messages to users (email, inbox, LINE, SMS, fork channels): definitions plugs/messages/<name>.ts sent by messagingService (@/domains/messaging/services/server), recorded as dispatches and deliveries
 use: sending is always open | messagingDispatches, messagingBroadcast, messagingTemplates, messagingOverrides, messagingPreferences, messagingInbox, messagingTracking, messagingPromotionEmail (promotion emails only, default closed)
-change: counterpart = src/config/domains/messaging.config.ts | override = <name>.override.ts | add = plugs items <domain>/plugs/messaging<Point>/ (messagingCategories, messagingChannels, messagingLayouts …; extensionPoints.ts) | replace = plugs/messagingLayouts/<name>/ .replace
+change: counterpart = src/config/domains/messaging.config.ts | override = <name>.override.ts | add = plugs items <domain>/plugs/messaging<Point>/ (messagingCategories, messagingChannels, messagingLayouts …; extensionPoints.ts) | replace = plugs/messagingLayouts/<name>/ .replace, plugs/messagingChannels/sms/smsSender.replace.ts (another SMS provider)
 rules:
 using:
 - send_entry: messages to users go through messagingService only: a definition (plugs/messages/<name>.ts) → sendMessage / sendMessageToMany | admin free text → sendFreeMessage (a layout or a DB template) | never lib/mail send() or a channel directly
@@ -17,6 +17,7 @@ using:
 - send_in_tx: a send inside a business transaction passes `tx` (rows commit or roll back with it, the entry kick delivers after the entry body, the sweep otherwise) | sendInEntry kinds, required and secret-var messages are sent without tx (tx → 400)
 - category: every message has a category (one user-facing event) | new one → pnpm generate message
 - channels: set by the category, never per message (code sends pass none) | other channels → another category | a definition only fixes channels inside its category with channelModes (on / off / free)
+- sms: default off, costs per message → only important notices, to verified phone numbers (feature phoneVerification), never promotion | open = config channels.sms.enabled + "sms" in a category's channels | no upstream category carries it | before opening, set limits.totalPartsPerDay for the repo's user count (broadcasts and required messages share it) → docs/setup/services/twilio.md
 - no_reassign: a category's kind never changes (another kind → another category) | an upstream message moves to another category only through its override's category, never by editing it
 - functional: functional messages are never disabled, throttled, admin-overridden or stripped of email | judged on the category after the override
 - overrides: an upstream message changes only through plugs/messages/<name>.override.ts (label, description, values, extras, enabled, adminEditableOnly, record, throttle, category, channelModes, adminText; channelModes and adminText replaced whole) | an upstream record target only through plugs/recordTargets/<name>.override.ts (messages)

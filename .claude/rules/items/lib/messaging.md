@@ -3,7 +3,7 @@ paths:
   - "src/lib/messaging/**"
 ---
 # lib/messaging
-what: the mechanism side of one-way messages (mail, in-app, LINE, fork channels): definition / override / layout / receptacle item types, definition checks, ChannelError | no tables (records, recipients, opt-outs = domain messaging) | entry @/lib/messaging
+what: the mechanism side of one-way messages (mail, in-app, LINE, SMS, fork channels): definition / override / layout / receptacle item types, definition checks, ChannelError | no tables (records, recipients, opt-outs = domain messaging) | entry @/lib/messaging
 use: always
 change: override = domains/**/plugs/messages/<name>.override.ts (`export const messageOverride`) | add channels, categories, layouts, templates → plugs points of domains/core/messaging (messagingChannels, messagingCategories, messagingLayouts, …; items in <domain>/plugs/<point>/)
 rules:
@@ -16,6 +16,7 @@ using:
 - guard_literals: required, category, adminEditableOnly, enabled, kind, channels, group are literals
 - admin_free_text: admin-written messages have no definition → a layout or a DB template (sendFreeMessage)
 - fixed_vocabulary: field types are fixed in the lib | a fork registers input parts in its own \<domain or lib\>/plugs/formInputs
+- refuses_promotion: a channel item with refusesPromotion: true never carries promotion (upstream: sms only) | judged only through isPromotionRefused / withoutPromotionRefusals, never by comparing a channel or kind name
 - required_for: a layout field required only when some channels are sent (the upstream subject = email) uses requiredFor, never a channels mark (channels hides the field from the other channels) | whether a field is required is read only through fieldRequiredIn(spec, channels) (forms, marks, checks)
 - summary_title: a layout whose subject may be absent builds its summary title with summaryTitle(subject, body) (the body's first line when there is no subject)
 editing:
