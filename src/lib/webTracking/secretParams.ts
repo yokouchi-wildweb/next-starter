@@ -17,9 +17,10 @@ function hasNestedSecret(value: string, names: readonly string[]): boolean {
  * 鍵が無ければ元の字をそのまま返す(ほかの引数の符号化を変えない)。相対・絶対のどちらの URL でもよい
  */
 export function stripSecretParams(url: string, names: readonly string[]): { url: string; found: boolean } {
+  const hash = url.indexOf("#");
   const start = url.indexOf("?");
-  if (start < 0) return { url, found: false };
-  const hash = url.indexOf("#", start);
+  // # の後の ? は引数ではない
+  if (start < 0 || (hash >= 0 && hash < start)) return { url, found: false };
   const query = url.slice(start + 1, hash < 0 ? undefined : hash);
   const params = new URLSearchParams(query);
   const secret = new Set<string>();

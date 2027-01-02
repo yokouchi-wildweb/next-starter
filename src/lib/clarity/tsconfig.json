@@ -28,9 +28,6 @@
       ],
       "@lib-config/clarity": [
         "../../config/lib/clarity.config.ts"
-      ],
-      "@lib-config/webTracking": [
-        "../../config/lib/webTracking.config.ts"
       ]
     }
   },

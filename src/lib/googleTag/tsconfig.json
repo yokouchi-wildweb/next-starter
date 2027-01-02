@@ -28,9 +28,6 @@
       ],
       "@lib-config/googleTag": [
         "../../config/lib/googleTag.config.ts"
-      ],
-      "@lib-config/webTracking": [
-        "../../config/lib/webTracking.config.ts"
       ]
     }
   },

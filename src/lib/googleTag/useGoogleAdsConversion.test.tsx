@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { createElement, StrictMode, useEffect, type ReactNode } from "react";
 import { JSDOM } from "jsdom";
 
-const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", { url: "https://a.test/done?t=SECRET" });
+const dom = new JSDOM("<!doctype html><html><head><title>完了</title></head><body></body></html>", { url: "https://a.test/done?t=SECRET" });
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
 g.document = dom.window.document;
@@ -17,6 +17,7 @@ g.HTMLElement = dom.window.HTMLElement;
 g.Node = dom.window.Node;
 g.IS_REACT_ACT_ENVIRONMENT = true;
 
+mock.module("@lib-config/webTracking", { defaultExport: { ads: "consent" } });
 mock.module("next/navigation", {
   namedExports: { usePathname: () => dom.window.location.pathname, useSearchParams: () => new URLSearchParams(dom.window.location.search) },
 });
@@ -64,8 +65,6 @@ const view = (page: ReactNode) =>
   createElement(StrictMode, null, page, createElement(webTracking.WebTrackingProvider, { webTrackers: [{ plug: googleAds }] }));
 
 test("回答待ちの間は預かり、許された時に起きた画面の URL で 1 回ずつ送る。宛先が空の名前は何もしない", async () => {
-  const { webTrackingConfig } = await import("../webTracking/config");
-  webTrackingConfig.ads = "consent";
   const run = (fire: ReturnType<typeof fireOf>) => {
     fire("signup");
     fire("lead");
