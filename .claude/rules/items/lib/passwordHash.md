@@ -13,7 +13,6 @@ using:
 - never_throws_on_verify: verifyPassword answers false for null, empty, malformed, unknown or over-the-bound stored values | a failure of the computation itself throws (false would count as a wrong password)
 - own_password_check: a user's stored hash is verified through verifyOwnPassword (@/lib/authBackend/server), which hands over the Firebase keys | verifyPassword directly = only a hash you made yourself
 - firebase_keys: a Firebase hash needs the project's four keys as the argument | missing, broken or another project's keys throw FirebaseScryptKeysError (our mistake, never counted as a wrong password) | its message holds env names only
-- firebase_import: a stored value from Firebase's salt + hash = makeFirebaseScryptHash only
 - one_rule: every place that accepts a new password (signup, reset, admin set, admin create forms, user creators' password) checks it with passwordRuleSchema and stores it as given | never trim or restate the rule elsewhere
 - rewrite_at_login: a stored hash is rewritten (needsRehash) only by auth localLogin, after the whole login is allowed, by compare-and-set | any other verifier only reads
 - opaque_hash: callers never parse or compare a stored hash; its method = passwordHashMethodOf

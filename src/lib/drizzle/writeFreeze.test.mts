@@ -147,13 +147,13 @@ test("allowFrozenWrites: 取引ごとに何度開いても記録は範囲と書�
   const run = () =>
     runWithWriteFreeze({ strict: true }, async () => {
       for (const id of [1, 2, 3]) {
-        await allowFrozenWrites("firebase-password-import", () => db.transaction(async (tx) => tx.insert(Posts).values({ id })));
+        await allowFrozenWrites("manual-unlock", () => db.transaction(async (tx) => tx.insert(Posts).values({ id })));
       }
       assert.equal(isWriteFrozen(), true);
       assert.throws(() => db.insert(Posts), WriteFrozenError);
     });
   await run();
-  assert.deepEqual(allowed().slice(before), [{ event: "frozen write allowed", lib: "drizzle", writer: "firebase-password-import" }]);
+  assert.deepEqual(allowed().slice(before), [{ event: "frozen write allowed", lib: "drizzle", writer: "manual-unlock" }]);
   await run();
   assert.equal(allowed().length - before, 2);
 });

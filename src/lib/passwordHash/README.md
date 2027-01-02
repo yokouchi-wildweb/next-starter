@@ -34,12 +34,9 @@ if (needsRehash(stored)) {
 Firebase から持ち込んだハッシュ(計算にプロジェクトの鍵 4 つが要る。この lib は env も設定も読まず、引数で受ける):
 
 ```ts
-import { makeFirebaseScryptHash, verifyPassword } from "@/lib/passwordHash/server";
+import { verifyPassword } from "@/lib/passwordHash/server";
 
-// 持ち込む時(salt と hash は Firebase が書き出した base64 / base64url)
-const stored = makeFirebaseScryptHash({ salt, hash }, keys);
-
-// 照らす時。鍵の誤りは false ではなく FirebaseScryptKeysError を投げる
+// stored = 持ち込んだ保存の値。鍵の誤りは false ではなく FirebaseScryptKeysError を投げる
 const ok = await verifyPassword("plain-password", stored, keys);
 ```
 
@@ -69,8 +66,6 @@ passwordRuleSchema.safeParse(" password123"); // 失敗: 先頭と末尾に空�
 | `verifyPassword(password, hash, firebaseKeys?)` | 合えば true。未設定・崩れた値・知らない形・上限を超える値は false。比較は `timingSafeEqual`。`firebaseKeys` は Firebase の形だけが使う |
 | `passwordHashMethodOf(hash)` | `"argon2id"` \| `"scrypt"` \| `"firebase-scrypt"`、知らない形は null |
 | `needsRehash(hash)` | 古い形・Firebase の形、または今の値のどれかより弱ければ true。知らない形は false |
-| `makeFirebaseScryptHash({ salt, hash }, keys)` | Firebase の塩とハッシュから保存の値。崩れた値は投げる(文に値は入れない) |
-| `firebaseScryptKeysProblem(keys, project?)` | 鍵が使えて `project` と同じなら null、ほかは `FirebaseScryptKeysError` を返す(投げない。違う env の名前つき)。持ち込む道具が書く前に見る |
 | `FirebaseScryptKeysError` | 鍵の誤り。`problem` = `missing` \| `broken` \| `mismatch` |
 
 - Argon2id の照合で受ける上限(`hash.ts` の `LIMITS`): 記憶 65536 KiB・回数 4・並列 4・salt 8〜64 バイト・digest 16〜64 バイト。外の値は計算しない
@@ -84,6 +79,14 @@ passwordRuleSchema.safeParse(" password123"); // 失敗: 先頭と末尾に空�
 - 保存の値は鍵を持たない。`k` は鍵 4 つの SHA-256 の先頭 8 バイトで、別のプロジェクトの鍵で照らすのを見分けるためだけにある(違う鍵では、正しいパスワードもすべて違うと出る)
 - 受ける範囲: memCost 1〜14・rounds 1〜8(Firebase が受け付ける範囲)・塩 1〜64 バイト・digest 16〜128 バイト。外の値は知らない形で、計算しない。digest の長さは署名鍵と同じ(Firebase の鍵は 64 バイト)
 - 鍵が空・読めない・保存の値を作った鍵と違う時は `FirebaseScryptKeysError` を投げる。こちらの設定の誤りなので、パスワード違いと数えない。文は env の名前だけで、値は入れない。`DomainError` ではないので、画面に出るのは一般の障害の文
+- 新しく持ち込む道具は無い。在るのは、前に持ち込んだ人が次にログインするまでの照合だけ
+- 鍵の入れ方(持ち込んだ人の居る段階ごとに、手で): Firebase コンソール > Authentication > Users > 右上の ⋮ > パスワード ハッシュのパラメータ の 4 つを、env の `FIREBASE_PASSWORD_HASH_SIGNER_KEY`・`_SALT_SEPARATOR`・`_ROUNDS`・`_MEM_COST` に写す
+  - 持ち込んだ時と同じプロジェクトの物だけが使える。本番は `pnpm ops setup env-production`(`.env.production`)か `pnpm ops vercel env-add`(Vercel)で書く。秘密の値なので画面や記録に出さない
+- 鍵を env から消してよいのは、その段階の DB で次の数が 0 になった後。残っている人は、鍵が無いと正しいパスワードでもログインできない
+
+```bash
+pnpm ops db inspect query "SELECT count(*) FROM auth_password_credentials WHERE hash_method = 'firebase-scrypt'" --env production
+```
 
 ### パスワードの決まり
 

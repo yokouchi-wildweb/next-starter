@@ -1,7 +1,6 @@
 // src/domains/core/auth/services/server/identity/ownCredential.ts
 //
 // 居る利用者に自前の資格(自前の身元・用途 login の許可・パスワードのハッシュ)を持たせるただ 1 つの道。呼び手の取引の中で。
-// 1 人 = giveOwnCredential、何人もまとめて = giveOwnCredentials(書き換えない形だけ。使い手 = ./firebasePasswordImport)
 // 使い手 = ../setAccountPassword.ts(再設定・管理者の設定・本人の変更)・../account/attachPassword.ts(本人が初めて決める)・
 // ./createWithIdentity.ts(退会者・古い仮の行がメールの登録で戻る)・受け口 userProviderAccount の giveOwnAccount
 // (以前の土台のアカウントだけを持つ論理削除済みの人の、管理画面の作り直し)。
@@ -11,15 +10,12 @@
 
 import { randomUUID } from "node:crypto";
 
-import { and, asc, inArray, isNull } from "drizzle-orm";
-
-import { UserTable } from "@/domains/core/user/entities/drizzle";
 import { lockUserRow } from "@/domains/core/user/services/server/finders/lockUserRow";
 import { LOCAL_AUTH_ISSUER } from "@/lib/authBackend/server";
 import type { DbTransaction } from "@/lib/crud/server";
 import { DomainError } from "@/lib/errors";
 
-import { insertLoginIdentities, insertPasswordCredentials, listLocalCredentialsOfUsers, upsertPasswordCredential } from "../connections/store";
+import { upsertPasswordCredential } from "../connections/store";
 import { localCredentialOf, type CredentialAccount } from "./identityReads";
 import { linkLoginIdentity } from "./linkLoginIdentity";
 
@@ -45,40 +41,4 @@ export async function giveOwnCredential(
     held?.identity ?? (await linkLoginIdentity({ userId, issuer: LOCAL_AUTH_ISSUER, subject: randomUUID() }, tx));
   await upsertPasswordCredential(identity.id, hash, tx);
   return { identity: { issuer: identity.issuer, subject: identity.subject }, written: true };
-}
-
-/** 利用者の行の鍵をまとめて取る(id の順 = 同時の束が待ち合って止まらない)。取れた id を返す(居ない・論理削除済みは入らない) */
-export async function lockUserRows(userIds: readonly string[], tx: DbTransaction): Promise<Set<string>> {
-  if (userIds.length === 0) return new Set();
-  const rows = await tx
-    .select({ id: UserTable.id })
-    .from(UserTable)
-    .where(and(inArray(UserTable.id, [...userIds]), isNull(UserTable.deletedAt)))
-    .orderBy(asc(UserTable.id))
-    .for("update");
-  return new Set(rows.map(({ id }) => id));
-}
-
-/**
- * giveOwnCredential(overwrite false)を何人もまとめて(人数によらず 5 文)。書いた利用者の id を返す。
- * もうパスワードが在る・居ない・論理削除済みの人は書かずに外す(1 人の形の written false と 404)。1 人でも書けなければ全部が戻る
- */
-export async function giveOwnCredentials(entries: ReadonlyArray<{ userId: string; hash: string }>, tx: DbTransaction): Promise<Set<string>> {
-  const userIds = entries.map(({ userId }) => userId);
-  const locked = await lockUserRows(userIds, tx);
-  const held = await listLocalCredentialsOfUsers(userIds, tx);
-  const giving = entries.filter(({ userId }) => locked.has(userId) && !held.get(userId)?.hash);
-  const created = await insertLoginIdentities(
-    giving.filter(({ userId }) => !held.has(userId)).map(({ userId }) => ({ userId, issuer: LOCAL_AUTH_ISSUER, subject: randomUUID() })),
-    tx,
-  );
-  await insertPasswordCredentials(
-    giving.map(({ userId, hash }) => {
-      const identityId = held.get(userId)?.identityId ?? created.get(userId);
-      if (!identityId) throw new Error("自前の身元の行を作れなかった");
-      return { identityId, hash };
-    }),
-    tx,
-  );
-  return new Set(giving.map(({ userId }) => userId));
 }

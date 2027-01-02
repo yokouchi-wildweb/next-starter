@@ -17,7 +17,7 @@ const PASSWORD = "pw-fixture-123";
 const OLD =
   "00112233445566778899aabbccddeeff:e137f000ebad2f114d8060a4e3008c83dd99f29c703b7bed69bc1ab3ce7efca77535284432577a050588a2cea8d0eafe47d08e2c9fd125a4a09296977643776a";
 
-/** Firebase の公開の見本(https://github.com/firebase/scrypt の README.md)の鍵・パスワード・塩・ハッシュ */
+/** Firebase の公開の見本(https://github.com/firebase/scrypt の README.md)の鍵・パスワードと、見本の塩・ハッシュから作った保存の値 */
 const FIREBASE_KEYS = {
   signerKey: "jxspr8Ki0RYycVU8zykbdLGjFQ3McFUH0uiiTvC8pVMXAn210wjLNmdZJzxUECKbm0QsEmYUSDzZvpjeJ9WmXA==",
   saltSeparator: "Bw==",
@@ -27,10 +27,8 @@ const FIREBASE_KEYS = {
 /** 設定の鍵の今の値(検査ごとに戻す) */
 const keys = { ...FIREBASE_KEYS };
 const FIREBASE_PASSWORD = "user1password";
-const FIREBASE_SAMPLE = {
-  salt: "42xEC+ixf3L2lw==",
-  hash: "lSrfV15cpx95/sZS2W9c9Kp6i/LVgQNDNC/qzrCnh1SAyZvqmZqAjTdn3aoItz+VHjoZilo78198JAdRuid5lQ==",
-};
+const IMPORTED =
+  "$firebase-scrypt$m=14,r=8,k=S6oO4U8S6k8$42xEC+ixf3L2lw$lSrfV15cpx95/sZS2W9c9Kp6i/LVgQNDNC/qzrCnh1SAyZvqmZqAjTdn3aoItz+VHjoZilo78198JAdRuid5lQ";
 
 const user = { id: "u-admin", role: "admin", status: "active", email: "a@example.test" };
 const state = {
@@ -105,12 +103,9 @@ mock.module("./session/establishSession", {
 
 let localLogin: typeof import("./localLogin").localLogin;
 let verifyPassword: typeof import("@/lib/passwordHash/server").verifyPassword;
-let imported = "";
 before(async () => {
   ({ localLogin } = await import("./localLogin"));
-  const passwordHash = await import("@/lib/passwordHash/server");
-  verifyPassword = passwordHash.verifyPassword;
-  imported = passwordHash.makeFirebaseScryptHash(FIREBASE_SAMPLE, FIREBASE_KEYS);
+  ({ verifyPassword } = await import("@/lib/passwordHash/server"));
 });
 beforeEach(() => {
   Object.assign(state, { hash: OLD, changedMeanwhile: null, replaceError: null, bound: true, replaceCalls: 0, returned: 0, failures: 0, counted: 0 });
@@ -132,10 +127,10 @@ test("古い形はログインの成功の後に今の形になり、次のロ�
 });
 
 test("Firebase から持ち込んだ形はログインの成功の後に今の形になり、パスワード違いは今までどおり数える", async () => {
-  state.hash = imported;
+  state.hash = IMPORTED;
   await assert.rejects(login("user2password"), (error: { code?: string }) => error.code === "wrong_password");
   assert.deepEqual([state.counted, state.failures, state.returned], [1, 1, 0]);
-  assert.equal(state.hash, imported);
+  assert.equal(state.hash, IMPORTED);
 
   assert.equal((await login(FIREBASE_PASSWORD)).session.token, "jwt");
   assert.match(state.hash, /^\$argon2id\$/);
@@ -150,7 +145,7 @@ test("Firebase の鍵が無い・違う: 試しを戻し、失敗を数えず、
     { signerKey: Buffer.alloc(64, 7).toString("base64") },
   ];
   for (const [index, mistake] of mistakes.entries()) {
-    state.hash = imported;
+    state.hash = IMPORTED;
     Object.assign(keys, FIREBASE_KEYS, mistake);
     await assert.rejects(login(FIREBASE_PASSWORD), (error: unknown) => {
       assert.match(String(error), /^FirebaseScryptKeysError: .*FIREBASE_PASSWORD_HASH_SIGNER_KEY/);

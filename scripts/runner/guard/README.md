@@ -23,7 +23,7 @@
 ### 使う側
 
 - 書く入口(`guardEntry({ write: true, ... })`): `pnpm task`・`pnpm ops db seed`・`pnpm workflow dev-admin run`(この 3 つは `scripts/runner/task/prepare.ts` の `loadEnvFile`)・`pnpm db:push`・`pnpm ops db clear`・`pnpm ops db inspect query`・`pnpm ops firestore inspect delete`・`pnpm ops storage setup` / `setup-cors`・`pnpm ops mail test-send`・`pnpm ops data import` / `update` / `delete`
-- 読む入口(`write: false`): `pnpm db:push:check`・`pnpm ops db inspect` のほか・`pnpm ops firestore inspect` のほか・`pnpm ops room check`・`pnpm ops claude test`・`pnpm ops data export`・`pnpm ops setup firebase-password-keys`(Firebase を読むだけ。本番の env のファイルに書く直前に `guardDeploy` も通す)
+- 読む入口(`write: false`): `pnpm db:push:check`・`pnpm ops db inspect` のほか・`pnpm ops firestore inspect` のほか・`pnpm ops room check`・`pnpm ops claude test`・`pnpm ops data export`
 - デプロイ(`guardDeploy`): Internals「デプロイ」
 - 入口を足したら先頭で `guardEntry` を呼び、dotenv を自前で読まない(`guard.test.ts` の入口の一覧に足す)
 - `--help` / `-h` は守りより先: 入口の先頭のコメントを出して exit 0(env ファイルも DB も読まず、確認も求めない。`pnpm db:push`・`pnpm live` 系の使い方。`scripts/runner/usage.mjs`)

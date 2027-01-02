@@ -17,7 +17,7 @@ using:
 - task_backup: a task that takes a backup calls taskBackup from @/lib/task/node (the switch backup.ts): check(input) before it writes anything (missing target or tool → TaskNotStartedError), run(input) for the copy, the result kept in the task's result | upstream default = pg_dump of the named tables to --backup-to=<path> (custom format, never overwrites)
 - task_freeze: pnpm task runs every task body inside runWithWriteFreeze with the maintenance level it reads once (task_runs records stay outside)
   - in strict a body's writes stop with write_frozen except a cron task declared maintenance "always" (always-route)
-  - two tasks open their own allowFrozenWrites: setting:maintenance-unlock (manual-unlock), auth:firebase-password-import --apply (firebase-password-import) | never open another allowance in a task
+  - one task opens its own allowFrozenWrites: setting:maintenance-unlock (manual-unlock) | never open another allowance in a task
 editing:
 - task_no_deps: the lib reads no domains, @/components or @/wiring
 read: add a task / migration, .local.ts → Usage | types and marks → API | stop checks, notice check, run records → Internals | taskRun, cron → Related
