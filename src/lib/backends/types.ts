@@ -1,6 +1,7 @@
 // src/lib/backends/types.ts
 // 口(port)の実装の宣言と本体の型(D29)。宣言は字面だけで書き、生成器と検査が構文木で読む(実行しない)
-// 宣言の鍵: provides・requires・billing・env(要る)、requiresFeatures(任意、選んだときに開いていなければならない機能の名前)
+// 宣言の鍵: provides・requires・billing・env・about(要る。about = 選ぶ人へ向けた説明、口と同じ名前の点の項目だけが書く)、
+// requiresFeatures(任意、選んだときに開いていなければならない機能の名前)
 
 /** 能力の名前 = "<口>.<語>"。語は口の持ち主の選ぶ点の宣言と増設点 backendCapabilities が持つ */
 export type CapabilityName = `${string}.${string}`;
@@ -26,7 +27,8 @@ export type BackendEnv = {
 };
 
 /**
- * 口の実装の宣言(<持ち主>/plugs/<点>/<名前>.ts の export const declaration)。字面だけ、ほかの鍵は止める
+ * 口の実装の宣言(<持ち主>/plugs/<点>/<名前>.ts の export const declaration)。字面だけ、ほかの鍵は止める。
+ * 口と同じ名前の点の項目が満たす型。口のほかの点(画面の側など)の項目は BackendSideDeclaration
  */
 export type BackendDeclaration = {
   /** この実装が出す能力 */
@@ -36,9 +38,17 @@ export type BackendDeclaration = {
   /** 課金の目盛りの配列 */
   billing: readonly BillingScale[];
   env: BackendEnv;
+  /**
+   * 選ぶ人へ向けた短い説明(平易な日本語の 1 行: できる事・できない事・ほかに要る物・ほかの口との組み合わせの注意)。
+   * pnpm workflow backend-selection show が選べる名前ごとに出す。none の説明は選ぶ点の宣言の select.noneAbout
+   */
+  about: string;
   /** この実装を選んだときに開いていなければならない機能の名前(省略 = 無い)。閉・不明・読めなければ選択表の検査が止める */
   requiresFeatures?: readonly FeatureName[];
 };
+
+/** 口に点が 2 つ以上あるとき、口と違う名前の点(authClient など)の項目の宣言。説明 about は口と同じ名前の点の項目だけが書く */
+export type BackendSideDeclaration = Omit<BackendDeclaration, "about"> & { about?: never };
 
 /** isConfigured の戻り値。missing = 足りない env・設定の名前(値は持たない) */
 export type IsConfiguredResult = { configured: true } | { configured: false; missing: readonly string[] };

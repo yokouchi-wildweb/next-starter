@@ -12,6 +12,7 @@ export const declaration = {
   requires: [],
   billing: [{ kind: "usage", unit: "sms" }],
   env: { required: ["MY_SERVICE_ACCOUNT_KEY"] },
+  about: "確認コードの送信と照合を任せられる。Firebase の有料プランが要る。お知らせの SMS は送れないので、使うなら Twilio も別に契約する",
 } as const satisfies BackendDeclaration;
 
 const operations = createFirebasePhoneVerificationOperations(getServerAuth);

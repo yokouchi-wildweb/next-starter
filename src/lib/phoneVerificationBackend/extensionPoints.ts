@@ -13,6 +13,7 @@ export const extensionPoints = {
     select: {
       port: "phoneVerification",
       optional: true,
+      noneAbout: "電話番号の確認を使わない",
       words: ["start", "confirm"],
       compat: { from: "fixed", value: "firebase" },
     },

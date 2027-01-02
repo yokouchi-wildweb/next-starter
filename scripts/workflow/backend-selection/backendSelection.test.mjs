@@ -16,8 +16,8 @@ const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 const SELECT = (extra = "") =>
-  `export const extensionPoints = {\n  mailers: { change: "add", plugs: true, export: "adapter", type: { from: "@/lib/kit/points", name: "MailAdapter" }, side: "server", select: { port: "mail", words: ["send"], compat: { from: "env", name: "MAIL_PROVIDER", map: { sendgrid: "beta", resend: "alpha" }, default: "alpha" }${extra} } },\n};\n`;
-const ITEM = (env) => `export const declaration = { provides: ["mail.send"], requires: [], billing: [{ kind: "fixed" }], env: { required: ${JSON.stringify(env)} } };\nexport const adapter = { isConfigured: () => ({ configured: true }) };\n`;
+  `export const extensionPoints = {\n  mail: { change: "add", plugs: true, export: "adapter", type: { from: "@/lib/kit/points", name: "MailAdapter" }, side: "server", select: { port: "mail", words: ["send"], compat: { from: "env", name: "MAIL_PROVIDER", map: { sendgrid: "beta", resend: "alpha" }, default: "alpha" }${extra} } },\n};\n`;
+const ITEM = (env, about = "説明の文") => `export const declaration = { provides: ["mail.send"], requires: [], billing: [{ kind: "fixed" }], env: { required: ${JSON.stringify(env)} }, about: ${JSON.stringify(about)} };\nexport const adapter = { isConfigured: () => ({ configured: true }) };\n`;
 
 /** 台帳の行(.notices/applied/<repo_id>.md の形) */
 const LEDGER_LINE = (id) => `- id:${id} | date:2026-11-24T00:00:00Z | commit:- | notes:-\n`;
@@ -39,8 +39,8 @@ function repo(files = {}, { tier = "leaf", ledger = LEDGER } = {}) {
     "src/lib/backends/index.ts": "export {};\n",
     "src/lib/kit/index.ts": "export {};\n",
     "src/lib/kit/extensionPoints.ts": SELECT(),
-    "src/lib/kit/plugs/mailers/alpha.ts": ITEM(["RESEND_API_KEY"]),
-    "src/lib/kit/plugs/mailers/beta.ts": ITEM(["SENDGRID_API_KEY"]),
+    "src/lib/kit/plugs/mail/alpha.ts": ITEM(["RESEND_API_KEY"], "alpha の説明"),
+    "src/lib/kit/plugs/mail/beta.ts": ITEM(["SENDGRID_API_KEY"], "beta の説明"),
     ...(tier === "root" ? {} : { ".notices/applied/acme.md": ledger }),
     ...files,
   };
@@ -90,7 +90,7 @@ test("fill: 表が無ければ作り、足りない鍵を compat で書いて生
 });
 
 test("fill: 選ぶ点が 0 個なら {} を作るだけ。決められない口は書かずに聞く文と set の命令", () => {
-  const empty = repo({ "src/lib/kit/extensionPoints.ts": null, "src/lib/kit/plugs/mailers/alpha.ts": null, "src/lib/kit/plugs/mailers/beta.ts": null });
+  const empty = repo({ "src/lib/kit/extensionPoints.ts": null, "src/lib/kit/plugs/mail/alpha.ts": null, "src/lib/kit/plugs/mail/beta.ts": null });
   run(empty, (o) => fill(empty, o));
   assert.deepEqual(table(empty), {});
   const torn = repo({ ".env": "MAIL_PROVIDER=sendgrid\n", ".env.production": "MAIL_PROVIDER=resend\n", "backend-selection.json": "{}\n" });
@@ -131,7 +131,7 @@ test("set: 書いて生成する。知らない口・知らない名前・fake�
     assert.throws(() => setSelection(root, port, name, { generate: () => assert.fail("生成しない"), log: () => {} }), (e) => e instanceof BackendSelectionError && /戻した/.test(e.message) && pattern.test(e.message));
     assert.deepEqual(table(root), { mail: "beta" });
   }
-  const optional = repo({ "src/lib/kit/extensionPoints.ts": SELECT(", optional: true"), "backend-selection.json": '{ "mail": "alpha" }\n' });
+  const optional = repo({ "src/lib/kit/extensionPoints.ts": SELECT(', optional: true, noneAbout: "メールを使わない"'), "backend-selection.json": '{ "mail": "alpha" }\n' });
   run(optional, (o) => setSelection(optional, "mail", "none", o));
   assert.deepEqual(table(optional), { mail: "none" });
   // 表が無いところへの set で止まったら表を作らない
@@ -150,4 +150,14 @@ test("show: 表・選べる名前・選んだ実装の足りない env の名前
   const filled = repo({ "backend-selection.json": '{ "mail": "beta" }\n', ".env.production": "SENDGRID_API_KEY=k\n" });
   assert.match(show(filled).join("\n"), /のどれでも空\): なし/);
   assert.match(show(repo()).join("\n"), /backend-selection\.json: 無い\(pnpm workflow backend-selection fill で作る\)/);
+});
+
+test("show: 選べる名前ごとの説明(選んでいない物も)。none は任意の口だけ、宣言が読めない項目はそう出す", () => {
+  const required = show(repo({ "backend-selection.json": '{ "mail": "beta" }\n' })).join("\n");
+  assert.match(required, /選べる名前 alpha, beta\n {4}alpha: alpha の説明\n {4}beta: beta の説明\n {2}足りない env/);
+  assert.doesNotMatch(required, /none:/);
+  const optional = repo({ "src/lib/kit/extensionPoints.ts": SELECT(', optional: true, noneAbout: "メールを使わない"'), "backend-selection.json": '{ "mail": "none" }\n' });
+  assert.match(show(optional).join("\n"), / {4}beta: beta の説明\n {4}none: メールを使わない$/);
+  const torn = repo({ "src/lib/kit/plugs/mail/alpha.ts": ITEM([], ""), "backend-selection.json": '{ "mail": "beta" }\n' });
+  assert.match(show(torn).join("\n"), / {4}alpha: \(説明が読めない。pnpm check extensions の誤りを見る\)\n {4}beta: beta の説明/);
 });

@@ -28,6 +28,7 @@ export const declaration = {
       "FIREBASE_PASSWORD_HASH_MEM_COST",
     ],
   },
+  about: "パスワードをアプリのデータベースで持つ。外部の契約は要らない",
 } as const satisfies BackendDeclaration;
 
 export const adapter: AuthAdapter = {

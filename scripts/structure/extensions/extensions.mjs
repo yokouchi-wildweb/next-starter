@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
 
-import { classifyDottedName, oldMarkerProblem, DECLARATION_NAME, EXTENSIONS_DIR_NAME, PLUGS_DIR_NAME, SEARCH_ROOT, WIRE_NAME, isListPoint, isPlugsPoint, isSelectPoint, readBackendDeclaration } from "../../../src/lib/districtMap/index.mjs";
+import { carriesAbout, classifyDottedName, oldMarkerProblem, DECLARATION_NAME, EXTENSIONS_DIR_NAME, PLUGS_DIR_NAME, SEARCH_ROOT, WIRE_NAME, isListPoint, isPlugsPoint, isSelectPoint, readBackendDeclaration } from "../../../src/lib/districtMap/index.mjs";
 import { readForkIdentity } from "../../../src/lib/forkOwnership/node.mjs";
 
 import { collectPoints } from "../../../src/lib/districtMap/node.mjs";
@@ -615,7 +615,7 @@ export function planExtensions(repoRoot) {
       .filter((p) => isSelectPoint(p.spec))
       .flatMap((p) =>
         (itemsByPoint.get(p) ?? []).flatMap((item) => {
-          const read = readBackendDeclaration(item.path, item.text);
+          const read = readBackendDeclaration(item.path, item.text, carriesAbout(p.name, p.spec));
           return read.declaration ? [{ key: `${p.spec.select.port}.${item.name}`, path: item.path, envRequired: read.declaration.env.required }] : [];
         }),
       );

@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { isSelectPoint, readBackendDeclaration } from "../../../src/lib/districtMap/index.mjs";
+import { carriesAbout, isSelectPoint, readBackendDeclaration } from "../../../src/lib/districtMap/index.mjs";
 import { readForkIdentity } from "../../../src/lib/forkOwnership/node.mjs";
 import { planExtensions } from "../../structure/extensions/extensions.mjs";
 import { SELECTION_FILE, readReservedNames } from "../../structure/extensions/select.mjs";
@@ -279,7 +279,7 @@ export function setSelection(root, port, name, { generate = runGenerate, log = c
 }
 
 /**
- * show: 表・口ごとの選べる名前・選んだ実装の足りない env の名前(手元の 3 つのファイルのどれでも空。値は出さない)
+ * show: 表・口ごとの選べる名前とその説明(項目の宣言の about、none は選ぶ点の select.noneAbout)・選んだ実装の足りない env の名前(手元の 3 つのファイルのどれでも空。値は出さない)
  * @param {string} root
  * @returns {string[]}
  */
@@ -294,11 +294,18 @@ export function show(root) {
   for (const [port, facts] of [...ports.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const chosen = table?.[port];
     lines.push(`- ${port}: 選んだ実装 ${chosen ?? "(鍵が無い)"} | 選べる名前 ${[...facts.names, ...(facts.optional ? [none] : [])].join(", ") || "なし"}`);
+    const aboutPoint = facts.points.find((p) => carriesAbout(p.name, p.spec));
+    for (const name of facts.names) {
+      const item = aboutPoint && (plan.itemsByPoint.get(aboutPoint) ?? []).find((i) => i.name === name);
+      const about = item ? (readBackendDeclaration(item.path, item.text, true).declaration?.about ?? "(説明が読めない。pnpm check extensions の誤りを見る)") : "(説明が無い)";
+      lines.push(`    ${name}: ${about}`);
+    }
+    if (facts.optional) lines.push(`    ${none}: ${aboutPoint?.spec.select.noneAbout ?? "(説明が無い)"}`);
     if (!chosen || chosen === none) continue;
     const required = new Set();
     for (const p of facts.points) {
       const item = (plan.itemsByPoint.get(p) ?? []).find((i) => i.name === chosen);
-      const declaration = item ? readBackendDeclaration(item.path, item.text).declaration : undefined;
+      const declaration = item ? readBackendDeclaration(item.path, item.text, carriesAbout(p.name, p.spec)).declaration : undefined;
       for (const env of declaration?.env.required ?? []) required.add(env);
     }
     const missing = [...required].filter((env) => envFiles.every(({ values }) => (values.get(env) ?? "").trim() === "")).sort();

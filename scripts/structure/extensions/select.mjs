@@ -29,6 +29,7 @@ import {
   BACKEND_ADAPTER_NAME,
   EXTENSIONS_DIR_NAME,
   SEARCH_ROOT,
+  carriesAbout,
   exportedInitializer,
   isSelectPoint,
   literalOf,
@@ -279,7 +280,7 @@ export function planSelection(input) {
         problems.push(`${item.path}: 選ぶ点 ${p.name}(${p.owner})の項目は ${ownerIsLib ? "lib" : "持ち主のドメインか lib"} にだけ置ける(D10。fork の実装は自分の lib の plugs/${p.name}/)`);
         continue;
       }
-      const read = readBackendDeclaration(item.path, item.text);
+      const read = readBackendDeclaration(item.path, item.text, carriesAbout(p.name, p.spec));
       problems.push(...read.problems);
       if (!read.declaration) continue;
       for (const name of read.declaration.provides) {

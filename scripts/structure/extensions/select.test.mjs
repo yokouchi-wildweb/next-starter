@@ -3,6 +3,7 @@
 // (作り物の lib src/lib/kit に口 mail の選ぶ点 mailers、項目 alpha / beta、要る能力を宣言するドメイン)。
 // - 宣言: select の形・選ぶ点に書けないキー・export "adapter"・持ち主(lib か常設のドメイン)・backendRequirements の形と置き場
 // - 項目: declaration の D29 の鍵・billing(none の同居・usage の unit)・env・adapter の有無・知らない語・語の再定義・予約名・置き場
+// - 説明: 項目の about と none の select.noneAbout(口と同じ名前の点だけが書く)
 // - 選択表: 無い・鍵の欠け・余り・知らない値・fake・任意でない口の none・口のどれかの点に項目が無い・requires ↔ provides・開いているドメインの要る能力・
 //   選んだ実装の requiresFeatures(閉・知らない・読めない → 止める、選ばれていない実装のは読まない)
 // - 生成: 選んだ 1 項目の adapter だけの re-export、none は createNoneAdapter。選ぶ点が 0 個なら選択表を読まない
@@ -96,7 +97,7 @@ test("宣言: 選ぶ点の持ち主は lib か常設のドメインだけ、back
 });
 
 test("項目の宣言: D29 の鍵だけ・全部要る・billing の none は単独・usage は unit・env の形・adapter が要る(読むだけで実行しない)", () => {
-  const read = (declaration, adapter = true) => readBackendDeclaration("x.ts", ITEM(declaration, adapter)).problems.join("\n");
+  const read = (declaration, adapter = true) => readBackendDeclaration("x.ts", ITEM(declaration, adapter), false).problems.join("\n");
   assert.equal(read(`{ provides: ["mail.send"], requires: ["db.read"], billing: [{ kind: "fixed", priceKey: "p" }, { kind: "usage", unit: "message" }], env: { required: ["A"], optional: ["B"] } }`), "");
   assert.match(read(`{ provides: [], requires: [], billing: [{ kind: "fixed" }], env: { required: [] }, version: 1 }`), /未知のキー version/);
   assert.match(read(`{ provides: [], requires: [], env: { required: [] } }`), /billing が無い/);
@@ -106,12 +107,12 @@ test("項目の宣言: D29 の鍵だけ・全部要る・billing の none は単
   assert.match(read(`{ provides: [], requires: [], billing: [{ kind: "fixed" }], env: { required: "A" } }`), /env は \{ required/);
   assert.match(read(`{ provides: ["send"], requires: [], billing: [{ kind: "fixed" }], env: { required: [] } }`), /provides は能力の名前/);
   assert.match(read(`{ provides: [], requires: [], billing: [{ kind: "fixed" }], env: { required: [] } }`, false), /export const adapter が無い/);
-  assert.match(readBackendDeclaration("x.ts", "export const declaration = make();\nexport const adapter = 1;\n").problems[0], /リテラルでない値/);
+  assert.match(readBackendDeclaration("x.ts", "export const declaration = make();\nexport const adapter = 1;\n", false).problems[0], /リテラルでない値/);
 });
 
 test("項目の宣言: 任意の requiresFeatures は機能の名前の配列(省略 = 空)、形違い・名前違い・重なりは止める", () => {
   const decl = (extra) => `{ provides: [], requires: [], billing: [{ kind: "fixed" }], env: { required: [] }${extra} }`;
-  const read = (extra) => readBackendDeclaration("x.ts", ITEM(decl(extra)));
+  const read = (extra) => readBackendDeclaration("x.ts", ITEM(decl(extra)), false);
   assert.deepEqual(read("").declaration?.requiresFeatures, [], "省略 = 空");
   const ok = read(`, requiresFeatures: ["outbox", "pairedDevice"]`);
   assert.deepEqual(ok.problems, []);
@@ -120,6 +121,39 @@ test("項目の宣言: 任意の requiresFeatures は機能の名前の配列(�
   assert.match(read(`, requiresFeatures: ["out-box"]`).problems.join("\n"), /requiresFeatures は機能の名前/);
   assert.match(read(`, requiresFeatures: ["outbox", "outbox"]`).problems.join("\n"), /requiresFeatures に同じ機能が 2 回ある/);
   assert.match(read(`, features: ["outbox"]`).problems.join("\n"), /未知のキー features/);
+});
+
+test("説明 about: 口と同じ名前の点の項目だけに要り(空・複数行・文字列でない物は止める)、ほかの点の項目には書けない", () => {
+  const decl = (extra = "") => ITEM(`{ provides: ["mail.send"], requires: [], billing: [{ kind: "fixed" }], env: { required: [] }${extra} }`);
+  const read = (extra, withAbout) => readBackendDeclaration("x.ts", decl(extra), withAbout);
+  const ok = read(`, about: "送信ドメインの認証が要る"`, true);
+  assert.deepEqual(ok.problems, []);
+  assert.equal(ok.declaration?.about, "送信ドメインの認証が要る");
+  assert.match(read("", true).problems.join("\n"), /x\.ts: declaration: about\(.*が無い/);
+  for (const bad of [`""`, `"  "`, `"a\\nb"`, "1"]) assert.match(read(`, about: ${bad}`, true).problems.join("\n"), /about は空でない 1 行の文字列/, bad);
+  assert.deepEqual(read("", false).problems, []);
+  assert.match(read(`, about: "x"`, false).problems.join("\n"), /about は口と同じ名前の点の項目だけに書く/);
+
+  // 生成と検査の問題に出る(点の名前を口と同じ mail にした木)
+  const named = (alpha) => ({
+    "src/lib/kit/extensionPoints.ts": point(SELECT().replace("mailers:", "mail:")),
+    "src/lib/kit/plugs/mailers/alpha.ts": null,
+    "src/lib/kit/plugs/mailers/beta.ts": null,
+    "src/lib/kit/plugs/mail/alpha.ts": alpha,
+  });
+  assert.deepEqual(problemsOf(named(decl(`, about: "x"`))), []);
+  hasProblem(named(decl()), /plugs\/mail\/alpha\.ts: declaration: about\(.*が無い/);
+});
+
+test("none の説明 select.noneAbout: 任意の口の、口と同じ名前の点にだけ要る", () => {
+  const read = (body) => readDeclaration("src/lib/kit/extensionPoints.ts", point(body)).problems.join("\n");
+  const named = (extra) => read(SELECT(extra).replace("mailers:", "mail:"));
+  assert.equal(named(`, optional: true, noneAbout: "メールを使わない"`), "");
+  assert.match(named(", optional: true"), /select\.noneAbout\(.*が要る/);
+  assert.match(named(`, optional: true, noneAbout: " "`), /select\.noneAbout\(.*が要る/);
+  assert.match(named(`, noneAbout: "x"`), /select\.noneAbout は任意の口/, "任意でない口");
+  assert.equal(read(SELECT(", optional: true")), "", "口と違う名前の点は要らない");
+  assert.match(read(SELECT(`, optional: true, noneAbout: "x"`)), /select\.noneAbout は任意の口/, "口と違う名前の点");
 });
 
 test("生成: 選んだ 1 項目の adapter だけを re-export、none は組み込みの none の adapter。実際の木の選ぶ点は 0 個で何も書かない", () => {

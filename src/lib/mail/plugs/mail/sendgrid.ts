@@ -16,6 +16,7 @@ export const declaration = {
   requires: [],
   billing: [{ kind: "usage", unit: "message" }],
   env: { required: ["SENDGRID_API_KEY"], optional: ["SENDGRID_WEBHOOK_PUBLIC_KEY"] },
+  about: "二重送信を業者側で防ぐ仕組みは無く、アプリ側だけで防ぐ",
 } as const satisfies BackendDeclaration;
 
 function getSendGridApiKey(): string {

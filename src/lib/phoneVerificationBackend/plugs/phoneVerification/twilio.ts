@@ -13,6 +13,7 @@ export const declaration = {
   requires: [],
   billing: [{ kind: "usage", unit: "sms" }],
   env: { required: ["TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWILIO_SENDER"] },
+  about: "コードの作成と照合はアプリ、送信は Twilio。お知らせの SMS も同じ契約で送れる。1 通の料金は Firebase より高い",
 } as const satisfies BackendDeclaration;
 
 const sender = createTwilioSmsSender();

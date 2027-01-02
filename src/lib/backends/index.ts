@@ -23,6 +23,7 @@ export type {
   BackendDeclaration,
   BackendEnv,
   BackendRequirements,
+  BackendSideDeclaration,
   BillingKind,
   BillingScale,
   CapabilityName,

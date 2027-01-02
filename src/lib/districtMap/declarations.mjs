@@ -75,7 +75,7 @@ const REPLACE_KEYS = ["change", "default", "type", "side"];
 /** 選ぶ点(select を持つ plugs の点、D36)が持てるキー */
 const SELECT_POINT_KEYS = ["change", "plugs", "export", "type", "side", "select", "pureImports"];
 /** select の中のキー */
-const SELECT_KEYS = ["port", "optional", "words", "compat"];
+const SELECT_KEYS = ["port", "optional", "noneAbout", "words", "compat"];
 /** 能力の名前 "<口>.<語>"(D29) */
 export const CAPABILITY_NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/;
 const POINT_NAME = /^[a-z][A-Za-z0-9]*$/;
@@ -259,7 +259,8 @@ function checkPoint(name, value) {
 }
 
 /**
- * 選ぶ点の宣言を確かめる: select = { port, optional?, words, compat }(D36)。項目は export const declaration と adapter を持つので export は "adapter"
+ * 選ぶ点の宣言を確かめる: select = { port, optional?, noneAbout?, words, compat }(D36)。項目は export const declaration と adapter を持つので export は "adapter"。
+ * noneAbout = none(使わない)を選ぶ人へ向けた説明。任意の口の、口と同じ名前の点だけが書く(要る)
  * @param {string} name
  * @param {PointSpec} point
  * @returns {string[]}
@@ -271,10 +272,13 @@ function checkSelect(name, point) {
   for (const key of Object.keys(point)) if (KEYS.includes(key) && !SELECT_POINT_KEYS.includes(key)) problems.push(`${name}: 選ぶ点に ${key} は書けない(書けるのは ${SELECT_POINT_KEYS.join(" / ")})`);
   if (point.export !== BACKEND_ADAPTER_NAME) problems.push(`${name}: 選ぶ点の export は "${BACKEND_ADAPTER_NAME}"(項目の本体。宣言は export const ${BACKEND_DECLARATION_NAME})`);
   const select = point.select;
-  if (typeof select !== "object" || select === null || Array.isArray(select)) return [...problems, `${name}: select は { port, optional?, words, compat } の object`];
+  if (typeof select !== "object" || select === null || Array.isArray(select)) return [...problems, `${name}: select は { port, optional?, noneAbout?, words, compat } の object`];
   for (const key of Object.keys(select)) if (!SELECT_KEYS.includes(key)) problems.push(`${name}: select の未知のキー ${key}(使えるのは ${SELECT_KEYS.join(" / ")})`);
   if (!isString(select.port) || !POINT_NAME.test(select.port)) problems.push(`${name}: select.port は口の名前(英小文字始まりの camelCase)`);
   if (select.optional !== undefined && typeof select.optional !== "boolean") problems.push(`${name}: select.optional は真偽(true = 選択表に "none" を書ける口)`);
+  if (select.optional === true && carriesAbout(name, point)) {
+    if (!isAbout(select.noneAbout)) problems.push(`${name}: select.noneAbout(none を選ぶ人へ向けた説明、空でない 1 行の文字列)が要る`);
+  } else if (select.noneAbout !== undefined) problems.push(`${name}: select.noneAbout は任意の口(optional: true)の、口と同じ名前の点だけに書く`);
   const words = Array.isArray(select.words) ? select.words : null;
   if (!words || words.length === 0 || !words.every((w) => isString(w) && POINT_NAME.test(w))) problems.push(`${name}: select.words は能力の語(英小文字始まりの camelCase)の配列(1 つ以上)`);
   else if (new Set(words).size !== words.length) problems.push(`${name}: select.words に同じ語が 2 回ある`);
@@ -343,6 +347,20 @@ const fieldsNote = (point) =>
 
 /** 選ぶ点(select を持つ plugs の点、D36)か。一覧でなく、選択表が指す 1 項目の re-export を生成する */
 export const isSelectPoint = (/** @type {PointSpec} */ spec) => spec.select !== undefined;
+
+/**
+ * 選ぶ人へ向けた説明(項目の declaration.about と、none の select.noneAbout)を持つ点か = 名前が口の名前と同じ選ぶ点。
+ * 口のほかの点(画面の側など)は持たない: 説明は口の実装 1 つに 1 つ
+ * @param {string} name 点の名前
+ * @param {PointSpec} spec
+ */
+export const carriesAbout = (name, spec) => {
+  const select = spec.select;
+  return typeof select === "object" && select !== null && !Array.isArray(select) && select.port === name;
+};
+
+/** 選ぶ人へ向けた説明の形: 空でない 1 行の文字列 */
+const isAbout = (/** @type {unknown} */ value) => typeof value === "string" && value.trim() !== "" && !/[\r\n]/.test(value);
 
 /** plugs の点(差す側の <ドメイン>/plugs/<点>/ から集める増設点)か */
 export const isPlugsPoint = (/** @type {PointSpec} */ spec) => spec.plugs === true;
@@ -562,7 +580,7 @@ export function replacePointsOf(points) {
   return { replaces: replaces.sort((a, b) => (a.default < b.default ? -1 : 1)), problems };
 }
 
-/** 項目の宣言の鍵(D29、ほかの鍵は止める): 要る鍵と任意の鍵(requiresFeatures = 選んだときに開いていなければならない機能の名前) */
+/** 項目の宣言の鍵(D29、ほかの鍵は止める): 要る鍵(about は口と同じ名前の点の項目だけ)と任意の鍵(requiresFeatures = 選んだときに開いていなければならない機能の名前) */
 const BACKEND_DECLARATION_KEYS = ["provides", "requires", "billing", "env"];
 const BACKEND_DECLARATION_OPTIONAL_KEYS = ["requiresFeatures"];
 /** 機能の名前(門番の規則 src/featureGate/rules/<名前>.ts の名前の字面) */
@@ -571,26 +589,33 @@ const FEATURE_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 export const BILLING_KINDS = ["none", "fixed", "mau", "perRecipient", "egress", "usage"];
 
 /**
- * 選ぶ点の項目の宣言 export const declaration = { provides, requires, billing, env, requiresFeatures? } を構文木で読む(実行しない、D9・D29)。
+ * 選ぶ点の項目の宣言 export const declaration = { provides, requires, billing, env, about, requiresFeatures? } を構文木で読む(実行しない、D9・D29)。
  * 形の問題を返す(知らない語・選択表との照らし合わせ・機能の開閉は生成器)。adapter = export const adapter があるか
  * @param {string} path
  * @param {string} text
- * @returns {{ declaration?: { provides: string[], requires: string[], billing: { kind: string, unit?: string, priceKey?: string }[], env: { required: string[], optional?: string[] }, requiresFeatures: string[] }, adapter: boolean, problems: string[] }}
+ * @param {boolean} withAbout 項目の点が説明 about を持つ点か(carriesAbout)。true = about が要る、false = 書けない
+ * @returns {{ declaration?: { provides: string[], requires: string[], billing: { kind: string, unit?: string, priceKey?: string }[], env: { required: string[], optional?: string[] }, about?: string, requiresFeatures: string[] }, adapter: boolean, problems: string[] }}
  */
-export function readBackendDeclaration(path, text) {
+export function readBackendDeclaration(path, text, withAbout) {
+  const required = withAbout ? [...BACKEND_DECLARATION_KEYS, "about"] : BACKEND_DECLARATION_KEYS;
+  const shape = `{ ${required.join(", ")} }`;
   const adapter = exportedInitializer(path, text, BACKEND_ADAPTER_NAME) !== null;
   const initializer = exportedInitializer(path, text, BACKEND_DECLARATION_NAME);
-  if (!initializer) return { adapter, problems: [`${path}: export const ${BACKEND_DECLARATION_NAME} = { provides, requires, billing, env } が無い`] };
+  if (!initializer) return { adapter, problems: [`${path}: export const ${BACKEND_DECLARATION_NAME} = ${shape} が無い`] };
   const read = literalOf(initializer);
   if (read.problem !== undefined) return { adapter, problems: [`${path}: ${BACKEND_DECLARATION_NAME}: ${read.problem}`] };
   const value = read.value;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return { adapter, problems: [`${path}: ${BACKEND_DECLARATION_NAME} は { provides, requires, billing, env } の object`] };
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return { adapter, problems: [`${path}: ${BACKEND_DECLARATION_NAME} は ${shape} の object`] };
   /** @type {string[]} */
   const problems = [];
   const at = (/** @type {string} */ m) => problems.push(`${path}: ${BACKEND_DECLARATION_NAME}: ${m}`);
-  const allowed = [...BACKEND_DECLARATION_KEYS, ...BACKEND_DECLARATION_OPTIONAL_KEYS];
-  for (const key of Object.keys(value)) if (!allowed.includes(key)) at(`未知のキー ${key}(使えるのは ${allowed.join(" / ")})`);
-  for (const key of BACKEND_DECLARATION_KEYS) if (value[key] === undefined) at(`${key} が無い`);
+  const allowed = [...required, ...BACKEND_DECLARATION_OPTIONAL_KEYS];
+  for (const key of Object.keys(value)) {
+    if (key === "about" && !withAbout) at(`about は口と同じ名前の点の項目だけに書く(この点の項目からは消す)`);
+    else if (!allowed.includes(key)) at(`未知のキー ${key}(使えるのは ${allowed.join(" / ")})`);
+  }
+  for (const key of required) if (value[key] === undefined) at(key === "about" ? `about(選ぶ人へ向けた説明: できる事・できない事・ほかに要る物を平易な日本語の 1 行で)が無い` : `${key} が無い`);
+  if (withAbout && value.about !== undefined && !isAbout(value.about)) at(`about は空でない 1 行の文字列`);
   const names = (/** @type {string} */ key) => {
     const list = value[key];
     if (list === undefined) return [];
@@ -644,5 +669,5 @@ export function readBackendDeclaration(path, text) {
     }
   }
   if (!adapter) problems.push(`${path}: export const ${BACKEND_ADAPTER_NAME} が無い(口の実装の本体。isConfigured を持つ)`);
-  return { declaration: problems.length === 0 ? { provides, requires, billing, env, requiresFeatures } : undefined, adapter, problems };
+  return { declaration: problems.length === 0 ? { provides, requires, billing, env, ...(withAbout ? { about: /** @type {string} */ (value.about) } : {}), requiresFeatures } : undefined, adapter, problems };
 }

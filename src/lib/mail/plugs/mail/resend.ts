@@ -15,6 +15,7 @@ export const declaration = {
   requires: [],
   billing: [{ kind: "usage", unit: "message" }],
   env: { required: ["RESEND_API_KEY"], optional: ["RESEND_WEBHOOK_SECRET"] },
+  about: "送信ドメインの認証が要る。同じメールの二重送信を業者側でも防げる",
 } as const satisfies BackendDeclaration;
 
 function getResendApiKey(): string {
